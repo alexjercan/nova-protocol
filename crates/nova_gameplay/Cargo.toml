@@ -21,6 +21,7 @@ bevy_rand = { version = "0.16.0", default-features = false, features = ["chacha2
 # resolves.
 bevy_transform_interpolation = { version = "0.6.0" }
 nova_events = { path = "../nova_events" }
+nova_lang = { path = "../nova_lang" }
 nova_sound = { path = "../nova_sound" }
 nova_ui = { path = "../nova_ui" }
 
@@ -36,7 +37,7 @@ workspace = true
 
 [features]
 debug = ["bevy/track_location"]
-serde = ["dep:serde", "bevy/serialize", "nova_sound/serde"]
+serde = ["dep:serde", "bevy/serialize", "nova_lang/serde", "nova_sound/serde"]
 # The headless avian app in `test_support`, for crates split out of this one
 # that test against the same harness. Off by default so avian's test wiring
 # never reaches a release build; enable it as a dev-dependency feature only.

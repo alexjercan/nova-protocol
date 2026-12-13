@@ -578,7 +578,7 @@ mod smoke {
         let wreck = the_wreck(world);
         let player = player(world);
         if inventory(world, wreck).is_empty() {
-            let plate = items.role(ItemRoleType::HullPlate).id.clone();
+            let plate = items.design(&ItemDesignId::from("HullPlate")).id.clone();
             world
                 .get_mut::<ShipInventory>(wreck)
                 .expect("recycle sandbox: the wreck has a hold")

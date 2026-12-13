@@ -34,6 +34,7 @@ fn station(app: &mut App, allegiance: Allegiance) -> (Entity, Entity) {
             &mut entity,
             &design(),
             &StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design()),
                 allegiance,
                 derelict: false,

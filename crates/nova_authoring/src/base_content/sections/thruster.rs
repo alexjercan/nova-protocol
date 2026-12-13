@@ -8,8 +8,7 @@ use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{assets::BaseContentAssets, sections::BASIC_THRUSTER_SECTION_ID};
 
 /// Exposed propulsion: fragile, takes more damage per hit than an armoured
 /// mount. The HEALTH half of "variable damage by section type"; the other half
@@ -36,7 +35,6 @@ fn drive_mount_points(cells: UVec3) -> Vec<LinkPoint> {
                 -(cells.z as f32) * 0.5,
             ),
             normal: Vec3::NEG_Z,
-            skin: LinkPointSkinType::Clad,
         })
         .collect();
     points.sort_by_key(|point| {
@@ -54,9 +52,7 @@ struct LargeDriveSpec<'a> {
     health: f32,
     /// The lowest civilization advancement, in `[0, 1]`, that builds this
     /// drive as a generated-ship part.
-    advancement: f32,
     /// What a station charges to rebuild the drive.
-    build: BuildRecipe,
     magnitude: f32,
     mesh: &'a AssetRef<WorldAsset>,
     /// The drive's own hum. The three sizes run 34 / 52 / 78 Hz and are
@@ -76,9 +72,9 @@ fn large_thruster_prototype(meshes: &BaseContentAssets, spec: LargeDriveSpec<'_>
             description: spec.description.to_string(),
             health: spec.health,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: 1.0,
-            build: spec.build,
+
+            strip_yield: Some(0.3),
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid {
                 size: spec.cells.as_vec3(),
@@ -131,9 +127,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // an armored mount.
                 health: THRUSTER_BASE_HEALTH,
                 density: 1.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::basic_thruster(),
+
+                strip_yield: None,
+                strip_keep: Some("Nozzle".into()),
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 // ONE socket, on the mounting face. The authored bell opens
@@ -146,7 +142,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                     id: "base".to_string(),
                     position: Vec3::NEG_Z * 0.5,
                     normal: Vec3::NEG_Z,
-                    skin: LinkPointSkinType::Clad,
                 }],
                 hide_in_editor: false,
                 animations: Vec::new(),
@@ -178,8 +173,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 description: "A 3x3x2 vectoring drive for larger ships.",
                 cells: UVec3::new(3, 3, 2),
                 health: 480.0,
-                advancement: 0.25,
-                build: recipes::vector_thruster(),
                 magnitude: 9.0,
                 mesh: &meshes.thruster_vector,
                 loop_sound: &meshes.thruster_vector_loop_sound,
@@ -197,8 +190,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 description: "A 5x5x3 capital drive for the largest ships.",
                 cells: UVec3::new(5, 5, 3),
                 health: 1250.0,
-                advancement: 0.5,
-                build: recipes::capital_thruster(),
                 magnitude: 75.0,
                 mesh: &meshes.thruster_capital,
                 loop_sound: &meshes.thruster_capital_loop_sound,

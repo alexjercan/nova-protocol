@@ -129,15 +129,17 @@ fn stage_the_research(world: &mut World) {
     world.resource_mut::<ResearchStaging>().0 = true;
     let tree = world.resource::<GameResearchTree>().clone();
     let root: std::collections::BTreeSet<ResearchNodeDesignId> = [tree
-        .root()
+        .starting_nodes()
+        .next()
         .expect("research_sandbox: the merged tree has a root")
         .id
         .clone()]
     .into();
     // The section list follows the set, as the spawn derives it.
+    let sections = tree.sections(world.resource::<GameRecipes>(), &root);
     for station in [home, outpost] {
         world.entity_mut(station).insert((
-            StationBuilds(tree.sections(&root)),
+            StationBuilds(sections.clone()),
             StationResearch(root.clone()),
             StationAdvancement(0.0),
         ));
@@ -487,7 +489,8 @@ mod smoke {
                 let home = staged(world, HOME_ID).expect("research_sandbox: HOME stands");
                 let root = world
                     .resource::<GameResearchTree>()
-                    .root()
+                    .starting_nodes()
+                    .next()
                     .expect("research_sandbox: the merged tree has a root")
                     .id
                     .clone();
@@ -504,9 +507,8 @@ mod smoke {
                     .expect("research_sandbox: HOME has an advancement")
                     .0;
                 assert_eq!(
-                    CraftTierType::at_advancement(advancement),
-                    CraftTierType::T1,
-                    "research_sandbox: HOME stays T1"
+                    advancement, 0.0,
+                    "research_sandbox: HOME stays at zero advancement"
                 );
                 info!(
                     "research_sandbox: PASS HOME's hub lists its sections with no Research or \

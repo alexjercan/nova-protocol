@@ -1,8 +1,8 @@
 //! The content MERGE: flatten every enabled bundle's `Content` in dependency
 //! order and overlay it by id into the game's registries (`GameSections`,
 //! `GameShipDesigns`, `GameScenarios`, `GameCampaigns`, `GameStyles`,
-//! `GameItems`, `GameStationDesigns`, `GameStartRoles`, `GameTradeProfiles`,
-//! `GameRecipes`, `GameConsumables`, `GameResearchPacks`, `GameResearchTree`,
+//! `GameItems`, `GameStationDesigns`, `GameStartRoles`, `GameCargoTables`,
+//! `GameRecipes`, `GameConsumables`, `GameResearchTree`,
 //! `GameEncounters`, `GameMusicTracks`), linting the result
 //! as it goes.
 
@@ -11,22 +11,29 @@
 pub mod prelude {
     pub use super::{
         merge_bundles, register_bundles, ContentCatalogDigest, LoadedSectionPack,
-        LoadedSectionPacks, MergeOutcome,
+        LoadedSectionPacks, MergeOutcome, NOVA_WORLD_ISSUES_KEY,
     };
 }
 
+/// Key under which `.nova` world compilation errors are recorded in
+/// [`nova_scenario::prelude::ContentIssues`].
+pub const NOVA_WORLD_ISSUES_KEY: &str = "nova_world";
+
 mod canonical;
+pub(crate) mod nova;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, Fnv64,
-    GameConsumables, GameEncounters, GameItems, GamePriceTable, GameRecipes, GameResearchPacks,
-    GameResearchTree, GameStates, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign,
-    ResearchNodeDesign, ResearchPackDesign, TradeProfileDesign,
+    CargoDesign, ConsumableDesign, ConsumableType, EncounterDesign, Fnv64, GameCargoConsts,
+    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
+    GameNovaWorld, GamePricingConsts, GameRecipes, GameResearchTree, GameSalvageConsts, GameStates,
+    ItemCategoryType, ItemDesign, ItemDesignId, JobDesign, RecipeDesign, ResearchNodeDesign,
 };
-use nova_modding::prelude::{BundleAsset, Content, ContentAsset, InstalledCatalog, BASE_MOD_ID};
+use nova_modding::prelude::{
+    BundleAsset, Content, ContentAsset, InstalledCatalog, NovaFileAsset, BASE_MOD_ID,
+};
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
     GameStationDesigns, MusicTrackDesign, NewGameStart, ScenarioConfig, SectionSource,
@@ -105,6 +112,7 @@ pub fn register_bundles(
     catalogs: Res<Assets<InstalledCatalog>>,
     bundles: Res<Assets<BundleAsset>>,
     contents: Res<Assets<ContentAsset>>,
+    nova_files: Res<Assets<NovaFileAsset>>,
 ) {
     let catalog = catalogs.get(&game_assets.catalog);
     if catalog.is_none() {
@@ -179,6 +187,11 @@ pub fn register_bundles(
         1 => errors[0].message.clone(),
         n => format!("{} (+{} more)", errors[0].message, n - 1),
     };
+    // A bundle that ships only `.nova` files and no legacy `*.content.ron`
+    // files is validated by `nova_lang::compile_world` below rather than by the
+    // legacy RON item gate.
+    let is_pure_nova_bundle =
+        |bundle: &BundleAsset| bundle.content.is_empty() && !bundle.nova_files.is_empty();
     // The item rule judges every loaded bundle at once: whether two packs may
     // define one item depends on both, never on which loaded first.
     // Recipes are judged with the items: a pack that replaces an item can
@@ -187,6 +200,9 @@ pub fn register_bundles(
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
+            if is_pure_nova_bundle(bundle) {
+                return None;
+            }
             let content: Vec<&Content> = bundle
                 .content
                 .iter()
@@ -214,13 +230,6 @@ pub fn register_bundles(
                     .iter()
                     .filter_map(|item| match item {
                         Content::Consumable(design) => Some(design),
-                        _ => None,
-                    })
-                    .collect(),
-                research_packs: content
-                    .iter()
-                    .filter_map(|item| match item {
-                        Content::ResearchPack(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -255,7 +264,11 @@ pub fn register_bundles(
             })
         })
         .collect();
-    let mut item_faults = crate::items::item_pack_faults(&item_packs);
+    let mut item_faults = if item_packs.is_empty() {
+        BTreeMap::new()
+    } else {
+        crate::items::item_pack_faults(&item_packs)
+    };
     // Every bundle is checked before any verdict, so a refused base changes no
     // mod: the run ends, and nothing about the enabled set is persisted.
     let mut base_errors = Vec::new();
@@ -265,12 +278,6 @@ pub fn register_bundles(
             continue;
         };
         let mut errors = section_errors(mod_id, bundle, &contents);
-        errors.extend(price_table_errors(
-            mod_id,
-            bundle,
-            &contents,
-            base_ids.contains(mod_id),
-        ));
         errors.extend(
             item_faults
                 .remove(*mod_id)
@@ -520,7 +527,7 @@ pub fn register_bundles(
         bundle_items.push((mod_id, bundle, items));
     }
 
-    let outcome = merge_bundles(bundle_items.iter().map(|(_, _, items)| items.iter()));
+    let mut outcome = merge_bundles(bundle_items.iter().map(|(_, _, items)| items.iter()));
     for conflict in &outcome.conflicts {
         error!("register_bundles: {conflict}");
     }
@@ -579,6 +586,120 @@ pub fn register_bundles(
     }
     commands.insert_resource(NewGameStart(new_game));
 
+    let mut content_issues = nova_scenario::prelude::ContentIssues::default();
+    // Collect every enabled bundle's `.nova` files in topological dependency
+    // order and compile them into `GameNovaWorld`.
+    let mut nova_packages: Vec<nova_lang::compile::ModPackage> = Vec::new();
+    let mut missing_nova_file = false;
+    for (mod_id, bundle, _) in &bundle_items {
+        if bundle.nova_files.is_empty() {
+            continue;
+        }
+        let mut files = Vec::with_capacity(bundle.nova_files.len());
+        for nova_handle in &bundle.nova_files {
+            let Some(nova_asset) = nova_files.get(nova_handle) else {
+                let path = nova_handle
+                    .path()
+                    .map_or_else(|| "<unknown>".to_string(), ToString::to_string);
+                let message = format!("mod '{mod_id}' .nova file '{path}' failed to load");
+                error!(
+                    "register_bundles: {message} (the loader error above says why); \
+                     cannot compile GameNovaWorld"
+                );
+                content_issues
+                    .0
+                    .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+                    .or_default()
+                    .push(nova_scenario::prelude::LintIssue {
+                        severity: nova_scenario::prelude::LintSeverity::Error,
+                        scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                        message,
+                    });
+                missing_nova_file = true;
+                continue;
+            };
+            files.push(nova_asset.0.clone());
+        }
+        let mut dependencies = bundle.meta.dependencies.clone();
+        if *mod_id != BASE_MOD_ID && !dependencies.iter().any(|dep| dep == BASE_MOD_ID) {
+            dependencies.push(BASE_MOD_ID.to_string());
+        }
+        nova_packages.push(nova_lang::compile::ModPackage {
+            id: (*mod_id).to_string(),
+            dependencies,
+            files,
+        });
+    }
+    let mut pricing = Default::default();
+    let mut salvage = Default::default();
+    let mut cargo_factions = std::collections::BTreeMap::new();
+    let mut cargo_consts = Default::default();
+    if !nova_packages.is_empty() && !missing_nova_file {
+        let projected = nova_lang::compile::compile_world(&nova_packages)
+            .map_err(|errors| {
+                errors
+                    .into_iter()
+                    .map(|error| error.to_string())
+                    .collect::<Vec<_>>()
+            })
+            .and_then(|compiled| {
+                let content = nova::project(&compiled)
+                    .map_err(|error| vec![error.message])?
+                    .into_iter()
+                    .map(|entry| entry.content)
+                    .collect::<Vec<_>>();
+                Ok((compiled, content))
+            });
+        match projected {
+            Ok((compiled, content)) => {
+                pricing = compiled.pricing.clone();
+                salvage = compiled.salvage.clone();
+                cargo_consts = compiled.cargo_consts.clone();
+                cargo_factions = compiled
+                    .faction_profiles
+                    .values()
+                    .map(|profile| {
+                        (
+                            profile.id.to_string(),
+                            profile
+                                .roles
+                                .iter()
+                                .map(|(role, spec)| {
+                                    (
+                                        role.clone(),
+                                        spec.cargo.iter().map(|id| id.as_str().into()).collect(),
+                                    )
+                                })
+                                .collect(),
+                        )
+                    })
+                    .collect();
+                for item in &content {
+                    merge_content_item(item, &mut outcome);
+                }
+                outcome.hull_repairs.0.extend(compiled.hull_repairs.clone());
+                commands.insert_resource(GameNovaWorld(compiled));
+            }
+            Err(errors) => {
+                for message in errors {
+                    error!("register_bundles: .nova world error: {message}");
+                    content_issues
+                        .0
+                        .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+                        .or_default()
+                        .push(nova_scenario::prelude::LintIssue {
+                            severity: nova_scenario::prelude::LintSeverity::Error,
+                            scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                            message,
+                        });
+                }
+                commands.remove_resource::<GameNovaWorld>();
+            }
+        }
+    } else {
+        commands.remove_resource::<GameNovaWorld>();
+    }
+
     // The runtime content gate: lint every registered scenario against the
     // MERGED registries - the only place cross-mod references are decidable.
     // `on_load_scenario` refuses Error-flagged scenarios; the menu filters them
@@ -618,7 +739,6 @@ pub fn register_bundles(
     // bad greebles must show up as an unknown-style content issue below, not
     // just panic later at `ShipStyle::resolve`.
     let merged_styles = compiled_catalog(outcome.styles, outcome.palettes);
-    let mut content_issues = nova_scenario::prelude::ContentIssues::default();
     // Every MERGED ship, checked where it is authored: a scenario referencing
     // one only checks that the id resolves, so this is the pass that sees the
     // hull's own geometry. Findings key on the ship id in the shared channel.
@@ -656,7 +776,13 @@ pub fn register_bundles(
     );
     for section in merged_sections.catalog().0.iter() {
         let id = section.base.id.as_str();
-        let mut found = nova_scenario::prelude::lint_section_recipe(section, &merged_items, id);
+        let mut found = nova_scenario::prelude::lint_section_recipe(
+            section,
+            merged_recipes.section_recipe(id),
+            &merged_items,
+            salvage.default_strip_yield as f32,
+            id,
+        );
         found.extend(nova_scenario::prelude::lint_section_requirements(
             section,
             &merged_recipes,
@@ -702,6 +828,19 @@ pub fn register_bundles(
                 .extend(found);
         }
     }
+    outcome.job_designs.retain(|id, design| {
+        let faults = design.faults(&merged_items);
+        if faults.is_empty() {
+            return true;
+        }
+        let key = id.to_string();
+        let issues = content_issues.0.entry(key.clone()).or_default();
+        for fault in faults {
+            warn!("register_bundles: content lint [Error] {fault}");
+            issues.push(nova_scenario::prelude::LintIssue::error(&key, fault));
+        }
+        false
+    });
     // Every MERGED start role, checked against the merged ships: a role may
     // name a hull another mod ships.
     for role in &outcome.start_roles {
@@ -712,6 +851,7 @@ pub fn register_bundles(
             &merged_items,
             &merged_research,
             role.id.as_str(),
+            |id| outcome.job_designs.contains_key(id),
         );
         for issue in &found {
             warn!(
@@ -727,39 +867,51 @@ pub fn register_bundles(
                 .extend(found);
         }
     }
-    // Every MERGED trade profile, checked against the merged items: a profile
-    // may trade an item another mod ships.
-    for profile in &outcome.trade_profiles {
+    outcome.start_roles.retain(|role| {
+        !role.goal.steps.is_empty()
+            && role
+                .goal
+                .steps
+                .iter()
+                .all(|step| step.count > 0 && outcome.job_designs.contains_key(&step.job))
+    });
+    // Check merged cargo against merged items, including cross-mod items.
+    outcome.cargo_tables.retain(|table| {
         let found: Vec<nova_scenario::prelude::LintIssue> =
-            trade_profile_faults(profile, &merged_items)
+            crate::items::cargo_faults(table, &merged_items)
                 .into_iter()
                 .map(|message| nova_scenario::prelude::LintIssue {
                     severity: nova_scenario::prelude::LintSeverity::Error,
-                    scenario: profile.id.to_string(),
+                    scenario: table.id.to_string(),
                     message,
                 })
                 .collect();
         for issue in &found {
             warn!(
-                "register_bundles: content lint [{:?}] trade profile '{}': {}",
+                "register_bundles: content lint [{:?}] cargo '{}': {}",
                 issue.severity, issue.scenario, issue.message
             );
         }
-        if !found.is_empty() {
+        let valid = found.is_empty();
+        if !valid {
             content_issues
                 .0
-                .entry(profile.id.to_string())
+                .entry(table.id.to_string())
                 .or_default()
                 .extend(found);
         }
-    }
-    let merged_profiles = GameTradeProfiles(
-        outcome
-            .trade_profiles
+        valid
+    });
+    let merged_cargo = GameCargoTables {
+        tables: outcome
+            .cargo_tables
             .iter()
-            .map(|profile| (profile.id.clone(), profile.clone()))
+            .cloned()
+            .map(|table| (table.id.clone(), table))
             .collect(),
-    );
+        factions: cargo_factions,
+        constants: GameCargoConsts(cargo_consts.clone()),
+    };
     for scenario in outcome.scenarios.values() {
         let found = nova_scenario::prelude::lint_scenario(
             scenario,
@@ -769,7 +921,6 @@ pub fn register_bundles(
             &merged_scenarios,
             &merged_items,
             &merged_styles,
-            &merged_profiles,
         );
         for issue in &found {
             warn!(
@@ -849,7 +1000,6 @@ pub fn register_bundles(
                 message,
             });
     }
-    commands.insert_resource(content_issues);
 
     commands.insert_resource(GameSections(outcome.sections));
     publish_scenarios(&mut commands, outcome.scenarios);
@@ -858,66 +1008,109 @@ pub fn register_bundles(
     commands.insert_resource(GameShipDesigns(outcome.ships));
     commands.insert_resource(GameStationDesigns(outcome.stations));
     commands.insert_resource(GameStartRoles(outcome.start_roles));
-    commands.insert_resource(merged_profiles);
+    commands.insert_resource(GameJobDesigns(outcome.job_designs));
+    let mut valid_repairs = true;
+    for rule in outcome.hull_repairs.0.values() {
+        let faults = crate::items::hull_repair_faults(rule, &merged_items);
+        for message in faults {
+            valid_repairs = false;
+            error!("register_bundles: {message}");
+            content_issues
+                .0
+                .entry("hull repairs".into())
+                .or_default()
+                .push(nova_scenario::prelude::LintIssue {
+                    severity: nova_scenario::prelude::LintSeverity::Error,
+                    scenario: "hull repairs".into(),
+                    message,
+                });
+        }
+    }
+    commands.insert_resource(content_issues);
+    if valid_repairs && !outcome.hull_repairs.0.is_empty() {
+        commands.insert_resource(outcome.hull_repairs);
+    } else {
+        commands.remove_resource::<GameHullRepairs>();
+    }
+    commands.insert_resource(merged_cargo);
     commands.insert_resource(GameRecipes::new(outcome.recipes));
     commands.insert_resource(GameConsumables::new(outcome.consumables));
-    commands.insert_resource(GameResearchPacks::new(outcome.research_packs));
     commands.insert_resource(merged_research);
     commands.insert_resource(GameEncounters::new(outcome.encounters));
     commands.insert_resource(GameMusicTracks::new(outcome.music_tracks));
-    // The gate above refuses a base that states no table, so a merge over a
-    // loaded catalog always has one. Without a catalog nothing was gated and
-    // no generated world arms, so there is no trader to price.
-    if let Some(table) = outcome.price_table {
-        commands.insert_resource(GamePriceTable(table));
-    }
+    commands.insert_resource(GamePricingConsts(pricing));
+    commands.insert_resource(GameSalvageConsts(salvage));
+    commands.insert_resource(GameCargoConsts(cargo_consts));
     commands.insert_resource(TrainingCatalog::new(outcome.lessons));
     commands.insert_resource(GameUiThemes(outcome.ui_themes));
     commands.insert_resource(merged_items);
 }
 
-/// Every price-table error in one bundle, charged to `mod_id`: each fault
-/// [`price_table_faults`] finds, a second table in the bundle, and a base
-/// bundle that states none. A content file that did not load is skipped: the
-/// flatten reports it.
-fn price_table_errors(
-    mod_id: &str,
-    bundle: &BundleAsset,
-    contents: &Assets<ContentAsset>,
-    base: bool,
-) -> Vec<nova_scenario::prelude::LintIssue> {
-    let tables: Vec<&PriceTable> = bundle
-        .content
-        .iter()
-        .filter_map(|handle| contents.get(handle))
-        .flat_map(|content| content.0.iter())
-        .filter_map(|item| match item {
-            Content::PriceTable(table) => Some(table),
-            _ => None,
-        })
-        .collect();
-    let mut messages: Vec<String> = tables
-        .iter()
-        .flat_map(|table| price_table_faults(table))
-        .map(|fault| format!("price table: {fault}"))
-        .collect();
-    if tables.len() > 1 {
-        messages.push(format!(
-            "states {} price tables; a bundle states at most one",
-            tables.len()
-        ));
+fn nova_item_design(
+    decl: &nova_lang::ast::ItemDecl,
+    anchor_prices: &BTreeMap<nova_lang::ast::SlashId, u64>,
+) -> ItemDesign {
+    ItemDesign {
+        id: ItemDesignId::from(decl.id.as_str()),
+        name: decl.name.clone(),
+        about: decl.description.clone(),
+        category: ItemCategoryType::Material,
+        mass_g: decl.mass_g.min(u64::from(u32::MAX)) as u32,
+        target_price_cr: anchor_prices
+            .get(&decl.id)
+            .map(|&cr| cr.min(u64::from(u32::MAX)) as u32),
     }
-    if base && tables.is_empty() {
-        messages.push("states no price table; base must state one".to_string());
+}
+
+fn repair_consumable(handler: &nova_lang::ast::EventHandler) -> Option<ConsumableDesign> {
+    use nova_lang::ast::CallArgValue;
+
+    if handler.event != "OnItemUsed" {
+        return None;
     }
-    messages
-        .into_iter()
-        .map(|message| nova_scenario::prelude::LintIssue {
-            severity: nova_scenario::prelude::LintSeverity::Error,
-            scenario: mod_id.to_string(),
-            message,
-        })
-        .collect()
+    let named = |arg: &nova_lang::ast::CallArg, name| arg.name.as_deref() == Some(name);
+    let item = handler
+        .filters
+        .iter()
+        .filter(|filter| filter.name == "item")
+        .find_map(|filter| {
+            filter.args.iter().find_map(|arg| match &arg.value {
+                CallArgValue::SlashId(id) if named(arg, "id") => Some(id),
+                _ => None,
+            })
+        })?;
+    let action = handler
+        .actions
+        .iter()
+        .find(|action| action.name == "repair_section")?;
+    let get = |name| {
+        action
+            .args
+            .iter()
+            .find(|arg| named(arg, name))
+            .map(|arg| &arg.value)
+    };
+    let positive = |value: f64| {
+        let value = value as f32;
+        (value.is_finite() && value > 0.0).then_some(value)
+    };
+    let health = match get("health").or_else(|| get("amount"))? {
+        CallArgValue::Int(value) => positive(*value as f64)?,
+        CallArgValue::Float(value) => positive(*value)?,
+        _ => return None,
+    };
+    let duration_secs = match get("duration") {
+        None => 1.0,
+        Some(CallArgValue::DurationSecs(value)) => positive(*value)?,
+        _ => return None,
+    };
+    Some(ConsumableDesign {
+        item: item.as_str().into(),
+        effect: ConsumableType::Repair {
+            health,
+            duration_secs,
+        },
+    })
 }
 
 /// Every error [`lint_section_config`](nova_scenario::prelude::lint_section_config)
@@ -967,7 +1160,7 @@ fn section_errors(
             .iter()
             .filter_map(|section| match &section.source {
                 SectionSource::Inline(inline) => {
-                    nova_scenario::prelude::lint_strip_keep(inline, mod_id)
+                    nova_scenario::prelude::lint_strip_keep(inline, None, mod_id)
                 }
                 SectionSource::Prototype { .. } => None,
             })
@@ -1167,22 +1360,18 @@ pub struct MergeOutcome {
     /// replaces a base role by declaring the same id. The order is what a
     /// role picker lists.
     pub start_roles: Vec<StartRole>,
-    /// The price table of the last bundle that states one: a mod replaces the
-    /// whole table. `None` only when no bundle states one, which the gate in
-    /// [`register_bundles`] refuses for a base pack.
-    pub price_table: Option<PriceTable>,
-    /// Trade profiles in registration order, overlaid last-wins by id - so a
-    /// mod replaces a base profile by declaring the same id.
-    pub trade_profiles: Vec<TradeProfileDesign>,
+    /// Authored board and milestone jobs by ID.
+    pub job_designs: std::collections::BTreeMap<nova_gameplay::prelude::JobDesignId, JobDesign>,
+    /// Cargo tables in registration order, overlaid last-wins by ID.
+    pub cargo_tables: Vec<CargoDesign>,
+    /// Authored repair rules, overlaid by pattern.
+    pub hull_repairs: GameHullRepairs,
     /// Recipes in registration order, overlaid last-wins by id - so a mod
     /// replaces a base recipe by declaring the same id.
     pub recipes: Vec<RecipeDesign>,
     /// Consumables in registration order, overlaid last-wins by item - so a
     /// mod replaces a base consumable by declaring the same item.
     pub consumables: Vec<ConsumableDesign>,
-    /// Research packs in registration order, overlaid last-wins by item - so
-    /// a mod replaces a base pack by declaring the same item.
-    pub research_packs: Vec<ResearchPackDesign>,
     /// Research nodes in registration order, overlaid last-wins by id in
     /// the place of the node replaced - so a mod replaces a base node by
     /// declaring the same id, and the tree keeps its row order.
@@ -1275,7 +1464,7 @@ fn compiled_catalog(
     let palettes = palettes
         .into_iter()
         .filter(|palette| {
-            let faults = palette.faults(&styles);
+            let faults = palette.faults();
             for fault in &faults {
                 error!("register_bundles: palette '{}': {fault}", palette.id);
             }
@@ -1350,16 +1539,22 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
         },
         // A Vec, overlaid in place, so a mod's replacement keeps the base
         // role's place in the picker.
+        Content::Job(job) => {
+            into.job_designs.insert(job.id.clone(), job.clone());
+        }
         Content::StartRole(role) => match into.start_roles.iter_mut().find(|r| r.id == role.id) {
             Some(existing) => *existing = role.clone(),
             None => into.start_roles.push(role.clone()),
         },
-        // One table, not a registry: a later bundle replaces it whole.
-        Content::PriceTable(table) => into.price_table = Some(table.clone()),
-        Content::TradeProfile(profile) => {
-            match into.trade_profiles.iter_mut().find(|p| p.id == profile.id) {
+        Content::HullRepair(rule) => {
+            into.hull_repairs
+                .0
+                .insert(rule.target.clone(), rule.clone());
+        }
+        Content::Cargo(profile) => {
+            match into.cargo_tables.iter_mut().find(|p| p.id == profile.id) {
                 Some(existing) => *existing = profile.clone(),
-                None => into.trade_profiles.push(profile.clone()),
+                None => into.cargo_tables.push(profile.clone()),
             }
         }
         Content::Recipe(recipe) => match into.recipes.iter_mut().find(|r| r.id == recipe.id) {
@@ -1374,16 +1569,6 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
             {
                 Some(existing) => *existing = consumable.clone(),
                 None => into.consumables.push(consumable.clone()),
-            }
-        }
-        Content::ResearchPack(pack) => {
-            match into
-                .research_packs
-                .iter_mut()
-                .find(|existing| existing.item == pack.item)
-            {
-                Some(existing) => *existing = pack.clone(),
-                None => into.research_packs.push(pack.clone()),
             }
         }
         Content::ResearchNode(node) => {
@@ -1782,6 +1967,7 @@ mod tests {
     fn bundle(id: &str, dependencies: &[&str]) -> BundleAsset {
         BundleAsset {
             content: Vec::new(),
+            nova_files: Vec::new(),
             meta: nova_modding::prelude::ModMeta {
                 dependencies: dependencies.iter().map(ToString::to_string).collect(),
                 ..Default::default()

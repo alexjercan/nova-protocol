@@ -625,7 +625,13 @@ fn the_ship_page_queue_scrolls_when_its_rows_overflow() {
     let jobs = (1..=JOBS)
         .map(|index| {
             let section = app.world_mut().spawn_empty().id();
-            RepairJob::plates(format!("hull_{index}"), section, format!("HULL-{index}"), 1)
+            RepairJob::plates(
+                format!("hull_{index}"),
+                section,
+                format!("HULL-{index}"),
+                1,
+                ("HullPlate".into(), 20.0, 4.0),
+            )
         })
         .collect();
     app.world_mut().spawn((

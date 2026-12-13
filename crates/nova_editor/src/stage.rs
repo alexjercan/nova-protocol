@@ -503,6 +503,7 @@ mod tests {
         );
         assert_eq!(
             trigger_radius(&ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 radius: Meters(30.0),
                 initial_velocity: MetersPerSecond3::ZERO,
                 texture: AssetRef::from("self://textures/rock.png"),

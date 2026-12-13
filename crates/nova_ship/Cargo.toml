@@ -37,6 +37,7 @@ nova_ui = { path = "../nova_ui" }
 bevy_rand = { version = "0.16.0", features = ["wasm_js"] }
 
 [dev-dependencies]
+nova_lang = { path = "../nova_lang" }
 # RON round-trip test for the section configs' serde impls (behind the
 # `serde` feature).
 ron = { version = "0.12" }

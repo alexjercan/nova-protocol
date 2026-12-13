@@ -621,6 +621,9 @@ pub fn plan_hail_offer(
     };
     let reward = job_reward(&kind, leg_m, 0, advancement, fee_cr, items);
     Some(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::hail(caller.clone(), serial),
         kind,
         target: caller.clone(),
@@ -689,6 +692,9 @@ mod tests {
     fn distress_offer(caller: &GeneratedBodyId) -> EncounterOffer {
         EncounterOffer {
             job: Job {
+                job_id: None,
+                item_ask_cr: 0,
+                target_sections: 0,
                 id: JobId::hail(caller.clone(), 4),
                 kind: JobType::Distress {
                     caller: caller.clone(),
@@ -1020,7 +1026,7 @@ mod tests {
         assert!(refusal.contains("pays nothing"), "{refusal}");
 
         let (designs, mut record) = offered();
-        record.offer.as_mut().unwrap().job.kind = JobType::Procure {
+        record.offer.as_mut().unwrap().job.kind = JobType::Delivery {
             item: "IronOre".into(),
             count: 2,
         };

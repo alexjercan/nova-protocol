@@ -26,10 +26,10 @@ use std::collections::BTreeMap;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::{
-    plan_section_rebuild, DerelictShipMarker, GameItems, ItemDesignId, PlayerSpaceshipMarker,
-    RecipePayment, SectionMarker, SectionRebuildRefusalType, ShipCredits, ShipInventory,
-    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationBuilds, StationMarker,
-    StationPartner,
+    plan_section_rebuild, DerelictShipMarker, GameItems, GameRecipes, ItemDesignId,
+    PlayerSpaceshipMarker, RecipePayment, SectionMarker, SectionRebuildRefusalType, ShipCredits,
+    ShipInventory, ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationBuilds,
+    StationMarker, StationPartner,
 };
 
 use super::prelude::{
@@ -256,6 +256,7 @@ impl ResolvedRebuildSite<'_> {
     pub fn plan(
         &self,
         items: &GameItems,
+        recipes: &GameRecipes,
         section: &DesignSection,
         own: &ShipInventory,
         own_cr: u32,
@@ -295,10 +296,13 @@ impl ResolvedRebuildSite<'_> {
             );
             return Err(SectionRebuildRefusalType::NoRebuildSite);
         };
+        let recipe = recipes
+            .section_recipe(&section.config.base.id)
+            .ok_or(SectionRebuildRefusalType::NotBuilt)?;
         plan_section_rebuild(
             items,
             &section.config.base.id,
-            &section.config.base.build,
+            &recipe.inputs,
             partner,
             own_cr,
             facts.lost,
@@ -333,9 +337,13 @@ impl ResolvedRebuildSite<'_> {
         let (.., mut own_reports) = holds
             .get_mut(self.player)
             .expect("the player ship carries a hold");
+        let mut parts = payment.from_hold.clone();
+        for (item, count) in &payment.bought {
+            *parts.entry(item.clone()).or_default() += count;
+        }
         own_reports.0.push(ShipInventoryReport::Rebuilt {
             section: code,
-            parts: section.config.base.build.parts.clone(),
+            parts,
             price_cr: payment.price_cr,
         });
         commands.trigger(SectionRebuildRequest {
@@ -365,7 +373,7 @@ pub fn claimed_hold(hold: &ShipInventory, claim: &BTreeMap<ItemDesignId, u32>) -
 /// section's mount points join the live sections only after its spawn.
 pub fn rebuild_pending_sections(
     mut commands: Commands,
-    items: Option<Res<GameItems>>,
+    catalogs: (Option<Res<GameItems>>, Option<Res<GameRecipes>>),
     site: RebuildSite,
     mut holds: SiteHolds,
     mut q_jobs: Query<
@@ -383,7 +391,7 @@ pub fn rebuild_pending_sections(
     {
         return;
     }
-    let Some(items) = items.as_deref() else {
+    let (Some(items), Some(recipes)) = (catalogs.0.as_deref(), catalogs.1.as_deref()) else {
         return;
     };
     let Some(resolved) = site.resolve() else {
@@ -412,7 +420,7 @@ pub fn rebuild_pending_sections(
                 let section = resolved.design.get(&job.section)?;
                 let mine = claimed_hold(own, claim);
                 resolved
-                    .plan(items, section, &mine, own_cr.0, stock)
+                    .plan(items, recipes, section, &mine, own_cr.0, stock)
                     .ok()
                     .map(|payment| (index, payment))
             })

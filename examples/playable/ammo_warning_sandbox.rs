@@ -121,19 +121,18 @@ const TURRET_SEAT: Vec3 = Vec3::new(0.0, -0.25, 0.0);
 fn gunboat() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            part("bow", REINFORCED_HULL_SECTION_ID, Vec3::NEG_Z),
+            part("bow", "reinforced_hull_section", Vec3::NEG_Z),
             part(
                 "pdc",
-                PDC_KINETIC_TURRET_SECTION_ID,
+                "pdc_kinetic_turret_section",
                 Vec3::new(0.0, 1.0, -1.0) + TURRET_SEAT,
             ),
-            part("bridge", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
-            part("shoulder_port", LIGHT_HULL_SECTION_ID, Vec3::NEG_X),
-            part("shoulder_starboard", LIGHT_HULL_SECTION_ID, Vec3::X),
-            part("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z),
+            part("bridge", "basic_controller_section", Vec3::ZERO),
+            part("shoulder_port", "light_hull_section", Vec3::NEG_X),
+            part("shoulder_starboard", "light_hull_section", Vec3::X),
+            part("drive", "basic_thruster_section", Vec3::Z),
         ],
         presentation: ShipPresentationConfig {
-            skin: true,
             style: Some("industrial".to_string()),
             ..ShipPresentationConfig::base_voice()
         },
@@ -148,7 +147,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             design: ShipDesignSource::Inline(gunboat()),
-            inventory: station_void::stock(&[(ItemRoleType::PdcRound.id(), HOLD_ROUNDS)]),
+            inventory: station_void::stock(&[("PdcRound", HOLD_ROUNDS)]),
             ..default()
         },
     );
@@ -216,7 +215,7 @@ fn draw_the_reserve(
     {
         panel.line(format!("PDC magazine: {}/{}", ammo.rounds, ammo.capacity));
     }
-    let reserve = hold.count(&ItemDesignId::from(ItemRoleType::PdcRound));
+    let reserve = hold.count(&ItemDesignId::from("PdcRound"));
     let warning = ammo_reserve_warning(reserve, MAGAZINE);
     panel.line(format!(
         "Hold: {reserve} PDC rounds, LOW under {MAGAZINE}: {}",
@@ -340,7 +339,7 @@ mod smoke {
         world
             .get::<ShipInventory>(player)
             .expect("ammo_warning_sandbox: the player carries a hold")
-            .count(&ItemDesignId::from(ItemRoleType::PdcRound))
+            .count(&ItemDesignId::from("PdcRound"))
     }
 
     fn player_turret(world: &World) -> bool {
@@ -361,7 +360,7 @@ mod smoke {
             .get::<AmmoReserveWarnings>(player)
             .expect("ammo_warning_sandbox: the player root carries the reserve levels");
         assert_eq!(
-            warnings.warning(&ItemDesignId::from(ItemRoleType::PdcRound)),
+            warnings.warning(&ItemDesignId::from("PdcRound")),
             None,
             "ammo_warning_sandbox: 600 rounds is over the line"
         );
@@ -414,11 +413,7 @@ mod smoke {
         world
             .get_mut::<ShipInventory>(player)
             .expect("ammo_warning_sandbox: the player carries a hold")
-            .add(
-                &items,
-                &ItemDesignId::from(ItemRoleType::PdcRound),
-                HOLD_ROUNDS,
-            );
+            .add(&items, &ItemDesignId::from("PdcRound"), HOLD_ROUNDS);
         info!("ammo_warning_sandbox: restocked {HOLD_ROUNDS} rounds");
     }
 

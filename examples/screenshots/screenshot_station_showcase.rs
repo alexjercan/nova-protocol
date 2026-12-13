@@ -224,6 +224,7 @@ fn load_row(
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Station(StationConfig {
+                    market: None,
                     design: source,
                     allegiance: Allegiance::Neutral,
                     derelict: false,

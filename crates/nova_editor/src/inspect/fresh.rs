@@ -12,7 +12,6 @@
 //! offers only what can be built, so the error is never a row a builder sees.
 
 use bevy::reflect::{list::DynamicList, map::DynamicMap};
-use nova_gameplay::prelude::PriceFactor;
 
 use super::*;
 use crate::node::ObjectChoice;
@@ -214,7 +213,7 @@ fn seeded(info: &'static TypeInfo) -> Option<Box<dyn PartialReflect>> {
 fn seeds() -> &'static [Box<dyn PartialReflect>] {
     static SEEDS: std::sync::OnceLock<Vec<Box<dyn PartialReflect>>> = std::sync::OnceLock::new();
     SEEDS.get_or_init(|| {
-        let mut seeds: Vec<Box<dyn PartialReflect>> = vec![Box::new(PriceFactor::ONE)];
+        let mut seeds: Vec<Box<dyn PartialReflect>> = Vec::new();
         for choice in ObjectChoice::ALL {
             let stock = choice.stock().kind;
             if let ReflectRef::Enum(kind) = stock.reflect_ref() {

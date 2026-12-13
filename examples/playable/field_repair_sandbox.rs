@@ -85,6 +85,9 @@ const PORT_PARTS: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 
 const INTRO: &str =
     "Hurt and portless: Tab, Hull, Remove lost HULL-2, Repair a plate, then close Tab and fly.";
 
+const HULL_PLATE_HEALTH: f32 = 45.0;
+const PLATE_REPAIR_SECS: f32 = 4.0;
+
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(field_repair_plugin)
@@ -120,7 +123,7 @@ fn field_repair_plugin(app: &mut App) {
 }
 
 fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
-    let mut stacks = vec![(ItemRoleType::HullPlate.id(), PLATES)];
+    let mut stacks = vec![("HullPlate", PLATES)];
     stacks.extend(PORT_PARTS);
     let player = station_void::player(
         PLAYER_NAME,
@@ -240,7 +243,7 @@ fn draw_the_repairs(
             job.remaining_secs().unwrap_or(0.0)
         ));
     }
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("HullPlate");
     let parts: Vec<String> = PORT_PARTS
         .iter()
         .map(|(id, _)| {
@@ -382,7 +385,7 @@ mod smoke {
                 "field_repair_sandbox: {id} is hurt: {health:?}"
             );
         }
-        assert_eq!(held(world, ItemRoleType::HullPlate.id()), PLATES);
+        assert_eq!(held(world, "HullPlate"), PLATES);
         for (id, count) in PORT_PARTS {
             assert_eq!(held(world, id), count, "field_repair_sandbox: {id} aboard");
         }
@@ -586,7 +589,7 @@ mod smoke {
         };
         assert_eq!(*target, section);
         assert_eq!(*queued, needed.min(PLATES), "field_repair_sandbox: Max");
-        assert_eq!(held(world, ItemRoleType::HullPlate.id()), PLATES);
+        assert_eq!(held(world, "HullPlate"), PLATES);
         let queued = *queued;
         world.resource_mut::<Staging>().repair = Some((health.current, queued));
         info!("field_repair_sandbox: PASS the pane started a plate job of {queued} plates");
@@ -605,7 +608,7 @@ mod smoke {
             (from + queued as f32 * HULL_PLATE_HEALTH).min(health.max),
             "field_repair_sandbox: the plate was repaired from {from}"
         );
-        assert_eq!(held(world, ItemRoleType::HullPlate.id()), PLATES - queued);
+        assert_eq!(held(world, "HullPlate"), PLATES - queued);
         for (id, count) in PORT_PARTS {
             assert_eq!(held(world, id), count, "field_repair_sandbox: {id} aboard");
         }

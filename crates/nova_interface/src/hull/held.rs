@@ -111,6 +111,7 @@ pub(crate) fn update_hull_held_block(
     subject: Res<HullViewSubject>,
     preview: Res<HullPlacementPreview>,
     items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
     sections: Option<Res<GameSections>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
@@ -163,7 +164,7 @@ pub(crate) fn update_hull_held_block(
         })?;
         Some(plan_recipe_payment(
             items,
-            &offered.base.build,
+            &recipes.as_deref()?.section_recipe(&offered.base.id)?.inputs,
             stock,
             stock_cr,
             own,

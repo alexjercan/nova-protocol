@@ -4,8 +4,8 @@ A Nova Protocol mod is a folder that contains one bundle manifest, one or more
 content files, and any art or audio that the mod owns. Content files can define
 nineteen kinds of reusable item: campaigns, scenarios, ship sections, whole
 ships, stations, ship skin styles, faction palettes, training lessons, UI
-themes, items, start roles, price tables, trade profiles, recipes,
-consumables, research packs, research nodes, encounters, and music tracks.
+themes, items, start roles, cargo tables, recipes,
+consumables, research nodes, encounters, and music tracks.
 
 The editor writes this same layout. Open **Sandbox** on the main menu to
 make a mod without hand-editing a file. Its Assets tab shows the items as file
@@ -189,19 +189,17 @@ nineteen item kinds:
             description: "A custom armor block.",
             health: 150.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 80,
-                parts: {"Frame": 1, "Panel": 1},
-                strip_yield: 0.5,
-                // Optional: a whole section gives back at least one.
-                strip_keep: Some("Panel"),
-            ),
+            strip_keep: Some("Panel"),
         ),
         kind: Hull((
             render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
         )),
+    )),
+    Recipe((
+        id: "my_mod/assemble_hull",
+        inputs: [("Frame", 1), ("Panel", 1)],
+        output: Section("my_mod_hull"),
+        duration_secs: None,
     )),
     Ship((
         id: "my_corvette",
@@ -224,11 +222,12 @@ nineteen item kinds:
         about: "A light freighter with no weapons.",
         hull: "light_freighter",
         kit: (credits: 2000, stock: {"Rations": 50}),
-        jobs: Trade,
+
         goal: (
             title: "Courier runs",
-            kind: CargoRuns(jobs: 3),
+            steps: [(job: "base/freight_delivery", count: 3)],
         ),
+        research_grants: [],
         lore: "Couriers carry what stations cannot make.",
     )),
     Style((
@@ -261,10 +260,8 @@ nineteen item kinds:
     Recipe((
         id: "my_mod/survey_core",
         inputs: [("SalvagedParts", 1)],
-        output: ("my_mod/survey_core", 1),
-        duration_secs: 12.0,
-        station_fee_cr: 2,
-        tier: T1,
+        output: Item("my_mod/survey_core", 1),
+        duration_secs: Some(12.0),
     )),
     Consumable((
         item: "RepairKit",
@@ -296,39 +293,24 @@ nineteen item kinds:
 
 An `Item` adds a new entry to the item catalog, or replaces one your mod
 depends on. Every field is required: `id`, `name` and `about` are not blank;
-`category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Food`, `Parts`,
-`Contraband`, `Research`. `Raw` is mined ore; a `Material` is what a recipe
-refines or combines, and a section build takes only `Parts`, never a
-`Material`. The market of a living lawful station does not buy or sell a
-`Contraband` item, see [Stations](../stations/). `mass_g` is above 0.
+`category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Medical`, `Food`,
+`Parts`, or `Contraband`. A supply job for `Medical` stock reads as a rescue.
+A lawful market does not deal in `Contraband`; see [Stations](../stations/).
+`mass_g` must be above 0 and no greater than `1000000`, so one item fits a
+canister. `target_price_cr` is a positive credit anchor or `None` for an item
+that is not traded.
 
-`market` is `Traded(lot, ask_cr, bid_cr)` or `CraftOnly`. For `Traded`,
-`lot` is above 0 and `bid_cr` is at most `ask_cr`. `ask_cr` and `bid_cr`
-price one lot of `lot` items, not one item: a trade pays its share, rounded
-up for a Buy and down for a Sell, see
-[Reference price](../prices/#how-a-trader-prices). A `CraftOnly` item has no
-price: no market buys, sells or stocks it, a job never asks for it, and the
-Inventory pane shows no price for it. Only a `Research` item is
-`CraftOnly`, and every `Research` item is: it is a research pack, made by a
-recipe and named by a `ResearchPack` design, see
-[Research packs](#research-packs). A recipe input, a section build part, a
-trade profile and a station stock never name a `CraftOnly` item. Any ship's stock, a cargo
-canister, or a trade may carry the id, mod items included. The base game
-must define eleven role ids that the game itself uses: `HullPlate` feeds a
-repair, the ammunition feeds a weapon's reload, the ores are mining yield,
-generated ships draw the two trade goods `Rations` and
-`SalvagedParts`, and a supply job that asks for `Medkit` reads as a
-rescue. A role id keeps its category: `HullPlate` and `Medkit` are `Repair`;
-`PdcRound`, `RailSlug` and `Torpedo` are `Ammo`; `StoneOre`, `IronOre`,
-`WaterIce` and `CarbonOre` are `Raw`; `Rations` is `Food`; `SalvagedParts`
-is `Parts`. Every item fits one cargo canister, so its `mass_g` is at most
-`1000000`. A mod that depends on the base game may replace a role id whole,
-with its own `name`, `about`, `mass_g` and `market`, but not another
-`category`. A replacement that breaks either rule is an
-error. An id two unrelated packs both define is refused in both, whatever
-load order; a pack that depends on the id's owner may replace it whole. See
-[Scenario objects](../objects/#inventory) for the item table and the stock
-format.
+Content references item IDs directly. A weapon authors its `ammo` ID, a RON
+asteroid kind names an [asteroid cargo table](../cargo/), and a hull repair
+names the item to consume. A dependent mod may replace an item definition.
+Two unrelated packs cannot define the same ID.
+
+### Hull repairs
+
+A RON `HullRepair` rule gives a section pattern, an item, health restored per
+item, and the time per item in seconds. The matching exact prototype rule
+wins over the matching namespace rule, then the global rule. The base rule
+consumes one hull plate to restore up to 45 HP in 4 s.
 
 Splitting these into `campaign.content.ron`, `scenarios.content.ron`, and
 `sections.content.ron` is a readability convention, not a loader requirement.
@@ -336,17 +318,15 @@ Large mods can use one scenario per file and list all of them in `content`.
 
 ### Recipes
 
-A `Recipe` is one row of the Craft list, see [Craft](../stations/#craft).
-Every field is required. The base iron plate:
+Item outputs go to [Craft](../stations/#craft); section outputs supply
+instant assembly costs to [Hull](../sections/#build-recipe). The base iron plate:
 
 ```ron
 Recipe((
     id: "base/iron_plate",
     inputs: [("IronOre", 2)],
-    output: ("IronPlate", 1),
-    duration_secs: 6.0,
-    station_fee_cr: 2,
-    tier: T1,
+    output: Item("IronPlate", 1),
+    duration_secs: Some(6.0),
 )),
 ```
 
@@ -354,10 +334,8 @@ Recipe((
 |---|---|
 | `id` | what the recipe is known by. Prefix it with your mod id. A base id such as `base/pdc_round` replaces that recipe whole |
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
-| `output` | the `(item, count)` one batch makes |
-| `duration_secs` | game seconds one batch runs |
-| `station_fee_cr` | credits a batch the recipe pays a station that crafts it for the player. It runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does, docked or not. Else it runs only docked at a living station whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe, and pays this fee. A station the player owns takes no fee |
-| `tier` | `T1`, `T2` or `T3`: the recipe's band, which a Craft list row shows on hover. The node that opens a recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft list lists only the recipes that run where the ship is: a recipe the player cannot run on board and that is above the docked station's tier is not listed unless the station's research opens it there |
+| `output` | `Item(id, count)` for Craft, or `Section(id)` for Hull |
+| `duration_secs` | `Some(seconds)` for timed item batches; `None` for instant section assembly |
 
 Lint, then load, refuse a recipe that:
 
@@ -368,7 +346,7 @@ Lint, then load, refuse a recipe that:
 - makes an output another recipe already makes: one recipe per output, so a
   Craft can queue the craft of an input it lacks. Replace the other recipe by
   its id instead;
-- runs `0` seconds, a negative time, or a time that is not finite;
+- has a nonpositive, nonfinite or absent item craft time, or a duration on a section assembly;
 - costs less than its output sells for: the inputs at their `ask_cr` must be
   at least the output's `bid_cr`, as a recipe may run on board with no fee, each price as the share of its
   `lot`. Otherwise a player buys the inputs, crafts and sells at a profit
@@ -376,52 +354,8 @@ Lint, then load, refuse a recipe that:
   does not judge it;
 - takes a `CraftOnly` item as an input;
 - makes an output heavier than its inputs, so a batch always fits the cargo;
-- has a tier below the tier of the recipe that makes one of its inputs, so a
-  station that crafts a recipe can craft its whole chain. The base steel is
-  `T2`, so armor plate, torpedoes and rail slugs, which take it, are `T2` or
-  more;
-- has a tier floor below the lowest `advancement` of a
-  section that reloads its output from the cargo. A station that cannot
-  build a railgun must not make rail slugs: the base rail slug is `T3`, with
-  the railgun lance at 0.5.
-
-A section whose `advancement` is below the floor of a part's recipe tier is
-refused too, see [Build recipe](../sections/#build-recipe).
-
-The price, mass and tier rules read the merged catalog. When a mod replaces
-an input, the output, an input's recipe or a section that fires the output and
-breaks a rule, that mod is refused, not the pack it depends on.
-
-### Research packs
-
-<!-- Format and rules: crates/nova_gameplay/src/research.rs
-     (`ResearchPackDesign`, `research_pack_faults`); merged-catalog rules:
-     crates/nova_assets/src/items.rs `item_pack_faults`; base:
-     assets/base/research/base.content.ron. -->
-
-A `ResearchPack` names a `Research` item and the research tier it serves.
-Its key is `item`. Every field is required. The base research pack:
-
-```ron
-ResearchPack((
-    item: "ResearchPack",
-    tier: T1,
-)),
-```
-
-| field | meaning |
-|---|---|
-| `item` | the `Research` item this design describes |
-| `tier` | `T1`, `T2` or `T3`: the tier of the recipe that makes the pack |
-
-Lint, then load, refuse a research pack whose `item` names no item or an
-item that is not `Research`, a pack no recipe makes, a pack whose `tier`
-differs from its recipe's tier, and a `Research` item with no research
-pack. Two mods define one research pack only along a dependency chain, as an
-item; the mod that depends on the other replaces the whole entry.
-The base game ships three: `ResearchPack` (T1, opened by no node),
-`AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, each opened by its
-band marker). See [Research for mods](../research/) for the whole rule set.
+The price and mass rules read the merged catalog. A mod that breaks a rule
+by replacing a recipe or item is refused.
 
 ### Research nodes
 
@@ -439,14 +373,12 @@ ResearchNode((
     id: "example/plated_hulls",
     name: "Plated hulls (Example Mod)",
     about: "The plated hull section.",
-    tier: T1,
     needs: ["base/t1_core"],
     units: 15,
     unit_secs: 20.0,
     packs: {"ResearchPack": 1},
-    effects: [UnlockSection("example_plated_hull_section")],
+    effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
     repeats: false,
-    generation: Always(threshold: 0.1),
 )),
 ```
 
@@ -454,26 +386,15 @@ ResearchNode((
 |---|---|
 | `id` | the node id; a station's `research` names it |
 | `name`, `about` | what the Research pane shows. Not empty |
-| `tier` | `T1`, `T2` or `T3`: the research band it shows in, at least the highest band its closure marks and each need's `tier`. Each node of a band other than its marker needs the marker |
-| `needs` | the nodes it needs: known ids, no repeats, no cycle. Empty only at the one root, `base/t1_core` |
-| `units`, `unit_secs` | how many units it takes and the game seconds of one. Above 0; 0 only at the root |
-| `packs` | the research packs one unit spends, by pack item. Each a known research pack of at most the node's tier, each count above 0. Empty only at the root |
-| `effects` | at least one: `ResearchTier(T2)` or `ResearchTier(T3)`, which marks the first node of a research band and opens nothing (one node marks each band, the root marks `T1`, and a marker needs only lower bands), `UnlockRecipe(id)` of a recipe, which the player's ships then craft on board with no fee, a station that holds the node crafts above its tier, and every station the player owns then crafts, `UnlockSection(id)`, `UnlockSectionWith(section: id, with: node)`, which opens the section once the holder also holds `with`, in either order, `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil` or `RailReload`, `Approach(stat: .., percent: ..)` of any of these but `StorageCap`, or `SalvageRecovery(percent: ..)`, which a wreck Strip pays. Rules: [Effects](../research/#effects) |
+| `needs` | the nodes it needs: known ids, no repeats, no cycle. A node may have no prerequisites. |
+| `units`, `unit_secs` | how many units it takes and the game seconds of one. Positive for paid nodes; zero for free starting nodes |
+| `packs` | the items one unit spends, by item ID. Each ID must exist, and each count must be above 0. Empty only for free starting nodes |
+| `effects` | Recipe unlocks by recipe ID, stat bonuses or salvage recovery. See [Effects](../research/#effects). |
 | `repeats` | whether the player may research it again once done; each level takes 5 units more. See [Repeating nodes](../research/#repeating-nodes) |
-| `generation` | `Always(threshold: ..)`: every generated station at or above the threshold holds it. `Drawn(threshold: ..)`: a seeded half of them do. The threshold is in [0, 1], at least each need's, each opened section's advancement and each opened recipe's tier floor |
 
-Lint, then load, refuse a tree with no root or two, a band marked by no node
-or by two, a marker that needs a node of its own band or above, a node of a
-band that does not need its marker, a node of the root or a marker's needs
-that is `Drawn`, a
-section that no node opens or two nodes open, a recipe that two nodes
-open, a `T1` `Station` recipe a node opens, an effect outside its rule, a
-repeating root and a repeating node that marks a band, or opens a recipe or
-a section. Two mods define one node only along a dependency chain, as an item; the mod that depends on
-the other replaces the whole node, and the node keeps its row on the
-Research pane. A mod that adds a section adds the node that opens it. See
-[Research for mods](../research/) for every lint fault, the tree layout and
-how saves name nodes.
+Lint and load reject unknown IDs, cyclic prerequisites, invalid costs and
+invalid effects. Multiple nodes may unlock the same recipe; any one is
+enough. A mod may replace a research node from a dependency by ID.
 
 ### Consumables
 
@@ -505,8 +426,6 @@ a ship runs one repair at a time.
 Lint, then load, refuse a pack whose consumable:
 
 - names an item no loaded pack defines;
-- names a role id the game spends itself, such as `HullPlate` or `Torpedo`
-  (see [Content files](#content-files));
 - runs a `duration_secs` that is not above 0 and at most 60;
 - heals a `health` that is not finite or not above 0;
 - is defined twice in one pack.
@@ -656,10 +575,8 @@ Lint, then load, refuse a pack whose track:
 - A [UI theme](../ui-themes/) is the look the whole interface paints in: the
   palette, the metrics, and the paint of every control in every state. The
   player picks one in Settings.
-- A [price table](../prices/) holds the factors a generated trader prices
-  every item by. One table: a mod that states one replaces it.
-- A [trade profile](../trade-profiles/) says what a visiting ship trades with a
-  station and which jobs it posts on the station's board.
+- [Market pricing](../prices/) uses `.nova` pricing constants for generated traders.
+- A [cargo table](../cargo/) gives generated bodies starting items and credits.
 - An [item](../objects/#inventory) is one entry in the catalog a ship's stock,
   a cargo canister, or a trade can carry - what it is called, what it is for,
   what it weighs, and what a trader pays for it.
@@ -667,7 +584,7 @@ Lint, then load, refuse a pack whose track:
   a station.
 - A [consumable](#consumables) makes an item usable from the Inventory pane,
   such as a repair kit.
-- A [research node and a research pack](../research/) make the station
+- A [research node](../research/) makes the station
   research tree: what each node opens, what it costs, and the packs it spends.
 - An [encounter](#encounters) is one thing the open world may put ahead of the
   player on a long flight, such as a distress call.
@@ -696,7 +613,7 @@ Content merges by id:
 
 For sections, the key is `base.id`. For campaigns, scenarios, ships, styles,
 lessons, recipes, research nodes, encounters, and UI themes, the key is `id`.
-For consumables and research packs, the key is `item`. Prefix new ids with your mod id to avoid accidental collisions.
+For consumables, the key is `item`. Prefix new ids with your mod id to avoid accidental collisions.
 
 An item id follows a stricter rule: a new id adds, but an id another pack
 already defines is replaced only when your mod depends on that pack, directly
@@ -705,7 +622,7 @@ share an id with no such one-way chain between them are BOTH refused, in
 either load order. A pack that defines one item id twice is refused too. Any
 item error refuses the WHOLE pack, not only the item: a mod is switched off
 with every mod that depends on it, as for a failing section, and an error in
-`base` stops the game. Research packs and research nodes follow this item rule
+`base` stops the game. Research nodes follow this item rule
 too.
 
 `content lint` is stricter than the game here. The game checks only the mods

@@ -87,7 +87,6 @@ pub fn clad(sections: Vec<SpaceshipSectionConfig>, style: &str) -> ShipDesign {
     ShipDesign {
         sections,
         presentation: ShipPresentationConfig {
-            skin: true,
             style: Some(style.to_string()),
             ..default()
         },
@@ -239,6 +238,7 @@ impl NearField {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     radius: self.radius.0,
                     texture: game_assets.asteroid_texture.clone().into(),
                     kind: KIND_ROCK.into(),

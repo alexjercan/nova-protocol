@@ -399,15 +399,15 @@ type JobTargets<'w, 's> = Query<
 fn target_standing(job: &Job, q_targets: &JobTargets) -> bool {
     let standing = |body: &GeneratedBodyId| q_targets.iter().find(|(id, _, _)| *id == body);
     match &job.kind {
-        JobType::Recover {
+        JobType::Salvage {
             wreck, item, count, ..
         } => standing(wreck)
             .and_then(|(_, hold, _)| hold)
             .is_some_and(|hold| hold.count(item) >= *count),
-        JobType::Neutralize { hull, .. } => {
+        JobType::Bounty { hull, .. } => {
             standing(hull).is_some_and(|(_, _, neutralized)| !neutralized)
         }
-        JobType::Procure { .. }
+        JobType::Delivery { .. }
         | JobType::Escort { .. }
         | JobType::Distress { .. }
         | JobType::Supply { .. } => true,
@@ -558,7 +558,7 @@ pub(crate) struct AvailableRow {
     /// The hover of the row's Accept: why it refuses, empty while it works.
     pub(crate) accept_hint: String,
     /// The gate of the row's X: Decline on the hail offer, else the paid
-    /// Drop, hidden away from the board and on a visit posting.
+    /// Drop, hidden away from the board and for scripted postings.
     pub(crate) drop: VerbGate,
     /// The standing hail offer: its X declines at one press.
     pub(crate) hail: bool,
@@ -773,16 +773,14 @@ fn item_sources(
     aboard: &BTreeSet<RecipeDesignId>,
     chart: &Chart,
     hold: Option<&ShipInventory>,
-    own_cr: u32,
 ) -> Vec<String> {
     let crafted = recipes.into_iter().flat_map(|recipes| {
         recipes
-            .iter()
+            .item_recipes()
             .filter(|recipe| recipe.output_item() == item && aboard.contains(&recipe.id))
             .map(|recipe| {
                 let max = hold.map_or(0, |hold| {
-                    craft_batches_max(recipe, CraftModeType::Ship, false, hold, own_cr)
-                        * recipe.output_count()
+                    craft_batches_max(recipe, hold) * recipe.output_count()
                 });
                 format!("Craft on your ship: {max} max")
             })
@@ -813,9 +811,8 @@ fn update_jobs_pane(
     mut commands: Commands,
     mut runtime: ResMut<JobsRuntime>,
     icons: Res<InterfaceIcons>,
-    (items, table, recipes, crafts): (
+    (items, recipes, crafts): (
         Option<Res<GameItems>>,
-        Option<Res<GamePriceTable>>,
         Option<Res<GameRecipes>>,
         CraftStations,
     ),
@@ -851,13 +848,13 @@ fn update_jobs_pane(
     if built.0 != Some(pane) {
         *built = (Some(pane), None);
     }
-    let (Some(items), Some(table)) = (items, table) else {
+    let Some(items) = items else {
         return;
     };
     let fit = hull.fit();
     let partner = jobs_partner(&site, &q_ids);
     let now = clock.play_seconds;
-    let rule = table.0.jobs;
+    let rule = JOB_OFFERS;
     // The bar's share of the window `SlotPosting::remaining` counts down.
     let time_left = |job: &Job, remaining: f64| {
         let window = if matches!(job.kind, JobType::Escort { .. }) {
@@ -1003,7 +1000,7 @@ fn update_jobs_pane(
             AvailableRow {
                 id: job.id.clone(),
                 icon: JobIconType::of(&job.kind),
-                kind: job.kind.display_name(),
+                kind: job.kind.name(),
                 title: job.title(&items),
                 time_left: left.clone(),
                 reward_cr: job.reward.total_cr().into(),
@@ -1042,7 +1039,7 @@ fn update_jobs_pane(
         }
     };
     let sources = |job: &Job, done: bool| {
-        let (JobType::Procure { item, count } | JobType::Supply { item, count, .. }) = &job.kind
+        let (JobType::Delivery { item, count } | JobType::Supply { item, count, .. }) = &job.kind
         else {
             return String::new();
         };
@@ -1055,7 +1052,6 @@ fn update_jobs_pane(
             &crafts.ship_recipes(),
             &chart,
             hold,
-            own_cr.unwrap_or(0),
         )
         .join("\n")
     };
@@ -1070,7 +1066,7 @@ fn update_jobs_pane(
                 id: job.id.clone(),
                 code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
                 icon: JobIconType::of(&job.kind),
-                kind: job.kind.display_name(),
+                kind: job.kind.name(),
                 title: job.title(&items),
                 have,
                 need,
@@ -1422,7 +1418,6 @@ fn apply_job_commands(
     mut runtime: ResMut<JobsRuntime>,
     mut count_up: ResMut<BalanceCountUp>,
     items: Option<Res<GameItems>>,
-    table: Option<Res<GamePriceTable>>,
     mut jobs: ResMut<Jobs>,
     mut postings: ResMut<JobPostings>,
     clock: Res<WorldClock>,
@@ -1445,7 +1440,7 @@ fn apply_job_commands(
     if accepts.is_empty() && hand_ins.is_empty() && drops.is_empty() && refreshes.is_empty() {
         return;
     }
-    let (Some(items), Some(table)) = (items, table) else {
+    let Some(items) = items else {
         accepts.clear();
         hand_ins.clear();
         drops.clear();
@@ -1470,7 +1465,7 @@ fn apply_job_commands(
             runtime.cue.raise(ActionOutcomeType::Refused);
             continue;
         };
-        let expired = !postings.offers(&job.id, table.0.jobs, clock.play_seconds);
+        let expired = !postings.offers(&job.id, JOB_OFFERS, clock.play_seconds);
         let fit = q_holds.p2().fit();
         match plan_board_accept(
             job,
@@ -1602,7 +1597,7 @@ fn apply_job_commands(
         let held = jobs.holds(&command.id);
         let expired = postings
             .slot(&command.id)
-            .is_none_or(|slot| slot.is_expired(table.0.jobs, clock.play_seconds));
+            .is_none_or(|slot| slot.is_expired(JOB_OFFERS, clock.play_seconds));
         let docked = partner
             .as_ref()
             .filter(|(_, _, id)| *id == command.id.poster);
@@ -1688,7 +1683,19 @@ fn apply_goal_hand_ins(
     >,
 ) {
     for command in hand_ins.read() {
-        let reward_cr = match plan_goal_hand_in(&progress, &record, command.step) {
+        let Ok((mut credits, mut reports)) = q_player.single_mut() else {
+            debug!("nova_interface: refused the goal hand-in: no player ship");
+            runtime.cue.raise(ActionOutcomeType::Refused);
+            continue;
+        };
+        let handed_in = match apply_goal_hand_in(
+            &progress,
+            &mut record,
+            command.step,
+            clock.play_seconds,
+            &mut credits,
+            &mut reports,
+        ) {
             Ok(reward_cr) => reward_cr,
             Err(refusal) => {
                 if refusal == GoalHandInRefusalType::NoGoal {
@@ -1708,23 +1715,9 @@ fn apply_goal_hand_ins(
                 continue;
             }
         };
-        let Ok((mut credits, mut reports)) = q_player.single_mut() else {
-            debug!("nova_interface: refused the goal hand-in: no player ship");
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
-        };
-        let Some(paid_cr) = credits.0.checked_add(reward_cr) else {
-            debug!("nova_interface: refused the goal hand-in: the balance would overflow");
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
-        };
-        reports.change_credits(&mut credits, paid_cr, CreditChangeCauseType::GoalReward);
-        record.paid_at.push(clock.play_seconds);
+        let reward_cr = handed_in.reward_cr;
         count_up.raise();
-        commands.trigger(GoalStepHandedIn {
-            step: command.step,
-            reward_cr,
-        });
+        commands.trigger(handed_in);
         info!(
             "nova_interface: handed in goal step {} of '{}' for {reward_cr} cr at {:.1} s of play",
             command.step + 1,

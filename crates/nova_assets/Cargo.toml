@@ -21,6 +21,9 @@ ehttp = { version = "0.7" }
 serde_json = { version = "1" }
 sha2 = { version = "0.10" }
 nova_gameplay = { path = "../nova_gameplay" }
+nova_events = { path = "../nova_events" }
+rand = "0.10.2"
+nova_lang = { path = "../nova_lang", features = ["serde"] }
 nova_sound = { path = "../nova_sound" }
 nova_ship = { path = "../nova_ship", features = ["serde"] }
 nova_hud = { path = "../nova_hud" }
@@ -64,7 +67,8 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 
 [dev-dependencies]
-nova_events = { path = "../nova_events" }
+avian3d = { version = "0.8.0" }
+bevy_rand = { version = "0.16.0", default-features = false, features = ["wyrand"] }
 # `test_items`: a synthetic base pack must define every role item, or the
 # merge refuses it.
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }

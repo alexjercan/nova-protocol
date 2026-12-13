@@ -15,7 +15,7 @@ use nova_input::prelude::{InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{Amount, AmountChanged, AmountField, TableRow, Tooltip, VerbGate},
+    prelude::{Amount, AmountChanged, AmountField, Tooltip, VerbGate},
     theme::{
         base::base_ui_themes, resolve_theme, ActiveUiTheme, UiColorType, HARDWARE_THEME_ID,
         PHOSPHOR_THEME_ID,
@@ -169,7 +169,7 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
         app.world()
             .get::<ShipInventory>(ship)
             .unwrap()
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            .count(&ItemDesignId::from("HullPlate"))
     };
     let queued = |app: &App| -> Vec<(Entity, u32)> {
         app.world()
@@ -185,13 +185,8 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
             })
             .unwrap_or_default()
     };
-    let stock = |count| {
-        ShipInventory::new(
-            &items,
-            400_000,
-            [(ItemDesignId::from(ItemRoleType::HullPlate), count)],
-        )
-    };
+    let stock =
+        |count| ShipInventory::new(&items, 400_000, [(ItemDesignId::from("HullPlate"), count)]);
 
     // No plates: the P key still sends, and no job starts.
     repair(&mut app, &[(hull, 1)]);
@@ -1148,7 +1143,7 @@ fn ship_input_selection_repair_reset_survives_a_missing_player_inventory() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 10)],
+        [(ItemDesignId::from("HullPlate"), 10)],
     ));
     app.world_mut().run_system_once(hull_input).unwrap();
     let runtime = app.world().resource::<HullRuntime>();
@@ -1241,6 +1236,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
 /// A bare [`HullSectionView`] for the pure-helper tests.
 fn view_fixture(kind: SectionClass, health: Option<Health>) -> HullSectionView {
     HullSectionView {
+        repair_rule: ("HullPlate".into(), 20.0, 4.0),
         entity: Entity::PLACEHOLDER,
         code: "PDC-1".to_string(),
         kind,
@@ -1785,7 +1781,12 @@ fn panel_action_state_gates_repair() {
         "a damaged turret with plates is repairable"
     );
     assert!(panel_action_state(&turret, 2, 12).repair_enabled);
-    let all = plate_repair_limit(turret.health.as_ref(), turret.disabled, 12);
+    let all = plate_repair_limit(
+        turret.health.as_ref(),
+        turret.disabled,
+        12,
+        turret.repair_rule.1,
+    );
     assert_eq!(all, 3, "All is the affordable missing-integrity limit");
     assert!(panel_action_state(&turret, all, 12).repair_enabled);
     assert!(!panel_action_state(&turret, 4, 12).repair_enabled);
@@ -1834,7 +1835,7 @@ fn panel_buttons_raise_section_repair_command() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 1)],
+        [(ItemDesignId::from("HullPlate"), 1)],
     ));
     let repair = app
         .world_mut()
@@ -2128,10 +2129,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
         );
     };
 
-    refuse(
-        &mut app,
-        &[(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
-    );
+    refuse(&mut app, &[(ItemDesignId::from("HullPlate"), 2)]);
     disabled_remove(&app);
     assert_eq!(card_display(&mut app), Display::Flex);
     let card = texts_under::<panel::HullSalvageRows>(&mut app);
@@ -2147,15 +2145,13 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
     assert_eq!(card_display(&mut app), Display::None);
     assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
 
-    let recipe = BuildRecipe {
-        credits: 80,
-        parts: [("Panel".into(), 1)].into(),
-        strip_yield: 0.5,
-        strip_keep: Some("Panel".into()),
-    };
+    let panel = ItemDesignId::from("Panel");
+    let inputs = [(panel.clone(), 1)];
     let allow = |app: &mut App, health_share: f32| {
         let parts = StripTarget {
-            recipe: &recipe,
+            inputs: &inputs,
+            strip_yield: 0.5,
+            strip_keep: Some(&panel),
             health_share,
         }
         .parts();
@@ -2196,7 +2192,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 1)],
+        [(ItemDesignId::from("HullPlate"), 1)],
     ));
     app.world_mut()
         .entity_mut(turret)
@@ -2328,7 +2324,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 10)],
+        [(ItemDesignId::from("HullPlate"), 10)],
     ));
     app.world_mut().resource_mut::<HullRuntime>().selected = Some(thruster);
     app.update();
@@ -2366,7 +2362,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 10)],
+        [(ItemDesignId::from("HullPlate"), 10)],
     ));
     app.update();
     assert_eq!(
@@ -2582,7 +2578,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     // with Repair ready, as a selection with plates aboard does.
     app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
         &items,
-        &ItemDesignId::from(ItemRoleType::HullPlate),
+        &ItemDesignId::from("HullPlate"),
         4,
     );
     app.world_mut().run_system_once(update_hull_panel).unwrap();
@@ -2628,7 +2624,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 1)],
+        [(ItemDesignId::from("HullPlate"), 1)],
     ));
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -2724,6 +2720,7 @@ fn rig_ship_viewport(rig: &mut PanePointerRig) -> Entity {
 
 fn rig_section_view(entity: Entity, code: &str) -> HullSectionView {
     HullSectionView {
+        repair_rule: ("HullPlate".into(), 20.0, 4.0),
         entity,
         code: code.to_string(),
         kind: SectionClass::Hull,
@@ -3034,7 +3031,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
             &items,
             400_000,
-            [(ItemDesignId::from(ItemRoleType::HullPlate), 1)],
+            [(ItemDesignId::from("HullPlate"), 1)],
         ));
         app.world_mut()
             .run_system_once(assign_section_codes)
@@ -3284,6 +3281,10 @@ fn thruster_trio_app() -> (App, Entity) {
     app.insert_resource(InterfacePaneType::Hull);
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(test_items());
+    app.insert_resource(GameRecipes::new([
+        nova_gameplay::test_support::test_section_recipe("thr_c", &[("Panel", 1)]),
+    ]));
+    app.init_resource::<GameSalvageConsts>();
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
@@ -3326,7 +3327,6 @@ fn thruster_trio_app() -> (App, Entity) {
                     id: id.to_string(),
                     position: normal * 0.5,
                     normal,
-                    skin: LinkPointSkinType::Clad,
                 })
                 .to_vec(),
                 ..default()
@@ -3373,7 +3373,7 @@ fn thruster_trio_app() -> (App, Entity) {
     let hold = ShipInventory::new(
         &test_items(),
         1_000_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), 20)],
+        [(ItemDesignId::from("HullPlate"), 20), ("Panel".into(), 1)],
     );
     app.world_mut().entity_mut(ship).insert((
         EntityId::new("player"),
@@ -3489,11 +3489,10 @@ const FITTING_SECTIONS: [&str; 4] = ["light_hull", "pdc", "t2part", "granted"];
 /// `pdc`, T1, which opens `pdc`; `t2part`, T2, which opens `t2part`; and
 /// `grant`, T1, which opens `granted`.
 fn fitting_tree() -> GameResearchTree {
-    let node = |id: &str, tier, effects| ResearchNodeDesign {
+    let node = |id: &str, effects| ResearchNodeDesign {
         id: id.into(),
         name: id.to_string(),
         about: format!("{id} for tests."),
-        tier,
         needs: if id == "root" {
             Vec::new()
         } else {
@@ -3504,20 +3503,17 @@ fn fitting_tree() -> GameResearchTree {
         packs: Default::default(),
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
     };
-    let opens = |section: &str| ResearchEffectType::UnlockSection(section.to_string());
-    let marks = ResearchEffectType::ResearchTier;
+    let opens = |section: &str| {
+        ResearchEffectType::UnlockRecipe(format!("fixture/assemble_{}", section).as_str().into())
+    };
+
     GameResearchTree::new([
-        node(
-            "root",
-            CraftTierType::T1,
-            vec![marks(CraftTierType::T1), opens("light_hull")],
-        ),
-        node("t2", CraftTierType::T2, vec![marks(CraftTierType::T2)]),
-        node("pdc", CraftTierType::T1, vec![opens("pdc")]),
-        node("t2part", CraftTierType::T2, vec![opens("t2part")]),
-        node("grant", CraftTierType::T1, vec![opens("granted")]),
+        node("root", vec![opens("light_hull")]),
+        node("t2", vec![]),
+        node("pdc", vec![opens("pdc")]),
+        node("t2part", vec![opens("t2part")]),
+        node("grant", vec![opens("granted")]),
     ])
 }
 
@@ -3530,6 +3526,9 @@ fn add_fitting_content(app: &mut App) {
     research.done.extend(["t2".into(), "t2part".into()]);
     app.insert_resource(research);
     app.insert_resource(tree);
+    app.insert_resource(GameRecipes::new(FITTING_SECTIONS.map(|id| {
+        nova_gameplay::test_support::test_section_recipe(id, &[("Panel", 2)])
+    })));
     app.insert_resource(GameSections(
         FITTING_SECTIONS
             .map(|id| SectionConfig {
@@ -3538,12 +3537,6 @@ fn add_fitting_content(app: &mut App) {
                     name: id.to_string(),
                     health: 100.0,
                     link_points: unit_cube_link_points(),
-                    build: BuildRecipe {
-                        credits: 100,
-                        parts: [("Panel".into(), 2)].into(),
-                        strip_yield: 0.5,
-                        strip_keep: None,
-                    },
                     ..default()
                 },
                 kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -3560,7 +3553,7 @@ fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one
     add_fitting_content(&mut app);
     app.add_message::<SectionAddCommand>();
     app.add_systems(Update, apply_hull_add_commands);
-    let station = dock_at_refit(&mut app, ship, CraftTierType::T1.floor(), false);
+    let station = dock_at_refit(&mut app, ship, 0.0, false);
     let items = test_items();
     let panels = |count| ShipInventory::new(&items, 1_000_000, [("Panel".into(), count)]);
     app.world_mut().entity_mut(ship).insert(panels(4));
@@ -3604,35 +3597,39 @@ fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one
 
     place(&mut app, "pdc");
     assert_eq!(books(&app), before, "an unresearched section");
-    place(&mut app, "t2part");
-    assert_eq!(books(&app), before, "a section above the station's tier");
 
     place(&mut app, "granted");
     let (design, own, partner) = books(&app);
     assert_eq!(design.len(), before.0.len() + 1);
     assert!(design.iter().any(|(_, prototype)| prototype == "granted"));
-    assert_eq!(own, (panels(2), 900), "the ship pays");
-    assert_eq!(partner, (panels(5), 1_100), "the station is paid");
+    assert_eq!(own, (panels(2), 1_000), "the ship spends its own panels");
+    assert_eq!(
+        partner,
+        (panels(5), 1_000),
+        "nothing is bought from the station"
+    );
 }
 
 /// The hold has no panel and a board recipe makes them, so Craft of a part
 /// that may be fitted queues; nothing queues for one that may not.
 #[test]
-fn a_catalogue_hides_unresearched_sections_and_shows_above_tier_ones_unavailable() {
+fn a_catalogue_hides_unresearched_sections() {
     let (mut app, ship) = thruster_trio_app();
     add_fitting_content(&mut app);
-    app.insert_resource(GameRecipes::new([RecipeDesign {
+    let panel_recipe = RecipeDesign {
         id: "test/section_panel".into(),
-        inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
-        output: ("Panel".into(), 1),
-        duration_secs: 6.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
-    }]));
+        inputs: vec![(ItemDesignId::from("HullPlate"), 2)],
+        output: RecipeOutput::Item("Panel".into(), 1),
+        duration_secs: Some(6.0),
+    };
+    app.world_mut()
+        .resource_mut::<GameRecipes>()
+        .0
+        .insert(panel_recipe.id.clone(), panel_recipe);
     app.init_resource::<CraftRuntime>();
     app.add_message::<CraftStartCommand>();
     app.add_systems(Update, (update_hull_catalogue, apply_craft_start_commands));
-    dock_at_refit(&mut app, ship, CraftTierType::T1.floor(), false);
+    dock_at_refit(&mut app, ship, 0.0, false);
     app.world_mut()
         .run_system_once(|mut commands: Commands| {
             commands
@@ -3663,28 +3660,6 @@ fn a_catalogue_hides_unresearched_sections_and_shows_above_tier_ones_unavailable
         .map(|(name, _)| &name[HULL_PART_PREFIX.len()..])
         .collect();
     assert_eq!(listed, ["granted", "light_hull", "t2part"]);
-    let above = rows[2].1;
-    assert!(app.world().get::<TableRow>(above).expect("a row").muted);
-    let mut pending = vec![above];
-    let mut words = Vec::new();
-    while let Some(entity) = pending.pop() {
-        words.extend(app.world().get::<Text>(entity).map(|text| text.0.clone()));
-        pending.extend(app.world().get::<Children>(entity).into_iter().flatten());
-    }
-    assert!(words.iter().any(|word| word == "Unavailable"), "{words:?}");
-    assert!(named(&mut app, HULL_CRAFT)
-        .iter()
-        .all(|(name, _)| name != HULL_CRAFT));
-    let place = named(&mut app, "HullPlace")[0].1;
-    assert_eq!(
-        app.world().get::<VerbGate>(place),
-        Some(&VerbGate::Tagged("NEEDS T2 REFIT"))
-    );
-
-    app.world_mut().trigger(Activate { entity: place });
-    app.world_mut().flush();
-    assert_eq!(app.world().resource::<HeldPart>().0, None);
-
     let craft = |app: &mut App, prototype: &str| {
         app.world_mut().write_message(CraftStartCommand {
             ask: CraftAskType::SectionParts {
@@ -3696,7 +3671,6 @@ fn a_catalogue_hides_unresearched_sections_and_shows_above_tier_ones_unavailable
             .get::<ShipCraftQueue>(ship)
             .map_or(0, |queue| queue.steps.len())
     };
-    assert_eq!(craft(&mut app, "t2part"), 0, "above the station's tier");
     assert_eq!(craft(&mut app, "pdc"), 0, "unresearched");
     assert_ne!(
         craft(&mut app, "light_hull"),

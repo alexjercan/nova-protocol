@@ -91,7 +91,7 @@ fn station_design() -> ShipDesignPrototype {
                     id: format!("hull_{}_{}_{}", cell.x, cell.y, cell.z),
                     position: cell.as_vec3(),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype(REINFORCED_HULL_SECTION_ID),
+                    source: SectionSource::prototype("reinforced_hull_section"),
                 });
             }
         }
@@ -100,7 +100,7 @@ fn station_design() -> ShipDesignPrototype {
         id: PARTNER_COLLAR.to_string(),
         position: Vec3::new(-1.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        source: SectionSource::prototype(DOCKING_PORT_SECTION_ID),
+        source: SectionSource::prototype("docking_port_section"),
     });
     ShipDesignPrototype {
         id: STATION.into(),

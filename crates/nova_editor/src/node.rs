@@ -217,9 +217,7 @@ pub(crate) struct ShipNode {
     /// flown scenario all read. Empty where nothing named it, and every
     /// surface falls back to the node's minted id.
     pub(crate) name: String,
-    /// Whether the ship wears its derived skin - shown live in the build
-    /// view (see [`crate::skin`]) and carried through to the flown ship, so what
-    /// the builder sees is what they fly.
+    /// Show derived cladding in the editor viewport.
     pub(crate) skin: bool,
     /// The style id the skin wears, or `None` for the first style the
     /// content merge loaded.
@@ -247,8 +245,7 @@ impl Default for ShipNode {
     fn default() -> Self {
         Self {
             name: String::new(),
-            // Off, as the build state's `skin` was: a new ship starts bare.
-            skin: false,
+            skin: true,
             style: None,
             driver: ShipDriver::Player,
             allegiance: None,
@@ -404,6 +401,7 @@ impl ObjectChoice {
                 mass: None,
             }),
             ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 radius: Meters(30.0),
                 // Stationary start: a placed rock is a rock you can see, not
                 // one already moving somewhere the builder did not choose.
@@ -1018,7 +1016,7 @@ pub(crate) fn found_document(
     // and pickets are hulls with sections, and a hull the document held as an
     // opaque object was one a double click could not go inside.
     let seed = lift_objects(
-        template.objects(),
+        template.objects(sections),
         &FileDesigns::default(),
         LiftSource::Seed,
     );
@@ -1929,6 +1927,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -1962,6 +1961,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -2294,10 +2294,11 @@ mod tests {
             .map(|id| id.0.clone())
             .collect();
         standing.sort();
-        let mut authored: Vec<String> = default_world_objects()
-            .iter()
-            .map(|object| object.base.id.clone())
-            .collect();
+        let mut authored: Vec<String> =
+            default_world_objects(Some(&crate::scenario::range_test_catalog()))
+                .iter()
+                .map(|object| object.base.id.clone())
+                .collect();
         authored.sort();
         assert_eq!(standing, authored, "the whole range came up as nodes");
 

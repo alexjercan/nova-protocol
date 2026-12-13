@@ -43,6 +43,8 @@ use nova_protocol::prelude::*;
 )]
 struct Cli;
 
+const HULL_PLATE_HEALTH: f32 = 45.0;
+
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
 
@@ -337,7 +339,7 @@ mod walk {
         let id = world.resource_mut::<CargoCanisterIdAllocator>().mint();
         world.spawn((
             cargo_canister(
-                CargoCanister::new(&items, &ItemRoleType::StoneOre.into(), PICKUP_ORE),
+                CargoCanister::new(&items, &"StoneOre".into(), PICKUP_ORE),
                 Transform::from_translation(face + normal * (gap * 0.5)),
                 velocity,
                 mesh,
@@ -729,11 +731,11 @@ mod walk {
                 "id": PLAYER_ID,
                 "type_name": SPACESHIP_TYPE_NAME,
                 "section": code,
-                "item": ItemRoleType::HullPlate.id(),
+                "item": "HullPlate",
                 "count": PLAYER_PLATES,
             })
         );
-        assert_eq!(held(world, PLAYER_ID, ItemRoleType::HullPlate.id()), 0);
+        assert_eq!(held(world, PLAYER_ID, "HullPlate"), 0);
         nova_probe::probe_marker(
             world,
             "outcome: a Hull pane repair fires OnRepaired once naming the section code and the plates",
@@ -775,7 +777,7 @@ mod walk {
         assert_eq!(taken.len(), 1, "one OnPickedUp: {taken:?}");
         assert_eq!(taken[0]["id"], PLAYER_ID);
         assert_eq!(taken[0]["type_name"], SPACESHIP_TYPE_NAME);
-        assert_eq!(taken[0]["item"], ItemRoleType::StoneOre.id());
+        assert_eq!(taken[0]["item"], "StoneOre");
         assert_eq!(taken[0]["count"], PICKUP_ORE);
         let canister = taken[0]["canister"]
             .as_u64()
@@ -785,10 +787,7 @@ mod walk {
             watch.named("onjettisoned")[0]["canister"].as_u64(),
             "the taken canister is not the dropped one"
         );
-        assert_eq!(
-            held(world, PLAYER_ID, ItemRoleType::StoneOre.id()),
-            PICKUP_ORE
-        );
+        assert_eq!(held(world, PLAYER_ID, "StoneOre"), PICKUP_ORE);
         nova_probe::probe_marker(
             world,
             "outcome: a canister the intake takes fires OnPickedUp once per stack",
@@ -820,7 +819,7 @@ mod walk {
                     "id": ROCK_ID,
                     "other_id": PLAYER_ID,
                     "other_type_name": SPACESHIP_TYPE_NAME,
-                    "item": ItemRoleType::StoneOre.id(),
+                    "item": "StoneOre",
                     "count": corners,
                 })
             );

@@ -85,6 +85,8 @@ pub(crate) struct RepairPress<'w, 's> {
         ),
         With<SectionMarker>,
     >,
+    repair_rules: Option<Res<'w, GameHullRepairs>>,
+    repair_sections: Query<'w, 's, &'static SectionBuildConfig>,
     bank: Option<Res<'w, SoundBank<UiSfx>>>,
     commands: Commands<'w, 's>,
 }
@@ -105,16 +107,21 @@ impl RepairPress<'_, '_> {
         else {
             return;
         };
-        let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+        let prototype = self
+            .repair_sections
+            .get(entity)
+            .map_or("", |config| config.0.base.id.as_str());
+        let rule = resolve_repair_rule(prototype, self.repair_rules.as_deref());
+        let plate = &rule.0;
         let (free, busy) = match jobs.as_deref() {
             Some(jobs) => (
-                jobs.free_hold(inventory).count(&plate),
+                jobs.free_hold(inventory).count(plate),
                 jobs.get(section).is_some(),
             ),
-            None => (inventory.count(&plate), false),
+            None => (inventory.count(plate), false),
         };
         match start_plate_repair(
-            &code.0, section, entity, health, disabled, busy, plates, free,
+            &code.0, section, entity, health, disabled, busy, plates, free, rule,
         ) {
             Some(job) => {
                 match jobs {
@@ -137,6 +144,7 @@ impl RepairPress<'_, '_> {
 pub(crate) struct RebuildPress<'w, 's> {
     commands: Commands<'w, 's>,
     items: Option<Res<'w, GameItems>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     site: RebuildSite<'w, 's>,
     holds: ParamSet<'w, 's, (SiteHolds<'w, 's>, Option<CardPlanner<'w, 's>>)>,
     q_jobs: Query<'w, 's, &'static ShipRepairJobs>,
@@ -167,7 +175,7 @@ impl RebuildPress<'_, '_> {
     /// When the player ship's design has no section `section`: every writer
     /// takes it from the design's lost sections.
     fn press(&mut self, section: &str) -> RebuildOutcome {
-        let Some(items) = self.items.as_deref() else {
+        let (Some(items), Some(recipes)) = (self.items.as_deref(), self.recipes.as_deref()) else {
             return RebuildOutcome::Refused;
         };
         let Some(resolved) = self.site.resolve() else {
@@ -205,7 +213,7 @@ impl RebuildPress<'_, '_> {
             });
             let stock = partner.map(|(stock, _)| stock.clone()).unwrap_or_default();
             (
-                resolved.plan(items, design, &free, own_cr.0, partner),
+                resolved.plan(items, recipes, design, &free, own_cr.0, partner),
                 stock,
             )
         };
@@ -227,7 +235,13 @@ impl RebuildPress<'_, '_> {
                 let job = RepairJob::rebuild(
                     design.id.clone(),
                     code,
-                    design.config.base.build.parts.clone(),
+                    recipes
+                        .section_recipe(&design.config.base.id)
+                        .expect("planned rebuild has a recipe")
+                        .inputs
+                        .iter()
+                        .cloned()
+                        .collect(),
                 );
                 let Some(mut planner) = self.holds.p1() else {
                     play_menu_deny(&mut self.commands, self.bank.as_deref());

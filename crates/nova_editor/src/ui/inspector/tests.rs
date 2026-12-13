@@ -79,6 +79,7 @@ fn asteroid(app: &mut App, scenario: Entity, id: &str, radius: Meters) -> Entity
             ObjectNode {
                 name: id.to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     radius,
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -966,6 +967,7 @@ fn nested_groups(app: &mut App) {
                         ..default()
                     },
                     kind: SectionKind::Turret(TurretSectionConfig {
+                        ammo: "PdcRound".into(),
                         root: joint(
                             None,
                             vec![joint(
@@ -1851,6 +1853,7 @@ fn installed_bundle(app: &mut App, id: &str, resources: &[&str]) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),

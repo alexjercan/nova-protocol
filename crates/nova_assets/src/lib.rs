@@ -21,6 +21,9 @@
 
 mod collections;
 mod merge;
+
+#[doc(inline)]
+pub use merge::nova::{project as project_nova_content, ProjectedContent, ProjectionError};
 mod mod_set;
 mod plugin;
 mod reload;
@@ -64,7 +67,7 @@ pub mod prelude {
         EnabledBundle, EnabledMods, FatalAssetFailure, GameAssets, GameAssetsPlugin,
         GameAssetsStates, LoadedSectionPack, LoadedSectionPacks, ModCatalog, ModInfo,
         ModQuarantine, OptionalBundle, OptionalBundles, ReloadContent, ASTEROID_TEXTURE_PATH,
-        RELOAD_KEY,
+        NOVA_WORLD_ISSUES_KEY, RELOAD_KEY,
     };
 }
 

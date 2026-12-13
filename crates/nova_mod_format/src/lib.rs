@@ -38,6 +38,16 @@ pub const PORTAL_SCHEMA_VERSION: u32 = 1;
 /// offline lint) reaches this crate and nothing lower.
 pub const BASE_MOD_ID: &str = "base";
 
+/// True when `path` is a `.nova` content file rather than a legacy `*.content.ron`
+/// file.
+///
+/// Bundle manifests list both kinds in [`BundleManifest::content`]; loaders and
+/// offline tools branch on this predicate so the file-extension rule lives in
+/// one engine-free place.
+pub fn is_nova_content_path(path: &str) -> bool {
+    path.ends_with(".nova")
+}
+
 /// A mod's SELF-DESCRIPTION, authored in its `*.bundle.ron` manifest - the
 /// Factorio `info.json` analog and the single source of truth for mod metadata
 /// (the menu list, the details panel, and the mod portal all read it).
@@ -370,5 +380,15 @@ mod tests {
         assert_eq!(entry.meta.name, "Fixture Pack");
         assert_eq!(entry.files, catalog.entries[0].files);
         assert_eq!(entry.total_size, 123);
+    }
+
+    #[test]
+    fn is_nova_content_path_matches_only_dot_nova_files() {
+        assert!(is_nova_content_path("items.nova"));
+        assert!(is_nova_content_path("base/items.nova"));
+        assert!(!is_nova_content_path("sections/base.content.ron"));
+        assert!(!is_nova_content_path("base.bundle.ron"));
+        assert!(!is_nova_content_path("items.nova.bak"));
+        assert!(!is_nova_content_path("nova"));
     }
 }

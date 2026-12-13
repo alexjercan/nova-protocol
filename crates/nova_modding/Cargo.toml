@@ -11,6 +11,8 @@ bevy = { version = "0.20.1" }
 # The pure serde format types (manifests, catalog declarations, portal wire
 # schema) - engine-free so the portal generator shares them without bevy.
 nova_mod_format = { path = "../nova_mod_format" }
+# The `.nova` modding language AST, parser, and canonical formatter.
+nova_lang = { path = "../nova_lang", features = ["serde"] }
 ron = { version = "0.12" }
 # The `Content` enum derives Serialize/Deserialize (it wraps the section/scenario
 # config trees, whose derives come from the features enabled below).

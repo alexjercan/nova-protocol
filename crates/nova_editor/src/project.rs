@@ -65,7 +65,7 @@ pub(crate) struct KindRow {
 }
 
 /// Every content kind, in Assets tab order.
-pub(crate) const KINDS: [KindRow; 19] = [
+pub(crate) const KINDS: [KindRow; 17] = [
     KindRow::made("scenario", "Scenarios"),
     KindRow::made("ship", "Ships"),
     KindRow::placed("station", "Stations"),
@@ -77,11 +77,9 @@ pub(crate) const KINDS: [KindRow; 19] = [
     KindRow::made("ui theme", "UI Themes"),
     KindRow::made("item", "Items"),
     KindRow::made("start role", "Start Roles"),
-    KindRow::made("price table", "Price Tables"),
-    KindRow::made("trade profile", "Trade Profiles"),
+    KindRow::made("cargo", "Cargo Tables"),
     KindRow::made("recipe", "Recipes"),
     KindRow::made("consumable", "Consumables"),
-    KindRow::made("research pack", "Research Packs"),
     KindRow::listed("research node", "Research Nodes"),
     KindRow::made("encounter", "Encounters"),
     KindRow::made("music track", "Music Tracks"),
@@ -171,7 +169,7 @@ pub(crate) enum DocumentType {
     /// A section on the bench.
     Section,
     /// Any other item on the bench: a campaign, a style, a UI theme, an item,
-    /// a start role, a price table or a trade profile.
+    /// a start role or a cargo.
     Form,
 }
 
@@ -314,6 +312,7 @@ impl ProjectData {
     }
 
     /// Every id held by an item of `kind`.
+    #[cfg(test)]
     pub(crate) fn ids_of(&self, kind: &str) -> HashSet<String> {
         self.items()
             .filter(|item| item.kind() == kind)

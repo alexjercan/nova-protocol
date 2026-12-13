@@ -3,16 +3,14 @@
 //!
 //! Items are content. Each [`ItemDesign`] is authored in RON and keyed by an
 //! [`ItemDesignId`]; the mod merge publishes the effective catalog as
-//! [`GameItems`], and every mass, price and name comes from it. Engine code
-//! names only the role items of [`ItemRoleType`], which content lint and the
-//! merge require with their categories.
+//! [`GameItems`], and every mass, price and name comes from it.
 //!
 //! Every ship root requires a [`ShipInventory`]. Its `Default` has no room and
 //! no stock: a code-built ship that never states an inventory carries nothing.
 //! An authored ship states its stock as a [`ShipInventoryStock`] through
 //! `SpaceshipConfig::inventory`, which RON requires; the spawn consumes that
 //! stock into a `ShipInventory` whose capacity its design derives. A Hull pane
-//! repair queues [`ItemRoleType::HullPlate`]s by the [`plan_plate_repair`]
+//! repair queues authored repair stock by the [`plan_plate_repair`]
 //! rule and fits them one at a time by the [`plan_plate_step`] rule, an
 //! Inventory pane transfer moves items between two docked ships by
 //! the [`plan_item_transfer`] rule, and a jettison queues [`CargoCanister`]s
@@ -21,7 +19,7 @@
 //! moves items and [`ShipCredits`] together by the [`plan_item_trade`] rule.
 //! A recipe (`crate::crafting`) turns items in the hold into another item
 //! over a timed craft job.
-//! Every section config carries a [`BuildRecipe`]; a Hull pane rebuild or
+//! Section-output recipes supply the parts; a Hull pane rebuild or
 //! add at a docked station pays it by the [`plan_recipe_payment`] rule. A
 //! living station keeps a capped [`StationStorage`]
 //! beside its hold, and a Store or Withdraw moves items between it and the
@@ -37,36 +35,38 @@ use bevy::prelude::*;
 use nova_events::prelude::{CreditChangeCauseType, ItemTradeType};
 use nova_ui::theme::UiColorType;
 
-use crate::{integrity::prelude::Health, market::ItemPrice};
+use crate::{
+    integrity::prelude::Health,
+    market::{quote_bulk_buy_cr, quote_bulk_sell_cr, GamePricingConsts, ItemPrice},
+};
 
 /// The whole module.
 pub mod prelude {
     pub use nova_events::prelude::{CreditChangeCauseType, ItemTradeType};
 
     pub use super::{
-        cr_digits, cr_text, kg_text, lot_cr_text, market_deals_in, plan_credit_take,
-        plan_hull_strip, plan_item_jettison, plan_item_storage, plan_item_trade,
-        plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
-        plan_recipe_payment, plan_section_rebuild, plan_section_yield, plan_strip_step,
-        strip_duration_secs, trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
-        CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems, HullStrip, HullStripPartner,
-        HullStripPauseType, HullStripRefusalType, ItemCategoryType, ItemDesign, ItemDesignId,
-        ItemJettison, ItemJettisonRefusalType, ItemMarketType, ItemRoleType,
-        ItemStorageRefusalType, ItemStorageType, ItemTrade, ItemTradeRefusalType,
-        ItemTransferRefusalType, ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker,
-        PlateRepair, PlateRepairRefusalType, RecipePayment, RecipePaymentRefusalType,
-        SalvageReleasedMarker, SectionRebuildRefusalType, ShipCredits, ShipInventory,
-        ShipInventoryReport, ShipInventoryReports, ShipInventoryStock, ShipSalvage, StationPartner,
-        StationStorage, StripRecovery, StripStepYield, StripTarget, TradePriceType,
-        CARGO_CANISTER_MAX_MASS_G, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS, SHIP_DROP_MAX_CANISTERS,
-        STRIP_MIN_SECS, STRIP_SECS_PER_PART,
+        cr_digits, cr_text, kg_text, market_deals_in, plan_credit_take, plan_hull_strip,
+        plan_item_jettison, plan_item_storage, plan_item_trade, plan_item_transfer, plan_loot_take,
+        plan_plate_repair, plan_plate_step, plan_recipe_payment, plan_section_rebuild,
+        plan_section_yield, plan_strip_step, section_parts_value_cr, section_strip_parts_at,
+        section_strip_value_cr, strip_duration_secs, trade_price_cr, CargoCanister,
+        CargoCanisterIdAllocator, CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems,
+        HullStrip, HullStripPartner, HullStripPauseType, HullStripRefusalType, ItemCategoryType,
+        ItemDesign, ItemDesignId, ItemJettison, ItemJettisonRefusalType, ItemStorageRefusalType,
+        ItemStorageType, ItemTrade, ItemTradeRefusalType, ItemTransferRefusalType,
+        ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker, PlateRepair,
+        PlateRepairRefusalType, RecipePayment, RecipePaymentRefusalType, SalvageReleasedMarker,
+        SectionRebuildRefusalType, ShipCredits, ShipInventory, ShipInventoryReport,
+        ShipInventoryReports, ShipInventoryStock, ShipSalvage, StationPartner, StationStorage,
+        StripRecovery, StripStepYield, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
+        SHIP_DROP_MAX_CANISTERS, STRIP_MIN_SECS, STRIP_SECS_PER_PART,
     };
 }
 
 /// The id an item is referenced by from stock, cargo, a save or a command.
 ///
 /// An authored catalog id, resolved against [`GameItems`]. Serialized as the
-/// bare id string, so RON writes `{"PdcRound": 2000}`. An id no loaded item
+/// bare id string, so RON writes `{"example/round": 2000}`. An id no loaded item
 /// carries is refused at lint and at load; nothing resolves it to another
 /// item. Shared rather than owned, so the many copies a hold, a reload and a
 /// canister keep cost no allocation.
@@ -102,97 +102,6 @@ impl std::fmt::Display for ItemDesignId {
     }
 }
 
-/// Every item engine code names, with the category it must keep. Content lint
-/// and the merge refuse a catalog without one of these ids and a definition
-/// that files one under another category: the repair, the rescue, the
-/// weapon reloads, the mining yield and the sector hold draws would otherwise
-/// spend or make something else. A closed enum, so a match over the roles is exhaustive
-/// where a match over id strings is not.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ItemRoleType {
-    /// Hull plating stock, counted in plates. The repair item.
-    HullPlate,
-    /// One point-defense round. Kinetic and Pierce mounts load the same round;
-    /// the mount decides its damage type.
-    PdcRound,
-    /// One railgun slug.
-    RailSlug,
-    /// One torpedo. Every bay type loads the same torpedo; the bay decides its
-    /// flight.
-    Torpedo,
-    /// Ore mined from a rock-kind asteroid.
-    StoneOre,
-    /// Ore mined from a metal-kind asteroid.
-    IronOre,
-    /// Ice mined from an ice-kind asteroid.
-    WaterIce,
-    /// Ore mined from a carbon-kind asteroid.
-    CarbonOre,
-    /// Packed crew food. Generated sector ship holds draw it.
-    Rations,
-    /// Reusable ship components. Generated sector ship holds draw them.
-    SalvagedParts,
-    /// Emergency medical supplies. A supply job that asks for them reads as
-    /// a rescue (`SupplyFramingType::Rescue`), so a mod item under another id
-    /// never does.
-    Medkit,
-}
-
-impl ItemRoleType {
-    /// Every role, in base catalog order.
-    pub const ALL: [Self; 11] = [
-        Self::HullPlate,
-        Self::PdcRound,
-        Self::RailSlug,
-        Self::Torpedo,
-        Self::StoneOre,
-        Self::IronOre,
-        Self::WaterIce,
-        Self::CarbonOre,
-        Self::Rations,
-        Self::SalvagedParts,
-        Self::Medkit,
-    ];
-
-    /// The authored catalog id the base game defines this role under.
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::HullPlate => "HullPlate",
-            Self::PdcRound => "PdcRound",
-            Self::RailSlug => "RailSlug",
-            Self::Torpedo => "Torpedo",
-            Self::StoneOre => "StoneOre",
-            Self::IronOre => "IronOre",
-            Self::WaterIce => "WaterIce",
-            Self::CarbonOre => "CarbonOre",
-            Self::Rations => "Rations",
-            Self::SalvagedParts => "SalvagedParts",
-            Self::Medkit => "Medkit",
-        }
-    }
-
-    /// The category the item under [`id`](Self::id) must keep.
-    pub const fn category(self) -> ItemCategoryType {
-        match self {
-            Self::HullPlate | Self::Medkit => ItemCategoryType::Repair,
-            Self::PdcRound | Self::RailSlug | Self::Torpedo => ItemCategoryType::Ammo,
-            Self::StoneOre | Self::IronOre | Self::WaterIce | Self::CarbonOre => {
-                ItemCategoryType::Raw
-            }
-            Self::Rations => ItemCategoryType::Food,
-            Self::SalvagedParts => ItemCategoryType::Parts,
-        }
-    }
-}
-
-impl From<ItemRoleType> for ItemDesignId {
-    /// A fresh shared id. A path that runs per pulse or per spawn clones the
-    /// id of [`GameItems::role`] instead of allocating one.
-    fn from(role: ItemRoleType) -> Self {
-        Self::from(role.id())
-    }
-}
-
 /// One authored item: what it is called, what it is for, what it weighs and
 /// whether a market deals in it. Every field is required.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
@@ -210,39 +119,21 @@ pub struct ItemDesign {
     /// Fixed mass of one item in grams, above zero. Grams keep capacity and
     /// conservation arithmetic exact for items lighter than a kilogram.
     pub mass_g: u32,
-    /// Whether a market deals in the item, and at what reference price.
-    pub market: ItemMarketType,
-}
-
-/// Whether a market deals in an item. Closed: a market reads the price of a
-/// [`Traded`](Self::Traded) item, and nothing prices a
-/// [`CraftOnly`](Self::CraftOnly) one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub enum ItemMarketType {
-    /// Markets buy and sell the item. RON writes
-    /// `Traded(lot: 1, ask_cr: 40, bid_cr: 30)`.
-    Traded {
-        /// How many items one `ask_cr` and `bid_cr` price, above zero: 100
-        /// for a PDC round, whose single round is worth less than a credit,
-        /// 1 for most items.
-        lot: u32,
-        /// Credits a trader asks for one lot: what a Buy pays.
-        ask_cr: u32,
-        /// Credits a trader bids for one lot: what a Sell earns. At most
-        /// `ask_cr`, so buying and selling back never gains credits.
-        bid_cr: u32,
-    },
-    /// No market buys or sells the item ([`market_deals_in`]) and no
-    /// station stock lists it: a craft makes it and Give and Take move it.
-    /// Only an [`ItemCategoryType::Research`] item is craft-only, and no
-    /// recipe or section build takes one, since the recipe value rule has
-    /// no ask to price it by.
-    CraftOnly,
+    /// Equilibrium credits per unit. `None` means no market price.
+    pub target_price_cr: Option<u32>,
 }
 
 impl ItemDesign {
+    /// Whether this item has a market price.
+    pub fn is_traded(&self) -> bool {
+        self.target_price_cr.is_some()
+    }
+
+    /// Equilibrium credits per unit, if priced.
+    pub fn anchor_cr(&self) -> Option<u32> {
+        self.target_price_cr
+    }
+
     /// Mass of `count` of this item in grams. Wide so a count read from
     /// content or typed at the Command shell cannot overflow before a
     /// capacity check refuses it.
@@ -286,22 +177,6 @@ impl GameItems {
             .unwrap_or_else(|| panic!("item '{id}' is not in the loaded item catalog"))
     }
 
-    /// The item filling `role`, for a catalog content lint or the merge
-    /// already checked.
-    ///
-    /// # Panics
-    ///
-    /// When the catalog lacks the role's id: the catalog skipped
-    /// `item_pack_faults`, which refuses a base pack missing a role.
-    pub fn role(&self, role: ItemRoleType) -> &ItemDesign {
-        self.0.get(role.id()).unwrap_or_else(|| {
-            panic!(
-                "role item {role:?} ('{}') is not in the loaded item catalog",
-                role.id()
-            )
-        })
-    }
-
     /// Every item, in id order.
     pub fn iter(&self) -> impl Iterator<Item = &ItemDesign> {
         self.0.values()
@@ -338,16 +213,6 @@ pub fn cr_text(credits: impl Into<u64>) -> String {
     format!("{} cr", cr_digits(credits.into()))
 }
 
-/// A lot price as labels write it: `4 cr` for a lot of one, `10 cr / 100`
-/// for a larger lot.
-pub fn lot_cr_text(credits: u32, lot: u32) -> String {
-    if lot == 1 {
-        cr_text(credits)
-    } else {
-        format!("{} / {}", cr_text(credits), cr_digits(lot.into()))
-    }
-}
-
 /// What an item is for. A usable item (a `Consumable`) keeps one of these;
 /// there is no consumable category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
@@ -362,6 +227,8 @@ pub enum ItemCategoryType {
     Repair,
     /// Weapon magazine supply.
     Ammo,
+    /// Medical supplies for a crew rescue.
+    Medical,
     /// Provisions carried for trade.
     Food,
     /// Scavenged objects carried for a story, objective or trade.
@@ -370,10 +237,6 @@ pub enum ItemCategoryType {
     /// (`LawfulStationMarker`, [`market_deals_in`]): it neither buys nor
     /// sells one. Every other trader deals in them.
     Contraband,
-    /// A research pack, made only by a recipe. Always
-    /// [`ItemMarketType::CraftOnly`], with a research pack design
-    /// (`crate::research::ResearchPackDesign`).
-    Research,
 }
 
 impl ItemCategoryType {
@@ -384,16 +247,16 @@ impl ItemCategoryType {
             Self::Material => UiColorType::Text,
             Self::Repair => UiColorType::Nominal,
             Self::Ammo => UiColorType::Info,
+            Self::Medical => UiColorType::Nominal,
             Self::Food => UiColorType::Accent,
             Self::Parts => UiColorType::AccentLight,
             Self::Contraband => UiColorType::DangerText,
-            Self::Research => UiColorType::Research,
         }
     }
 }
 
 /// Whether a trading partner's market deals in `design`. No market deals in
-/// a craft-only item ([`ItemMarketType::CraftOnly`]). `lawful` is true for a
+/// an unpriced item. `lawful` is true for a
 /// station that carries `LawfulStationMarker`: its market neither buys nor
 /// sells an item of category [`ItemCategoryType::Contraband`]. Every other
 /// market deals in every other item.
@@ -404,12 +267,11 @@ impl ItemCategoryType {
 /// pools by it, and the interface hides the price of such an item by it.
 /// Storage is not a market: a lawful station stores anything.
 pub fn market_deals_in(design: &ItemDesign, lawful: bool) -> bool {
-    design.market != ItemMarketType::CraftOnly
-        && !(lawful && design.category == ItemCategoryType::Contraband)
+    design.is_traded() && !(lawful && design.category == ItemCategoryType::Contraband)
 }
 
 /// The items an authored ship carries at spawn, as a count per item id.
-/// RON writes a map with quoted keys: `{"HullPlate": 12}`, or `{}` for none.
+/// RON writes a map with quoted keys: `{"example/plate": 12}`, or `{}` for none.
 ///
 /// Holds no capacity: the spawn reads that from the resolved design and
 /// consumes this component into the ship's [`ShipInventory`]. Content lint
@@ -438,7 +300,11 @@ impl ShipInventoryStock {
     }
 
     /// The one validation both [`new`](Self::new) and the RON parse run.
-    fn checked(stacks: impl IntoIterator<Item = (ItemDesignId, u32)>) -> Result<Self, String> {
+    /// Builds stock from authored stacks.
+    ///
+    /// # Errors
+    /// Returns an error for an empty stack or a duplicate item ID.
+    pub fn checked(stacks: impl IntoIterator<Item = (ItemDesignId, u32)>) -> Result<Self, String> {
         let mut held = BTreeMap::new();
         for (item, count) in stacks {
             if count == 0 {
@@ -588,8 +454,9 @@ impl ShipInventory {
 
 /// What a station keeps for the ships that dock with it: a count per item id
 /// beside the hull's own hold, and the mass it takes across all stacks.
-/// Inserted empty by the station spawn with its design's `storage_cap_g`,
-/// frozen and thawed with the station, and saved in its record.
+/// Inserted empty by the station spawn with capacity derived from its hull
+/// sections (`consts cargo` `hull_section_cargo_g`), frozen and thawed with
+/// the station, and saved in its record.
 ///
 /// One store per station, shared by every ship that docks there; the player
 /// is the only depositor. Any item may be stored: sections are never items,
@@ -800,7 +667,7 @@ pub enum ShipInventoryReport {
         /// Plates the job spent.
         count: u32,
     },
-    /// A rebuild spent one section's [`BuildRecipe`] and put the section
+    /// A rebuild spent one section's recipe inputs and put the section
     /// back: a Hull pane rebuild at a docked station, or an answered SOS
     /// rescue.
     Rebuilt {
@@ -814,7 +681,7 @@ pub enum ShipInventoryReport {
         price_cr: u32,
     },
     /// A Hull pane add at a docked station spent the offered part's
-    /// [`BuildRecipe`] and mounted it at a free socket of a live section.
+    /// recipe inputs and mounted it at a free socket of a live section.
     Added {
         /// Pane code the new section takes (`PDC-3`).
         section: String,
@@ -1029,12 +896,23 @@ pub enum ItemTradeRefusalType {
 }
 
 /// The prices a trading partner deals at for one item.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
-pub enum TradePriceType {
+#[derive(Clone, Copy, Debug)]
+pub enum TradePriceType<'a> {
     /// A partner the player does not own: a Buy pays the ask, a Sell earns
     /// the bid. The reference price ([`ItemDesign::reference_price`]), or a
     /// generated trader's computed one ([`price`](crate::market::price)).
     Market(ItemPrice),
+    /// A market order priced at successive stock levels.
+    Scarcity {
+        /// The loaded pricing rules.
+        pricing: &'a GamePricingConsts,
+        /// The commodity with its anchor price.
+        design: &'a ItemDesign,
+        /// The partner's scarcity targets.
+        targets: &'a BTreeMap<ItemDesignId, u32>,
+        /// The partner's stock before the order.
+        stock: u32,
+    },
     /// A station the player owns: its stock is the player's, so a Buy takes
     /// it and a Sell stores it for no credits either way.
     Owned,
@@ -1045,10 +923,23 @@ pub enum TradePriceType {
 /// down by [`ItemPrice::sell_cr`]. Nothing either way at a station the
 /// player owns ([`TradePriceType::Owned`]). [`plan_item_trade`] charges it,
 /// and a form shows it before the plan passes.
-pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u32) -> u64 {
+pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType<'_>, quantity: u32) -> u64 {
     match (trade, prices) {
         (ItemTradeType::Buy, TradePriceType::Market(price)) => price.buy_cr(quantity),
         (ItemTradeType::Sell, TradePriceType::Market(price)) => price.sell_cr(quantity),
+        (
+            side,
+            TradePriceType::Scarcity {
+                pricing,
+                design,
+                targets,
+                stock,
+            },
+        ) => match side {
+            ItemTradeType::Buy => quote_bulk_buy_cr(pricing, design, targets, stock, quantity),
+            ItemTradeType::Sell => quote_bulk_sell_cr(pricing, design, targets, stock, quantity),
+        }
+        .expect("a scarcity order requires a priced item"),
         (_, TradePriceType::Owned) => 0,
     }
 }
@@ -1065,7 +956,7 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u3
 /// by [`ItemPrice::buy_cr`]; a Sell moves them from the player to the
 /// partner at the bid, rounded down by [`ItemPrice::sell_cr`]. Either moves
 /// for no credits at a station the player owns ([`TradePriceType::Owned`]). The whole
-/// quantity trades at the one lot price. Checks run in
+/// quantity trades at successive stock levels for a scarcity quote. Checks run in
 /// [`ItemTradeRefusalType`] order, and a refusal changes nothing. `item`
 /// resolves in `items`.
 #[expect(
@@ -1075,7 +966,7 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u3
 pub fn plan_item_trade(
     items: &GameItems,
     trade: ItemTradeType,
-    prices: Option<TradePriceType>,
+    prices: Option<TradePriceType<'_>>,
     lawful: bool,
     item: &ItemDesignId,
     quantity: Option<u32>,
@@ -1098,7 +989,7 @@ pub fn plan_item_trade(
         ItemTradeType::Buy => (partner, own, own_cr, partner_cr),
         ItemTradeType::Sell => (own, partner, partner_cr, own_cr),
     };
-    if trade == ItemTradeType::Sell && price == 0 && prices != TradePriceType::Owned {
+    if trade == ItemTradeType::Sell && price == 0 && !matches!(prices, TradePriceType::Owned) {
         return Err(ItemTradeRefusalType::ZeroCredits);
     }
     let held = seller.count(item);
@@ -1758,15 +1649,6 @@ pub fn plan_item_jettison(
     })
 }
 
-/// Health one hull plate restores. Restore capacity a repair does not use is
-/// lost, not banked.
-pub const HULL_PLATE_HEALTH: f32 = 20.0;
-
-/// Game seconds one hull plate takes to fit. A plate repair job spends one
-/// plate and adds [`HULL_PLATE_HEALTH`] at the end of each interval, so a
-/// five-plate repair takes twenty seconds of flight.
-pub const PLATE_REPAIR_SECS: f32 = 4.0;
-
 /// The plates a repair job queues and the Health the section ends at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlateRepair {
@@ -1807,6 +1689,7 @@ pub fn plan_plate_repair(
     disabled: bool,
     requested_plates: u32,
     stock: u32,
+    repair_health: f32,
 ) -> Result<PlateRepair, PlateRepairRefusalType> {
     let health = health
         .filter(|health| health.max > 0.0)
@@ -1823,7 +1706,7 @@ pub fn plan_plate_repair(
     if requested_plates > stock {
         return Err(PlateRepairRefusalType::InsufficientPlates);
     }
-    let needed = ((health.max - health.current) / HULL_PLATE_HEALTH).ceil() as u32;
+    let needed = ((health.max - health.current) / repair_health).ceil() as u32;
     if requested_plates > needed {
         return Err(PlateRepairRefusalType::ExcessPlates);
     }
@@ -1831,7 +1714,7 @@ pub fn plan_plate_repair(
         plates: requested_plates,
         current: health
             .max
-            .min(health.current + HULL_PLATE_HEALTH * requested_plates as f32),
+            .min(health.current + repair_health * requested_plates as f32),
     })
 }
 
@@ -1844,107 +1727,56 @@ pub fn plan_plate_step(
     health: Option<&Health>,
     disabled: bool,
     stock: u32,
+    repair_health: f32,
 ) -> Result<f32, PlateRepairRefusalType> {
-    plan_plate_repair(health, disabled, 1, stock).map(|repair| repair.current)
+    plan_plate_repair(health, disabled, 1, stock, repair_health).map(|repair| repair.current)
 }
 
-/// What a station charges to build one section, and what stripping the
-/// section would give back. Authored as the required `build` field of every
-/// section config.
+/// Value of section recipe inputs at the reference ask prices.
 ///
-/// The value rule keeps a build from paying: content lint refuses a recipe
-/// whose strip value is not below its recipe value, see
-/// [`value_cr`](Self::value_cr) and [`strip_value_cr`](Self::strip_value_cr).
-/// The `Default` is the empty recipe that lint refuses; it exists for code
-/// built test sections, never for authored content.
-#[derive(Clone, Debug, Default, PartialEq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct BuildRecipe {
-    /// Credits the station takes for the work, above zero.
-    pub credits: u32,
-    /// Part items the build consumes, as a count per item id. Each item is in
-    /// [`ItemCategoryType::Parts`] and each count is above zero.
-    pub parts: BTreeMap<ItemDesignId, u32>,
-    /// The share of each part count a strip returns, rounded down per part,
-    /// in `(0, 1]`.
-    pub strip_yield: f32,
-    /// The one part that counts as at least one unit of a whole section: it
-    /// returns `floor(max(count * strip_yield, 1) * health share)`, and every
-    /// other part `floor(count * strip_yield * health share)`. `None` means
-    /// no minimum: the recipe may give nothing back, and damage may round any
-    /// part to zero. Damage may also round the kept part to zero. The item is
-    /// one of [`parts`](Self::parts); content lint and the load gate refuse
-    /// another.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    pub strip_keep: Option<ItemDesignId>,
+/// # Panics
+///
+/// Panics if an input is unknown or not traded. Catalog validation rejects both.
+pub fn section_parts_value_cr(inputs: &[(ItemDesignId, u32)], items: &GameItems) -> u64 {
+    inputs
+        .iter()
+        .map(|(item, count)| items.design(item).traded_price().buy_cr(*count))
+        .sum()
 }
 
-impl BuildRecipe {
-    /// The recipe at ask: its credits plus every part at
-    /// [`ItemPrice::buy_cr`] of its reference price. Wide so no authored
-    /// count overflows it.
-    ///
-    /// # Panics
-    ///
-    /// When `items` lacks a part or a part is craft-only; content lint
-    /// refuses that recipe first.
-    pub fn value_cr(&self, items: &GameItems) -> u64 {
-        u64::from(self.credits)
-            + self
-                .parts
-                .iter()
-                .map(|(item, count)| items.design(item).traded_price().buy_cr(*count))
-                .sum::<u64>()
-    }
+/// Parts returned by stripping a section. The kept part has a minimum of one
+/// before applying the clamped health share. Round down once and omit zeroes.
+pub fn section_strip_parts_at<'a>(
+    inputs: &'a [(ItemDesignId, u32)],
+    strip_yield: f32,
+    strip_keep: Option<&'a ItemDesignId>,
+    health_share: f32,
+) -> impl Iterator<Item = (&'a ItemDesignId, u32)> {
+    let share = f64::from(health_share.clamp(0.0, 1.0));
+    inputs.iter().filter_map(move |(item, count)| {
+        let mut whole = f64::from(*count) * f64::from(strip_yield);
+        if strip_keep == Some(item) {
+            whole = whole.max(1.0);
+        }
+        let returned = (whole * share).floor() as u32;
+        (returned > 0).then_some((item, returned))
+    })
+}
 
-    /// The parts a strip of a whole section returns:
-    /// [`strip_parts_at`](Self::strip_parts_at) at full health.
-    pub fn strip_parts(&self) -> impl Iterator<Item = (&ItemDesignId, u32)> + '_ {
-        self.strip_parts_at(1.0)
-    }
-
-    /// The parts a strip of a section at health `share` (current over max)
-    /// returns: `floor(count * strip_yield * share)` of each part, rounded
-    /// down once, in id order. The [`strip_keep`](Self::strip_keep) part
-    /// counts `max(count * strip_yield, 1)` before the share. A share outside
-    /// `[0, 1]` is clamped, so a strip never returns more than
-    /// [`strip_parts`](Self::strip_parts). A part that rounds down to zero is
-    /// left out.
-    pub fn strip_parts_at(&self, share: f32) -> impl Iterator<Item = (&ItemDesignId, u32)> + '_ {
-        let share = f64::from(share.clamp(0.0, 1.0));
-        self.parts.iter().filter_map(move |(item, &count)| {
-            let mut whole = f64::from(count) * f64::from(self.strip_yield);
-            if self.strip_keep.as_ref() == Some(item) {
-                whole = whole.max(1.0);
-            }
-            // `strip_yield` and `share` are in `[0, 1]` and a count is above
-            // zero, so the product is at most `count`.
-            let returned = (whole * share).floor() as u32;
-            (returned > 0).then_some((item, returned))
-        })
-    }
-
-    /// How many part units the recipe consumes across all parts.
-    pub fn part_count(&self) -> u32 {
-        self.parts.values().sum()
-    }
-
-    /// What a strip returns at bid: [`Self::strip_parts`] at
-    /// [`ItemPrice::sell_cr`] of each reference price.
-    ///
-    /// # Panics
-    ///
-    /// When `items` lacks a part or a part is craft-only; content lint
-    /// refuses that recipe first.
-    pub fn strip_value_cr(&self, items: &GameItems) -> u64 {
-        self.strip_parts()
-            .map(|(item, count)| items.design(item).traded_price().sell_cr(count))
-            .sum()
-    }
+/// Value of a full-health strip at the reference bid prices.
+///
+/// # Panics
+///
+/// Panics if a returned item is unknown or not traded.
+pub fn section_strip_value_cr(
+    inputs: &[(ItemDesignId, u32)],
+    strip_yield: f32,
+    strip_keep: Option<&ItemDesignId>,
+    items: &GameItems,
+) -> u64 {
+    section_strip_parts_at(inputs, strip_yield, strip_keep, 1.0)
+        .map(|(item, count)| items.design(item).traded_price().sell_cr(count))
+        .sum()
 }
 
 /// The shortest strip, in game seconds: a section of one or two parts still
@@ -1957,27 +1789,35 @@ pub const STRIP_SECS_PER_PART: f32 = 1.0;
 
 /// How long stripping a section built by `recipe` takes, in game seconds:
 /// [`STRIP_SECS_PER_PART`] per part unit, at least [`STRIP_MIN_SECS`].
-pub fn strip_duration_secs(recipe: &BuildRecipe) -> f32 {
-    (recipe.part_count() as f32 * STRIP_SECS_PER_PART).max(STRIP_MIN_SECS)
+pub fn strip_duration_secs(inputs: &[(ItemDesignId, u32)]) -> f32 {
+    let count: u32 = inputs.iter().map(|(_, count)| count).sum();
+    (count as f32 * STRIP_SECS_PER_PART).max(STRIP_MIN_SECS)
 }
 
 /// One live section of the docked partner, as a strip reads it.
 #[derive(Clone, Copy, Debug)]
 pub struct StripTarget<'a> {
-    /// The section's build recipe.
-    pub recipe: &'a BuildRecipe,
+    /// The section recipe inputs, empty if the section has no recipe.
+    pub inputs: &'a [(ItemDesignId, u32)],
+    /// Effective fraction of the inputs returned before health and rounding.
+    pub strip_yield: f32,
+    /// Input that returns at least one unit before health and rounding.
+    pub strip_keep: Option<&'a ItemDesignId>,
     /// Its health, current over max.
     pub health_share: f32,
 }
 
 impl StripTarget<'_> {
-    /// The parts a strip of this section returns:
-    /// [`BuildRecipe::strip_parts_at`] its health share.
+    /// The parts a strip of this section returns at its health share.
     pub fn parts(&self) -> BTreeMap<ItemDesignId, u32> {
-        self.recipe
-            .strip_parts_at(self.health_share)
-            .map(|(item, count)| (item.clone(), count))
-            .collect()
+        section_strip_parts_at(
+            self.inputs,
+            self.strip_yield,
+            self.strip_keep,
+            self.health_share,
+        )
+        .map(|(item, count)| (item.clone(), count))
+        .collect()
     }
 
     /// The parts a strip of this section loses: each recipe part's count
@@ -1985,10 +1825,9 @@ impl StripTarget<'_> {
     /// of is left out.
     pub fn lost(&self) -> BTreeMap<ItemDesignId, u32> {
         let returned = self.parts();
-        self.recipe
-            .parts
+        self.inputs
             .iter()
-            .filter_map(|(item, &count)| {
+            .filter_map(|(item, count)| {
                 let lost = count - returned.get(item).copied().unwrap_or(0);
                 (lost > 0).then(|| (item.clone(), lost))
             })
@@ -2141,7 +1980,7 @@ impl HullStripPartner<'_> {
             for (item, count) in section.parts() {
                 *parts.entry(item).or_insert(0) += count;
             }
-            duration_secs += strip_duration_secs(section.recipe);
+            duration_secs += strip_duration_secs(section.inputs);
         }
         let recovered = self.recovery.plan(&self.sections);
         for (item, &count) in &recovered {
@@ -2340,7 +2179,7 @@ pub struct StationPartner<'a> {
     pub station_hull: bool,
 }
 
-/// A planned [`BuildRecipe`] payment: the parts to take from each hold and
+/// A planned section recipe payment: the parts to take from each hold and
 /// the credits to move from the ship to the station.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecipePayment {
@@ -2348,8 +2187,7 @@ pub struct RecipePayment {
     pub from_hold: BTreeMap<ItemDesignId, u32>,
     /// Parts to remove from the station's hold, paid at ask.
     pub bought: BTreeMap<ItemDesignId, u32>,
-    /// Credits to remove from the ship and add to the station: the recipe's
-    /// credits plus the bought parts at ask.
+    /// Credits to transfer from the ship to the station for bought parts.
     pub price_cr: u32,
 }
 
@@ -2358,14 +2196,14 @@ pub struct RecipePayment {
 pub enum RecipePaymentRefusalType {
     /// Neither hold has enough of a part.
     MissingParts {
-        /// The first part, in id order, the holds cannot cover.
+        /// The first input in recipe order that the holds cannot cover.
         item: ItemDesignId,
         /// How many more of it the build needs.
         short: u32,
     },
     /// The ship holds fewer credits than the price.
     InsufficientCredits {
-        /// The price: the recipe's credits plus the bought parts at ask.
+        /// The price of the bought parts at ask.
         need: u64,
         /// What the ship holds.
         have: u32,
@@ -2379,13 +2217,13 @@ pub enum RecipePaymentRefusalType {
 /// is `stock_cr`, from the ship's `own` hold and `own_cr` balance.
 ///
 /// Parts come from `own` first; the rest are bought from `stock` at
-/// [`ItemPrice::buy_cr`] of the reference price. The price is the recipe's
-/// credits plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
+/// [`ItemPrice::buy_cr`] of the reference price. The price is the
+/// bought parts. Checks run in [`RecipePaymentRefusalType`]
 /// order. Every part resolves in `items`. The one payment rule a rebuild and
 /// an add share.
 pub fn plan_recipe_payment(
     items: &GameItems,
-    recipe: &BuildRecipe,
+    recipe: &[(ItemDesignId, u32)],
     stock: &ShipInventory,
     stock_cr: u32,
     own: &ShipInventory,
@@ -2393,8 +2231,8 @@ pub fn plan_recipe_payment(
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
     let mut from_hold = BTreeMap::new();
     let mut bought = BTreeMap::new();
-    let mut price = u64::from(recipe.credits);
-    for (item, &count) in &recipe.parts {
+    let mut price = 0_u64;
+    for &(ref item, count) in recipe {
         let held = own.count(item).min(count);
         let missing = count - held;
         let stocked = stock.count(item);
@@ -2465,7 +2303,7 @@ pub enum SectionRebuildRefusalType {
 pub fn plan_section_rebuild(
     items: &GameItems,
     prototype: &str,
-    recipe: &BuildRecipe,
+    recipe: &[(ItemDesignId, u32)],
     partner: StationPartner<'_>,
     own_cr: u32,
     lost: bool,
@@ -2538,6 +2376,7 @@ impl<'de> serde::Deserialize<'de> for ShipInventoryStock {
 
 #[cfg(test)]
 mod tests {
+    const HULL_PLATE_HEALTH: f32 = 20.0;
     use super::*;
 
     /// The credits choke point reports every real move once and a no-op move
@@ -2678,13 +2517,13 @@ mod tests {
     fn kg_text_shows_grams_as_kilograms_without_trailing_zeros() {
         assert_eq!(kg_text(0), "0 kg");
         let items = crate::test_support::test_items();
-        let mass_g = |role: ItemRoleType| u64::from(items.role(role).mass_g);
-        assert_eq!(kg_text(mass_g(ItemRoleType::PdcRound)), "0.2 kg");
-        assert_eq!(kg_text(mass_g(ItemRoleType::HullPlate)), "10 kg");
+        let mass_g = |id: &str| u64::from(items.design(&id.into()).mass_g);
+        assert_eq!(kg_text(mass_g("PdcRound")), "0.2 kg");
+        assert_eq!(kg_text(mass_g("HullPlate")), "10 kg");
         assert_eq!(kg_text(1_050), "1.05 kg");
         assert_eq!(kg_text(3_520_001), "3520.001 kg");
         // 6000 PDC rounds weigh exactly 1200 kg: no float drift in the sum.
-        let rounds = ShipInventory::new(&items, 1_200_000, [(ItemRoleType::PdcRound.into(), 6000)]);
+        let rounds = ShipInventory::new(&items, 1_200_000, [("PdcRound".into(), 6000)]);
         assert_eq!(rounds.used_g(&items), 1_200_000);
         assert_eq!(rounds.free_g(&items), 0);
     }
@@ -2726,7 +2565,7 @@ mod tests {
     #[test]
     fn a_canister_spawned_without_a_runtime_id_panics_at_the_spawn() {
         let items = crate::test_support::test_items();
-        let canister = CargoCanister::new(&items, &ItemDesignId::from(ItemRoleType::HullPlate), 1);
+        let canister = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 1);
         let mut world = World::new();
         let mut allocator = CargoCanisterIdAllocator::default();
         world.spawn((canister.clone(), allocator.mint()));
@@ -2747,7 +2586,13 @@ mod tests {
     #[test]
     fn plate_repair_spends_selected_whole_plates_or_refuses_stale_selection() {
         let plan = |current: f32, max: f32, disabled: bool, selected: u32, stock: u32| {
-            plan_plate_repair(Some(&Health { current, max }), disabled, selected, stock)
+            plan_plate_repair(
+                Some(&Health { current, max }),
+                disabled,
+                selected,
+                stock,
+                HULL_PLATE_HEALTH,
+            )
         };
         let repaired = |plates, current| Ok(PlateRepair { plates, current });
 
@@ -2765,7 +2610,10 @@ mod tests {
         assert_eq!(plan(50.0, 100.0, false, 2, 1), Err(InsufficientPlates));
         assert_eq!(plan(90.0, 100.0, false, 2, 12), Err(ExcessPlates));
         assert_eq!(plan(0.0, 0.0, false, 1, 12), Err(NoIntegrity));
-        assert_eq!(plan_plate_repair(None, false, 1, 12), Err(NoIntegrity));
+        assert_eq!(
+            plan_plate_repair(None, false, 1, 12, HULL_PLATE_HEALTH),
+            Err(NoIntegrity)
+        );
         assert_eq!(plan(100.0, 100.0, false, 1, 0), Err(Full));
     }
 
@@ -2782,6 +2630,7 @@ mod tests {
                 }),
                 disabled,
                 stock,
+                HULL_PLATE_HEALTH,
             )
         };
         use PlateRepairRefusalType::*;
@@ -2797,7 +2646,10 @@ mod tests {
         assert_eq!(step(100.0, false, 3), Err(Full));
         assert_eq!(step(40.0, false, 0), Err(NoPlates));
         assert_eq!(step(0.0, false, 0), Err(Destroyed));
-        assert_eq!(plan_plate_step(None, false, 3), Err(NoIntegrity));
+        assert_eq!(
+            plan_plate_step(None, false, 3, HULL_PLATE_HEALTH),
+            Err(NoIntegrity)
+        );
     }
 }
 
@@ -2811,15 +2663,14 @@ mod transfer_tests {
         use ItemTransferRefusalType::*;
         use ItemTransferType::*;
         // 400 kg holds 40 plates of 10 kg.
-        let plates = |count: u32| {
-            ShipInventory::new(&items, 400_000, [(ItemRoleType::HullPlate.into(), count)])
-        };
+        let plates =
+            |count: u32| ShipInventory::new(&items, 400_000, [("HullPlate".into(), count)]);
         let plan = |transfer, lootable, quantity, own: &ShipInventory, partner: &ShipInventory| {
             plan_item_transfer(
                 &items,
                 transfer,
                 lootable,
-                &ItemDesignId::from(ItemRoleType::HullPlate),
+                &ItemDesignId::from("HullPlate"),
                 quantity,
                 own,
                 partner,
@@ -2866,23 +2717,22 @@ mod transfer_tests {
         // A planned move conserves the total and empties a drained stack.
         let (mut own, mut partner) = (own, partner);
         let moved = plan(Take, true, Some(8), &own, &partner).expect("planned");
-        partner.remove(&ItemDesignId::from(ItemRoleType::HullPlate), moved);
-        own.add(&items, &ItemDesignId::from(ItemRoleType::HullPlate), moved);
-        assert_eq!(own.count(&ItemDesignId::from(ItemRoleType::HullPlate)), 20);
+        partner.remove(&ItemDesignId::from("HullPlate"), moved);
+        own.add(&items, &ItemDesignId::from("HullPlate"), moved);
+        assert_eq!(own.count(&ItemDesignId::from("HullPlate")), 20);
         assert_eq!(own.used_g(&items), 200_000);
         assert_eq!(own.free_g(&items), 200_000);
         assert!(partner.is_empty());
     }
 
-    /// PDC rounds trade by the lot of 100: a Buy of any count rounds its
-    /// credits up, a Sell rounds them down, and an owned station's Buy pays
-    /// its bid rounded up.
+    /// PDC rounds trade per unit, and an owned station moves its stock both
+    /// ways for nothing.
     #[test]
-    fn a_pdc_trade_pays_its_share_of_the_lot_price() {
+    fn a_pdc_trade_pays_per_unit_and_an_owned_station_trades_for_nothing() {
         let items = crate::test_support::test_items();
         use ItemTradeType::*;
-        let round = ItemDesignId::from(ItemRoleType::PdcRound);
-        let price = items.role(ItemRoleType::PdcRound).traded_price();
+        let round = ItemDesignId::from("PdcRound");
+        let price = items.design(&ItemDesignId::from("PdcRound")).traded_price();
         let rounds = |count| ShipInventory::new(&items, 1_000_000, [(round.clone(), count)]);
         let (own, partner) = (rounds(150), rounds(3_000));
         let plan = |trade, prices, quantity| {
@@ -2903,29 +2753,35 @@ mod transfer_tests {
         let market = TradePriceType::Market(price);
         let owned = TradePriceType::Owned;
 
-        assert_eq!(traded(Buy, market, 1), Ok(1));
-        assert_eq!(traded(Buy, market, 100), Ok(10));
-        assert_eq!(traded(Buy, market, 2_000), Ok(200));
-        assert_eq!(traded(Sell, market, 15), Ok(1));
-        assert_eq!(traded(Sell, market, 150), Ok(10));
+        assert_eq!(traded(Buy, market, 1), Ok(price.buy_cr(1) as u32));
+        assert_eq!(traded(Buy, market, 100), Ok(price.buy_cr(100) as u32));
+        assert_eq!(traded(Buy, market, 500), Ok(price.buy_cr(500) as u32));
+        assert_eq!(traded(Sell, market, 15), Ok(price.sell_cr(15) as u32));
+        assert_eq!(traded(Sell, market, 150), Ok(price.sell_cr(150) as u32));
         // A station the player owns moves its stock both ways for nothing.
         assert_eq!(traded(Buy, owned, 150), Ok(0));
         assert_eq!(traded(Sell, owned, 15), Ok(0));
         assert_eq!(traded(Sell, owned, 100), Ok(0));
     }
 
-    /// A Sell whose share of the lot price rounds down to no credit is
-    /// refused before the stock, room and credit checks: the rounds never
-    /// move for nothing.
+    /// A Sell that earns no credit is refused before the stock, room and
+    /// credit checks: items never move for nothing.
     #[test]
     fn a_sale_that_earns_no_credit_is_refused() {
         let items = crate::test_support::test_items();
-        let round = ItemDesignId::from(ItemRoleType::PdcRound);
-        let price = items.role(ItemRoleType::PdcRound).traded_price();
+        let round = ItemDesignId::from("PdcRound");
+        let zero_bid = ItemPrice {
+            ask_cr: 1,
+            bid_cr: 0,
+        };
+        let one_bid = ItemPrice {
+            ask_cr: 1,
+            bid_cr: 1,
+        };
         let own = ShipInventory::new(&items, 1_000_000, [(round.clone(), 15)]);
         let room = ShipInventory::new(&items, 1_000_000, []);
         let full = ShipInventory::default();
-        let sell = |quantity, partner: &ShipInventory, partner_cr| {
+        let sell = |price, quantity, partner: &ShipInventory, partner_cr| {
             plan_item_trade(
                 &items,
                 ItemTradeType::Sell,
@@ -2940,17 +2796,20 @@ mod transfer_tests {
             )
         };
         assert_eq!(
-            sell(14, &room, 1_000),
+            sell(zero_bid, 14, &room, 1_000),
             Err(ItemTradeRefusalType::ZeroCredits)
         );
-        assert_eq!(sell(1, &full, 0), Err(ItemTradeRefusalType::ZeroCredits));
         assert_eq!(
-            sell(15, &room, 1_000).map(|trade| trade.price_cr),
-            Ok(1),
-            "15 rounds earn the first credit"
+            sell(zero_bid, 1, &full, 0),
+            Err(ItemTradeRefusalType::ZeroCredits)
         );
         assert_eq!(
-            sell(0, &room, 1_000),
+            sell(one_bid, 1, &room, 1_000).map(|trade| trade.price_cr),
+            Ok(1),
+            "1 round earns 1 cr when bid is 1"
+        );
+        assert_eq!(
+            sell(zero_bid, 0, &room, 1_000),
             Err(ItemTradeRefusalType::ZeroQuantity),
             "a zero quantity is refused first"
         );
@@ -2962,10 +2821,8 @@ mod transfer_tests {
         use ItemTradeRefusalType::*;
         use ItemTradeType::*;
         // 400 kg of room; ore is 10 kg, ask 4 and bid 3 for stone.
-        let stone_price = items.role(ItemRoleType::StoneOre).traded_price();
-        let ore = |count: u32| {
-            ShipInventory::new(&items, 400_000, [(ItemRoleType::StoneOre.into(), count)])
-        };
+        let stone_price = items.design(&ItemDesignId::from("StoneOre")).traded_price();
+        let ore = |count: u32| ShipInventory::new(&items, 400_000, [("StoneOre".into(), count)]);
         let plan = |trade,
                     trades: bool,
                     quantity,
@@ -2978,7 +2835,7 @@ mod transfer_tests {
                 trade,
                 trades.then_some(TradePriceType::Market(stone_price)),
                 false,
-                &ItemDesignId::from(ItemRoleType::StoneOre),
+                &ItemDesignId::from("StoneOre"),
                 quantity,
                 own,
                 own_cr,
@@ -2987,19 +2844,21 @@ mod transfer_tests {
             )
         };
         let (own, partner) = (ore(10), ore(30));
+        let buy5 = stone_price.buy_cr(5) as u32;
+        let sell10 = stone_price.sell_cr(10) as u32;
 
         assert_eq!(
             plan(Buy, true, Some(5), &own, 100, &partner, 0),
             Ok(ItemTrade {
                 count: 5,
-                price_cr: 20
+                price_cr: buy5
             })
         );
         assert_eq!(
-            plan(Sell, true, Some(10), &own, 0, &partner, 30),
+            plan(Sell, true, Some(10), &own, 0, &partner, sell10),
             Ok(ItemTrade {
                 count: 10,
-                price_cr: 30
+                price_cr: sell10
             })
         );
         // The owner takes an owned station's stock for nothing, with no
@@ -3010,7 +2869,7 @@ mod transfer_tests {
                 Buy,
                 Some(TradePriceType::Owned),
                 false,
-                &ItemDesignId::from(ItemRoleType::StoneOre),
+                &ItemDesignId::from("StoneOre"),
                 Some(5),
                 &own,
                 0,
@@ -3025,12 +2884,12 @@ mod transfer_tests {
         // Exact funds and exact room are valid; both balances may reach zero.
         let mut exact = ShipInventory::new(&items, 50_000, []);
         let mut seller = ore(5);
-        let (mut buyer_cr, mut seller_cr) = (20, 0);
+        let (mut buyer_cr, mut seller_cr) = (buy5, 0);
         assert_eq!(
             plan(Buy, true, Some(5), &exact, buyer_cr, &seller, seller_cr),
             Ok(ItemTrade {
                 count: 5,
-                price_cr: 20
+                price_cr: buy5
             })
         );
         assert_eq!(
@@ -3039,24 +2898,24 @@ mod transfer_tests {
                 true,
                 Some(5),
                 &ShipInventory::new(&items, 49_999, []),
-                20,
+                buy5,
                 &seller,
                 0
             ),
             Err(NoRoom { free_g: 49_999 })
         );
         assert_eq!(
-            plan(Buy, true, Some(5), &exact, 19, &seller, 0),
-            Err(NoCredits { credits: 19 })
+            plan(Buy, true, Some(5), &exact, buy5 - 1, &seller, 0),
+            Err(NoCredits { credits: buy5 - 1 })
         );
-        seller.remove(&ItemDesignId::from(ItemRoleType::StoneOre), 5);
-        exact.add(&items, &ItemDesignId::from(ItemRoleType::StoneOre), 5);
-        buyer_cr -= 20;
-        seller_cr += 20;
-        assert_eq!((buyer_cr, seller_cr, exact.free_g(&items)), (0, 20, 0));
+        seller.remove(&ItemDesignId::from("StoneOre"), 5);
+        exact.add(&items, &ItemDesignId::from("StoneOre"), 5);
+        buyer_cr -= buy5;
+        seller_cr += buy5;
+        assert_eq!((buyer_cr, seller_cr, exact.free_g(&items)), (0, buy5, 0));
         assert_eq!(
-            exact.count(&ItemDesignId::from(ItemRoleType::StoneOre))
-                + seller.count(&ItemDesignId::from(ItemRoleType::StoneOre)),
+            exact.count(&ItemDesignId::from("StoneOre"))
+                + seller.count(&ItemDesignId::from("StoneOre")),
             5
         );
         assert_eq!(
@@ -3115,15 +2974,25 @@ mod transfer_tests {
             Err(NoRoom { free_g: 0 })
         );
         assert_eq!(
-            plan(Buy, true, Some(5), &own, 19, &partner, 0),
-            Err(NoCredits { credits: 19 })
+            plan(Buy, true, Some(5), &own, buy5 - 1, &partner, 0),
+            Err(NoCredits { credits: buy5 - 1 })
         );
         assert_eq!(
-            plan(Sell, true, Some(10), &own, 0, &partner, 29),
-            Err(NoCredits { credits: 29 })
+            plan(Sell, true, Some(10), &own, 0, &partner, sell10 - 1),
+            Err(NoCredits {
+                credits: sell10 - 1
+            })
         );
         assert_eq!(
-            plan(Sell, true, Some(1), &own, u32::MAX - 2, &partner, 3),
+            plan(
+                Sell,
+                true,
+                Some(1),
+                &own,
+                u32::MAX - stone_price.bid_cr + 1,
+                &partner,
+                stone_price.bid_cr
+            ),
             Err(CreditOverflow)
         );
 
@@ -3131,20 +3000,16 @@ mod transfer_tests {
         let (mut own, mut partner) = (own, partner);
         let (mut own_cr, mut partner_cr) = (100u32, 7u32);
         let trade = plan(Buy, true, Some(5), &own, own_cr, &partner, partner_cr).expect("planned");
-        partner.remove(&ItemDesignId::from(ItemRoleType::StoneOre), trade.count);
-        own.add(
-            &items,
-            &ItemDesignId::from(ItemRoleType::StoneOre),
-            trade.count,
-        );
+        partner.remove(&ItemDesignId::from("StoneOre"), trade.count);
+        own.add(&items, &ItemDesignId::from("StoneOre"), trade.count);
         own_cr -= trade.price_cr;
         partner_cr += trade.price_cr;
         assert_eq!(
-            own.count(&ItemDesignId::from(ItemRoleType::StoneOre))
-                + partner.count(&ItemDesignId::from(ItemRoleType::StoneOre)),
+            own.count(&ItemDesignId::from("StoneOre"))
+                + partner.count(&ItemDesignId::from("StoneOre")),
             40
         );
-        assert_eq!((own_cr, partner_cr), (80, 27));
+        assert_eq!((own_cr, partner_cr), (100 - buy5, 7 + buy5));
     }
 
     /// No market deals in a research pack, lawful or not: a Buy and a Sell
@@ -3159,7 +3024,7 @@ mod transfer_tests {
         assert_eq!(design.reference_price(), None);
         let hold = || ShipInventory::new(&items, 400_000, [(pack.clone(), 2)]);
         let (own, partner) = (hold(), hold());
-        let any_price = items.role(ItemRoleType::StoneOre).traded_price();
+        let any_price = items.design(&ItemDesignId::from("StoneOre")).traded_price();
         for lawful in [true, false] {
             assert!(!market_deals_in(design, lawful));
             for trade in [Buy, Sell] {
@@ -3192,7 +3057,7 @@ mod transfer_tests {
         let items = crate::test_support::test_items();
         use ItemTradeType::{Buy, Sell};
         let cores = ItemDesignId::from("UnmarkedCores");
-        let stone = ItemDesignId::from(ItemRoleType::StoneOre);
+        let stone = ItemDesignId::from("StoneOre");
         let hold = |count: u32| {
             ShipInventory::new(
                 &items,
@@ -3230,19 +3095,19 @@ mod transfer_tests {
                 "a lawful market deals {trade:?} in ore"
             );
         }
-        // The cores: 10 kg, ask 300 and bid 240.
+        let cores_price = items.design(&cores).traded_price();
         assert_eq!(
             plan(Sell, false, &cores, Some(1)),
             Ok(ItemTrade {
                 count: 1,
-                price_cr: 240
+                price_cr: cores_price.sell_cr(1) as u32
             })
         );
         assert_eq!(
             plan(Buy, false, &cores, Some(2)),
             Ok(ItemTrade {
                 count: 2,
-                price_cr: 600
+                price_cr: cores_price.buy_cr(2) as u32
             })
         );
         assert_eq!(
@@ -3305,15 +3170,15 @@ mod transfer_tests {
     fn item_jettison_plans_refuse_in_order() {
         let items = crate::test_support::test_items();
         use ItemJettisonRefusalType::*;
-        let own = ShipInventory::new(&items, 400_000, [(ItemRoleType::HullPlate.into(), 12)]);
-        let tail = CargoCanister::new(&items, &ItemDesignId::from(ItemRoleType::HullPlate), 9);
+        let own = ShipInventory::new(&items, 400_000, [("HullPlate".into(), 12)]);
+        let tail = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 9);
         let plan = |docked, has_intake, tail: Option<&CargoCanister>, quantity| {
             plan_item_jettison(
                 &items,
                 docked,
                 has_intake,
                 tail,
-                &ItemDesignId::from(ItemRoleType::HullPlate),
+                &ItemDesignId::from("HullPlate"),
                 quantity,
                 &own,
             )
@@ -3335,10 +3200,10 @@ mod transfer_tests {
             &items,
             10_000_000,
             [
-                (ItemRoleType::HullPlate.into(), 12),
-                (ItemRoleType::PdcRound.into(), 12_500),
-                (ItemRoleType::RailSlug.into(), 125),
-                (ItemRoleType::Torpedo.into(), 7),
+                ("HullPlate".into(), 12),
+                ("PdcRound".into(), 12_500),
+                ("RailSlug".into(), 125),
+                ("Torpedo".into(), 7),
             ],
         );
         let plan = |tail: Option<&CargoCanister>, item, quantity| {
@@ -3368,50 +3233,44 @@ mod transfer_tests {
 
         // Six 150 kg torpedoes fill a canister to 900 kg; 50 slugs and 5000
         // rounds fill one to 1000 kg.
-        let torpedoes = plan(None, ItemRoleType::Torpedo, 7);
+        let torpedoes = plan(None, "Torpedo", 7);
         assert_eq!((torpedoes.count, torpedoes.merged), (7, 0));
         assert_eq!(
             split(&torpedoes),
             [
-                vec![(ItemRoleType::Torpedo.id().to_string(), 6)],
-                vec![(ItemRoleType::Torpedo.id().to_string(), 1)],
+                vec![("Torpedo".to_string(), 6)],
+                vec![("Torpedo".to_string(), 1)],
             ]
         );
-        let slugs = plan(None, ItemRoleType::RailSlug, 125);
+        let slugs = plan(None, "RailSlug", 125);
         assert_eq!(
             split(&slugs),
             [
-                vec![(ItemRoleType::RailSlug.id().to_string(), 50)],
-                vec![(ItemRoleType::RailSlug.id().to_string(), 50)],
-                vec![(ItemRoleType::RailSlug.id().to_string(), 25)],
+                vec![("RailSlug".to_string(), 50)],
+                vec![("RailSlug".to_string(), 50)],
+                vec![("RailSlug".to_string(), 25)],
             ]
         );
-        let rounds = plan(None, ItemRoleType::PdcRound, 12_500);
+        let rounds = plan(None, "PdcRound", 12_500);
         assert_eq!(
             split(&rounds),
             [
-                vec![(ItemRoleType::PdcRound.id().to_string(), 5_000)],
-                vec![(ItemRoleType::PdcRound.id().to_string(), 5_000)],
-                vec![(ItemRoleType::PdcRound.id().to_string(), 2_500)],
+                vec![("PdcRound".to_string(), 5_000)],
+                vec![("PdcRound".to_string(), 5_000)],
+                vec![("PdcRound".to_string(), 2_500)],
             ]
         );
 
         // A waiting 900 kg tail has 100 kg of room: 5 slugs merge ...
-        let tail = CargoCanister::new(&items, &ItemDesignId::from(ItemRoleType::HullPlate), 90);
-        let into_tail = plan(Some(&tail), ItemRoleType::RailSlug, 7);
+        let tail = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 90);
+        let into_tail = plan(Some(&tail), "RailSlug", 7);
         assert_eq!((into_tail.count, into_tail.merged), (7, 5));
-        assert_eq!(
-            split(&into_tail),
-            [vec![(ItemRoleType::RailSlug.id().to_string(), 2)]]
-        );
+        assert_eq!(split(&into_tail), [vec![("RailSlug".to_string(), 2)]]);
         // ... and no torpedo, which starts a new canister.
-        let past_tail = plan(Some(&tail), ItemRoleType::Torpedo, 1);
+        let past_tail = plan(Some(&tail), "Torpedo", 1);
         assert_eq!(past_tail.merged, 0);
-        assert_eq!(
-            split(&past_tail),
-            [vec![(ItemRoleType::Torpedo.id().to_string(), 1)]]
-        );
-        let fits = plan(Some(&tail), ItemRoleType::HullPlate, 10);
+        assert_eq!(split(&past_tail), [vec![("Torpedo".to_string(), 1)]]);
+        let fits = plan(Some(&tail), "HullPlate", 10);
         assert_eq!((fits.merged, fits.canisters.len()), (10, 0));
 
         // Every planned count is conserved across the tail and the canisters.
@@ -3543,18 +3402,12 @@ mod rebuild_tests {
 
     /// The base one-muzzle PDC recipe: two mechanisms, a frame and a panel,
     /// plus 100 cr of work.
-    fn pdc_recipe() -> BuildRecipe {
-        BuildRecipe {
-            credits: 100,
-            parts: [
-                ("Frame".into(), 1),
-                ("Mechanism".into(), 2),
-                ("Panel".into(), 1),
-            ]
-            .into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        }
+    fn pdc_recipe() -> [(ItemDesignId, u32); 3] {
+        [
+            ("Frame".into(), 1),
+            ("Mechanism".into(), 2),
+            ("Panel".into(), 1),
+        ]
     }
 
     fn hold(items: &GameItems, stacks: &[(&str, u32)]) -> ShipInventory {
@@ -3593,7 +3446,9 @@ mod rebuild_tests {
             rebuild.bought,
             [("Frame".into(), 1), ("Mechanism".into(), 2)].into()
         );
-        assert_eq!(rebuild.price_cr, 100 + 100 + 2 * 124);
+        let frame_ask = items.design(&"Frame".into()).traded_price().ask_cr;
+        let mech_ask = items.design(&"Mechanism".into()).traded_price().ask_cr;
+        assert_eq!(rebuild.price_cr, frame_ask + 2 * mech_ask);
     }
 
     /// Each refusal fires in its documented order: the first failing check
@@ -3650,7 +3505,7 @@ mod rebuild_tests {
                 short: 1,
             }))
         );
-        let price = 100 + 100 + 2 * 124 + 84;
+        let price = section_parts_value_cr(&recipe, &items) as u32;
         assert_eq!(
             plan(station(true, &built, &stocked, 0), true, true, price - 1),
             Err(Payment(RecipePaymentRefusalType::InsufficientCredits {
@@ -3674,9 +3529,17 @@ mod rebuild_tests {
     fn recipe_value_counts_the_work_and_strip_value_rounds_each_part_down() {
         let items = crate::test_support::test_items();
         let recipe = pdc_recipe();
-        assert_eq!(recipe.value_cr(&items), 100 + 100 + 2 * 124 + 84);
-        // Half of one is none; half of two mechanisms is one at 93 bid.
-        assert_eq!(recipe.strip_value_cr(&items), 93);
+        let ask = |id: &str| u64::from(items.design(&id.into()).traded_price().ask_cr);
+        let bid = |id: &str| u64::from(items.design(&id.into()).traded_price().bid_cr);
+        assert_eq!(
+            section_parts_value_cr(&recipe, &items),
+            ask("Frame") + 2 * ask("Mechanism") + ask("Panel")
+        );
+        // Half of one is none; half of two mechanisms is one at bid.
+        assert_eq!(
+            section_strip_value_cr(&recipe, 0.5, None, &items),
+            bid("Mechanism")
+        );
     }
 }
 
@@ -3685,22 +3548,19 @@ mod strip_tests {
     use super::*;
 
     /// Six panels and two frames at half yield.
-    fn recipe() -> BuildRecipe {
-        BuildRecipe {
-            credits: 160,
-            parts: [("Panel".into(), 6), ("Frame".into(), 2)].into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        }
+    fn recipe() -> [(ItemDesignId, u32); 2] {
+        [("Panel".into(), 6), ("Frame".into(), 2)]
     }
 
     fn hold(items: &GameItems, capacity_g: u32) -> ShipInventory {
         ShipInventory::new(items, capacity_g, [])
     }
 
-    fn target(recipe: &BuildRecipe, health_share: f32) -> StripTarget<'_> {
+    fn target(inputs: &[(ItemDesignId, u32)], health_share: f32) -> StripTarget<'_> {
         StripTarget {
-            recipe,
+            inputs,
+            strip_yield: 0.5,
+            strip_keep: None,
             health_share,
         }
     }
@@ -3716,8 +3576,8 @@ mod strip_tests {
         assert_eq!(at(0.7), [("Panel".into(), 2)].into());
         assert!(at(0.0).is_empty());
         for share in [0.0, 0.25, 0.5, 0.99, 1.0, 1.5] {
-            for (item, count) in recipe.strip_parts_at(share) {
-                assert!(count <= recipe.strip_parts().find(|(i, _)| *i == item).unwrap().1);
+            for (item, count) in at(share) {
+                assert!(count <= at(1.0)[&item]);
             }
         }
     }
@@ -3727,37 +3587,30 @@ mod strip_tests {
     /// that keeps nothing, returns what the yield alone gives.
     #[test]
     fn a_kept_part_is_one_unit_before_damage_and_changes_no_other_part() {
-        let plain = BuildRecipe {
-            credits: 160,
-            parts: [
-                ("Circuit".into(), 4),
-                ("Frame".into(), 1),
-                ("Panel".into(), 1),
-            ]
-            .into(),
-            strip_yield: 0.5,
-            strip_keep: None,
+        let inputs = [
+            ("Circuit".into(), 4),
+            ("Frame".into(), 1),
+            ("Panel".into(), 1),
+        ];
+        let panel = "Panel".into();
+        let circuit = "Circuit".into();
+        let at = |strip_keep, share| {
+            StripTarget {
+                strip_keep,
+                ..target(&inputs, share)
+            }
+            .parts()
         };
-        let kept = BuildRecipe {
-            strip_keep: Some("Panel".into()),
-            ..plain.clone()
-        };
-        let at = |recipe: &BuildRecipe, share: f32| target(recipe, share).parts();
-        assert_eq!(at(&plain, 1.0), [("Circuit".into(), 2)].into());
+        assert_eq!(at(None, 1.0), [("Circuit".into(), 2)].into());
         assert_eq!(
-            at(&kept, 1.0),
+            at(Some(&panel), 1.0),
             [("Circuit".into(), 2), ("Panel".into(), 1)].into()
         );
         for share in [0.99, 0.5, 0.1, 0.0] {
-            assert_eq!(at(&kept, share), at(&plain, share), "at {share}");
+            assert_eq!(at(Some(&panel), share), at(None, share), "at {share}");
         }
-        // A kept part whose yield already gives a unit is not raised.
-        let ample = BuildRecipe {
-            strip_keep: Some("Circuit".into()),
-            ..plain.clone()
-        };
         for share in [1.0, 0.5, 0.1] {
-            assert_eq!(at(&ample, share), at(&plain, share), "at {share}");
+            assert_eq!(at(Some(&circuit), share), at(None, share), "at {share}");
         }
     }
 
@@ -3879,7 +3732,7 @@ mod strip_tests {
     #[test]
     fn a_strip_refuses_while_a_take_all_would_leave_loot_behind() {
         let items = crate::test_support::test_items();
-        let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+        let plate = ItemDesignId::from("HullPlate");
         let panel = ItemDesignId::from("Panel");
         let frame = ItemDesignId::from("Frame");
         // 30 kg of frame, 90 kg of panels, 60 kg of plates; 50 cr.
@@ -4066,7 +3919,7 @@ mod strip_tests {
             &hold(&items, 1_000_000),
         )
         .expect("a roomy hold takes the section");
-        assert_eq!(whole.parts, recipe.parts);
+        assert_eq!(whole.parts, recipe.into_iter().collect());
     }
 
     /// A saved recovery resumes only with a share in `[0, 1]`, no zero
@@ -4096,12 +3949,7 @@ mod strip_tests {
     /// The time is one second per recipe part, with a floor for small parts.
     #[test]
     fn a_strip_takes_a_second_per_part_and_at_least_the_floor() {
-        let light = BuildRecipe {
-            credits: 80,
-            parts: [("Panel".into(), 2)].into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
+        let light = [("Panel".into(), 2)];
         assert_eq!(strip_duration_secs(&light), STRIP_MIN_SECS);
         assert_eq!(strip_duration_secs(&recipe()), 8.0 * STRIP_SECS_PER_PART);
     }
@@ -4115,10 +3963,10 @@ mod serde_tests {
     fn authored_stock_rejects_a_zero_stack_and_a_repeated_item() {
         let items = crate::test_support::test_items();
         let ok: ShipInventoryStock =
-            ron::from_str(r#"{"HullPlate": 12}"#).expect("valid stock parses");
+            ron::from_str(r#"{"example/plate": 12}"#).expect("valid stock parses");
         assert_eq!(
             ok.stacks().collect::<Vec<_>>(),
-            [(&ItemDesignId::from(ItemRoleType::HullPlate), 12)]
+            [(&ItemDesignId::from("HullPlate"), 12)]
         );
         assert_eq!(ok.mass_g(&items), 120_000);
         let round_trip: ShipInventoryStock =

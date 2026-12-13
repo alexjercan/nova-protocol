@@ -208,13 +208,7 @@ fn structure_scenario(game_assets: &GameAssets, sections: &GameSections) -> Scen
         })
         .collect();
 
-    let mut ship = fixtures::ship(sections, SpaceshipController::None, &specs);
-    // The skin is part of the load: the derivation reads the whole structure as
-    // unit cells and lays a plate over every exposed face, which is the cost
-    // this range exists to hold at a thousand cells.
-    if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.presentation.skin = true;
-    }
+    let ship = fixtures::ship(sections, SpaceshipController::None, &specs);
 
     ScenarioConfig {
         description: "One ship assembled out of a thousand sections.".to_string(),

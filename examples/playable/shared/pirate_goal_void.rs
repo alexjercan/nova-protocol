@@ -294,7 +294,6 @@ fn market(civilization: CivilizationId) -> TraderMarket {
         civilization,
         role_preference: [0.0, 0.0, 0.0, 1.0],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 
@@ -327,7 +326,7 @@ fn land_the_fixture(world: &mut World) {
 /// The pirate's step 1 line over the record's raid count.
 fn read_the_goal(
     roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
+    designs: Res<GameJobDesigns>,
     record: Res<GoalRecord>,
     mut line: ResMut<RaidLine>,
 ) {
@@ -340,7 +339,7 @@ fn read_the_goal(
         &GoalFacts {
             completed: &[],
             owned_stations: 0,
-            items: &items,
+            designs: &designs,
             hulls_taken: u64::from(record.hulls_taken),
         },
     );

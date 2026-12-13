@@ -31,6 +31,7 @@ fn turret_with_muzzles(ids: &[&str]) -> SectionConfig {
             ..default()
         },
         kind: SectionKind::Turret(TurretSectionConfig {
+            ammo: "PdcRound".into(),
             root: TurretJoint {
                 name: None,
                 offset: Vec3::ZERO,
@@ -121,6 +122,7 @@ fn an_omitted_slot_inherits_instead_of_resetting() {
             ..default()
         },
         kind: SectionKind::Turret(TurretSectionConfig {
+            ammo: "PdcRound".into(),
             bullet_damage: 7.0,
             projectile_lifetime: 3.0,
             ..default()
@@ -159,6 +161,7 @@ fn some_none_clears_a_nullable_field() {
             ..default()
         },
         kind: SectionKind::Railgun(RailgunSectionConfig {
+            ammo: "RailSlug".into(),
             rake_radius: Some(Meters(4.0)),
             ..default()
         }),

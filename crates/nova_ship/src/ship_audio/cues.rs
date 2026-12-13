@@ -633,7 +633,7 @@ mod tests {
         let other = app.world_mut().spawn(sounds).id();
         let crossed = |ship| AmmoReserveCrossed {
             ship,
-            item: ItemRoleType::PdcRound.into(),
+            item: "PdcRound".into(),
             warning: AmmoReserveWarningType::Low,
             reserve: 400,
         };

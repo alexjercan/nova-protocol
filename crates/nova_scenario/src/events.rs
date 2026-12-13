@@ -4,7 +4,7 @@
 //! Touch this module when adding an event a scenario can react to.
 
 use bevy::prelude::*;
-use nova_events::prelude::*;
+use nova_events::{prelude::*, OnHullDamageEvent};
 
 use crate::prelude::*;
 
@@ -170,6 +170,8 @@ scenario_events! {
     OnResume => OnResumeEvent { label: "On Resume", category: Flow },
     /// Fires once when a ship is neutralized or directly destroyed.
     OnDefeated => OnDefeatedEvent { label: "On Defeated", category: Combat },
+    /// Fires after a damage pulse decreases a ship's aggregate hull health.
+    OnDamage => OnHullDamageEvent { label: "On Damage", category: Combat },
     /// Fires when an entity is physically destroyed.
     OnDestroyed => OnDestroyedEvent { label: "On Destroyed", category: Combat },
     /// Fires when a ship is NEUTRALIZED - an armed combatant that is disarmed

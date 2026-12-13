@@ -96,7 +96,7 @@
                                     (id: "pdc_boom", position: (2.0, 1.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
                                 ],
                                 integrity: (),
-                                presentation: (skin: true, style: Some("salvage")),
+                                presentation: (style: Some("salvage")),
                             )),
                             controller: AI((
                                 engage_delay: Some(15.0),

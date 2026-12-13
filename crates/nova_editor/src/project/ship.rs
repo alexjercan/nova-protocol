@@ -75,7 +75,6 @@ pub(crate) fn lift_ship_document(
             allegiance: None,
             pilot: AIControllerConfig::default(),
             pose: Transform::IDENTITY,
-            skin: design.design.presentation.skin,
             style: design.design.presentation.style.clone(),
             sections: design.design.sections.clone(),
             binds: Default::default(),
@@ -184,7 +183,6 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
         let design = ShipDesign {
             sections: lowered.sections.clone(),
             presentation: ShipPresentationConfig {
-                skin: lowered.skin,
                 style: lowered.style.clone(),
                 ..held.design.presentation.clone()
             },
@@ -266,6 +264,7 @@ fn spawns_design(object: &ScenarioObjectConfig, id: &str) -> bool {
             ..
         }) => named.as_str() == id,
         ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(named),
             ..
         }) => named.as_str() == id,

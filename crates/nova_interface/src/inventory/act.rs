@@ -70,10 +70,10 @@ pub(crate) struct InventoryShips<'w, 's> {
             Without<SectionInactiveMarker>,
         ),
     >,
-    /// Read only for a generated trader: the content merge inserts it, and a
-    /// trader without a market deals at reference.
-    price_table: Option<Res<'w, GamePriceTable>>,
+    /// The content merge supplies pricing before an authored or generated market spawns.
+    pricing: Option<Res<'w, GamePricingConsts>>,
     markets: Query<'w, 's, &'static TraderMarket>,
+    authored_markets: Query<'w, 's, &'static AuthoredStationMarket>,
 }
 
 /// The own side and its docked partner ([`InventoryShips::pair`]), both
@@ -242,45 +242,45 @@ impl InventoryShips<'_, '_> {
 
     /// The docked partner's price for `item` and the factors that made it, or
     /// `None` while it does not trade or for a craft-only item, which no
-    /// market prices. A generated trader prices by its [`TraderMarket`] and
-    /// its live stock of the item; any other trader deals at reference, every
-    /// factor one.
+    /// market prices. Stations and ships with scarcity targets price against
+    /// their live holds. Partners without targets deal at reference.
     pub(crate) fn quote(&self, pair: InventoryPair, item: &ItemDesignId) -> Option<PriceQuote> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        match self.markets.get(partner) {
-            Ok(market) => price(
-                &self
-                    .price_table
-                    .as_ref()
-                    .expect("the content merge inserts GamePriceTable before a trader spawns")
-                    .0,
+        match self.market_targets(partner) {
+            Some(targets) => price(
+                self.market_pricing(),
                 design,
-                market,
+                targets,
                 self.ship(partner).1.count(item),
             ),
-            Err(_) => PriceQuote::reference(design),
+            None => PriceQuote::reference(
+                &self.pricing.as_deref().cloned().unwrap_or_default(),
+                design,
+            ),
         }
     }
 
-    /// The docked partner's [`TraderMarket`], the table it prices by and its
-    /// hold, while it trades by a market: a generated trader. `None` while
-    /// undocked, while the partner does not trade, or at an authored trader
-    /// that deals at reference.
-    pub(crate) fn trader_market(
-        &self,
-        pair: InventoryPair,
-    ) -> Option<(&PriceTable, &TraderMarket, &ShipInventory)> {
+    fn market_pricing(&self) -> &GamePricingConsts {
+        self.pricing
+            .as_deref()
+            .expect("markets require loaded pricing rules")
+    }
+
+    fn market_targets(&self, partner: Entity) -> Option<&BTreeMap<ItemDesignId, u32>> {
+        self.authored_markets
+            .get(partner)
+            .ok()
+            .map(|market| &market.0)
+            .or_else(|| self.markets.get(partner).ok().map(|market| &market.target))
+    }
+
+    /// The partner's generated market affiliation, if it trades and belongs to a civilization.
+    pub(crate) fn affiliated_market(&self, pair: InventoryPair) -> Option<&TraderMarket> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
-        let market = self.markets.get(partner).ok()?;
-        let table = &self
-            .price_table
-            .as_ref()
-            .expect("the content merge inserts GamePriceTable before a trader spawns")
-            .0;
-        Some((table, market, self.ship(partner).1))
+        self.markets.get(partner).ok()
     }
 
     /// Whether the docked partner is a lawful station: its market does not
@@ -304,9 +304,22 @@ impl InventoryShips<'_, '_> {
         &self,
         pair: InventoryPair,
         item: &ItemDesignId,
-    ) -> Option<TradePriceType> {
-        self.quote(pair, item)
-            .map(|quote| TradePriceType::Market(quote.price))
+    ) -> Option<TradePriceType<'_>> {
+        let partner = pair.partner?;
+        self.partner_terms(pair)?.trades.then_some(())?;
+        let design = self.items.design(item);
+        design.anchor_cr()?;
+        match self.market_targets(partner) {
+            Some(targets) => Some(TradePriceType::Scarcity {
+                pricing: self.market_pricing(),
+                design,
+                targets,
+                stock: self.ship(partner).1.count(item),
+            }),
+            None => self
+                .quote(pair, item)
+                .map(|quote| TradePriceType::Market(quote.price)),
+        }
     }
 
     /// The docked partner's storage while it is a living station, else

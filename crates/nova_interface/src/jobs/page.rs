@@ -295,7 +295,7 @@ fn spawn_objective_map(
 /// Accept's hover is its refusal, none while it works. The X is the hail
 /// offer's Decline, at one press, or a board offer's paid Drop, which asks
 /// ([`spawn_confirm`]). A paid Drop that cannot happen here, such as on a
-/// visit posting, is not spawned, and its box stays empty so every Accept
+/// scripted posting, is not spawned, and its box stays empty so every Accept
 /// stands in one column.
 fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AvailableRow) {
     let id = &row.id;

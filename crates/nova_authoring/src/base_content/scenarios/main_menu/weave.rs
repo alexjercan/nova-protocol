@@ -134,6 +134,7 @@ pub(crate) fn menu_weave(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),

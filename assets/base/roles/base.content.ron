@@ -15,28 +15,22 @@
                 "RepairKit": 3,
             },
         ),
-        jobs: Mining,
         goal: (
             title: "Ore to market",
             steps: [
                 (
-                    kind: OreDeliveries(
-                        jobs: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/ore_delivery",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [
             "base/mining_beam",
         ],
-        fitted_section_perks: [],
         lore: "Mining crews work the rock fields for whoever buys the ore. The tug is old, but it pays.",
     )),
     StartRole((
@@ -55,28 +49,22 @@
                 "RepairKit": 3,
             },
         ),
-        jobs: Salvage,
         goal: (
             title: "A salvage run",
             steps: [
                 (
-                    kind: Recoveries(
-                        jobs: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/salvage_run",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [
             "base/refit_cost_1",
         ],
-        fitted_section_perks: [],
         lore: "Every fight leaves wrecks behind. Scavengers take what still has a price.",
     )),
     StartRole((
@@ -96,26 +84,20 @@
                 "WaterIce": 50,
             },
         ),
-        jobs: Trade,
         goal: (
             title: "A freight line",
             steps: [
                 (
-                    kind: CargoRuns(
-                        jobs: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/freight_delivery",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [],
-        fitted_section_perks: [],
         lore: "Stations need food, water and parts they cannot make. Haulers carry them between stations.",
     )),
     StartRole((
@@ -134,28 +116,22 @@
                 "RepairKit": 3,
             },
         ),
-        jobs: Bounty,
         goal: (
             title: "A kill list",
             steps: [
                 (
-                    kind: KillList(
-                        hulls: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/raider_bounty",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [
             "base/pdc_ammo",
         ],
-        fitted_section_perks: [],
         lore: "Some ships carry a price on their hull. Hunters collect it.",
     )),
     StartRole((
@@ -175,28 +151,20 @@
                 "Torpedo": 2,
             },
         ),
-        jobs: Patrol,
         goal: (
             title: "Patrol record",
             steps: [
                 (
-                    kind: Patrols(
-                        jobs: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/patrol_escort",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [],
-        fitted_section_perks: [
-            "torpedo_section",
-        ],
         lore: "Patrol crews start on small pickets and earn larger hulls. Few reach a warship.",
     )),
     StartRole((
@@ -215,26 +183,20 @@
                 "RepairKit": 3,
             },
         ),
-        jobs: Raid,
         goal: (
             title: "An outlaw\'s name",
             steps: [
                 (
-                    kind: Outlaw(
-                        hulls: 3,
-                    ),
-                    reward_cr: 3000,
+                    job: "base/outlaw_raid",
+                    count: 3,
                 ),
                 (
-                    kind: StationsOwned(
-                        stations: 1,
-                    ),
-                    reward_cr: 10000,
+                    job: "base/first_station",
+                    count: 1,
                 ),
             ],
         ),
         research_grants: [],
-        fitted_section_perks: [],
         lore: "Past the patrol routes, a ship full of cargo is a target. Raiders live on what they take.",
     )),
 ]

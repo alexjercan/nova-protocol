@@ -192,8 +192,11 @@ mod stamp_tests {
     /// off disk.
     fn catalog_tiles() -> (GameSections, TileSet) {
         let sections = GameSections(nova_authoring::generation::build_section_catalog());
-        let tiles = TileSet::build(&sections, &WfcPlan::standard_hull())
-            .expect("the standard plan reads against the shipped catalog");
+        let tiles = TileSet::build(
+            &sections,
+            &WfcPlan::standard_hull(&sections).expect("standard hull catalog"),
+        )
+        .expect("the standard plan reads against the shipped catalog");
         (sections, tiles)
     }
 
@@ -237,12 +240,12 @@ mod stamp_tests {
     #[test]
     fn the_stamp_moves_its_beam_when_the_plan_retunes_the_grid() {
         let sections = GameSections(nova_authoring::generation::build_section_catalog());
-        let mut plan = WfcPlan::standard_hull();
+        let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
         plan.grid.half_width = 5;
         plan.grid.length = 13;
         let tiles = TileSet::build(&sections, &plan).expect("the retuned grid reads");
 
-        let mut hull = tiles.hull(0, false, None).expect("the seed collapses");
+        let mut hull = tiles.hull(0, None).expect("the seed collapses");
         stamp_large_drives(&mut hull, 0, &sections, tiles.grid());
 
         let supports: Vec<&SpaceshipSectionConfig> = hull
@@ -316,7 +319,7 @@ mod stamp_tests {
     fn seeded_large_drive_stamps_mate_to_generated_sterns() {
         let (sections, tiles) = catalog_tiles();
         for seed in [6, 7, 8, 20_260_829] {
-            let mut hull = tiles.hull(seed, true, None).expect("the seed collapses");
+            let mut hull = tiles.hull(seed, None).expect("the seed collapses");
             stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
             refuse_unmated_contacts(&hull, &sections);
         }

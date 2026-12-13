@@ -96,7 +96,7 @@ pub(crate) struct LiveSection {
 /// What a [`SectionFitting`] is built from: the site, its native tier,
 /// whether the player owns it, and the change ticks of the research tree and
 /// of the player's research.
-pub(crate) type FittingKey = (Entity, CraftTierType, bool, Tick, Tick);
+pub(crate) type FittingKey = (Entity, Tick, Tick, Tick);
 
 /// Which site a station service reads. Every living station offers every
 /// service; the site rule differs.
@@ -172,6 +172,7 @@ pub(crate) struct StationSite<'w, 's> {
     /// such as the player's hulls a station parks.
     docked: Query<'w, 's, (Entity, &'static DockedShip), With<SpaceshipRootMarker>>,
     tree: Option<Res<'w, GameResearchTree>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     research: Option<Res<'w, PlayerResearch>>,
     /// The fitting this system last built, so it is built again only when
     /// its [`FittingKey`] changes, not on every resolve.
@@ -339,31 +340,24 @@ impl StationSite<'_, '_> {
         let fitting = partner
             .filter(|&(_, offers, _)| offers && kind == StationSiteType::Refit)
             .map(|(site, ..)| {
-                let Ok((_, advancement, _, owned)) = self.stations.get(site) else {
-                    panic!("Refit site {site:?} is no station");
-                };
-                let Some(advancement) = advancement else {
-                    panic!("Refit station {site:?} carries no StationAdvancement");
-                };
                 let Some(tree) = self.tree.as_ref() else {
                     panic!("Refit station {site:?} has no GameResearchTree");
                 };
                 let Some(research) = self.research.as_ref() else {
                     panic!("Refit station {site:?} has no PlayerResearch");
                 };
-                let tier = CraftTierType::at_advancement(advancement.0);
+                let recipes = self.recipes.as_ref().expect("Refit needs GameRecipes");
                 let key = (
                     site,
-                    tier,
-                    owned,
                     tree.last_changed(),
                     research.last_changed(),
+                    recipes.last_changed(),
                 );
                 let mut cache = self.fitting.borrow_mut();
                 match &*cache {
                     Some((built, fitting)) if *built == key => fitting.clone(),
                     _ => {
-                        let fitting = Arc::new(SectionFitting::at(tree, research, tier, owned));
+                        let fitting = Arc::new(SectionFitting::at(tree, recipes, research));
                         *cache = Some((key, fitting.clone()));
                         fitting
                     }
@@ -539,6 +533,7 @@ pub(crate) fn update_hull_rebuild_card(
     mut runtime: ResMut<HullRuntime>,
     subject: Res<HullViewSubject>,
     items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
     rebuild: RebuildSite,
@@ -575,11 +570,12 @@ pub(crate) fn update_hull_rebuild_card(
         code,
         rebuilds,
         items.as_deref(),
+        recipes.as_deref(),
     ) {
-        (Some(lost), Some(code), Some(rebuilds), Some(items)) => {
+        (Some(lost), Some(code), Some(rebuilds), Some(items), Some(recipes)) => {
             // The Catalogue view hides the card.
             let shown = runtime.view != HullViewType::Catalogue;
-            rebuild_card_view(&rebuilds, items, lost, code, &mut holds, shown)
+            rebuild_card_view(&rebuilds, items, recipes, lost, code, &mut holds, shown)
         }
         _ => None,
     };
@@ -602,6 +598,7 @@ pub(crate) fn update_hull_rebuild_card(
 fn rebuild_card_view(
     resolved: &ResolvedRebuildSite<'_>,
     items: &GameItems,
+    recipes: &GameRecipes,
     lost: &str,
     code: String,
     holds: &mut ParamSet<(
@@ -611,7 +608,11 @@ fn rebuild_card_view(
     shown: bool,
 ) -> Option<RebuildCardView> {
     let section = resolved.design.get(lost)?;
-    let build = &section.config.base.build;
+    let parts: BTreeMap<_, _> = recipes
+        .section_recipe(&section.config.base.id)
+        .into_iter()
+        .flat_map(|recipe| recipe.inputs.iter().cloned())
+        .collect();
     let q_holds = holds.p0();
     let (own, own_cr, jobs) = q_holds.get(resolved.player).ok()?;
     let jobs = jobs.cloned().unwrap_or_default();
@@ -623,15 +624,14 @@ fn rebuild_card_view(
             .ok()
             .map(|(stock, credits, _)| (stock, credits.0))
     });
-    let held: BTreeMap<&ItemDesignId, u32> = build
-        .parts
+    let held: BTreeMap<&ItemDesignId, u32> = parts
         .keys()
         .map(|item| {
             let stocked = partner.map_or(0, |(stock, _)| stock.count(item));
             (item, free.count(item) + stocked)
         })
         .collect();
-    let planned = resolved.plan(items, section, &free, own_cr.0, partner);
+    let planned = resolved.plan(items, recipes, section, &free, own_cr.0, partner);
     // While this section's Rebuild is pending, the hold units its job claims
     // in press order, as the executor pays from them. The station's stock is
     // not counted: the job reserves none of it.
@@ -642,7 +642,7 @@ fn rebuild_card_view(
         .map(|index| jobs.held_claims(own).swap_remove(index));
     let busy = job_held.is_some();
     let partner_stock = partner.map(|(stock, _)| stock.clone());
-    let short = build.parts.iter().any(|(item, &count)| held[item] < count);
+    let short = parts.iter().any(|(item, &count)| held[item] < count);
     let plan_parts = shown && short && !busy;
     let (price_cr, short_cr) = match &planned {
         Ok(rebuild) => (Some(u64::from(rebuild.price_cr)), false),
@@ -661,7 +661,7 @@ fn rebuild_card_view(
         Err(SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::MissingParts {
             ..
         })) => {
-            let job = RepairJob::rebuild(section.id.clone(), code.clone(), build.parts.clone());
+            let job = RepairJob::rebuild(section.id.clone(), code.clone(), parts.clone());
             let stock = partner_stock.clone().unwrap_or_default();
             match holds
                 .p1()
@@ -678,7 +678,7 @@ fn rebuild_card_view(
     let stock = partner_stock.filter(|_| plan_parts);
     let (cover, craft_rows) = card_craft(
         holds.p1().as_ref().filter(|_| plan_parts),
-        &build.parts,
+        &parts,
         stock.as_ref(),
     );
     // The queued output the pending job claims; nothing more is crafted for
@@ -690,8 +690,7 @@ fn rebuild_card_view(
             .map(|planner| planner.job_queued(resolved.player, lost))
             .unwrap_or_default()
     });
-    let needs = build
-        .parts
+    let needs = parts
         .iter()
         .map(|(item, &count)| {
             let design = items.design(item);

@@ -163,6 +163,7 @@ fn bodies() -> Vec<ScenarioObjectConfig> {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 radius: ROCK_RADIUS,
                 initial_velocity: MetersPerSecond3::ZERO,
                 texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
@@ -196,8 +197,11 @@ fn procurement(
     (item, count, reward): (&str, u32, u32),
 ) -> Job {
     Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(poster.clone(), slot, 0),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: ItemDesignId::from(item),
             count,
         },
@@ -308,11 +312,14 @@ fn stage_the_chart(world: &mut World) {
     world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let mut jobs = world.resource_mut::<Jobs>();
     jobs.accept(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(shop_id.clone(), POSTED_JOBS.len() as u32, 0),
-        kind: JobType::Recover {
+        kind: JobType::Salvage {
             wreck: body_id(WRECK_ID),
             wreck_name: "Drifting spar".to_string(),
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("HullPlate"),
             count: RECOVER_COUNT,
         },
         target: shop_id.clone(),

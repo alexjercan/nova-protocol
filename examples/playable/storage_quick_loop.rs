@@ -98,11 +98,11 @@ const DEPOT_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 const HAULER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -110.0);
 
 /// What each hull carries at spawn, and its credits.
-const TENDER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 6), ("Rations", 2)];
+const TENDER_STOCK: &[(&str, u32)] = &[("HullPlate", 6), ("Rations", 2)];
 const TENDER_CREDITS: u32 = 500;
 const DEPOT_STOCK: &[(&str, u32)] = &[("Rations", 10), ("SalvagedParts", 2)];
 const DEPOT_CREDITS: u32 = 5_000;
-const HAULER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4), ("SalvagedParts", 1)];
+const HAULER_STOCK: &[(&str, u32)] = &[("HullPlate", 4), ("SalvagedParts", 1)];
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -163,7 +163,7 @@ fn depot() -> ShipDesign {
         id: "dock_aft".to_string(),
         position: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        source: SectionSource::prototype(DOCKING_PORT_SECTION_ID),
+        source: SectionSource::prototype("docking_port_section"),
     });
     design
 }
@@ -273,7 +273,11 @@ fn stage_the_docks(world: &mut World) {
             panic!("storage_quick_loop: the catalog has no '{DEPOT_DESIGN}' station");
         };
         let research = StationResearch(waystation.design.research.iter().cloned().collect());
-        let builds = StationBuilds(world.resource::<GameResearchTree>().sections(&research.0));
+        let builds = StationBuilds(
+            world
+                .resource::<GameResearchTree>()
+                .sections(world.resource::<GameRecipes>(), &research.0),
+        );
         let advancement = StationAdvancement(waystation.design.advancement);
         world.entity_mut(depot).insert((
             StationMarker,
@@ -630,7 +634,7 @@ mod smoke {
         world
             .get::<ShipInventory>(root)
             .unwrap_or_else(|| panic!("storage_quick_loop: {id} has no ShipInventory"))
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            .count(&ItemDesignId::from("HullPlate"))
     }
 
     /// Hull plates in the Depot's storage.
@@ -639,7 +643,7 @@ mod smoke {
         world
             .get::<StationStorage>(depot)
             .expect("storage_quick_loop: the Depot has storage")
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            .count(&ItemDesignId::from("HullPlate"))
     }
 
     /// Assert the plates in (Tender, Depot storage, Hauler), and that none
@@ -662,7 +666,7 @@ mod smoke {
         let hauler = ship(world, HAULER_ID);
         format!(
             "InventoryRowHold({hauler:?}){}",
-            ItemDesignId::from(ItemRoleType::HullPlate)
+            ItemDesignId::from("HullPlate")
         )
     }
 

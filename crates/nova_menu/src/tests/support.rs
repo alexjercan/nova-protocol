@@ -63,22 +63,20 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                     credits: 1_000,
                     stock: ShipInventoryStock::default(),
                 },
-                jobs: JobMixType::Trade,
                 goal: RoleGoal {
                     title: "A goal".to_string(),
                     steps: vec![
                         RoleGoalStep {
-                            kind: RoleGoalType::KillList { hulls: 6 },
-                            reward_cr: 3_000,
+                            job: "base/raider_bounty".into(),
+                            count: 6,
                         },
                         RoleGoalStep {
-                            kind: RoleGoalType::StationsOwned { stations: 1 },
-                            reward_cr: 10_000,
+                            job: "base/first_station".into(),
+                            count: 1,
                         },
                     ],
                 },
                 research_grants: Vec::new(),
-                fitted_section_perks: Vec::new(),
                 lore: String::new(),
             })
             .collect(),
@@ -188,13 +186,13 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // drawn for the start holds it.
     app.insert_resource(nova_world_base::test_support::fixture_research());
     // The start roles and ship catalog the New Game modal lists and names
-    // hulls from, the trade profiles Create draws the traffic's from, and
+    // hulls from, the cargo tables Create draws traffic stock from, and
     // the recipes Load checks a saved craft job against; the content merge
     // publishes them in production.
     app.insert_resource(dummy_roles());
     app.init_resource::<GameShipDesigns>();
-    app.init_resource::<nova_gameplay::prelude::GameTradeProfiles>();
-    app.init_resource::<nova_gameplay::prelude::GameRecipes>();
+    app.insert_resource(nova_world_base::test_support::fixture_cargo());
+    app.insert_resource(nova_world_base::test_support::fixture_recipes());
     app.init_resource::<nova_gameplay::prelude::GameConsumables>();
     app.init_resource::<nova_gameplay::prelude::GameEncounters>();
     app.init_resource::<nova_ship::prelude::GameSections>();

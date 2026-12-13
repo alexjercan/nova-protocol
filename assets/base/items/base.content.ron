@@ -5,11 +5,7 @@
         about: "Structural plating. A Hull pane repair fits one at a time on a damaged section. A lost section needs a station to rebuild it.",
         category: Repair,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 40,
-            bid_cr: 30,
-        ),
+        target_price_cr: Some(28),
     )),
     Item((
         id: "PdcRound",
@@ -17,11 +13,7 @@
         about: "Point-defense round. Kinetic and Pierce mounts reload from it.",
         category: Ammo,
         mass_g: 200,
-        market: Traded(
-            lot: 100,
-            ask_cr: 10,
-            bid_cr: 7,
-        ),
+        target_price_cr: Some(1),
     )),
     Item((
         id: "RailSlug",
@@ -29,11 +21,7 @@
         about: "Railgun slug. Railgun mounts reload from it.",
         category: Ammo,
         mass_g: 20000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 40,
-            bid_cr: 30,
-        ),
+        target_price_cr: Some(35),
     )),
     Item((
         id: "Torpedo",
@@ -41,11 +29,7 @@
         about: "Torpedo. Every torpedo bay reloads from it.",
         category: Ammo,
         mass_g: 150000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 400,
-            bid_cr: 300,
-        ),
+        target_price_cr: Some(304),
     )),
     Item((
         id: "StoneOre",
@@ -53,11 +37,7 @@
         about: "Silicate rock, mined from rock asteroids.",
         category: Raw,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 4,
-            bid_cr: 3,
-        ),
+        target_price_cr: Some(3),
     )),
     Item((
         id: "IronOre",
@@ -65,11 +45,7 @@
         about: "Metal-rich ore, mined from metal asteroids.",
         category: Raw,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
-        ),
+        target_price_cr: Some(14),
     )),
     Item((
         id: "WaterIce",
@@ -77,11 +53,7 @@
         about: "Frozen volatiles, mined from ice asteroids.",
         category: Raw,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 12,
-            bid_cr: 9,
-        ),
+        target_price_cr: Some(10),
     )),
     Item((
         id: "CarbonOre",
@@ -89,11 +61,7 @@
         about: "Carbon-rich ore, mined from carbon asteroids.",
         category: Raw,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 8,
-            bid_cr: 6,
-        ),
+        target_price_cr: Some(7),
     )),
     Item((
         id: "Rations",
@@ -101,11 +69,7 @@
         about: "Packed crew food. Traders buy and sell it.",
         category: Food,
         mass_g: 2000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 8,
-            bid_cr: 6,
-        ),
+        target_price_cr: Some(7),
     )),
     Item((
         id: "SalvagedParts",
@@ -113,23 +77,15 @@
         about: "Reusable ship components. Traders buy and sell them.",
         category: Parts,
         mass_g: 25000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 120,
-            bid_cr: 90,
-        ),
+        target_price_cr: Some(105),
     )),
     Item((
         id: "Medkit",
         name: "Medkit",
         about: "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.",
-        category: Repair,
+        category: Medical,
         mass_g: 2000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        ),
+        target_price_cr: Some(34),
     )),
     Item((
         id: "IronPlate",
@@ -137,11 +93,7 @@
         about: "Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it.",
         category: Material,
         mass_g: 16000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 40,
-            bid_cr: 30,
-        ),
+        target_price_cr: Some(28),
     )),
     Item((
         id: "Graphite",
@@ -149,11 +101,7 @@
         about: "Pure carbon, refined from carbon ore on your ship or at a station.",
         category: Material,
         mass_g: 16000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 20,
-            bid_cr: 15,
-        ),
+        target_price_cr: Some(14),
     )),
     Item((
         id: "Water",
@@ -161,11 +109,7 @@
         about: "Melted and filtered water ice, from your ship or a station.",
         category: Material,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 15,
-            bid_cr: 11,
-        ),
+        target_price_cr: Some(10),
     )),
     Item((
         id: "Ceramic",
@@ -173,11 +117,7 @@
         about: "Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it.",
         category: Material,
         mass_g: 20000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 28,
-            bid_cr: 21,
-        ),
+        target_price_cr: Some(16),
     )),
     Item((
         id: "Silicon",
@@ -185,11 +125,7 @@
         about: "Stone ore reduced with graphite on your ship or at a station. Circuits take it.",
         category: Material,
         mass_g: 12000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 35,
-            bid_cr: 26,
-        ),
+        target_price_cr: Some(20),
     )),
     Item((
         id: "Steel",
@@ -197,11 +133,7 @@
         about: "Iron plate alloyed with graphite at a T2 station.",
         category: Material,
         mass_g: 40000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 124,
-            bid_cr: 93,
-        ),
+        target_price_cr: Some(70),
     )),
     Item((
         id: "CarbonFibre",
@@ -209,11 +141,7 @@
         about: "Graphite spun into fibre at a T3 station.",
         category: Material,
         mass_g: 20000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 75,
-            bid_cr: 56,
-        ),
+        target_price_cr: Some(42),
     )),
     Item((
         id: "Frame",
@@ -221,11 +149,7 @@
         about: "Structural members. Most sections take some.",
         category: Parts,
         mass_g: 30000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 100,
-            bid_cr: 75,
-        ),
+        target_price_cr: Some(56),
     )),
     Item((
         id: "Panel",
@@ -233,11 +157,7 @@
         about: "Skin plating. Nearly every section and the repair kit take it.",
         category: Parts,
         mass_g: 30000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 84,
-            bid_cr: 63,
-        ),
+        target_price_cr: Some(44),
     )),
     Item((
         id: "Mechanism",
@@ -245,11 +165,7 @@
         about: "Motors and gearing for turrets, bays, ports, intakes and beams.",
         category: Parts,
         mass_g: 40000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 124,
-            bid_cr: 93,
-        ),
+        target_price_cr: Some(70),
     )),
     Item((
         id: "Circuit",
@@ -257,11 +173,7 @@
         about: "Control electronics for controllers, bays and solar panels.",
         category: Parts,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 94,
-            bid_cr: 70,
-        ),
+        target_price_cr: Some(48),
     )),
     Item((
         id: "Nozzle",
@@ -269,11 +181,7 @@
         about: "Thrust chamber and bell for thrusters and torpedoes.",
         category: Parts,
         mass_g: 50000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 95,
-            bid_cr: 71,
-        ),
+        target_price_cr: Some(46),
     )),
     Item((
         id: "Capacitor",
@@ -281,11 +189,7 @@
         about: "Energy store for mining beams and railguns.",
         category: Parts,
         mass_g: 40000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 84,
-            bid_cr: 63,
-        ),
+        target_price_cr: Some(44),
     )),
     Item((
         id: "ArmorPlate",
@@ -293,11 +197,7 @@
         about: "Steel and ceramic plate from a T2 station. Every second-tier section takes one.",
         category: Parts,
         mass_g: 50000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 190,
-            bid_cr: 142,
-        ),
+        target_price_cr: Some(86),
     )),
     Item((
         id: "Composite",
@@ -305,11 +205,7 @@
         about: "Carbon fibre over steel from a T3 station. Every third-tier section takes some.",
         category: Parts,
         mass_g: 60000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 342,
-            bid_cr: 256,
-        ),
+        target_price_cr: Some(154),
     )),
     Item((
         id: "UnmarkedCores",
@@ -317,11 +213,7 @@
         about: "Flight cores with the registry marks ground off. Lawful stations do not buy or sell them.",
         category: Contraband,
         mass_g: 10000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 300,
-            bid_cr: 240,
-        ),
+        target_price_cr: Some(270),
     )),
     Item((
         id: "RepairKit",
@@ -329,34 +221,30 @@
         about: "Patch foam and plate cut to size. Heals the most damaged sections over 10 s.",
         category: Repair,
         mass_g: 20000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 120,
-            bid_cr: 90,
-        ),
+        target_price_cr: Some(100),
     )),
     Item((
         id: "ResearchPack",
         name: "Research pack",
         about: "Basic research pack",
-        category: Research,
+        category: Material,
         mass_g: 1000,
-        market: CraftOnly,
+        target_price_cr: None,
     )),
     Item((
         id: "AdvancedResearchPack",
         name: "Advanced research pack",
         about: "Advanced research pack",
-        category: Research,
+        category: Material,
         mass_g: 1000,
-        market: CraftOnly,
+        target_price_cr: None,
     )),
     Item((
         id: "ExpertResearchPack",
         name: "Expert research pack",
         about: "Expert research pack",
-        category: Research,
+        category: Material,
         mass_g: 1000,
-        market: CraftOnly,
+        target_price_cr: None,
     )),
 ]

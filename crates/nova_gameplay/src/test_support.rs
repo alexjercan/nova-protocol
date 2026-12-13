@@ -18,7 +18,23 @@ use core::time::Duration;
 use avian3d::prelude::*;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 
-use crate::integrity::NovaIntegrityPlugin;
+use crate::{
+    integrity::NovaIntegrityPlugin,
+    prelude::{RecipeDesign, RecipeOutput},
+};
+
+/// An instant assembly recipe for a fixture section prototype.
+pub fn test_section_recipe(id: &str, inputs: &[(&str, u32)]) -> RecipeDesign {
+    RecipeDesign {
+        id: format!("fixture/assemble_{id}").as_str().into(),
+        inputs: inputs
+            .iter()
+            .map(|&(item, count)| (item.into(), count))
+            .collect(),
+        output: RecipeOutput::Section(id.to_owned()),
+        duration_secs: None,
+    }
+}
 
 /// A headless avian app wired with the full integrity pipeline.
 ///
@@ -80,113 +96,61 @@ pub fn settle(app: &mut App) {
 /// mass or a price reads it through this catalog, never as a literal.
 pub fn test_items() -> crate::inventory::GameItems {
     use crate::inventory::{ItemCategoryType::*, *};
-    let item = |id: &str, name: &str, category, mass_g, price_lot, ask_cr, bid_cr| ItemDesign {
+    let item = |id: &str, name: &str, category, mass_g, target_price_cr| ItemDesign {
         id: ItemDesignId::from(id),
         name: name.to_string(),
         about: format!("{name} for tests."),
         category,
         mass_g,
-        market: ItemMarketType::Traded {
-            lot: price_lot,
-            ask_cr,
-            bid_cr,
-        },
+        target_price_cr: Some(target_price_cr),
     };
     let pack = |id: &str, name: &str, mass_g| ItemDesign {
         id: ItemDesignId::from(id),
         name: name.to_string(),
         about: format!("{name} for tests."),
-        category: Research,
+        category: Material,
         mass_g,
-        market: ItemMarketType::CraftOnly,
-    };
-    let role = |role: ItemRoleType, name: &str, category, mass_g, price_lot, ask_cr, bid_cr| {
-        item(role.id(), name, category, mass_g, price_lot, ask_cr, bid_cr)
+        target_price_cr: None,
     };
     GameItems::new([
-        role(
-            ItemRoleType::HullPlate,
-            "Hull plate",
-            Repair,
-            10_000,
-            1,
-            40,
-            30,
-        ),
-        role(ItemRoleType::PdcRound, "PDC round", Ammo, 200, 100, 10, 7),
-        role(ItemRoleType::RailSlug, "Rail slug", Ammo, 20_000, 1, 40, 30),
-        role(ItemRoleType::Torpedo, "Torpedo", Ammo, 150_000, 1, 400, 300),
-        role(ItemRoleType::StoneOre, "Stone ore", Raw, 10_000, 1, 4, 3),
-        role(ItemRoleType::IronOre, "Iron ore", Raw, 10_000, 1, 16, 12),
-        role(ItemRoleType::WaterIce, "Water ice", Raw, 10_000, 1, 12, 9),
-        role(ItemRoleType::CarbonOre, "Carbon ore", Raw, 10_000, 1, 8, 6),
-        role(ItemRoleType::Rations, "Rations", Food, 2_000, 1, 8, 6),
-        role(
-            ItemRoleType::SalvagedParts,
-            "Salvaged parts",
-            Parts,
-            25_000,
-            1,
-            120,
-            90,
-        ),
-        role(ItemRoleType::Medkit, "Medkit", Repair, 2_000, 1, 60, 45),
-        item("IronPlate", "Iron plate", Material, 16_000, 1, 40, 30),
-        item("Graphite", "Graphite", Material, 16_000, 1, 20, 15),
-        item("Water", "Water", Material, 10_000, 1, 15, 11),
-        item("Ceramic", "Ceramic", Material, 20_000, 1, 28, 21),
-        item("Silicon", "Silicon", Material, 12_000, 1, 35, 26),
-        item("Steel", "Steel", Material, 40_000, 1, 124, 93),
-        item("CarbonFibre", "Carbon fibre", Material, 20_000, 1, 75, 56),
-        item("Frame", "Frame", Parts, 30_000, 1, 100, 75),
-        item("Panel", "Panel", Parts, 30_000, 1, 84, 63),
-        item("Mechanism", "Mechanism", Parts, 40_000, 1, 124, 93),
-        item("Circuit", "Circuit", Parts, 10_000, 1, 94, 70),
-        item("Nozzle", "Nozzle", Parts, 50_000, 1, 95, 71),
-        item("Capacitor", "Capacitor", Parts, 40_000, 1, 84, 63),
-        item("ArmorPlate", "Armor plate", Parts, 50_000, 1, 190, 142),
-        item("Composite", "Composite", Parts, 60_000, 1, 342, 256),
-        item(
-            "UnmarkedCores",
-            "Unmarked cores",
-            Contraband,
-            10_000,
-            1,
-            300,
-            240,
-        ),
-        item("RepairKit", "Repair kit", Repair, 20_000, 1, 120, 90),
+        item("HullPlate", "Hull plate", Repair, 10_000, 28),
+        item("PdcRound", "PDC round", Ammo, 200, 1),
+        item("RailSlug", "Rail slug", Ammo, 20_000, 35),
+        item("Torpedo", "Torpedo", Ammo, 150_000, 304),
+        item("StoneOre", "Stone ore", Raw, 10_000, 3),
+        item("IronOre", "Iron ore", Raw, 10_000, 14),
+        item("WaterIce", "Water ice", Raw, 10_000, 10),
+        item("CarbonOre", "Carbon ore", Raw, 10_000, 7),
+        item("Rations", "Rations", Food, 2_000, 7),
+        item("SalvagedParts", "Salvaged parts", Parts, 25_000, 105),
+        item("Medkit", "Medkit", Medical, 2_000, 34),
+        item("IronPlate", "Iron plate", Material, 16_000, 28),
+        item("Graphite", "Graphite", Material, 16_000, 14),
+        item("Water", "Water", Material, 10_000, 10),
+        item("Ceramic", "Ceramic", Material, 20_000, 16),
+        item("Silicon", "Silicon", Material, 12_000, 20),
+        item("Steel", "Steel", Material, 40_000, 70),
+        item("CarbonFibre", "Carbon fibre", Material, 20_000, 42),
+        item("Frame", "Frame", Parts, 30_000, 56),
+        item("Panel", "Panel", Parts, 30_000, 44),
+        item("Mechanism", "Mechanism", Parts, 40_000, 70),
+        item("Circuit", "Circuit", Parts, 10_000, 48),
+        item("Nozzle", "Nozzle", Parts, 50_000, 46),
+        item("Capacitor", "Capacitor", Parts, 40_000, 44),
+        item("ArmorPlate", "Armor plate", Parts, 50_000, 86),
+        item("Composite", "Composite", Parts, 60_000, 154),
+        item("UnmarkedCores", "Unmarked cores", Contraband, 10_000, 270),
+        item("RepairKit", "Repair kit", Repair, 20_000, 100),
         pack("ResearchPack", "Research pack", 1_000),
         pack("AdvancedResearchPack", "Advanced research pack", 1_000),
         pack("ExpertResearchPack", "Expert research pack", 1_000),
     ])
 }
 
-/// The research pack designs of the [`test_items`] research packs, one per
-/// tier, as the base content builder authors them. A test that merges
-/// [`test_items`] as content merges these and
-/// [`test_research_pack_recipes`] too, or the merge refuses each Research
-/// item for its missing design or recipe.
-pub fn test_research_packs() -> Vec<crate::research::ResearchPackDesign> {
-    use crate::{crafting::CraftTierType, inventory::ItemDesignId};
-    [
-        ("ResearchPack", CraftTierType::T1),
-        ("AdvancedResearchPack", CraftTierType::T2),
-        ("ExpertResearchPack", CraftTierType::T3),
-    ]
-    .into_iter()
-    .map(|(item, tier)| crate::research::ResearchPackDesign {
-        item: ItemDesignId::from(item),
-        tier,
-    })
-    .collect()
-}
-
-/// The recipes that make the [`test_research_packs`] items, at each pack's
-/// tier, as the base content builder authors them.
+/// The recipes for the research inputs in [`test_items`].
 pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
     use crate::{
-        crafting::{CraftTierType, RecipeDesign, RecipeDesignId},
+        crafting::{RecipeDesign, RecipeDesignId, RecipeOutput},
         inventory::ItemDesignId,
     };
     [
@@ -194,61 +158,46 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
             "base/research_pack",
             ["IronPlate", "Ceramic", "Silicon"],
             "ResearchPack",
-            2,
-            CraftTierType::T1,
         ),
         (
             "base/advanced_research_pack",
             ["Steel", "Circuit", "Panel"],
             "AdvancedResearchPack",
-            8,
-            CraftTierType::T2,
         ),
         (
             "base/expert_research_pack",
             ["Composite", "Circuit", "Capacitor"],
             "ExpertResearchPack",
-            20,
-            CraftTierType::T3,
         ),
     ]
     .into_iter()
-    .map(|(id, inputs, output, station_fee_cr, tier)| RecipeDesign {
+    .map(|(id, inputs, output)| RecipeDesign {
         id: RecipeDesignId::from(id),
         inputs: inputs
             .into_iter()
             .map(|input| (ItemDesignId::from(input), 1))
             .collect(),
-        output: (ItemDesignId::from(output), 1),
-        duration_secs: 10.0,
-        station_fee_cr,
-        tier,
+        output: RecipeOutput::Item(ItemDesignId::from(output), 1),
+        duration_secs: Some(10.0),
     })
     .collect()
 }
 
 /// The smallest research tree the merge accepts over [`test_items`],
-/// [`test_research_packs`] and [`test_research_pack_recipes`]: a root that
+/// and [`test_research_pack_recipes`]: a root that
 /// opens T1 and `sections` (each must open at advancement 0), a T2 node
 /// that opens the Advanced research pack recipe and a T3 node that opens
 /// the Expert one, each spending one Research pack per unit.
 pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNodeDesign> {
     use crate::{
-        crafting::{CraftTierType, RecipeDesignId},
+        crafting::RecipeDesignId,
         inventory::ItemDesignId,
-        research::{
-            ResearchEffectType, ResearchGenerationType, ResearchNodeDesign, ResearchNodeDesignId,
-        },
+        research::{ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId},
     };
-    let node = |id: &str,
-                tier: CraftTierType,
-                needs: &[&str],
-                effects: Vec<ResearchEffectType>,
-                threshold: f32| ResearchNodeDesign {
+    let node = |id: &str, needs: &[&str], effects: Vec<ResearchEffectType>| ResearchNodeDesign {
         id: ResearchNodeDesignId::from(id),
         name: id.to_string(),
         about: format!("{id} for tests."),
-        tier,
         needs: needs
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
@@ -262,96 +211,64 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
         },
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold },
     };
-    let root = std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
-        .chain(
-            sections
-                .iter()
-                .map(|section| ResearchEffectType::UnlockSection(section.to_string())),
-        )
+    let root = sections
+        .iter()
+        .map(|section| {
+            ResearchEffectType::UnlockRecipe(format!("fixture/assemble_{section}").as_str().into())
+        })
         .collect();
     vec![
-        node("base/t1_core", CraftTierType::T1, &[], root, 0.0),
+        node("base/t1_core", &[], root),
         node(
             "base/t2",
-            CraftTierType::T2,
             &["base/t1_core"],
-            vec![
-                ResearchEffectType::ResearchTier(CraftTierType::T2),
-                ResearchEffectType::UnlockRecipe(RecipeDesignId::from(
-                    "base/advanced_research_pack",
-                )),
-            ],
-            0.25,
+            vec![ResearchEffectType::UnlockRecipe(RecipeDesignId::from(
+                "base/advanced_research_pack",
+            ))],
         ),
         node(
             "base/t3",
-            CraftTierType::T3,
             &["base/t2"],
-            vec![
-                ResearchEffectType::ResearchTier(CraftTierType::T3),
-                ResearchEffectType::UnlockRecipe(RecipeDesignId::from("base/expert_research_pack")),
-            ],
-            0.5,
+            vec![ResearchEffectType::UnlockRecipe(RecipeDesignId::from(
+                "base/expert_research_pack",
+            ))],
         ),
     ]
 }
 
-/// The id of each spine node of [`test_spine_tree`], lowest tier first.
+/// Fixture research IDs in prerequisite order.
 const TEST_SPINE: [&str; 3] = ["base/t1_core", "base/t2", "base/t3"];
 
-/// A research spine for a fixture station that crafts by tier:
-/// `base/t1_core` opens T1, `base/t2` T2 and `base/t3` T3, and a station
-/// crafts every recipe at or below the tier it holds. A fixture
-/// station holds a spine prefix ([`test_spine_research`]).
+/// A prerequisite chain with no recipe locks.
 pub fn test_spine_tree() -> crate::research::GameResearchTree {
-    use crate::{
-        crafting::CraftTierType,
-        research::{
-            GameResearchTree, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-            ResearchNodeDesignId,
-        },
-    };
-    GameResearchTree::new(
-        CraftTierType::ALL
-            .into_iter()
-            .zip(TEST_SPINE)
-            .enumerate()
-            .map(|(at, (tier, id))| ResearchNodeDesign {
-                id: ResearchNodeDesignId::from(id),
-                name: id.to_string(),
-                about: format!("{id} for tests."),
-                tier,
-                needs: at
-                    .checked_sub(1)
-                    .map(|need| ResearchNodeDesignId::from(TEST_SPINE[need]))
-                    .into_iter()
-                    .collect(),
-                units: u32::from(at > 0),
-                unit_secs: if at > 0 { 1.0 } else { 0.0 },
-                packs: Default::default(),
-                effects: vec![ResearchEffectType::ResearchTier(tier)],
-                repeats: false,
-                generation: ResearchGenerationType::Always {
-                    threshold: tier.floor(),
-                },
-            }),
-    )
+    use crate::research::{GameResearchTree, ResearchNodeDesign};
+    GameResearchTree::new(TEST_SPINE.into_iter().enumerate().map(|(depth, id)| {
+        ResearchNodeDesign {
+            id: id.into(),
+            name: id.into(),
+            about: format!("{id} for tests."),
+            needs: depth
+                .checked_sub(1)
+                .map(|need| TEST_SPINE[need].into())
+                .into_iter()
+                .collect(),
+            units: u32::from(depth > 0),
+            unit_secs: if depth > 0 { 1.0 } else { 0.0 },
+            packs: Default::default(),
+            effects: vec![],
+            repeats: false,
+        }
+    }))
 }
 
-/// The [`test_spine_tree`] nodes a fixture station of `tier` holds: the
-/// spine up to that tier.
-pub fn test_spine_research(
-    tier: crate::crafting::CraftTierType,
-) -> crate::research::StationResearch {
-    use crate::{crafting::CraftTierType, research::StationResearch};
-    StationResearch(
-        CraftTierType::ALL
+/// The nodes a fixture station holds through `depth`.
+pub fn test_spine_research(depth: usize) -> crate::research::StationResearch {
+    crate::research::StationResearch(
+        TEST_SPINE
             .into_iter()
-            .zip(TEST_SPINE)
-            .filter(|(each, _)| *each <= tier)
-            .map(|(_, id)| id.into())
+            .take(depth + 1)
+            .map(Into::into)
             .collect(),
     )
 }

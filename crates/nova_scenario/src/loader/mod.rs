@@ -481,11 +481,13 @@ impl ScenarioConfig {
     ) -> Self {
         let id = id.into();
         debug_assert!(
-            !id.is_empty()
-                && id
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
-            "scenario id {id:?} is not a snake_case slug - are `id` and `name` swapped?"
+            id.split('/').all(|segment| {
+                !segment.is_empty()
+                    && segment.chars().all(|c| {
+                        c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-'
+                    })
+            }),
+            "scenario id {id:?} is not a slug or a namespaced ID"
         );
         Self {
             id,
@@ -987,7 +989,7 @@ mod tests {
     /// `new(id, name, ..)` takes two adjacent `String`s, so a swap compiles.
     /// The slug guard is what makes it loud in debug builds.
     #[test]
-    #[should_panic(expected = "are `id` and `name` swapped?")]
+    #[should_panic(expected = "is not a slug or a namespaced ID")]
     fn a_display_name_in_the_id_slot_is_rejected() {
         let _ = ScenarioConfig::new(
             "Sky Test".to_string(),
@@ -1107,6 +1109,7 @@ mod tests {
                             rotation: Quat::IDENTITY,
                         },
                         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                            design_id: None,
                             kind: KIND_ROCK.into(),
                             destroy_sound: None,
                             radius: Meters(50.0),

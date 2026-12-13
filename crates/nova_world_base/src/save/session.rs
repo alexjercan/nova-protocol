@@ -28,10 +28,9 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart,
-    CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GameTradeProfiles,
-    GoalProgress, GoalRecord, JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RunCheats, ShipCredits,
-    StationMarker, StationVisits, UnsettledBody,
+    CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GoalProgress, GoalRecord,
+    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
+    PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
@@ -46,8 +45,8 @@ use nova_world::prelude::{
 
 use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
-    check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
-    check_saved_research, check_saved_stock, check_saved_visits,
+    check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_rcs, check_saved_research,
+    check_saved_stock, check_saved_visits,
     combat::freeze_combat,
     contacts::freeze_contacts,
     controls::freeze_controls,
@@ -801,7 +800,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     let designs = world.resource::<GameShipDesigns>().clone();
-    let profiles = world.resource::<GameTradeProfiles>().clone();
     let hull = match ship.design() {
         ShipDesignSource::Prototype { id, .. } => designs
             .get_design(id)
@@ -940,7 +938,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_research(&state, &research, &grants))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
-                .and_then(|()| check_saved_markets(&state, &profiles))
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })
         });
     if let Err(error) = checked {

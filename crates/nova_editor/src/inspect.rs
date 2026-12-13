@@ -783,7 +783,7 @@ pub(crate) enum Limit {
     Between(f32, f32),
     /// Above the first and never equal to it, and no more than the second,
     /// which is infinite where nothing caps the field: a strip that returns
-    /// nothing, and a draw weight of zero, are refused by the lint.
+    /// nothing is refused by lint.
     Above(f32, f32),
 }
 
@@ -1119,18 +1119,16 @@ const DECLARED: &[&[FieldSpec]] = &[
 ];
 
 /// A content form's numbers, declared by the TYPE that owns each field rather
-/// than by its name at any depth: `credits` is a build cost on a recipe and a
-/// purse on a start kit, and `count` is a job's size here and something else
-/// in a scenario.
+/// than by its name at any depth: `count` is a job's size here and something
+/// else in a scenario.
 ///
 /// Each limit is the one the owning crate's content lint enforces, and no
 /// more: `lint_section_recipe`, the open world's part snapshot, `item_faults`,
-/// `trade_profile_faults` and `lint_start_role`. A field the lint does not
+/// `cargo_faults` and `lint_start_role`. A field the lint does not
 /// limit gets its unit and nothing else.
 const OWNED: &[(&str, FieldSpec)] = &[
-    ("BuildRecipe", whole("credits", "cr", 1.0)),
     (
-        "BuildRecipe",
+        "BaseSectionConfig",
         FieldSpec {
             name: "strip_yield",
             unit: "",
@@ -1144,15 +1142,6 @@ const OWNED: &[(&str, FieldSpec)] = &[
             name: "advancement",
             unit: "",
             limit: Limit::Between(0.0, 1.0),
-            step: 0.05,
-        },
-    ),
-    (
-        "BaseSectionConfig",
-        FieldSpec {
-            name: "draw_weight",
-            unit: "",
-            limit: Limit::Above(0.0, f32::INFINITY),
             step: 0.05,
         },
     ),
@@ -1175,26 +1164,8 @@ const OWNED: &[(&str, FieldSpec)] = &[
             step: 1.0,
         },
     ),
-    ("ItemMarketType", whole("lot", "items", 1.0)),
-    ("ItemMarketType", whole("ask_cr", "cr", 0.0)),
-    ("ItemMarketType", whole("bid_cr", "cr", 0.0)),
+    ("ItemDesign", whole("target_price_cr", "cr", 1.0)),
     ("StartKit", whole("credits", "cr", 0.0)),
-    ("TradeProfileRoleWeight", whole("weight", "", 1.0)),
-    (
-        "TradeIntent",
-        FieldSpec {
-            name: "quantity",
-            unit: "items",
-            // `TRADE_INTENT_QUANTITY_MAX`.
-            limit: Limit::Between(1.0, 1_000.0),
-            step: 1.0,
-        },
-    ),
-    ("TradeIntent", whole("limit_cr", "cr", 1.0)),
-    ("VisitJobType", whole("count", "items", 1.0)),
-    ("VisitJobType", whole("reward_cr", "cr", 1.0)),
-    ("RoleGoalType", whole("jobs", "jobs", 1.0)),
-    ("RoleGoalType", whole("hulls", "hulls", 1.0)),
 ];
 
 /// A whole number of `unit` that is never under `floor`.
@@ -1207,8 +1178,8 @@ const fn whole(name: &'static str, unit: &'static str, floor: f32) -> FieldSpec 
     }
 }
 
-/// The last segment of a type path: `nova_gameplay::market::PriceTable` ->
-/// `PriceTable`.
+/// The last segment of a type path: `nova_gameplay::market::TraderMarket` ->
+/// `TraderMarket`.
 fn short_type(type_path: &str) -> &str {
     type_path.rsplit("::").next().unwrap_or(type_path)
 }
@@ -1261,18 +1232,21 @@ pub(crate) enum CatalogType {
     Ship,
     /// An item: a trade line, a procurement job.
     Item,
-    /// A trade profile a station deals by.
-    TradeProfile,
+    /// An authored job used by a charter step.
+    Job,
+    /// A cargo a station deals by.
+    Cargo,
     /// A UI theme another one inherits from.
     UiTheme,
 }
 
 impl CatalogType {
     /// The id types that name content, by their short type name.
-    const TYPED: [(&'static str, Self); 3] = [
+    const TYPED: [(&'static str, Self); 4] = [
         ("ShipDesignId", Self::Ship),
         ("ItemDesignId", Self::Item),
-        ("TradeProfileDesignId", Self::TradeProfile),
+        ("JobDesignId", Self::Job),
+        ("CargoDesignId", Self::Cargo),
     ];
 
     /// The plain `String` fields that name content, by owner and field.
@@ -1301,7 +1275,8 @@ impl CatalogType {
         match self {
             Self::Ship => "ship",
             Self::Item => "item",
-            Self::TradeProfile => "trade profile",
+            Self::Job => "job",
+            Self::Cargo => "cargo",
             Self::UiTheme => "ui theme",
         }
     }

@@ -23,7 +23,6 @@ fn node(
         id: ResearchNodeDesignId::from(id),
         name: id.to_string(),
         about: format!("{id} for tests."),
-        tier: CraftTierType::T1,
         needs: needs
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
@@ -37,7 +36,6 @@ fn node(
         },
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
     }
 }
 
@@ -45,17 +43,16 @@ fn node(
 /// need it; `t2` needs both.
 fn tree() -> GameResearchTree {
     GameResearchTree::new([
-        node(
-            "root",
-            &[],
-            1,
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-        ),
+        node("root", &[], 1, vec![]),
         node(
             "bays",
             &["root"],
             4,
-            vec![ResearchEffectType::UnlockSection("torpedo_bay".to_string())],
+            vec![ResearchEffectType::UnlockRecipe(
+                format!("fixture/assemble_{}", "torpedo_bay")
+                    .as_str()
+                    .into(),
+            )],
         ),
         node(
             "speed",
@@ -136,6 +133,7 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(5)),
         &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
     );
@@ -170,25 +168,18 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
     let recipe = |id: &str, output: &str| RecipeDesign {
         id: RecipeDesignId::from(id),
         inputs: vec![(ItemDesignId::from("IronPlate"), 2)],
-        output: (ItemDesignId::from(output), 1),
-        duration_secs: 8.0,
-        station_fee_cr: 10,
-        tier: CraftTierType::T2,
+        output: RecipeOutput::Item(ItemDesignId::from(output), 1),
+        duration_secs: Some(8.0),
     };
     let recipes = GameRecipes::new([
         recipe("test/steel", "Steel"),
         recipe("test/pack", "ResearchPack"),
+        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("Panel", 2)]),
     ]);
     let sections = GameSections(vec![SectionConfig {
         base: BaseSectionConfig {
             id: "torpedo_bay".to_string(),
             name: "Torpedo bay".to_string(),
-            build: BuildRecipe {
-                credits: 100,
-                parts: [("Panel".into(), 2)].into(),
-                strip_yield: 0.5,
-                strip_keep: None,
-            },
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -202,10 +193,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
                 1,
                 vec![
                     ResearchEffectType::UnlockRecipe(RecipeDesignId::from("test/steel")),
-                    ResearchEffectType::UnlockSectionWith {
-                        section: "torpedo_bay".to_string(),
-                        with: id("root"),
-                    },
+                    ResearchEffectType::UnlockRecipe("fixture/assemble_torpedo_bay".into()),
                     ResearchEffectType::Bonus {
                         stat: ResearchStatType::CraftTime,
                         percent: -10,
@@ -268,10 +256,10 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             (
                 "Steel".to_string(),
                 "Recipe",
-                Ok(step("T2", "Iron plate", "Steel"))
+                Ok(step("", "Iron plate", "Steel"))
             ),
             (
-                "Torpedo bay with root".to_string(),
+                "Torpedo bay".to_string(),
                 "Section",
                 Ok(step("", "Panel", "Torpedo bay"))
             ),
@@ -284,7 +272,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
     );
     assert_eq!(
         read(&content.pack_card(&pack())),
-        step("T2", "Iron plate", "Research pack")
+        step("", "Iron plate", "Research pack")
     );
 }
 
@@ -303,6 +291,7 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
     let tree = tree();
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[]),
     );
@@ -318,10 +307,10 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
     );
 }
 
-fn place(node: &str, tier: CraftTierType, depth: u32, row: u32) -> ResearchNodePlace {
+fn place(node: &str, band: usize, depth: u32, row: u32) -> ResearchNodePlace {
     ResearchNodePlace {
         node: id(node),
-        tier,
+        band,
         depth,
         row,
     }
@@ -334,11 +323,11 @@ fn small_tree() -> (
     BTreeMap<ResearchNodeDesignId, Vec<ResearchNodeDesignId>>,
 ) {
     let places = vec![
-        place("core", CraftTierType::T1, 0, 0),
-        place("a", CraftTierType::T1, 1, 0),
-        place("b", CraftTierType::T1, 1, 1),
-        place("t2", CraftTierType::T2, 0, 0),
-        place("c", CraftTierType::T2, 1, 0),
+        place("core", 0, 0, 0),
+        place("a", 0, 1, 0),
+        place("b", 0, 1, 1),
+        place("t2", 1, 0, 0),
+        place("c", 1, 1, 0),
     ];
     let needs = [
         ("a", vec!["core"]),
@@ -381,9 +370,9 @@ fn the_tree_reads_left_to_right_a_column_per_tier_and_depth_centred_on_the_talle
         layout
             .heads
             .iter()
-            .map(|head| (head.tier, head.x))
+            .map(|head| (head.band, head.x))
             .collect::<Vec<_>>(),
-        vec![(CraftTierType::T1, x("core")), (CraftTierType::T2, x("t2"))]
+        vec![(0, x("core")), (1, x("t2"))]
     );
     assert_eq!(layout.size.x, x("c") + CHIP_W);
 }

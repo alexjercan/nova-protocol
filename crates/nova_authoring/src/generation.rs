@@ -12,8 +12,7 @@
 //! Cargo feature unification carries it here.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
-    ResearchPackDesign, TradeProfileDesign,
+    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
@@ -31,16 +30,14 @@ use crate::base_content;
 /// parity test asserts.
 pub mod prelude {
     pub use super::{
-        build_campaign_content, build_campaigns, build_consumable_content, build_consumables,
-        build_encounter_content, build_encounters, build_item_content, build_items,
-        build_lesson_content, build_lessons, build_palette_content, build_palettes,
-        build_price_table, build_price_table_content, build_recipe_content, build_recipes,
-        build_research_content, build_research_nodes, build_research_packs,
-        build_scenario_contents, build_scenarios, build_section_catalog, build_section_content,
-        build_ship_content, build_ships, build_start_role_content, build_start_roles,
-        build_station_content, build_stations, build_style_content, build_styles,
-        build_trade_profile_content, build_trade_profiles, content_files, serialize_content,
-        spawned_ship_sections,
+        build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
+        build_consumable_content, build_consumables, build_encounter_content, build_encounters,
+        build_item_content, build_items, build_jobs, build_lesson_content, build_lessons,
+        build_palette_content, build_palettes, build_recipe_content, build_recipes,
+        build_research_content, build_research_nodes, build_scenario_contents, build_scenarios,
+        build_section_catalog, build_section_content, build_ship_content, build_ships,
+        build_start_role_content, build_start_roles, build_station_content, build_stations,
+        build_style_content, build_styles, content_files, serialize_content, spawned_ship_sections,
     };
 }
 
@@ -179,6 +176,16 @@ pub fn build_start_roles() -> Vec<StartRole> {
     base_content::build().start_roles
 }
 
+/// Build the authored catalog used by station boards and charters.
+pub fn build_jobs() -> nova_gameplay::prelude::GameJobDesigns {
+    nova_gameplay::prelude::GameJobDesigns(
+        base_content::jobs::job_catalog()
+            .into_iter()
+            .map(|job| (job.id.clone(), job))
+            .collect(),
+    )
+}
+
 /// The start role catalog wrapped as one `Vec<Content>` of
 /// `Content::StartRole` items - the shape the committed
 /// `assets/base/roles/base.content.ron` file carries.
@@ -187,17 +194,6 @@ pub fn build_start_role_content() -> Vec<Content> {
         .into_iter()
         .map(Content::StartRole)
         .collect()
-}
-
-/// The base game's price table.
-pub fn build_price_table() -> PriceTable {
-    base_content::build().price_table
-}
-
-/// The price table wrapped as the one `Content::PriceTable` item the committed
-/// `assets/base/market/base.content.ron` file carries.
-pub fn build_price_table_content() -> Vec<Content> {
-    vec![Content::PriceTable(build_price_table())]
 }
 
 /// The base game's recipes, in the order the file carries them.
@@ -226,28 +222,16 @@ pub fn build_consumable_content() -> Vec<Content> {
         .collect()
 }
 
-/// The base game's research packs.
-pub fn build_research_packs() -> Vec<ResearchPackDesign> {
-    base_content::build().research_packs
-}
-
 /// The base game's research tree, in row order.
 pub fn build_research_nodes() -> Vec<ResearchNodeDesign> {
     base_content::build().research_nodes
 }
 
-/// The research packs wrapped as `Content::ResearchPack` items, then the
-/// research tree as `Content::ResearchNode` items - the shape the committed
-/// `assets/base/research/base.content.ron` file carries.
+/// The research nodes as they appear in the generated content file.
 pub fn build_research_content() -> Vec<Content> {
-    build_research_packs()
+    build_research_nodes()
         .into_iter()
-        .map(Content::ResearchPack)
-        .chain(
-            build_research_nodes()
-                .into_iter()
-                .map(Content::ResearchNode),
-        )
+        .map(Content::ResearchNode)
         .collect()
 }
 
@@ -279,19 +263,27 @@ pub fn build_music_track_content() -> Vec<Content> {
         .collect()
 }
 
-/// The base game's trade profiles, in the order the file carries them.
-pub fn build_trade_profiles() -> Vec<TradeProfileDesign> {
-    base_content::build().trade_profiles
+/// The base game's cargo tables, in the order the file carries them.
+pub fn build_cargo() -> Vec<CargoDesign> {
+    base_content::build().cargo
 }
 
-/// The trade profile catalog wrapped as one `Vec<Content>` of
-/// `Content::TradeProfile` items - the shape the committed
-/// `assets/base/trade_profiles/base.content.ron` file carries.
-pub fn build_trade_profile_content() -> Vec<Content> {
-    build_trade_profiles()
-        .into_iter()
-        .map(Content::TradeProfile)
-        .collect()
+/// The cargo table catalog wrapped as one `Vec<Content>` of
+/// `Content::Cargo` items - the shape the committed
+/// `assets/base/cargo/base.content.ron` file carries.
+pub fn build_cargo_content() -> Vec<Content> {
+    build_cargo().into_iter().map(Content::Cargo).collect()
+}
+
+fn build_hull_repair_content() -> [Content; 1] {
+    use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
+    [Content::HullRepair(HullRepairDecl {
+        target: IdPattern::Any,
+        item: SlashId::new(base_content::items::HULL_PLATE),
+        health: 45.0,
+        duration_secs: 4.0,
+        span: Default::default(),
+    })]
 }
 
 /// The base game's training lessons, in the order the file carries them.
@@ -404,16 +396,25 @@ pub fn content_files() -> Vec<(String, String)> {
             serialize_content(&build_station_content()),
         ),
         (
+            "base/jobs/base.content.ron".to_string(),
+            serialize_content(
+                &base_content::jobs::job_catalog()
+                    .into_iter()
+                    .map(Content::Job)
+                    .collect::<Vec<_>>(),
+            ),
+        ),
+        (
             "base/roles/base.content.ron".to_string(),
             serialize_content(&build_start_role_content()),
         ),
         (
-            "base/market/base.content.ron".to_string(),
-            serialize_content(&build_price_table_content()),
+            "base/cargo/base.content.ron".to_string(),
+            serialize_content(&build_cargo_content()),
         ),
         (
-            "base/trade_profiles/base.content.ron".to_string(),
-            serialize_content(&build_trade_profile_content()),
+            "base/repairs/base.content.ron".to_string(),
+            serialize_content(&build_hull_repair_content()),
         ),
         (
             "base/training/base.content.ron".to_string(),

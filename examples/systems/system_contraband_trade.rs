@@ -123,6 +123,7 @@ fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             allegiance: Allegiance::Neutral,
             derelict: false,
@@ -192,18 +193,18 @@ fn player_ship() -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    REINFORCED_HULL_SECTION_ID,
+                    "reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", DOCKING_PORT_SECTION_ID, Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z, Quat::IDENTITY),
+                section("port", "docking_port_section", Vec3::NEG_Z, Quat::IDENTITY),
+                section("drive", "basic_thruster_section", Vec3::Z, Quat::IDENTITY),
             ],
             ..default()
         }),

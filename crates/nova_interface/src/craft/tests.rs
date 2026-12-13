@@ -15,13 +15,11 @@ fn ship_rounds() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
         inputs: vec![
-            (ItemDesignId::from(ItemRoleType::IronOre), 1),
-            (ItemDesignId::from(ItemRoleType::StoneOre), 1),
+            (ItemDesignId::from("IronOre"), 1),
+            (ItemDesignId::from("StoneOre"), 1),
         ],
-        output: (ItemDesignId::from(ItemRoleType::PdcRound), 100),
-        duration_secs: 8.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("PdcRound"), 100),
+        duration_secs: Some(8.0),
     }
 }
 
@@ -31,11 +29,9 @@ fn ship_rounds() -> RecipeDesign {
 fn station_slug() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/rail_slug"),
-        inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
-        output: (ItemDesignId::from(ItemRoleType::RailSlug), 1),
-        duration_secs: 10.0,
-        station_fee_cr: 10,
-        tier: CraftTierType::T3,
+        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("RailSlug"), 1),
+        duration_secs: Some(10.0),
     }
 }
 
@@ -47,17 +43,20 @@ fn station_slug() -> RecipeDesign {
 fn a_station_recipe_its_research_does_not_open_is_not_listed() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
-    let site = |station: Option<CraftTierType>| CraftSite {
+    let site = |station: Option<bool>| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
-            ship: aboard(&recipes),
-            station: station.map(|tier| {
+            ship: ship_recipes(&recipes, &craft_tree(), &BTreeSet::new()),
+            station: station.map(|open| {
                 CraftStationAt::new(
                     &craft_tree(),
-                    &test_spine_research(tier),
-                    StationAdvancement(tier.floor()),
+                    &StationResearch(if open {
+                        ["test/railgun".into()].into()
+                    } else {
+                        Default::default()
+                    }),
                     false,
                     None,
                 )
@@ -77,8 +76,8 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             .collect()
     };
     let (rounds, slug) = (ship_rounds().id, station_slug().id);
-    assert_eq!(ids(&site(Some(CraftTierType::T2))), [rounds.clone()]);
-    assert_eq!(ids(&site(Some(CraftTierType::T3))), [rounds.clone(), slug]);
+    assert_eq!(ids(&site(Some(false))), [rounds.clone()]);
+    assert_eq!(ids(&site(Some(true))), [rounds.clone(), slug]);
     assert_eq!(ids(&site(None)), [rounds]);
 }
 
@@ -88,8 +87,8 @@ fn spawn_player(world: &mut World) -> Entity {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from(ItemRoleType::IronOre), 4),
-            (ItemDesignId::from(ItemRoleType::StoneOre), 2),
+            (ItemDesignId::from("IronOre"), 4),
+            (ItemDesignId::from("StoneOre"), 2),
         ],
     );
     world
@@ -106,11 +105,9 @@ fn spawn_player(world: &mut World) -> Entity {
 fn ship_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate"),
-        inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
-        output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
-        duration_secs: 8.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        duration_secs: Some(8.0),
     }
 }
 
@@ -118,11 +115,9 @@ fn ship_plate() -> RecipeDesign {
 fn ship_panel() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/section_panel"),
-        inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
-        output: (ItemDesignId::from("Panel"), 1),
-        duration_secs: 6.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        inputs: vec![(ItemDesignId::from("HullPlate"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("Panel"), 1),
+        duration_secs: Some(6.0),
     }
 }
 
@@ -269,22 +264,24 @@ fn station_steel() -> RecipeDesign {
             (ItemDesignId::from("IronPlate"), 2),
             (ItemDesignId::from("Graphite"), 1),
         ],
-        output: (ItemDesignId::from("Steel"), 1),
-        duration_secs: 12.0,
-        station_fee_cr: 8,
-        tier: CraftTierType::T2,
+        output: RecipeOutput::Item(ItemDesignId::from("Steel"), 1),
+        duration_secs: Some(12.0),
     }
 }
 
 /// Dock `ship` at a living station at the advancement floor of `tier` that
 /// holds the research spine to it.
-fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -> Entity {
+fn dock_at_craft_station(world: &mut World, ship: Entity, knows_steel: bool) -> Entity {
     let station = world
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            test_spine_research(tier),
-            StationAdvancement(tier.floor()),
+            StationResearch(if knows_steel {
+                craft_tree().closure(&"test/steel_smelting".into())
+            } else {
+                test_spine_research(0).0
+            }),
+            StationAdvancement(0.0),
             StationStorage::new(0),
             ShipInventory::new(&test_items(), 400_000, []),
             ShipCredits(0),
@@ -313,7 +310,7 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
 /// the station's research changes neither. At the T2 advancement floor,
 /// Steel is listed at x1 with T2 in its hover, and Craft on it is ready.
 #[test]
-fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
+fn steel_is_listed_only_at_a_station_that_holds_its_unlocker() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
     let ship = spawn_player(app.world_mut());
@@ -326,7 +323,7 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
             (ItemDesignId::from("Graphite"), 1),
         ],
     ));
-    let station = dock_at_craft_station(world, ship, CraftTierType::T1);
+    let station = dock_at_craft_station(world, ship, false);
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(station_steel().id));
     app.update();
@@ -341,15 +338,15 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
 
     app.world_mut()
         .entity_mut(station)
-        .insert(test_spine_research(CraftTierType::T2));
+        .insert(test_spine_research(1));
     app.update();
     app.update();
     let world = app.world_mut();
     assert!(!listed(world, &station_steel().id));
 
-    app.world_mut()
-        .entity_mut(station)
-        .insert(StationAdvancement(CraftTierType::T2.floor()));
+    app.world_mut().entity_mut(station).insert(StationResearch(
+        craft_tree().closure(&"test/steel_smelting".into()),
+    ));
     app.update();
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(station_steel().id));
@@ -359,14 +356,8 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     let row = named(world, &craft_row_name(&station_steel().id));
     assert_eq!(texts_of(world, row), ["Steel", "x1"]);
     let hover = world.get::<TooltipCard>(row).expect("a Craft row hovers");
-    assert_eq!(hover.blocks[0].tag, "T2");
-    assert_eq!(
-        (
-            hover.blocks[0].rows[0].value.as_str(),
-            hover.blocks[0].rows[0].unit.as_str()
-        ),
-        ("8", "cr, fees 8")
-    );
+    assert!(hover.blocks[0].tag.is_empty());
+    assert!(hover.blocks[0].rows.is_empty());
     let step = hovered_recipe(world, row);
     let needs: Vec<(&str, u32)> = step
         .needs
@@ -389,16 +380,12 @@ fn craft_tree() -> GameResearchTree {
         id: ResearchNodeDesignId::from(id),
         name: name.to_string(),
         about: format!("Opens {recipe} for tests."),
-        tier: CraftTierType::T2,
         needs: vec![ResearchNodeDesignId::from("base/t2")],
         units: 1,
         unit_secs: 1.0,
         packs: Default::default(),
         effects: vec![ResearchEffectType::UnlockRecipe(recipe)],
         repeats: false,
-        generation: ResearchGenerationType::Always {
-            threshold: CraftTierType::T2.floor(),
-        },
     };
     GameResearchTree::new(test_spine_tree().iter().cloned().chain([
         opener("test/steel_smelting", "Steel smelting", station_steel().id),
@@ -406,12 +393,9 @@ fn craft_tree() -> GameResearchTree {
     ]))
 }
 
-/// Owner policy, 2026-12-12: a recipe whose opener the player does not hold
-/// runs at a station that crafts it for its fee; once the player holds the
-/// opener it runs on board, free, docked there too. The card's Cost and the
-/// credits a craft moves agree: 8 cr of fees before the node, none after.
+/// Research moves a craft on board. Neither mode charges when the ship supplies the inputs.
 #[test]
-fn a_held_opener_moves_a_station_craft_on_board_and_the_debit_matches_the_cost() {
+fn a_held_opener_moves_a_free_station_craft_on_board() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
     app.init_resource::<PlayerResearch>();
@@ -424,7 +408,7 @@ fn a_held_opener_moves_a_station_craft_on_board_and_the_debit_matches_the_cost()
             (ItemDesignId::from("Graphite"), 2),
         ],
     ));
-    let station = dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
+    let station = dock_at_craft_station(app.world_mut(), ship, true);
     let craft = |app: &mut App| -> Option<String> {
         app.world_mut().resource_mut::<InventoryRuntime>().selected =
             Some(InventoryPickType::Recipe(station_steel().id));
@@ -447,15 +431,15 @@ fn a_held_opener_moves_a_station_craft_on_board_and_the_debit_matches_the_cost()
         )
     };
 
-    assert_eq!(craft(&mut app), Some("8".to_string()));
-    assert_eq!(credits(&app), (Some(92), Some(8)));
+    assert_eq!(craft(&mut app), None);
+    assert_eq!(credits(&app), (Some(100), Some(0)));
 
     app.world_mut()
         .resource_mut::<PlayerResearch>()
         .done
         .insert(ResearchNodeDesignId::from("test/steel_smelting"));
     assert_eq!(craft(&mut app), None);
-    assert_eq!(credits(&app), (Some(92), Some(8)));
+    assert_eq!(credits(&app), (Some(100), Some(0)));
     let modes: Vec<CraftModeType> = app
         .world()
         .get::<ShipCraftQueue>(ship)
@@ -494,15 +478,9 @@ fn cost_and_credits(world: &mut World) -> (Option<String>, Option<Vec<String>>) 
     (cost, credits)
 }
 
-/// Owner direction, 2026-12-09: the Cost and the Raw Credits row follow
-/// the craft's mode, not the dock. A free ship-mode craft shows neither,
-/// undocked or docked. A station-mode craft shows both: the fee it pays,
-/// beside the Buy word of the docked station's market, or a neutral 0 at
-/// a station the player owns. A short unit leaves no quote: both read `-`,
-/// with no Buy word. Once the player holds the recipe's opener the craft
-/// runs on board and shows neither.
+/// Neither craft mode shows a charge without a market purchase.
 #[test]
-fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
+fn craft_without_market_purchases_hides_cost_and_raw_credits() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_rounds(), station_steel()]));
     app.init_resource::<PlayerResearch>();
@@ -511,8 +489,8 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from(ItemRoleType::IronOre), 4),
-            (ItemDesignId::from(ItemRoleType::StoneOre), 2),
+            (ItemDesignId::from("IronOre"), 4),
+            (ItemDesignId::from("StoneOre"), 2),
             (ItemDesignId::from("IronPlate"), 2),
             (ItemDesignId::from("Graphite"), 1),
         ],
@@ -524,20 +502,12 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
         app.update();
         cost_and_credits(app.world_mut())
     };
-    let credits = |figure: &str| {
-        Some(
-            ["Credits", "Buy", figure, figure]
-                .map(str::to_string)
-                .to_vec(),
-        )
-    };
-
     assert_eq!(
         shown(&mut app, &ship_rounds()),
         (None, None),
         "free ship mode, undocked"
     );
-    let station = dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
+    let station = dock_at_craft_station(app.world_mut(), ship, true);
     assert_eq!(
         shown(&mut app, &ship_rounds()),
         (None, None),
@@ -545,19 +515,16 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
     );
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (Some("8".to_string()), credits("8")),
-        "paid station mode"
+        (None, None),
+        "station mode with all inputs supplied"
     );
     app.world_mut()
         .entity_mut(station)
         .insert(OwnedStationMarker);
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (
-            Some("0".to_string()),
-            Some(vec!["Credits".to_string(), "0".to_string()])
-        ),
-        "free station mode at an owned station, with no market to buy from"
+        (None, None),
+        "station mode at an owned station"
     );
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
@@ -566,11 +533,8 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
     ));
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (
-            Some("-".to_string()),
-            Some(vec!["Credits".to_string(), "-".to_string()])
-        ),
-        "unknown station quote"
+        (None, None),
+        "missing input with no market purchase"
     );
     app.world_mut()
         .resource_mut::<PlayerResearch>()
@@ -737,13 +701,11 @@ fn ship_kit() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/repair_kit"),
         inputs: vec![
-            (ItemDesignId::from(ItemRoleType::HullPlate), 2),
+            (ItemDesignId::from("HullPlate"), 2),
             (ItemDesignId::from("Panel"), 1),
         ],
-        output: (ItemDesignId::from("RepairKit"), 1),
-        duration_secs: 12.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("RepairKit"), 1),
+        duration_secs: Some(12.0),
     }
 }
 
@@ -761,7 +723,7 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from(ItemRoleType::IronOre), 8)],
+        [(ItemDesignId::from("IronOre"), 8)],
     ));
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(ship_kit().id));
@@ -857,19 +819,19 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
     world.entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from(ItemRoleType::StoneOre), 2)],
+        [(ItemDesignId::from("StoneOre"), 2)],
     ));
     let trader = world
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            test_spine_research(CraftTierType::T1),
+            test_spine_research(0),
             StationAdvancement(0.0),
             StationStorage::new(0),
             ShipInventory::new(
                 &test_items(),
                 400_000,
-                [(ItemDesignId::from(ItemRoleType::IronOre), 10)],
+                [(ItemDesignId::from("IronOre"), 10)],
             ),
             ShipCredits(0),
         ))
@@ -908,8 +870,9 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
         )]
     );
     assert_eq!(count(world, trader, "IronOre"), 8);
-    assert_eq!(world.get::<ShipCredits>(ship), Some(&ShipCredits(68)));
-    assert_eq!(world.get::<ShipCredits>(trader), Some(&ShipCredits(32)));
+    // The authored trader uses the reference ask: round(14 * 1.04) = 15 cr per unit.
+    assert_eq!(world.get::<ShipCredits>(ship), Some(&ShipCredits(70)));
+    assert_eq!(world.get::<ShipCredits>(trader), Some(&ShipCredits(30)));
 }
 
 /// The entity named `name`.
@@ -1090,7 +1053,7 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_craft_is_disabled()
 fn the_batch_maximum_stops_at_the_holds_free_weight() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_plate()]);
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("IronOre");
     let site = |hold: u32, storage: u32| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
@@ -1139,10 +1102,8 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
             (ItemDesignId::from("Ceramic"), 1),
             (ItemDesignId::from("Silicon"), 1),
         ],
-        output: (ItemDesignId::from("Steel"), 1),
-        duration_secs: 12.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("Steel"), 1),
+        duration_secs: Some(12.0),
     };
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([recipe.clone()]));
@@ -1180,7 +1141,7 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
     app.update();
     app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
         &items,
-        &ItemDesignId::from(ItemRoleType::Rations),
+        &ItemDesignId::from("Rations"),
         24,
     );
     app.update();
@@ -1230,18 +1191,14 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let hull_plate = RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate"),
         inputs: vec![iron("IronPlate", 1)],
-        output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
-        duration_secs: 4.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        duration_secs: Some(4.0),
     };
     let iron_plate = RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
         inputs: vec![iron("IronOre", 2)],
-        output: (ItemDesignId::from("IronPlate"), 1),
-        duration_secs: 6.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("IronPlate"), 1),
+        duration_secs: Some(6.0),
     };
     let recipes = GameRecipes::new([hull_plate.clone(), iron_plate]);
     let ore = ItemDesignId::from("IronOre");
@@ -1253,8 +1210,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             ship: aboard(&recipes),
             station: Some(CraftStationAt::new(
                 &craft_tree(),
-                &test_spine_research(CraftTierType::T1),
-                StationAdvancement(0.0),
+                &test_spine_research(0),
                 false,
                 None,
             )),
@@ -1314,16 +1270,6 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     assert_eq!((ore_row.storage, ore_row.bought), (12, 30));
 }
 
-/// The Cost names each non-zero part of its split, fees then buy, even when
-/// only one part is non-zero (owner, 2026-11-30), and skips a zero part.
-#[test]
-fn the_cost_lists_each_non_zero_part_and_skips_zero_parts() {
-    assert_eq!(cost_unit(2, 0), "cr, fees 2");
-    assert_eq!(cost_unit(0, 288), "cr, buy 288");
-    assert_eq!(cost_unit(210, 288), "cr, fees 210, buy 288");
-    assert_eq!(cost_unit(0, 0), "cr");
-}
-
 #[test]
 fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
     let mut world = World::new();
@@ -1331,18 +1277,9 @@ fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
         let entity = world.spawn(cost_value(cost, actionable)).id();
         world.get::<ThemedText>(entity).map(|themed| themed.color)
     };
-    assert_eq!(
-        tone(&mut world, Some((0, 0)), false),
-        Some(UiColorType::Text)
-    );
-    assert_eq!(
-        tone(&mut world, Some((2, 0)), false),
-        Some(UiColorType::Danger)
-    );
-    assert_eq!(
-        tone(&mut world, Some((2, 0)), true),
-        Some(UiColorType::Text)
-    );
+    assert_eq!(tone(&mut world, Some(0), false), Some(UiColorType::Text));
+    assert_eq!(tone(&mut world, Some(2), false), Some(UiColorType::Danger));
+    assert_eq!(tone(&mut world, Some(2), true), Some(UiColorType::Text));
 }
 
 /// A ship recipe: 1 iron plate makes 1 hull plate in 4 s.
@@ -1350,10 +1287,8 @@ fn ship_hull_from_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate_from_plate"),
         inputs: vec![(ItemDesignId::from("IronPlate"), 1)],
-        output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
-        duration_secs: 4.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        duration_secs: Some(4.0),
     }
 }
 
@@ -1361,11 +1296,9 @@ fn ship_hull_from_plate() -> RecipeDesign {
 fn ship_iron_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
-        inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
-        output: (ItemDesignId::from("IronPlate"), 1),
-        duration_secs: 6.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("IronPlate"), 1),
+        duration_secs: Some(6.0),
     }
 }
 
@@ -1410,8 +1343,8 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
         };
         rows.into_iter().map(|row| row.name).collect()
     };
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
-    let stone = ItemDesignId::from(ItemRoleType::StoneOre);
+    let ore = ItemDesignId::from("IronOre");
+    let stone = ItemDesignId::from("StoneOre");
     let recipes = GameRecipes::new([ship_hull_from_plate(), ship_iron_plate()]);
     assert_eq!(
         names(
@@ -1449,7 +1382,7 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from(ItemRoleType::IronOre), 1)],
+        [(ItemDesignId::from("IronOre"), 1)],
     ));
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(ship_hull_from_plate().id));

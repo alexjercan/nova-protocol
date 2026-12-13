@@ -6,11 +6,11 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{
+    assets::BaseContentAssets, items::RAIL_SLUG, sections::RAILGUN_LANCE_SECTION_ID,
+};
 
 /// Three cells of ship behind ONE health pool, which is the lance's whole
 /// structural cost: a builder who mounts one is trading a spine's worth of
@@ -34,7 +34,6 @@ fn lance_link_points() -> Vec<LinkPoint> {
         id: "positive_z".to_string(),
         position: Vec3::Z * (LANCE_CELLS.z * 0.5),
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     let flanks = [
         ("positive_x", Vec3::X),
@@ -48,7 +47,6 @@ fn lance_link_points() -> Vec<LinkPoint> {
                 id: format!("{face}_{cell}"),
                 position: normal * 0.5 + Vec3::Z * z,
                 normal,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }
@@ -89,9 +87,7 @@ struct LanceSpec<'a> {
     id: &'a str,
     name: &'a str,
     description: &'a str,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     /// The alignment window, and the tell: how long the bolt walks the bore.
     charge_seconds: f32,
     /// Damage dealt in full to every layer the slug crosses.
@@ -116,9 +112,9 @@ fn railgun_lance_prototype(meshes: &BaseContentAssets, spec: LanceSpec<'_>) -> S
             description: spec.description.to_string(),
             health: RAILGUN_BASE_HEALTH,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             // Three cells long, and the collider has to claim all of it: the
             // lance is the biggest single target on any ship carrying one.
@@ -130,6 +126,7 @@ fn railgun_lance_prototype(meshes: &BaseContentAssets, spec: LanceSpec<'_>) -> S
             animations: lance_charge_bolt(),
         },
         kind: SectionKind::Railgun(RailgunSectionConfig {
+            ammo: RAIL_SLUG.into(),
             render_mesh: Some(meshes.railgun_lance.clone()),
             render_mesh_transform: None,
             // ON the brake face. The recoil is applied at this point, not at
@@ -187,9 +184,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               target. What leaves rakes through everything in \
                               the line, and shoves the ship that fired.",
                 // About 2,000 km out on the advancement curve.
-                advancement: 0.5,
-                draw_weight: 1.0,
-                build: recipes::railgun_lance(),
+
                 // Long enough that a target being lanced can see the bolt
                 // climbing the bore and break the line; short enough that a
                 // pilot who has already set up the shot is not flying a
@@ -235,9 +230,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               again as deep through everything in the line.",
                 // A tier past the lance it upgrades. The armament census
                 // holds that no lance of any grade mounts below 0.5.
-                advancement: 0.6,
-                draw_weight: 0.5,
-                build: recipes::heavy_railgun(),
+
                 // Half a second more of tell for half again the slug: the
                 // target gets longer to break the line.
                 charge_seconds: 2.0,

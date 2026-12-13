@@ -12,7 +12,7 @@ use bevy::{
     ui::InteractionDisabled,
     ui_widgets::{Activate, Button},
 };
-use nova_gameplay::prelude::{cr_text, lot_cr_text};
+use nova_gameplay::prelude::cr_text;
 use nova_ui::{
     prelude::{
         button, chip, chip_bar, key_chip, metrics, panel, spawn_kv, text, text_toned, verb_row,
@@ -632,7 +632,7 @@ fn recipe_row_text(item: &GalleryRecipeItem) -> RecipeRowText {
         lines.push(format!(
             "Bought {} at {}, {}",
             supply.bought(),
-            lot_cr_text(supply.price().ask_cr, supply.price().lot),
+            cr_text(supply.price().ask_cr),
             cr_text(supply.total_cr())
         ));
     }
@@ -1140,7 +1140,6 @@ mod tests {
         nova_gameplay::prelude::ItemPrice {
             ask_cr,
             bid_cr: ask_cr,
-            lot: 1,
         }
     }
 

@@ -32,9 +32,9 @@ fn station_design() -> StationDesign {
     StationDesign {
         hull: ShipDesign {
             sections: vec![
-                section("core", Vec3::ZERO, REINFORCED_HULL_SECTION_ID),
-                section("bridge", Vec3::X, BASIC_CONTROLLER_SECTION_ID),
-                section("collar", Vec3::NEG_Z, DOCKING_PORT_SECTION_ID),
+                section("core", Vec3::ZERO, "reinforced_hull_section"),
+                section("bridge", Vec3::X, "basic_controller_section"),
+                section("collar", Vec3::NEG_Z, "docking_port_section"),
             ],
             integrity: ShipIntegrityConfig {
                 collapse_threshold: Some(0.5),
@@ -43,10 +43,8 @@ fn station_design() -> StationDesign {
         },
         research: Vec::new(),
         advancement: 0.0,
-        storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 100,
-        kept_port: "collar".to_string(),
     }
 }
 
@@ -54,8 +52,8 @@ fn station_design() -> StationDesign {
 fn worker_design() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            section("plate", Vec3::ZERO, REINFORCED_HULL_SECTION_ID),
-            section("helm", Vec3::X, BASIC_CONTROLLER_SECTION_ID),
+            section("plate", Vec3::ZERO, "reinforced_hull_section"),
+            section("helm", Vec3::X, "basic_controller_section"),
         ],
         ..default()
     }
@@ -130,6 +128,7 @@ fn stage(app: &mut App) -> Stage {
             &mut entity,
             &station_design(),
             &StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(station_design()),
                 allegiance: Allegiance::Neutral,
                 derelict: false,

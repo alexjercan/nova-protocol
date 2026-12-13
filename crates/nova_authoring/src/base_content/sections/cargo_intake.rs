@@ -7,10 +7,8 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
 use crate::base_content::assets::BaseContentAssets;
 
 /// The intake prototype id. Only the block fleet mounts it by name.
@@ -53,7 +51,6 @@ fn intake_link_points() -> Vec<LinkPoint> {
                     id: format!("{side}_{face}_{cell}"),
                     position: normal * sign * half.dot(normal) + along * offset,
                     normal: normal * sign,
-                    skin: LinkPointSkinType::Clad,
                 });
             }
         }
@@ -64,7 +61,6 @@ fn intake_link_points() -> Vec<LinkPoint> {
                 id: format!("positive_z_{x_cell}_{y_cell}"),
                 position: Vec3::new(x, y, half.z),
                 normal: Vec3::Z,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }
@@ -96,9 +92,7 @@ struct IntakeSpec<'a> {
     name: &'a str,
     description: &'a str,
     health: f32,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     /// How deep the take trigger stands in front of the opening.
     capture_gap: Meters,
     /// The clear opening, inside the 30 x 20 m door face.
@@ -121,9 +115,9 @@ fn intake_prototype(meshes: &BaseContentAssets, spec: IntakeSpec<'_>) -> Section
             description: spec.description.to_string(),
             health: spec.health,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid { size: INTAKE_CELLS }),
             link_points: intake_link_points(),
@@ -165,9 +159,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               Inventory pane drops a canister out through the \
                               same door; it is not pulled back.",
                 health: CARGO_INTAKE_BASE_HEALTH,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::cargo_intake(),
+
                 capture_gap: Meters(1.0),
                 // The clear opening centred on the face, inside the folded
                 // slat stacks and the face ring of intake_accordion_3x2x1.glb.
@@ -194,9 +186,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               18 m opening, and the machinery takes a third \
                               more damage before it fails.",
                 health: 120.0,
-                advancement: 0.3,
-                draw_weight: 0.6,
-                build: recipes::wide_intake(),
+
                 capture_gap: Meters(1.5),
                 // Past the slat stacks of the same art, so a canister the
                 // base opening would miss by a cell still goes in. The lint

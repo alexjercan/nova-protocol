@@ -225,9 +225,9 @@ fn default_input_mapping(hull: &ShipDesign) -> BTreeMap<SectionId, Vec<InputSour
         .iter()
         .filter_map(|section| {
             let class = match section.source.prototype_id() {
-                PDC_KINETIC_TURRET_SECTION_ID => SectionClass::Turret,
-                TORPEDO_SECTION_ID => SectionClass::Torpedo,
-                RAILGUN_LANCE_SECTION_ID => SectionClass::Railgun,
+                "pdc_kinetic_turret_section" => SectionClass::Turret,
+                "torpedo_section" => SectionClass::Torpedo,
+                "railgun_lance_section" => SectionClass::Railgun,
                 EMITTER_SECTION => SectionClass::Mining,
                 _ => return None,
             };

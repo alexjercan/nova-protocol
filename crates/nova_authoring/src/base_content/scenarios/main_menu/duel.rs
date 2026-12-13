@@ -14,7 +14,7 @@ use nova_ship::prelude::*;
 
 use super::shared::{backdrop_camera, backdrop_rig, planetoid_glow};
 use crate::{
-    base_content::{assets::BaseContentAssets, scenarios::SCATTER_SEED, sections::recipes, ships},
+    base_content::{assets::BaseContentAssets, items::PDC_ROUND, scenarios::SCATTER_SEED, ships},
     scenario_helpers::{entity, entity_pair, number, number_equals, set_number},
 };
 
@@ -127,11 +127,9 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
                 .to_string(),
             health: 100.0,
             density: 1.0,
-            advancement: 1.0,
-            draw_weight: 1.0,
-            // The standard bay's row: the battery is a bay with heavier
-            // ordnance, not a different tube.
-            build: recipes::torpedo_bay(),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(assets.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid { size: BAY_CELLS }),
             link_points: bay_link_points(),
@@ -141,6 +139,7 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
+            ammo: "Torpedo".into(),
             render_mesh: Some(assets.torpedo_bay.clone()),
             render_mesh_transform: None,
             projectile_render_mesh: None,
@@ -216,7 +215,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
         id: "positive_z".to_string(),
         position: Vec3::Z * (BAY_CELLS.z * 0.5),
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     for (face, normal) in [
         ("positive_x", Vec3::X),
@@ -229,7 +227,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
                 id: format!("{face}_{cell}"),
                 position: normal * 0.5 + Vec3::Z * z,
                 normal,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }
@@ -359,7 +356,7 @@ fn duelist(
             lootable: false,
             // Equal reserves keep the duel even: each magazine refills from
             // its own hold, and a dry duelist fights on with what is loaded.
-            inventory: ShipInventoryStock::new([(ItemRoleType::PdcRound.into(), 2_000)]),
+            inventory: ShipInventoryStock::new([(PDC_ROUND.into(), 2_000)]),
             credits: 2_000,
             ..Default::default()
         }),
@@ -447,6 +444,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),

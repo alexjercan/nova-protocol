@@ -221,15 +221,7 @@ pub struct LawfulStationMarker;
 pub struct StationBuilds(pub Vec<String>);
 
 /// The advancement of a station root, in `[0, 1]`: what generation, the
-/// credit refill and its craft tier read. Its tier is the highest
-/// [`CraftTierType`](crate::crafting::CraftTierType) whose floor it reaches
-/// ([`CraftTierType::at_advancement`](crate::crafting::CraftTierType::at_advancement));
-/// no research moves it.
-///
-/// Inserted beside [`StationBuilds`] by the spawn from its design (a
-/// generated station writes its civilization's advancement) and by the thaw
-/// from its frozen record; a station root without it is invalid, and the
-/// site that reads it panics.
+/// Civilization advancement of this station.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
 pub struct StationAdvancement(pub f32);
 

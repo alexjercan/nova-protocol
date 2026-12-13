@@ -7,6 +7,7 @@ publish = false
 description = "The base game's open world: its sector generator and the session that streams it"
 
 [dependencies]
+rand = { version = "0.10.2" }
 bevy = { version = "0.20.1" }
 # `LoadedSectionPacks`: the section packs and catalog digest the content merge
 # registered, which the open world pins its ship parts to when it arms.
@@ -24,6 +25,8 @@ nova_events = { path = "../nova_events" }
 # sector choice comes from, the player ship marker the world streams around,
 # and the default `GravitySettings` a planetoid's mass is derived under.
 nova_gameplay = { path = "../nova_gameplay" }
+# Authored reward fixtures for callers of the test-support feature.
+nova_lang = { path = "../nova_lang", optional = true }
 # The planet and asteroid tables the generator draws from, and the live
 # scenario whose role arms the world.
 nova_scenario = { path = "../nova_scenario" }
@@ -67,13 +70,12 @@ rustix = { version = "1", features = ["fs"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+nova_lang = { path = "../nova_lang" }
 # Scratch worlds roots for the save tests.
 tempfile = "3"
 # `test_items`, the fixture item catalog the generator's tests and fixtures
 # arm over.
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }
-# `SeedableRng`, to seed the fixture save's random stream.
-rand = { version = "0.10.2" }
 # The easing states a fixture body drops when the fixture never thaws it.
 bevy_transform_interpolation = { version = "0.6.0" }
 
@@ -83,6 +85,6 @@ workspace = true
 [features]
 # `test_support`: an armed open world whose saves run the production save
 # path, for the menu's leave tests. Dev-dependencies only.
-test-support = ["nova_gameplay/test-support"]
+test-support = ["nova_gameplay/test-support", "dep:nova_lang"]
 # Debug-build extras, fanned out so the whole tree resolves ONE bevy variant.
 debug = ["bevy/track_location", "nova_world/debug", "nova_scenario/debug"]

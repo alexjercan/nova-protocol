@@ -4,9 +4,40 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_ship::prelude::GameSections;
+use nova_gameplay::prelude::SpaceshipRootMarker;
+use nova_ship::prelude::{GameSections, StructuralCollapseMarker};
 
 use crate::prelude::*;
+
+/// Destroy a scoped ship through the same health path as lethal damage.
+#[derive(Clone, Debug, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct DestroyShipActionConfig {
+    /// The scenario ID of the ship to destroy.
+    #[reflect(@Names::Object)]
+    pub id: String,
+}
+
+impl EventAction<NovaEventWorld> for DestroyShipActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        let id = self.id.clone();
+        world.push_command(move |commands| {
+            commands.queue(move |world: &mut World| {
+                let ships = scoped_entities(world, &id);
+                for ship in ships {
+                    let mut ship = world.entity_mut(ship);
+                    if ship.contains::<SpaceshipRootMarker>() && !ship.contains::<StationMarker>() {
+                        if !ship.contains::<StructuralCollapseMarker>() {
+                            ship.insert(StructuralCollapseMarker::default());
+                        }
+                        return;
+                    }
+                }
+                warn!("DestroyShip: no ship with id '{id}'");
+            });
+        });
+    }
+}
 
 /// Despawn the scenario object whose [`EntityId`] matches `id` (recursive,
 /// so the object's whole child hierarchy goes with it). The complement of
@@ -1197,7 +1228,7 @@ mod tests {
         let items = world.resource::<GameItems>().clone();
         world.get_mut::<ShipInventory>(ship).unwrap().add(
             &items,
-            &ItemDesignId::from(ItemRoleType::IronOre),
+            &ItemDesignId::from("IronOre"),
             3,
         );
         world.entity_mut(ship).insert(ShipCredits(555));
@@ -1328,6 +1359,7 @@ mod tests {
             asteroid_scenario_object(
                 &mut entity_commands,
                 AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(10.0),
@@ -1600,6 +1632,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1834,6 +1867,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1915,6 +1949,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1988,6 +2023,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -2062,6 +2098,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_CARBON.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -2159,6 +2196,7 @@ mod tests {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 kind: "granit".into(),
                 destroy_sound: None,
                 radius: Meters(20.0),
@@ -2197,6 +2235,7 @@ mod tests {
                     ..default()
                 }),
                 ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     radius: Meters(20.0),
                     initial_velocity: bad,
                     texture: AssetRef::default(),
@@ -2260,6 +2299,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design_id: None,
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),

@@ -23,6 +23,7 @@ clap = { version = "4.5.48", features = ["derive"] }
 # through - the runtime asset stack owns both, so the tool sits above it.
 nova_input = { path = "../nova_input" }
 nova_assets = { path = "../nova_assets" }
+nova_lang = { path = "../nova_lang" }
 nova_gameplay = { path = "../nova_gameplay" }
 # The section catalog the builders write IS `nova_ship`'s config vocabulary, and
 # `serde` is what lets `gen` serialize it to RON.

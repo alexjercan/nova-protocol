@@ -13,7 +13,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::{BuildRecipe, GameItems, SectionClass};
+use nova_gameplay::prelude::{section_parts_value_cr, GameItems, GameRecipes, SectionClass};
 
 use super::{
     docking_section::{BERTH_GAP, PORT_FACE},
@@ -48,15 +48,16 @@ pub struct ParkedHull(pub Entity);
 #[relationship_target(relationship = ParkedHull, linked_spawn)]
 pub struct ParkedHulls(Vec<Entity>);
 
-/// A hull's price: every section's recipe at ask
-/// ([`BuildRecipe::value_cr`]).
+/// A hull's price at ask. Sections with no assembly recipe have no recipe value.
 pub fn hull_price_cr<'a>(
     items: &GameItems,
-    recipes: impl IntoIterator<Item = &'a BuildRecipe>,
+    recipes: &GameRecipes,
+    sections: impl IntoIterator<Item = &'a str>,
 ) -> u64 {
-    recipes
+    sections
         .into_iter()
-        .map(|recipe| recipe.value_cr(items))
+        .filter_map(|id| recipes.section_recipe(id))
+        .map(|recipe| section_parts_value_cr(&recipe.inputs, items))
         .sum()
 }
 
@@ -284,7 +285,7 @@ pub fn design_reach(sections: &[DesignSection]) -> f32 {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemMarketType};
+    use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
 
     use super::*;
 
@@ -296,11 +297,7 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 6,
-                },
+                target_price_cr: Some(8),
             },
             ItemDesign {
                 id: "ore".into(),
@@ -308,25 +305,22 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Raw,
                 mass_g: 2_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 4,
-                    bid_cr: 2,
-                },
+                target_price_cr: Some(3),
             },
         ])
     }
 
-    fn recipe(credits: u32, plates: u32) -> BuildRecipe {
-        BuildRecipe {
-            credits,
-            parts: [("plate".into(), plates)].into_iter().collect(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        }
+    pub(crate) fn recipes() -> GameRecipes {
+        use nova_gameplay::prelude::{RecipeDesign, RecipeOutput};
+        GameRecipes::new([("hull", 4), ("pdc", 2)].map(|(id, count)| RecipeDesign {
+            id: id.into(),
+            inputs: vec![("plate".into(), count)],
+            output: RecipeOutput::Section(id.to_owned()),
+            duration_secs: None,
+        }))
     }
 
-    fn section(id: &str, kind: SectionKind, build: BuildRecipe) -> DesignSection {
+    fn section(id: &str, kind: SectionKind) -> DesignSection {
         DesignSection {
             id: id.to_string(),
             position: Vec3::ZERO,
@@ -334,7 +328,6 @@ pub(crate) mod tests {
             config: SectionConfig {
                 base: BaseSectionConfig {
                     id: id.to_string(),
-                    build,
                     ..default()
                 },
                 kind,
@@ -344,16 +337,8 @@ pub(crate) mod tests {
 
     pub(crate) fn offer() -> Vec<DesignSection> {
         vec![
-            section(
-                "hull",
-                SectionKind::Hull(HullSectionConfig::default()),
-                recipe(100, 4),
-            ),
-            section(
-                "pdc",
-                SectionKind::Turret(TurretSectionConfig::default()),
-                recipe(50, 2),
-            ),
+            section("hull", SectionKind::Hull(HullSectionConfig::default())),
+            section("pdc", SectionKind::Turret(TurretSectionConfig::default())),
         ]
     }
 
@@ -362,10 +347,14 @@ pub(crate) mod tests {
     fn the_price_is_every_recipe_at_ask() {
         let items = items();
         let offer = offer();
-        // 100 + 4 * 10 and 50 + 2 * 10.
+        let ask = items.design(&"plate".into()).traded_price().buy_cr(1);
         assert_eq!(
-            hull_price_cr(&items, offer.iter().map(|s| &s.config.base.build)),
-            210
+            hull_price_cr(
+                &items,
+                &recipes(),
+                offer.iter().map(|s| s.config.base.id.as_str())
+            ),
+            6 * ask
         );
     }
 
@@ -405,11 +394,7 @@ pub(crate) mod tests {
 
     /// A part posed in a root's frame, a cuboid of `size`.
     fn part(id: &str, position: Vec3, rotation: Quat, size: Vec3) -> DesignSection {
-        let mut part = section(
-            id,
-            SectionKind::Hull(HullSectionConfig::default()),
-            recipe(0, 0),
-        );
+        let mut part = section(id, SectionKind::Hull(HullSectionConfig::default()));
         part.position = position;
         part.rotation = rotation;
         part.config.base.collider = Some(SectionCollider::Cuboid { size });
@@ -494,7 +479,6 @@ pub(crate) mod tests {
                 id: format!("{normal}"),
                 position: normal * 0.5,
                 normal,
-                skin: LinkPointSkinType::Clad,
             })
             .collect();
             block

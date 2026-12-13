@@ -199,6 +199,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),
@@ -255,7 +256,7 @@ mod walk {
     const ROCK_NEAR_FACE: Vec3 = Vec3::new(0.0, 0.0, -12.3);
 
     /// The ore the rock's kind yields.
-    const ORE: &str = ItemRoleType::StoneOre.id();
+    const ORE: &str = "StoneOre";
 
     /// Real-seconds backstop for a state wait, long enough for lavapipe
     /// frames.

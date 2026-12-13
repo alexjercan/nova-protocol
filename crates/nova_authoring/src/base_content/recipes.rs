@@ -1,240 +1,152 @@
-//! Built-in RECIPE content: the crafting tree from mined ore to ammunition,
-//! repair stock and section parts.
-//!
-//! `content gen` serializes this builder into
-//! `assets/base/recipes/base.content.ron`. A ship or a station refines and
-//! combines ore into materials; a ship assembles materials into parts and
-//! field supply. A recipe runs on every player hull, anywhere, when no
-//! research node opens it or the player holds the node that does; else it
-//! runs docked at a living station whose advancement reaches the recipe's
-//! tier, or whose research opens it, for its tier's fee per batch. A
-//! recipe's tier is never below an input recipe's tier, and a recipe of ammo
-//! sits at or above the lowest section that fires it (`recipe_floor_fault`),
-//! so rail slugs are T3 with the railgun lance.
-//!
-//! The tree: two ore refine to one material (water: one ice to one water);
-//! stone enters only combined, in ceramic and silicon; steel takes iron
-//! plate and graphite at T2, carbon fibre is graphite again at T3. Eight
-//! parts take two or three materials each. Armor plate (T2) and composite
-//! (T3) are the tier marks of the second- and third-tier sections.
-//!
-//! Durations, counts and fees are provisional, like the item prices. Each
-//! recipe passes the shared rule (`recipe_faults`): its inputs at ask plus
-//! the fee are worth at least its output at bid, and its output weighs at
-//! most its inputs, so it always fits the hold they leave.
+//! Built-in item recipes. Research nodes name the recipes they unlock.
 
-use nova_gameplay::prelude::{
-    CraftTierType, ItemDesignId, ItemRoleType, RecipeDesign, RecipeDesignId,
-};
+use nova_gameplay::prelude::{ItemDesignId, RecipeDesign, RecipeDesignId, RecipeOutput};
 
 use super::items::{
-    ADVANCED_RESEARCH_PACK, ARMOR_PLATE, CAPACITOR, CARBON_FIBRE, CERAMIC, CIRCUIT, COMPOSITE,
-    EXPERT_RESEARCH_PACK, FRAME, GRAPHITE, IRON_PLATE, MECHANISM, NOZZLE, PANEL, REPAIR_KIT,
-    RESEARCH_PACK, SILICON, STEEL, WATER,
+    ADVANCED_RESEARCH_PACK, ARMOR_PLATE, CAPACITOR, CARBON_FIBRE, CARBON_ORE, CERAMIC, CIRCUIT,
+    COMPOSITE, EXPERT_RESEARCH_PACK, FRAME, GRAPHITE, HULL_PLATE, IRON_ORE, IRON_PLATE, MECHANISM,
+    MEDKIT, NOZZLE, PANEL, PDC_ROUND, RAIL_SLUG, REPAIR_KIT, RESEARCH_PACK, SILICON, STEEL,
+    STONE_ORE, TORPEDO, WATER, WATER_ICE,
 };
-
-/// The station fee per batch of a T1 recipe.
-const T1_FEE_CR: u32 = 2;
-/// The station fee per batch of a T2 recipe.
-const T2_FEE_CR: u32 = 8;
-/// The station fee per batch of a T3 recipe.
-const T3_FEE_CR: u32 = 20;
 
 /// The base game's recipes, in tree order: refined, combined, the parts,
 /// the products, then the research packs.
 pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
-    use CraftTierType::{T1, T2, T3};
-    use ItemRoleType::{
-        CarbonOre, HullPlate, IronOre, Medkit, PdcRound, RailSlug, StoneOre, Torpedo, WaterIce,
-    };
-    let recipe = |id: &str,
-                  inputs: &[(&str, u32)],
-                  output: (&str, u32),
-                  duration_secs: f32,
-                  tier: CraftTierType| RecipeDesign {
-        id: RecipeDesignId::from(id),
-        inputs: inputs
-            .iter()
-            .map(|(item, count)| (ItemDesignId::from(*item), *count))
-            .collect(),
-        output: (ItemDesignId::from(output.0), output.1),
-        duration_secs,
-        station_fee_cr: match tier {
-            T1 => T1_FEE_CR,
-            T2 => T2_FEE_CR,
-            T3 => T3_FEE_CR,
-        },
-        tier,
-    };
-    vec![
+    let recipe =
+        |id: &str, inputs: &[(&str, u32)], output: (&str, u32), duration_secs: f32| RecipeDesign {
+            id: RecipeDesignId::from(id),
+            inputs: inputs
+                .iter()
+                .map(|(item, count)| (ItemDesignId::from(*item), *count))
+                .collect(),
+            output: RecipeOutput::Item(ItemDesignId::from(output.0), output.1),
+            duration_secs: Some(duration_secs),
+        };
+    let mut recipes = vec![
         // Refined: one input.
-        recipe(
-            "base/iron_plate",
-            &[(IronOre.id(), 2)],
-            (IRON_PLATE, 1),
-            6.0,
-            T1,
-        ),
-        recipe(
-            "base/graphite",
-            &[(CarbonOre.id(), 2)],
-            (GRAPHITE, 1),
-            6.0,
-            T1,
-        ),
-        recipe("base/water", &[(WaterIce.id(), 1)], (WATER, 1), 4.0, T1),
+        recipe("base/iron_plate", &[(IRON_ORE, 2)], (IRON_PLATE, 1), 6.0),
+        recipe("base/graphite", &[(CARBON_ORE, 2)], (GRAPHITE, 1), 6.0),
+        recipe("base/water", &[(WATER_ICE, 1)], (WATER, 1), 4.0),
         // Combined: stone enters only here.
         recipe(
             "base/ceramic",
-            &[(StoneOre.id(), 2), (WATER, 1)],
+            &[(STONE_ORE, 2), (WATER, 1)],
             (CERAMIC, 1),
             8.0,
-            T1,
         ),
         recipe(
             "base/silicon",
-            &[(StoneOre.id(), 2), (GRAPHITE, 1)],
+            &[(STONE_ORE, 2), (GRAPHITE, 1)],
             (SILICON, 1),
             8.0,
-            T1,
         ),
         recipe(
             "base/steel",
             &[(IRON_PLATE, 2), (GRAPHITE, 1)],
             (STEEL, 1),
             12.0,
-            T2,
         ),
         recipe(
             "base/carbon_fibre",
             &[(GRAPHITE, 3)],
             (CARBON_FIBRE, 1),
             16.0,
-            T3,
         ),
         // The parts a ship assembles anywhere from carried materials.
-        recipe("base/frame", &[(IRON_PLATE, 2)], (FRAME, 1), 8.0, T1),
+        recipe("base/frame", &[(IRON_PLATE, 2)], (FRAME, 1), 8.0),
         recipe(
             "base/panel",
             &[(IRON_PLATE, 1), (CERAMIC, 1)],
             (PANEL, 1),
             8.0,
-            T1,
         ),
         recipe(
             "base/mechanism",
             &[(IRON_PLATE, 2), (GRAPHITE, 1)],
             (MECHANISM, 1),
             10.0,
-            T1,
         ),
         recipe(
             "base/circuit",
             &[(SILICON, 1), (IRON_PLATE, 1)],
             (CIRCUIT, 1),
             10.0,
-            T1,
         ),
         recipe(
             "base/nozzle",
             &[(CERAMIC, 2), (GRAPHITE, 1)],
             (NOZZLE, 1),
             10.0,
-            T1,
         ),
         recipe(
             "base/capacitor",
             &[(GRAPHITE, 2), (CERAMIC, 1)],
             (CAPACITOR, 1),
             10.0,
-            T1,
         ),
-        // The tier marks, station-made.
         recipe(
             "base/armor_plate",
             &[(STEEL, 1), (CERAMIC, 1)],
             (ARMOR_PLATE, 1),
             15.0,
-            T2,
         ),
         recipe(
             "base/composite",
             &[(CARBON_FIBRE, 2), (STEEL, 1)],
             (COMPOSITE, 1),
             20.0,
-            T3,
         ),
         // Field supply: plates, rounds, kits and medkits from carried
-        // materials, away from a station. 150 rounds per 8 s refill a PDC
-        // between fights.
-        recipe(
-            "base/hull_plate",
-            &[(IRON_PLATE, 1)],
-            (HullPlate.id(), 1),
-            4.0,
-            T1,
-        ),
+        // materials, away from a station. 40 rounds per 8 s refill a PDC
+        // between fights without outpricing the refined inputs.
+        recipe("base/hull_plate", &[(IRON_PLATE, 1)], (HULL_PLATE, 1), 4.0),
         recipe(
             "base/pdc_round",
             &[(IRON_PLATE, 1), (GRAPHITE, 1)],
-            (PdcRound.id(), 150),
+            (PDC_ROUND, 40),
             8.0,
-            T1,
         ),
         recipe(
             "base/repair_kit",
-            &[(HullPlate.id(), 2), (PANEL, 1)],
+            &[(HULL_PLATE, 2), (PANEL, 1)],
             (REPAIR_KIT, 1),
             12.0,
-            T1,
         ),
         recipe(
             "base/medkit",
             &[(WATER, 2), (GRAPHITE, 1)],
-            (Medkit.id(), 1),
+            (MEDKIT, 1),
             8.0,
-            T1,
         ),
-        // The deliberate, expensive ammo stays station-made: torpedoes need
-        // steel, so T2; slugs open with the railgun lance, T3.
         recipe(
             "base/torpedo",
             &[(STEEL, 2), (NOZZLE, 1), (CIRCUIT, 1), (MECHANISM, 1)],
-            (Torpedo.id(), 1),
+            (TORPEDO, 1),
             30.0,
-            T2,
         ),
-        recipe(
-            "base/rail_slug",
-            &[(STEEL, 1)],
-            (RailSlug.id(), 2),
-            10.0,
-            T3,
-        ),
-        // Research packs: one per tier, each at the tier of its dearest
-        // input. Craft-only, so the value rule does not price them.
+        recipe("base/rail_slug", &[(STEEL, 1)], (RAIL_SLUG, 2), 10.0),
+        // Packs are not traded, so the value rule does not price their output.
         recipe(
             "base/research_pack",
             &[(IRON_PLATE, 1), (CERAMIC, 1), (SILICON, 1)],
             (RESEARCH_PACK, 1),
             12.0,
-            T1,
         ),
         recipe(
             "base/advanced_research_pack",
             &[(STEEL, 1), (CIRCUIT, 1), (PANEL, 1)],
             (ADVANCED_RESEARCH_PACK, 1),
             20.0,
-            T2,
         ),
         recipe(
             "base/expert_research_pack",
             &[(COMPOSITE, 1), (CIRCUIT, 1), (CAPACITOR, 1)],
             (EXPERT_RESEARCH_PACK, 1),
             30.0,
-            T3,
         ),
-    ]
+    ];
+    recipes.extend(super::sections::recipes::assembly_recipes());
+    recipes
 }
 
 #[cfg(test)]
@@ -243,9 +155,8 @@ mod tests {
 
     use nova_gameplay::{
         prelude::{
-            plan_craft, recipe_faults, recipe_output_faults, recipe_tier_faults, ship_recipes,
-            CraftStationAt, CraftStocks, GameRecipes, GameResearchTree, ResearchNodeDesignId,
-            StationAdvancement, StationResearch,
+            plan_craft, recipe_faults, recipe_output_faults, ship_recipes, CraftStationAt,
+            CraftStocks, GameRecipes, GameResearchTree, ResearchNodeDesignId, StationResearch,
         },
         test_support::test_items,
     };
@@ -264,7 +175,6 @@ mod tests {
             );
         }
         let catalog = recipe_catalog();
-        assert_eq!(recipe_tier_faults(&catalog), Vec::new());
         assert_eq!(recipe_output_faults(&catalog), Vec::new());
     }
 
@@ -275,10 +185,10 @@ mod tests {
     fn a_torpedo_from_ore_plans_one_step_per_recipe_inputs_first() {
         let recipes = GameRecipes::new(recipe_catalog());
         let ore = [
-            (ItemRoleType::IronOre, 14),
-            (ItemRoleType::CarbonOre, 10),
-            (ItemRoleType::StoneOre, 6),
-            (ItemRoleType::WaterIce, 2),
+            (IRON_ORE, 14),
+            (CARBON_ORE, 10),
+            (STONE_ORE, 6),
+            (WATER_ICE, 2),
         ];
         let tree = GameResearchTree::new(crate::base_content::research::research_node_catalog());
         let held = tree.closure(&ResearchNodeDesignId::from("base/torpedo_bays"));
@@ -287,7 +197,6 @@ mod tests {
             station: Some(CraftStationAt::new(
                 &tree,
                 &StationResearch(held),
-                StationAdvancement(CraftTierType::T2.floor()),
                 false,
                 None,
             )),

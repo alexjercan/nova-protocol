@@ -6,18 +6,9 @@
 //! mod adds items under its own ids, and a mod that depends on another pack
 //! may replace that pack's whole item.
 //!
-//! The ids of [`ItemRoleType`](nova_gameplay::prelude::ItemRoleType) are the
-//! ones the game itself uses - weapons reload from them, repair spends one,
-//! a supply job that asks for medkits reads as a rescue, mining yields
-//! them, generated sector ship holds draw them - so the base game must
-//! define each under its role's category. A dependent mod may replace one of them whole, with new mass and
-//! prices, under the same category.
-//! Prices are provisional values, not a balance decision; each bid is below
-//! its ask, so buying and selling back loses credits. A PDC round prices by
-//! the lot of 100: one round is worth less than a credit.
+//! Base item IDs are authored here.
 //!
-//! The materials and parts below have no role: no system spends them by
-//! id. A ship or a station refines ore into materials (`super::recipes`), a
+//! A ship or a station refines ore into materials (`super::recipes`), a
 //! ship assembles materials into parts, and section build recipes name the
 //! parts, so a lost section is rebuilt from them and the recipe lint holds
 //! each recipe above its strip value. A material's or a part's price is
@@ -31,12 +22,21 @@
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).
 //!
 //! The three research packs are craft-only: no market buys or sells them and
-//! no station stocks them. Each has a research pack design
-//! (`super::research`) and a recipe.
+//! no station stocks them. Recipes make them.
 
-use nova_gameplay::prelude::{
-    ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ItemRoleType, RecipeDesign,
-};
+pub(crate) const HULL_PLATE: &str = "HullPlate";
+pub(crate) const PDC_ROUND: &str = "PdcRound";
+pub(crate) const RAIL_SLUG: &str = "RailSlug";
+pub(crate) const TORPEDO: &str = "Torpedo";
+pub(crate) const STONE_ORE: &str = "StoneOre";
+pub(crate) const IRON_ORE: &str = "IronOre";
+pub(crate) const WATER_ICE: &str = "WaterIce";
+pub(crate) const CARBON_ORE: &str = "CarbonOre";
+pub(crate) const RATIONS: &str = "Rations";
+pub(crate) const SALVAGED_PARTS: &str = "SalvagedParts";
+pub(crate) const MEDKIT: &str = "Medkit";
+
+use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign};
 
 /// Iron ore refined on a ship or at a station: the base of frames, plates
 /// and steel.
@@ -95,14 +95,12 @@ type CraftedRow = (
 /// items, the materials and parts in tree order, the contraband, the repair
 /// kit, then the research packs.
 pub(crate) fn item_catalog() -> Vec<ItemDesign> {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair, Research};
-    let authored = |(id, name, about, category, mass_g, price_lot, ask_cr, bid_cr): (
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair};
+    let authored = |(id, name, about, category, mass_g, target_price_cr): (
         &str,
         &str,
         &str,
         ItemCategoryType,
-        u32,
-        u32,
         u32,
         u32,
     )| ItemDesign {
@@ -111,122 +109,85 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         about: about.to_string(),
         category,
         mass_g,
-        market: ItemMarketType::Traded {
-            lot: price_lot,
-            ask_cr,
-            bid_cr,
-        },
+        target_price_cr: Some(target_price_cr),
     };
     let mut catalog: Vec<ItemDesign> = [
         (
-            ItemRoleType::HullPlate.id(),
+            HULL_PLATE,
             "Hull plate",
             "Structural plating. A Hull pane repair fits one at a time on a damaged section. A lost section needs a station to rebuild it.",
             Repair,
-            10_000,
-            1,
-            40,
-            30,
+            10_000, 28,
         ),
         (
-            ItemRoleType::PdcRound.id(),
+            PDC_ROUND,
             "PDC round",
             "Point-defense round. Kinetic and Pierce mounts reload from it.",
             Ammo,
-            200,
-            100,
-            10,
-            7,
+            200, 1,
         ),
         (
-            ItemRoleType::RailSlug.id(),
+            RAIL_SLUG,
             "Rail slug",
             "Railgun slug. Railgun mounts reload from it.",
             Ammo,
-            20_000,
-            1,
-            40,
-            30,
+            20_000, 35,
         ),
         (
-            ItemRoleType::Torpedo.id(),
+            TORPEDO,
             "Torpedo",
             "Torpedo. Every torpedo bay reloads from it.",
             Ammo,
-            150_000,
-            1,
-            400,
-            300,
+            150_000, 304,
         ),
         (
-            ItemRoleType::StoneOre.id(),
+            STONE_ORE,
             "Stone ore",
             "Silicate rock, mined from rock asteroids.",
             Raw,
-            10_000,
-            1,
-            4,
-            3,
+            10_000, 3,
         ),
         (
-            ItemRoleType::IronOre.id(),
+            IRON_ORE,
             "Iron ore",
             "Metal-rich ore, mined from metal asteroids.",
             Raw,
-            10_000,
-            1,
-            16,
-            12,
+            10_000, 14,
         ),
         (
-            ItemRoleType::WaterIce.id(),
+            WATER_ICE,
             "Water ice",
             "Frozen volatiles, mined from ice asteroids.",
             Raw,
-            10_000,
-            1,
-            12,
-            9,
+            10_000, 10,
         ),
         (
-            ItemRoleType::CarbonOre.id(),
+            CARBON_ORE,
             "Carbon ore",
             "Carbon-rich ore, mined from carbon asteroids.",
             Raw,
-            10_000,
-            1,
-            8,
-            6,
+            10_000, 7,
         ),
         (
-            ItemRoleType::Rations.id(),
+            RATIONS,
             "Rations",
             "Packed crew food. Traders buy and sell it.",
             Food,
-            2_000,
-            1,
-            8,
-            6,
+            2_000, 7,
         ),
         (
-            ItemRoleType::SalvagedParts.id(),
+            SALVAGED_PARTS,
             "Salvaged parts",
             "Reusable ship components. Traders buy and sell them.",
             Parts,
-            25_000,
-            1,
-            120,
-            90,
+            25_000, 105,
         ),
         (
-            ItemRoleType::Medkit.id(),
+            MEDKIT,
             "Medkit",
             "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.",
-            Repair,
-            2_000,
-            1,
-            60,
-            45,
+            Medical,
+            2_000, 34,
         ),
     ]
     .into_iter()
@@ -341,18 +302,14 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
     ];
     let recipes = super::recipes::recipe_catalog();
     for (id, name, about, category, mass_g) in crafted {
-        let (ask_cr, bid_cr) = derived_price(id, &catalog, &recipes);
+        let target_price_cr = derived_price(id, &catalog, &recipes);
         catalog.push(ItemDesign {
             id: ItemDesignId::from(id),
             name: name.to_string(),
             about: about.to_string(),
             category,
             mass_g,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr,
-                bid_cr,
-            },
+            target_price_cr: Some(target_price_cr),
         });
     }
     catalog.extend(
@@ -362,20 +319,14 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             "Unmarked cores",
             "Flight cores with the registry marks ground off. Lawful stations do not buy or sell them.",
             Contraband,
-            10_000,
-            1,
-            300,
-            240,
+            10_000, 270,
         ),
         (
             REPAIR_KIT,
             "Repair kit",
             "Patch foam and plate cut to size. Heals the most damaged sections over 10 s.",
             Repair,
-            20_000,
-            1,
-            120,
-            90,
+            20_000, 100,
         ),
         ]
         .into_iter()
@@ -402,46 +353,37 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             id: ItemDesignId::from(id),
             name: name.to_string(),
             about: about.to_string(),
-            category: Research,
+            category: Material,
             mass_g,
-            market: ItemMarketType::CraftOnly,
+            target_price_cr: None,
         }),
     );
     catalog
 }
 
-/// The `(ask, bid)` of the crafted item `id`, from the recipe that makes it
-/// and the bids of its inputs in `priced`: the bid is 1.25 times the summed
-/// bids of one batch's inputs per unit made, rounded down, and the ask 4/3 of
-/// the bid, rounded up. Each craft step adds a quarter at bid, so crafting
-/// one's own ore pays and buying inputs to craft and sell loses, and a
-/// recipe's inputs at ask always cover its output at bid.
-///
-/// # Panics
-///
-/// When no recipe makes `id`, or an input is not yet in `priced` or is not
-/// priced by the unit: a builder bug, since the catalog lists the crafted
-/// items in tree order.
-fn derived_price(id: &str, priced: &[ItemDesign], recipes: &[RecipeDesign]) -> (u32, u32) {
+/// The per-unit anchor from the anchors of the inputs in recipe order.
+fn derived_price(id: &str, priced: &[ItemDesign], recipes: &[RecipeDesign]) -> u32 {
     let recipe = recipes
         .iter()
-        .find(|recipe| recipe.output_item().as_str() == id)
+        .find(|recipe| {
+            recipe
+                .item_output()
+                .is_some_and(|(item, _)| item.as_str() == id)
+        })
         .unwrap_or_else(|| panic!("no base recipe makes '{id}'"));
-    let inputs_bid: u32 = recipe
+    let input_cr: u32 = recipe
         .inputs
         .iter()
         .map(|(input, count)| {
-            let design = priced
+            let anchor = priced
                 .iter()
                 .find(|design| design.id == *input)
+                .and_then(ItemDesign::anchor_cr)
                 .unwrap_or_else(|| panic!("'{id}' takes '{input}', which is not priced before it"));
-            let price = design.traded_price();
-            assert_eq!(price.lot, 1, "'{input}' is not priced by the unit");
-            price.bid_cr * count
+            anchor * count
         })
         .sum();
-    let bid_cr = inputs_bid * 5 / (4 * recipe.output_count());
-    ((bid_cr * 4).div_ceil(3), bid_cr)
+    input_cr / recipe.output_count()
 }
 
 #[cfg(test)]
@@ -459,8 +401,14 @@ mod tests {
         let catalog = item_catalog();
         assert_eq!(fixture.iter().count(), catalog.len());
         for design in &catalog {
-            let row =
-                |item: &ItemDesign| (item.name.clone(), item.category, item.mass_g, item.market);
+            let row = |item: &ItemDesign| {
+                (
+                    item.name.clone(),
+                    item.category,
+                    item.mass_g,
+                    item.target_price_cr,
+                )
+            };
             let mirrored = fixture
                 .get(&design.id)
                 .unwrap_or_else(|| panic!("test_items lacks '{}'", design.id));

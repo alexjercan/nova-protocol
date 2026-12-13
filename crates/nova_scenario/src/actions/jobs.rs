@@ -150,8 +150,11 @@ fn post_job(world: &mut World, config: &PostJobActionConfig, bound: Option<Strin
     // The load gate lints the scenario, so the key, the item, the count and
     // the reward make a job `Job::validate` accepts here.
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: job_id,
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: config.item.clone(),
             count: config.count,
         },
@@ -244,7 +247,7 @@ mod tests {
         let action = PostJobActionConfig {
             station: "$id".to_string(),
             key: key.to_string(),
-            item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+            item: ItemDesignId::from("IronOre"),
             count: 4,
             reward_cr: 90,
         };
@@ -267,9 +270,12 @@ mod tests {
             [ScenarioPosting {
                 posted_at: 40.0,
                 offer: Job {
+                    job_id: None,
+                    item_ask_cr: 0,
+                    target_sections: 0,
                     id: job_id(),
-                    kind: JobType::Procure {
-                        item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+                    kind: JobType::Delivery {
+                        item: ItemDesignId::from("IronOre"),
                         count: 4,
                     },
                     target: station_id(),
@@ -369,7 +375,7 @@ mod tests {
         let action = PostJobActionConfig {
             station: "$other_id".to_string(),
             key: "walk".to_string(),
-            item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+            item: ItemDesignId::from("IronOre"),
             count: 4,
             reward_cr: 90,
         };

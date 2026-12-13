@@ -165,6 +165,9 @@ fn wreck() -> ScenarioObjectConfig {
 /// `posting`, with a three-term reward.
 fn job(station: &str, slot: u32, posting: u32, kind: JobType, reward: JobReward) -> Job {
     Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(body_id(station), slot, posting),
         kind,
         target: body_id(station),
@@ -207,7 +210,7 @@ fn stage_the_jobs(world: &mut World) {
     world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let now = world.resource::<WorldClock>().play_seconds;
     let items = world.resource::<GameItems>().clone();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("HullPlate");
 
     if !world.contains_resource::<Chart>() {
         world.init_resource::<Chart>();
@@ -240,7 +243,7 @@ fn stage_the_jobs(world: &mut World) {
         SHOP_ID,
         0,
         0,
-        JobType::Procure {
+        JobType::Delivery {
             item: plate.clone(),
             count: PROCURE_COUNT,
         },
@@ -250,8 +253,8 @@ fn stage_the_jobs(world: &mut World) {
         SHOP_ID,
         0,
         1,
-        JobType::Procure {
-            item: ItemRoleType::Rations.into(),
+        JobType::Delivery {
+            item: "Rations".into(),
             count: 20,
         },
         reward(150, 120),
@@ -276,7 +279,7 @@ fn stage_the_jobs(world: &mut World) {
         SHOP_ID,
         2,
         0,
-        JobType::Recover {
+        JobType::Salvage {
             wreck: body_id(WRECK_ID),
             wreck_name: "Drifting spar".to_string(),
             item: plate.clone(),
@@ -851,7 +854,7 @@ mod smoke {
         world
             .try_query_filtered::<&ShipInventory, With<PlayerSpaceshipMarker>>()
             .and_then(|mut holds| holds.iter(world).next().cloned())
-            .map_or(0, |hold| hold.count(&ItemRoleType::HullPlate.into()))
+            .map_or(0, |hold| hold.count(&"HullPlate".into()))
     }
 
     /// SHOP's recovery: slot 2's first posting.

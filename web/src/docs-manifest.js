@@ -742,20 +742,13 @@ const CREATE_PAGES = [
     {
         slug: "prices",
         md: "prices.md",
-        title: "Price tables for mods",
+        title: "Market pricing",
         category: "Modding reference",
         parent: "mod-files",
         toc: true,
-        tags: ["modding", "reference", "stations"],
-        summary:
-            "Author the factors a generated trader prices every item by: the scarcity curve, demand by cluster type and civilization role, and the clamp that keeps a bid under its ask.",
+        summary: "Set the scarcity curve and spread for generated traders with .nova pricing constants.",
         related: ["stations", "objects", "base-content"],
-        headings: [
-            "How a trader prices",
-            "The PriceTable item",
-            "Overlay and lint",
-            "Base price table",
-        ],
+        headings: ["How a trader prices", "Pricing constants", "Station economy"],
     },
     {
         slug: "research",
@@ -780,21 +773,12 @@ const CREATE_PAGES = [
         ],
     },
     {
-        slug: "trade-profiles",
-        md: "trade-profiles.md",
-        title: "Trade profiles for mods",
+        slug: "cargo",
+        md: "cargo.md",
+        title: "Cargo tables",
         category: "Modding reference",
         parent: "mod-files",
-        toc: true,
-        tags: ["modding", "reference", "stations"],
-        summary:
-            "Author what a visiting ship trades with a station and which jobs it posts: the roles it is drawn for, the items and price limits it trades, and the procurement jobs it leaves on the board.",
         related: ["prices", "stations", "objects"],
-        headings: [
-            "The TradeProfile item",
-            "Overlay and lint",
-            "Base trade profiles",
-        ],
     },
     {
         slug: "palettes",
@@ -1007,7 +991,6 @@ const CREATE_PAGES = [
             "SetAILeash",
             "SetAIEngageRange",
             "SetAIPointDefenseRange",
-            "SetTradeProfile",
             "GrantCredits",
             "GiveItems",
             "TakeItems",

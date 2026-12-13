@@ -557,6 +557,7 @@ mod tests {
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig {
+                ammo: "PdcRound".into(),
                 root: joint(
                     "art/yaw.glb#Scene0",
                     vec![joint("art/barrel.glb#Scene0", vec![])],

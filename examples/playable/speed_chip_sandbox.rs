@@ -146,7 +146,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             design: ShipDesignSource::Inline(docking_pair::tender()),
-            inventory: station_void::stock(&[(ItemRoleType::HullPlate.id(), PLATES)]),
+            inventory: station_void::stock(&[("HullPlate", PLATES)]),
             ..default()
         },
     );
@@ -402,11 +402,17 @@ mod smoke {
         for (id, code) in HURT_SECTIONS.into_iter().zip(["HULL-1", "HULL-2"]) {
             let section = section_of(world, player, id)
                 .unwrap_or_else(|| panic!("speed_chip_sandbox: {id} is live"));
+            let config = world
+                .get::<SectionBuildConfig>(section)
+                .expect("speed_chip_sandbox: live section has a build config");
+            let rule =
+                resolve_repair_rule(&config.0.base.id, Some(world.resource::<GameHullRepairs>()));
             jobs.push(RepairJob::plates(
                 id.to_string(),
                 section,
                 code.to_string(),
                 JOB_PLATES,
+                rule,
             ));
         }
         world.entity_mut(player).insert(jobs);
@@ -454,7 +460,7 @@ mod smoke {
     fn fill_the_hold(world: &mut World) {
         let items = world.resource::<GameItems>().clone();
         let player = player(world).expect("speed_chip_sandbox: a player");
-        let plate = items.role(ItemRoleType::HullPlate).id.clone();
+        let plate = items.design(&ItemDesignId::from("HullPlate")).id.clone();
         let mut hold = world
             .get_mut::<ShipInventory>(player)
             .expect("speed_chip_sandbox: the player carries a hold");

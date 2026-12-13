@@ -95,8 +95,8 @@ use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
-    CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GameRecipes, GravitySettings,
-    GravityWell, SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    CivilizationId, ClusterType, Fnv32, GameCargoTables, GameItems, GravitySettings, GravityWell,
+    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -430,8 +430,7 @@ pub fn sector_clusters(
         &EnvironmentFields::new(input.seed),
         world.parts(),
         world.items(),
-        world.consumables(),
-        world.recipes(),
+        world.cargo(),
         input,
     )?
     .summary())
@@ -563,8 +562,7 @@ struct PlannedStation {
     allegiance: Allegiance,
     /// The pinned design it is built from, copied into its manifest entry.
     design: StationDesign,
-    /// What a living station prices its trades by, its design's stock as
-    /// the target; `None` for a dead one.
+    /// Scarcity targets for a living station; `None` for a dead one.
     market: Option<TraderMarket>,
 }
 
@@ -1088,6 +1086,7 @@ impl SectorPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
+                        design_id: None,
                         radius: *radius,
                         initial_velocity: generated_initial_velocity(
                             &planned.id.to_string(),
@@ -1164,6 +1163,7 @@ impl SectorPlan {
                         clearance: station.clearance,
                         civilization: station.civilization,
                         spawn: StationConfig {
+                            market: None,
                             design: StationDesignSource::Inline(station.design.clone()),
                             allegiance: station.allegiance,
                             derelict: station.dead,
@@ -1867,16 +1867,14 @@ pub(crate) fn plan_sector(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
-    recipes: &GameRecipes,
+    cargo: &GameCargoTables,
     input: SectorGenerationInput,
 ) -> Result<SectorPlan, SectorFault> {
     plan_sector_with(
         fields,
         parts,
         items,
-        consumables,
-        recipes,
+        cargo,
         input,
         StationWorkersType::Roster,
     )
@@ -1898,15 +1896,14 @@ fn plan_sector_with(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
-    recipes: &GameRecipes,
+    cargo: &GameCargoTables,
     input: SectorGenerationInput,
     workers: StationWorkersType,
 ) -> Result<SectorPlan, SectorFault> {
     let coord = input.coord;
     let edge = input.geometry.sector_edge;
     let civilizations = CivilizationField::new(input.seed);
-    let mut claims = StationClaims::new(parts, items, consumables, recipes);
+    let mut claims = StationClaims::new(parts);
     let mut hosts = |clearance: Meters, node: [i32; 3]| {
         Ok(cluster_at(fields, input.seed, edge, node)?
             .is_some_and(|cluster| station_pose(&cluster, edge, clearance, input.seed).is_some()))
@@ -1969,6 +1966,7 @@ fn plan_sector_with(
             let ship = plan_ship(
                 parts,
                 items,
+                cargo,
                 &civilizations,
                 input.seed,
                 HullSlot {
@@ -2006,7 +2004,7 @@ fn plan_sector_with(
         {
             let station = claims.station(&civilization)?;
             let clearance = station.clearance;
-            let design = station.design.clone();
+            let mut design = station.design.clone();
             let Some(pose) = station_pose(&cluster, edge, clearance, input.seed) else {
                 unreachable!("a claimed node hosts a station: the claim checked its pose")
             };
@@ -2016,8 +2014,22 @@ fn plan_sector_with(
                     CivilizationStatusType::Extinct => (true, Allegiance::Neutral),
                 };
                 let id = sector_id(coord, &format!("{stem}_station"), 0);
-                let market = (!dead)
-                    .then(|| trader_market(cluster.cluster_type, &civilization, &design.stock));
+                let archetype = crate::station_layout::station_archetype(&civilization).label();
+                let (stock, credits, targets) = crate::layered::generated_cargo(
+                    cargo,
+                    parts,
+                    items,
+                    &civilization,
+                    "station",
+                    &format!("base/station_{archetype}"),
+                    &id.to_string(),
+                    &design.hull,
+                    false,
+                )?;
+                design.stock = stock;
+                design.credits = credits;
+                let market =
+                    (!dead).then(|| trader_market(cluster.cluster_type, &civilization, targets));
                 let workers_at = (!dead).then(|| station_worker_distance(clearance));
                 stations_owned.push(Candidate {
                     id,
@@ -2068,6 +2080,7 @@ fn plan_sector_with(
                         let ship = plan_ship(
                             parts,
                             items,
+                            cargo,
                             &civilizations,
                             input.seed,
                             HullSlot {
@@ -2577,8 +2590,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
@@ -2629,7 +2641,8 @@ mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&[pack(
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&[pack(
                 "base",
                 &[],
                 vec![
@@ -2654,8 +2667,7 @@ mod tests {
             &EnvironmentFields::new(SEED),
             &unbuildable,
             config().generator.items(),
-            config().generator.consumables(),
-            config().generator.recipes(),
+            config().generator.cargo(),
             config().input(owner),
         )
         .expect_err("a hull no layout fits must fail its cell");
@@ -2917,8 +2929,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                     workers,
                 )
@@ -3175,8 +3186,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"));
@@ -3426,8 +3436,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(SectorCoord::new(x, 0, z)),
                 )
                 .unwrap_or_else(|fault| panic!("[{x}, 0, {z}]: {fault}"));
@@ -3560,8 +3569,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3643,8 +3651,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3652,8 +3659,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3771,8 +3777,7 @@ mod tests {
                     &fields,
                     world.generator.parts(),
                     world.generator.items(),
-                    world.generator.consumables(),
-                    world.generator.recipes(),
+                    world.generator.cargo(),
                     world.input(coord),
                 )
                 .unwrap();

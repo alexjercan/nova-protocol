@@ -146,15 +146,13 @@ pub(crate) fn asset_mark(kind: &str) -> &'static str {
         // BULLSEYE - where a career starts.
         "start role" => "\u{25ce}",
         // BLACK UP-POINTING TRIANGLE - a figure on a ledger.
-        "price table" => "\u{25b2}",
         // POSITION INDICATOR - a trade route's mark.
-        "trade profile" => "\u{2316}",
+        "cargo" => "\u{2316}",
         // GEAR - a machine that makes things.
         "recipe" => "\u{2699}",
         // BLACK MEDIUM SMALL SQUARE - a cartridge used whole.
         "consumable" => "\u{25fe}",
         // WHITE UP-POINTING TRIANGLE WITH DOT - a flask with a drop in it.
-        "research pack" => "\u{25ec}",
         // DOTTED CIRCLE - a contact on the scope that nobody has named yet.
         "encounter" => "\u{25cc}",
         // BEAMED EIGHTH NOTES - a song, apart from a one-shot sound.

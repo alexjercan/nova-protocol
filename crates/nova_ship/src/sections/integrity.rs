@@ -6,7 +6,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use avian3d::prelude::{mass_properties::MassPropertySystems, *};
 use bevy::prelude::*;
-use nova_events::{prelude::EntityId, units::prelude::*};
+use nova_events::{
+    prelude::{CommandsGameEventExt, EntityId, SPACESHIP_TYPE_NAME},
+    units::prelude::*,
+    OnHullDamageEvent, OnHullDamageEventInfo,
+};
 use nova_gameplay::prelude::*;
 
 use super::link_points::prelude::*;
@@ -389,6 +393,8 @@ impl Plugin for ShipIntegrityPlugin {
         app.register_type::<StructuralCollapseMarker>();
         app.register_type::<ShipWreckFragmentMarker>();
         app.init_resource::<PendingSeverRoots>();
+        app.init_resource::<PendingNovaHullDamage>();
+        app.add_observer(note_nova_hull_damage);
         app.init_resource::<PendingSeverMotion>();
         app.register_type::<PendingSeverRoots>();
         app.register_type::<PendingSeverMotion>();
@@ -1023,6 +1029,23 @@ pub(crate) fn build_ship_integrity_graph(
     }
 }
 
+#[derive(Resource, Default)]
+struct PendingNovaHullDamage(BTreeSet<Entity>);
+
+fn note_nova_hull_damage(
+    hit: On<HealthApplyDamage>,
+    nova: Option<Res<GameNovaWorld>>,
+    roots: Query<(), (With<SpaceshipRootMarker>, Without<StationMarker>)>,
+    mut pending: ResMut<PendingNovaHullDamage>,
+) {
+    if nova.is_some() && hit.amount > 0.0 && roots.contains(hit.entity) {
+        pending.0.insert(hit.entity);
+    }
+}
+
+#[derive(Component)]
+struct AggregateHullHp(f32);
+
 /// Keep each ship's aggregate health equal to the sum of its living section children over a
 /// PINNED maximum, so the health HUD tracks real damage, and destroy a ship that has fallen
 /// below its [`StructuralCollapseThreshold`].
@@ -1063,12 +1086,33 @@ fn aggregate_ship_health(
             Has<HealthZeroMarker>,
             Has<StructuralCollapseMarker>,
             Option<&StructuralCollapseThreshold>,
+            Option<&EntityId>,
+            Option<&AggregateHullHp>,
+            Has<StationMarker>,
         ),
         (With<IntegrityRoot>, With<SpaceshipRootMarker>),
     >,
     q_section_health: Query<&Health, (With<SectionMarker>, Without<IntegrityRoot>)>,
+    nova: Option<Res<GameNovaWorld>>,
+    mut retired: Local<BTreeSet<usize>>,
+    pending: Option<ResMut<PendingNovaHullDamage>>,
 ) {
-    for (root, root_health, children, already_zero, already_collapsing, threshold) in &q_root {
+    let damaged = pending.map(|mut pending| std::mem::take(&mut pending.0));
+    if nova.as_ref().is_some_and(|world| world.is_changed()) {
+        retired.clear();
+    }
+    for (
+        root,
+        root_health,
+        children,
+        already_zero,
+        already_collapsing,
+        threshold,
+        id,
+        previous,
+        station,
+    ) in &q_root
+    {
         let mut current = 0.0;
         let mut living_max = 0.0;
         let mut standing = 0usize;
@@ -1107,8 +1151,38 @@ fn aggregate_ship_health(
         // The `pinned_max > 0` guard means "this root has HAD sections", and it
         // reads the PREVIOUS frame's write on purpose - a mid-spawn root whose
         // sections have not landed yet is not executed at birth.
+        let damage_pulse = !station
+            && !already_zero
+            && !already_collapsing
+            && max > 0.0
+            && damaged
+                .as_ref()
+                .is_some_and(|damaged| damaged.contains(&root))
+            && previous.is_some_and(|hp| current < hp.0);
+        if let Some(id) = id.filter(|_| damage_pulse) {
+            commands.fire::<OnHullDamageEvent>(OnHullDamageEventInfo {
+                id: id.0.clone(),
+                type_name: SPACESHIP_TYPE_NAME.to_owned(),
+                hp_fraction: current / max,
+            });
+        }
+        let scripted = damage_pulse
+            && nova.as_ref().is_some_and(|world| {
+                let mut destroy = false;
+                for (index, once) in world
+                    .ship_destruction_handlers_on_damage(id.map(|id| id.0.as_str()), current / max)
+                {
+                    if !once || retired.insert(index) {
+                        destroy = true;
+                    }
+                }
+                destroy
+            });
+        if nova.is_some() && previous.is_none_or(|hp| hp.0 != current) {
+            commands.entity(root).try_insert(AggregateHullHp(current));
+        }
         let fraction = threshold.copied().unwrap_or_default().0;
-        if pinned_max > 0.0 && current <= max * fraction {
+        if pinned_max > 0.0 && (scripted || current <= max * fraction) {
             if standing == 0 {
                 if !already_zero {
                     debug!(
@@ -2731,7 +2805,6 @@ mod physics_tests {
                 id: "out".to_string(),
                 position: Vec3::X,
                 normal: Vec3::X,
-                skin: LinkPointSkinType::Clad,
             }],
         );
         let right = spawn_section_with_points(
@@ -2742,7 +2815,6 @@ mod physics_tests {
                 id: "in".to_string(),
                 position: Vec3::NEG_X,
                 normal: Vec3::NEG_X,
-                skin: LinkPointSkinType::Clad,
             }],
         );
 

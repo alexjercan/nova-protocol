@@ -301,6 +301,7 @@ fn setup_stage(
         &packs,
         &nova_authoring::generation::build_palettes(),
         &research,
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("station orbit: the loaded parts are refused: {faults:?}"));
     // The civilization `generated_station_design` builds the ring for.
@@ -393,6 +394,7 @@ fn orbit_stage(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Inline(ring),
             allegiance: Allegiance::Player,
             derelict: false,

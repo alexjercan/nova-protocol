@@ -21,7 +21,8 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    JobMixType, ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
+    GameJobDesigns, GoalLine, GoalProgress, GoalStep, Job, JobDesignId, JobKind,
+    ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::{section_default_bindings, SectionKind, MINING_KEYS};
@@ -34,8 +35,8 @@ use crate::objects::{
 /// Glob-import surface for the start role content kind.
 pub mod prelude {
     pub use super::{
-        section_start_bindings, start_role_bindings, GameStartRoles, OpenWorldSession,
-        OwnedHullIdAllocator, RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole,
+        goal_progress, section_start_bindings, start_role_bindings, GameStartRoles, GoalFacts,
+        OpenWorldSession, OwnedHullIdAllocator, RoleGoal, RoleGoalStep, StartKit, StartRole,
         StartRoleDesignId, StartingStation, StationBerth, StationBerthType,
     };
 }
@@ -267,8 +268,6 @@ pub struct StartRole {
     pub hull: ShipDesignId,
     /// What the ship starts with.
     pub kit: StartKit,
-    /// Which job kinds the station boards lean to for this start.
-    pub jobs: JobMixType,
     /// The role's charter: a finite chain of steps.
     pub goal: RoleGoal,
     /// The research nodes the player holds from the New Game on, each
@@ -277,13 +276,6 @@ pub struct StartRole {
     /// the research tree does not hold, of its root, or listed twice is
     /// refused at lint.
     pub research_grants: Vec<ResearchNodeDesignId>,
-    /// The section prototype ids the role's starting hull may fit above
-    /// advancement 0: the role's fitted perk. It only allows the first fit;
-    /// it grants no research, so a lost one is placed again only once the
-    /// research that opens it is held. Empty for a role with none. An id
-    /// that is no known section, listed twice or not on the starting hull
-    /// is refused at lint and load.
-    pub fitted_section_perks: Vec<String>,
     /// Background text for the role.
     pub lore: String,
 }
@@ -303,63 +295,79 @@ pub struct RoleGoal {
     pub steps: Vec<RoleGoalStep>,
 }
 
-/// One step of a charter: what the save must show, and what its hand-in
-/// pays.
+/// One charter step, evaluated against an exact authored job definition.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct RoleGoalStep {
-    /// The predicate the step's line reads.
-    pub kind: RoleGoalType,
-    /// The credits the step's hand-in pays the player, above zero.
-    pub reward_cr: u32,
+    /// Job definition that supplies the predicate and reward formula.
+    pub job: JobDesignId,
+    /// Required number of hand-ins or milestone units.
+    pub count: u32,
 }
 
-/// The predicates a goal step may be. Closed: a step picks one and sets its
-/// count. Every predicate reads facts the world save carries: the jobs the
-/// player handed in, the ships the player raided and the stations the
-/// player owns.
-#[derive(Clone, Debug, PartialEq, Eq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub enum RoleGoalType {
-    /// Hand in `jobs` Procure jobs whose item is in the `Raw` category: ore
-    /// and ice.
-    OreDeliveries {
-        /// How many ore deliveries to hand in, above zero.
-        jobs: u32,
-    },
-    /// Hand in `jobs` Recover jobs.
-    Recoveries {
-        /// How many recoveries to hand in, above zero.
-        jobs: u32,
-    },
-    /// Hand in `jobs` Procure, Supply or Escort jobs.
-    CargoRuns {
-        /// How many cargo runs to hand in, above zero.
-        jobs: u32,
-    },
-    /// Hand in Neutralize jobs naming `hulls` distinct hulls.
-    KillList {
-        /// How many distinct hulls to neutralize and hand in, above zero.
-        hulls: u32,
-    },
-    /// Hand in `jobs` Distress, Supply or Escort jobs.
-    Patrols {
-        /// How many patrols to hand in, above zero.
-        jobs: u32,
-    },
-    /// Raid `hulls` ships: neutralize them, on any side, of any civilization
-    /// or none. A station and a ship of the player's own are no raid.
-    Outlaw {
-        /// How many ships to raid, above zero.
-        hulls: u32,
-    },
-    /// Own `stations` stations at once, live or frozen.
-    StationsOwned {
-        /// How many stations to own, above zero.
-        stations: u32,
-    },
+/// The saved and live facts used to evaluate a charter.
+pub struct GoalFacts<'a> {
+    /// Jobs in hand-in order, including jobs without catalog credit.
+    pub completed: &'a [Job],
+    /// Stations currently owned, including stations in frozen sectors.
+    pub owned_stations: u64,
+    /// Merged definitions referenced by the charter.
+    pub designs: &'a GameJobDesigns,
+    /// Saved player and fleet takedowns.
+    pub hulls_taken: u64,
+}
+
+/// Derive each charter line and the payout of each met step.
+pub fn goal_progress(role: &str, goal: &RoleGoal, facts: &GoalFacts<'_>) -> GoalProgress {
+    GoalProgress {
+        role: role.to_string(),
+        title: goal.title.clone(),
+        steps: goal
+            .steps
+            .iter()
+            .map(|step| {
+                let design = facts
+                    .designs
+                    .get(&step.job)
+                    .unwrap_or_else(|| panic!("start role '{role}': unknown job '{}'", step.job));
+                let (have, last) = match design.kind {
+                    JobKind::OwnStation => (facts.owned_stations, None),
+                    JobKind::RaidShips => (facts.hulls_taken, None),
+                    _ => {
+                        let mut have = 0;
+                        let mut threshold_job = None;
+                        for job in facts
+                            .completed
+                            .iter()
+                            .filter(|job| job.job_id.as_ref() == Some(&step.job))
+                        {
+                            have += 1;
+                            if have == u64::from(step.count) {
+                                threshold_job = Some(job);
+                            }
+                        }
+                        (have, threshold_job)
+                    }
+                };
+                let line = GoalLine::new(&design.name, have, u64::from(step.count));
+                let reward_cr = if line.is_met() {
+                    let mut vars = last.map_or_else(Job::empty_reward_facts, Job::reward_facts);
+                    vars.extend([
+                        ("count", f64::from(step.count)),
+                        ("owned_stations", facts.owned_stations as f64),
+                        ("hulls_taken", facts.hulls_taken as f64),
+                    ]);
+                    design.reward(&vars).unwrap_or_else(|error| {
+                        panic!("start role '{role}', job '{}': {error}", step.job)
+                    })
+                } else {
+                    0
+                };
+                GoalStep { line, reward_cr }
+            })
+            .collect(),
+    }
 }
 
 /// What a start role's ship starts with.

@@ -445,13 +445,13 @@ fn tender() -> ShipDesign {
     clad(vec![
         part(
             "dock_bow",
-            DOCKING_PORT_SECTION_ID,
+            "docking_port_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
-        part("bridge", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
-        part("shoulder_port", LIGHT_HULL_SECTION_ID, Vec3::NEG_X),
-        part("shoulder_starboard", LIGHT_HULL_SECTION_ID, Vec3::X),
-        part("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z),
+        part("bridge", "basic_controller_section", Vec3::ZERO),
+        part("shoulder_port", "light_hull_section", Vec3::NEG_X),
+        part("shoulder_starboard", "light_hull_section", Vec3::X),
+        part("drive", "basic_thruster_section", Vec3::Z),
     ])
 }
 
@@ -461,13 +461,13 @@ fn spar() -> ShipDesign {
     clad(vec![
         part(
             "dock_fore",
-            DOCKING_PORT_SECTION_ID,
+            "docking_port_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
-        part("midships", REINFORCED_HULL_SECTION_ID, Vec3::ZERO),
-        part("aft", REINFORCED_HULL_SECTION_ID, Vec3::Z),
-        part("mast_high", LIGHT_HULL_SECTION_ID, Vec3::Y),
-        part("mast_low", LIGHT_HULL_SECTION_ID, Vec3::NEG_Y),
+        part("midships", "reinforced_hull_section", Vec3::ZERO),
+        part("aft", "reinforced_hull_section", Vec3::Z),
+        part("mast_high", "light_hull_section", Vec3::Y),
+        part("mast_low", "light_hull_section", Vec3::NEG_Y),
     ])
 }
 
@@ -478,7 +478,6 @@ fn clad(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign {
     ShipDesign {
         sections,
         presentation: ShipPresentationConfig {
-            skin: true,
             style: Some("industrial".to_string()),
             ..ShipPresentationConfig::base_voice()
         },

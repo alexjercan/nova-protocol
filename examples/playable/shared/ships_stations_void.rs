@@ -371,7 +371,6 @@ fn market() -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 

@@ -864,9 +864,7 @@ pub(crate) fn setup_editor_scene(
 
 /// Flip the skin on or off.
 ///
-/// One bool on the build state and nothing else: the build view watches it (see
-/// [`crate::skin`]) and Play reads it, so the ship on the stage and the ship
-/// that flies cannot disagree about whether it is clad.
+/// Show or hide cladding in the viewport without changing the saved design.
 pub(crate) fn on_skin_toggle(
     _activate: On<Activate>,
     mut commands: Commands,
@@ -914,8 +912,8 @@ fn listed_styles(styles: &GameStyles) -> Vec<(String, String, Color)> {
 /// The standard plan's own draw starts ticked, so pressing Generate without
 /// touching the list rolls the ship the base game rolls.
 fn listed_parts(sections: &GameSections) -> Vec<(String, String, bool, Option<WfcZone>)> {
-    let base = WfcPlan::standard_hull();
-    let drawn = base.parts.as_slice();
+    let base = WfcPlan::standard_hull(sections);
+    let drawn = base.as_ref().map_or(&[][..], |plan| plan.parts.as_slice());
     sections
         .iter()
         .map(|section| {
@@ -1046,10 +1044,11 @@ pub(crate) fn sync_hull_plan(
     // The two roles the TICKS decide. The keel and the bridge are the standard
     // plan's and are the same on every hull, so naming them here would cost two
     // lines of a narrow rail to say nothing.
-    let stern = WfcPlan::standard_hull().keel.stern_drive;
+    let standard = WfcPlan::standard_hull(sections).ok();
+    let stern = standard.as_ref().map(|plan| plan.keel.stern_drive.as_str());
     let plan = format!(
         "stern {}\nbow {}",
-        named(main_engine(sections, &drawn).as_deref().or(Some(&stern))),
+        named(main_engine(sections, &drawn).as_deref().or(stern)),
         named(bow_gun(sections, &drawn).as_deref()),
     );
     for mut text in &mut lines {
@@ -3951,7 +3950,10 @@ mod tests {
             .filter(|(_, _, drawn, _)| *drawn)
             .map(|(id, _, _, _)| id.as_str())
             .collect();
-        for part in &WfcPlan::standard_hull().parts {
+        for part in &WfcPlan::standard_hull(&sections)
+            .expect("standard hull catalog")
+            .parts
+        {
             assert!(
                 ticked.contains(&part.prototype.as_str()),
                 "'{}' is in the standard draw, so its row starts ticked",

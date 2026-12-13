@@ -48,9 +48,9 @@ use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameConsumables,
-    GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree, GameStates,
-    GameTradeProfiles, GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs,
+    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameCargoTables,
+    GameConsumables, GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree,
+    GameStates, GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs,
     OwnedStationMarker, PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker,
     ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory,
     SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
@@ -245,10 +245,9 @@ fn new_game(app: &mut App, worlds: &Path) {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStyles>(),
         world.resource::<GameItems>(),
-        world.resource::<GameConsumables>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
-        world.resource::<GameTradeProfiles>(),
+        world.resource::<GameCargoTables>(),
         WorldExtentType::Unbounded,
     )
     .expect("the base content builds the generator");
@@ -290,7 +289,6 @@ fn load_game(app: &mut App, worlds: &Path, slug: &str) {
         world.resource::<GameItems>(),
         &RegisteredScenarios::from(world.resource::<GameScenarios>()),
         world.resource::<GameShipDesigns>(),
-        world.resource::<GameTradeProfiles>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameConsumables>(),
         world.resource::<GameEncounters>(),
@@ -425,7 +423,7 @@ fn stage_interface(app: &mut App) {
         .expect("the start board's job is held")
         .id
         .clone();
-    let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
+    let plate: ItemDesignId = "HullPlate".into();
     let met = app
         .world()
         .resource::<CivilizationRelations>()
@@ -1344,9 +1342,8 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         GameConsumables,
         GameEncounters,
         GameResearchTree,
-        GameTradeProfiles,
+        GameCargoTables,
         nova_gameplay::prelude::GameObjectives,
-        nova_gameplay::prelude::GamePriceTable,
         LoadedSectionPacks,
         // Settings and the app shell around the world.
         nova_input::prelude::InputBindings,

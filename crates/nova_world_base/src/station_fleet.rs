@@ -103,13 +103,13 @@ use nova_events::prelude::{
 #[cfg(doc)]
 use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
-    apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, trade_load, DerelictShipMarker,
-    GameItems, GamePriceTable, HireContract, HireDismissCommand, ItemDesignId, ItemTradeType,
-    LawfulStationMarker, MineOreType, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, TradeIntent,
+    apply_market_orders, job_fee_cr, keep_shortfall, market_demand, trade_load, DerelictShipMarker,
+    GameItems, GamePricingConsts, GameRecipes, HireContract, HireDismissCommand, ItemDesignId,
+    ItemTradeType, LawfulStationMarker, MarketOrder, MineOreType, NeutralizedMarker,
+    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker,
     TradeKeepType, TraderMarket, WorkerRunProgress, WorkerRunType, WorkerTradeType, WorkerTraded,
-    WorldClock,
+    WorldClock, STATION_ECONOMY,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
@@ -274,7 +274,9 @@ pub(crate) fn drive_worker_runs(
     mut commands: Commands,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    table: Res<GamePriceTable>,
+    cargo: Option<Res<nova_gameplay::prelude::GameCargoTables>>,
+    recipes: Res<GameRecipes>,
+    table: Res<GamePricingConsts>,
     admission: DockAdmission,
     mut workers: Query<
         (
@@ -330,7 +332,7 @@ pub(crate) fn drive_worker_runs(
     mut ledgers: ResMut<StationLedgers>,
 ) {
     let now = clock.play_seconds;
-    let table = &table.0;
+    let table = &table;
     let live_stations: BTreeMap<&GeneratedBodyId, LiveStation> = stations
         .iter()
         .map(
@@ -428,7 +430,7 @@ pub(crate) fn drive_worker_runs(
                 // Its rock is gone: it takes the next nearest rock of its
                 // ore. With none left in reach it turns Idle at once, even
                 // on its way to the home gate: it never takes another ore.
-                match mine_site(station.at, ore_rocks(&live_rocks), ore) {
+                match mine_site(station.at, ore_rocks(&live_rocks, cargo.as_deref()), ore) {
                     Some(next) => {
                         info!(
                             "nova_world_base: miner '{id}' moves from its gone rock '{site}' to \
@@ -586,10 +588,10 @@ pub(crate) fn drive_worker_runs(
                         .then(|| ledgers.get_mut(&assignment.station))
                         .flatten()
                         .map(|ledger| OwnedGate {
-                            fee_cr: worker_fee_cr(&items, table, id, sections),
+                            fee_cr: worker_fee_cr(&items, &recipes, id, sections),
                             run: own_run(
-                                table,
                                 &items,
+                                cargo.as_deref(),
                                 &assignment.run,
                                 station,
                                 &live_rocks,
@@ -600,7 +602,6 @@ pub(crate) fn drive_worker_runs(
                     hand_in(
                         &mut commands,
                         &items,
-                        table,
                         (&mut holds, &mut balances),
                         (worker, id, &assignment, &mut *state),
                         (station, trade_keep, gate),
@@ -682,11 +683,11 @@ pub(crate) fn drive_worker_runs(
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
                 let site_rock = live_rocks.get(site).and_then(|&(rock, kind, _)| {
-                    ore_for_asteroid_kind(&kind.0).map(|ore| (rock, ore))
+                    ore_for_asteroid_kind(cargo.as_deref()?, &kind.0).map(|ore| (rock, ore))
                 });
                 let free_g = hold.free_g(&items);
                 let full =
-                    site_rock.map_or(free_g == 0, |(_, ore)| free_g < items.role(ore).mass_g);
+                    site_rock.map_or(free_g == 0, |(_, ore)| free_g < items.design(ore).mass_g);
                 let carrying = !hold.is_empty();
                 if full || under_fire || (carrying && site_rock.is_none()) {
                     LegType::Home
@@ -700,15 +701,13 @@ pub(crate) fn drive_worker_runs(
                 if credits > 0 || (carrying && (state.sold || under_fire)) {
                     LegType::Home
                 } else if carrying {
-                    market_for_cargo(table, &holds, hold, &markets)
-                        .map_or(LegType::Home, LegType::Market)
+                    market_for_cargo(&holds, hold, &markets).map_or(LegType::Home, LegType::Market)
                 } else if under_fire || state.retry_at.is_some_and(|retry| now < retry) {
                     LegType::Free
                 } else if trade_keep
                     .and_then(|keep| {
                         plan_trip(
                             &items,
-                            table,
                             &holds,
                             (station, keep),
                             &markets,
@@ -734,7 +733,7 @@ pub(crate) fn drive_worker_runs(
             }
             WorkerRunType::Patrol => {
                 let from = *state.shift_from.get_or_insert(now);
-                if now - from >= f64::from(table.stations.patrol_shift_seconds) {
+                if now - from >= f64::from(STATION_ECONOMY.patrol_shift_seconds) {
                     LegType::Home
                 } else {
                     LegType::Free
@@ -839,7 +838,7 @@ struct OwnedGate<'a> {
 /// thawed ship root carries them.
 fn worker_fee_cr(
     items: &GameItems,
-    table: &PriceTable,
+    recipes: &GameRecipes,
     id: &GeneratedBodyId,
     sections: Option<&ShipDesignSections>,
 ) -> u32 {
@@ -847,10 +846,14 @@ fn worker_fee_cr(
         panic!("drive_worker_runs: worker '{id}' of an owned station carries no design sections")
     });
     job_fee_cr(
-        &table.stations,
+        &STATION_ECONOMY,
         hull_price_cr(
             items,
-            sections.0.iter().map(|section| &section.config.base.build),
+            recipes,
+            sections
+                .0
+                .iter()
+                .map(|section| section.config.base.id.as_str()),
         ),
     )
 }
@@ -953,10 +956,11 @@ fn fit_station_patrol(
 /// The ore-bearing rocks of `rocks`, each with the ore it yields.
 fn ore_rocks<'a>(
     rocks: &'a HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
+    cargo: Option<&'a nova_gameplay::prelude::GameCargoTables>,
 ) -> impl Iterator<Item = OreRock> + 'a {
-    rocks.iter().filter_map(|(id, &(_, kind, at))| {
-        let ore = ore_for_asteroid_kind(&kind.0)?;
-        Some(((*id).clone(), at, ore.into()))
+    rocks.iter().filter_map(move |(id, &(_, kind, at))| {
+        let ore = ore_for_asteroid_kind(cargo?, &kind.0)?;
+        Some(((*id).clone(), at, ore.clone()))
     })
 }
 
@@ -965,8 +969,8 @@ fn ore_rocks<'a>(
 /// patrol shift. `None` for a trade run, timed by its trip, and for a site
 /// the window does not hold.
 fn own_run(
-    table: &PriceTable,
     items: &GameItems,
+    cargo: Option<&nova_gameplay::prelude::GameCargoTables>,
     run: &WorkerRunType,
     station: &LiveStation,
     rocks: &HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
@@ -975,11 +979,17 @@ fn own_run(
     match run {
         WorkerRunType::Mine { site, .. } => {
             let &(_, kind, at) = rocks.get(site)?;
-            let ore = ore_for_asteroid_kind(&kind.0)?;
-            let load = room_g / items.role(ore).mass_g.max(1);
-            Some(mine_run(&table.stations, station.at, at, ore.into(), load))
+            let ore = ore_for_asteroid_kind(cargo?, &kind.0)?;
+            let load = room_g / items.design(ore).mass_g.max(1);
+            Some(mine_run(
+                &STATION_ECONOMY,
+                station.at,
+                at,
+                ore.clone(),
+                load,
+            ))
         }
-        WorkerRunType::Patrol => Some(patrol_run(&table.stations)),
+        WorkerRunType::Patrol => Some(patrol_run(&STATION_ECONOMY)),
         WorkerRunType::Trade | WorkerRunType::Idle => None,
     }
 }
@@ -995,7 +1005,6 @@ fn own_run(
 fn hand_in(
     commands: &mut Commands,
     items: &GameItems,
-    table: &PriceTable,
     (holds, balances): (&mut Query<&mut ShipInventory>, &mut Query<&mut ShipCredits>),
     (worker, id, assignment, state): (
         Entity,
@@ -1047,7 +1056,7 @@ fn hand_in(
     }
     let trip = if assignment.run == WorkerRunType::Trade {
         let room_g = holds.get(worker).map_or(0, |hold| hold.free_g(items));
-        keep.and_then(|keep| plan_trip(items, table, holds, (station, keep), markets, room_g))
+        keep.and_then(|keep| plan_trip(items, holds, (station, keep), markets, room_g))
     } else {
         None
     };
@@ -1082,7 +1091,7 @@ fn hand_in(
                 );
                 let room_g = holds.get(worker).map_or(0, |hold| hold.capacity_g());
                 Some(trade_run(
-                    &table.stations,
+                    &STATION_ECONOMY,
                     station.at,
                     ((*market_id).clone(), market.at),
                     room_g,
@@ -1173,7 +1182,6 @@ fn hand_in_idle(
 /// `None` when no market takes any.
 fn plan_trip<'a>(
     items: &GameItems,
-    table: &PriceTable,
     holds: &Query<&mut ShipInventory>,
     (home, keep): (&LiveStation, TradeKeepType<'_>),
     markets: &[(&'a GeneratedBodyId, &LiveStation)],
@@ -1185,13 +1193,7 @@ fn plan_trip<'a>(
         let (Some(keeps), Ok(market_hold)) = (market.market, holds.get(market.entity)) else {
             continue;
         };
-        let load = trade_load(
-            items,
-            table,
-            (home_hold, keep),
-            (market_hold, keeps),
-            room_g,
-        );
+        let load = trade_load(items, (home_hold, keep), (market_hold, keeps), room_g);
         let units: u32 = load.iter().map(|(_, count)| count).sum();
         if units > best.as_ref().map_or(0, |(.., most)| *most) {
             best = Some((market_id, load, units));
@@ -1203,7 +1205,6 @@ fn plan_trip<'a>(
 /// The market of `markets` that takes the most units of `cargo`
 /// ([`market_demand`]), first by id on a tie; `None` when none takes any.
 fn market_for_cargo(
-    table: &PriceTable,
     holds: &Query<&mut ShipInventory>,
     cargo: &ShipInventory,
     markets: &[(&GeneratedBodyId, &LiveStation)],
@@ -1215,9 +1216,7 @@ fn market_for_cargo(
         };
         let units: u32 = cargo
             .stacks()
-            .map(|(item, count)| {
-                count.min(market_demand(table, keeps, item, market_hold.count(item)))
-            })
+            .map(|(item, count)| count.min(market_demand(keeps, item, market_hold.count(item))))
             .sum();
         if units > best.map_or(0, |(_, most)| most) {
             best = Some((market.entity, units));
@@ -1227,7 +1226,7 @@ fn market_for_cargo(
 }
 
 /// Sell each item of `worker`'s hold into `market`'s demand
-/// ([`market_demand`]) at the market's price ([`apply_visit_trades`]), the
+/// ([`market_demand`]) at the market's price ([`apply_market_orders`]), the
 /// price into the worker's balance, and trigger [`WorkerTraded`] per item
 /// sold. For a station the player owns (`keep_buy`: the station and what
 /// it keeps), then buy its KEEP shortfall ([`keep_shortfall`]) less what
@@ -1242,7 +1241,7 @@ fn market_for_cargo(
 fn sell(
     commands: &mut Commands,
     items: &GameItems,
-    table: &PriceTable,
+    table: &GamePricingConsts,
     (holds, balances): (&mut Query<&mut ShipInventory>, &mut Query<&mut ShipCredits>),
     (worker, id): (Entity, &GeneratedBodyId),
     market: &LiveStation,
@@ -1257,22 +1256,21 @@ fn sell(
     let Ok([mut own_cr, mut their_cr]) = balances.get_many_mut([worker, market.entity]) else {
         panic!("sell: trader '{id}' or its market has no balance");
     };
-    let intents: Vec<TradeIntent> = own
+    let intents: Vec<MarketOrder> = own
         .stacks()
         .filter_map(|(item, count)| {
-            let quantity = count.min(market_demand(table, keeps, item, theirs.count(item)));
-            (quantity > 0).then(|| TradeIntent {
+            let quantity = count.min(market_demand(keeps, item, theirs.count(item)));
+            (quantity > 0).then(|| MarketOrder {
                 item: item.clone(),
                 side: ItemTradeType::Sell,
                 quantity,
-                limit_cr: 0,
             })
         })
         .collect();
-    let lines = apply_visit_trades(
+    let lines = apply_market_orders(
         items,
         table,
-        keeps,
+        &keeps.target,
         market.lawful,
         &intents,
         &mut own,
@@ -1298,7 +1296,7 @@ fn sell(
     let Some((home, keep)) = keep_buy else {
         return;
     };
-    let buys: Vec<TradeIntent> = {
+    let buys: Vec<MarketOrder> = {
         let Ok(home_hold) = holds.get(home) else {
             panic!("sell: trader '{id}''s owned station has no hold");
         };
@@ -1307,11 +1305,10 @@ fn sell(
             .into_iter()
             .filter_map(|(item, short)| {
                 let quantity = short.saturating_sub(carried.count(&item));
-                (quantity > 0).then_some(TradeIntent {
+                (quantity > 0).then_some(MarketOrder {
                     item,
                     side: ItemTradeType::Buy,
                     quantity,
-                    limit_cr: u32::MAX,
                 })
             })
             .collect()
@@ -1325,10 +1322,10 @@ fn sell(
     let Ok([mut home_cr, mut their_cr]) = balances.get_many_mut([home, market.entity]) else {
         panic!("sell: trader '{id}''s owned station or its market has no balance");
     };
-    let lines = apply_visit_trades(
+    let lines = apply_market_orders(
         items,
         table,
-        keeps,
+        &keeps.target,
         market.lawful,
         &buys,
         &mut own,
@@ -1435,55 +1432,23 @@ mod tests {
     use std::collections::BTreeMap;
 
     use nova_events::prelude::SectorCoord;
-    use nova_gameplay::prelude::{
-        CivilizationId, ClusterType, ItemRoleType, JobOfferRule, PriceClamp, PriceFactor,
-        RestockRule, ScarcityRule, StationEconomyRule,
-    };
+    use nova_gameplay::prelude::{CivilizationId, ClusterType};
     use nova_scenario::prelude::KIND_ROCK;
     use nova_ship::prelude::{DockedHelmType, DockingSectionMarker};
 
     use super::*;
     use crate::station_ledger::WorkerRecord;
 
-    /// A flat price table: every factor one, a market buys up to three times
-    /// its target, and a patrol shift lasts [`SHIFT`] seconds.
-    fn price_table() -> GamePriceTable {
-        let one = PriceFactor::ONE;
-        GamePriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: one,
-                glut: one,
-                glut_share: 3.0,
-                unkept: one,
-            },
-            restock: RestockRule {
-                recovery_seconds: 1_000.0,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_200.0,
-                escort_offer_seconds: 3_600.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: SHIFT as f32,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: Vec::new(),
-            roles: Vec::new(),
-        })
+    /// Use the equilibrium midpoint independent of stock.
+    fn pricing() -> GamePricingConsts {
+        let mut pricing = GamePricingConsts::default();
+        pricing.0.scarcity_curve = 0.0;
+        pricing.0.bid_ask_spread = 0.0;
+        pricing
     }
 
-    /// The play seconds of one patrol shift in [`price_table`].
-    const SHIFT: f64 = 100.0;
+    /// The play seconds of one patrol shift in [`STATION_ECONOMY`].
+    const SHIFT: f64 = STATION_ECONOMY.patrol_shift_seconds as f64;
 
     /// A market that keeps `rations` units of rations.
     fn keeps_rations(rations: u32) -> TraderMarket {
@@ -1495,20 +1460,23 @@ mod tests {
             },
             role_preference: [1.0, 0.0, 0.0, 0.0],
             target: BTreeMap::from([(rations_id(), rations)]),
-            profile: None,
         }
     }
 
     fn rations_id() -> ItemDesignId {
-        ItemDesignId::from(ItemRoleType::Rations)
+        ItemDesignId::from("Rations")
     }
 
-    /// An app that runs only the run driver, with a flat price table.
+    /// An app that runs only the run driver, with fixed prices.
     fn driver_app(items: &GameItems) -> App {
         let mut app = App::new();
+        let ask = items.design(&"Rations".into()).traded_price().ask_cr;
+        app.insert_resource(GameRecipes::new([
+            nova_gameplay::test_support::test_section_recipe("plate", &[("Rations", 5_000 / ask)]),
+        ]));
         app.insert_resource(WorldClock::default())
             .insert_resource(items.clone())
-            .insert_resource(price_table())
+            .insert_resource(pricing())
             .init_resource::<StationLedgers>()
             .init_resource::<Notices>()
             .add_message::<nova_hud::prelude::HudNotice>()
@@ -1970,7 +1938,7 @@ mod tests {
     struct Delivered(Vec<StationDelivered>);
 
     fn ore() -> ItemDesignId {
-        ItemDesignId::from(ItemRoleType::StoneOre)
+        ItemDesignId::from("StoneOre")
     }
 
     impl Rig {
@@ -1982,8 +1950,10 @@ mod tests {
             let rock_id = GeneratedBodyId::new(coord, "rock", 0);
             let mut app = App::new();
             app.insert_resource(WorldClock::default())
+                .insert_resource(crate::test_support::fixture_asteroid_drops())
                 .insert_resource(items.clone())
-                .insert_resource(price_table())
+                .insert_resource(pricing())
+                .init_resource::<GameRecipes>()
                 .init_resource::<Delivered>()
                 .init_resource::<StationLedgers>()
                 .add_systems(Update, drive_worker_runs)
@@ -2111,10 +2081,8 @@ mod tests {
         }
     }
 
-    /// A hull whose one section is worth `credits_cr` to build: its run fee
-    /// in [`price_table`] is 2% of that.
-    fn hull_worth(credits_cr: u32) -> ShipDesignSections {
-        use nova_gameplay::prelude::BuildRecipe;
+    /// The hull priced by the plate recipe from `driver_app`.
+    fn fee_hull() -> ShipDesignSections {
         use nova_ship::prelude::{
             BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
         };
@@ -2125,12 +2093,6 @@ mod tests {
             config: SectionConfig {
                 base: BaseSectionConfig {
                     id: "plate".to_string(),
-                    build: BuildRecipe {
-                        credits: credits_cr,
-                        parts: BTreeMap::new(),
-                        strip_yield: 0.5,
-                        strip_keep: None,
-                    },
                     ..default()
                 },
                 kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -2150,7 +2112,7 @@ mod tests {
     ) {
         let items = nova_gameplay::test_support::test_items();
         let rations = rations_id();
-        let iron = ItemDesignId::from(ItemRoleType::IronOre);
+        let iron = ItemDesignId::from("IronOre");
         let unit_g = items
             .design(&rations)
             .mass_g
@@ -2209,7 +2171,7 @@ mod tests {
                 },
                 ShipInventory::new(&items, unit_g * 50, []),
                 ShipCredits(0),
-                hull_worth(5_000),
+                fee_hull(),
             ))
             .id();
         let count = |app: &App, root: Entity, item: &ItemDesignId| {
@@ -2393,7 +2355,7 @@ mod tests {
                 },
                 ShipInventory::new(&items, unit_g * 50, [(rations.clone(), 5)]),
                 ShipCredits(30),
-                hull_worth(5_000),
+                fee_hull(),
             ))
             .id();
         let home_order = Some((
@@ -2476,7 +2438,7 @@ mod tests {
                     run: WorkerRunType::Idle,
                 },
                 ShipInventory::new(&items, 1_000_000, []),
-                hull_worth(5_000),
+                fee_hull(),
             ))
             .id();
 
@@ -2732,7 +2694,7 @@ mod tests {
                 },
                 ShipInventory::new(items, 1_000_000, []),
                 ShipCredits(0),
-                hull_worth(5_000),
+                fee_hull(),
             ))
             .id();
         (home, worker, worker_id)

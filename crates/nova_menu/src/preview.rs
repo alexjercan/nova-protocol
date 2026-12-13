@@ -72,9 +72,6 @@ pub(crate) struct MenuChartPreview(pub(crate) ChartSceneView);
 pub(crate) struct MenuHullPreview {
     /// The placed, finished sections.
     pub(crate) sections: Vec<DesignSection>,
-    /// The design's `presentation.skin`: whether the hull wears the derived
-    /// skin.
-    pub(crate) skin: bool,
     /// The design's `presentation.style`: the look the skin wears.
     pub(crate) style: ShipStyle,
 }
@@ -454,7 +451,7 @@ pub(crate) fn build_menu_previews(
                         ));
                     }
                 }
-                if hull.skin {
+                {
                     spawn_display_skin(
                         &mut commands,
                         scene.model,

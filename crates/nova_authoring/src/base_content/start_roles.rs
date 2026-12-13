@@ -14,20 +14,14 @@
 //! panels, so each start can patch its hull and rebuild one light hull
 //! section before it reaches a station that refines.
 //!
-//! Goals are the roles' finite chains of steps over saved facts. Every
-//! role's chain opens with its own count and closes with the same step,
-//! one owned station. Each count is three: three hand-ins of the kinds the
-//! role's board mix draws most, or for the pirate three ships it raided:
-//! any ship it neutralized, a board's own raider as well as a trader. Each
-//! step's hand-in pays the same on every role ([`FIRST_STEP_REWARD_CR`],
-//! [`STATION_STEP_REWARD_CR`]), so the roles stay level with each other. A
-//! charter is a milestone, not an ending: the world plays on past it.
+//! Each charter opens with three completions of its own job or milestone,
+//! then asks the player to own one station. The referenced jobs price the
+//! rewards. Completing a charter does not end the game.
 
 use nova_gameplay::prelude::{
-    ItemDesignId, ItemRoleType, JobMixType, ResearchNodeDesignId, RoleIconType, ShipInventoryStock,
+    ItemDesignId, ResearchNodeDesignId, RoleIconType, ShipInventoryStock,
 };
-use nova_scenario::prelude::{RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole};
-use nova_ship::prelude::TORPEDO_SECTION_ID;
+use nova_scenario::prelude::{RoleGoal, RoleGoalStep, StartKit, StartRole};
 
 use super::{
     items::{FRAME, PANEL, REPAIR_KIT},
@@ -36,39 +30,33 @@ use super::{
         RAIDER_SHIP_ID, SALVAGE_HAULER_SHIP_ID,
     },
 };
+use crate::base_content::items::{HULL_PLATE, PDC_ROUND, RATIONS, TORPEDO, WATER_ICE};
 
 /// What the hand-in of a role's own step pays: about three median job
 /// rewards, under the first 15 minutes' median gain and above every start
 /// kit, so it reads as a step up without skipping the early game.
-const FIRST_STEP_REWARD_CR: u32 = 3_000;
 
 /// What the hand-in of the owned-station step pays: about a fifth of a
 /// median station at advancement 0, a refit after the big spend.
-const STATION_STEP_REWARD_CR: u32 = 10_000;
 
 /// A charter titled `title`: the role's own step of `kind`, then one owned
 /// station.
-fn charter(title: &str, kind: RoleGoalType) -> RoleGoal {
+fn charter(title: &str, job: &str) -> RoleGoal {
     RoleGoal {
-        title: title.to_string(),
+        title: title.into(),
         steps: vec![
             RoleGoalStep {
-                kind,
-                reward_cr: FIRST_STEP_REWARD_CR,
+                job: job.into(),
+                count: 3,
             },
             RoleGoalStep {
-                kind: RoleGoalType::StationsOwned { stations: 1 },
-                reward_cr: STATION_STEP_REWARD_CR,
+                job: "base/first_station".into(),
+                count: 1,
             },
         ],
     }
 }
 
-/// Every shipped start role, in the order a picker lists them. Industrial
-/// is granted Mining Beam, Scavenger Salvage Recovery I and Bounty Hunter
-/// Point Defence, each alone, without its needs. Transport's Storage I
-/// stays a candidate, not a grant; Military and Pirate grant nothing.
-/// Military's one fitted perk is its Serpent bay, above advancement 0.
 pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     vec![
         role(
@@ -80,16 +68,14 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             MINING_TUG_SHIP_ID,
             2_200,
             &[
-                (ItemRoleType::HullPlate.id(), 15),
-                (ItemRoleType::Rations.id(), 25),
+                (HULL_PLATE, 15),
+                (RATIONS, 25),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Mining,
-            charter("Ore to market", RoleGoalType::OreDeliveries { jobs: 3 }),
+            charter("Ore to market", "base/ore_delivery"),
             &["base/mining_beam"],
-            &[],
             "Mining crews work the rock fields for whoever buys the ore. The tug is old, but \
              it pays.",
         ),
@@ -102,16 +88,14 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             SALVAGE_HAULER_SHIP_ID,
             1_500,
             &[
-                (ItemRoleType::PdcRound.id(), 3_000),
-                (ItemRoleType::HullPlate.id(), 10),
+                (PDC_ROUND, 3_000),
+                (HULL_PLATE, 10),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Salvage,
-            charter("A salvage run", RoleGoalType::Recoveries { jobs: 3 }),
+            charter("A salvage run", "base/salvage_run"),
             &["base/refit_cost_1"],
-            &[],
             "Every fight leaves wrecks behind. Scavengers take what still has a price.",
         ),
         role(
@@ -123,16 +107,14 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             LIGHT_FREIGHTER_SHIP_ID,
             2_200,
             &[
-                (ItemRoleType::Rations.id(), 50),
-                (ItemRoleType::WaterIce.id(), 50),
-                (ItemRoleType::HullPlate.id(), 10),
+                (RATIONS, 50),
+                (WATER_ICE, 50),
+                (HULL_PLATE, 10),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Trade,
-            charter("A freight line", RoleGoalType::CargoRuns { jobs: 3 }),
-            &[],
+            charter("A freight line", "base/freight_delivery"),
             &[],
             "Stations need food, water and parts they cannot make. Haulers carry them \
              between stations.",
@@ -146,16 +128,14 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             INTERCEPTOR_SHIP_ID,
             1_800,
             &[
-                (ItemRoleType::PdcRound.id(), 3_000),
-                (ItemRoleType::HullPlate.id(), 10),
+                (PDC_ROUND, 3_000),
+                (HULL_PLATE, 10),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Bounty,
-            charter("A kill list", RoleGoalType::KillList { hulls: 3 }),
+            charter("A kill list", "base/raider_bounty"),
             &["base/pdc_ammo"],
-            &[],
             "Some ships carry a price on their hull. Hunters collect it.",
         ),
         role(
@@ -167,20 +147,15 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             PATROL_PICKET_SHIP_ID,
             1_800,
             &[
-                (ItemRoleType::Torpedo.id(), 2),
-                (ItemRoleType::PdcRound.id(), 3_000),
-                (ItemRoleType::HullPlate.id(), 10),
+                (TORPEDO, 2),
+                (PDC_ROUND, 3_000),
+                (HULL_PLATE, 10),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Patrol,
-            charter("Patrol record", RoleGoalType::Patrols { jobs: 3 }),
+            charter("Patrol record", "base/patrol_escort"),
             &[],
-            // The fitted Serpent bay is the perk: no grant and no ammo
-            // research, so a lost bay is placed again only after Torpedo
-            // Bays.
-            &[TORPEDO_SECTION_ID],
             "Patrol crews start on small pickets and earn larger hulls. Few reach a warship.",
         ),
         role(
@@ -192,15 +167,13 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             RAIDER_SHIP_ID,
             1_800,
             &[
-                (ItemRoleType::PdcRound.id(), 3_000),
-                (ItemRoleType::HullPlate.id(), 10),
+                (PDC_ROUND, 3_000),
+                (HULL_PLATE, 10),
                 (FRAME, 1),
                 (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
-            JobMixType::Raid,
-            charter("An outlaw's name", RoleGoalType::Outlaw { hulls: 3 }),
-            &[],
+            charter("An outlaw's name", "base/outlaw_raid"),
             &[],
             "Past the patrol routes, a ship full of cargo is a target. Raiders live on what they take.",
         ),
@@ -208,8 +181,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
 }
 
 /// One role drawn as `icon`: `hull` with a kit of `credits` and `stock`,
-/// whose boards lean to `jobs`, with its charter `goal`, its research
-/// `grants` and the above-0 sections its hull fits as `perks`.
+/// with its charter `goal` and its research
+/// `grants`.
 #[expect(
     clippy::too_many_arguments,
     reason = "one row of the role table; every field is authored here"
@@ -222,10 +195,8 @@ fn role(
     hull: &str,
     credits: u32,
     stock: &[(&str, u32)],
-    jobs: JobMixType,
     goal: RoleGoal,
     grants: &[&str],
-    perks: &[&str],
     lore: &str,
 ) -> StartRole {
     StartRole {
@@ -242,13 +213,11 @@ fn role(
                     .map(|&(item, count)| (ItemDesignId::from(item), count)),
             ),
         },
-        jobs,
         goal,
         research_grants: grants
             .iter()
             .map(|grant| ResearchNodeDesignId::from(*grant))
             .collect(),
-        fitted_section_perks: perks.iter().map(ToString::to_string).collect(),
         lore: lore.to_string(),
     }
 }

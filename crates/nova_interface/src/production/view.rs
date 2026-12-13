@@ -347,7 +347,6 @@ impl StationsReads<'_, '_> {
     pub(crate) fn station_recipes(
         &self,
         research: &StationResearch,
-        advancement: StationAdvancement,
     ) -> Vec<(RecipeDesignId, String, ItemCategoryType)> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
@@ -356,9 +355,9 @@ impl StationsReads<'_, '_> {
         let tree = self.research.as_deref().unwrap_or(&no_tree);
         let no_player = PlayerResearch::default();
         let player = self.player_research.as_deref().unwrap_or(&no_player);
-        let station = CraftStationAt::new(tree, research, advancement, true, Some(player));
+        let station = CraftStationAt::new(tree, research, true, Some(player));
         let mut list: Vec<(RecipeDesignId, String, ItemCategoryType)> = recipes
-            .iter()
+            .item_recipes()
             .filter(|recipe| recipe.runs_at(&station))
             .map(|recipe| {
                 let output = recipe.output_item();
@@ -397,9 +396,9 @@ impl StationsReads<'_, '_> {
         });
         let makes = recipe
             .zip(row.recipe.as_ref())
-            .map(|(recipe, each)| (each.name.clone(), each.category, recipe.output.1));
+            .map(|(recipe, each)| (each.name.clone(), each.category, recipe.output_count()));
         Some(SlotDetail {
-            recipes: self.station_recipes(station.research, station.advancement),
+            recipes: self.station_recipes(station.research),
             needs,
             makes,
             row: row.clone(),

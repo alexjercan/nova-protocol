@@ -126,7 +126,6 @@ pub(crate) fn inline_raider(
             collapse_threshold: Some(collapse_threshold),
         },
         presentation: ShipPresentationConfig {
-            skin: true,
             style: Some(style),
             collapse_sound: Some(assets.ship_collapse_sound.clone()),
             ..default_presentation(assets)
@@ -270,7 +269,6 @@ pub(crate) fn waystation_hull(assets: &BaseContentAssets) -> ShipDesign {
 fn block_hull(assets: &BaseContentAssets, design: block::BlockShip) -> ShipDesign {
     let style = design.style.to_string();
     let mut presentation = default_presentation(assets);
-    presentation.skin = true;
     presentation.style = Some(style);
     ShipDesign {
         sections: design.sections(),

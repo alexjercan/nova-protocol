@@ -26,6 +26,7 @@ serde = { version = "1", features = ["derive"], optional = true }
 bevy_rand = { version = "0.16.0", features = ["wasm_js"] }
 
 [dev-dependencies]
+nova_lang = { path = "../nova_lang" }
 ron = { version = "0.12" }
 criterion = { version = "0.7", features = ["html_reports"] }
 serde_json = { version = "1" }

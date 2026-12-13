@@ -153,6 +153,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),

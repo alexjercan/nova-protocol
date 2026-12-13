@@ -1073,7 +1073,6 @@ mod walk {
             world.resource::<GameItems>(),
             &RegisteredScenarios::from(world.resource::<GameScenarios>()),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
             world.resource::<GameConsumables>(),
             world.resource::<GameEncounters>(),

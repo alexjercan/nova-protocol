@@ -302,7 +302,6 @@ mod tests {
                     civilization: civilization(x),
                     role_preference: [1.0; 4],
                     target: BTreeMap::new(),
-                    profile: None,
                 },
             ));
             if dead {
@@ -378,8 +377,11 @@ mod tests {
 
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let dropped = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), 0, 0),
-            kind: JobType::Procure {
+            kind: JobType::Delivery {
                 item: "ore".into(),
                 count: 4,
             },

@@ -246,6 +246,7 @@ fn load_base_content(app: &mut App) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content,
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
         resources: vec![],
@@ -301,11 +302,9 @@ fn choose(app: &mut App, item: &CascadeItem) {
 /// click on the grid, offers only rows that make something: choosing each
 /// one adds an item of its kind, opens it, and a save writes it. A section
 /// asks its kind, and every kind it offers is made the same way. Nothing is
-/// greyed, so no row refuses: a lesson and a station are not offered, and a
-/// second price table is hidden once the mod states one.
+/// greyed, so no row refuses: a lesson and a station are not offered, and neither is offered.
 #[test]
 fn every_new_asset_row_makes_an_item_that_opens_and_saves() {
-    use bevy::ecs::system::RunSystemOnce;
     use nova_ship::prelude::HeldPart;
 
     use crate::{
@@ -415,21 +414,4 @@ fn every_new_asset_row_makes_an_item_that_opens_and_saves() {
             );
         }
     }
-    let mut app = fresh();
-    choose(
-        &mut app,
-        leaves(&tree)
-            .into_iter()
-            .find(|item| item.name == "Asset Add Price Tables")
-            .expect("a mod with no table is offered one"),
-    );
-    let after = app
-        .world_mut()
-        .run_system_once(|facts: MenuFacts, selected: Res<SelectedNode>| {
-            new_asset_items(&facts.context(&selected))
-        })
-        .expect("the menu facts read");
-    assert!(names(&after)
-        .iter()
-        .all(|name| name != "Asset Add Price Tables"));
 }

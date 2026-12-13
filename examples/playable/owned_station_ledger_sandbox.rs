@@ -261,7 +261,6 @@ fn land_the_fixture(world: &mut World) {
                 },
                 role_preference: [1.0, 1.0, 0.0, 0.0],
                 target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), MARKET_KEEPS)]),
-                profile: None,
             },
         ))
         .remove::<StationKeptPort>();

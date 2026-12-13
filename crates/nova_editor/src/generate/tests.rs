@@ -59,7 +59,12 @@ fn generate_app() -> (App, Entity) {
 /// The rows the rail spawns ticked: the standard plan's own draw. The rows ARE
 /// the setting, so a test that wants the base game's roll spawns them.
 fn tick_the_standard_draw(app: &mut App) {
-    for part in WfcPlan::standard_hull().parts {
+    for part in WfcPlan::standard_hull(&GameSections(
+        nova_authoring::generation::build_section_catalog(),
+    ))
+    .expect("standard hull catalog")
+    .parts
+    {
         app.world_mut().spawn((ticked(&part.prototype), Selected));
     }
 }
@@ -445,7 +450,10 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
         .expect("a plan whose seeded roles are off the draw list still builds");
     assert_eq!(
         plan.grid.half_width,
-        WfcPlan::standard_hull().grid.half_width,
+        WfcPlan::standard_hull(&sections)
+            .expect("standard hull catalog")
+            .grid
+            .half_width,
         "no big drive was ticked, so the grid stays the size a standard hull is"
     );
 }
@@ -455,7 +463,9 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
 #[test]
 fn ticking_a_capital_drive_builds_the_ship_around_it() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let shipped = WfcPlan::standard_hull().grid;
+    let shipped = WfcPlan::standard_hull(&sections)
+        .expect("standard hull catalog")
+        .grid;
     let plan = drawn_plan(
         &sections,
         &[
@@ -484,7 +494,7 @@ fn ticking_a_capital_drive_builds_the_ship_around_it() {
 
     let hull = TileSet::build(&sections, &plan)
         .expect("a grown grid holds its own drive")
-        .hull(7, false, None)
+        .hull(7, None)
         .expect("and collapses");
     assert_eq!(
         hull.sections
@@ -523,7 +533,7 @@ fn ticking_a_spinal_gun_seats_it_on_the_bow() {
     );
     let tiles = TileSet::build(&sections, &plan)
         .expect("the grid holds a lance and a drive with keel between");
-    let hull = tiles.hull(7, false, None).expect("and collapses");
+    let hull = tiles.hull(7, None).expect("and collapses");
     // The lance is ticked, so the roll may ALSO hang one wherever its bore
     // happens to be clear - a legal placement, and the chip is how a builder
     // says they only want it forward. What the SEED owes is the pair on the
@@ -584,7 +594,7 @@ fn a_zoned_row_carries_its_zone_into_the_plan() {
     assert_eq!(turret.zone, Some(WfcZone::Dorsal));
     let hull = TileSet::build(&sections, &plan)
         .expect("a zone cannot make a plan unbuildable")
-        .hull(3, false, None)
+        .hull(3, None)
         .expect("and collapses");
     for section in &hull.sections {
         let nova_scenario::prelude::SectionSource::Prototype { id, .. } = &section.source else {
@@ -644,21 +654,13 @@ fn the_collapse_dresses_the_hull_in_the_ship_it_is_built_for() {
     let sections = app.world().resource::<GameSections>();
     let items = app.world().resource::<GameItems>();
     let styles = app.world().resource::<GameStyles>();
-    let plan = WfcPlan::standard_hull();
+    let plan = WfcPlan::standard_hull(sections).expect("standard hull catalog");
     let second = styles.get(1).expect("more than one style").id.clone();
 
-    let bare = collapse(sections, items, &plan, Some(styles), 7, false, None).expect("a hull");
-    assert!(
-        !bare.presentation.skin,
-        "a ship with its plating off gets a bare hull"
-    );
-    assert_eq!(bare.presentation.style, None, "and no style to wear it in");
-
-    let chosen =
-        collapse(sections, items, &plan, Some(styles), 7, true, Some(&second)).expect("a hull");
+    let chosen = collapse(sections, items, &plan, Some(styles), 7, Some(&second)).expect("a hull");
     assert_eq!(chosen.presentation.style.as_deref(), Some(second.as_str()));
 
-    let unchosen = collapse(sections, items, &plan, Some(styles), 7, true, None).expect("a hull");
+    let unchosen = collapse(sections, items, &plan, Some(styles), 7, None).expect("a hull");
     assert_eq!(
         unchosen.presentation.style.as_deref(),
         styles.first().map(|style| style.id.as_str()),
@@ -666,7 +668,7 @@ fn the_collapse_dresses_the_hull_in_the_ship_it_is_built_for() {
     );
 
     assert_eq!(
-        bare.sections.len(),
+        unchosen.sections.len(),
         chosen.sections.len(),
         "cladding is a look, not a hull: the same seed lays the same sections"
     );
@@ -692,7 +694,10 @@ fn a_hull_the_lint_refuses_never_enters_the_document() {
     let laid = hull_of(&mut app, ship);
     assert!(!laid.is_empty(), "the first press is the one that works");
 
-    let keel = WfcPlan::standard_hull().keel.hull;
+    let keel = WfcPlan::standard_hull(app.world().resource::<GameSections>())
+        .expect("standard hull catalog")
+        .keel
+        .hull;
     {
         let mut sections = app.world_mut().resource_mut::<GameSections>();
         let block = sections

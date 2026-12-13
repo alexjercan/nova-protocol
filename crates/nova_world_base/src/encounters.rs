@@ -439,7 +439,7 @@ pub(crate) fn drive_encounters(
                 .map(|reach| reach.civilization)
                 .find(|civilization| {
                     parts
-                        .eligible_roles(civilization.id, civilization.advancement)
+                        .eligible_roles(civilization.advancement)
                         .contains(&role)
                 })
         else {
@@ -830,10 +830,10 @@ fn answer_caller(commands: &mut Commands, jobs: &mut Jobs, hold: &mut ShipInvent
     match &job.kind {
         JobType::Distress { .. } => answer_distress(commands, jobs, job),
         JobType::Supply { .. } => deliver_supply(commands, jobs, hold, job),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Escort { .. }
-        | JobType::Neutralize { .. } => {
+        | JobType::Bounty { .. } => {
             unreachable!("a hail job is a distress call or a supply job")
         }
     }
@@ -1352,8 +1352,7 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            EncounterPlayerType, HailJobType, ItemDesignId, ItemRoleType, JobId, JobReward,
-            SectionMarker,
+            EncounterPlayerType, HailJobType, ItemDesignId, JobId, JobReward, SectionMarker,
         },
         test_support::test_items,
     };
@@ -2264,11 +2263,14 @@ mod tests {
 
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         app.world_mut().resource_mut::<Jobs>().accept(Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), 0, 0),
-            kind: JobType::Recover {
+            kind: JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Vell derelict".to_string(),
-                item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+                item: ItemDesignId::from("IronOre"),
                 count: 2,
             },
             target: station,

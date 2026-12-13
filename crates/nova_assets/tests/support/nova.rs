@@ -1,0 +1,571 @@
+use std::{
+    fs,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+use bevy::{
+    asset::{AssetPlugin, RecursiveDependencyLoadState, UntypedAssetId},
+    ecs::system::RunSystemOnce,
+    prelude::*,
+    state::app::StatesPlugin,
+};
+use nova_assets::prelude::*;
+use nova_gameplay::prelude::GameStates;
+use nova_modding::prelude::{BundleAsset, InstalledCatalog, NovaModdingPlugin};
+
+const BASE_CONSTS_NOVA: &str = r#"
+mod "base"
+
+consts pricing {
+  labor_rate_per_sec = 0.5
+  bid_ask_spread = 0.08
+  scarcity_curve = 0.8
+  empty_stock_buffer = 0.3
+  price_mult_range = 0.4..2.5
+}
+
+consts salvage {
+  default_strip_yield = 0.5
+}
+
+consts cargo {
+  hull_section_cargo_g = 100000
+  canister_max_mass_g = 1000000
+  credits_adv_scale = 1 + 3 * adv
+  item_qty_adv_scale = 1 + 1 * adv
+}
+
+hull_repair * {
+  item = base/iron_plate
+  health = 35
+  duration = 2s
+}
+"#;
+
+const BASE_ITEMS_NOVA: &str = r#"
+mod "base"
+
+item base/iron_ore {
+  name = "Iron Ore"
+  description = "Unrefined ferric asteroid rock."
+  mass_g = 500
+  target_price_cr = 18
+}
+
+item base/carbon {
+  name = "Carbon"
+  description = "Graphite and hydrocarbon dust."
+  mass_g = 400
+  target_price_cr = 22
+}
+
+item base/iron_plate {
+  name = "Iron Plate"
+  description = "Rolled structural iron sheet."
+  mass_g = 900
+}
+
+item base/steel {
+  name = "Steel"
+  description = "Alloyed iron-carbon hull plate."
+  mass_g = 1100
+}
+
+item base/thruster_nozzle {
+  name = "Thruster Nozzle"
+  description = "Reaction-chamber bell forged from steel."
+  mass_g = 4500
+}
+
+item base/research_pack {
+  name = "Research Pack"
+  description = "Standardized engineering telemetry cartridge."
+  mass_g = 1500
+}
+
+item base/repair_kit {
+  name = "Repair Kit"
+  description = "Emergency nanite hull patch."
+  mass_g = 2000
+  target_price_cr = 120
+}
+
+item base/ammo_slug {
+  name = "Autocannon Slug"
+  description = "Tungsten-jacketed ballistic round."
+  mass_g = 150
+  target_price_cr = 8
+}
+"#;
+
+const BASE_SECTIONS_NOVA: &str = r#"
+mod "base"
+
+section base/hull {
+  name = "Hull"
+  description = "Reinforced structural cargo frame."
+  health = 100
+  density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  render_mesh = "models/hull.glb"
+  destroy_sound = "audio/hull_break.ogg"
+  kind = hull()
+}
+
+section base/controller {
+  name = "Flight Controller"
+  description = "Avionics core and reaction wheel."
+  health = 90
+  density = 1.1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = controller(torque = 18)
+}
+
+section base/thruster {
+  name = "Main Thruster"
+  description = "Chemical reaction engine."
+  health = 80
+  density = 1.2
+  collider = cylinder(radius = 0.45, height = 1.0)
+  link_points = [
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+  ]
+  strip_yield = 0.6
+  strip_keep = base/thruster_nozzle
+  kind = thruster(magnitude = 25)
+}
+"#;
+
+const BASE_WORLD_NOVA: &str = r##"
+mod "base"
+
+section base/turret {
+  name = "Turret"
+  description = "An autocannon mount."
+  health = 75
+  density = 1.0
+  link_points = all_six_faces()
+  kind = turret(ammo = base/ammo_slug, rpm = 240, range_m = 600)
+}
+
+section base/docking {
+  name = "Docking Collar"
+  description = "An outpost port."
+  health = 50
+  density = 1.0
+  link_points = all_six_faces()
+  kind = docking(capture_radius_m = 40)
+}
+
+section base/intake {
+  name = "Cargo Intake"
+  description = "The courier's cargo intake."
+  health = 50
+  density = 1.0
+  link_points = all_six_faces()
+  kind = cargo_intake(reach_m = 20)
+}
+
+style base/industrial {
+  name = "Industrial Hull"
+  palette {
+    top = ("#7a663d", 0.65, 0.35)
+    wall = ("#3a352c", 0.8, 0.25)
+  }
+  fixtures = [
+    { id = "antenna", model = "models/antenna.glb", health = 20, collider = (0.3, 0.8, 0.3), tint = hull },
+  ]
+  greeble_rules {
+    empty = { weight = 4 }
+    antenna = { fixture = "antenna", weight = 1, max_count = 3, min_spacing = 2 }
+  }
+}
+
+ship base/courier {
+  name = "Courier"
+  sections = [
+    { id = "bridge", section = base/controller, pos = (0, 0, 0) },
+    { id = "hold", section = base/hull, pos = (0, 0, 1) },
+    { id = "gun", section = base/turret, pos = (0, 1, 0), rot = (0, 90, 0) },
+    { id = "intake", section = base/intake, pos = (-1, 0, 0) },
+  ]
+}
+
+station base/outpost {
+  name = "Outpost"
+  sections = [
+    { id = "core", section = base/controller, pos = (0, 0, 0) },
+    { id = "hold", section = base/hull, pos = (0, 0, 1) },
+    { id = "port", section = base/docking, pos = (1, 0, 1) },
+  ]
+}
+
+encounter base/ambush {
+  weight = 5
+  player_filter = armed
+  kind = ambush(ship = base/courier, style = base/industrial, cargo = base/station_trade)
+}
+"##;
+
+const BASE_RECIPES_NOVA: &str = r#"
+mod "base"
+
+recipe base/iron_plate {
+  inputs {
+    base/iron_ore = 2
+  }
+  outputs {
+    item base/iron_plate = 1
+  }
+  duration = 6s
+}
+
+recipe base/steel {
+  inputs {
+    base/iron_plate = 1
+    base/carbon = 1
+  }
+  outputs {
+    item base/steel = 1
+  }
+  duration = 12s
+}
+
+recipe base/thruster_nozzle {
+  inputs {
+    base/steel = 2
+  }
+  outputs {
+    item base/thruster_nozzle = 1
+  }
+  duration = 18s
+}
+
+recipe base/research_pack {
+  inputs {
+    base/steel = 1
+    base/iron_plate = 1
+  }
+  outputs {
+    item base/research_pack = 1
+  }
+  duration = 10s
+}
+
+recipe base/assemble_hull {
+  inputs {
+    base/iron_plate = 4
+  }
+  outputs {
+    section base/hull = 1
+  }
+}
+
+recipe base/assemble_thruster {
+  inputs {
+    base/thruster_nozzle = 1
+    base/steel = 2
+  }
+  outputs {
+    section base/thruster = 1
+  }
+}
+"#;
+
+const BASE_RESEARCH_NOVA: &str = r#"
+mod "base"
+
+research base/metallurgy {
+  name = "Metallurgy"
+  description = "Alloy steel plates for heavy ship construction."
+  cost {
+    10 x base/iron_plate duration 6s
+  }
+  effects = [
+    unlock_recipe(base/steel),
+  ]
+}
+
+research base/propulsion {
+  name = "Propulsion"
+  description = "Forge high-impulse thruster nozzles."
+  needs = [base/metallurgy]
+  cost {
+    12 x base/research_pack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/thruster_nozzle),
+    unlock_recipe(base/assemble_thruster),
+  ]
+}
+"#;
+
+const BASE_EVENTS_NOVA: &str = r#"
+mod "base"
+
+cargo base/station_trade {
+  credits = 15000..30000
+  rolls = 1
+  items = [
+    { item = base/iron_ore, qty = 40..80 },
+    { item = base/carbon, qty = 30..60 },
+    { item = base/iron_plate, qty = 20..40 },
+    { item = base/steel, qty = 10..20 },
+    { item = base/repair_kit, qty = 4..8, weight = 10 },
+  ]
+}
+
+on OnItemUsed {
+  filter item(id = base/repair_kit)
+  consume_item(base/repair_kit, 1)
+  repair_section(target = most_damaged, amount = 40)
+}
+"#;
+
+const FRONTIER_MOD_NOVA: &str = r#"
+mod "frontier"
+
+item frontier/ion_core {
+  name = "Ion Core"
+  description = "Electrostatic propellant core."
+  mass_g = 3200
+  target_price_cr = 420
+}
+
+section frontier/ion_thruster {
+  name = "Ion Thruster"
+  description = "High-efficiency electrostatic drive."
+  health = 70
+  density = 1.05
+  collider = cylinder(radius = 0.4, height = 1.1)
+  link_points = [
+    socket(pos = (0, 0.55, 0), normal = (0, 1, 0)),
+  ]
+  kind = thruster(magnitude = 42)
+}
+
+recipe frontier/assemble_ion_thruster {
+  inputs {
+    frontier/ion_core = 1
+    base/steel = 2
+  }
+  outputs {
+    section frontier/ion_thruster = 1
+  }
+}
+
+research frontier/ion_drives {
+  name = "Ion Drives"
+  description = "Electrostatic propulsion."
+  needs = [base/propulsion]
+  cost {
+    10 x base/research_pack duration 20s
+    4 x frontier/ion_core duration 30s
+  }
+  effects = [
+    unlock_recipe(frontier/assemble_ion_thruster),
+    unlock_recipe(base/assemble_thruster),
+    unlock_recipe(base/thruster_nozzle),
+  ]
+}
+
+job frontier/raider_bounty {
+  name = "Frontier Bounty"
+  kind = bounty
+  weight = 3
+  player_filter = armed
+  reward_cr = 1200 + target_sections * 250
+}
+
+start_role frontier/hunter {
+  name = "Frontier Hunter"
+  icon = star
+  description = "Hunt frontier raiders."
+  lore = "The belt has a long memory."
+  ship = base/courier
+  style = base/industrial
+  cargo { credits = 250 }
+  goal {
+    title = "Frontier Patrol"
+    steps = [3 x frontier/raider_bounty]
+  }
+}
+
+hull_repair frontier/* {
+  item = base/steel
+  health = 30
+  duration = 3s
+}
+
+hull_repair frontier/ion_thruster {
+  item = frontier/ion_core
+  health = 70
+  duration = 4s
+}
+"#;
+
+pub(super) fn write_asset(root: &Path, rel: &str, body: &str) {
+    let full = root.join(rel);
+    if let Some(parent) = full.parent() {
+        fs::create_dir_all(parent).expect("create asset parent dirs");
+    }
+    fs::write(full, body).expect("write asset file");
+}
+
+pub(super) fn write_base_nova_bundle(root: &Path) {
+    write_asset(
+        root,
+        "base/base.bundle.ron",
+        r#"(
+            content: [
+                "consts.nova",
+                "items.nova",
+                "sections.nova",
+                "recipes.nova",
+                "research.nova",
+                "events.nova",
+                "world.nova",
+            ],
+            meta: (
+                name: "Base Game",
+                version: "0.1.0",
+            ),
+        )"#,
+    );
+    write_asset(root, "base/consts.nova", BASE_CONSTS_NOVA);
+    write_asset(root, "base/items.nova", BASE_ITEMS_NOVA);
+    write_asset(root, "base/sections.nova", BASE_SECTIONS_NOVA);
+    write_asset(root, "base/recipes.nova", BASE_RECIPES_NOVA);
+    write_asset(root, "base/research.nova", BASE_RESEARCH_NOVA);
+    write_asset(root, "base/events.nova", BASE_EVENTS_NOVA);
+    write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
+}
+
+fn headless_app_for_dir(root: &Path) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin {
+            file_path: root.to_string_lossy().into_owned(),
+            ..default()
+        },
+        StatesPlugin,
+        NovaModdingPlugin,
+    ));
+    app.init_state::<GameStates>();
+    app.init_resource::<DownloadedMods>();
+    app.init_resource::<OptionalBundles>();
+    app.init_resource::<ModQuarantine>();
+    app
+}
+
+fn wait_recursive_loaded(
+    app: &mut App,
+    asset_server: &AssetServer,
+    handle: UntypedAssetId,
+    what: &str,
+) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        app.update();
+        match asset_server.get_recursive_dependency_load_state(handle) {
+            Some(RecursiveDependencyLoadState::Loaded) => break,
+            Some(RecursiveDependencyLoadState::Failed(err)) => {
+                panic!("{what} failed to load: {err}")
+            }
+            _ => {}
+        }
+        assert!(Instant::now() < deadline, "timed out loading {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
+    GameAssets {
+        cubemap: Handle::default(),
+        asteroid_texture: Handle::default(),
+        hull_01: Handle::default(),
+        turret_yaw_01: Handle::default(),
+        turret_pitch_01: Handle::default(),
+        turret_barrel_01: Handle::default(),
+        torpedo_bay_01: Handle::default(),
+        fps_icon: Handle::default(),
+        target_sprite: Handle::default(),
+        nova_crt_mark: Handle::default(),
+        ui_sfx: Default::default(),
+        key_glyphs: Default::default(),
+        catalog,
+    }
+}
+
+pub(super) fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
+    let mut app = headless_app_for_dir(root);
+    let asset_server = app.world().resource::<AssetServer>().clone();
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    wait_recursive_loaded(
+        &mut app,
+        &asset_server,
+        catalog.id().untyped(),
+        "mods.catalog.ron",
+    );
+
+    let optional: Vec<OptionalBundle> = {
+        let catalogs = app.world().resource::<Assets<InstalledCatalog>>();
+        let installed = catalogs.get(&catalog).expect("catalog loaded");
+        installed
+            .entries
+            .iter()
+            .filter(|entry| entry.bundle.is_none())
+            .map(|entry| OptionalBundle {
+                id: entry.decl.id.clone(),
+                bundle: asset_server.load::<BundleAsset>(entry.decl.bundle.clone()),
+            })
+            .collect()
+    };
+    for loaded in &optional {
+        wait_recursive_loaded(
+            &mut app,
+            &asset_server,
+            loaded.bundle.id().untyped(),
+            &format!("bundle '{}'", loaded.id),
+        );
+    }
+
+    app.world_mut().insert_resource(OptionalBundles(optional));
+    app.world_mut()
+        .insert_resource(game_assets_with_catalog(catalog));
+    app.world_mut().insert_resource(EnabledMods(
+        enabled.iter().map(|id| (*id).to_string()).collect(),
+    ));
+    app.world_mut()
+        .run_system_once(nova_assets::register_bundles_for_test)
+        .expect("register_bundles runs");
+    app
+}
+
+pub(super) fn write_base_and_frontier(root: &Path) {
+    write_base_nova_bundle(root);
+    write_asset(
+        root,
+        "mods/frontier/frontier.bundle.ron",
+        r#"(
+            content: ["frontier.nova"],
+            meta: (
+                name: "Frontier Drives",
+                version: "1.0.0",
+            ),
+        )"#,
+    );
+    write_asset(root, "mods/frontier/frontier.nova", FRONTIER_MOD_NOVA);
+    write_asset(
+        root,
+        "mods.catalog.ron",
+        r#"(mods: [
+            (id: "base", bundle: "base/base.bundle.ron", base: true),
+            (id: "frontier", bundle: "mods/frontier/frontier.bundle.ron"),
+        ])"#,
+    );
+}

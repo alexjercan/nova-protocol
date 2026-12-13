@@ -20,14 +20,8 @@ use bevy::{
 };
 use nova_assets::prelude::*;
 use nova_gameplay::{
-    prelude::{
-        GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-        ShipInventory, StationEconomyRule,
-    },
-    test_support::{
-        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-    },
+    prelude::{GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ShipInventory},
+    test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaModdingPlugin,
@@ -68,42 +62,6 @@ fn headless_app() -> App {
 
 /// A minimal valid price table, with no cluster or role rules. A synthetic base
 /// pack needs one: the merge refuses a base bundle that states none.
-fn price_table() -> Content {
-    Content::PriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor {
-                ask: 1.5,
-                bid: 1.25,
-            },
-            glut: PriceFactor { ask: 0.9, bid: 0.5 },
-            glut_share: 3.0,
-            unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_000.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: vec![],
-        roles: vec![],
-    })
-}
 
 /// Pump updates until `handle`'s recursive dependency load state is `Loaded`,
 /// panicking on failure or timeout.
@@ -609,8 +567,7 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
         base: nova_ship::prelude::BaseSectionConfig {
             id: "nan_thruster".to_string(),
             health: 100.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
+
             ..Default::default()
         },
         kind: nova_ship::prelude::SectionKind::Thruster(
@@ -626,29 +583,13 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
         .add(ContentAsset(vec![
             Content::Section(Box::new(nan_thruster)),
             // The merge refuses a section no research node opens.
-            Content::ResearchNode(nova_gameplay::prelude::ResearchNodeDesign {
-                id: "nan-fixture/thruster".into(),
-                name: "NaN thruster".to_string(),
-                about: "The NaN fixture's thruster.".to_string(),
-                tier: nova_gameplay::prelude::CraftTierType::T1,
-                needs: vec!["base/t1_core".into()],
-                units: 1,
-                unit_secs: 1.0,
-                packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
-                effects: vec![nova_gameplay::prelude::ResearchEffectType::UnlockSection(
-                    "nan_thruster".to_string(),
-                )],
-                repeats: false,
-                generation: nova_gameplay::prelude::ResearchGenerationType::Always {
-                    threshold: 0.0,
-                },
-            }),
         ]));
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: Default::default(),
             new_game_scenario: None,
             resources: Vec::new(),
@@ -902,14 +843,13 @@ fn base_bundle_declares_the_new_game_start() {
 #[test]
 fn new_game_declaration_is_honored_only_from_base() {
     let mut app = headless_app();
-    // The merge refuses a base pack without every role item or a price table.
+    // The merge refuses a base pack without every role item.
     let base_items = app
         .world_mut()
         .resource_mut::<Assets<ContentAsset>>()
         .add(ContentAsset(
-            std::iter::once(price_table())
+            std::iter::empty()
                 .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
                 .chain(
                     test_research_pack_recipes()
                         .into_iter()
@@ -927,6 +867,7 @@ fn new_game_declaration_is_honored_only_from_base() {
         (
             bundles.add(BundleAsset {
                 content: vec![base_items],
+                nova_files: vec![],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("base_start".to_string()),
                 resources: vec![],
@@ -934,6 +875,7 @@ fn new_game_declaration_is_honored_only_from_base() {
             }),
             bundles.add(BundleAsset {
                 content: vec![],
+                nova_files: vec![],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("hijacked_start".to_string()),
                 resources: vec![],
@@ -1041,12 +983,10 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
     let content = app
         .world_mut()
         .resource_mut::<Assets<ContentAsset>>()
-        // The merge refuses a base pack without every role item or a price table.
+        // The merge refuses a base pack without every role item.
         .add(ContentAsset(
             std::iter::once(Content::Scenario(broken))
-                .chain(std::iter::once(price_table()))
                 .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
                 .chain(
                     test_research_pack_recipes()
                         .into_iter()
@@ -1064,6 +1004,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             resources: vec![],
@@ -1126,14 +1067,7 @@ fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
     );
     assert_eq!(design.category, ItemCategoryType::Parts);
     assert_eq!(design.mass_g, 5_000);
-    assert_eq!(
-        design.market,
-        ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        }
-    );
+    assert_eq!(design.target_price_cr, Some(52));
 
     // The arena's authored `player_spaceship` spawn carries the stock this test moves.
     let scenarios = app.world().resource::<GameScenarios>().clone();
@@ -1174,11 +1108,7 @@ fn fixture_item(id: &str) -> ItemDesign {
         about: format!("{id} fixture item."),
         category: ItemCategoryType::Parts,
         mass_g: 1_000,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 10,
-            bid_cr: 5,
-        },
+        target_price_cr: Some(7),
     }
 }
 
@@ -1197,6 +1127,7 @@ fn fixture_item_bundle(
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta {
                 dependencies: dependencies.iter().map(|dep| dep.to_string()).collect(),
                 ..ModMeta::default()

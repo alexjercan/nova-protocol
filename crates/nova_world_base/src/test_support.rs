@@ -14,15 +14,14 @@ use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectio
 use nova_events::prelude::{EntityId, WorldExtentType};
 use nova_gameplay::prelude::{
     CargoCanisterIdAllocator, Chart, CivilizationRelations, ClockFreeze, DamageMarks,
-    GameTradeProfiles, GoalRecord, JobMixType, JobPostings, Jobs, PlayerSpaceshipMarker,
-    PointRotationOutput, RoleIconType, ShipInventory, ShipInventoryStock, ShipRoleType,
-    StationVisits,
+    GameCargoTables, GoalRecord, JobPostings, Jobs, PlayerSpaceshipMarker, PointRotationOutput,
+    RoleIconType, ShipInventory, ShipInventoryStock, ShipRoleType, StationVisits,
 };
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
     InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
-    OwnedHullIdAllocator, RoleGoal, RoleGoalStep, RoleGoalType, ScenarioConfig, ScenarioMusic,
-    ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
+    OwnedHullIdAllocator, RoleGoal, RoleGoalStep, ScenarioConfig, ScenarioMusic, ScenarioWorldType,
+    SpaceshipConfig, SpentHandlers, StartKit, StartRole,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -38,6 +37,55 @@ use crate::{
     OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE,
 };
 
+/// A small, explicit cargo catalog for the generated-world fixture.
+pub fn fixture_cargo() -> GameCargoTables {
+    use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
+    GameCargoTables::new(
+        [
+            "ship_civilian",
+            "ship_industrial",
+            "ship_armored",
+            "ship_scavenger",
+            "station_ring",
+            "station_spire",
+            "station_yard",
+        ]
+        .map(|id| CargoDesign {
+            id: format!("base/{id}").as_str().into(),
+            items: vec![CargoItemEntry {
+                item: "IronOre".into(),
+                qty: (1, 4),
+                weight: None,
+            }],
+            credits: Some((100, 100)),
+            rolls: 0,
+        }),
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn fixture_asteroid_drops() -> GameCargoTables {
+    use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
+    GameCargoTables::new(
+        [
+            ("rock", "StoneOre"),
+            ("metal", "IronOre"),
+            ("ice", "WaterIce"),
+            ("carbon", "CarbonOre"),
+        ]
+        .map(|(kind, item)| CargoDesign {
+            id: format!("asteroid/{kind}").as_str().into(),
+            items: vec![CargoItemEntry {
+                item: item.into(),
+                qty: (1, 1),
+                weight: None,
+            }],
+            credits: None,
+            rolls: 0,
+        }),
+    )
+}
+
 /// The scenario id the fixture's save names.
 pub const FIXTURE_SCENARIO_ID: &str = "session";
 
@@ -47,6 +95,55 @@ pub const FIXTURE_ROLE_ID: &str = "fixture_role";
 /// The start role catalog a fixture save is checked against: one role,
 /// [`FIXTURE_ROLE_ID`], whose goal asks six bounties for 3,000 cr, then one
 /// owned station for 10,000 cr. Nothing spawns it, so its hull names no
+/// Explicit job definitions used by the world test rigs.
+pub fn fixture_job_designs() -> nova_gameplay::prelude::GameJobDesigns {
+    use nova_gameplay::prelude::{GameJobDesigns, JobDesign, JobDesignId, JobKind};
+    use nova_lang::ast::Expr;
+    GameJobDesigns(
+        [
+            ("test/0_delivery", "Delivery", JobKind::Delivery, 3, 300.0),
+            ("test/1_salvage", "Salvage", JobKind::Salvage, 3, 500.0),
+            ("test/2_escort", "Escort", JobKind::Escort, 1, 2000.0),
+            ("test/3_distress", "Distress", JobKind::Distress, 2, 600.0),
+            (
+                "base/raider_bounty",
+                "Bounties handed in",
+                JobKind::Bounty,
+                4,
+                3000.0,
+            ),
+            ("test/5_supply", "Supply", JobKind::Supply, 2, 800.0),
+            (
+                "base/first_station",
+                "Stations owned",
+                JobKind::OwnStation,
+                0,
+                10000.0,
+            ),
+        ]
+        .into_iter()
+        .map(|(id, name, kind, weight, reward)| {
+            let id = JobDesignId::from(id);
+            (
+                id.clone(),
+                JobDesign {
+                    id,
+                    name: name.into(),
+                    kind,
+                    weight,
+                    player_filter: None,
+                    items: Vec::new(),
+                    item_category: None,
+                    qty: None,
+                    targets: Vec::new(),
+                    reward_cr: Expr::Number(reward),
+                },
+            )
+        })
+        .collect(),
+    )
+}
+
 /// design.
 pub fn fixture_roles() -> GameStartRoles {
     GameStartRoles(vec![StartRole {
@@ -59,22 +156,20 @@ pub fn fixture_roles() -> GameStartRoles {
             credits: 300,
             stock: ShipInventoryStock::default(),
         },
-        jobs: JobMixType::Trade,
         goal: RoleGoal {
             title: "A goal".to_string(),
             steps: vec![
                 RoleGoalStep {
-                    kind: RoleGoalType::KillList { hulls: 6 },
-                    reward_cr: 3_000,
+                    job: "base/raider_bounty".into(),
+                    count: 6,
                 },
                 RoleGoalStep {
-                    kind: RoleGoalType::StationsOwned { stations: 1 },
-                    reward_cr: 10_000,
+                    job: "base/first_station".into(),
+                    count: 1,
                 },
             ],
         },
         research_grants: Vec::new(),
-        fitted_section_perks: Vec::new(),
         lore: String::new(),
     }])
 }
@@ -95,10 +190,25 @@ pub fn fixture_loaded() -> LoadedSectionPacks {
     }
 }
 
-/// The research tree over the fixture packs
-/// ([`ship_layout::fixture::research_tree`](crate::ship_layout::fixture::research_tree)).
+/// Free starting research used by save fixtures.
 pub fn fixture_research() -> nova_gameplay::prelude::GameResearchTree {
-    crate::ship_layout::fixture::research_tree(&crate::ship_layout::fixture::packs())
+    use nova_gameplay::prelude::{GameResearchTree, ResearchNodeDesign};
+    GameResearchTree::new([ResearchNodeDesign {
+        id: "fixture/root".into(),
+        name: "Fixture".into(),
+        about: "Starting knowledge.".into(),
+        needs: vec![],
+        units: 0,
+        unit_secs: 0.0,
+        packs: Default::default(),
+        effects: vec![],
+        repeats: false,
+    }])
+}
+
+/// Start-available assembly recipes for the fixture parts.
+pub fn fixture_recipes() -> nova_gameplay::prelude::GameRecipes {
+    crate::ship_layout::fixture::section_recipes(&crate::ship_layout::fixture::packs())
 }
 
 /// One style for each role's [`role_style_id`] and each station archetype's
@@ -177,10 +287,9 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &loaded,
         &fixture_styles(),
         &items,
-        &nova_gameplay::prelude::GameConsumables::default(),
-        &nova_gameplay::prelude::GameRecipes::default(),
-        &crate::test_support::fixture_research(),
-        &GameTradeProfiles::default(),
+        &fixture_recipes(),
+        &fixture_research(),
+        &fixture_cargo(),
         WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and station archetype has a style");
@@ -198,6 +307,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     // station's research against it.
     world.insert_resource(fixture_research());
     world.insert_resource(fixture_roles());
+    world.insert_resource(fixture_job_designs());
     world.insert_resource(WorldConfig {
         seed: 42,
         sector_edge: OPEN_WORLD_SECTOR_EDGE,
@@ -248,9 +358,11 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &fixture_research(),
         &[],
     ));
-    world.init_resource::<GameTradeProfiles>();
+    world.insert_resource(fixture_cargo());
     // A Load checks each saved craft job against the recipe catalog.
-    world.init_resource::<nova_gameplay::prelude::GameRecipes>();
+    if !world.contains_resource::<nova_gameplay::prelude::GameRecipes>() {
+        world.insert_resource(fixture_recipes());
+    }
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.init_resource::<nova_gameplay::prelude::GameEncounters>();
     world.init_resource::<nova_gameplay::prelude::Encounters>();

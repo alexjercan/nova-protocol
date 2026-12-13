@@ -458,7 +458,6 @@ fn register_the_scenario(
     ships: Res<GameShipDesigns>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
-    profiles: Res<GameTradeProfiles>,
 ) {
     let mut scenario = scenarios
         .get(OPEN_WORLD_SCENARIO_ID)
@@ -484,7 +483,6 @@ fn register_the_scenario(
         &HashSet::from([scenario.id.clone()]),
         &items,
         &styles,
-        &profiles,
     );
     let errors: Vec<&str> = issues
         .iter()
@@ -695,7 +693,7 @@ mod smoke {
             job.reward.total_cr() == POST_REWARD_CR
                 && matches!(
                     &job.kind,
-                    JobType::Procure { item, count } if *item == goods && *count == GOODS_ASKED
+                    JobType::Delivery { item, count } if *item == goods && *count == GOODS_ASKED
                 )
         });
         assert!(
@@ -750,7 +748,7 @@ mod smoke {
                     job.reward.total_cr() == POST_REWARD_CR
                         && matches!(
                             &job.kind,
-                            JobType::Procure { item, count }
+                            JobType::Delivery { item, count }
                                 if *item == goods && *count == GOODS_ASKED
                         )
                 })

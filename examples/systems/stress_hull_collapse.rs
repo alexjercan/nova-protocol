@@ -560,12 +560,12 @@ fn collapse_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
                 },
                 at(
                     "controller".to_string(),
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 at(
                     "thruster".to_string(),
-                    BASIC_THRUSTER_SECTION_ID,
+                    "basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],
@@ -582,9 +582,9 @@ fn collapse_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
                 .into_iter()
                 .map(|cell| {
                     let plate = if cell == BRIDGE_CELL {
-                        BASIC_CONTROLLER_SECTION_ID
+                        "basic_controller_section"
                     } else {
-                        REINFORCED_HULL_SECTION_ID
+                        "reinforced_hull_section"
                     };
                     at(
                         format!("cell_{}_{}_{}", cell.x, cell.y, cell.z),

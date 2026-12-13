@@ -502,11 +502,11 @@ impl JobIconType {
     /// The icon of a job kind.
     pub(crate) const fn of(kind: &JobType) -> Self {
         match kind {
-            JobType::Procure { .. } => Self::Bring,
-            JobType::Recover { .. } => Self::Recover,
+            JobType::Delivery { .. } => Self::Bring,
+            JobType::Salvage { .. } => Self::Recover,
             JobType::Escort { .. } => Self::Escort,
             JobType::Distress { .. } => Self::Answer,
-            JobType::Neutralize { .. } => Self::Neutralize,
+            JobType::Bounty { .. } => Self::Neutralize,
             JobType::Supply { .. } => Self::Supply,
         }
     }

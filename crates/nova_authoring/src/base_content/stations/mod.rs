@@ -7,9 +7,7 @@
 //! drive. Generated worlds generate their own stations
 //! (`nova_world_base`'s `generate_station`).
 
-use nova_gameplay::prelude::{
-    CraftTierType, ItemRoleType, ResearchNodeDesignId, ShipInventoryStock,
-};
+use nova_gameplay::prelude::{ResearchNodeDesignId, ShipInventoryStock};
 use nova_scenario::prelude::{
     ShipDesign, ShipIntegrityConfig, StationDesign, StationDesignPrototype,
     STATION_COLLAPSE_THRESHOLD,
@@ -22,18 +20,9 @@ use super::{
     research::T1_CORE,
     ships,
 };
+use crate::base_content::items::{HULL_PLATE, MEDKIT, RATIONS, SALVAGED_PARTS};
 
-/// Grams the waystation stores for the ships that dock with it: ten hull
-/// plates' worth, a tenth of its own 1.7 t hold.
-const WAYSTATION_STORAGE_CAP_G: u32 = 100_000;
-
-/// The research nodes the waystation holds: the T2 spine, Steel among it,
-/// and the T1 nodes every generated station holds. It opens the root's
-/// sections, the single and twin PDC, the mining beam and the Serpent and
-/// Lance bays. It has no
-/// civilization to draw a branch, and it must not build a mid-tier railgun
-/// lance or capital drive for a ring-0 hull, whatever parts its hold
-/// carries.
+/// Research that opens the waystation's parts and item recipes.
 const WAYSTATION_RESEARCH: [&str; 12] = [
     T1_CORE,
     "base/pdc_ammo",
@@ -67,10 +56,7 @@ fn waystation(assets: &BaseContentAssets) -> StationDesignPrototype {
     }
 }
 
-/// The waystation's design: the block hull, the
-/// T2 spine it holds and a repair and trade stock. It stands
-/// at the [`CraftTierType::T2`] floor: it crafts steel, armor plate and
-/// torpedoes, and no T3 recipe such as rail slugs, as it builds no railgun.
+/// The waystation's hull, known research, and repair and trade stock.
 fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
     StationDesign {
         hull: ShipDesign {
@@ -83,18 +69,17 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
             .into_iter()
             .map(ResearchNodeDesignId::from)
             .collect(),
-        advancement: CraftTierType::T2.floor(),
-        storage_cap_g: WAYSTATION_STORAGE_CAP_G,
+        advancement: 0.25,
         // Repair and rescue stock, the two trade goods and enough section
         // parts to rebuild a PDC, a small drive, a controller and three
         // light hull blocks: 80 kg of plates, 8 kg of medkits, 40 kg of
         // food, 250 kg of salvage and 480 kg of section parts in a 1.7 t
         // hold.
         stock: ShipInventoryStock::new([
-            (ItemRoleType::HullPlate.into(), 8),
-            (ItemRoleType::Medkit.into(), 4),
-            (ItemRoleType::Rations.into(), 20),
-            (ItemRoleType::SalvagedParts.into(), 10),
+            (HULL_PLATE.into(), 8),
+            (MEDKIT.into(), 4),
+            (RATIONS.into(), 20),
+            (SALVAGED_PARTS.into(), 10),
             (PANEL.into(), 6),
             (FRAME.into(), 5),
             (MECHANISM.into(), 2),
@@ -103,6 +88,5 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
         ]),
         credits: 5_000,
         // Its one collar: no AI ship takes it, so the player always docks.
-        kept_port: ships::BLOCK_PORT_COLLAR_SECTION_ID.to_string(),
     }
 }

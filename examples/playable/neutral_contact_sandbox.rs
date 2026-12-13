@@ -207,6 +207,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
         ..raider
     };
     let station = StationConfig {
+        market: None,
         design: StationDesignSource::Inline(
             generated_station_design(
                 world.resource::<LoadedSectionPacks>(),

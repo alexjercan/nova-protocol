@@ -31,7 +31,7 @@ pub mod prelude {
 
 use bevy::{asset::AssetPath, prelude::*};
 use nova_gameplay::prelude::GameStates;
-use nova_modding::prelude::{BundleAsset, ContentAsset};
+use nova_modding::prelude::{BundleAsset, ContentAsset, NovaFileAsset};
 
 use crate::{mod_set::DownloadedMods, plugin::GameAssetsStates};
 
@@ -77,6 +77,7 @@ pub fn restart_for_content(
     asset_server: Res<AssetServer>,
     bundles: Res<Assets<BundleAsset>>,
     contents: Res<Assets<ContentAsset>>,
+    nova_files: Res<Assets<NovaFileAsset>>,
     mut downloaded: ResMut<DownloadedMods>,
     mut assets_state: ResMut<NextState<GameAssetsStates>>,
     mut game_state: ResMut<NextState<GameStates>>,
@@ -90,7 +91,13 @@ pub fn restart_for_content(
     let content_paths = contents
         .ids()
         .filter_map(|id| asset_server.get_path(id).map(AssetPath::into_owned));
-    let paths: Vec<AssetPath<'static>> = bundle_paths.chain(content_paths).collect();
+    let nova_paths = nova_files
+        .ids()
+        .filter_map(|id| asset_server.get_path(id).map(AssetPath::into_owned));
+    let paths: Vec<AssetPath<'static>> = bundle_paths
+        .chain(content_paths)
+        .chain(nova_paths)
+        .collect();
     let files = paths.len();
     for path in paths {
         asset_server.reload(path);
@@ -121,10 +128,14 @@ pub fn restart_for_content(
 /// signal there is.
 pub fn remerge_on_replaced_content(
     mut events: MessageReader<AssetEvent<ContentAsset>>,
+    mut nova_events: MessageReader<AssetEvent<NovaFileAsset>>,
     mut downloaded: ResMut<DownloadedMods>,
 ) {
     let mut replaced = false;
     for event in events.read() {
+        replaced |= matches!(event, AssetEvent::Modified { .. });
+    }
+    for event in nova_events.read() {
         replaced |= matches!(event, AssetEvent::Modified { .. });
     }
     if replaced {

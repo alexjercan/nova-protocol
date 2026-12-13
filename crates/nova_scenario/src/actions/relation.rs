@@ -157,7 +157,6 @@ mod tests {
                 civilization: civilization(),
                 role_preference: [1.0; 4],
                 target: BTreeMap::new(),
-                profile: None,
             },
         ));
         world.spawn((ScenarioScopedMarker, rock_id()));

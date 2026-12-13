@@ -168,10 +168,9 @@ pub(super) fn insert_turret_section(
         // so an `Unlimited` one with an authored batch gets none (and the
         // content lint refuses that pairing).
         if let Some(reload) = config.reload.batch() {
-            commands.entity(turret).insert(SectionReload::from_config(
-                reload,
-                TurretSectionConfig::RELOAD_ITEM.into(),
-            ));
+            commands
+                .entity(turret)
+                .insert(SectionReload::from_config(reload, config.ammo.clone()));
         }
     }
 }

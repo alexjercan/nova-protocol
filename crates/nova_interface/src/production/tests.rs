@@ -14,15 +14,15 @@ fn body(name: &str) -> GeneratedBodyId {
 }
 
 fn iron() -> ItemDesignId {
-    ItemRoleType::IronOre.into()
+    "IronOre".into()
 }
 
 fn stone() -> ItemDesignId {
-    ItemRoleType::StoneOre.into()
+    "StoneOre".into()
 }
 
 fn rounds() -> ItemDesignId {
-    ItemRoleType::PdcRound.into()
+    "PdcRound".into()
 }
 
 /// One iron ore and one stone ore make 100 PDC rounds in 90 s.
@@ -30,10 +30,8 @@ fn rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
         inputs: vec![(iron(), 1), (stone(), 1)],
-        output: (rounds(), 100),
-        duration_secs: 90.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(90.0),
     }
 }
 
@@ -42,10 +40,8 @@ fn stone_rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/stone_rounds"),
         inputs: vec![(stone(), 1)],
-        output: (rounds(), 100),
-        duration_secs: 60.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(60.0),
     }
 }
 

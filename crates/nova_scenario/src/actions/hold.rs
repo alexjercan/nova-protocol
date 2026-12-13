@@ -479,7 +479,7 @@ mod tests {
     }
 
     fn iron_ore() -> ItemDesignId {
-        ItemDesignId::from(ItemRoleType::IronOre)
+        ItemDesignId::from("IronOre")
     }
 
     fn ore_held(world: &World, ship: Entity) -> u32 {

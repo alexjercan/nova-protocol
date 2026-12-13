@@ -489,7 +489,6 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
         })
         .collect();
     traders.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    let table = world.resource::<GamePriceTable>().0.clone();
     for (_, id, trader, home) in traders {
         let home_at = stations.iter().find(|s| s.entity == home)?.at;
         let mut markets: Vec<&Candidate> = stations
@@ -510,12 +509,7 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
             let wanted = keeps
                 .target
                 .keys()
-                .map(|item| {
-                    (
-                        market_demand(&table, keeps, item, stock.count(item)),
-                        item.clone(),
-                    )
-                })
+                .map(|item| (market_demand(keeps, item, stock.count(item)), item.clone()))
                 .filter(|(demand, _)| *demand > 0)
                 .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
             if let Some((demand, item)) = wanted {

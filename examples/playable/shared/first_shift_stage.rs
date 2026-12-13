@@ -170,6 +170,7 @@ fn rock(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             kind: kind.clone(),
             destroy_sound: Some(AssetRef::from("base/sounds/destroy_rock.wav")),
             radius,

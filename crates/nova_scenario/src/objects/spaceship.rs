@@ -1900,7 +1900,7 @@ pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
     let presentation = &design.presentation;
     (
         collapse_threshold,
-        ShipSkin(presentation.skin),
+        ShipSkin(true),
         ShipStyle {
             style: presentation.style.clone(),
             palette: presentation.palette.clone(),
@@ -1925,6 +1925,8 @@ pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
 
 fn insert_spaceship_sections(
     add: On<Add<SpaceshipRootMarker>>,
+    hull_repairs: Option<Res<nova_gameplay::prelude::GameHullRepairs>>,
+    recipes: Option<Res<nova_gameplay::prelude::GameRecipes>>,
     mut commands: Commands,
     game_sections: Res<GameSections>,
     game_designs: Res<GameShipDesigns>,
@@ -2053,6 +2055,26 @@ fn insert_spaceship_sections(
         }
     });
     let section_count = design_sections.len();
+    let repair_rules: BTreeMap<_, _> = thawing
+        .as_ref()
+        .into_iter()
+        .flat_map(|state| &state.repairs)
+        .filter(|job| matches!(job.work, SavedRepairWorkType::Plates { .. }))
+        .filter_map(|job| {
+            design_sections
+                .iter()
+                .find(|section| section.id == job.section)
+        })
+        .map(|section| {
+            (
+                section.id.clone(),
+                nova_ship::prelude::resolve_repair_rule(
+                    &section.config.base.id,
+                    hull_repairs.as_deref(),
+                ),
+            )
+        })
+        .collect();
     // A thawed rebuild job takes its section's parts from the design, which
     // the root takes next.
     let rebuild_parts: BTreeMap<String, BTreeMap<ItemDesignId, u32>> = thawing
@@ -2065,7 +2087,12 @@ fn insert_spaceship_sections(
                 .iter()
                 .find(|section| section.id == job.section)
         })
-        .map(|section| (section.id.clone(), section.config.base.build.parts.clone()))
+        .filter_map(|section| {
+            let recipe = recipes
+                .as_deref()?
+                .section_recipe(&section.config.base.id)?;
+            Some((section.id.clone(), recipe.inputs.iter().cloned().collect()))
+        })
         .collect();
     // A thaw keeps the magazine's fill and its last push; the capacity is
     // always fresh, off THIS spawn's resolved section count, not the one the
@@ -2169,6 +2196,7 @@ fn insert_spaceship_sections(
                         job.restore(
                             |id| thawed_sections.get(id).copied(),
                             |id| rebuild_parts.get(id).cloned(),
+                            |id| repair_rules[id].clone(),
                         )
                     })
                     .collect(),
@@ -2886,10 +2914,24 @@ mod tests {
     fn a_running_plate_job_rescue_call_and_craft_queue_resume_after_a_save_and_load() {
         use std::time::Duration;
 
+        const HULL_PLATE_HEALTH: f32 = 20.0;
+        const PLATE_REPAIR_SECS: f32 = 4.0;
+
         use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
+        app.insert_resource(GameHullRepairs(BTreeMap::from([(
+            IdPattern::Any,
+            HullRepairDecl {
+                target: IdPattern::Any,
+                item: SlashId::new("HullPlate"),
+                health: f64::from(HULL_PLATE_HEALTH),
+                duration_secs: f64::from(PLATE_REPAIR_SECS),
+                span: default(),
+            },
+        )])));
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
             PLATE_REPAIR_SECS,
         )));
@@ -2908,17 +2950,12 @@ mod tests {
             ),
         );
         let items = test_items();
-        let rounds = ItemDesignId::from(ItemRoleType::PdcRound);
+        let rounds = ItemDesignId::from("PdcRound");
         let recipe = RecipeDesign {
             id: RecipeDesignId::from("test/pdc_round"),
-            inputs: vec![
-                (ItemRoleType::IronOre.into(), 1),
-                (ItemRoleType::StoneOre.into(), 1),
-            ],
-            output: (rounds.clone(), 100),
-            duration_secs: 3.0 * PLATE_REPAIR_SECS,
-            station_fee_cr: 2,
-            tier: CraftTierType::T1,
+            inputs: vec![("IronOre".into(), 1), ("StoneOre".into(), 1)],
+            output: nova_gameplay::prelude::RecipeOutput::Item(rounds.clone(), 100),
+            duration_secs: Some(3.0 * PLATE_REPAIR_SECS),
         };
         let world = app.world_mut();
         world.insert_resource(GameRecipes::new([recipe.clone()]));
@@ -2967,15 +3004,24 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("section {id} is live"))
         };
-        let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+        let plate = ItemDesignId::from("HullPlate");
         let bow = section(world, ship, "bow");
         world.get_mut::<Health>(bow).unwrap().current = 50.0;
         world
             .entity_mut(ship)
             .insert(ShipInventory::new(&items, 1_000_000, [(plate.clone(), 1)]));
-        let mut job = RepairJob::plates("bow".to_string(), bow, "HULL-1".to_string(), 2);
+        let mut job = RepairJob::plates(
+            "bow".to_string(),
+            bow,
+            "HULL-1".to_string(),
+            2,
+            ("HullPlate".into(), 20.0, 4.0),
+        );
         job.work = RepairWorkType::Plates {
             entity: bow,
+            item: plate.clone(),
+            health: HULL_PLATE_HEALTH,
+            duration_secs: PLATE_REPAIR_SECS,
             queued: 2,
             spent: 1,
             elapsed_secs: 1.0,
@@ -3001,13 +3047,9 @@ mod tests {
                 mode: CraftModeType::Ship,
                 queued: 2,
                 done: 1,
-                elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,
+                elapsed_secs: recipe.batch_secs() - PLATE_REPAIR_SECS,
                 feeds: Default::default(),
-                held: [
-                    (ItemRoleType::IronOre.into(), 1),
-                    (ItemRoleType::StoneOre.into(), 1),
-                ]
-                .into(),
+                held: [("IronOre".into(), 1), ("StoneOre".into(), 1)].into(),
                 job: None,
             }],
             next_id: 5,
@@ -3042,6 +3084,9 @@ mod tests {
             jobs.0[0].work,
             RepairWorkType::Plates {
                 entity: bow,
+                item: plate.clone(),
+                health: HULL_PLATE_HEALTH,
+                duration_secs: PLATE_REPAIR_SECS,
                 queued: 2,
                 spent: 1,
                 elapsed_secs: 1.0,
@@ -4240,10 +4285,7 @@ mod tests {
                         sections: vec![hull("bow", 0.0), hull("stern", 1.0)],
                         ..default()
                     }),
-                    inventory: ShipInventoryStock::new([(
-                        ItemDesignId::from(ItemRoleType::HullPlate),
-                        plates,
-                    )]),
+                    inventory: ShipInventoryStock::new([(ItemDesignId::from("HullPlate"), plates)]),
                     ..default()
                 }),
             ))
@@ -4336,10 +4378,7 @@ mod tests {
         let inventory = world.entity(ship).get::<ShipInventory>().unwrap();
         assert_eq!(inventory.capacity_g(), 200_000);
         assert_eq!(inventory.used_g(&test_items()), 120_000);
-        assert_eq!(
-            inventory.count(&ItemDesignId::from(ItemRoleType::HullPlate)),
-            12
-        );
+        assert_eq!(inventory.count(&ItemDesignId::from("HullPlate")), 12);
         assert!(world.entity(ship).get::<ShipInventoryStock>().is_none());
     }
 

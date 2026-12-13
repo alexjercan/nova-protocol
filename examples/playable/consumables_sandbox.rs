@@ -129,10 +129,10 @@ fn player_ship() -> SpaceshipConfig {
         controller: SpaceshipController::Player(PlayerControllerConfig::default()),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![
-                section("controller", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
-                section(DAMAGED_SECTION, REINFORCED_HULL_SECTION_ID, Vec3::NEG_Y),
-                section("port", DOCKING_PORT_SECTION_ID, Vec3::NEG_Z),
-                section("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z),
+                section("controller", "basic_controller_section", Vec3::ZERO),
+                section(DAMAGED_SECTION, "reinforced_hull_section", Vec3::NEG_Y),
+                section("port", "docking_port_section", Vec3::NEG_Z),
+                section("drive", "basic_thruster_section", Vec3::Z),
             ],
             ..default()
         }),

@@ -628,7 +628,7 @@ mod tests {
         let canister = world
             .spawn((
                 cargo_canister(
-                    CargoCanister::new(&test_items(), &ItemRoleType::HullPlate.into(), 1),
+                    CargoCanister::new(&test_items(), &"HullPlate".into(), 1),
                     at,
                     Vec3::ZERO,
                     AssetRef::from("canister.glb#Scene0"),

@@ -18,11 +18,13 @@
 
 use bevy::prelude::*;
 
+use crate::inventory::prelude::{CreditChangeCauseType, ShipCredits, ShipInventoryReports};
+
 /// Glob-import surface: `use nova_gameplay::goal::prelude::*`.
 pub mod prelude {
     pub use super::{
-        plan_goal_hand_in, GoalHandInRefusalType, GoalLine, GoalProgress, GoalRecord, GoalStep,
-        GoalStepDone, GoalStepHandedIn,
+        apply_goal_hand_in, plan_goal_hand_in, GoalHandInRefusalType, GoalLine, GoalProgress,
+        GoalRecord, GoalStep, GoalStepDone, GoalStepHandedIn,
     };
 }
 
@@ -164,6 +166,8 @@ pub enum GoalHandInRefusalType {
     NotCurrent,
     /// The step's line is short of its need.
     NotMet,
+    /// The payout would overflow the player's balance.
+    CreditOverflow,
 }
 
 /// The reward the hand-in of `step` pays, if `progress` and `record` allow
@@ -187,6 +191,29 @@ pub fn plan_goal_hand_in(
         return Err(GoalHandInRefusalType::NotMet);
     }
     Ok(goal_step.reward_cr)
+}
+
+/// Pay and stamp a charter step as one transaction. No station funds the payout.
+///
+/// # Errors
+///
+/// A refused step or an overflowing balance leaves the record and hold unchanged.
+pub fn apply_goal_hand_in(
+    progress: &GoalProgress,
+    record: &mut GoalRecord,
+    step: usize,
+    play_seconds: f64,
+    credits: &mut ShipCredits,
+    reports: &mut ShipInventoryReports,
+) -> Result<GoalStepHandedIn, GoalHandInRefusalType> {
+    let reward_cr = plan_goal_hand_in(progress, record, step)?;
+    let paid_cr = credits
+        .0
+        .checked_add(reward_cr)
+        .ok_or(GoalHandInRefusalType::CreditOverflow)?;
+    reports.change_credits(credits, paid_cr, CreditChangeCauseType::GoalReward);
+    record.paid_at.push(play_seconds);
+    Ok(GoalStepHandedIn { step, reward_cr })
 }
 
 /// Raised by the open world the frame the current goal step reads met: its

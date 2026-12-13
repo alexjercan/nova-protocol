@@ -255,6 +255,7 @@ fn orbit_range(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Inline(yard),
             allegiance: Allegiance::Neutral,
             derelict: false,

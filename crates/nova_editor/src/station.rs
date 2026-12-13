@@ -15,38 +15,21 @@
 //! controller, or a hull whose sections do not make one connected ship.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_gameplay::prelude::{
-    GameItems, GameResearchTree, ItemDesignId, ItemRoleType, ShipInventoryStock,
-};
+use nova_gameplay::prelude::{GameItems, GameResearchTree, ItemCategoryType, ShipInventoryStock};
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
     ShipDesign, ShipDesignSource, ShipIntegrityConfig, StationDesign, StationDesignId,
     StationDesignPrototype, STATION_COLLAPSE_THRESHOLD,
 };
-use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
+use nova_ship::prelude::{GameSections, GameStyles};
 
 use crate::{
     project::ids::design_id,
     scenario::{ship_design, HullForm, LoweredFleet, LoweredShip, SANDBOX_ID},
 };
 
-/// Grams a sandbox station stores for a docked ship: the base waystation's
-/// cap, so a docked ship reads the same store here as at a shipped station.
-const STORAGE_CAP_G: u32 = 100_000;
-
 /// The credits a sandbox station trades with: the base waystation's.
 const CREDITS: u32 = 5_000;
-
-/// The goods a sandbox station opens with, before the hold cuts them: the
-/// base waystation's role goods, in the order the hold is filled.
-///
-/// Roles rather than the waystation's section parts, because a role item is
-/// one every item pack must carry, so the line resolves under any mod set.
-const STOCK: [(ItemRoleType, u32); 3] = [
-    (ItemRoleType::HullPlate, 8),
-    (ItemRoleType::Rations, 20),
-    (ItemRoleType::SalvagedParts, 10),
-];
 
 /// What a sandbox station says about itself in a picker.
 const ABOUT: &str = "A station built in the sandbox editor.";
@@ -104,17 +87,8 @@ pub(crate) fn station_design(
             // Every part it builds may be fired from its hold, so it crafts
             // every recipe.
             advancement: 1.0,
-            storage_cap_g: STORAGE_CAP_G,
             stock: stock_within(u64::from(resolved.cargo_capacity_g()), items),
             credits: CREDITS,
-            // A hull with no docking port keeps an empty id, which the lint
-            // refuses with the missing port.
-            kept_port: resolved
-                .sections
-                .iter()
-                .find(|section| matches!(section.config.kind, SectionKind::Docking(_)))
-                .map(|section| section.id.clone())
-                .unwrap_or_default(),
         },
     }
 }
@@ -132,27 +106,32 @@ pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip
     };
     held.name == ship.station_name()
         && held.about == ABOUT
-        && held.design.storage_cap_g == STORAGE_CAP_G
         && held.design.credits == CREDITS
         && format!("{:?}", held.design.hull) == format!("{hull:?}")
 }
 
-/// [`STOCK`], cut to `capacity_g` in the order it is listed.
+/// Trade goods cut to the hull capacity, in category and catalog ID order.
 fn stock_within(capacity_g: u64, items: &GameItems) -> ShipInventoryStock {
     let mut free_g = capacity_g;
     let mut lines = Vec::new();
-    for (role, wanted) in STOCK {
-        let id = ItemDesignId::from(role);
-        let Some(item) = items.get(&id) else {
-            continue;
-        };
-        let fits = free_g / u64::from(item.mass_g.max(1));
-        let count = u32::try_from(fits.min(u64::from(wanted))).unwrap_or(wanted);
-        if count == 0 {
-            continue;
+    for (category, wanted) in [
+        (ItemCategoryType::Repair, 8),
+        (ItemCategoryType::Food, 20),
+        (ItemCategoryType::Parts, 10),
+    ] {
+        for item in items
+            .iter()
+            .filter(|item| item.category == category && item.is_traded())
+        {
+            let id = item.id.clone();
+            let fits = free_g / u64::from(item.mass_g.max(1));
+            let count = u32::try_from(fits.min(u64::from(wanted))).unwrap_or(wanted);
+            if count == 0 {
+                continue;
+            }
+            free_g -= item.stack_mass_g(count);
+            lines.push((id, count));
         }
-        free_g -= item.stack_mass_g(count);
-        lines.push((id, count));
     }
     ShipInventoryStock::new(lines)
 }

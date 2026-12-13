@@ -14,6 +14,7 @@ fn installed(id: &str, resources: &[&str]) -> World {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
@@ -71,6 +72,7 @@ fn a_picked_model_takes_the_scene_label_a_mesh_ref_needs() {
 fn download(world: &mut World, id: &str, resources: &[&str]) {
     let asset = BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),

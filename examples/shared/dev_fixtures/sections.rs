@@ -24,16 +24,6 @@ const LANCE_CELLS: Vec3 = Vec3::new(1.0, 1.0, 3.0);
 /// fixture guns are no harder to shoot off than the balanced one.
 const SIEGE_SECTION_HEALTH: f32 = 180.0;
 
-/// A recipe over the base parts, at the base strip share.
-fn recipe(credits: u32, parts: &[(&str, u32)]) -> BuildRecipe {
-    BuildRecipe {
-        credits,
-        parts: parts.iter().map(|&(id, n)| (id.into(), n)).collect(),
-        strip_yield: 0.5,
-        strip_keep: None,
-    }
-}
-
 fn art(path: &str) -> AssetRef<WorldAsset> {
     AssetRef::from(format!("base/gltf/{path}"))
 }
@@ -60,10 +50,9 @@ pub fn siege_railgun_lance() -> SectionConfig {
                 .to_string(),
             health: SIEGE_SECTION_HEALTH,
             density: 1.0,
-            advancement: 1.0,
-            draw_weight: 1.0,
-            // The catalog lance's row: the same casing and rails.
-            build: recipe(300, &[("Capacitor", 3), ("Frame", 3), ("Panel", 6)]),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(sound("explosion")),
             // Three cells long, and the collider has to claim all of it.
             collider: Some(SectionCollider::Cuboid { size: LANCE_CELLS }),
@@ -73,6 +62,7 @@ pub fn siege_railgun_lance() -> SectionConfig {
             animations: lance_charge_bolt(),
         },
         kind: SectionKind::Railgun(RailgunSectionConfig {
+            ammo: "RailSlug".into(),
             render_mesh: Some(art("railgun_lance.glb#Scene0")),
             render_mesh_transform: None,
             // ON the brake face: the recoil is applied at this point, so a
@@ -118,18 +108,9 @@ pub fn siege_torpedo_bay() -> SectionConfig {
                 .to_string(),
             health: 100.0,
             density: 1.0,
-            advancement: 1.0,
-            draw_weight: 1.0,
-            // The catalog bay's row: the same tube.
-            build: recipe(
-                150,
-                &[
-                    ("Composite", 1),
-                    ("Mechanism", 1),
-                    ("Panel", 4),
-                    ("Frame", 1),
-                ],
-            ),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(sound("explosion")),
             collider: Some(SectionCollider::Cuboid { size: BAY_CELLS }),
             link_points: bay_link_points(),
@@ -138,6 +119,7 @@ pub fn siege_torpedo_bay() -> SectionConfig {
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
+            ammo: "Torpedo".into(),
             render_mesh: Some(art("bay_tube.glb#Scene0")),
             render_mesh_transform: None,
             projectile_render_mesh: None,
@@ -228,7 +210,6 @@ fn axial_link_points(length: f32, cells: &[(&str, f32)]) -> Vec<LinkPoint> {
         id: "positive_z".to_string(),
         position: Vec3::Z * (length * 0.5),
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     for (face, normal) in [
         ("positive_x", Vec3::X),
@@ -241,7 +222,6 @@ fn axial_link_points(length: f32, cells: &[(&str, f32)]) -> Vec<LinkPoint> {
                 id: format!("{face}_{cell}"),
                 position: normal * 0.5 + Vec3::Z * *z,
                 normal,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }

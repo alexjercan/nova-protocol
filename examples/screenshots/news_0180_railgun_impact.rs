@@ -142,14 +142,10 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         rotation: Quat::IDENTITY,
         source: SectionSource::Inline(section(kind)),
     };
-    let hull = |id: &str, position: Vec3| at(id, REINFORCED_HULL_SECTION_ID, position);
+    let hull = |id: &str, position: Vec3| at(id, "reinforced_hull_section", position);
 
     vec![
-        at(
-            LANCE_ID,
-            RAILGUN_LANCE_SECTION_ID,
-            Vec3::new(0.0, 0.0, -1.0),
-        ),
+        at(LANCE_ID, "railgun_lance_section", Vec3::new(0.0, 0.0, -1.0)),
         hull("mount_port", Vec3::new(-1.0, 0.0, 0.0)),
         hull("mount_starboard", Vec3::new(1.0, 0.0, 0.0)),
         hull("spine_fore", Vec3::new(0.0, 0.0, 1.0)),
@@ -157,7 +153,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         hull("waist_starboard", Vec3::new(1.0, 0.0, 1.0)),
         at(
             "bridge",
-            BASIC_CONTROLLER_SECTION_ID,
+            "basic_controller_section",
             Vec3::new(0.0, 0.0, 2.0),
         ),
         hull("flank_port", Vec3::new(-1.0, 0.0, 2.0)),
@@ -166,12 +162,12 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         hull("spine_aft", Vec3::new(0.0, 0.0, 3.0)),
         at(
             "drive_port",
-            BASIC_THRUSTER_SECTION_ID,
+            "basic_thruster_section",
             Vec3::new(-1.0, 0.0, 3.0),
         ),
         at(
             "drive_starboard",
-            BASIC_THRUSTER_SECTION_ID,
+            "basic_thruster_section",
             Vec3::new(1.0, 0.0, 3.0),
         ),
     ]

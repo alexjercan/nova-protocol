@@ -9,15 +9,15 @@
 //! Two are station structure with sockets on two opposite faces only, so the
 //! derived skin, which clads only socketed faces, leaves their flanks bare:
 //! the truss (sockets on +-Z) runs a spoke or a ring, and the solar panel
-//! (sockets on +-X, a tenth of a cell thick) chains into a wing. Both sockets
-//! are `Bare` dead ends, so the open end of a spoke or a wing stops clean
-//! instead of wearing a cap plate.
+//! (sockets on +-X, a tenth of a cell thick) chains into a wing.
 
 use bevy::prelude::*;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{
+    assets::BaseContentAssets,
+    sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
+};
 
 /// The freight cube: reinforced plate stats in caged-freight art.
 pub(crate) const CARGO_HULL_SECTION_ID: &str = "cargo_hull_section";
@@ -37,17 +37,11 @@ pub(crate) const CAPITAL_BULKHEAD_SECTION_ID: &str = "capital_bulkhead_section";
 /// How thick the solar panel's collider is, as a share of a cell.
 const SOLAR_PANEL_THICKNESS: f32 = 0.1;
 
-/// The cube's sockets whose normals lie on `axis`, the only two a station
-/// structure part offers. Both are dead ends: they mate, but the skin never
-/// clads them.
+/// The two sockets on `axis` that a station structure part offers.
 fn axis_link_points(size: Vec3, axis: Vec3) -> Vec<LinkPoint> {
     box_link_points(size)
         .into_iter()
         .filter(|point| point.normal.dot(axis).abs() > 0.5)
-        .map(|point| LinkPoint {
-            skin: LinkPointSkinType::Bare,
-            ..point
-        })
         .collect()
 }
 
@@ -64,9 +58,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 description: "A reinforced hull section for spaceships.".to_string(),
                 health: 200.0,
                 density: 1.0,
-                advancement: 0.3,
-                draw_weight: 1.0,
-                build: recipes::heavy_hull(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),
@@ -88,9 +82,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // in a short burst rather than in a slugging match.
                 health: 60.0,
                 density: 1.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::light_hull(),
+
+                strip_yield: None,
+                strip_keep: Some("Panel".into()),
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),
@@ -116,9 +110,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                     .to_string(),
                 health: 200.0,
                 density: 1.0,
-                advancement: 0.3,
-                draw_weight: 1.0,
-                build: recipes::heavy_hull(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),
@@ -140,9 +134,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                     .to_string(),
                 health: 200.0,
                 density: 1.0,
-                advancement: 0.3,
-                draw_weight: 1.0,
-                build: recipes::heavy_hull(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),
@@ -166,9 +160,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // to cut, and cutting one is how a ring comes away.
                 health: 120.0,
                 density: 1.0,
-                advancement: 0.2,
-                draw_weight: 1.0,
-                build: recipes::truss_hull(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: axis_link_points(Vec3::ONE, Vec3::Z),
@@ -190,9 +184,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                     .to_string(),
                 health: 40.0,
                 density: 1.0,
-                advancement: 0.5,
-                draw_weight: 1.0,
-                build: recipes::solar_panel(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: Some(SectionCollider::Cuboid {
                     size: Vec3::new(1.0, SOLAR_PANEL_THICKNESS, 1.0),
@@ -215,9 +209,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                     .to_string(),
                 health: 300.0,
                 density: 1.5,
-                advancement: 0.6,
-                draw_weight: 1.0,
-                build: recipes::capital_bulkhead(),
+
+                strip_yield: None,
+                strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),
@@ -236,11 +230,8 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
 mod tests {
     use super::*;
 
-    /// The station structure parts offer exactly two sockets on one axis, so
-    /// the skin leaves their other faces bare, and both are dead ends, so the
-    /// skin leaves an open end bare too.
     #[test]
-    fn station_structure_mates_only_along_its_axis_through_dead_ends() {
+    fn station_structure_mates_only_along_its_axis() {
         let catalog = prototypes(&BaseContentAssets::from_paths());
         for (id, axis) in [
             (TRUSS_HULL_SECTION_ID, Vec3::Z),
@@ -257,13 +248,6 @@ mod tests {
                 .map(|point| point.normal)
                 .collect();
             assert_eq!(normals, vec![axis, -axis], "{id}");
-            assert!(
-                part.base
-                    .link_points
-                    .iter()
-                    .all(|point| point.skin == LinkPointSkinType::Bare),
-                "{id} clads an open end",
-            );
         }
     }
 }

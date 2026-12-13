@@ -183,10 +183,9 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -200,10 +199,9 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
     )
     .unwrap_or_else(|refusal| panic!("encounter sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     commands.insert_resource(session);

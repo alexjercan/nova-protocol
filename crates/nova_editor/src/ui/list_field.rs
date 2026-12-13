@@ -1,4 +1,4 @@
-//! The Inspector's list rows: a section's build parts, a start role's stock and
+//! The Inspector's list rows: a start role's stock and
 //! a campaign's scenarios, each drawn as a [`ListEditor`].
 //!
 //! A row per entry holds a picker of the id, a count where the list counts,

@@ -318,11 +318,11 @@ struct HullRead {
 fn raiders_of(job: &Job) -> Option<u32> {
     match &job.kind {
         JobType::Escort { raiders, .. } => Some(*raiders),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Supply { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 
@@ -330,11 +330,11 @@ fn raiders_of(job: &Job) -> Option<u32> {
 fn hauler_of(job: &Job) -> Option<&GeneratedBodyId> {
     match &job.kind {
         JobType::Escort { hauler, .. } => Some(hauler),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Supply { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 

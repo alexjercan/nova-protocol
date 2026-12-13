@@ -144,7 +144,7 @@ pub mod live {
     pub const ENCOUNTER: &str = "encounter";
     /// Node ids in the loaded research tree.
     pub const NODE: &str = "node";
-    /// What `research unlock` accepts: a node id or a tier band.
+    /// What `research unlock` accepts: a research node ID.
     pub const UNLOCK: &str = "unlock";
 
     /// Every token, so [`noun`] can be pinned against the list by test.
@@ -173,7 +173,7 @@ pub mod live {
             ITEM => "an item id",
             ENCOUNTER => "an encounter id",
             NODE => "a research node id",
-            UNLOCK => "a research node id, T2 or T3",
+            UNLOCK => "a research node ID",
             _ => UNNAMED,
         }
     }
@@ -648,7 +648,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "research unlock",
-        usage: "research unlock <node|T2|T3>",
+        usage: "research unlock <node>",
         summary: "Finish one level of a node and its missing prerequisites",
         class: CommandClass::Cheat,
         form: &[
@@ -656,7 +656,10 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Word("unlock"),
             CommandWord::Need(CommandArg::Live(live::UNLOCK)),
         ],
-        examples: &["research unlock base/pdc_ammo", "research unlock T2"],
+        examples: &[
+            "research unlock base/pdc_ammo",
+            "research unlock base/t2_metallurgy",
+        ],
     },
     CommandSpec {
         name: "encounter start",

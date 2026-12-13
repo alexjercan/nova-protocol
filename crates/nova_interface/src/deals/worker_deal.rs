@@ -130,9 +130,9 @@ pub(crate) fn apply_station_worker_deal_commands(
     mut messages: MessageReader<WorkerDealCommand>,
     mut runtime: ResMut<DealsRuntime>,
     mut commands: Commands,
-    (items, table, clock): (
+    (items, recipes, clock): (
         Option<Res<GameItems>>,
-        Option<Res<GamePriceTable>>,
+        Option<Res<GameRecipes>>,
         Res<WorldClock>,
     ),
     site: StationSite,
@@ -150,8 +150,8 @@ pub(crate) fn apply_station_worker_deal_commands(
     if messages.is_empty() {
         return;
     }
-    let (Some(resolved), Some(items), Some(table)) =
-        (site.resolve(StationSiteType::Refit), items, table)
+    let (Some(resolved), Some(items), Some(recipes)) =
+        (site.resolve(StationSiteType::Refit), items, recipes)
     else {
         messages.clear();
         return;
@@ -183,8 +183,8 @@ pub(crate) fn apply_station_worker_deal_commands(
         .0
         .clone();
     let held = held_sides(resolved.player, &q_fleet);
-    let rule = &table.0.stations;
-    let fee_cr = worker_hire_fee_cr(rule, &items, &design.0);
+    let rule = &STATION_ECONOMY;
+    let fee_cr = worker_hire_fee_cr(rule, &items, &recipes, &design.0);
     let plan = match plan_worker_offer(
         &resolved,
         u64::from(fee_cr),

@@ -7,10 +7,8 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
 use crate::base_content::assets::BaseContentAssets;
 
 /// The emitter prototype id. Only the block fleet mounts it by name.
@@ -43,7 +41,6 @@ fn mining_beam_link_points() -> Vec<LinkPoint> {
         id: id.to_string(),
         position: normal * 0.5,
         normal,
-        skin: LinkPointSkinType::Clad,
     })
     .collect()
 }
@@ -84,9 +81,7 @@ struct MiningBeamSpec<'a> {
     name: &'a str,
     description: &'a str,
     health: f32,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     /// How far down the -Z face a pulse looks for rock.
     reach: Meters,
     /// Seconds between pulses while the key is held.
@@ -105,9 +100,9 @@ fn mining_beam_prototype(meshes: &BaseContentAssets, spec: MiningBeamSpec<'_>) -
             description: spec.description.to_string(),
             health: spec.health,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: Some("Capacitor".into()),
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid { size: Vec3::ONE }),
             link_points: mining_beam_link_points(),
@@ -145,9 +140,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               canisters. Release the key and the tip retracts \
                               before the doors shut.",
                 health: MINING_BEAM_BASE_HEALTH,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::mining_beam(),
+
                 // Provisional stats: 100 m of reach, one pulse a second, and
                 // a carve sphere of 1.5 cells of the rock's own field.
                 reach: Meters(100.0),
@@ -164,9 +157,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               cuts rock within 160 m, pulses every 0.8 s, and \
                               its casing takes more damage before it fails.",
                 health: 110.0,
-                advancement: 0.3,
-                draw_weight: 0.6,
-                build: recipes::long_mining_beam(),
+
                 // The same cut, reached from further out and more often: the
                 // grade buys standoff and tempo, never a bigger sphere.
                 reach: Meters(160.0),

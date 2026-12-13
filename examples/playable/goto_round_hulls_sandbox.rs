@@ -138,6 +138,7 @@ fn waystation(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             allegiance: Allegiance::Neutral,
             derelict: false,

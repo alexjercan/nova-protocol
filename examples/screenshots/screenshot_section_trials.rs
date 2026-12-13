@@ -183,7 +183,7 @@ fn pdc_stand(
     lane_x: Meters,
 ) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("pedestal", REINFORCED_HULL_SECTION_ID, Vec3::ZERO),
+        SectionSpec::new("pedestal", "reinforced_hull_section", Vec3::ZERO),
         // A mount is half a cell: it mates half its own size above the face.
         SectionSpec::new("gun", turret, Vec3::new(0.0, 0.75, 0.0)),
     ];
@@ -206,13 +206,9 @@ fn trial_column(
 ) -> ScenarioObjectConfig {
     let specs = [
         SectionSpec::new("tank", "tank_hull_section", Vec3::new(0.0, -1.0, 0.0)),
-        SectionSpec::new("personnel", REINFORCED_HULL_SECTION_ID, Vec3::ZERO),
+        SectionSpec::new("personnel", "reinforced_hull_section", Vec3::ZERO),
         SectionSpec::new("cargo", "cargo_hull_section", Vec3::new(0.0, 1.0, 0.0)),
-        SectionSpec::new(
-            "core",
-            BASIC_CONTROLLER_SECTION_ID,
-            Vec3::new(0.0, 2.0, 0.0),
-        ),
+        SectionSpec::new("core", "basic_controller_section", Vec3::new(0.0, 2.0, 0.0)),
     ];
     toughened(
         id,
@@ -238,13 +234,9 @@ fn bay_stand(sections: &GameSections) -> ScenarioObjectConfig {
 /// middle one is the walk's pass condition, so nothing here is toughened.
 fn bay_column(sections: &GameSections) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new(
-            "bay_lower",
-            LIGHT_HULL_SECTION_ID,
-            Vec3::new(0.0, -1.0, 0.0),
-        ),
-        SectionSpec::new(BAY_MARK_ID, LIGHT_HULL_SECTION_ID, Vec3::ZERO),
-        SectionSpec::new("bay_upper", LIGHT_HULL_SECTION_ID, Vec3::new(0.0, 1.0, 0.0)),
+        SectionSpec::new("bay_lower", "light_hull_section", Vec3::new(0.0, -1.0, 0.0)),
+        SectionSpec::new(BAY_MARK_ID, "light_hull_section", Vec3::ZERO),
+        SectionSpec::new("bay_upper", "light_hull_section", Vec3::new(0.0, 1.0, 0.0)),
     ];
     placed(
         "bay_column",

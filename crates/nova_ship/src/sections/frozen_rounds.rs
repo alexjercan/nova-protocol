@@ -232,6 +232,7 @@ mod tests {
             .world_mut()
             .spawn((
                 turret_section(TurretSectionConfig {
+                    ammo: "PdcRound".into(),
                     fire_sound: Some(fire_sound),
                     ..default()
                 }),
@@ -441,6 +442,7 @@ mod tests {
             .world_mut()
             .spawn((
                 torpedo_section(TorpedoSectionConfig {
+                    ammo: "Torpedo".into(),
                     fire_rate: 100.0,
                     ammunition: AmmoCapacity::Limited(1),
                     launch_sound: Some(AssetRef::from("base/sounds/torpedo_launch.wav")),

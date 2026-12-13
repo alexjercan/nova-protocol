@@ -237,6 +237,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),
@@ -778,7 +779,7 @@ fn mining_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 .map(|canister| {
                     canister
                         .stacks()
-                        .filter(|(item, _)| item.as_str() == ItemRoleType::StoneOre.id())
+                        .filter(|(item, _)| item.as_str() == "StoneOre")
                         .map(|(_, count)| count)
                         .sum()
                 })
@@ -787,7 +788,7 @@ fn mining_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
             let hold = world
                 .get::<ShipInventory>(player)
                 .expect("the tug has a hold")
-                .count(&ItemRoleType::StoneOre.into());
+                .count(&"StoneOre".into());
             let in_canisters: u32 = canisters.iter().sum();
             info!(
                 "mining_beam: {flipped} corner(s) flipped, the field lost {}, \

@@ -122,20 +122,20 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
 /// slew off the framing.
 fn bench(sections: &GameSections) -> SpaceshipConfig {
     let specs = vec![
-        SectionSpec::new("controller", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
+        SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
         SectionSpec::new(
             "spine_port",
-            REINFORCED_HULL_SECTION_ID,
+            "reinforced_hull_section",
             Vec3::new(-1.0, 0.0, 0.0),
         ),
         SectionSpec::new(
             "spine_starboard",
-            REINFORCED_HULL_SECTION_ID,
+            "reinforced_hull_section",
             Vec3::new(1.0, 0.0, 0.0),
         ),
         SectionSpec::new(
             "mount",
-            PDC_KINETIC_TURRET_SECTION_ID,
+            "pdc_kinetic_turret_section",
             Vec3::new(0.0, MOUNT_SEAT, 0.0),
         ),
     ];

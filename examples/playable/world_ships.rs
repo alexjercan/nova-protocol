@@ -208,6 +208,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&ids),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -220,14 +221,17 @@ fn main() -> bevy::app::AppExit {
         )
     });
     let wfc_sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let wfc = TileSet::build(&wfc_sections, &WfcPlan::standard_hull())
-        .unwrap_or_else(|error| panic!("world_ships: {error}"));
+    let wfc = TileSet::build(
+        &wfc_sections,
+        &WfcPlan::standard_hull(&wfc_sections).expect("standard hull catalog"),
+    )
+    .unwrap_or_else(|error| panic!("world_ships: {error}"));
 
     let matrix = Matrix::generate(&snapshot);
     let wfc_hulls: Vec<ShipDesign> = WFC_SEEDS
         .iter()
         .map(|seed| {
-            wfc.hull(*seed, false, None)
+            wfc.hull(*seed, None)
                 .unwrap_or_else(|error| panic!("world_ships: WFC seed {seed}: {error}"))
         })
         .collect();
@@ -433,11 +437,7 @@ impl Matrix {
         for role in ShipRoleType::ALL {
             let lowest = (0..=ADVANCEMENT_STEPS)
                 .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-                .find(|advancement| {
-                    snapshot
-                        .eligible_roles(civilization, *advancement)
-                        .contains(&role)
-                });
+                .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role));
             for tier in TierType::ALL {
                 let advancement = match tier {
                     TierType::Low => lowest,
@@ -636,7 +636,7 @@ impl GenerationCost {
                 let start = Instant::now();
                 for seed in WFC_SEEDS {
                     let hull = wfc
-                        .hull(seed, false, None)
+                        .hull(seed, None)
                         .unwrap_or_else(|error| panic!("world_ships: {error}"));
                     std::hint::black_box(hull);
                 }
@@ -692,24 +692,20 @@ impl Report<'_> {
         );
 
         let _ = writeln!(out, "## Parts\n");
-        let _ = writeln!(
-            out,
-            "| part | source | family | advancement | draw weight |"
-        );
-        let _ = writeln!(out, "| - | - | - | - | - |");
+        let _ = writeln!(out, "| part | source | family | advancement |");
+        let _ = writeln!(out, "| - | - | - | - |");
         for part in snapshot.parts() {
             let _ = writeln!(
                 out,
-                "| `{}` | {} | {} | {:.3} | {:.2} |",
+                "| `{}` | {} | {} | {:.3} |",
                 part.id(),
                 part.source,
                 part.family,
-                part.advancement,
-                part.draw_weight
+                part.advancement
             );
         }
         for (id, why) in snapshot.excluded() {
-            let _ = writeln!(out, "| `{id}` | excluded | {why:?} | - | - |");
+            let _ = writeln!(out, "| `{id}` | excluded | {why:?} | - |");
         }
 
         let _ = writeln!(out, "\n## Matrix\n");
@@ -718,7 +714,7 @@ impl Report<'_> {
             "| ship | advancement | seed | source | attempt | sections | clearance | \
              families | mod sections | mass | thrust per cell | hull parts | weapon parts |"
         );
-        let _ = writeln!(out, "| - | - | - | - | - | - | - | - | - | - | - | - | - |");
+        let _ = writeln!(out, "| - | - | - | - | - | - | - | - | - | - | - |");
         for cell in &self.matrix.cells {
             match &cell.ship {
                 Ok(ship) => {
@@ -750,7 +746,7 @@ impl Report<'_> {
                 Err(gap) => {
                     let _ = writeln!(
                         out,
-                        "| {}-{}-{} | - | - | - | - | - | - | gap: {gap} | - | - | - | - | - |",
+                        "| {}-{}-{} | - | - | - | - | - | gap: {gap} | - | - | - | - |",
                         cell.role.label(),
                         cell.tier.label(),
                         drive_label(cell.drive),
@@ -770,7 +766,7 @@ impl Report<'_> {
             "| wreck | former role | advancement | seed | intact sections | sections | \
              omitted | clearance |"
         );
-        let _ = writeln!(out, "| - | - | - | - | - | - | - | - |");
+        let _ = writeln!(out, "| - | - | - | - | - | - | - |");
         for wreck in &self.matrix.wrecks {
             let sections = wreck.layout.design.sections.len();
             let _ = writeln!(
@@ -901,6 +897,14 @@ fn stage_plugin(app: &mut App, stage: Stage, scene: SceneType, skin: SkinType) {
     app.insert_resource(stage);
     app.insert_resource(scene);
     app.insert_resource(skin);
+    // Strip cladding only for this diagnostic view, before the skin system runs.
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, preview: Res<SkinType>, mut skins: Query<&mut ShipSkin>| {
+            if *preview == SkinType::Bare {
+                skins.get_mut(add.entity).expect("skin was added").0 = false;
+            }
+        },
+    );
     app.insert_resource(PendingScene(scene));
     app.add_systems(OnEnter(GameAssetsStates::Loaded), enable_snapshot_mods);
     app.add_systems(
@@ -1116,11 +1120,6 @@ fn scenario_id(scene: SceneType, skin: SkinType) -> String {
 }
 
 /// `design` bare, or clad in its derived skin with its own style.
-fn dressed(mut design: ShipDesign, skin: SkinType) -> ShipDesign {
-    design.presentation.skin = skin == SkinType::Clad;
-    design
-}
-
 /// The scenario a scene loads.
 fn scenario(
     game_assets: &GameAssets,
@@ -1142,7 +1141,7 @@ fn scenario(
                 .map(|((name, design, _), position)| {
                     let ship = SpaceshipConfig {
                         controller: SpaceshipController::None,
-                        design: ShipDesignSource::Inline(dressed(design, skin)),
+                        design: ShipDesignSource::Inline(design),
                         ..default()
                     };
                     // A wreck states what it lacks rather than lean on the
@@ -1185,7 +1184,7 @@ fn scenario(
                     controller: SpaceshipController::Player(PlayerControllerConfig {
                         input_mapping: bindings,
                     }),
-                    design: ShipDesignSource::Inline(dressed(ship.layout.design.clone(), skin)),
+                    design: ShipDesignSource::Inline(ship.layout.design.clone()),
                     ..default()
                 },
             ))
@@ -1611,7 +1610,7 @@ fn offer_canister_to(world: &mut World, ship: Entity) {
     let id = world.resource_mut::<CargoCanisterIdAllocator>().mint();
     world.spawn((
         cargo_canister(
-            CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 1),
+            CargoCanister::new(&items, &"HullPlate".into(), 1),
             Transform::from_translation(at).with_rotation(rotation),
             ship_velocity - normal * closing,
             config.canister_mesh.clone(),
@@ -1919,7 +1918,7 @@ fn check_wreck_intakes(world: &mut World) {
             .count();
         let taken = world
             .get::<ShipInventory>(root)
-            .map(|inventory| inventory.count(&ItemRoleType::HullPlate.into()))
+            .map(|inventory| inventory.count(&"HullPlate".into()))
             .unwrap_or_default();
         assert_eq!(
             taken, 0,
@@ -2067,7 +2066,7 @@ fn canister_taken() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
                 query
                     .iter(world)
                     .next()
-                    .map(|inventory| inventory.count(&ItemRoleType::HullPlate.into()) >= 1)
+                    .map(|inventory| inventory.count(&"HullPlate".into()) >= 1)
             })
             .unwrap_or(false)
     })

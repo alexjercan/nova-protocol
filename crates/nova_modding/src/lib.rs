@@ -13,16 +13,14 @@
 //! - [`Content::Style`] - a [`ShipStyleConfig`], the look a ship's derived skin
 //!   wears: materials per surface role plus the decoration it scatters,
 //! - [`Content::Palette`] - a [`FactionPaletteConfig`], one civilization's hull
-//!   colours per role and its greeble habit,
+//!   colours per role,
 //! - [`Content::Ship`] - a [`ShipDesignPrototype`], a whole hull a scenario spawns by id,
 //! - [`Content::Lesson`] - a [`Lesson`], one screen of the training handbook,
 //! - [`Content::UiTheme`] - a [`UiThemeConfig`], one look the whole UI paints in,
 //! - [`Content::Item`] - an [`ItemDesign`], a thing a ship carries and trades,
 //! - [`Content::Station`] - a [`StationDesignPrototype`], a parked hull a scenario spawns by id,
 //! - [`Content::StartRole`] - a [`StartRole`], one New Game start: a hull and a kit,
-//! - [`Content::PriceTable`] - a [`PriceTable`], the factors a generated trader prices by,
-//! - [`Content::TradeProfile`] - a [`TradeProfileDesign`], what a visiting ship trades and posts,
-//! - [`Content::ResearchPack`] - a [`ResearchPackDesign`], a Research item's pack tier, and
+//! - [`Content::Cargo`] - a named table of starting items and credits,
 //! - [`Content::ResearchNode`] - a [`ResearchNodeDesign`], one node of the station research tree.
 //!
 //! The kind lives IN the RON structure (an externally-tagged enum), so ONE
@@ -54,13 +52,15 @@ use bevy::{
     reflect::TypePath,
 };
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
-    ResearchPackDesign, TradeProfileDesign,
+    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign,
+    ResearchNodeDesign,
 };
 // The pure serde format types live in the engine-free `nova_mod_format`
 // crate so the portal generator builds without bevy; re-exported here so game
 // code keeps importing them from nova_modding.
-pub use nova_mod_format::{BundleManifest, CatalogManifest, ModEntry, ModMeta, BASE_MOD_ID};
+pub use nova_mod_format::{
+    is_nova_content_path, BundleManifest, CatalogManifest, ModEntry, ModMeta, BASE_MOD_ID,
+};
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
     StationDesignPrototype,
@@ -71,13 +71,14 @@ use nova_ui::theme::UiThemeConfig;
 use serde::{Deserialize, Serialize};
 
 /// Glob-import surface: `use nova_modding::prelude::*` brings the content/bundle
-/// asset types, their RON loaders, and [`NovaModdingPlugin`] into scope.
+/// asset types, their loaders, and [`NovaModdingPlugin`] into scope.
 pub mod prelude {
     pub use super::{
-        parse_content, parse_manifest, pretty_config, serialize_content, serialize_manifest,
-        BundleAsset, BundleAssetLoader, BundleManifest, CatalogEntry, CatalogLoader,
-        CatalogManifest, Content, ContentAsset, ContentAssetLoader, InstalledCatalog, ModEntry,
-        ModMeta, ModdingLoaderError, NovaModdingPlugin, BASE_MOD_ID, PRICE_TABLE_ID,
+        is_nova_content_path, parse_content, parse_manifest, parse_nova_bytes, pretty_config,
+        serialize_content, serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader,
+        BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, Content, ContentAsset,
+        ContentAssetLoader, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
+        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, BASE_MOD_ID,
     };
 }
 
@@ -107,7 +108,7 @@ pub enum Content {
     /// and a scenario can put it on the enemies without any code changing.
     Style(ShipStyleConfig),
     /// A [`FactionPaletteConfig`] - registers into `GameStyles` keyed by its
-    /// id. One civilization's hull colours per role and its greeble habit;
+    /// id. One civilization's hull colours per role;
     /// the world generator deals one to each civilization.
     ///
     /// A mod adds a palette by declaring a new id and recolours a base one by
@@ -172,32 +173,19 @@ pub enum Content {
     /// kit item and a kit heavier than the hull's hold fail at lint and at
     /// load.
     StartRole(StartRole),
-    /// A [`PriceTable`] - becomes the `GamePriceTable` resource. The scarcity
-    /// curve, the cluster-type and role demand factors and the clamp a
-    /// generated trader prices every item by.
-    ///
-    /// One table, not a registry: every pack that states one replaces the
-    /// whole table, the last bundle in load order wins, and base must state
-    /// one. A factor that can push a bid above its ask fails at lint and at
-    /// load.
-    PriceTable(PriceTable),
-    /// A [`TradeProfileDesign`] - registers into `GameTradeProfiles` keyed by
-    /// its id. What a visiting ship trades with a station and which jobs it
-    /// posts on the station's board, and the roles of generated ships it is
-    /// drawn for.
-    ///
-    /// A mod adds a profile by declaring a new id and replaces a base one by
-    /// declaring its id, like an item. An unknown item, a zero quantity,
-    /// limit, count, reward or weight, a repeated item and side and a
-    /// repeated role fail at lint and at load.
-    TradeProfile(TradeProfileDesign),
+    /// A station board job or charter milestone.
+    Job(JobDesign),
+    /// A named table of starting items and credits.
+    Cargo(CargoDesign),
+    /// A repair rule keyed by section pattern.
+    HullRepair(nova_lang::ast::HullRepairDecl),
     /// A [`RecipeDesign`] - registers into `GameRecipes` keyed by its id.
     /// What one craft batch takes from the hold, what it makes, how long it
     /// runs and where: on the ship, or docked at a living station
     /// for a fee.
     ///
     /// A mod adds a recipe by declaring a new id and replaces a base one by
-    /// declaring its id, like a trade profile. An unknown item, a bad count
+    /// declaring its id, like an item. An unknown item, a bad count
     /// or duration, a batch that pays or an output heavier than its inputs
     /// fail at lint and refuse the mod that owns the recipe at load. The
     /// rules judge the merged item catalog, so a mod that replaces an item
@@ -213,15 +201,6 @@ pub enum Content {
     /// consumable of one item in a pack fail at lint and refuse the owning
     /// mod at load.
     Consumable(ConsumableDesign),
-    /// A [`ResearchPackDesign`] - registers into `GameResearchPacks` keyed by
-    /// its item id. Makes a Research item a research pack of a tier.
-    ///
-    /// A mod adds a pack by authoring a Research item with
-    /// `market: CraftOnly`, its recipe and this design, and replaces a base
-    /// one by declaring the same item, like a consumable. An unknown item, an
-    /// item outside Research, a Research item with no pack and a second pack
-    /// of one item in a pack fail at lint and refuse the owning mod at load.
-    ResearchPack(ResearchPackDesign),
     /// A [`ResearchNodeDesign`] - registers into `GameResearchTree` keyed by
     /// its id, in merge order. One node of the station research tree: what
     /// it needs, what a unit costs and what it opens.
@@ -256,10 +235,6 @@ pub enum Content {
     MusicTrack(MusicTrackDesign),
 }
 
-/// The fixed [`Content::id`] of the [`Content::PriceTable`] singleton: a
-/// second table in one bundle is a duplicate, one in a later bundle replaces it.
-pub const PRICE_TABLE_ID: &str = "price_table";
-
 impl Content {
     /// What kind of item this is, as the word the authoring messages use.
     ///
@@ -280,11 +255,11 @@ impl Content {
             Content::Item(_) => "item",
             Content::Station(_) => "station",
             Content::StartRole(_) => "start role",
-            Content::PriceTable(_) => "price table",
-            Content::TradeProfile(_) => "trade profile",
+            Content::Job(_) => "job",
+            Content::Cargo(_) => "cargo",
+            Content::HullRepair(_) => "hull repair",
             Content::Recipe(_) => "recipe",
             Content::Consumable(_) => "consumable",
-            Content::ResearchPack(_) => "research pack",
             Content::ResearchNode(_) => "research node",
             Content::Encounter(_) => "encounter",
             Content::MusicTrack(_) => "music track",
@@ -306,11 +281,15 @@ impl Content {
             Content::Item(design) => design.id.as_str(),
             Content::Station(design) => design.id.as_str(),
             Content::StartRole(role) => role.id.as_str(),
-            Content::PriceTable(_) => PRICE_TABLE_ID,
-            Content::TradeProfile(profile) => profile.id.as_str(),
+            Content::Job(job) => job.id.as_str(),
+            Content::Cargo(table) => table.id.as_str(),
+            Content::HullRepair(rule) => match &rule.target {
+                nova_lang::ast::IdPattern::Exact(id) => id.as_str(),
+                nova_lang::ast::IdPattern::Namespace(id) => id,
+                nova_lang::ast::IdPattern::Any => "*",
+            },
             Content::Recipe(recipe) => recipe.id.as_str(),
             Content::Consumable(consumable) => consumable.item.as_str(),
-            Content::ResearchPack(pack) => pack.item.as_str(),
             Content::ResearchNode(node) => node.id.as_str(),
             Content::Encounter(encounter) => encounter.id.as_str(),
             Content::MusicTrack(track) => track.id.as_str(),
@@ -346,19 +325,36 @@ impl VisitAssetDependencies for ContentAsset {
 
 impl Asset for ContentAsset {}
 
-/// A loaded bundle: the [`ContentAsset`] handles for every content file its
-/// [`BundleManifest`] listed, in manifest order, plus the manifest's [`ModMeta`].
+/// The parsed AST of one `*.nova` file: a leaf [`Asset`] wrapper around
+/// [`nova_lang::ast::NovaFile`].
 ///
-/// Unlike [`ContentAsset`] (a leaf with no dependencies), a bundle HAS
-/// dependencies - its content files. [`Asset`] and [`VisitAssetDependencies`]
-/// are implemented by hand so that `visit_dependencies` reports every content
-/// handle: this is what tells bevy to load the content along with the bundle and
-/// to only report the bundle's RECURSIVE load state as `Loaded` once all its
-/// content has loaded.
+/// Asset references inside `.nova` declarations remain string paths resolved
+/// downstream, so a `.nova` file declares no Bevy asset sub-dependencies.
+#[derive(TypePath, Clone, Debug)]
+pub struct NovaFileAsset(pub nova_lang::ast::NovaFile);
+
+impl VisitAssetDependencies for NovaFileAsset {
+    fn visit_dependencies(&self, _visit: &mut impl FnMut(UntypedAssetId)) {}
+}
+
+impl Asset for NovaFileAsset {}
+
+/// A loaded bundle: the [`ContentAsset`] and [`NovaFileAsset`] handles for every
+/// content file its [`BundleManifest`] listed, in manifest order, plus the
+/// manifest's [`ModMeta`].
+///
+/// Unlike [`ContentAsset`] and [`NovaFileAsset`] (leaves with no dependencies),
+/// a bundle HAS dependencies - its content files. [`Asset`] and
+/// [`VisitAssetDependencies`] are implemented by hand so that
+/// `visit_dependencies` reports every content handle: this is what tells bevy to
+/// load the content along with the bundle and to only report the bundle's
+/// RECURSIVE load state as `Loaded` once all its content has loaded.
 #[derive(TypePath, Clone, Debug)]
 pub struct BundleAsset {
-    /// One handle per content file the manifest listed, in manifest order.
+    /// One handle per legacy `*.content.ron` file the manifest listed, in manifest order.
     pub content: Vec<Handle<ContentAsset>>,
+    /// One handle per `*.nova` file the manifest listed, in manifest order.
+    pub nova_files: Vec<Handle<NovaFileAsset>>,
     /// The mod's self-description, carried from the manifest.
     pub meta: ModMeta,
     /// The manifest's New Game declaration, carried through verbatim; the
@@ -381,19 +377,26 @@ impl VisitAssetDependencies for BundleAsset {
         for handle in &self.content {
             visit(handle.id().untyped());
         }
+        for handle in &self.nova_files {
+            visit(handle.id().untyped());
+        }
     }
 }
 
 impl Asset for BundleAsset {}
 
-/// Errors produced while loading a modding RON asset (`*.content.ron`,
-/// `*.bundle.ron`).
+/// Errors produced while loading a modding asset (`*.content.ron`,
+/// `*.bundle.ron`, `*.catalog.ron`, `*.nova`).
 #[derive(Debug)]
 pub enum ModdingLoaderError {
     /// The file could not be read.
     Io(std::io::Error),
     /// The bytes were not valid RON for the expected type.
     Ron(ron::error::SpannedError),
+    /// A `.nova` file was not valid UTF-8.
+    Utf8(std::string::FromUtf8Error),
+    /// A `.nova` file failed to lex or parse.
+    Nova(nova_lang::parser::ParseError),
     /// A bundle manifest lists a content path that resolves outside the
     /// bundle's asset source, such as `../../x.content.ron` in a mod.
     EscapingContentPath(String),
@@ -404,6 +407,10 @@ impl std::fmt::Display for ModdingLoaderError {
         match self {
             ModdingLoaderError::Io(err) => write!(f, "failed to read modding file: {err}"),
             ModdingLoaderError::Ron(err) => write!(f, "failed to parse modding RON: {err}"),
+            ModdingLoaderError::Utf8(err) => {
+                write!(f, "failed to decode .nova file as UTF-8: {err}")
+            }
+            ModdingLoaderError::Nova(err) => write!(f, "failed to parse .nova file: {err}"),
             ModdingLoaderError::EscapingContentPath(path) => {
                 write!(f, "bundle content path '{path}' leaves its asset source")
             }
@@ -416,6 +423,8 @@ impl std::error::Error for ModdingLoaderError {
         match self {
             ModdingLoaderError::Io(err) => Some(err),
             ModdingLoaderError::Ron(err) => Some(err),
+            ModdingLoaderError::Utf8(err) => Some(err),
+            ModdingLoaderError::Nova(err) => Some(err),
             ModdingLoaderError::EscapingContentPath(_) => None,
         }
     }
@@ -430,6 +439,18 @@ impl From<std::io::Error> for ModdingLoaderError {
 impl From<ron::error::SpannedError> for ModdingLoaderError {
     fn from(err: ron::error::SpannedError) -> Self {
         ModdingLoaderError::Ron(err)
+    }
+}
+
+impl From<std::string::FromUtf8Error> for ModdingLoaderError {
+    fn from(err: std::string::FromUtf8Error) -> Self {
+        ModdingLoaderError::Utf8(err)
+    }
+}
+
+impl From<nova_lang::parser::ParseError> for ModdingLoaderError {
+    fn from(err: nova_lang::parser::ParseError) -> Self {
+        ModdingLoaderError::Nova(err)
     }
 }
 
@@ -474,6 +495,44 @@ pub fn parse_content(bytes: &[u8]) -> Result<Vec<Content>, ron::error::SpannedEr
 /// than an asset path.
 pub fn parse_manifest(bytes: &[u8]) -> Result<BundleManifest, ron::error::SpannedError> {
     ron::de::from_bytes(bytes)
+}
+
+/// Decode a `*.nova` file body as UTF-8 and parse it into a [`nova_lang::ast::NovaFile`]
+/// AST - the same path [`NovaAssetLoader`] takes, for callers holding raw bytes.
+pub fn parse_nova_bytes(bytes: &[u8]) -> Result<nova_lang::ast::NovaFile, ModdingLoaderError> {
+    let source = String::from_utf8(bytes.to_vec())?;
+    Ok(nova_lang::parser::parse_nova(&source)?)
+}
+
+/// Format a [`nova_lang::ast::NovaFile`] into canonical `.nova` source text.
+pub fn serialize_nova_file(file: &nova_lang::ast::NovaFile) -> String {
+    nova_lang::format::format_nova(file)
+}
+
+/// Bevy [`AssetLoader`] for `*.nova` files.
+#[derive(Default, TypePath)]
+pub struct NovaAssetLoader;
+
+impl AssetLoader for NovaAssetLoader {
+    type Asset = NovaFileAsset;
+    type Settings = ();
+    type Error = ModdingLoaderError;
+
+    async fn load(
+        &self,
+        reader: &mut dyn Reader,
+        _settings: &Self::Settings,
+        _load_context: &mut LoadContext<'_>,
+    ) -> Result<Self::Asset, Self::Error> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        let file = parse_nova_bytes(&bytes)?;
+        Ok(NovaFileAsset(file))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["nova"]
+    }
 }
 
 /// Bevy [`AssetLoader`] for `*.content.ron` files (a RON `Vec<`[`Content`]`>`).
@@ -546,20 +605,22 @@ impl AssetLoader for BundleAssetLoader {
         // read it, but it returns a default handle and no longer tracks it as
         // a dependency, so without this check the bundle would load with a
         // content entry that never arrives.
-        let content = manifest
-            .content
-            .iter()
-            .map(|rel| {
-                // The owned `to_string` is required: an `AssetPath::from(&str)`
-                // would borrow `manifest.content`, which does not outlive the
-                // resolved path.
-                let resolved = base.resolve(&AssetPath::from(rel.to_string()));
-                if resolved.is_unapproved() {
-                    return Err(ModdingLoaderError::EscapingContentPath(rel.clone()));
-                }
-                Ok(load_context.load::<ContentAsset>(resolved))
-            })
-            .collect::<Result<_, _>>()?;
+        let mut content = Vec::new();
+        let mut nova_files = Vec::new();
+        for rel in &manifest.content {
+            // The owned `to_string` is required: an `AssetPath::from(&str)`
+            // would borrow `manifest.content`, which does not outlive the
+            // resolved path.
+            let resolved = base.resolve(&AssetPath::from(rel.to_string()));
+            if resolved.is_unapproved() {
+                return Err(ModdingLoaderError::EscapingContentPath(rel.clone()));
+            }
+            if is_nova_content_path(rel) {
+                nova_files.push(load_context.load::<NovaFileAsset>(resolved));
+            } else {
+                content.push(load_context.load::<ContentAsset>(resolved));
+            }
+        }
 
         // `base` keeps its source scheme, so this is `mods/<id>` for a
         // shipped bundle and `mods://<id>` for a downloaded one - exactly the
@@ -569,6 +630,7 @@ impl AssetLoader for BundleAssetLoader {
 
         Ok(BundleAsset {
             content,
+            nova_files,
             meta: manifest.meta,
             new_game_scenario: manifest.new_game_scenario,
             resources: manifest.resources,
@@ -694,13 +756,15 @@ impl AssetLoader for CatalogLoader {
     }
 }
 
-/// Registers the modding asset types and their RON loaders.
+/// Registers the modding asset types and their loaders (legacy RON and `.nova`).
 pub struct NovaModdingPlugin;
 
 impl Plugin for NovaModdingPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<ContentAsset>()
             .init_asset_loader::<ContentAssetLoader>()
+            .init_asset::<NovaFileAsset>()
+            .init_asset_loader::<NovaAssetLoader>()
             .init_asset::<BundleAsset>()
             .init_asset_loader::<BundleAssetLoader>()
             .init_asset::<InstalledCatalog>()
@@ -728,9 +792,7 @@ mod tests {
                     description: "a hull",
                     health: 100.0,
                     density: 1.0,
-                    advancement: 0.0,
-                    draw_weight: 1.0,
-                    build: (credits: 1, parts: {}, strip_yield: 0.5),
+
                 ),
                 kind: Hull((
                     render_mesh: Some("gltf/hull-01.glb#Scene0"),
@@ -801,5 +863,54 @@ mod tests {
         }
         assert_eq!(serialize_content(&read).expect("re-serialize"), body);
         assert!(body.ends_with('\n'), "content files end in a newline");
+    }
+
+    #[test]
+    fn parse_nova_bytes_and_serialize_nova_file_round_trip_deterministically() {
+        let source = r#"mod "base"
+
+item base/iron_ore {
+  name = "Iron Ore"
+  description = "Unrefined ferric asteroid rock."
+  mass_g = 500
+  target_price_cr = 18
+}
+"#;
+        let parsed = parse_nova_bytes(source.as_bytes()).expect("valid .nova parses");
+        assert_eq!(parsed.mod_name.as_deref(), Some("base"));
+        assert_eq!(parsed.decls.len(), 1);
+
+        let formatted = serialize_nova_file(&parsed);
+        let reparsed = parse_nova_bytes(formatted.as_bytes()).expect("formatted .nova reparses");
+        assert_eq!(
+            serialize_nova_file(&reparsed),
+            formatted,
+            "canonical formatting must be idempotent"
+        );
+    }
+
+    #[test]
+    fn parse_nova_bytes_reports_utf8_and_syntax_errors() {
+        let utf8_err =
+            parse_nova_bytes(&[0xff, 0xfe]).expect_err("invalid UTF-8 bytes must be rejected");
+        assert!(
+            matches!(utf8_err, ModdingLoaderError::Utf8(_)),
+            "expected Utf8 error, got {utf8_err:?}"
+        );
+        assert!(
+            utf8_err.to_string().contains("UTF-8"),
+            "display message should mention UTF-8: {utf8_err}"
+        );
+
+        let syntax_err = parse_nova_bytes(b"item base/broken { name = ")
+            .expect_err("truncated .nova syntax must be rejected");
+        assert!(
+            matches!(syntax_err, ModdingLoaderError::Nova(_)),
+            "expected Nova parse error, got {syntax_err:?}"
+        );
+        assert!(
+            syntax_err.to_string().contains("parse .nova file"),
+            "display message should identify .nova parse failure: {syntax_err}"
+        );
     }
 }

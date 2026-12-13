@@ -36,6 +36,7 @@ pub fn generated_station_design(
         &packs,
         &nova_authoring::generation::build_palettes(),
         research,
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("generated station: the loaded parts are refused: {faults:?}"));
     let civilization = Civilization {

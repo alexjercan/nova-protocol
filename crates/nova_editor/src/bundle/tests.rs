@@ -50,7 +50,6 @@ fn design(id: &str) -> Content {
         design: ShipDesign {
             sections: vec![section("hull_1")],
             presentation: ShipPresentationConfig {
-                skin: true,
                 style: Some("worn".to_string()),
                 ..default()
             },
@@ -139,7 +138,6 @@ fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     assert_eq!(ship.id, "ship_1", "the node is named by its design");
     assert_eq!(ship.driver, ShipDriver::Player);
     assert_eq!(ship.pose.translation, Vec3::new(4.0, 0.0, -8.0));
-    assert!(ship.skin);
     assert_eq!(ship.style.as_deref(), Some("worn"));
     assert_eq!(ship.sections.len(), 1);
 }
@@ -387,7 +385,6 @@ fn document(world: &mut World) -> Entity {
         .spawn((
             ShipNode {
                 name: "Kestrel".to_string(),
-                skin: true,
                 style: Some("worn".to_string()),
                 driver: ShipDriver::Player,
                 ..default()
@@ -448,7 +445,11 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
                     &world_settings(&context, &q_settings),
                     id,
                     FileFacts::default(),
-                    world_objects(&context, &q_objects),
+                    world_objects(
+                        &context,
+                        &q_objects,
+                        Some(&crate::scenario::range_test_catalog()),
+                    ),
                     &fleet,
                     stations,
                     world_script(&context, &script),
@@ -587,7 +588,6 @@ fn a_document_survives_being_written_and_read_back() {
     assert_eq!(ship.id, "ship_1");
     assert_eq!(ship.driver, ShipDriver::Player);
     assert_eq!(ship.pose.translation, Vec3::new(12.0, 0.0, -4.0));
-    assert!(ship.skin);
     assert_eq!(ship.style.as_deref(), Some("worn"));
     assert_eq!(ship.sections.len(), 1);
     assert_eq!(ship.sections[0].id, "hull_1");

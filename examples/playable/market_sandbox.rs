@@ -287,7 +287,7 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
 /// When the hold has no room for one.
 fn set_the_fixture(world: &mut World, player: Entity) {
     let items = world.resource::<GameItems>().clone();
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("IronOre");
     let mut hold = world
         .get_mut::<ShipInventory>(player)
         .expect("market sandbox: the player ship has a hold");
@@ -316,7 +316,7 @@ fn the_station(world: &mut World) -> Option<(Entity, TraderMarket)> {
 fn ore_reference(world: &World) -> ItemPrice {
     world
         .resource::<GameItems>()
-        .design(&ItemDesignId::from(ItemRoleType::IronOre))
+        .design(&ItemDesignId::from("IronOre"))
         .traded_price()
 }
 
@@ -324,11 +324,11 @@ fn ore_reference(world: &World) -> ItemPrice {
 /// its live stock.
 fn ore_quote(world: &mut World) -> Option<PriceQuote> {
     let (station, market) = the_station(world)?;
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("IronOre");
     let stock = world.get::<ShipInventory>(station)?.count(&ore);
     let items = world.get_resource::<GameItems>()?;
-    let table = world.get_resource::<GamePriceTable>()?;
-    price(&table.0, items.design(&ore), &market, stock)
+    let table = world.get_resource::<GamePricingConsts>()?;
+    price(table, items.design(&ore), &market.target, stock)
 }
 
 /// What the sandbox is for, for the diagnostics intro.
@@ -352,12 +352,8 @@ fn read_the_market(world: &mut World) {
     }
     if let Some(quote) = quote {
         panel.detail(format!(
-            "iron ore: ask {} bid {} (scarcity {:?}, cluster {:?}, civilization {:?})",
-            quote.price.ask_cr,
-            quote.price.bid_cr,
-            quote.scarcity,
-            quote.cluster,
-            quote.civilization
+            "iron ore: ask {} bid {} (scarcity x{:.2})",
+            quote.price.ask_cr, quote.price.bid_cr, quote.multiplier
         ));
     }
     for sale in sales {
@@ -416,9 +412,7 @@ mod smoke {
     fn ore_held(world: &World) -> u32 {
         the_player_ship(world)
             .and_then(|player| world.get::<ShipInventory>(player))
-            .map_or(0, |hold| {
-                hold.count(&ItemDesignId::from(ItemRoleType::IronOre))
-            })
+            .map_or(0, |hold| hold.count(&ItemDesignId::from("IronOre")))
     }
 
     fn credits(world: &World) -> u32 {
@@ -456,13 +450,6 @@ mod smoke {
     /// The inspector's Pays, Asks and Cluster rows for `quote` at a station
     /// of `cluster`, as the pane draws them against the iron ore reference.
     fn price_rows(cluster: ClusterType, quote: &PriceQuote, reference: ItemPrice) -> Vec<String> {
-        let factor = |factor: PriceFactor| {
-            if factor.ask == factor.bid {
-                format!("x{:.2}", factor.ask)
-            } else {
-                format!("x{:.2} / x{:.2}", factor.ask, factor.bid)
-            }
-        };
         vec![
             format!(
                 "{} cr ({:+}%)",
@@ -474,7 +461,7 @@ mod smoke {
                 quote.price.ask_cr,
                 delta_percent(quote.price.ask_cr, reference.ask_cr)
             ),
-            format!("{} {}", cluster.label(), factor(quote.cluster)),
+            format!("{}: scarcity x{:.2}", cluster.label(), quote.multiplier),
         ]
     }
 

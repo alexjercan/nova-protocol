@@ -94,11 +94,11 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
     ItemCategoryType::Raw,
     ItemCategoryType::Material,
     ItemCategoryType::Repair,
+    ItemCategoryType::Medical,
     ItemCategoryType::Parts,
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
     ItemCategoryType::Contraband,
-    ItemCategoryType::Research,
 ];
 
 /// The hold summary's category table: one row per category of
@@ -121,11 +121,11 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
         ItemCategoryType::Food => "Food",
         ItemCategoryType::Ammo => "Ammo",
         ItemCategoryType::Repair => "Repair",
+        ItemCategoryType::Medical => "Medical",
         ItemCategoryType::Raw => "Raw",
         ItemCategoryType::Material => "Material",
         ItemCategoryType::Parts => "Parts",
         ItemCategoryType::Contraband => "Contraband",
-        ItemCategoryType::Research => "Research",
     }
 }
 
@@ -818,7 +818,7 @@ pub(crate) fn update_inventory_view(
                 blocks.push(price_block(vec![
                     TooltipRow {
                         label: "Sell at".to_string(),
-                        value: lot_price(quote.price.bid_cr, quote.price.lot),
+                        value: format!("{} cr", cr_digits(quote.price.bid_cr.into())),
                         note: reference_note(quote.price.bid_cr, design.traded_price().bid_cr),
                         ..default()
                     },
@@ -869,7 +869,7 @@ pub(crate) fn update_inventory_view(
                 if let Some(quote) = quote {
                     blocks.push(price_block(vec![TooltipRow {
                         label: "Buy at".to_string(),
-                        value: lot_price(quote.price.ask_cr, quote.price.lot),
+                        value: format!("{} cr", cr_digits(quote.price.ask_cr.into())),
                         note: reference_note(quote.price.ask_cr, design.traded_price().ask_cr),
                         ..default()
                     }]));
@@ -986,9 +986,9 @@ pub(crate) fn update_inventory_view(
         let refused = source == InventorySideType::Partner
             && ships
                 .pair()
-                .and_then(|pair| ships.trader_market(pair))
+                .and_then(|pair| ships.affiliated_market(pair))
                 .zip(relations.as_deref().zip(clock.as_deref()))
-                .is_some_and(|((_, market, _), (relations, clock))| {
+                .is_some_and(|(market, (relations, clock))| {
                     let seeded = CivilizationField::new(market.civilization.world_seed)
                         .civilization(market.civilization.node)
                         .relation;
@@ -1185,14 +1185,7 @@ fn detail_view(
 /// has no reference price and says so, so it never reads as a price of 0.
 pub(crate) fn ref_price_fact(design: &ItemDesign) -> (String, String, String) {
     let (figure, unit) = match design.reference_price() {
-        Some(price) => {
-            let unit = if price.lot == 1 {
-                "cr".to_string()
-            } else {
-                format!("cr / {}", cr_digits(price.lot.into()))
-            };
-            (cr_digits(price.bid_cr.into()), unit)
-        }
+        Some(price) => (cr_digits(price.bid_cr.into()), "cr".to_string()),
         None => ("None".to_string(), "(craft only)".to_string()),
     };
     ("Ref price".to_string(), figure, unit)
@@ -1497,16 +1490,6 @@ fn reference_note(price_cr: u32, reference_cr: u32) -> String {
     let delta = delta_percent(price_cr, reference_cr);
     let sign = if delta > 0 { "+" } else { "" };
     format!("{sign}{delta} % vs ref")
-}
-
-/// A price per lot: `<cr> cr`, or `<cr> cr / <lot>` for a lot of more than
-/// one.
-fn lot_price(cr: u32, lot: u32) -> String {
-    if lot == 1 {
-        format!("{} cr", cr_digits(cr.into()))
-    } else {
-        format!("{} cr / {}", cr_digits(cr.into()), cr_digits(lot.into()))
-    }
 }
 
 /// One section's table: the head, then the dense rows.

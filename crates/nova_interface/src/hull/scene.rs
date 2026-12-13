@@ -1251,17 +1251,26 @@ pub(crate) fn hull_input(
         // Mid-transition the pane can be active a frame before the player
         // ship's ShipInventory exists; treat it as empty stock rather than
         // panicking, and leave the draft unowned until the stock arrives.
-        let stock = q_inventory
-            .single()
-            .ok()
-            .map(|(stock, jobs)| free_plates(stock, jobs));
+        let stock = view
+            .zip(q_inventory.single().ok())
+            .map(|(view, (stock, jobs))| free_plates(stock, jobs, &view.repair_rule.0));
         runtime.requested_plates = view.map(|view| {
-            plate_repair_limit(view.health.as_ref(), view.disabled, stock.unwrap_or(0))
+            plate_repair_limit(
+                view.health.as_ref(),
+                view.disabled,
+                stock.unwrap_or(0),
+                view.repair_rule.1,
+            )
         });
         if runtime.selected.is_none()
             || (stock.is_some()
                 && view.is_none_or(|view| {
-                    plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0
+                    plate_repair_limit(
+                        view.health.as_ref(),
+                        view.disabled,
+                        u32::MAX,
+                        view.repair_rule.1,
+                    ) > 0
                 }))
         {
             runtime.repair_target = runtime.selected;

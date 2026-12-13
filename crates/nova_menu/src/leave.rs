@@ -165,7 +165,6 @@ pub(crate) fn drive_pending_leave(
                             RegisteredScenarios::from(world.resource::<GameScenarios>());
                         let roles = world.resource::<GameStartRoles>();
                         let designs = world.resource::<GameShipDesigns>();
-                        let profiles = world.resource::<GameTradeProfiles>();
                         let recipes = world.resource::<GameRecipes>();
                         let consumables = world.resource::<GameConsumables>();
                         let encounters = world.resource::<GameEncounters>();
@@ -178,7 +177,6 @@ pub(crate) fn drive_pending_leave(
                             items,
                             &scenarios,
                             designs,
-                            profiles,
                             recipes,
                             consumables,
                             encounters,

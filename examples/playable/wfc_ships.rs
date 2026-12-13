@@ -249,6 +249,14 @@ fn row_is_standing() -> impl Fn(&World) -> bool + Send + Sync + 'static {
 fn wfc_plugin(app: &mut App, roster: Roster, requested: StyleRequest) {
     app.insert_resource(roster);
     app.insert_resource(requested);
+    // Strip cladding only for this diagnostic view, before the skin system runs.
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, preview: Res<Roster>, mut skins: Query<&mut ShipSkin>| {
+            if !preview.clad {
+                skins.get_mut(add.entity).expect("skin was added").0 = false;
+            }
+        },
+    );
     // Enabled only for a hand-run: a capture composes its own frame, and an
     // orbit under it would photograph a different attitude every run - the
     // exact defect `freeze_bodies` exists to stop.
@@ -388,8 +396,11 @@ fn wfc_row(
     roster: Roster,
     style: StyleId,
 ) -> ScenarioConfig {
-    let tiles = TileSet::build(sections, &WfcPlan::standard_hull())
-        .unwrap_or_else(|error| panic!("wfc_ships: {error}"));
+    let tiles = TileSet::build(
+        sections,
+        &WfcPlan::standard_hull(sections).expect("standard hull catalog"),
+    )
+    .unwrap_or_else(|error| panic!("wfc_ships: {error}"));
     let ships = (0..roster.ships).map(|index| {
         let seed = roster.seed.wrapping_add(index as u64);
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -406,7 +417,7 @@ fn wfc_row(
                 controller: SpaceshipController::None,
                 design: ShipDesignSource::Inline(
                     tiles
-                        .hull(seed, roster.clad, style)
+                        .hull(seed, style)
                         .unwrap_or_else(|error| panic!("wfc_ships: {error}")),
                 ),
                 ..default()

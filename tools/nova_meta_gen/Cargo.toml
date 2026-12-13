@@ -9,7 +9,7 @@ description = "Default `.meta` sidecar generator. Boots a headless, GPU-free Bev
 [dependencies]
 clap = { version = "4.5.48", features = ["derive"] }
 # Default features pull in bevy_image/bevy_gltf/bevy_shader/bevy_audio (and thus
-# their asset loaders). nova_modding supplies the three custom RON loaders
+# their asset loaders). nova_modding supplies the RON and .nova loaders
 # (content/bundle/catalog.ron) AND, transitively via nova_gameplay, unifies the
 # bevy `wav` feature into this crate's dependency subgraph so AudioLoader claims
 # `.wav`. Without that unification `cargo run -p nova_meta_gen` would build bevy

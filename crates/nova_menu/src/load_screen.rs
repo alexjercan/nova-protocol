@@ -171,7 +171,6 @@ fn read_listings(
     items: &GameItems,
     scenarios: &GameScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
@@ -184,7 +183,6 @@ fn read_listings(
     let items = Arc::new(items.clone());
     let scenarios = Arc::new(RegisteredScenarios::from(scenarios));
     let designs = Arc::new(designs.clone());
-    let profiles = Arc::new(profiles.clone());
     let recipes = Arc::new(recipes.clone());
     let consumables = Arc::new(consumables.clone());
     let encounters = Arc::new(encounters.clone());
@@ -199,7 +197,6 @@ fn read_listings(
                 (Arc::clone(&packs), Arc::clone(&roles), Arc::clone(&items));
             let scenarios = Arc::clone(&scenarios);
             let designs = Arc::clone(&designs);
-            let profiles = Arc::clone(&profiles);
             let recipes = Arc::clone(&recipes);
             let consumables = Arc::clone(&consumables);
             let encounters = Arc::clone(&encounters);
@@ -213,7 +210,6 @@ fn read_listings(
                     &items,
                     &scenarios,
                     &designs,
-                    &profiles,
                     &recipes,
                     &consumables,
                     &encounters,
@@ -265,7 +261,6 @@ pub(crate) fn on_load_screen(
     items: Res<GameItems>,
     scenarios: Res<GameScenarios>,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
@@ -281,7 +276,6 @@ pub(crate) fn on_load_screen(
             &items,
             &scenarios,
             &designs,
-            &profiles,
             &crafting.recipes,
             &crafting.consumables,
             &crafting.encounters,
@@ -358,7 +352,6 @@ pub(crate) fn on_delete_world_confirm(
     items: Res<GameItems>,
     scenarios: Res<GameScenarios>,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut step: ResMut<WorldDeleteStep>,
@@ -379,7 +372,6 @@ pub(crate) fn on_delete_world_confirm(
         &items,
         &scenarios,
         &designs,
-        &profiles,
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
@@ -408,7 +400,6 @@ pub(crate) fn open_world_task(
     items: &GameItems,
     scenarios: &GameScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
@@ -417,7 +408,7 @@ pub(crate) fn open_world_task(
     let (root, slug) = (root.to_path_buf(), slug.to_string());
     let (packs, roles, items) = (packs.clone(), roles.clone(), items.clone());
     let scenarios = RegisteredScenarios::from(scenarios);
-    let (designs, profiles, recipes) = (designs.clone(), profiles.clone(), recipes.clone());
+    let (designs, recipes) = (designs.clone(), recipes.clone());
     let consumables = consumables.clone();
     let encounters = encounters.clone();
     let research = research.clone();
@@ -430,7 +421,6 @@ pub(crate) fn open_world_task(
             &items,
             &scenarios,
             &designs,
-            &profiles,
             &recipes,
             &consumables,
             &encounters,
@@ -450,7 +440,6 @@ pub(crate) fn on_load_world(
     items: Res<GameItems>,
     scenarios: Res<GameScenarios>,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     checks: Res<WorldChecks>,
     selected: Res<SelectedWorldSlug>,
@@ -474,7 +463,6 @@ pub(crate) fn on_load_world(
         &items,
         &scenarios,
         &designs,
-        &profiles,
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
@@ -609,7 +597,6 @@ pub(crate) fn on_continue_world(
     items: Res<GameItems>,
     scenarios: Res<GameScenarios>,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
@@ -630,7 +617,6 @@ pub(crate) fn on_continue_world(
         &items,
         &scenarios,
         &designs,
-        &profiles,
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
@@ -647,7 +633,6 @@ pub(crate) fn on_continue_world(
         &items,
         &scenarios,
         &designs,
-        &profiles,
         &crafting.recipes,
         &crafting.consumables,
         &crafting.encounters,
@@ -721,7 +706,6 @@ pub(crate) fn refuse_resumed_world(
     items: Res<GameItems>,
     scenarios: Res<GameScenarios>,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
@@ -744,7 +728,6 @@ pub(crate) fn refuse_resumed_world(
             &items,
             &scenarios,
             &designs,
-            &profiles,
             &crafting.recipes,
             &crafting.consumables,
             &crafting.encounters,

@@ -7,7 +7,7 @@
 //! STATE: HOME flies the Player side, as an Ally relation sets it, and each
 //! freighter wears a generated id, an Idle assignment to HOME and its
 //! civilization's market, as the open world's generator writes them. A
-//! shift lasts [`SHIFT_SECS`] of play here, not the price table's hour. You
+//! shift lasts [`SHIFT_SECS`] of play here, under the engine rule. You
 //! hold [`PLAYER_CREDITS`], enough for the station.
 //!
 //! What to do:
@@ -87,7 +87,7 @@ const WORKER_HULL: &str = "light_freighter";
 const PLAYER_CREDITS: u32 = 50_000_000;
 
 /// Play seconds one hired shift lasts in this sandbox.
-const SHIFT_SECS: f32 = 60.0;
+const SHIFT_SECS: f32 = STATION_ECONOMY.patrol_shift_seconds;
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -228,15 +228,9 @@ fn land_the_fixture(world: &mut World) {
                 },
                 role_preference: [1.0, 1.0, 0.0, 0.0],
                 target: BTreeMap::new(),
-                profile: None,
             },
         ));
     }
-    world
-        .resource_mut::<GamePriceTable>()
-        .0
-        .stations
-        .patrol_shift_seconds = SHIFT_SECS;
     world.resource_mut::<Staging>().landed = true;
     info!("station_workers_sandbox: HOME keeps three workers; a shift is {SHIFT_SECS} s");
 }

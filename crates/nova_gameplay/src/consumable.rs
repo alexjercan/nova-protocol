@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 
-use crate::inventory::prelude::{GameItems, ItemDesignId, ItemRoleType};
+use crate::inventory::prelude::{GameItems, ItemDesignId};
 
 /// Glob-import surface: `use nova_gameplay::consumable::prelude::*`.
 pub mod prelude {
@@ -114,21 +114,12 @@ impl GameConsumables {
 }
 
 /// Every fault of `consumable` on its own against `items`, keyed in the
-/// message by its item: an unknown item, an item engine code already spends
-/// ([`ItemRoleType`]), and a number out of range.
+/// message by its item: an unknown item or a number out of range.
 pub fn consumable_faults(consumable: &ConsumableDesign, items: &GameItems) -> Vec<String> {
     let item = &consumable.item;
     let mut faults = Vec::new();
     if items.get(item).is_none() {
         faults.push(format!("the consumable '{item}' names no item"));
-    }
-    if ItemRoleType::ALL
-        .iter()
-        .any(|role| role.id() == item.as_str())
-    {
-        faults.push(format!(
-            "the consumable '{item}' names an item the game already spends; use another item"
-        ));
     }
     let duration_secs = consumable.effect.duration_secs();
     if !duration_secs.is_finite()
@@ -250,15 +241,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_or_engine_item_is_refused() {
+    fn an_unknown_item_is_refused() {
         let mut unknown = kit(80.0, 10.0);
         unknown.item = ItemDesignId::from("NoSuchItem");
         assert_eq!(faults(&unknown).len(), 1);
         assert!(faults(&unknown)[0].contains("names no item"));
-        let mut role = kit(80.0, 10.0);
-        role.item = ItemDesignId::from(ItemRoleType::HullPlate.id());
-        assert_eq!(faults(&role).len(), 1);
-        assert!(faults(&role)[0].contains("already spends"));
     }
 
     #[test]

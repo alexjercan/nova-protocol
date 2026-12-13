@@ -915,6 +915,7 @@ mod tests {
             children: vec![muzzle(0.1), muzzle(-0.1)],
         };
         let config = TurretSectionConfig {
+            ammo: "PdcRound".into(),
             root: barrel,
             ammunition: AmmoCapacity::Limited(3),
             ..default()
@@ -1021,13 +1022,13 @@ mod tests {
                     delay: 0.2,
                     amount: 3,
                 },
-                ItemRoleType::PdcRound.into(),
+                "PdcRound".into(),
             ));
         let ship = app.world().get::<ChildOf>(turret).unwrap().parent();
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
             &test_items(),
             10_000,
-            [(ItemRoleType::PdcRound.into(), 30)],
+            [("PdcRound".into(), 30)],
         ));
 
         // A full three-round magazine empties within one tick, and each
@@ -1046,7 +1047,7 @@ mod tests {
             app.world()
                 .get::<ShipInventory>(ship)
                 .unwrap()
-                .count(&ItemRoleType::PdcRound.into()),
+                .count(&"PdcRound".into()),
             0,
             "the reload must drain the ship's stock"
         );
@@ -1071,6 +1072,7 @@ mod tests {
         let mut world = World::new();
         let pierce = world
             .spawn(turret_section(TurretSectionConfig {
+                ammo: "PdcRound".into(),
                 bullet_kind: DamageType::Pierce,
                 bullet_damage: 7.0,
                 ..default()
@@ -1113,6 +1115,7 @@ mod tests {
         let with_sound = app
             .world_mut()
             .spawn(turret_section(TurretSectionConfig {
+                ammo: "PdcRound".into(),
                 fire_sound: Some(AssetRef::from("base/sounds/turret_fire.wav")),
                 dry_fire_sound: Some(AssetRef::from("base/sounds/dry_fire.wav")),
                 ..default()
@@ -1292,6 +1295,7 @@ mod tests {
                 // The muzzle child below carries the fire timer directly; the
                 // config's per-muzzle rate is unused by this rig.
                 TurretSectionConfigHelper(TurretSectionConfig {
+                    ammo: "PdcRound".into(),
                     muzzle_speed: MetersPerSecond(2_000.0),
                     ..default()
                 }),

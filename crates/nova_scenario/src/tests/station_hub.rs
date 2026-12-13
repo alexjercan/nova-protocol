@@ -82,7 +82,7 @@ fn station_design() -> StationDesign {
                     &format!("hull_{x}_{y}_{z}"),
                     Vec3::new(x as f32, y as f32, z as f32),
                     Quat::IDENTITY,
-                    REINFORCED_HULL_SECTION_ID,
+                    "reinforced_hull_section",
                 ));
             }
         }
@@ -91,16 +91,16 @@ fn station_design() -> StationDesign {
         "bridge",
         Vec3::new(1.0, 3.0, 2.0),
         Quat::IDENTITY,
-        BASIC_CONTROLLER_SECTION_ID,
+        "basic_controller_section",
     ));
     sections.push(section(
         "gun",
         Vec3::new(3.0, 3.0, 2.0),
         Quat::IDENTITY,
-        PDC_KINETIC_TURRET_SECTION_ID,
+        "pdc_kinetic_turret_section",
     ));
     for (id, position, rotation) in collars() {
-        sections.push(section(id, position, rotation, DOCKING_PORT_SECTION_ID));
+        sections.push(section(id, position, rotation, "docking_port_section"));
     }
     StationDesign {
         hull: ShipDesign {
@@ -112,10 +112,8 @@ fn station_design() -> StationDesign {
         },
         research: Vec::new(),
         advancement: 0.0,
-        storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 100,
-        kept_port: "west".to_string(),
     }
 }
 
@@ -125,14 +123,14 @@ fn tender_design() -> ShipDesignPrototype {
         "collar",
         Vec3::ZERO,
         Quat::IDENTITY,
-        DOCKING_PORT_SECTION_ID,
+        "docking_port_section",
     )];
     for z in 1..4 {
         sections.push(section(
             &format!("hull_{z}"),
             Vec3::new(0.0, 0.0, z as f32),
             Quat::IDENTITY,
-            REINFORCED_HULL_SECTION_ID,
+            "reinforced_hull_section",
         ));
     }
     ShipDesignPrototype {
@@ -179,6 +177,7 @@ fn spawn_station(app: &mut App, derelict: bool) -> Entity {
         &mut entity,
         &station_design(),
         &StationConfig {
+            market: None,
             design: StationDesignSource::Inline(station_design()),
             allegiance: Allegiance::Neutral,
             derelict,

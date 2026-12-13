@@ -116,10 +116,9 @@ pub fn featured_world_config(
             loaded,
             styles,
             items,
-            &GameConsumables::default(),
             &GameRecipes::default(),
             &base_research(),
-            &GameTradeProfiles::default(),
+            &GameCargoTables::new(nova_authoring::generation::build_cargo()),
             WorldExtentType::Unbounded,
         )
         .unwrap_or_else(|faults| {
@@ -165,10 +164,9 @@ pub fn clustered_world_config(
         loaded,
         styles,
         items,
-        &GameConsumables::default(),
         &GameRecipes::default(),
         &base_research(),
-        &GameTradeProfiles::default(),
+        &GameCargoTables::new(nova_authoring::generation::build_cargo()),
         WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| {

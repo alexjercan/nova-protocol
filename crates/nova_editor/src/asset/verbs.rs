@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use nova_assets::mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME};
 use nova_gameplay::prelude::ItemDesignId;
 use nova_modding::prelude::Content;
-use nova_ship::prelude::{LinkPoint, LinkPointSkinType};
+use nova_ship::prelude::LinkPoint;
 use nova_ui::theme::PHOSPHOR_THEME_ID;
 
 use super::{
@@ -58,18 +58,18 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
         Content::UiTheme(config) => config.id = id.to_string(),
         Content::Item(design) => design.id = ItemDesignId::from(id),
         Content::StartRole(role) => role.id = id.into(),
-        Content::TradeProfile(profile) => profile.id = id.into(),
+        Content::Job(job) => job.id = id.into(),
+        Content::Cargo(profile) => profile.id = id.into(),
         Content::Recipe(recipe) => recipe.id = id.into(),
         Content::Consumable(consumable) => consumable.item = ItemDesignId::from(id),
-        Content::ResearchPack(pack) => pack.item = ItemDesignId::from(id),
         Content::Encounter(encounter) => encounter.id = id.into(),
         Content::MusicTrack(track) => track.id = id.into(),
         Content::Ship(design) => design.id = id.into(),
         Content::Scenario(_)
         | Content::Station(_)
         | Content::Lesson(_)
-        | Content::ResearchNode(_)
-        | Content::PriceTable(_) => {}
+        | Content::HullRepair(_)
+        | Content::ResearchNode(_) => {}
     }
 }
 
@@ -134,11 +134,7 @@ fn new_name(kind: &str, section: Option<&str>) -> String {
 /// `+ Add`: a blank item of `kind`, open. A section is of the kind `section`
 /// names; see [`blank_item`] for what a blank holds.
 pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&str>) {
-    let Some(project) = world.get_resource::<ModProject>() else {
-        return;
-    };
-    if kind == "price table" && !project.data.ids_of(kind).is_empty() {
-        refuse(world, "a mod may state one price table");
+    if !world.contains_resource::<ModProject>() {
         return;
     }
     let mut item = match blank_item(kind, section) {
@@ -162,10 +158,6 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
 
 /// A copy of the item beside it, open.
 pub(crate) fn duplicate_asset(world: &mut World, kind: &str, id: &str) {
-    if kind == "price table" {
-        refuse(world, "a mod may state one price table");
-        return;
-    }
     lower_open_document(world);
     let Some(project) = world.get_resource::<ModProject>() else {
         return;
@@ -189,13 +181,9 @@ fn typed_id(namespace: &str, typed: &str) -> Option<String> {
 
 /// Give the item a new id, and every reference inside the project with it. A
 /// clash is refused, and so is an id held as a map key, which no leaf walk
-/// rewrites: a build recipe holds its parts by key.
+/// rewrites.
 pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, typed: &str) {
     lower_open_document(world);
-    if kind == "price table" {
-        refuse(world, "a price table has no id of its own");
-        return;
-    }
     if typed.trim() == id {
         return;
     }
@@ -370,7 +358,6 @@ pub(crate) fn add_socket(world: &mut World) {
         id,
         position,
         normal,
-        skin: LinkPointSkinType::Clad,
     };
     let node = spawn_socket(world, root, &socket, order);
     world.resource_mut::<SelectedNode>().set(Some(node));

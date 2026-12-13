@@ -113,9 +113,10 @@ fn lowered_items(
     targeting: Option<Res<TargetingSettings>>,
     catalogs: StationCatalogs,
     project: Option<Res<ModProject>>,
+    sections: Option<Res<nova_ship::prelude::GameSections>>,
 ) -> Vec<Content> {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
-    let world = world_objects(&context, &q_objects);
+    let world = world_objects(&context, &q_objects, sections.as_deref());
     let held = project
         .as_deref()
         .and_then(|project| project.data.scenario(&id));

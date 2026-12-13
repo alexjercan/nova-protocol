@@ -127,6 +127,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("generated scale: the base snapshot is refused: {faults:?}"));
     let field = CivilizationField::new(WORLD_SEED);
@@ -211,7 +212,7 @@ fn band_hull(
         }
         if civilization.role_preference[armored] <= 0.0
             || !snapshot
-                .eligible_roles(civilization.id, civilization.advancement)
+                .eligible_roles(civilization.advancement)
                 .contains(&ShipRoleType::Armored)
         {
             refusals.push(refuse("fields no armored hull".to_string()));

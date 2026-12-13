@@ -45,6 +45,7 @@ pub fn station(
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design,
             allegiance: Allegiance::Neutral,
             derelict: false,

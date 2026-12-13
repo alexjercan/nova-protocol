@@ -2,8 +2,7 @@
 //!
 //! A blank copies nothing. Every field the form shows holds its least value:
 //! zero, an empty text, list or map, `None`, or the first variant of an enum.
-//! Where the format refuses a least value (a section's `draw_weight` of 0, a
-//! recipe that costs 0 credits), the content lint says so in Problems, and
+//! Where the format refuses a least value, the content lint says so in Problems, and
 //! Save, Play and Package wait until the builder fills it. The blank never
 //! hides a value the form does not show.
 //!
@@ -117,11 +116,9 @@ fn blank_content(kind: &str, section: Option<&str>) -> Result<Content, String> {
         "ui theme" => Content::UiTheme(Box::new(blank()?)),
         "item" => Content::Item(blank()?),
         "start role" => Content::StartRole(blank()?),
-        "price table" => Content::PriceTable(blank()?),
-        "trade profile" => Content::TradeProfile(blank()?),
+        "cargo" => Content::Cargo(blank()?),
         "recipe" => Content::Recipe(blank()?),
         "consumable" => Content::Consumable(blank()?),
-        "research pack" => Content::ResearchPack(blank()?),
         "encounter" => Content::Encounter(blank()?),
         "music track" => Content::MusicTrack(blank()?),
         other => return Err(format!("a {other} has no blank")),

@@ -111,13 +111,14 @@ impl ResolvedSite<'_> {
     pub(crate) fn plan_delete(
         &self,
         items: &GameItems,
+        assembly: (&GameRecipes, &GameSalvageConsts),
         target: Entity,
         health_share: f32,
         own: &ShipInventory,
     ) -> Option<Result<SectionDelete, SectionDeleteRefusalType>> {
         let index = self.live.iter().position(|live| live.entity == target)?;
         let section = self.design.get(&self.live[index].id)?;
-        Some(self.plan_delete_at(items, index, section, health_share, own))
+        Some(self.plan_delete_at(items, assembly, index, section, health_share, own))
     }
 
     /// [`lost_section_remove_refusal`] for lost design section `section` of
@@ -154,6 +155,7 @@ impl ResolvedSite<'_> {
     fn plan_delete_at(
         &self,
         items: &GameItems,
+        assembly: (&GameRecipes, &GameSalvageConsts),
         index: usize,
         section: &DesignSection,
         health_share: f32,
@@ -170,10 +172,7 @@ impl ResolvedSite<'_> {
         if let Some(fault) = remove_build_fault(&self.placed(), index) {
             return Err(SectionDeleteRefusalType::Build(fault));
         }
-        let target = StripTarget {
-            recipe: &section.config.base.build,
-            health_share,
-        };
+        let target = strip_target(section, assembly, health_share);
         let parts =
             plan_section_yield(items, target, own).map_err(SectionDeleteRefusalType::Hold)?;
         Ok(SectionDelete {
@@ -343,6 +342,24 @@ pub fn delete_yield_lines(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>
         .collect()
 }
 
+fn strip_target<'a>(
+    section: &'a DesignSection,
+    (recipes, salvage): (&'a GameRecipes, &GameSalvageConsts),
+    health_share: f32,
+) -> StripTarget<'a> {
+    let base = &section.config.base;
+    StripTarget {
+        inputs: recipes
+            .section_recipe(&base.id)
+            .map_or(&[][..], |recipe| recipe.inputs.as_slice()),
+        strip_yield: base
+            .strip_yield
+            .unwrap_or(salvage.0.default_strip_yield as f32),
+        strip_keep: base.strip_keep.as_ref(),
+        health_share,
+    }
+}
+
 /// What deleting live section `target` would do now: its design code and
 /// the planned delete, or the [`SectionDeleteRefusal`]. `None` when `target`
 /// is not a live section of this ship. The one rule the panel's Remove button
@@ -350,12 +367,13 @@ pub fn delete_yield_lines(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>
 pub(crate) fn plan_hull_delete(
     resolved: &ResolvedSite<'_>,
     items: &GameItems,
+    assembly: (&GameRecipes, &GameSalvageConsts),
     target: Entity,
     health: Option<&Health>,
     own: &ShipInventory,
 ) -> Option<(String, Result<SectionDelete, SectionDeleteRefusal>)> {
     let share = health_share(health);
-    let planned = resolved.plan_delete(items, target, share, own)?;
+    let planned = resolved.plan_delete(items, assembly, target, share, own)?;
     let index = resolved
         .live
         .iter()
@@ -388,10 +406,7 @@ pub(crate) fn plan_hull_delete(
                 hold_room_reason(*free_g, *need_g)
             }
         };
-        let target = StripTarget {
-            recipe: &section.config.base.build,
-            health_share: share,
-        };
+        let target = strip_target(section, assembly, share);
         SectionDeleteRefusal {
             gate: delete_gate(&refusal),
             reason,
@@ -431,6 +446,7 @@ pub(crate) fn update_hull_delete_verdict(
     mut runtime: ResMut<HullRuntime>,
     held: Res<HeldPart>,
     items: Option<Res<GameItems>>,
+    assembly: (Option<Res<GameRecipes>>, Option<Res<GameSalvageConsts>>),
     site: StationSite,
     q_health: Query<&Health, With<SectionMarker>>,
     q_hold: Query<&ShipInventory, With<PlayerSpaceshipMarker>>,
@@ -443,8 +459,14 @@ pub(crate) fn update_hull_delete_verdict(
         let resolved = site.resolve(StationSiteType::Refit)?;
         let items = items.as_deref()?;
         let own = q_hold.get(resolved.player).ok()?;
-        let (_, planned) =
-            plan_hull_delete(&resolved, items, target, q_health.get(target).ok(), own)?;
+        let (_, planned) = plan_hull_delete(
+            &resolved,
+            items,
+            (assembly.0.as_deref()?, assembly.1.as_deref()?),
+            target,
+            q_health.get(target).ok(),
+            own,
+        )?;
         Some(planned.map(|delete| delete.parts))
     })();
     if runtime.delete_verdict != verdict {
@@ -467,6 +489,7 @@ pub(crate) fn apply_hull_delete_commands(
     mut runtime: ResMut<HullRuntime>,
     mut commands: Commands,
     items: Option<Res<GameItems>>,
+    assembly: (Option<Res<GameRecipes>>, Option<Res<GameSalvageConsts>>),
     site: StationSite,
     q_health: Query<&Health, With<SectionMarker>>,
     mut q_player: Query<
@@ -477,7 +500,12 @@ pub(crate) fn apply_hull_delete_commands(
     if messages.is_empty() {
         return;
     }
-    let (Some(resolved), Some(items)) = (site.resolve(StationSiteType::Refit), items) else {
+    let (Some(resolved), Some(items), Some(recipes), Some(salvage)) = (
+        site.resolve(StationSiteType::Refit),
+        items,
+        assembly.0,
+        assembly.1,
+    ) else {
         messages.clear();
         return;
     };
@@ -497,6 +525,7 @@ pub(crate) fn apply_hull_delete_commands(
         let Some((code, Ok(delete))) = plan_hull_delete(
             &resolved,
             &items,
+            (&recipes, &salvage),
             command.target,
             q_health.get(command.target).ok(),
             &own,
@@ -645,7 +674,6 @@ mod tests {
             id: id.to_string(),
             position: normal * 0.5,
             normal,
-            skin: LinkPointSkinType::Clad,
         })
         .collect()
     }
@@ -689,47 +717,45 @@ mod tests {
             Update,
             (apply_hull_delete_commands, update_hull_delete_verdict).chain(),
         );
-        let recipe = |circuits: u32, mechanisms: u32| {
-            let mut parts = BTreeMap::from([("Circuit".into(), circuits)]);
-            if mechanisms > 0 {
-                parts.insert("Mechanism".into(), mechanisms);
-            }
-            BuildRecipe {
-                credits: 10,
-                parts,
-                strip_yield: 0.5,
-                strip_keep: None,
-            }
-        };
-        let design =
-            |id: &str, kind: SectionKind, position: Vec3, build: BuildRecipe| DesignSection {
-                id: id.to_string(),
-                position,
-                rotation: Quat::IDENTITY,
-                config: SectionConfig {
-                    base: BaseSectionConfig {
-                        id: id.to_string(),
-                        name: id.to_string(),
-                        collider: Some(SectionCollider::Cuboid { size: Vec3::ONE }),
-                        link_points: cube_points(),
-                        build,
-                        ..default()
+        use nova_gameplay::test_support::test_section_recipe;
+        let mut recipes = Vec::new();
+        let mut design =
+            |id: &str, kind: SectionKind, position: Vec3, circuits: u32, mechanisms: u32| {
+                let mut inputs = vec![("Circuit", circuits)];
+                if mechanisms != 0 {
+                    inputs.push(("Mechanism", mechanisms));
+                }
+                recipes.push(test_section_recipe(id, &inputs));
+                DesignSection {
+                    id: id.to_string(),
+                    position,
+                    rotation: Quat::IDENTITY,
+                    config: SectionConfig {
+                        base: BaseSectionConfig {
+                            id: id.to_string(),
+                            name: id.to_string(),
+                            collider: Some(SectionCollider::Cuboid { size: Vec3::ONE }),
+                            link_points: cube_points(),
+                            ..default()
+                        },
+                        kind,
                     },
-                    kind,
-                },
+                }
             };
         let sections = vec![
             design(
                 "hull",
                 SectionKind::Hull(HullSectionConfig::default()),
                 Vec3::ZERO,
-                recipe(2, 0),
+                2,
+                0,
             ),
             design(
                 "port",
                 SectionKind::Docking(DockingSectionConfig::default()),
                 Vec3::Y,
-                recipe(2, 0),
+                2,
+                0,
             ),
             design(
                 "computer",
@@ -740,7 +766,8 @@ mod tests {
                     render_mesh_transform: None,
                 }),
                 Vec3::NEG_Y,
-                recipe(2, 0),
+                2,
+                0,
             ),
             design(
                 "drive",
@@ -749,22 +776,27 @@ mod tests {
                     ..default()
                 }),
                 Vec3::NEG_X,
-                recipe(2, 0),
+                2,
+                0,
             ),
             design(
                 "gun",
                 SectionKind::Turret(TurretSectionConfig::default()),
                 Vec3::X,
-                recipe(6, 2),
+                6,
+                2,
             ),
             design(
                 "gun_b",
                 SectionKind::Turret(TurretSectionConfig::default()),
                 Vec3::Z,
-                recipe(6, 2),
+                6,
+                2,
             ),
         ];
         let world = app.world_mut();
+        world.insert_resource(GameRecipes::new(recipes));
+        world.init_resource::<GameSalvageConsts>();
         let player = world
             .spawn((
                 SpaceshipRootMarker,
@@ -1351,7 +1383,13 @@ mod tests {
         };
         assert_eq!(code_of(&app, b), "HULL-2");
         app.world_mut().get_mut::<Health>(b).unwrap().current = 40.0;
-        let job = RepairJob::plates("b".to_string(), b, code_of(&app, b), 1);
+        let job = RepairJob::plates(
+            "b".to_string(),
+            b,
+            code_of(&app, b),
+            1,
+            ("HullPlate".into(), 20.0, 4.0),
+        );
         app.world_mut()
             .entity_mut(ship)
             .insert(ShipRepairJobs(vec![job]));

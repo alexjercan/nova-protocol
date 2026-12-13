@@ -14,9 +14,6 @@
 //! 1. the hue reads as one faction across the row, and the tone as the role;
 //! 2. the civilian hull's keyed greebles (stripe, fin, door, windows, tank)
 //!    wear the hull's own top colour; magenta anywhere is a missed tint;
-//! 3. the greeble habit: a dense palette adds pieces, a sparse one leaves
-//!    plates bare, and a palette's accent pieces show on the hulls of their
-//!    style.
 //!
 //! ```text
 //! nix develop --command cargo run --example faction_palettes --features debug
@@ -114,6 +111,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -176,7 +174,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
     let mut clearances = Vec::new();
     let mut armored = None;
     for role in ShipRoleType::ALL {
-        let advancement = highest_eligible_advancement(snapshot, civilization, role);
+        let advancement = highest_eligible_advancement(snapshot, role);
         let (request, layout) = first_hull_layout(snapshot, civilization, role, advancement);
         if role == ShipRoleType::Armored {
             armored = Some(request);
@@ -218,21 +216,12 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
     }
 }
 
-/// The highest advancement at which the snapshot serves `role` for
-/// `civilization`, on [`ADVANCEMENT_STEPS`].
-fn highest_eligible_advancement(
-    snapshot: &ShipPartSnapshot,
-    civilization: CivilizationId,
-    role: ShipRoleType,
-) -> f32 {
+/// The highest advancement step at which the snapshot serves `role`.
+fn highest_eligible_advancement(snapshot: &ShipPartSnapshot, role: ShipRoleType) -> f32 {
     (0..=ADVANCEMENT_STEPS)
         .rev()
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .unwrap_or_else(|| {
             panic!(
                 "faction_palettes: the base snapshot serves no {} at any advancement",

@@ -96,7 +96,7 @@ fn load_the_sandbox(world: &mut World) {
 /// ore. An Enemy one shoots the player down from 150 m.
 fn raider(world: &World) -> SpaceshipConfig {
     let items = world.resource::<GameItems>();
-    let ore = items.role(ItemRoleType::IronOre);
+    let ore = items.design(&ItemDesignId::from("IronOre"));
     let design = ShipDesignSource::prototype(RAIDER_DESIGN);
     let (hull, _) = resolve_ship_design(
         &design,
@@ -391,7 +391,16 @@ mod smoke {
             let SectionBuildConfig(config) = world
                 .get::<SectionBuildConfig>(section)
                 .expect("loot_kill_sandbox: a catalog section has a recipe");
-            for (item, count) in config.base.build.strip_parts() {
+            let base = &config.base;
+            let Some(recipe) = world.resource::<GameRecipes>().section_recipe(&base.id) else {
+                continue;
+            };
+            let yield_ = base.strip_yield.unwrap_or_else(|| {
+                world.resource::<GameSalvageConsts>().0.default_strip_yield as f32
+            });
+            for (item, count) in
+                section_strip_parts_at(&recipe.inputs, yield_, base.strip_keep.as_ref(), 1.0)
+            {
                 *owed.entry(item.clone()).or_default() += count;
             }
         }

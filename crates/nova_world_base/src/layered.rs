@@ -5,21 +5,25 @@
 //! places are, what they are FILLED with out of shipped content, and how far
 //! apart it stands them. It takes no list from a caller.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
+use bevy_rand::prelude::WyRand;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
-    GameConsumables, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles, ShipRoleType,
+    Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
+    ShipInventoryStock, ShipRoleType,
 };
-use nova_ship::prelude::GameStyles;
+use nova_scenario::prelude::{ShipDesign, HULL_SECTION_CARGO_G};
+use nova_ship::prelude::{GameStyles, SectionKind};
 use nova_world::prelude::*;
+use rand::{RngExt, SeedableRng};
 
 use crate::{
+    civilizations::Civilization,
     clusters::{plan_sector, validate_cluster_geometry},
     environment::EnvironmentFields,
     role_style_id,
-    sector_ships::draw_trade_profile,
     ship_parts::{station_carries, ShipPartFault, ShipPartPack, ShipPartSnapshot},
     station_layout::{StationArchetypeType, STATION_FAMILIES},
 };
@@ -66,11 +70,7 @@ pub struct NovaLayeredWorld {
     parts: Arc<ShipPartSnapshot>,
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
-    consumables: Arc<GameConsumables>,
-    /// The recipes whose tiers set which materials and parts a generated
-    /// station stocks.
-    recipes: Arc<GameRecipes>,
-    profiles: Arc<GameTradeProfiles>,
+    cargo: Arc<GameCargoTables>,
     extent: WorldExtentType,
 }
 
@@ -111,10 +111,9 @@ impl NovaLayeredWorld {
         loaded: &LoadedSectionPacks,
         styles: &GameStyles,
         items: &GameItems,
-        consumables: &GameConsumables,
         recipes: &GameRecipes,
         research: &GameResearchTree,
-        profiles: &GameTradeProfiles,
+        cargo: &GameCargoTables,
         extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
         let packs: Vec<ShipPartPack> = loaded
@@ -143,7 +142,7 @@ impl NovaLayeredWorld {
                     style: archetype.style_id(),
                 }),
         );
-        match ShipPartSnapshot::build(&packs, &styles.palettes, research) {
+        match ShipPartSnapshot::build(&packs, &styles.palettes, research, recipes) {
             Ok(parts) => {
                 faults.extend(
                     STATION_FAMILIES
@@ -156,9 +155,7 @@ impl NovaLayeredWorld {
                         parts: Arc::new(parts),
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
-                        consumables: Arc::new(consumables.clone()),
-                        recipes: Arc::new(recipes.clone()),
-                        profiles: Arc::new(profiles.clone()),
+                        cargo: Arc::new(cargo.clone()),
                         extent,
                     })
                 } else {
@@ -187,16 +184,8 @@ impl NovaLayeredWorld {
         &self.items
     }
 
-    /// The consumables this world was armed with: generated stations stock
-    /// their items.
-    pub fn consumables(&self) -> &GameConsumables {
-        &self.consumables
-    }
-
-    /// The recipes this world was armed with: a generated station stocks the
-    /// materials and parts whose recipe tier it reaches.
-    pub fn recipes(&self) -> &GameRecipes {
-        &self.recipes
+    pub(crate) fn cargo(&self) -> &GameCargoTables {
+        &self.cargo
     }
 
     /// The cells this world fills.
@@ -232,8 +221,7 @@ impl SectorGenerator for NovaLayeredWorld {
         validate_cluster_geometry(geometry)
     }
 
-    /// Every intact ship of the manifest carries the trade profile
-    /// [`draw_trade_profile`] gives it, on its market. A cell outside the
+    /// A cell outside the
     /// extent holds nothing. A cell inside plans as it would in the unbounded
     /// world: no draw reads the extent.
     fn generate(&self, input: SectorGenerationInput) -> Result<SectorManifest, SectorFault> {
@@ -247,22 +235,14 @@ impl SectorGenerator for NovaLayeredWorld {
                 stations: Vec::new(),
             });
         }
-        let mut manifest = plan_sector(
+        plan_sector(
             &EnvironmentFields::new(input.seed),
             &self.parts,
             &self.items,
-            &self.consumables,
-            &self.recipes,
+            &self.cargo,
             input,
         )?
-        .manifest()?;
-        for ship in &mut manifest.ships {
-            if let Some(market) = &mut ship.market {
-                market.profile =
-                    draw_trade_profile(input.seed, &ship.id, ship.role, &self.profiles);
-            }
-        }
-        Ok(manifest)
+        .manifest()
     }
 }
 
@@ -322,4 +302,73 @@ mod tests {
             }),
         );
     }
+}
+
+/// The starter stock, credits and independent scarcity targets of a generated hull.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "cargo depends on the selected hull, faction, role and catalogs"
+)]
+pub(crate) fn generated_cargo(
+    tables: &GameCargoTables,
+    parts: &ShipPartSnapshot,
+    items: &GameItems,
+    civilization: &Civilization,
+    role: &str,
+    ron_id: &str,
+    id: &str,
+    hull: &ShipDesign,
+    carrier: bool,
+) -> Result<(ShipInventoryStock, u32, BTreeMap<ItemDesignId, u32>), SectorFault> {
+    let mut rng = WyRand::seed_from_u64(u64::from(
+        Fnv32::new()
+            .write(&civilization.id.world_seed.to_le_bytes())
+            .write(b"spawn_cargo")
+            .write(id.as_bytes())
+            .finish(),
+    ));
+    let palette = parts.palette(civilization.id);
+    let base;
+    let table_id = if let Some(profile) = tables.factions.get(palette.as_str()) {
+        let Some(ids) = profile.get(role).filter(|ids| !ids.is_empty()) else {
+            return Ok(Default::default());
+        };
+        &ids[rng.random_range(0..ids.len())]
+    } else {
+        // RON palettes have no role blocks. Their tables are keyed by role or archetype.
+        base = ron_id.into();
+        &base
+    };
+    let refuse = |value| SectorFault::Generation {
+        id: id.into(),
+        field: "cargo",
+        value,
+    };
+    let table = tables
+        .get(table_id)
+        .ok_or_else(|| refuse(format!("unknown table '{table_id}' for {role}")))?;
+    let targets = table.station_targets(&tables.constants, civilization.advancement);
+    if carrier {
+        // Mine and trade crews carry station resources, not free starter stock.
+        return Ok((ShipInventoryStock::default(), 0, targets));
+    }
+    let (stock, credits) = table.roll(&tables.constants, civilization.advancement, &mut rng);
+    let hulls = hull
+        .sections
+        .iter()
+        .filter(|section| {
+            parts.parts().iter().any(|part| {
+                part.id() == section.source.prototype_id()
+                    && matches!(part.config.kind, SectionKind::Hull(_))
+            })
+        })
+        .count() as u64;
+    let mass = stock.mass_g(items);
+    let capacity = hulls * u64::from(HULL_SECTION_CARGO_G);
+    if mass > capacity {
+        return Err(refuse(format!(
+            "table '{table_id}': {mass} g exceeds {capacity} g capacity"
+        )));
+    }
+    Ok((stock, credits, targets))
 }

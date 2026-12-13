@@ -160,23 +160,13 @@ pub(crate) fn generate_ship(
             zone: choice.zone,
         })
         .collect();
-    // The look the ship already wears, carried INTO the collapse. A seed is a
-    // dial: rolling it asks for a different hull under the same ship, not for
-    // the ship's cladding back at the factory setting.
-    let (clad, wears) = q_ships
+    let wears = q_ships
         .get(ship)
-        .map_or((true, None), |node| (node.skin, node.style.clone()));
-    let hull = match drawn_plan(sections, &drawn).and_then(|plan| {
-        collapse(
-            sections,
-            items,
-            &plan,
-            styles.as_deref(),
-            seed.0,
-            clad,
-            wears.as_deref(),
-        )
-    }) {
+        .ok()
+        .and_then(|node| node.style.as_deref());
+    let hull = match drawn_plan(sections, &drawn)
+        .and_then(|plan| collapse(sections, items, &plan, styles.as_deref(), seed.0, wears))
+    {
         Ok(hull) => hull,
         Err(refusal) => {
             says.refuse(refusal);
@@ -265,7 +255,7 @@ pub(crate) fn drawn_plan(sections: &GameSections, drawn: &[Drawn]) -> Result<Wfc
     if drawn.is_empty() {
         return Err("tick at least one section for the collapse to draw".to_string());
     }
-    let base = WfcPlan::standard_hull();
+    let base = WfcPlan::standard_hull(sections)?;
     let mut plan = base.clone();
     plan.parts = drawn
         .iter()
@@ -379,16 +369,13 @@ fn holding(sections: &GameSections, plan: &WfcPlan) -> WfcGrid {
 /// `Err` is a line fit for the status: what could not be read, what could not
 /// collapse, or the first thing the lint refused.
 ///
-/// `clad` and `wears` are the EDITED SHIP's, not this function's to pick: a
-/// builder who turned the skin off in Ship Settings, or chose the third style,
-/// still has that after a reroll.
+/// A reroll keeps the selected style and does not change the viewport toggle.
 fn collapse(
     sections: &GameSections,
     items: &GameItems,
     plan: &WfcPlan,
     styles: Option<&GameStyles>,
     seed: u64,
-    clad: bool,
     wears: Option<&str>,
 ) -> Result<ShipDesign, String> {
     let tiles = TileSet::build(sections, plan)?;
@@ -396,15 +383,13 @@ fn collapse(
     // ship's own style, or the first the content merge loaded where the ship
     // has not chosen - which is what `ShipNode::style: None` MEANS, so a hull
     // built here wears what the stage was already showing.
-    let style = clad
-        .then(|| match wears {
-            Some(id) => styles
-                .and_then(|styles| styles.get_style(id))
-                .map(|style| style.id.as_str()),
-            None => styles.and_then(|styles| nova_wfc::prelude::style_at(styles, 0)),
-        })
-        .flatten();
-    let hull = tiles.hull(seed, clad, style)?;
+    let style = match wears {
+        Some(id) => styles
+            .and_then(|styles| styles.get_style(id))
+            .map(|style| style.id.as_str()),
+        None => styles.and_then(|styles| nova_wfc::prelude::style_at(styles, 0)),
+    };
+    let hull = tiles.hull(seed, style)?;
     let no_styles = GameStyles::default();
     let errors = hull_errors(&hull, sections, items, styles.unwrap_or(&no_styles));
     match errors.first() {

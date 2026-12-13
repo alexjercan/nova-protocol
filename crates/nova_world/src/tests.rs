@@ -23,11 +23,10 @@ use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, Meters, Meters3, MetersPerSecond3};
 use nova_gameplay::{
     prelude::{
-        Allegiance, AssetRef, CivilizationId, ClusterType, CraftTierType, DerelictShipMarker,
-        GameResearchTree, GravityAffected, GravityWell, IntegrityEnvelope, ItemDesignId,
-        ItemRoleType, LootableShipMarker, ResearchEffectType, ResearchGenerationType,
-        ResearchNodeDesign, ShipCredits, ShipInventory, ShipInventoryStock, ShipRoleType,
-        StationAssignment, TraderMarket, WorkerRunType,
+        Allegiance, AssetRef, CivilizationId, ClusterType, DerelictShipMarker, GameResearchTree,
+        GravityAffected, GravityWell, IntegrityEnvelope, ItemDesignId, LootableShipMarker,
+        ResearchEffectType, ResearchNodeDesign, ShipCredits, ShipInventory, ShipInventoryStock,
+        ShipRoleType, StationAssignment, TraderMarket, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -60,6 +59,7 @@ const TEST_ROCK_TEXTURE: &str = "test/asteroid.png";
 /// A rock config of `radius` with silhouette `seed`, at rest.
 fn rock_config(radius: Meters, seed: u32) -> AsteroidConfig {
     AsteroidConfig {
+        design_id: None,
         radius,
         initial_velocity: MetersPerSecond3::ZERO,
         texture: AssetRef::Path(TEST_ROCK_TEXTURE.to_string()),
@@ -199,7 +199,6 @@ fn ship(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorShip {
 /// nothing.
 fn market() -> TraderMarket {
     TraderMarket {
-        profile: None,
         cluster: ClusterType::RockOnly,
         civilization: CivilizationId {
             world_seed: 7,
@@ -230,10 +229,8 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
         },
         research: vec![TEST_RESEARCH_ROOT.into()],
         advancement: 0.0,
-        storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 0,
-        kept_port: "hull".to_string(),
     };
     SectorStation {
         id,
@@ -245,6 +242,7 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             node: [0, 0, 0],
         },
         spawn: StationConfig {
+            market: None,
             design: StationDesignSource::Inline(design),
             allegiance: Allegiance::Neutral,
             derelict: false,
@@ -282,8 +280,7 @@ fn test_sections() -> GameSections {
     GameSections(vec![SectionConfig {
         base: BaseSectionConfig {
             id: TEST_HULL_SECTION_ID.to_string(),
-            advancement: 0.0,
-            draw_weight: 1.0,
+
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -300,17 +297,14 @@ fn test_research() -> GameResearchTree {
         id: TEST_RESEARCH_ROOT.into(),
         name: "Root".to_string(),
         about: "The test root.".to_string(),
-        tier: CraftTierType::T1,
         needs: Vec::new(),
         units: 0,
         unit_secs: 0.0,
         packs: Default::default(),
-        effects: vec![
-            ResearchEffectType::ResearchTier(CraftTierType::T1),
-            ResearchEffectType::UnlockSection(TEST_HULL_SECTION_ID.to_string()),
-        ],
+        effects: vec![ResearchEffectType::UnlockRecipe(
+            format!("assemble_{}", TEST_HULL_SECTION_ID).as_str().into(),
+        )],
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
     }])
 }
 
@@ -372,7 +366,7 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
         &str,
         fn(SectorGenerationInput) -> SectorManifest,
         fn(&SectorFault) -> bool,
-    ); 33] = [
+    ); _] = [
         (
             "the wrong cell",
             |input| empty(input.coord.offset(1, 0, 0), Vec::new()),
@@ -678,23 +672,6 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
                     fault,
                     SectorFault::Manifest {
                         field: "allegiance",
-                        ..
-                    }
-                )
-            },
-        ),
-        (
-            "a station that runs a trade profile",
-            |input| {
-                let mut manifest = one_station(input);
-                manifest.stations[0].market.as_mut().unwrap().profile = Some("ore_hauler".into());
-                manifest
-            },
-            |fault| {
-                matches!(
-                    fault,
-                    SectorFault::Manifest {
-                        field: "market",
                         ..
                     }
                 )
@@ -1049,6 +1026,7 @@ fn canonical_text_tells_asteroid_velocities_apart() {
             id: sector_id(input.coord, "body", 0),
             position: input.coord.centre(input.geometry.sector_edge),
             config: AsteroidConfig {
+                design_id: None,
                 initial_velocity,
                 ..rock_config(Meters(40.0), 7)
             },
@@ -1077,6 +1055,7 @@ fn a_materialized_asteroid_opts_into_gravity() {
             id: sector_id(input.coord, "body", 0),
             position: input.coord.centre(input.geometry.sector_edge),
             config: AsteroidConfig {
+                design_id: None,
                 initial_velocity: MetersPerSecond3::new(24.0, -8.0, 4.0),
                 ..rock_config(Meters(60.0), 7)
             },
@@ -1177,7 +1156,7 @@ fn canonical_text_tells_ship_design_fields_and_identity_apart() {
         patch.health = Some(health);
     }
     let input = rocks().input(SectorCoord::ORIGIN);
-    let variants: [(&str, fn(&mut SectorShip)); 15] = [
+    let variants: [(&str, fn(&mut SectorShip)); _] = [
         ("as built", |_| {}),
         ("collapse 0.1", |ship| {
             design_mut(ship).integrity.collapse_threshold = Some(0.1);
@@ -1188,7 +1167,6 @@ fn canonical_text_tells_ship_design_fields_and_identity_apart() {
         ("collapse inf", |ship| {
             design_mut(ship).integrity.collapse_threshold = Some(f32::INFINITY);
         }),
-        ("skinned", |ship| design_mut(ship).presentation.skin = true),
         ("styled", |ship| {
             design_mut(ship).presentation.style = Some("armoured".to_string());
         }),
@@ -1383,7 +1361,7 @@ fn intact_and_derelict(input: SectorGenerationInput) -> SectorManifest {
     derelict.market = None;
     derelict.spawn.controller = SpaceshipController::None;
     derelict.spawn.lootable = true;
-    derelict.spawn.inventory = ShipInventoryStock::new([(ItemRoleType::HullPlate.into(), 5)]);
+    derelict.spawn.inventory = ShipInventoryStock::new([("HullPlate".into(), 5)]);
     derelict.spawn.credits = 15;
     manifest.ships.push(derelict);
     manifest
@@ -1445,7 +1423,7 @@ fn a_materialized_derelict_is_lootable_and_unflown_and_an_intact_ship_is_flown_b
                 "Solmar derelict, former civilian".to_string(),
                 true,
                 true,
-                vec![(ItemRoleType::HullPlate.into(), 5)],
+                vec![("HullPlate".into(), 5)],
                 15
             ),
         ]

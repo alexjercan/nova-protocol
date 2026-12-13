@@ -69,6 +69,7 @@ use bevy::{
     shape::{Aabb3d, RayCast3d},
 };
 use bevy_hanabi::prelude::*;
+use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_events::prelude::{
     CommandsGameEventExt, EntityId, EntityTypeName, MinedEventInfo, OnMinedEvent,
 };
@@ -79,14 +80,12 @@ use nova_sound::prelude::*;
 use crate::{
     loader::prelude::ScenarioScopedMarker,
     objects::{
-        asteroid::AsteroidMarker,
+        asteroid::{AsteroidDesignId, AsteroidMarker},
         asteroid_carve::{
             AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding, AsteroidRemesh,
             AsteroidRemeshed,
         },
-        asteroid_kind::{
-            AsteroidKind, AsteroidKindId, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK,
-        },
+        asteroid_kind::{AsteroidKind, AsteroidKindId},
     },
 };
 
@@ -159,16 +158,20 @@ const SPARK_OUTWARD_PROPERTY: &str = "outward";
 const SPARK_RIGHT_PROPERTY: &str = "right";
 const SPARK_UP_PROPERTY: &str = "up";
 
-/// The ore a pulse into an asteroid of `kind` yields, or `None` for a kind
-/// that holds none, such as `plain`, the unshaded control rock.
-pub fn ore_for_asteroid_kind(kind: &AsteroidKindId) -> Option<ItemRoleType> {
-    match kind.as_str() {
-        KIND_ROCK => Some(ItemRoleType::StoneOre),
-        KIND_METAL => Some(ItemRoleType::IronOre),
-        KIND_ICE => Some(ItemRoleType::WaterIce),
-        KIND_CARBON => Some(ItemRoleType::CarbonOre),
-        _ => None,
-    }
+/// The item yielded per corner of a RON asteroid. An empty table is barren.
+///
+/// # Panics
+///
+/// If no drop table was authored for `kind`.
+pub fn ore_for_asteroid_kind<'a>(
+    cargo: &'a GameCargoTables,
+    kind: &AsteroidKindId,
+) -> Option<&'a ItemDesignId> {
+    let id = format!("asteroid/{}", kind.as_str());
+    let table = cargo
+        .get(&id.as_str().into())
+        .unwrap_or_else(|| panic!("missing asteroid drop table '{id}'"));
+    table.items.first().map(|entry| &entry.item)
 }
 
 /// Why a pulse takes nothing, in check order.
@@ -417,6 +420,7 @@ type RockQuery<'w, 's> = Query<
         Entity,
         &'static AsteroidKind,
         Option<&'static EntityId>,
+        Option<&'static AsteroidDesignId>,
         &'static Children,
     ),
     With<AsteroidMarker>,
@@ -442,11 +446,27 @@ struct BeamAim {
     /// The rock's field node.
     node: Entity,
     /// The ore the rock yields.
-    item: ItemRoleType,
+    loot: BeamLoot,
     /// Where the ray meets the rock's collider, in world space.
     at: Vec3,
     /// The collider's outward normal there.
     normal: Vec3,
+}
+
+/// Canisters still waiting for the carved collider to be published.
+#[derive(Component, Clone, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub(crate) struct NovaMinedCanisters(VecDeque<MinedCanister>);
+
+impl NovaMinedCanisters {
+    pub(crate) fn canisters(&self) -> impl Iterator<Item = &CargoCanister> {
+        self.0.iter().map(|pending| &pending.canister)
+    }
+}
+
+enum BeamLoot {
+    Nova(String),
+    Legacy(ItemDesignId),
 }
 
 /// Aim every deployed emitter, publish its [`MiningBeamHit`], and pulse the
@@ -487,7 +507,11 @@ fn pulse_mining_beams(
         (With<AISpaceshipMarker>, Without<PlayerSpaceshipMarker>),
     >,
     items: Res<GameItems>,
+    nova: Option<Res<GameNovaWorld>>,
+    cargo: Option<Res<GameCargoTables>>,
+    mut rng: Option<Single<&mut WyRand, With<GlobalRng>>>,
 ) {
+    let mut canisters = HashMap::<Entity, VecDeque<MinedCanister>>::new();
     for section in &q_inactive {
         commands
             .entity(section)
@@ -511,6 +535,8 @@ fn pulse_mining_beams(
             config.reach.to_engine(),
             &q_rocks,
             &q_nodes,
+            nova.as_deref(),
+            cargo.as_deref(),
         );
         match &aim {
             Ok(aim) => {
@@ -554,6 +580,9 @@ fn pulse_mining_beams(
                 &mut q_nodes,
                 q_holds.get_mut(ship).ok().as_deref_mut(),
                 &mut owed,
+                nova.as_deref(),
+                rng.as_deref_mut().map(|rng| &mut **rng),
+                &mut canisters,
             )
         });
         match &outcome {
@@ -570,6 +599,17 @@ fn pulse_mining_beams(
             outcome,
         });
     }
+    for (node, mut waiting) in canisters {
+        commands
+            .entity(node)
+            .queue(move |mut entity: EntityWorldMut| {
+                if let Some(mut queue) = entity.get_mut::<NovaMinedCanisters>() {
+                    queue.0.append(&mut waiting);
+                } else {
+                    entity.insert(NovaMinedCanisters(waiting));
+                }
+            });
+    }
     for (node, ore) in owed {
         commands.entity(node).insert(ore);
     }
@@ -583,15 +623,17 @@ fn aim_beam(
     reach: f32,
     q_rocks: &RockQuery,
     q_nodes: &RockNodeQuery,
+    nova: Option<&GameNovaWorld>,
+    cargo: Option<&GameCargoTables>,
 ) -> Result<BeamAim, MiningRefusalType> {
     let ray = RayCast3d::new(
         origin,
         Dir3::new(direction).expect("an emitter face points one way"),
         reach,
     );
-    let (distance, _, rock, node, kind, normal) = q_rocks
+    let (distance, id, rock, node, kind, normal, design) = q_rocks
         .iter()
-        .filter_map(|(rock, kind, id, children)| {
+        .filter_map(|(rock, kind, id, design, children)| {
             let node = children.iter().find(|child| q_nodes.contains(*child))?;
             let (rock_collider, frame, ..) =
                 q_nodes.get(node).expect("the node was found in this query");
@@ -613,7 +655,7 @@ fn aim_beam(
                 reach,
                 true,
             )?;
-            Some((distance, id, rock, node, kind, normal))
+            Some((distance, id, rock, node, kind, normal, design))
         })
         .min_by(|a, b| {
             a.0.total_cmp(&b.0)
@@ -626,14 +668,29 @@ fn aim_beam(
                 .then_with(|| a.2.to_bits().cmp(&b.2.to_bits()))
         })
         .ok_or(MiningRefusalType::OffTarget)?;
-    let item = ore_for_asteroid_kind(kind).ok_or(MiningRefusalType::Barren)?;
+    let blueprint = design.map(|id| id.0.as_str());
+    let key = blueprint.or_else(|| id.map(|id| id.0.as_str()));
+    let matched =
+        key.filter(|id| nova.is_some_and(|world| world.asteroid_mined_tables(id).is_some()));
+    let loot = if let Some(id) = matched {
+        BeamLoot::Nova(id.to_owned())
+    } else if blueprint.is_some() {
+        return Err(MiningRefusalType::Barren);
+    } else {
+        let cargo = cargo.expect("legacy mining requires authored cargo tables");
+        BeamLoot::Legacy(
+            ore_for_asteroid_kind(cargo, kind)
+                .cloned()
+                .ok_or(MiningRefusalType::Barren)?,
+        )
+    };
     // A face already inside the rock meets it at distance zero, where the
     // collider reports no normal: the beam's own back-direction stands in.
     let normal = normal.try_normalize().unwrap_or(-direction);
     Ok(BeamAim {
         rock,
         node,
-        item,
+        loot,
         at: origin + direction * distance,
         normal,
     })
@@ -653,6 +710,9 @@ fn fire_on_mined(
     ship: Entity,
     corners: u32,
 ) {
+    let BeamLoot::Legacy(item) = &aim.loot else {
+        return;
+    };
     let (Ok((rock_id, _)), Ok((ship_id, ship_type_name))) = (q_ids.get(aim.rock), q_ids.get(ship))
     else {
         debug!(
@@ -665,7 +725,7 @@ fn fire_on_mined(
         id: rock_id.0.clone(),
         other_id: ship_id.0.clone(),
         other_type_name: ship_type_name.0.clone(),
-        item: aim.item.id().to_string(),
+        item: item.to_string(),
         count: corners,
     });
 }
@@ -688,6 +748,9 @@ fn carve(
     q_nodes: &mut RockNodeQuery,
     hold: Option<&mut ShipInventory>,
     owed: &mut HashMap<Entity, MinedOre>,
+    nova: Option<&GameNovaWorld>,
+    rng: Option<&mut WyRand>,
+    canisters: &mut HashMap<Entity, VecDeque<MinedCanister>>,
 ) -> u32 {
     let (_, frame, field, mined, remeshing, seeding) = q_nodes
         .get_mut(aim.node)
@@ -724,7 +787,38 @@ fn carve(
     if corners == 0 {
         return 0;
     }
-    let ore = items.role(aim.item);
+    commands.trigger(CarveSpew {
+        entity: aim.node,
+        at: aim.at,
+        radius: radius * frame.scale().max_element(),
+        kind: DamageType::Kinetic,
+    });
+    let item = match &aim.loot {
+        BeamLoot::Legacy(item) => item,
+        BeamLoot::Nova(id) => {
+            let tables = nova
+                .expect("matched .nova mining world")
+                .asteroid_mined_tables(id)
+                .expect("matched .nova mining handler");
+            if !tables.is_empty() {
+                let rng = rng.expect(".nova mining requires a seeded GlobalRng");
+                for table in tables {
+                    let stock = GameNovaWorld::roll_cargo_items(table, rng);
+                    canisters.entry(aim.node).or_default().extend(
+                        CargoCanister::pack(items, &stock)
+                            .into_iter()
+                            .map(|canister| MinedCanister {
+                                canister,
+                                at,
+                                normal: local_normal,
+                            }),
+                    );
+                }
+            }
+            return corners;
+        }
+    };
+    let ore = items.design(item);
     let held = hold.map_or(0, |hold| {
         let room = hold.free_g(items) / ore.mass_g.max(1);
         let held = corners.min(room);
@@ -752,12 +846,6 @@ fn carve(
             }
         }
     }
-    commands.trigger(CarveSpew {
-        entity: aim.node,
-        at: aim.at,
-        radius: radius * frame.scale().max_element(),
-        kind: DamageType::Kinetic,
-    });
     corners
 }
 
@@ -1068,13 +1156,14 @@ fn release_mined_ore(
         &ChildOf,
         Option<&MinedOre>,
         Option<&mut MinedCanisterQueue>,
+        Option<&mut NovaMinedCanisters>,
     )>,
     q_parents: Query<&ChildOf>,
     q_frames: Query<&GlobalTransform>,
     items: Res<GameItems>,
 ) {
     let node = remeshed.entity;
-    let Ok((frame, &ChildOf(root), owed, queue)) = q_nodes.get_mut(node) else {
+    let Ok((frame, &ChildOf(root), owed, queue, nova_owed)) = q_nodes.get_mut(node) else {
         return;
     };
     let mut waiting = queue.map_or_else(VecDeque::new, |queue| queue.waiting.clone());
@@ -1089,6 +1178,10 @@ fn release_mined_ore(
                 }),
         );
         commands.entity(node).remove::<MinedOre>();
+    }
+    if let Some(mut pending) = nova_owed {
+        waiting.append(&mut pending.0);
+        commands.entity(node).remove::<NovaMinedCanisters>();
     }
     if waiting.is_empty() {
         return;
@@ -1272,7 +1365,10 @@ mod tests {
     use super::*;
     use crate::{
         actions::scoped_entities,
-        objects::{asteroid_carve::CARVE_DUE_FRAMES, asteroid_kind::KIND_PLAIN},
+        objects::{
+            asteroid_carve::CARVE_DUE_FRAMES,
+            asteroid_kind::{KIND_PLAIN, KIND_ROCK},
+        },
         prelude::*,
         test_support::drain_spawns,
     };
@@ -1309,6 +1405,95 @@ mod tests {
     #[derive(Resource, Default)]
     struct Played(Vec<(SoundCategoryType, bool, bool, Option<String>)>);
 
+    #[test]
+    fn an_exact_nova_asteroid_handler_ejects_the_rolled_stock_after_remesh() {
+        use nova_lang::{
+            compile::{compile_world, ModPackage},
+            parser::parse_nova,
+        };
+        let file = parse_nova(
+            r#"
+item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
+asteroid demo/rock { kind = rock, texture = "rock.png" }
+cargo demo/drop { items = [{ item = demo/ore, qty = 4 }] }
+on OnAsteroidMined {
+  filter asteroid(id = demo/rock)
+  spawn_canister(cargo = demo/drop)
+}
+"#,
+        )
+        .unwrap();
+        let mut app = mining_app();
+        let (_, node) = spawn_rock_at(
+            &mut app,
+            "demo/rock",
+            KIND_ROCK,
+            Meters(200.0),
+            Meters3::ZERO,
+        );
+        let mut items = test_items().iter().cloned().collect::<Vec<_>>();
+        let mut ore = test_items().design(&ItemDesignId::from("StoneOre")).clone();
+        let id = ItemDesignId::from("demo/ore");
+        ore.id = id.clone();
+        items.push(ore);
+        let world = app.world_mut();
+        world.spawn((RngSeed::<WyRand>::from_seed(42u64.to_ne_bytes()), GlobalRng));
+        world.insert_resource(GameItems::new(items));
+        world.insert_resource(GameNovaWorld(
+            compile_world(&[ModPackage {
+                id: "demo".into(),
+                dependencies: vec![],
+                files: vec![file],
+            }])
+            .unwrap(),
+        ));
+        let ship = spawn_player(&mut app, node, 2.0);
+        let emitter = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 0.1);
+        app.world_mut()
+            .entity_mut(emitter)
+            .insert(MiningSectionHeld(true));
+        for _ in 0..FRAME_CAP {
+            app.update();
+            if !canisters(app.world_mut()).is_empty() {
+                break;
+            }
+            if app.world().resource::<Pulses>().paid() > 0 {
+                app.world_mut()
+                    .entity_mut(emitter)
+                    .insert(MiningSectionHeld(false));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert_eq!(ore_in_world(app.world_mut(), &id), 4);
+        assert_eq!(ore_in_world(app.world_mut(), &"StoneOre".into()), 0);
+        assert!(app.world().resource::<Remeshes>().0 > 0);
+    }
+
+    fn asteroid_drop_fixture() -> GameCargoTables {
+        GameCargoTables::new(
+            [
+                ("rock", Some("StoneOre")),
+                ("metal", Some("IronOre")),
+                ("ice", Some("WaterIce")),
+                ("carbon", Some("CarbonOre")),
+                ("plain", None),
+            ]
+            .map(|(kind, item)| CargoDesign {
+                id: format!("asteroid/{kind}").as_str().into(),
+                items: item
+                    .into_iter()
+                    .map(|item| CargoItemEntry {
+                        item: item.into(),
+                        qty: (1, 1),
+                        weight: None,
+                    })
+                    .collect(),
+                credits: None,
+                rolls: 0,
+            }),
+        )
+    }
+
     fn mining_app() -> App {
         let mut app = unfinished_integrity_physics_app();
         app.add_plugins((
@@ -1327,6 +1512,7 @@ mod tests {
         app.init_resource::<Remeshes>();
         app.init_resource::<Played>();
         app.insert_resource(test_items());
+        app.insert_resource(asteroid_drop_fixture());
         app.init_asset::<AudioSource>();
         app.add_observer(|pulse: On<MiningPulse>, mut pulses: ResMut<Pulses>| {
             pulses.0.push((pulse.entity, pulse.outcome));
@@ -1385,6 +1571,7 @@ mod tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<CargoCanisterIdAllocator>();
         app.insert_resource(test_items());
+        app.insert_resource(asteroid_drop_fixture());
         app.init_asset::<AudioSource>();
         app.init_asset::<MiningBeamMaterial>();
         app.add_observer(insert_mining_beam_laser);
@@ -1416,6 +1603,7 @@ mod tests {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 kind: kind.into(),
                 destroy_sound: None,
                 radius,
@@ -1570,10 +1758,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(1));
             let paid = app.world().resource::<Pulses>().paid();
             let world = app.world_mut();
-            assert_eq!(
-                ore_in_world(world, &ItemDesignId::from(ItemRoleType::StoneOre)),
-                paid
-            );
+            assert_eq!(ore_in_world(world, &ItemDesignId::from("StoneOre")), paid);
             let drifting_now = canisters(world);
             if !drifting_now.is_empty() {
                 assert!(
@@ -1608,10 +1793,7 @@ mod tests {
             );
         }
         let world = app.world_mut();
-        assert_eq!(
-            drifting(world, &ItemDesignId::from(ItemRoleType::StoneOre)),
-            paid
-        );
+        assert_eq!(drifting(world, &ItemDesignId::from("StoneOre")), paid);
         let mut minted = Vec::new();
         for canister in canisters(world) {
             let id = world
@@ -1627,7 +1809,7 @@ mod tests {
                 .collect();
             assert!(
                 held.iter()
-                    .all(|(item, _)| *item == &ItemDesignId::from(ItemRoleType::StoneOre)),
+                    .all(|(item, _)| *item == &ItemDesignId::from("StoneOre")),
                 "{held:?}"
             );
             assert!(world.get::<ScenarioScopedMarker>(canister).is_some());
@@ -1645,7 +1827,7 @@ mod tests {
         let mut app = mining_app();
         let (_, node) = spawn_rock(&mut app, KIND_ROCK);
         let ship = spawn_player(&mut app, node, 5.0);
-        let ore = ItemDesignId::from(ItemRoleType::StoneOre);
+        let ore = ItemDesignId::from("StoneOre");
         let items = test_items();
         let room = 1;
         let hold = ShipInventory::new(&items, items.design(&ore).mass_g * room, []);
@@ -1826,12 +2008,7 @@ mod tests {
         );
         app.update();
         let world = app.world_mut();
-        for item in [
-            ItemRoleType::StoneOre,
-            ItemRoleType::IronOre,
-            ItemRoleType::WaterIce,
-            ItemRoleType::CarbonOre,
-        ] {
+        for item in ["StoneOre", "IronOre", "WaterIce", "CarbonOre"] {
             let item = ItemDesignId::from(item);
             assert_eq!(ore_in_world(world, &item), 0, "{item:?}");
         }
@@ -2106,7 +2283,7 @@ mod tests {
     /// time, and despawns with the last: all 205 ore, none lost.
     #[test]
     fn an_exhausted_rock_keeps_blocked_canisters_until_the_birth_point_clears() {
-        let iron = ItemDesignId::from(ItemRoleType::IronOre);
+        let iron = ItemDesignId::from("IronOre");
         let mut app = mining_app();
         let sector = app
             .world_mut()
@@ -2320,7 +2497,7 @@ mod tests {
     /// corners again, and the drop drains its queue as it would have.
     #[test]
     fn owed_ore_and_a_waiting_drop_come_back_from_a_frozen_sector() {
-        let iron = ItemDesignId::from(ItemRoleType::IronOre);
+        let iron = ItemDesignId::from("IronOre");
         let mut app = mining_app();
         let (rock, node) = spawn_rock(&mut app, KIND_ROCK);
         let owed = MinedOre {

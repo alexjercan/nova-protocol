@@ -259,7 +259,7 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
 /// When the hold has no room for one.
 fn set_the_fixture(world: &mut World, player: Entity) {
     let items = world.resource::<GameItems>().clone();
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("IronOre");
     let mut hold = world
         .get_mut::<ShipInventory>(player)
         .expect("market inspector: the tug has a hold");
@@ -322,7 +322,7 @@ fn expect_the_quote(world: &mut World) {
         market.cluster, CLUSTER,
         "market inspector: the docked station's market"
     );
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("IronOre");
     let stock = world
         .get::<ShipInventory>(station)
         .expect("market inspector: the station has a hold")
@@ -331,9 +331,9 @@ fn expect_the_quote(world: &mut World) {
     let design = items.design(&ore);
     let reference = design.traded_price();
     let quote = price(
-        &world.resource::<GamePriceTable>().0,
+        world.resource::<GamePricingConsts>(),
         design,
-        &market,
+        &market.target,
         stock,
     )
     .expect("market inspector: iron ore is traded");

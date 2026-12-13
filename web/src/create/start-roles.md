@@ -2,7 +2,7 @@
 
 A `StartRole` is one New Game start: the icon its row shows, the catalog
 hull the player flies, the kit it starts with, a sum of credits and cargo,
-the job mix its station boards lean to, and its goal, a finite chain of
+and its goal, a finite chain of
 steps that each pay a reward. Roles are content like ships and stations. Create a new id to
 add a role, or reuse a base id to replace that role. The New Game wizard
 lists the roles in merge order.
@@ -28,12 +28,12 @@ spelling rules, see
                 "WaterIce": 50,
             },
         ),
-        jobs: Trade,
+
         goal: (
             title: "Courier runs",
             steps: [
-                (kind: CargoRuns(jobs: 3), reward_cr: 3000),
-                (kind: StationsOwned(stations: 1), reward_cr: 10000),
+                (job: "base/freight_delivery", count: 3),
+                (job: "base/first_station", count: 1),
             ],
         ),
         research_grants: [],
@@ -53,7 +53,6 @@ Every field is required.
 | `about` | string | how the role plays, for a reader |
 | `hull` | string | the id of a [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
 | `kit` | kit | what the ship starts with, see below |
-| `jobs` | `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid` | the job mix every station board leans to for this start, see [Jobs](../stations/#jobs) |
 | `goal` | goal | the role's goal, a chain of steps, see [The goal](#the-goal) |
 | `research_grants` | list of research node ids | the [research nodes](../research/) the player holds from the New Game on, see [Research grants](#research-grants). `[]` grants nothing |
 | `fitted_section_perks` | list of section ids | the sections above advancement 0 that the starting hull may carry, see [Fitted section perks](#fitted-section-perks). `[]` allows none |
@@ -72,7 +71,7 @@ A `goal` is a finite chain of steps the role plays toward, read off the
 saved world. The first step not yet paid is the current step. Once its line
 is met, the HUD notice reads `GOAL-n done: hand in` and its row in the Jobs
 pane enables **Hand in**, from anywhere: docked or in flight. The hand-in
-pays the step's `reward_cr` to the player, from no station, and the next
+pays the referenced job's `reward_cr` formula to the player, from no station, and the next
 step is current. The last paid step meets the goal. It is not an ending:
 the world is an endless sandbox, a met goal stamps the save and nothing
 else, and there is no completion screen. A goal has two fields, both
@@ -87,25 +86,20 @@ A step has two fields, both required:
 
 | field | type | meaning |
 |---|---|---|
-| `kind` | step kind | what the save must show, one of the kinds below |
-| `reward_cr` | whole number | the credits its hand-in pays, above zero |
+| `job` | job ID | the exact job definition that supplies the step and its reward |
+| `count` | positive whole number | the number of hand-ins or milestone units needed |
 
-| kind | fields | met when |
-|---|---|---|
-| `OreDeliveries` | `jobs` | the player handed in `jobs` Procure jobs whose item is in the `Raw` category: ore and ice |
-| `Recoveries` | `jobs` | the player handed in `jobs` Recover jobs |
-| `CargoRuns` | `jobs` | the player handed in `jobs` Procure, Supply or Escort jobs |
-| `KillList` | `hulls` | the player handed in Neutralize jobs naming `hulls` distinct hulls |
-| `Patrols` | `jobs` | the player handed in `jobs` Distress, Supply or Escort jobs |
-| `Outlaw` | `hulls` | the player or a fleet escort raided `hulls` ships: neutralized them, the last hit theirs and no more than 30 s old (the rule an [offence](../stations/#civilization-relations) is recorded by). Any ship counts, on any side, of any civilization or none: a trader, a patrol, a raider a job put in the world. A station does not count, and neither does a ship of the player's own: a fleet escort, an owned ship, a worker of an owned station |
-| `StationsOwned` | `stations` | the player owns `stations` stations, live or kept in a sector left behind |
+A `.nova` charter lists these as `steps = [3 x base/ore_delivery, 1 x base/first_station]`.
+A board step counts only hand-ins of that exact definition. A scripted job, trader
+visit, or hail does not count. An `own_station` step counts currently owned
+stations, including stations in frozen sectors. A `raid_ships` step counts saved
+player or fleet takedowns of non-player, non-station ships. Both milestone kinds
+have weight zero and never appear on station boards.
 
-Every count is a whole number above zero. Each base role has two steps:
-its own line, three of its kind, for 3,000 cr, then `StationsOwned(stations:
-1)` for 10,000 cr. The own lines are `industrial` three ore deliveries,
-`scavenger` three recoveries, `transport` three cargo runs, `bounty_hunter`
-a kill list of three hulls, `military` a patrol record of three jobs and
-`pirate` three hulls taken (`Outlaw`).
+When a board step is met, its reward formula reads the cargo and target facts of
+the hand-in that reached the threshold. `count` is the required number of
+hand-ins or milestone units. Milestone formulas can also read `owned_stations`
+and `hulls_taken`.
 
 Progress is derived from the saved world each frame: the jobs you handed
 in, the ships you raided, a count the save keeps, and the

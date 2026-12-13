@@ -201,6 +201,7 @@ fn ledger_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design),
                 allegiance: Allegiance::Neutral,
                 derelict: false,
@@ -295,7 +296,6 @@ fn keeps(keeps: u32) -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), keeps)]),
-        profile: None,
     }
 }
 
@@ -407,10 +407,14 @@ fn expected_fee(world: &World) -> u32 {
         .get::<ShipDesignSections>(trader)
         .expect("station ledger fee: the trader carries its design sections");
     job_fee_cr(
-        &world.resource::<GamePriceTable>().0.stations,
+        &STATION_ECONOMY,
         hull_price_cr(
             world.resource::<GameItems>(),
-            sections.0.iter().map(|section| &section.config.base.build),
+            world.resource::<GameRecipes>(),
+            sections
+                .0
+                .iter()
+                .map(|section| section.config.base.id.as_str()),
         ),
     )
 }

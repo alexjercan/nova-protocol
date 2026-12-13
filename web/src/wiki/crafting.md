@@ -1,6 +1,6 @@
 # Crafting and consumables
 
-Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station crafts it for a fee. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts every recipe at or below its own tier, with no research. A station's tier comes from its advancement.
+Your ship refines four ores into materials and assembles the materials into parts, ammunition and repair stock, anywhere. A recipe runs on your ship once you hold the research node that opens it, and some need no node. Until then a station can craft it if its own research opens it. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts every recipe at or below its own tier, with no research. A station's tier comes from its advancement.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-crafting-loop.png -->
@@ -25,7 +25,7 @@ Your ship refines four ores into materials and assembles the materials into part
      assets/base/items/base.content.ron by web/tests/widgets.test.ts. -->
 
 <div class="widget" data-widget="crafting-tree">
-<p>Ore refines on the ship or at a station into iron plate, graphite and water. Stone ore combines with water into ceramic and with graphite into silicon. Steel (T2) is iron plate with graphite, and carbon fibre (T3) is graphite again. The ship assembles frames, panels, mechanisms, circuits, nozzles and capacitors from those materials. Armor plate (T2) and composite (T3) mark the higher tiers. A torpedo from ore is 10 steps: torpedo, steel, nozzle, circuit, mechanism, iron plate, graphite, ceramic, silicon and water.</p>
+<p>Ore refines on the ship or at a station into iron plate, graphite and water. Stone ore combines with water into ceramic and with graphite into silicon. Steel is iron plate with graphite, and carbon fibre is graphite again. The ship assembles frames, panels, mechanisms, circuits, nozzles and capacitors from those materials. Armor plate and composite go into heavier parts. A torpedo from ore is 10 steps: torpedo, steel, nozzle, circuit, mechanism, iron plate, graphite, ceramic, silicon and water.</p>
 </div>
 
 ## The loop
@@ -48,36 +48,12 @@ A craft queues the whole chain of what you lack, one step for each recipe in it.
 | Stone ore | rock asteroids | 4 / 3 cr |
 | Water ice | ice asteroids | 12 / 9 cr |
 
-## Tiers
+## Recipe unlocks
 
-<!-- Gate: crates/nova_gameplay/src/crafting.rs `RecipeDesign::runs_at`
-     and `CraftStationAt::new`. Nodes: crates/nova_authoring/src/base_content/research.rs.
-     Fees: crates/nova_authoring/src/base_content/recipes.rs T1_FEE_CR,
-     T2_FEE_CR, T3_FEE_CR. Craft at every living station: crates/nova_ship/src/sections/craft_job.rs
-     `CraftStations::site`. Stock: station_layout.rs `generated_station` (the build
-     parts of the sections its research opens, and the Material and Parts
-     outputs of each recipe `RecipeDesign::runs_at` runs there). Base waystation: assets/base/stations/base.content.ron
-     (advancement 0.25). Tier: crates/nova_gameplay/src/crafting.rs
-     `CraftTierType::at_advancement`. -->
-
-| Tier | Station advancement | Station fee a batch | Base recipes of the tier |
-| --- | --- | --- | --- |
-| T1 | below 0.25 | 2 cr | the ore recipes, the six T1 parts, hull plate, PDC round, repair kit, medkit, research pack |
-| T2 | from 0.25 | 8 cr | steel, armor plate, torpedo, advanced research pack |
-| T3 | from 0.5 | 20 cr | carbon fibre, composite, rail slug, expert research pack |
-
-The five ore recipes (iron plate, graphite, water, ceramic and silicon), the medkit and the research pack run on your ship with no station and no research. Every other recipe runs on your ship only while you hold the node that opens it, whatever its tier: **Hull Repair** for hull plates and repair kits, **Steel** for steel, **Torpedo bays** for torpedoes. Docked or not, a recipe your ship may run runs on board with no fee. Until you hold its node, a docked station crafts it if the recipe's tier is at most the station's tier or the station's own research opens it, for the station fee a batch; what you buy still costs credits. Every living station offers Craft. The Craft list shows the recipes that run where you are: undocked, only those your ship runs. A station you own crafts by its own tier and research the same way and takes no fee; your research adds no recipe to its Craft list. Its [Production](../interface/#production) slots also make each recipe your research opens, such as torpedoes after **Torpedo bays**, steel after **Steel**, advanced research packs after **T2 metallurgy** and expert research packs after **T3 composites**. No research changes a station's tier. You research with research packs on the [Research](../interface/#research) pane. See [Research](../research/) for the packs, the queue and the whole tree.
-
-A generated station stocks the parts of the sections it builds, and each material and part that a recipe it crafts makes, so a T1 station sells iron plate and no steel. A **Craft** buys an input you lack from the docked market, so you can craft from what the station sells.
-
-<details class="explain">
-<summary>Show explanation</summary>
-
-A generated station's research is the set its civilization holds at its advancement, which grows with the distance from the world origin; a New Game starts in the T1 rings. A drawn branch, such as Torpedo Bays II, is known by about half the civilizations past its threshold, so two T3 stations may rebuild different sections. A branch does not change what a station crafts: every T2 station crafts torpedoes. The base waystation stands at advancement 0.25 and holds T2 metallurgy and Torpedo bays but not Torpedo Bays II: it is T2, crafts torpedoes and rebuilds the Serpent and Lance bays but not the Dart bay.
-
-A recipe is never below the tier of a recipe that makes one of its inputs, so a station that crafts a recipe crafts its whole chain. Ammunition sits at or above the lowest section that fires it: the railgun opens at 0.5, so rail slugs are T3. A section takes only parts that a station which builds it can craft. The second-tier sections, from 0.25 to 0.3, take one armor plate. The third-tier sections, from 0.5, take composite, except the Capital Bulkhead, which takes armor plate only.
-
-</details>
+Recipes with no research unlocker are available from the start. Otherwise
+any one completed unlocker opens the recipe. A ship can use its player's
+unlocked item recipes in Craft, or use those of the living station it is
+docked at. Assembly recipes appear in Hull once the player unlocks them.
 
 ## Recipes
 
@@ -92,39 +68,39 @@ Iron plate, graphite, water, ceramic and silicon need no research. A station you
 
 | Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |
-| Iron plate | 2 iron ore | 1 iron plate | 6 s | T1 | 2 iron |
-| Graphite | 2 carbon ore | 1 graphite | 6 s | T1 | 2 carbon |
-| Water | 1 water ice | 1 water | 4 s | T1 | 1 ice |
-| Ceramic | 2 stone ore, 1 water | 1 ceramic | 8 s | T1 | 2 stone, 1 ice |
-| Silicon | 2 stone ore, 1 graphite | 1 silicon | 8 s | T1 | 2 stone, 2 carbon |
-| Steel | 2 iron plates, 1 graphite | 1 steel | 12 s | T2 | 4 iron, 2 carbon |
-| Carbon fibre | 3 graphite | 1 carbon fibre | 16 s | T3 | 6 carbon |
+| Iron plate | 2 iron ore | 1 iron plate | 6 s | 2 iron |
+| Graphite | 2 carbon ore | 1 graphite | 6 s | 2 carbon |
+| Water | 1 water ice | 1 water | 4 s | 1 ice |
+| Ceramic | 2 stone ore, 1 water | 1 ceramic | 8 s | 2 stone, 1 ice |
+| Silicon | 2 stone ore, 1 graphite | 1 silicon | 8 s | 2 stone, 2 carbon |
+| Steel | 2 iron plates, 1 graphite | 1 steel | 12 s | 4 iron, 2 carbon |
+| Carbon fibre | 3 graphite | 1 carbon fibre | 16 s | 6 carbon |
 
 ### Parts
 
-The ship assembles six T1 parts anywhere once you hold their nodes. Armor plate and composite are what marks a higher-tier section.
+The ship assembles six basic parts anywhere once you hold their nodes. Heavier sections use armor plate or composite.
 
 | Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |
-| Frame | 2 iron plates | 1 frame | 8 s | T1 | 4 iron |
-| Panel | 1 iron plate, 1 ceramic | 1 panel | 8 s | T1 | 2 iron, 2 stone, 1 ice |
-| Mechanism | 2 iron plates, 1 graphite | 1 mechanism | 10 s | T1 | 4 iron, 2 carbon |
-| Circuit | 1 silicon, 1 iron plate | 1 circuit | 10 s | T1 | 2 iron, 2 carbon, 2 stone |
-| Nozzle | 2 ceramic, 1 graphite | 1 nozzle | 10 s | T1 | 2 carbon, 4 stone, 2 ice |
-| Capacitor | 2 graphite, 1 ceramic | 1 capacitor | 10 s | T1 | 4 carbon, 2 stone, 1 ice |
-| Armor plate | 1 steel, 1 ceramic | 1 armor plate | 15 s | T2 | 4 iron, 2 carbon, 2 stone, 1 ice |
-| Composite | 2 carbon fibre, 1 steel | 1 composite | 20 s | T3 | 4 iron, 14 carbon |
+| Frame | 2 iron plates | 1 frame | 8 s | 4 iron |
+| Panel | 1 iron plate, 1 ceramic | 1 panel | 8 s | 2 iron, 2 stone, 1 ice |
+| Mechanism | 2 iron plates, 1 graphite | 1 mechanism | 10 s | 4 iron, 2 carbon |
+| Circuit | 1 silicon, 1 iron plate | 1 circuit | 10 s | 2 iron, 2 carbon, 2 stone |
+| Nozzle | 2 ceramic, 1 graphite | 1 nozzle | 10 s | 2 carbon, 4 stone, 2 ice |
+| Capacitor | 2 graphite, 1 ceramic | 1 capacitor | 10 s | 4 carbon, 2 stone, 1 ice |
+| Armor plate | 1 steel, 1 ceramic | 1 armor plate | 15 s | 4 iron, 2 carbon, 2 stone, 1 ice |
+| Composite | 2 carbon fibre, 1 steel | 1 composite | 20 s | 4 iron, 14 carbon |
 
 ### Supply
 
 | Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |
-| Hull plate | 1 iron plate | 1 hull plate | 4 s | T1 | 2 iron |
-| PDC round | 1 iron plate, 1 graphite | 150 PDC rounds | 8 s | T1 | 2 iron, 2 carbon |
-| Repair kit | 2 hull plates, 1 panel | 1 repair kit | 12 s | T1 | 6 iron, 2 stone, 1 ice |
-| Medkit | 2 water, 1 graphite | 1 medkit | 8 s | T1 | 2 carbon, 2 ice |
-| Torpedo | 2 steel, 1 nozzle, 1 circuit, 1 mechanism | 1 torpedo | 30 s | T2 | 14 iron, 10 carbon, 6 stone, 2 ice |
-| Rail slug | 1 steel | 2 rail slugs | 10 s | T3 | 4 iron, 2 carbon |
+| Hull plate | 1 iron plate | 1 hull plate | 4 s | 2 iron |
+| PDC round | 1 iron plate, 1 graphite | 40 PDC rounds | 8 s | 2 iron, 2 carbon |
+| Repair kit | 2 hull plates, 1 panel | 1 repair kit | 12 s | 6 iron, 2 stone, 1 ice |
+| Medkit | 2 water, 1 graphite | 1 medkit | 8 s | 2 carbon, 2 ice |
+| Torpedo | 2 steel, 1 nozzle, 1 circuit, 1 mechanism | 1 torpedo | 30 s | 14 iron, 10 carbon, 6 stone, 2 ice |
+| Rail slug | 1 steel | 2 rail slugs | 10 s | 4 iron, 2 carbon |
 
 Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
 
@@ -134,14 +110,14 @@ A research pack is craft-only: no market buys, sells or stocks it, and no job as
 
 | Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |
-| Research pack | 1 iron plate, 1 ceramic, 1 silicon | 1 research pack | 12 s | T1 | 2 iron, 2 carbon, 4 stone, 1 ice |
-| Advanced research pack | 1 steel, 1 circuit, 1 panel | 1 advanced research pack | 20 s | T2 | 8 iron, 4 carbon, 4 stone, 1 ice |
-| Expert research pack | 1 composite, 1 circuit, 1 capacitor | 1 expert research pack | 30 s | T3 | 6 iron, 20 carbon, 4 stone, 1 ice |
+| Research pack | 1 iron plate, 1 ceramic, 1 silicon | 1 research pack | 12 s | 2 iron, 2 carbon, 4 stone, 1 ice |
+| Advanced research pack | 1 steel, 1 circuit, 1 panel | 1 advanced research pack | 20 s | 8 iron, 4 carbon, 4 stone, 1 ice |
+| Expert research pack | 1 composite, 1 circuit, 1 capacitor | 1 expert research pack | 30 s | 6 iron, 20 carbon, 4 stone, 1 ice |
 
 ## What sections take
 
-<!-- assets/base/sections/base.content.ron build.parts and build.credits,
-     from crates/nova_authoring/src/base_content/sections/. -->
+<!-- Section-output rows in assets/base/recipes/base.content.ron,
+     from crates/nova_authoring/src/base_content/sections/recipes.rs. -->
 
 A section's parts are what a rebuild or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.
 
@@ -199,9 +175,9 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 
 | Fix | Takes | Speed | Where |
 | --- | --- | --- | --- |
-| Plate repair | 1 hull plate for up to 20 HP on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
+| Plate repair | 1 hull plate for up to 45 HP on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
 | Repair kit | 1 kit for 80 HP, spread to the most damaged sections | 10 s | **Use** in the Inventory pane, anywhere |
-| Station rebuild | the recipe's credits and parts | at once | Hull pane, docked at a station that rebuilds |
+| Station rebuild | the recipe's parts | at once | Hull pane, docked at a station that rebuilds |
 | SOS | a station's bill | 20 s | Hull pane, when stranded |
 
 A lost section cannot be repaired, and no job rebuilds it away from a station. A ship with no free docking port cannot dock to rebuild: in the open world it counts as stranded and can [call SOS](../interface/#the-hull).

@@ -440,7 +440,7 @@ impl SectorDescription {
             let spawn = &station.spawn;
             let design = station.design();
             out.push_str(&format!(
-                "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} storage_cap_g {} \
+                "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} \
                  stock {:?} credits {} integrity {:?} presentation {:?}\n",
                 station.id,
                 point(station.position),
@@ -450,7 +450,6 @@ impl SectorDescription {
                 station.condition_label(),
                 station.civilization,
                 spawn.allegiance,
-                design.storage_cap_g,
                 design.stock.stacks().collect::<Vec<_>>(),
                 design.credits,
                 design.hull.integrity,
@@ -920,17 +919,6 @@ pub fn validate_manifest(
         check_ship_design(&design.hull).map_err(|value| refuse(&station.id, "design", value))?;
         check_market(!station.is_dead(), station.market.as_ref())
             .map_err(|value| refuse(&station.id, "market", value))?;
-        if let Some(profile) = station
-            .market
-            .as_ref()
-            .and_then(|market| market.profile.as_ref())
-        {
-            return Err(refuse(
-                &station.id,
-                "market",
-                format!("the trade profile '{profile}'; a station runs none"),
-            ));
-        }
         stand_inside(
             input,
             &mut standing,
@@ -1066,7 +1054,6 @@ fn check_ship_design(design: &ShipDesign) -> Result<(), String> {
     // Exhaustive, so a new presentation field is a compile error here until
     // it is sorted into an asset ref (checked) or a plain value (skipped).
     let ShipPresentationConfig {
-        skin: _,
         style: _,
         palette: _,
         collapse_sound,

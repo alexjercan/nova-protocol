@@ -6,14 +6,12 @@ use std::{collections::BTreeMap, sync::Arc};
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_assets::{mod_cache, prelude::ModQuarantine};
 use nova_gameplay::prelude::{
-    BuildRecipe, CraftTierType, ItemDesign, ItemDesignId, ItemMarketType, ResearchEffectType,
-    ResearchGenerationType, ResearchNodeDesign, ResearchNodeDesignId,
+    ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType, ResearchNodeDesign,
+    ResearchNodeDesignId,
 };
 use nova_modding::prelude::{parse_content, serialize_content, Content};
-use nova_scenario::prelude::RoleGoalType;
 use nova_ship::prelude::{
-    GameSections, LinkPoint, LinkPointSkinType, SectionCollider, SectionConfig, SectionKind,
-    ThrusterSectionConfig,
+    GameSections, LinkPoint, SectionCollider, SectionConfig, SectionKind, ThrusterSectionConfig,
 };
 
 use super::{
@@ -26,16 +24,14 @@ use super::{
     AssetNode, AssetPartType, SocketNode,
 };
 use crate::{
-    asset_index::AssetIndex,
     history::{
         commit_edit_now,
         tests::{assert_one_step_of, depth, first_with, undo},
     },
     inspect::{
-        asset_kind_mut, asset_rows, choose_field, content_reflect_mut, edited_entries, form_fault,
-        item_text, list_entries, nudge_field, set_item_text, set_list_entries, write_field,
-        AssetListType, AssetTextType, DragRule, FieldRoot, InspectorRow, Limit, ListEditType,
-        ListEntry, PathStep, RowValue,
+        asset_kind_mut, asset_rows, content_reflect_mut, edited_entries, form_fault, item_text,
+        list_entries, set_item_text, set_list_entries, write_field, AssetListType, AssetTextType,
+        FieldRoot, InspectorRow, Limit, ListEditType, ListEntry, PathStep, RowValue,
     },
     node::{
         spawn_section_node, teardown_document, EditContext, NextChildOrdinal, NodeId, ShipNode,
@@ -64,30 +60,8 @@ const FACES: [(Vec3, &str); 6] = [
     (Vec3::NEG_Z, "negative_z"),
 ];
 
-/// A one-cell hull that lints clean: a socket on each face, and the recipe of
-/// the first hull the project can see.
+/// A one-cell hull with a socket on each face.
 fn test_hull(app: &mut App) -> Content {
-    let build = app
-        .world_mut()
-        .run_system_once(|index: AssetIndex, project: Res<ModProject>| {
-            index
-                .visible_packs(&project.data.meta.dependencies)
-                .iter()
-                .flat_map(|pack| pack.items.iter())
-                .find_map(|item| match item {
-                    Content::Section(config) if matches!(config.kind, SectionKind::Hull(_)) => {
-                        Some(config.base.build.clone())
-                    }
-                    _ => None,
-                })
-        })
-        .expect("the index reads")
-        .unwrap_or(BuildRecipe {
-            credits: 1,
-            strip_yield: 0.5,
-            strip_keep: None,
-            ..default()
-        });
     let mut config = blank_section("Hull").expect("a hull has a blank");
     let namespace = app
         .world()
@@ -98,9 +72,6 @@ fn test_hull(app: &mut App) -> Content {
     config.base.name = "Plain Hull".to_string();
     config.base.health = 100.0;
     config.base.density = 1.0;
-    config.base.build = build;
-    config.base.advancement = 0.1;
-    config.base.draw_weight = 1.0;
     config.base.collider = Some(SectionCollider::Cuboid { size: Vec3::ONE });
     config.base.link_points = FACES
         .iter()
@@ -108,7 +79,6 @@ fn test_hull(app: &mut App) -> Content {
             id: (*id).to_string(),
             position: *normal * 0.5,
             normal: *normal,
-            skin: LinkPointSkinType::Clad,
         })
         .collect();
     Content::Section(Box::new(config))
@@ -119,15 +89,8 @@ fn test_hull(app: &mut App) -> Content {
 /// of a tree that holds nothing else, so it costs nothing and opens T1; under
 /// `parent` it is a T1 node that spends one base research pack a unit.
 fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
-    let (needs, units, unit_secs, packs, mut effects, threshold) = match parent {
-        None => (
-            vec![],
-            0,
-            0.0,
-            BTreeMap::new(),
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-            0.0,
-        ),
+    let (needs, units, unit_secs, packs, mut effects, _threshold) = match parent {
+        None => (vec![], 0, 0.0, BTreeMap::new(), vec![], 0.0),
         Some(parent) => (
             vec![ResearchNodeDesignId::from(parent)],
             1,
@@ -137,19 +100,19 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
             0.1,
         ),
     };
-    effects.push(ResearchEffectType::UnlockSection(hull.to_string()));
+    effects.push(ResearchEffectType::UnlockRecipe(
+        format!("assemble_{}", hull).as_str().into(),
+    ));
     let node = ResearchNodeDesign {
         id: ResearchNodeDesignId::from(format!("{hull}_research").as_str()),
         name: "Plain hulls".to_string(),
         about: "The plain hull.".to_string(),
-        tier: CraftTierType::T1,
         needs,
         units,
         unit_secs,
         packs,
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold },
     };
     let mut project = app.world_mut().resource_mut::<ModProject>();
     let file = project
@@ -594,16 +557,6 @@ fn an_error_in_a_section_stops_save() {
     load_bundle(&mut app, "base", &[]);
     let id = section_mod(&mut app, "editor_gate");
     // The root opens the hull, so the hull is a start part.
-    edit(&mut app, "Edit Advancement", |item| {
-        if let Content::Section(config) = item {
-            config.base.advancement = 0.0;
-        }
-    });
-    lower_open_document(app.world_mut());
-    open_by_research(&mut app, &id, None);
-    assert_eq!(asset_faults(app.world_mut()), Vec::<String>::new());
-    save_project(app.world_mut());
-
     edit(&mut app, "Edit Health", |item| {
         if let Content::Section(config) = item {
             config.base.health = -5.0;
@@ -641,11 +594,6 @@ fn a_new_section_is_a_blank_of_its_kind_and_waits_to_be_filled() {
         panic!("the kind asked for: {:?}", config.kind);
     };
     assert_eq!(thruster.magnitude, 0.0);
-    let faults = asset_faults(app.world_mut());
-    assert!(
-        faults.iter().any(|fault| fault.contains("draw_weight")),
-        "a zero the format refuses is a fault: {faults:?}"
-    );
 }
 
 /// A thruster that fires through a face holding a socket is a generator fault,
@@ -670,35 +618,6 @@ fn a_ship_part_fault_is_a_problem_at_edit_time() {
 
     assert!(
         faults.iter().any(|fault| fault.contains("(editor_lanes)")),
-        "{faults:?}"
-    );
-}
-
-/// The price table rule the merge holds a mod to, said while the mod is edited.
-#[test]
-fn a_second_price_table_is_a_problem_at_edit_time() {
-    let _disk = disk();
-    let mut app = project_app();
-    load_bundle(&mut app, "base", &[]);
-    new_mod(&mut app, "editor_tables");
-    let table = one_of_every_other_kind()
-        .into_iter()
-        .find_map(|item| match item {
-            Content::PriceTable(table) => Some(table),
-            _ => None,
-        })
-        .expect("the shipped content holds a table");
-    {
-        let mut project = app.world_mut().resource_mut::<ModProject>();
-        let data = project.edit();
-        data.add_item(Content::PriceTable(table.clone()), "kept.content.ron");
-        data.add_item(Content::PriceTable(table), "kept.content.ron");
-    }
-
-    let faults = asset_faults(app.world_mut());
-
-    assert!(
-        faults.iter().any(|fault| fault.contains("one price table")),
         "{faults:?}"
     );
 }
@@ -841,47 +760,6 @@ fn counted(id: &str, count: u32) -> ListEntry {
     }
 }
 
-/// A section's parts take an item with a count of one, drop a row, take a
-/// typed count, and refuse a repeat, an unseen item and a count of zero.
-#[test]
-fn the_parts_list_adds_removes_and_refuses() {
-    let mut item = shipped("section");
-    set_list_entries(&mut item, AssetListType::Parts, &[]).expect("it clears");
-    let parts = AssetListType::Parts;
-    let known = ["alloy", "wire"];
-
-    let held = list_after(
-        &mut item,
-        parts,
-        &known,
-        &[
-            ListEditType::Add("alloy".into()),
-            ListEditType::Add("wire".into()),
-            ListEditType::Count(1, "3".into()),
-            ListEditType::Remove(0),
-        ],
-    );
-    assert_eq!(held, Ok(vec![counted("wire", 3)]));
-
-    let refused = |edit: ListEditType| list_after(&mut item.clone(), parts, &known, &[edit]);
-    assert_eq!(
-        refused(ListEditType::Add("wire".into())),
-        Err("wire is already listed".to_string())
-    );
-    assert_eq!(
-        refused(ListEditType::Add("gold".into())),
-        Err("gold is not a Parts item this mod sees".to_string())
-    );
-    assert_eq!(
-        refused(ListEditType::Count(0, "0".into())),
-        Err("a count is a whole number from 1 to 9999".to_string())
-    );
-    assert_eq!(
-        refused(ListEditType::Count(0, "lots".into())),
-        Err("a count is a whole number from 1 to 9999".to_string())
-    );
-}
-
 /// A start role's stock takes an item, renames a row through its picker,
 /// drops a row, and refuses a pick of an item it already holds. Its rows read
 /// in id order, as the file keeps them.
@@ -986,7 +864,7 @@ fn a_copy_of_a_mod_moves_its_sections_to_the_new_namespace() {
     );
 }
 
-/// A copy takes the mod's namespace, and a second price table is refused.
+/// A copy takes the mod's namespace.
 #[test]
 fn a_duplicate_keeps_the_mod_namespace() {
     let _disk = disk();
@@ -1063,10 +941,8 @@ fn item_named(id: &str) -> Content {
     item
 }
 
-/// A build recipe holds its parts by key, and no leaf walk reaches a key: the
-/// copy of the mod would still ask for the old mod's item.
 #[test]
-fn a_copy_of_a_mod_moves_the_recipe_keys_with_its_items() {
+fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
     let _disk = disk();
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_original");
@@ -1076,22 +952,27 @@ fn a_copy_of_a_mod_moves_the_recipe_keys_with_its_items() {
         let file = project.default_file();
         let held = project.edit();
         held.add_item(item_named(part), &file);
-        let mut item = held.item("section", &id).expect("it stands").clone();
-        if let Content::Section(config) = &mut item {
-            config.base.build.parts.insert(part.into(), 2);
-        }
-        held.replace_item(&id, item);
+        held.add_item(
+            Content::Recipe(RecipeDesign {
+                id: "original__assembly".into(),
+                inputs: vec![(part.into(), 2)],
+                output: RecipeOutput::Section(id),
+                duration_secs: None,
+            }),
+            &file,
+        );
     }
 
     let copy = renamed_copy(&data(&app), "editor_original", "copied", "Copied").expect("it copies");
 
-    let section = copy
+    let recipe = copy
         .items()
-        .find(|item| item.kind() == "section")
-        .expect("the section came");
-    let parts = &section_of(section).expect("a section").base.build.parts;
-    assert_eq!(parts.get(&ItemDesignId::from("copied__plate")), Some(&2));
-    assert!(!parts.contains_key(&ItemDesignId::from(part)));
+        .find_map(|item| match item {
+            Content::Recipe(recipe) => Some(recipe),
+            _ => None,
+        })
+        .expect("the assembly came");
+    assert_eq!(recipe.inputs, [("copied__plate".into(), 2)]);
 }
 
 /// A mod id may hold `-`, and a content id never does.
@@ -1282,27 +1163,9 @@ fn typed(item: &mut Content, path: &[&str], text: &str) -> Result<(), String> {
 #[test]
 fn a_form_number_outside_its_lint_range_is_refused_with_the_rule() {
     let mut section = shipped("section");
-    let yields = ["build", "strip_yield"];
-    assert_eq!(
-        typed(&mut section, &yields, "0"),
-        Err("above 0".to_string())
-    );
-    assert_eq!(
-        typed(&mut section, &yields, "1.5"),
-        Err("max 1".to_string())
-    );
-    assert_eq!(typed(&mut section, &yields, "1"), Ok(()));
     assert_eq!(
         typed(&mut section, &["advancement"], "1.2"),
         Err("max 1".to_string())
-    );
-    assert_eq!(
-        typed(&mut section, &["draw_weight"], "0"),
-        Err("above 0".to_string())
-    );
-    assert_eq!(
-        typed(&mut section, &["build", "credits"], "0"),
-        Err("min 1".to_string())
     );
 
     let mut item = shipped("item");
@@ -1311,22 +1174,6 @@ fn a_form_number_outside_its_lint_range_is_refused_with_the_rule() {
         typed(&mut item, &["mass_g"], "1000001"),
         Err("max 1000000".to_string())
     );
-    assert_eq!(
-        typed(&mut item, &["market", "lot"], "0"),
-        Err("min 1".to_string())
-    );
-
-    let mut profile = shipped("trade profile");
-    let Content::TradeProfile(design) = &profile else {
-        unreachable!("a trade profile");
-    };
-    assert!(!design.trades.is_empty(), "the shipped profile trades");
-    let quantity = ["trades", "0", "quantity"];
-    assert_eq!(
-        typed(&mut profile, &quantity, "1001"),
-        Err("max 1000".to_string())
-    );
-    assert_eq!(typed(&mut profile, &quantity, "1000"), Ok(()));
 }
 
 /// A form row wears the unit its owning type declares, and a `credits` on a
@@ -1354,51 +1201,20 @@ fn a_form_number_wears_what_its_owning_type_declares() {
     assert_eq!(typed(&mut role, &["kit", "credits"], "0"), Ok(()));
 }
 
-/// A scrub walks into the end of its range and stops there; an open end stops
-/// one step short of the value it refuses.
+/// An item with a zero `target_price_cr` is a fault.
 #[test]
-fn a_form_scrub_stops_at_the_ends_of_its_range() {
-    let mut section = shipped("section");
-    let path = [
-        PathStep::Field("build".to_string()),
-        PathStep::Field("strip_yield".to_string()),
-    ];
-    let rule = DragRule {
-        step: 0.05,
-        limit: Limit::Above(0.0, 1.0),
-    };
-    let read = |item: &Content| match item {
-        Content::Section(config) => config.base.build.strip_yield,
-        _ => unreachable!("a section"),
-    };
-    let config = content_reflect_mut(&mut section).expect("a form");
-    nudge_field(config, &path, false, rule, 100.0).expect("it moves");
-    assert_eq!(read(&section), 1.0);
-    let config = content_reflect_mut(&mut section).expect("a form");
-    nudge_field(config, &path, false, rule, -100.0).expect("it moves");
-    assert!((read(&section) - 0.05).abs() < 1e-6, "{}", read(&section));
-}
-
-/// An item whose bid would pass its ask breaks the one rule between two of
-/// its fields.
-#[test]
-fn an_item_bid_above_its_ask_is_a_fault() {
+fn a_zero_item_target_price_is_a_fault() {
     let mut item = shipped("item");
-    let set_bid = |item: &mut Content, over: u32| -> u32 {
-        let Content::Item(ItemDesign {
-            market: ItemMarketType::Traded { ask_cr, bid_cr, .. },
-            ..
-        }) = item
-        else {
-            unreachable!("a traded item");
+    let set_price = |item: &mut Content, price: Option<u32>| {
+        let Content::Item(design) = item else {
+            unreachable!("an item");
         };
-        *bid_cr = *ask_cr + over;
-        *ask_cr
+        design.target_price_cr = price;
     };
-    set_bid(&mut item, 0);
+    set_price(&mut item, Some(10));
     assert_eq!(form_fault(&item), None);
-    let ask = set_bid(&mut item, 1);
-    assert_eq!(form_fault(&item), Some(format!("bid over ask {ask}")));
+    set_price(&mut item, Some(0));
+    assert_eq!(form_fault(&item), Some("price must be above 0".to_string()));
 }
 
 /// A start role's hull names a ship design, so it is a ship picker, not a
@@ -1426,13 +1242,13 @@ fn a_start_role_hull_picks_from_the_ship_designs() {
 /// so nothing is invented.
 #[test]
 fn a_goal_step_switched_to_another_kind_keeps_its_count() {
-    let mut role = shipped("start role");
+    let role = shipped("start role");
     let rows = asset_rows(&role, &Default::default());
     let steps = [
         PathStep::Field("goal".to_string()),
         PathStep::Field("steps".to_string()),
     ];
-    let in_step = |row: &&InspectorRow, index: usize| {
+    let in_step = |row: &InspectorRow, index: usize| {
         row.path.starts_with(&steps) && row.path.get(2) == Some(&PathStep::Item(index))
     };
     let Content::StartRole(held) = &role else {
@@ -1453,34 +1269,16 @@ fn a_goal_step_switched_to_another_kind_keeps_its_count() {
             .any(|row| row.path == steps && matches!(row.value, RowValue::Append(_))),
         "an add control after the last step"
     );
-    let reward = rows
+    let count = rows
         .iter()
-        .find(|row| in_step(row, 0) && row.label == "Reward Cr")
-        .expect("the first step's reward row");
+        .find(|row| in_step(row, 0) && row.label == "Count")
+        .expect("first step count");
     assert!(
-        matches!(reward.value, RowValue::Number(_)),
+        matches!(count.value, RowValue::Number(_)),
         "{:?}",
-        reward.value
+        count.value
     );
-    let kind = rows
+    assert!(rows
         .iter()
-        .find(|row| in_step(row, 0) && row.label == "Kind")
-        .expect("the first step's kind row");
-    let RowValue::Choice { options, .. } = &kind.value else {
-        panic!("a step's kind is a choice: {:?}", kind.value);
-    };
-    assert!(options.iter().any(|option| option == "KillList"));
-    let Content::StartRole(held) = &mut role else {
-        unreachable!("a start role");
-    };
-    held.goal.steps[0].kind = RoleGoalType::Patrols { jobs: 6 };
-
-    let path = kind.path.clone();
-    let config = content_reflect_mut(&mut role).expect("a form");
-    choose_field(config, &path, "KillList").expect("it switches");
-
-    let Content::StartRole(held) = &role else {
-        unreachable!("a start role");
-    };
-    assert_eq!(held.goal.steps[0].kind, RoleGoalType::KillList { hulls: 6 });
+        .any(|row| in_step(row, 0) && row.catalog == Some(crate::inspect::CatalogType::Job)));
 }

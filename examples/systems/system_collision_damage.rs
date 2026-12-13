@@ -377,6 +377,7 @@ fn ram_range(game_assets: &GameAssets) -> ScenarioConfig {
                 ..default()
             }),
             Side::Rock(radius) => ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 radius,
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: KIND_ROCK.into(),

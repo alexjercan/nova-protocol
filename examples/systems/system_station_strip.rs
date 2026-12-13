@@ -914,16 +914,26 @@ mod walk {
             .get::<ShipSalvage>(wreck)
             .expect("station strip: a ship root carries its salvage pool")
             .clone();
+        let recipes = world.resource::<GameRecipes>();
+        let salvage_consts = world.resource::<GameSalvageConsts>();
         let sections = live
             .iter()
-            .map(|(_, id, share, _)| StripTarget {
-                recipe: &design
+            .map(|(_, id, share, _)| {
+                let base = &design
                     .get(id)
                     .expect("station strip: a live section is a design section")
                     .config
-                    .base
-                    .build,
-                health_share: *share,
+                    .base;
+                StripTarget {
+                    inputs: recipes
+                        .section_recipe(&base.id)
+                        .map_or(&[][..], |recipe| recipe.inputs.as_slice()),
+                    strip_yield: base
+                        .strip_yield
+                        .unwrap_or(salvage_consts.0.default_strip_yield as f32),
+                    strip_keep: base.strip_keep.as_ref(),
+                    health_share: *share,
+                }
             })
             .collect();
         // The scavenger starts with Salvage Recovery I: the press reads the

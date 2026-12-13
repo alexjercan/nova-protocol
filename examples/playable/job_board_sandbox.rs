@@ -25,7 +25,7 @@
 //! diagnostics panel (`F3`) lists the board with each job's task and state,
 //! the jobs held and completed, and the balance.
 //!
-//! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose job mix
+//! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose starting hull
 //! the boards lean to: the default `industrial` posts procurements and
 //! supply runs, `scavenger` recoveries, `bounty_hunter` neutralizations.
 //! The Goal section lists the role goal's steps; the current one shows its
@@ -193,10 +193,9 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -210,10 +209,9 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
     )
     .unwrap_or_else(|refusal| panic!("job sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!("job sandbox: the start docks at '{}'", session.start.id);
@@ -546,7 +544,7 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     let mut given: Vec<(ItemDesignId, u32)> = Vec::new();
     if let Some(mut hold) = world.get_mut::<ShipInventory>(player) {
         for job in &board.0 {
-            let JobType::Procure { item, count } = &job.kind else {
+            let JobType::Delivery { item, count } = &job.kind else {
                 continue;
             };
             let short = count.saturating_sub(hold.count(item));
@@ -772,6 +770,7 @@ mod smoke {
             return JobHullFit::default();
         };
         let mut fit = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: world
                 .get::<ShipInventory>(player)
                 .map_or(0, ShipInventory::capacity_g),
@@ -879,7 +878,7 @@ mod smoke {
     /// else the first one posted.
     fn own_target_job(world: &World, recover: bool) -> Option<Job> {
         let wanted = |job: &Job| {
-            job.spawns_target() && matches!(job.kind, JobType::Recover { .. }) == recover
+            job.spawns_target() && matches!(job.kind, JobType::Salvage { .. }) == recover
         };
         let held = world
             .get_resource::<Jobs>()?

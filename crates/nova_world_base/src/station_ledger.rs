@@ -97,14 +97,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
-    GamePriceTable, GameRecipes, GameResearchTree, HireContract, ItemCategoryType, ItemDesignId,
-    ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
+    apply_market_orders, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt,
+    GameItems, GamePricingConsts, GameRecipes, GameResearchTree, HireContract, ItemCategoryType,
+    ItemDesignId, ItemTradeType, MarketOrder, MineOreType, OwnedShipMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RecipeDesign, RecipeDesignId,
     ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory, SpaceshipRootMarker,
     StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule, StationMarker,
-    StationResearch, StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
-    WorldClock,
+    StationResearch, StationStorage, TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
+    STATION_ECONOMY,
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
@@ -273,8 +273,8 @@ pub fn batch_seconds(
     tree: &GameResearchTree,
 ) -> f64 {
     let mut seconds =
-        f64::from(recipe.duration_secs) * tree.scale(set, levels, ResearchStatType::CraftTime);
-    if items.design(&recipe.output.0).category == ItemCategoryType::Ammo {
+        f64::from(recipe.batch_secs()) * tree.scale(set, levels, ResearchStatType::CraftTime);
+    if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
         seconds *= tree.scale(set, levels, ResearchStatType::AmmoTime);
     }
     seconds
@@ -496,8 +496,10 @@ pub struct SettleWorld<'a> {
     pub recipes: &'a GameRecipes,
     /// The research tree.
     pub tree: &'a GameResearchTree,
-    /// The price table and its station economy rule.
-    pub table: &'a PriceTable,
+    /// The merged scarcity pricing constants.
+    pub pricing: &'a GamePricingConsts,
+    /// Clock and fee rules used to settle the ledger.
+    pub economy: &'a StationEconomyRule,
 }
 
 /// What one settle did.
@@ -745,7 +747,7 @@ pub fn settle_ledger(
         ledger.settled_at = now;
         return report;
     }
-    let step = f64::from(world.table.stations.settle_step_seconds);
+    let step = f64::from(world.economy.settle_step_seconds);
     while ledger.settled_at + step <= now {
         let at = ledger.settled_at + step;
         produce(
@@ -852,7 +854,7 @@ fn produce_slot(
         for (item, count) in &recipe.inputs {
             hold.remove(item, *count);
         }
-        hold.add(world.items, &recipe.output.0, recipe.output.1);
+        hold.add(world.items, recipe.output_item(), recipe.output_count());
         report.batches += 1;
     }
 }
@@ -868,7 +870,9 @@ fn batch_fits(recipe: &RecipeDesign, hold: &ShipInventory, items: &GameItems) ->
         .iter()
         .map(|(item, count)| items.design(item).stack_mass_g(*count))
         .sum();
-    let output = items.design(&recipe.output.0).stack_mass_g(recipe.output.1);
+    let output = items
+        .design(recipe.output_item())
+        .stack_mass_g(recipe.output_count());
     output <= u64::from(hold.free_g(items)) + freed
 }
 
@@ -936,7 +940,6 @@ fn has_work(
             let stock = market_hold(world.items, memory);
             let sells = !trade_load(
                 world.items,
-                world.table,
                 (hold, TradeKeepType::Listed(keep)),
                 (&stock, &memory.market),
                 *room_g,
@@ -1009,7 +1012,6 @@ fn trade_frozen(
     let mut market_cr = ABSTRACT_MARKET_CR;
     let load = trade_load(
         items,
-        world.table,
         (hold, TradeKeepType::Listed(keep)),
         (&stock, &memory.market),
         room_g,
@@ -1019,20 +1021,19 @@ fn trade_frozen(
         hold.remove(item, *count);
         cargo.add(items, item, *count);
     }
-    let sells: Vec<TradeIntent> = load
+    let sells: Vec<MarketOrder> = load
         .into_iter()
-        .map(|(item, quantity)| TradeIntent {
+        .map(|(item, quantity)| MarketOrder {
             item,
             side: ItemTradeType::Sell,
             quantity,
-            limit_cr: 0,
         })
         .collect();
     let mut earned = 0;
-    apply_visit_trades(
+    apply_market_orders(
         items,
-        world.table,
-        &memory.market,
+        world.pricing,
+        &memory.market.target,
         memory.lawful,
         &sells,
         &mut cargo,
@@ -1051,21 +1052,20 @@ fn trade_frozen(
     *credits = credits.saturating_add(earned);
     report.sold_cr += u64::from(earned);
 
-    let buys: Vec<TradeIntent> = keep_shortfall(hold, keep)
+    let buys: Vec<MarketOrder> = keep_shortfall(hold, keep)
         .into_iter()
-        .map(|(item, quantity)| TradeIntent {
+        .map(|(item, quantity)| MarketOrder {
             item,
             side: ItemTradeType::Buy,
             quantity,
-            limit_cr: u32::MAX,
         })
         .collect();
     let mut cargo = ShipInventory::new(items, room_g.min(hold.free_g(items)), []);
     let before = *credits;
-    apply_visit_trades(
+    apply_market_orders(
         items,
-        world.table,
-        &memory.market,
+        world.pricing,
+        &memory.market.target,
         memory.lawful,
         &buys,
         &mut cargo,
@@ -1304,13 +1304,13 @@ fn book_switch_worker(left: On<SwitchWorkerLeft>, mut ledgers: ResMut<StationLed
     info!("station ledger: '{worker}' of '{station}' is left by a Switch on Idle");
 }
 
-/// The item catalog, the recipes and the price table are loaded: the menu
+/// The item catalog, the recipes and the pricing constants are loaded: the menu
 /// runs `Update` before the assets load, and no book opens or settles
 /// without them. The content load inserts all three together.
 fn content_loaded(
     items: Option<Res<GameItems>>,
     recipes: Option<Res<GameRecipes>>,
-    table: Option<Res<GamePriceTable>>,
+    table: Option<Res<GamePricingConsts>>,
 ) -> bool {
     items.is_some() && recipes.is_some() && table.is_some()
 }
@@ -1462,7 +1462,7 @@ pub(crate) fn settle_thawed_ledgers(
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
     research: Option<Res<GameResearchTree>>,
-    table: Res<GamePriceTable>,
+    table: Res<GamePricingConsts>,
     mut ledgers: ResMut<StationLedgers>,
     player: Res<PlayerResearch>,
     mut stations: Query<
@@ -1487,9 +1487,10 @@ pub(crate) fn settle_thawed_ledgers(
         items: &items,
         recipes: &recipes,
         tree: research.as_deref().unwrap_or(&no_tree),
-        table: &table.0,
+        pricing: &table,
+        economy: &STATION_ECONOMY,
     };
-    for (id, mut hold, mut credits, own, storage, advancement) in &mut stations {
+    for (id, mut hold, mut credits, own, storage, _) in &mut stations {
         let Some(ledger) = ledgers.get_mut(id) else {
             continue;
         };
@@ -1497,7 +1498,6 @@ pub(crate) fn settle_thawed_ledgers(
             hold: Books::Frozen(&mut hold),
             credits: CreditsRef::Frozen(&mut credits.0),
             research: own,
-            advancement: *advancement,
             storage: StorageRef::Live(storage),
             mode: SettleModeType::Frozen,
         };
@@ -1519,7 +1519,7 @@ pub(crate) fn settle_live_ledgers(
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
     research: Option<Res<GameResearchTree>>,
-    table: Res<GamePriceTable>,
+    table: Res<GamePricingConsts>,
     mut ledgers: ResMut<StationLedgers>,
     player: Res<PlayerResearch>,
     mut stations: OwnedStations,
@@ -1532,9 +1532,10 @@ pub(crate) fn settle_live_ledgers(
         items: &items,
         recipes: &recipes,
         tree: research.as_deref().unwrap_or(&no_tree),
-        table: &table.0,
+        pricing: &table,
+        economy: &STATION_ECONOMY,
     };
-    for (id, mut hold, mut credits, own, mut storage, advancement) in &mut stations {
+    for (id, mut hold, mut credits, own, mut storage, _) in &mut stations {
         let Some(ledger) = ledgers.get_mut(id) else {
             continue;
         };
@@ -1544,7 +1545,6 @@ pub(crate) fn settle_live_ledgers(
             hold: Books::Frozen(hold.bypass_change_detection()),
             credits: CreditsRef::Frozen(&mut credits.bypass_change_detection().0),
             research: own,
-            advancement: *advancement,
             storage: StorageRef::Frozen(storage.bypass_change_detection()),
             mode: SettleModeType::Live,
         };
@@ -1564,6 +1564,7 @@ pub(crate) fn settle_live_ledgers(
 /// research changed, so a node done joins every owned station's catalogue
 /// on the frame it ends.
 pub(crate) fn derive_researched_builds(
+    recipes: Option<Res<GameRecipes>>,
     research: Option<Res<GameResearchTree>>,
     player: Res<PlayerResearch>,
     mut stations: Query<
@@ -1575,14 +1576,14 @@ pub(crate) fn derive_researched_builds(
         With<StationMarker>,
     >,
 ) {
-    let Some(tree) = research else {
+    let (Some(tree), Some(recipes)) = (research, recipes) else {
         return;
     };
     for (own, owned, mut builds) in &mut stations {
         if !(player.is_changed() || owned.is_added()) {
             continue;
         }
-        let sections = tree.sections(&player.at_station(own));
+        let sections = tree.sections(&recipes, &player.at_station(own));
         if builds.0 != sections {
             builds.0 = sections;
         }
@@ -1602,7 +1603,7 @@ pub(crate) fn apply_station_ledger_commands(
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
     research: Option<Res<GameResearchTree>>,
-    table: Res<GamePriceTable>,
+    table: Res<GamePricingConsts>,
     mut ledgers: ResMut<StationLedgers>,
     research_done: Res<PlayerResearch>,
     mut stations: OwnedStations,
@@ -1628,7 +1629,8 @@ pub(crate) fn apply_station_ledger_commands(
         items: &items,
         recipes,
         tree,
-        table: &table.0,
+        pricing: &table,
+        economy: &STATION_ECONOMY,
     };
     let now = clock.play_seconds;
     // The fleet sides this frame's releases took: their follow lands with
@@ -1649,7 +1651,6 @@ pub(crate) fn apply_station_ledger_commands(
         let StationBooks {
             mut credits,
             research: own,
-            advancement,
             ..
         } = books;
         match command {
@@ -1681,9 +1682,9 @@ pub(crate) fn apply_station_ledger_commands(
                 recipe: wanted,
                 ..
             } => {
-                let fault = wanted.as_ref().and_then(|id| {
-                    make_fault(recipes, tree, id, (own, advancement, &*research_done))
-                });
+                let fault = wanted
+                    .as_ref()
+                    .and_then(|id| make_fault(recipes, tree, id, (own, &*research_done)));
                 match (ledger.slots.get_mut(*slot), fault) {
                     (None, _) => warn!(
                         "station ledger: {command:?} refused: '{id}' runs {} slots",
@@ -1705,7 +1706,7 @@ pub(crate) fn apply_station_ledger_commands(
                     warn!("station ledger: {command:?} refused: no player ship");
                     continue;
                 };
-                match buy_slot(ledger, &mut own.0, &table.0.stations, *price_cr) {
+                match buy_slot(ledger, &mut own.0, &STATION_ECONOMY, *price_cr) {
                     Ok(price_cr) => info!(
                         "station ledger: '{id}' bought slot {} for {price_cr} cr",
                         ledger.slots.len()
@@ -2241,6 +2242,7 @@ fn release_worker(
 /// round its station, so neither needs more than the station.
 #[derive(SystemParam)]
 pub struct StationSites<'w, 's> {
+    cargo: Option<Res<'w, nova_gameplay::prelude::GameCargoTables>>,
     stations:
         Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
     rocks: Query<
@@ -2307,11 +2309,11 @@ impl StationSites<'_, '_> {
                 .rocks
                 .iter()
                 .filter_map(|(id, kind, rock)| {
-                    let ore = ore_for_asteroid_kind(&kind.0)?;
+                    let ore = ore_for_asteroid_kind(self.cargo.as_deref()?, &kind.0)?;
                     Some((
                         id.clone(),
                         Meters3::from_engine(rock.translation()),
-                        ore.into(),
+                        ore.clone(),
                     ))
                 })
                 .collect();
@@ -2333,12 +2335,12 @@ impl StationSites<'_, '_> {
                 let FrozenBodyType::Asteroid(rock) = body.body() else {
                     return None;
                 };
-                let ore = ore_for_asteroid_kind(rock.kind())?;
+                let ore = ore_for_asteroid_kind(self.cargo.as_deref()?, rock.kind())?;
                 let id = body.id()?.parse::<GeneratedBodyId>().ok()?;
                 Some((
                     id,
                     Meters3::from_engine(body.transform().translation),
-                    ore.into(),
+                    ore.clone(),
                 ))
             })
             .collect();
@@ -2384,8 +2386,6 @@ struct StationBooks<'a> {
     hold: Books<'a>,
     credits: CreditsRef<'a>,
     research: &'a StationResearch,
-    /// What its craft tier comes from.
-    advancement: StationAdvancement,
     storage: StorageRef<'a>,
     mode: SettleModeType,
 }
@@ -2430,26 +2430,23 @@ fn station_books<'a>(
     frozen: Option<&'a mut FrozenSectors>,
     id: &GeneratedBodyId,
 ) -> Option<StationBooks<'a>> {
-    if let Some((_, hold, credits, research, storage, advancement)) =
+    if let Some((_, hold, credits, research, storage, _)) =
         stations.iter_mut().find(|(station, ..)| *station == id)
     {
         return Some(StationBooks {
             hold: Books::Live(hold),
             credits: CreditsRef::Live(credits),
             research,
-            advancement: *advancement,
             storage: StorageRef::Live(storage),
             mode: SettleModeType::Live,
         });
     }
     let record = frozen?.station_mut(&id.to_string())?;
-    let advancement = StationAdvancement(record.advancement());
     let (hold, credits, research, storage) = record.books_mut();
     Some(StationBooks {
         hold: Books::Frozen(hold),
         credits: CreditsRef::Frozen(credits),
         research,
-        advancement,
         storage: StorageRef::Frozen(storage),
         mode: SettleModeType::Frozen,
     })
@@ -2546,14 +2543,13 @@ fn make_fault(
     recipes: &GameRecipes,
     tree: &GameResearchTree,
     id: &RecipeDesignId,
-    (own, advancement, research): (&StationResearch, StationAdvancement, &PlayerResearch),
+    (own, research): (&StationResearch, &PlayerResearch),
 ) -> Option<String> {
-    let station = CraftStationAt::new(tree, own, advancement, true, Some(research));
+    let station = CraftStationAt::new(tree, own, true, Some(research));
     match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
         Some(recipe) if !recipe.runs_at(&station) => Some(format!(
-            "the {} station's research does not open the {} recipe '{id}'",
-            station.tier, recipe.tier
+            "the station's research does not open recipe '{id}'",
         )),
         Some(_) => None,
     }

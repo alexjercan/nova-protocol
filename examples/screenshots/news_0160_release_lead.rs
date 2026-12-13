@@ -20,7 +20,7 @@
 //! The seed is pinned for its start: the starting station must be a ring
 //! (it wears [`StationArchetypeType::Ring`]'s style) and its board must post
 //! an Escort the hull can fly. A seed or role that gives any of these up
-//! stops the run, naming it. The board draws by the role's job mix; seed 41
+//! stops the run, naming it. The board draws from the eligible job catalog; seed 41
 //! posts a 1,325 cr Escort.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
@@ -197,6 +197,7 @@ fn helm_chip_shown(world: &World) -> bool {
 /// section stand on the hull.
 fn hull_fit(world: &mut World, player: Entity) -> JobHullFit {
     let mut fit = JobHullFit {
+        has_cargo_intake: false,
         hold_capacity_g: world
             .get::<ShipInventory>(player)
             .map_or(0, ShipInventory::capacity_g),

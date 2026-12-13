@@ -21,13 +21,8 @@ use bevy::{
 };
 use nova_assets::prelude::*;
 use nova_gameplay::{
-    prelude::{
-        GameStates, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-        StationEconomyRule,
-    },
-    test_support::{
-        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-    },
+    prelude::GameStates,
+    test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -39,42 +34,6 @@ use nova_scenario::prelude::{
 
 /// A minimal valid price table, with no cluster or role rules. A synthetic base
 /// pack needs one: the merge refuses a base bundle that states none.
-fn price_table() -> Content {
-    Content::PriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor {
-                ask: 1.5,
-                bid: 1.25,
-            },
-            glut: PriceFactor { ask: 0.9, bid: 0.5 },
-            glut_share: 3.0,
-            unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_000.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: vec![],
-        roles: vec![],
-    })
-}
 
 /// A headless app: asset server on the workspace `assets/`, modding loaders, and
 /// the empty downloaded and optional sets (production always inits both;
@@ -255,9 +214,7 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
         // The merge refuses a base pack without every role item and a price table.
         .add(ContentAsset(
             std::iter::once(Content::Scenario(scenario))
-                .chain(std::iter::once(price_table()))
                 .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
                 .chain(
                     test_research_pack_recipes()
                         .into_iter()
@@ -275,6 +232,7 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             // Declares NO resources, so the self:// ref above is undeclared.
@@ -332,6 +290,7 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             resources: art_resources.iter().map(|s| s.to_string()).collect(),
@@ -357,6 +316,7 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta {
                 dependencies: consumer_deps.iter().map(|s| s.to_string()).collect(),
                 ..Default::default()
@@ -471,6 +431,7 @@ fn a_nested_dep_ref_is_rewritten() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             resources: vec!["textures/rock.png".to_string()],
@@ -517,6 +478,7 @@ fn a_nested_dep_ref_is_rewritten() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta {
                 dependencies: vec!["art".to_string()],
                 ..Default::default()
@@ -585,9 +547,8 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
         .resource_mut::<Assets<ContentAsset>>()
         // The merge refuses a base pack without a price table.
         .add(ContentAsset(
-            std::iter::once(price_table())
+            std::iter::empty()
                 .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
                 .chain(
                     test_research_pack_recipes()
                         .into_iter()
@@ -605,6 +566,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![base_items],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             resources: vec!["textures/cubemap.png".to_string()],
@@ -628,6 +590,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
             resources: vec![],

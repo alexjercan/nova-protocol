@@ -9,17 +9,7 @@
             description: "The Racer\'s engine starboard section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -118,17 +108,7 @@
             description: "The Racer\'s engine port section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -227,16 +207,7 @@
             description: "The Racer\'s wing starboard section.",
             health: 360.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -305,16 +276,7 @@
             description: "The Racer\'s wing port section.",
             health: 360.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -383,16 +345,7 @@
             description: "The Racer\'s nose section.",
             health: 240.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -435,16 +388,7 @@
             description: "The Racer\'s tail section.",
             health: 240.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -513,16 +457,7 @@
             description: "The Racer\'s fuselage section.",
             health: 480.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Circuit": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -610,17 +545,7 @@
             description: "The CargoB\'s engine starboard section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -706,17 +631,7 @@
             description: "The CargoB\'s engine port section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -802,18 +717,7 @@
             description: "The CargoB\'s pod starboard section.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -869,6 +773,7 @@
             ]),
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_starboard.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -926,18 +831,7 @@
             description: "The CargoB\'s pod starboard section. Loaded with straight-running Lance torpedoes.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -993,6 +887,7 @@
             ]),
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_starboard.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1050,18 +945,7 @@
             description: "The CargoB\'s pod port section.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1117,6 +1001,7 @@
             ]),
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_port.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1174,18 +1059,7 @@
             description: "The CargoB\'s pod port section. Loaded with straight-running Lance torpedoes.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1241,6 +1115,7 @@
             ]),
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_port.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1298,16 +1173,7 @@
             description: "The CargoB\'s nose section.",
             health: 360.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1350,16 +1216,7 @@
             description: "The CargoB\'s tail section.",
             health: 300.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1402,16 +1259,7 @@
             description: "The CargoB\'s fuselage section.",
             health: 600.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Circuit": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1499,17 +1347,7 @@
             description: "The CargoA\'s engine starboard section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1595,17 +1433,7 @@
             description: "The CargoA\'s engine port section.",
             health: 140.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1691,16 +1519,7 @@
             description: "The CargoA\'s pod starboard section.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1756,16 +1575,7 @@
             description: "The CargoA\'s pod port section.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1821,16 +1631,7 @@
             description: "The CargoA\'s nose section.",
             health: 360.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1899,16 +1700,7 @@
             description: "The CargoA\'s tail section.",
             health: 300.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1951,16 +1743,7 @@
             description: "The CargoA\'s fuselage section.",
             health: 700.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Circuit": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2048,17 +1831,7 @@
             description: "A low-cadence belt gun. Short bursts leave time to break contact.",
             health: 300.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2116,6 +1889,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2244,17 +2018,7 @@
             description: "A low-cadence belt gun. Short bursts leave time to break contact.",
             health: 200.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
+
             destroy_sound: Some("dep://base/sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2312,6 +2076,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2433,87 +2198,319 @@
             )),
         )),
     )),
-    // Every section a station builds is opened by one research node; these
-    // open the campaign parts at advancement 0, beside the base root.
+    // The effect unlocks the assembly recipe for the plated hull.
     ResearchNode((
         id: "the-ledger/racer",
         name: "Racer frames",
         about: "The Racer's engines, wings, nose, tail and fuselage.",
-        tier: T1,
         needs: ["base/t1_core"],
         units: 10,
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
         effects: [
-            UnlockSection("racer_engine_starboard"),
-            UnlockSection("racer_engine_port"),
-            UnlockSection("racer_wing_starboard"),
-            UnlockSection("racer_wing_port"),
-            UnlockSection("racer_nose"),
-            UnlockSection("racer_tail"),
-            UnlockSection("racer_fuselage"),
+            UnlockRecipe("the-ledger/assemble_racer_engine_starboard"),
+            UnlockRecipe("the-ledger/assemble_racer_engine_port"),
+            UnlockRecipe("the-ledger/assemble_racer_wing_starboard"),
+            UnlockRecipe("the-ledger/assemble_racer_wing_port"),
+            UnlockRecipe("the-ledger/assemble_racer_nose"),
+            UnlockRecipe("the-ledger/assemble_racer_tail"),
+            UnlockRecipe("the-ledger/assemble_racer_fuselage"),
         ],
         repeats: false,
-        generation: Always(threshold: 0.0),
     )),
     ResearchNode((
         id: "the-ledger/cargob",
         name: "Cargo B frames",
         about: "The Cargo B engines, pods, nose, tail and fuselage.",
-        tier: T1,
         needs: ["base/t1_core"],
         units: 10,
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
         effects: [
-            UnlockSection("cargob_engine_starboard"),
-            UnlockSection("cargob_engine_port"),
-            UnlockSection("cargob_pod_starboard"),
-            UnlockSection("cargob_pod_starboard_lance"),
-            UnlockSection("cargob_pod_port"),
-            UnlockSection("cargob_pod_port_lance"),
-            UnlockSection("cargob_nose"),
-            UnlockSection("cargob_tail"),
-            UnlockSection("cargob_fuselage"),
+            UnlockRecipe("the-ledger/assemble_cargob_engine_starboard"),
+            UnlockRecipe("the-ledger/assemble_cargob_engine_port"),
+            UnlockRecipe("the-ledger/assemble_cargob_pod_starboard"),
+            UnlockRecipe("the-ledger/assemble_cargob_pod_starboard_lance"),
+            UnlockRecipe("the-ledger/assemble_cargob_pod_port"),
+            UnlockRecipe("the-ledger/assemble_cargob_pod_port_lance"),
+            UnlockRecipe("the-ledger/assemble_cargob_nose"),
+            UnlockRecipe("the-ledger/assemble_cargob_tail"),
+            UnlockRecipe("the-ledger/assemble_cargob_fuselage"),
         ],
         repeats: false,
-        generation: Always(threshold: 0.0),
     )),
     ResearchNode((
         id: "the-ledger/cargoa",
         name: "Cargo A frames",
         about: "The Cargo A engines, pods, nose, tail and fuselage.",
-        tier: T1,
         needs: ["base/t1_core"],
         units: 10,
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
         effects: [
-            UnlockSection("cargoa_engine_starboard"),
-            UnlockSection("cargoa_engine_port"),
-            UnlockSection("cargoa_pod_starboard"),
-            UnlockSection("cargoa_pod_port"),
-            UnlockSection("cargoa_nose"),
-            UnlockSection("cargoa_tail"),
-            UnlockSection("cargoa_fuselage"),
+            UnlockRecipe("the-ledger/assemble_cargoa_engine_starboard"),
+            UnlockRecipe("the-ledger/assemble_cargoa_engine_port"),
+            UnlockRecipe("the-ledger/assemble_cargoa_pod_starboard"),
+            UnlockRecipe("the-ledger/assemble_cargoa_pod_port"),
+            UnlockRecipe("the-ledger/assemble_cargoa_nose"),
+            UnlockRecipe("the-ledger/assemble_cargoa_tail"),
+            UnlockRecipe("the-ledger/assemble_cargoa_fuselage"),
         ],
         repeats: false,
-        generation: Always(threshold: 0.0),
     )),
     ResearchNode((
         id: "the-ledger/pdcs",
         name: "Ledger PDCs",
         about: "The campaign PDC mounts.",
-        tier: T1,
         needs: ["base/t1_core"],
         units: 10,
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
         effects: [
-            UnlockSection("ledger_pdc"),
-            UnlockSection("ledger_pdc_patrol"),
+            UnlockRecipe("the-ledger/assemble_ledger_pdc"),
+            UnlockRecipe("the-ledger/assemble_ledger_pdc_patrol"),
         ],
         repeats: false,
-        generation: Always(threshold: 0.0),
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_engine_starboard",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("racer_engine_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_engine_port",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("racer_engine_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_wing_starboard",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("racer_wing_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_wing_port",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("racer_wing_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_nose",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("racer_nose"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_tail",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("racer_tail"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_racer_fuselage",
+        inputs: [
+            ("Circuit", 2),
+            ("Panel", 1),
+        ],
+        output: Section("racer_fuselage"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_engine_starboard",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("cargob_engine_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_engine_port",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("cargob_engine_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_pod_starboard",
+        inputs: [
+            ("Circuit", 1),
+            ("Frame", 2),
+            ("Mechanism", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_pod_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_pod_starboard_lance",
+        inputs: [
+            ("Circuit", 1),
+            ("Frame", 2),
+            ("Mechanism", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_pod_starboard_lance"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_pod_port",
+        inputs: [
+            ("Circuit", 1),
+            ("Frame", 2),
+            ("Mechanism", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_pod_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_pod_port_lance",
+        inputs: [
+            ("Circuit", 1),
+            ("Frame", 2),
+            ("Mechanism", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_pod_port_lance"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_nose",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_nose"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_tail",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargob_tail"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargob_fuselage",
+        inputs: [
+            ("Circuit", 2),
+            ("Panel", 1),
+        ],
+        output: Section("cargob_fuselage"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_engine_starboard",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("cargoa_engine_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_engine_port",
+        inputs: [
+            ("Frame", 1),
+            ("Nozzle", 1),
+            ("Panel", 1),
+        ],
+        output: Section("cargoa_engine_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_pod_starboard",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargoa_pod_starboard"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_pod_port",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargoa_pod_port"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_nose",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargoa_nose"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_tail",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("cargoa_tail"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_cargoa_fuselage",
+        inputs: [
+            ("Circuit", 2),
+            ("Panel", 1),
+        ],
+        output: Section("cargoa_fuselage"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_ledger_pdc",
+        inputs: [
+            ("Frame", 1),
+            ("Mechanism", 2),
+            ("Panel", 1),
+        ],
+        output: Section("ledger_pdc"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "the-ledger/assemble_ledger_pdc_patrol",
+        inputs: [
+            ("Frame", 1),
+            ("Mechanism", 2),
+            ("Panel", 1),
+        ],
+        output: Section("ledger_pdc_patrol"),
+        duration_secs: None,
     )),
 ]

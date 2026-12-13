@@ -38,6 +38,7 @@ pub mod asset_ref;
 pub mod beacon;
 pub mod bounds;
 pub mod button_cue;
+pub mod cargo;
 pub mod chart;
 pub mod cheats;
 pub mod civilization;
@@ -60,6 +61,7 @@ pub mod integrity;
 pub mod interface_features;
 pub mod inventory;
 mod item_category_icons;
+pub mod job_design;
 pub mod jobs;
 pub mod juice;
 pub mod lifetime;
@@ -68,6 +70,7 @@ pub mod market;
 pub mod math;
 pub mod mesh;
 pub mod narrative_accent;
+pub mod nova_world;
 pub mod objectives;
 pub mod open_objectives;
 pub mod plugin;
@@ -86,7 +89,6 @@ pub mod station_fleet;
 pub mod station_visits;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
-pub mod trade_profile;
 pub mod transform;
 pub mod transient_light;
 pub mod waypoint;
@@ -139,22 +141,22 @@ pub mod prelude {
     // lesson outlives it: adding a name below is a decision.
     pub use super::{
         asset_ref::prelude::*, beacon::prelude::*, bounds::prelude::*, button_cue::prelude::*,
-        chart::prelude::*, cheats::prelude::*, civilization::prelude::*, clock::prelude::*,
-        consumable::prelude::*, contact_carry::prelude::*, contact_model::prelude::*,
-        cooldown::prelude::*, crafting::prelude::*, damage::prelude::*, encounter::prelude::*,
-        freeze::prelude::*, goal::prelude::*, gravity::prelude::*, hash::prelude::*,
-        hostility::prelude::*, impact_sound::prelude::*, impact_spark::prelude::*,
-        integrity::prelude::*, interface_features::prelude::*, inventory::prelude::*,
-        item_category_icons::ItemCategoryIcons, jobs::prelude::*, juice::prelude::*,
-        lifetime::prelude::*, markers::prelude::*, market::prelude::*, math::prelude::*,
-        mesh::prelude::*, narrative_accent::prelude::*, objectives::prelude::*,
-        open_objectives::prelude::*, plugin::prelude::*, position_carry::prelude::*,
-        projectile_hooks::prelude::*, render_target::prelude::*, rescue::prelude::*,
-        research::prelude::*, role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*,
-        settings::prelude::*, shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
-        station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,
-        transient_light::prelude::*, waypoint::prelude::*, EscapeOwner, GameMode, GameStates,
-        GuardedLeave, PauseStates, UnsavedWork,
+        cargo::prelude::*, chart::prelude::*, cheats::prelude::*, civilization::prelude::*,
+        clock::prelude::*, consumable::prelude::*, contact_carry::prelude::*,
+        contact_model::prelude::*, cooldown::prelude::*, crafting::prelude::*, damage::prelude::*,
+        encounter::prelude::*, freeze::prelude::*, goal::prelude::*, gravity::prelude::*,
+        hash::prelude::*, hostility::prelude::*, impact_sound::prelude::*,
+        impact_spark::prelude::*, integrity::prelude::*, interface_features::prelude::*,
+        inventory::prelude::*, item_category_icons::ItemCategoryIcons, job_design::prelude::*,
+        jobs::prelude::*, juice::prelude::*, lifetime::prelude::*, markers::prelude::*,
+        market::prelude::*, math::prelude::*, mesh::prelude::*, narrative_accent::prelude::*,
+        nova_world::prelude::*, objectives::prelude::*, open_objectives::prelude::*,
+        plugin::prelude::*, position_carry::prelude::*, projectile_hooks::prelude::*,
+        render_target::prelude::*, rescue::prelude::*, research::prelude::*, role_icon::prelude::*,
+        rounds::prelude::*, saved_refs::prelude::*, settings::prelude::*, shake::prelude::*,
+        soft_dot::prelude::*, station_fleet::prelude::*, station_visits::prelude::*,
+        transform::prelude::*, transient_light::prelude::*, waypoint::prelude::*, EscapeOwner,
+        GameMode, GameStates, GuardedLeave, PauseStates, UnsavedWork,
     };
 }
 

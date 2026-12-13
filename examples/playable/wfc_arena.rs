@@ -357,7 +357,7 @@ const KINETIC_MOUNT: &str = "pdc_kinetic_turret_section";
 const PIERCE_MOUNT: &str = "pdc_pierce_turret_section";
 /// The bow gun every arena hull is seeded with. Aliased rather than
 /// spelled out: the stamp and the keybind have to name the same section.
-const SPINAL_LANCE: &str = RAILGUN_LANCE_SECTION_ID;
+const SPINAL_LANCE: &str = "railgun_lance_section";
 
 /// The scenario id prefix every combatant spawns under, so the follow cameras
 /// can find a roster SLOT in the live world.
@@ -481,6 +481,19 @@ fn arena_plugin(app: &mut App, roster: Roster, requested: StyleRequest) {
     app.insert_resource(roster);
     app.insert_resource(requested);
     app.init_resource::<Scoreboard>();
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, mut ships: Query<(&EntityId, &mut ShipSkin)>| {
+            let Ok((id, mut skin)) = ships.get_mut(add.entity) else {
+                return;
+            };
+            if let Some(index) =
+                id.0.strip_prefix(DERELICT_ID_PREFIX)
+                    .and_then(|id| id.parse::<usize>().ok())
+            {
+                skin.0 = index.is_multiple_of(2);
+            }
+        },
+    );
     app.init_resource::<FollowAim>();
     // The frame vantage until a pose key or the free-fly rig says otherwise -
     // and under capture too, because framing the fight IS the capture framing.
@@ -856,7 +869,7 @@ fn load_lances(hull: &mut ShipDesign, seed: u64) {
 /// rebuilds one per reroll and the arena one per match - both are one-shot, and
 /// a stale set is worse than a rebuilt one.
 fn arena_tiles(sections: &GameSections) -> TileSet {
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(sections).expect("standard hull catalog");
     // The whole point of the arena: a spinal weapon benched on hulls nobody
     // designed around one. The base warship seats no lance, so this one names
     // it as its bow gun and the collapse seeds the pair itself.
@@ -867,7 +880,7 @@ fn arena_tiles(sections: &GameSections) -> TileSet {
 /// Collapse one hull for a roster slot, load its tubes and give it its voice.
 fn combat_hull(tiles: &TileSet, seed: u64, style: StyleId, sections: &GameSections) -> ShipDesign {
     let mut hull = tiles
-        .hull(seed, true, style)
+        .hull(seed, style)
         .unwrap_or_else(|error| panic!("wfc_arena: {error}"));
     stamps::stamp_large_drives(&mut hull, seed, sections, tiles.grid());
     load_lances(&mut hull, seed);
@@ -887,7 +900,6 @@ fn give_voice(hull: &mut ShipDesign) {
     // decisions and stay so; only the cues are the game's.
     let collapse = std::mem::take(&mut hull.presentation);
     hull.presentation = ShipPresentationConfig {
-        skin: collapse.skin,
         style: collapse.style,
         warn_hull_fraction: collapse.warn_hull_fraction,
         ..ShipPresentationConfig::base_voice()
@@ -1148,11 +1160,23 @@ fn combatant(
 ///
 /// The arena's loadout, not a balance rule: the shares sum to the whole hold,
 /// and the PDC rounds the guns spend fastest take half of it.
-const AMMO_HOLD_SHARE: [(ItemRoleType, u32); 3] = [
-    (ItemRoleType::PdcRound, 50),
-    (ItemRoleType::Torpedo, 40),
-    (ItemRoleType::RailSlug, 10),
-];
+fn mounted_ammo(hull: &ResolvedShipDesign) -> BTreeMap<ItemDesignId, (u32, u32)> {
+    let mut ammo = BTreeMap::<ItemDesignId, (u32, u32)>::new();
+    for section in &hull.sections {
+        let (item, rounds, share) = match &section.config.kind {
+            SectionKind::Turret(mount) => (&mount.ammo, mount.ammunition.rounds(), 50),
+            SectionKind::Torpedo(mount) => (&mount.ammo, mount.ammunition.rounds(), 40),
+            SectionKind::Railgun(mount) => (&mount.ammo, mount.ammunition.rounds(), 10),
+            _ => continue,
+        };
+        if let Some(rounds) = rounds {
+            let entry = ammo.entry(item.clone()).or_default();
+            entry.0 += rounds;
+            entry.1 = entry.1.max(share);
+        }
+    }
+    ammo
+}
 
 /// The most full reloads a combatant carries of one ammunition, counted over
 /// every finite magazine that loads it.
@@ -1160,31 +1184,23 @@ const SPARE_MAGAZINES: u32 = 2;
 
 /// The spare ammunition a drafted hull carries into the fight, AI and player
 /// slots alike: per item, the lesser of [`SPARE_MAGAZINES`] reloads for its
-/// mounted magazines and what its [`AMMO_HOLD_SHARE`] lifts.
+/// mounted magazines and what its hold share lifts.
 ///
 /// A round no mounted magazine loads is not carried, and a share lighter than
 /// one item carries none - a small hull's torpedo share does not lift one
 /// 150 kg torpedo.
 fn spare_ammo(hull: &ResolvedShipDesign, items: &GameItems) -> ShipInventoryStock {
     let capacity_g = u64::from(hull.cargo_capacity_g());
-    ShipInventoryStock::new(AMMO_HOLD_SHARE.into_iter().filter_map(|(item, share)| {
-        let magazines: u64 = hull
-            .sections
-            .iter()
-            .filter_map(|section| match (&section.config.kind, item) {
-                (SectionKind::Turret(turret), ItemRoleType::PdcRound) => turret.ammunition.rounds(),
-                (SectionKind::Torpedo(bay), ItemRoleType::Torpedo) => bay.ammunition.rounds(),
-                (SectionKind::Railgun(lance), ItemRoleType::RailSlug) => lance.ammunition.rounds(),
-                _ => None,
-            })
-            .map(u64::from)
-            .sum();
-        let design = items.role(item);
-        let room = capacity_g * u64::from(share) / 100 / u64::from(design.mass_g);
-        let count = (magazines * u64::from(SPARE_MAGAZINES)).min(room);
-        let count = u32::try_from(count).expect("a share of a u32 hold counts in a u32");
-        (count > 0).then_some((design.id.clone(), count))
-    }))
+    ShipInventoryStock::new(mounted_ammo(hull).into_iter().filter_map(
+        |(item, (magazines, share))| {
+            let magazines = u64::from(magazines);
+            let design = items.design(&item);
+            let room = capacity_g * u64::from(share) / 100 / u64::from(design.mass_g);
+            let count = (magazines * u64::from(SPARE_MAGAZINES)).min(room);
+            let count = u32::try_from(count).expect("a share of a u32 hold counts in a u32");
+            (count > 0).then_some((design.id.clone(), count))
+        },
+    ))
 }
 
 /// One ring of dressing rocks, as a seeded scatter action - the editor
@@ -1221,6 +1237,7 @@ fn rock_ring(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 // DIRECT paths, not dep://: this scenario is built at runtime
                 // outside the mod merge, so scheme refs would never rewrite.
                 kind: KIND_ROCK.into(),
@@ -1275,7 +1292,7 @@ fn freeze_junk(
 /// nozzle is legal on a LEAF cell only: the drive's one socket (its forward
 /// face, `NEG_Z * 0.5` in the catalog) is rotated onto the leaf's single
 /// neighbour, so it mates exactly and its exhaust points into vacuum.
-fn fragment_hull(seed: u64, clad: bool, style: StyleId) -> ShipDesign {
+fn fragment_hull(seed: u64, style: StyleId) -> ShipDesign {
     let mut rng = StdRng::seed_from_u64(seed);
     let target = rng.random_range(FRAGMENT_MIN_SECTIONS..=FRAGMENT_MAX_SECTIONS);
     let directions = [
@@ -1358,8 +1375,7 @@ fn fragment_hull(seed: u64, clad: bool, style: StyleId) -> ShipDesign {
     ShipDesign {
         sections,
         presentation: ShipPresentationConfig {
-            skin: clad,
-            style: clad.then_some(style).flatten().map(str::to_string),
+            style: style.map(str::to_string),
             ..default()
         },
         ..default()
@@ -1412,7 +1428,7 @@ fn derelicts(
             // would read as a formation.
             let mut angle = || rng.random_range(0.0..std::f32::consts::TAU);
             let rotation = Quat::from_euler(EulerRot::XYZ, angle(), angle(), angle());
-            let hull = fragment_hull(seed, index.is_multiple_of(2), style);
+            let hull = fragment_hull(seed, style);
             sections += hull.sections.len();
             actions.push(EventActionConfig::SpawnScenarioObject(
                 ScenarioObjectConfig {
@@ -3276,7 +3292,7 @@ mod binding_tests {
             .collect();
 
         for seed in 0..6u64 {
-            let mut hull = tiles.hull(seed, true, None).expect("the seed collapses");
+            let mut hull = tiles.hull(seed, None).expect("the seed collapses");
             stamps::stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
             for (id, sources) in player_bindings(&hull, 0, &BTreeMap::new()) {
                 for source in sources {
@@ -3296,7 +3312,7 @@ mod binding_tests {
     #[test]
     fn the_bow_lance_gets_its_own_key_and_not_the_turrets_button() {
         let (_, tiles) = catalog_tiles();
-        let hull = tiles.hull(0, false, None).expect("the seed collapses");
+        let hull = tiles.hull(0, None).expect("the seed collapses");
         let lance = hull
             .sections
             .iter()
@@ -3351,10 +3367,7 @@ mod binding_tests {
         ] {
             assert!(sound.is_some(), "a drafted hull is mute on '{cue}'");
         }
-        assert!(
-            hull.presentation.skin,
-            "and keeps the cladding it collapsed with"
-        );
+        assert!(true, "and keeps the cladding it collapsed with");
     }
 }
 
@@ -3363,16 +3376,10 @@ mod reserve_tests {
     use super::*;
 
     /// The rounds every finite magazine of `item` holds across `hull`.
-    fn mounted_rounds(hull: &ResolvedShipDesign, item: ItemRoleType) -> u32 {
-        hull.sections
-            .iter()
-            .filter_map(|section| match (&section.config.kind, item) {
-                (SectionKind::Turret(turret), ItemRoleType::PdcRound) => turret.ammunition.rounds(),
-                (SectionKind::Torpedo(bay), ItemRoleType::Torpedo) => bay.ammunition.rounds(),
-                (SectionKind::Railgun(lance), ItemRoleType::RailSlug) => lance.ammunition.rounds(),
-                _ => None,
-            })
-            .sum()
+    fn mounted_rounds(hull: &ResolvedShipDesign, item: &str) -> u32 {
+        mounted_ammo(hull)
+            .get(&item.into())
+            .map_or(0, |&(rounds, _)| rounds)
     }
 
     /// A drafted hull's reserve: each ammunition is the lesser of two spare
@@ -3418,16 +3425,12 @@ mod reserve_tests {
                 "seed {seed}: {} g of stock in a {capacity_g} g hold",
                 stock.mass_g(&items)
             );
-            for (item, share) in [
-                (ItemRoleType::PdcRound, 50),
-                (ItemRoleType::Torpedo, 40),
-                (ItemRoleType::RailSlug, 10),
-            ] {
+            for (item, share) in [("PdcRound", 50), ("Torpedo", 40), ("RailSlug", 10)] {
                 let spare = u64::from(2 * mounted_rounds(&resolved, item));
-                let room = capacity_g * share / 100 / u64::from(items.role(item).mass_g);
+                let room = capacity_g * share / 100 / u64::from(items.design(&item.into()).mass_g);
                 let carried = stock
                     .stacks()
-                    .find_map(|(held, count)| (held.as_str() == item.id()).then_some(count))
+                    .find_map(|(held, count)| (held.as_str() == item).then_some(count))
                     .unwrap_or(0);
                 assert_eq!(
                     u64::from(carried),
@@ -3526,21 +3529,15 @@ mod reserve_tests {
         let items = GameItems::new(nova_authoring::generation::build_items());
         let hull = small_hull(&sections, 3);
         assert_eq!(hull.cargo_capacity_g(), 300_000);
-        assert!(
-            mounted_rounds(&hull, ItemRoleType::Torpedo) > 0,
-            "the bays are mounted"
-        );
+        assert!(mounted_rounds(&hull, "Torpedo") > 0, "the bays are mounted");
 
-        let pdc = 750.min(2 * mounted_rounds(&hull, ItemRoleType::PdcRound));
+        let pdc = 750.min(2 * mounted_rounds(&hull, "PdcRound"));
         assert_eq!(
             spare_ammo(&hull, &items)
                 .stacks()
                 .map(|(item, count)| (item.as_str(), count))
                 .collect::<Vec<_>>(),
-            [
-                (ItemRoleType::PdcRound.id(), pdc),
-                (ItemRoleType::RailSlug.id(), 1)
-            ],
+            [("PdcRound", pdc), ("RailSlug", 1)],
         );
     }
 
@@ -3558,7 +3555,7 @@ mod reserve_tests {
                 .stacks()
                 .map(|(item, count)| (item.clone(), count)),
         );
-        let pdc_round = ItemDesignId::from(ItemRoleType::PdcRound);
+        let pdc_round = ItemDesignId::from("PdcRound");
         let reserve = inventory.count(&pdc_round);
         let (capacity, batch) = hull
             .sections

@@ -2,7 +2,7 @@
 //! as a few cargo canisters.
 //!
 //! A destroyed section drops no canister. Its share of build parts,
-//! [`BuildRecipe::strip_parts`] of its recipe (`floor(strip_yield * count)`
+//! [`section_strip_parts_at`] of its recipe (`floor(strip_yield * count)`
 //! of each part, at least one unit of its `strip_keep` part; a part that
 //! rounds down to zero gives nothing), goes into the [`ShipSalvage`] pool of
 //! the body it hangs off: its ship root, or the severed wreck fragment it was
@@ -51,6 +51,7 @@ use std::collections::BTreeMap;
 
 use avian3d::prelude::{AngularVelocity, ComputedCenterOfMass, LinearVelocity};
 use bevy::prelude::*;
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
@@ -87,15 +88,19 @@ fn drop_wreck_cargo(
         Option<&SectionBuildConfig>,
         Option<&ShipInventory>,
         Option<&StationStorage>,
+        Option<&EntityId>,
+        Has<StationMarker>,
     )>,
     mut q_pools: Query<&mut ShipSalvage>,
     q_fragments: Query<(&Children, Option<&ChildOf>), With<ShipWreckFragmentMarker>>,
     q_standing: Query<(), (With<SectionMarker>, Without<IntegrityDestroyMarker>)>,
     q_frames: Query<&GlobalTransform>,
     items: Option<Res<GameItems>>,
+    assembly: (Option<Res<GameRecipes>>, Option<Res<GameSalvageConsts>>),
+    nova: Option<Res<GameNovaWorld>>,
 ) {
     let entity = add.entity;
-    let Ok((frame, child_of, build, hold, storage)) = q_dying.get(entity) else {
+    let Ok((frame, child_of, build, hold, storage, id, station)) = q_dying.get(entity) else {
         return;
     };
     let parent = child_of.map(ChildOf::parent);
@@ -109,8 +114,27 @@ fn drop_wreck_cargo(
         let mut pool = q_pools.get_mut(root).unwrap_or_else(|_| {
             panic!("drop_wreck_cargo: section {entity:?} hangs off {root:?}, which has no pool")
         });
-        for (item, count) in config.base.build.strip_parts() {
-            pool.add(item, count);
+        if let Some(recipe) = assembly
+            .0
+            .as_deref()
+            .and_then(|recipes| recipes.section_recipe(&config.base.id))
+        {
+            let strip_yield = config.base.strip_yield.unwrap_or_else(|| {
+                assembly
+                    .1
+                    .as_deref()
+                    .expect("assembly requires salvage constants")
+                    .0
+                    .default_strip_yield as f32
+            });
+            for (item, count) in section_strip_parts_at(
+                &recipe.inputs,
+                strip_yield,
+                config.base.strip_keep.as_ref(),
+                1.0,
+            ) {
+                pool.add(item, count);
+            }
         }
         // A fragment has no hold and no destruction of its own: it goes
         // when its last section does, and its pool with that section.
@@ -150,6 +174,13 @@ fn drop_wreck_cargo(
         );
         return;
     };
+    if !station
+        && nova
+            .as_deref()
+            .is_some_and(|world| !world.ejects_ship_cargo_on_destroy(id.map(|id| id.0.as_str())))
+    {
+        return;
+    }
     // A station or ship root carries its pool; the budget left after its
     // neutralize drop caps this one.
     let (mut stacks, budget) = q_pools

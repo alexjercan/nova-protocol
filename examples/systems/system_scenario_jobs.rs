@@ -669,7 +669,7 @@ mod chain {
         let job = posted_job(world).expect("scenario jobs: the board carries the posted job");
         assert_eq!(
             job.kind,
-            JobType::Procure {
+            JobType::Delivery {
                 item: ItemDesignId::from(GOODS),
                 count: GOODS_ASKED
             },

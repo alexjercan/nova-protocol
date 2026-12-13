@@ -137,6 +137,7 @@ impl SectorGenerator for UniformAsteroids {
                 self.asteroid_kinds[stream.next_u32() as usize % self.asteroid_kinds.len()].clone();
             asteroids.push(SectorAsteroid {
                 config: AsteroidConfig {
+                    design_id: None,
                     radius,
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),

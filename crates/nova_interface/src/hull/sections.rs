@@ -375,6 +375,7 @@ pub struct HullSectionView {
     pub(crate) inactive: bool,
     pub(crate) zero_health: bool,
     pub(crate) disabled: bool,
+    pub(crate) repair_rule: (ItemDesignId, f32, f32),
 }
 
 impl HullSectionView {
@@ -470,6 +471,8 @@ pub struct HullSections<'w, 's> {
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     subject: Res<'w, HullViewSubject>,
+    repair_rules: Option<Res<'w, GameHullRepairs>>,
+    repair_sections: Query<'w, 's, &'static SectionBuildConfig>,
     roots: Query<'w, 's, (Entity, Option<&'static Name>), With<SpaceshipRootMarker>>,
     stations: Query<'w, 's, (), With<StationMarker>>,
     pub(crate) sections: Query<
@@ -594,6 +597,12 @@ impl HullSections<'_, '_> {
                             .map(|points| points.0.clone())
                             .unwrap_or_default(),
                         health: health.cloned(),
+                        repair_rule: resolve_repair_rule(
+                            self.repair_sections
+                                .get(entity)
+                                .map_or("", |config| &config.0.base.id),
+                            self.repair_rules.as_deref(),
+                        ),
                         main_drive: kind == SectionClass::Thruster && thruster_bindings.is_none(),
                         bindings: thruster_bindings
                             .map(|bindings| bindings.0.clone())
@@ -654,23 +663,31 @@ impl PanelActions {
 
 /// The hull plates in `inventory` that no running repair job of `jobs` has
 /// queued: the stock a new plate job may take.
-pub(crate) fn free_plates(inventory: &ShipInventory, jobs: Option<&ShipRepairJobs>) -> u32 {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+pub(crate) fn free_plates(
+    inventory: &ShipInventory,
+    jobs: Option<&ShipRepairJobs>,
+    plate: &ItemDesignId,
+) -> u32 {
     match jobs {
-        Some(jobs) => jobs.free_hold(inventory).count(&plate),
-        None => inventory.count(&plate),
+        Some(jobs) => jobs.free_hold(inventory).count(plate),
+        None => inventory.count(plate),
     }
 }
 
 /// The maximum whole-plate request supported by current integrity and stock.
-pub(crate) fn plate_repair_limit(health: Option<&Health>, disabled: bool, stock: u32) -> u32 {
+pub(crate) fn plate_repair_limit(
+    health: Option<&Health>,
+    disabled: bool,
+    stock: u32,
+    repair_health: f32,
+) -> u32 {
     let Some(health) = health.filter(|health| health.max > 0.0 && health.current > 0.0) else {
         return 0;
     };
     if disabled || health.current >= health.max {
         return 0;
     }
-    stock.min(((health.max - health.current) / HULL_PLATE_HEALTH).ceil() as u32)
+    stock.min(((health.max - health.current) / repair_health).ceil() as u32)
 }
 
 /// The panel state for a selected whole-plate request against live stock.
@@ -685,6 +702,7 @@ pub(crate) fn panel_action_state(
             view.disabled,
             requested_plates,
             stock,
+            view.repair_rule.1,
         )
         .is_ok(),
     }
@@ -695,7 +713,7 @@ pub(crate) fn panel_action_state(
 /// `free_plates` is the plates no job claims
 /// ([`ShipRepairJobs::free_hold`]), and `busy` is true while the section
 /// already has a job. The job spends nothing now: the repair job tick fits
-/// one plate per [`PLATE_REPAIR_SECS`] while the game clock runs.
+/// one unit per authored interval while the game clock runs.
 #[expect(
     clippy::too_many_arguments,
     reason = "the section's ids, its state and the plates asked and free"
@@ -709,15 +727,17 @@ pub(crate) fn start_plate_repair(
     busy: bool,
     requested_plates: u32,
     free_plates: u32,
+    rule: (ItemDesignId, f32, f32),
 ) -> Option<RepairJob> {
     if busy {
         return None;
     }
-    let repair = plan_plate_repair(health, disabled, requested_plates, free_plates).ok()?;
+    let repair = plan_plate_repair(health, disabled, requested_plates, free_plates, rule.1).ok()?;
     Some(RepairJob::plates(
         section.to_string(),
         entity,
         code.to_string(),
         repair.plates,
+        rule,
     ))
 }

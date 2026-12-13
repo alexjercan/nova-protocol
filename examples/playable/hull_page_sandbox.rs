@@ -120,7 +120,7 @@ const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
 const HURT_SHARE: f32 = 0.4;
 /// The part whose recipe the hold carries, so its Preparation reads Parts
 /// ready.
-const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
+const HELD_PART: &str = "light_hull_section";
 /// The part the walk crafts parts for: its Capacitor is neither aboard
 /// nor sold, and the ship makes one from Graphite and Ceramic.
 const CRAFTED_PART: &str = "mining_beam_section";
@@ -185,7 +185,7 @@ fn ship_page_plugin(app: &mut App) {
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
-    sections: Res<GameSections>,
+    recipes: Res<GameRecipes>,
     tree: Res<GameResearchTree>,
 ) {
     commands.insert_resource(PlayerResearch::new(
@@ -196,16 +196,16 @@ fn load_the_void(
             "base/twin_pdc".into(),
         ],
     ));
-    let held = sections
-        .get_section(HELD_PART)
-        .unwrap_or_else(|| panic!("hull_page_sandbox: the catalog has no '{HELD_PART}'"));
+    let held = recipes
+        .section_recipe(HELD_PART)
+        .unwrap_or_else(|| panic!("hull_page_sandbox: no recipe for '{HELD_PART}'"));
     let player = station_void::player(
         PLAYER_NAME,
         station_void::tender_berth(STATION_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             design: ShipDesignSource::Inline(docking_pair::tender()),
-            inventory: ShipInventoryStock::new(held.base.build.parts.clone()),
+            inventory: ShipInventoryStock::new(held.inputs.iter().cloned()),
             credits: CREDITS,
             ..default()
         },
@@ -289,7 +289,7 @@ fn draw_the_ship(
         );
         return;
     }
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("HullPlate");
     panel.line(format!("Hold: {} hull plates", hold.count(&plate)));
     let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
     if jobs.is_empty() {
@@ -463,7 +463,7 @@ mod smoke {
         let plates = world
             .get::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate));
+            .count(&ItemDesignId::from("HullPlate"));
         assert_eq!(plates, 0, "hull_page_sandbox: no plates aboard");
         assert!(
             jobs(world).is_empty(),
@@ -542,7 +542,7 @@ mod smoke {
         world
             .get_mut::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .add(&items, &ItemRoleType::HullPlate.into(), PLATES);
+            .add(&items, &"HullPlate".into(), PLATES);
     }
 
     /// One plate job on the bow, listed under In progress.
@@ -656,15 +656,12 @@ mod smoke {
         let (own, own_cr) = books(world, player);
         let (stock, stock_cr) = books(world, station);
         let recipe = world
-            .resource::<GameSections>()
-            .get_section(part)
-            .expect("hull_page_sandbox: the part")
-            .base
-            .build
-            .clone();
+            .resource::<GameRecipes>()
+            .section_recipe(part)
+            .expect("hull_page_sandbox: the part has an assembly recipe");
         plan_recipe_payment(
             world.resource::<GameItems>(),
-            &recipe,
+            &recipe.inputs,
             &stock,
             stock_cr,
             &own,
@@ -1304,7 +1301,7 @@ mod smoke {
         );
         if let (Some(payment), Some((head, credits, rows))) = (&payment, &raw) {
             // Place always draws Buy, so the Credits row heads the rows: the
-            // whole price Place pays, the recipe's credits and the buys.
+            // whole price Place pays for the bought parts.
             assert_eq!(
                 credits,
                 &Some(vec![
@@ -1668,7 +1665,7 @@ mod smoke {
 
     /// Read the books, the shown price and the free sockets before Place.
     fn note_the_place(world: &mut World) {
-        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let part = "pdc_kinetic_turret_section";
         let payment = payment_of(world, part);
         let station = station_void::station_root(world, STATION_ID)
             .expect("hull_page_sandbox: the waystation is up");
@@ -1747,7 +1744,7 @@ mod smoke {
     /// Buy on the kinetic PDC, then Place: add it at a free socket, check the
     /// charge and put the part away.
     fn place_a_bought_part(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let part = "pdc_kinetic_turret_section";
         let script = check_card(
             pick(script, "All", part),
             Card {
@@ -1781,7 +1778,7 @@ mod smoke {
                 &format!("hull page sandbox: press Place {beat}"),
                 "HullPlace",
                 when(|world| {
-                    world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                    world.resource::<HeldPart>().id() == Some("pdc_kinetic_turret_section")
                 }),
                 BEAT_SECS,
             )
@@ -1900,7 +1897,7 @@ mod smoke {
             .filter(|&child| {
                 world.get::<EntityId>(child).is_some_and(|id| {
                     design.get(&id.0).is_some_and(|section| {
-                        section.config.base.id == PDC_KINETIC_TURRET_SECTION_ID
+                        section.config.base.id == "pdc_kinetic_turret_section"
                     })
                 })
             })
@@ -1938,15 +1935,11 @@ mod smoke {
     /// The parts of one kinetic PDC recipe.
     fn pdc_recipe(world: &World) -> Vec<(ItemDesignId, u32)> {
         world
-            .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
-            .expect("hull_page_sandbox: the catalog has the kinetic PDC")
-            .base
-            .build
-            .parts
-            .iter()
-            .map(|(item, &count)| (item.clone(), count))
-            .collect()
+            .resource::<GameRecipes>()
+            .section_recipe("pdc_kinetic_turret_section")
+            .expect("hull_page_sandbox: the kinetic PDC has an assembly recipe")
+            .inputs
+            .clone()
     }
 
     /// Tap the select key until `wanted` names the selected section.
@@ -2046,15 +2039,18 @@ mod smoke {
 
     /// What a whole kinetic PDC strips to.
     fn pdc_recipe_strip(world: &World) -> Vec<(ItemDesignId, u32)> {
-        let parts: Vec<(ItemDesignId, u32)> = world
+        let base = &world
             .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .get_section("pdc_kinetic_turret_section")
             .expect("hull_page_sandbox: the catalog has the kinetic PDC")
-            .base
-            .build
-            .strip_parts_at(1.0)
-            .map(|(item, count)| (item.clone(), count))
-            .collect();
+            .base;
+        let yield_ = base
+            .strip_yield
+            .unwrap_or_else(|| world.resource::<GameSalvageConsts>().0.default_strip_yield as f32);
+        let parts: Vec<_> =
+            section_strip_parts_at(&pdc_recipe(world), yield_, base.strip_keep.as_ref(), 1.0)
+                .map(|(item, count)| (item.clone(), count))
+                .collect();
         assert!(
             !parts.is_empty(),
             "hull_page_sandbox: the gun gives parts back"
@@ -2065,7 +2061,7 @@ mod smoke {
     /// The only gun stays: place a second, Remove it, then Place another from
     /// the Catalogue on the socket it left.
     fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let part = "pdc_kinetic_turret_section";
         let script = script
             .step("hull page sandbox: note the first PDC")
             .on_enter(|world: &mut World| {
@@ -2448,7 +2444,7 @@ mod smoke {
             held.iter().any(|text| text == "Ready"),
             "hull_page_sandbox: the held recipe reads Ready: {held:?}"
         );
-        let pdc = format!("{HULL_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}");
+        let pdc = format!("{HULL_PART_PREFIX}pdc_kinetic_turret_section");
         let bought = texts_under(world, &pdc);
         assert!(
             bought.iter().any(|text| text == "Buy"),
@@ -2771,9 +2767,9 @@ mod smoke {
             "hull-catalogue",
         );
         let script = check_card(
-            pick(script, "All", BASIC_THRUSTER_SECTION_ID),
+            pick(script, "All", "basic_thruster_section"),
             Card {
-                part: BASIC_THRUSTER_SECTION_ID,
+                part: "basic_thruster_section",
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,

@@ -334,7 +334,6 @@
                     collapse_threshold: Some(0.5),
                 ),
                 presentation: (
-                    skin: true,
                     style: Some("industrial"),
                     collapse_sound: Some("self://sounds/destroy_ship.wav"),
                     lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -365,7 +364,6 @@
                 "base/t2_metallurgy",
             ],
             advancement: 0.25,
-            storage_cap_g: 100000,
             stock: {
                 "Circuit": 2,
                 "Frame": 5,
@@ -378,7 +376,6 @@
                 "SalvagedParts": 10,
             },
             credits: 5000,
-            kept_port: "port_collar",
         ),
     )),
 ]

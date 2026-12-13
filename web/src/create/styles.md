@@ -309,7 +309,6 @@ Ship((
     id: "my_raider",
     name: "My Raider",
     hull: (
-        skin: true,
         style: Some("my_raider_look"),
         sections: [ ... ],
     ),

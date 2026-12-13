@@ -179,6 +179,7 @@ fn trade_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design),
                 allegiance: Allegiance::Neutral,
                 derelict: false,
@@ -324,7 +325,6 @@ fn keeps(keeps: u32) -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), keeps)]),
-        profile: None,
     }
 }
 

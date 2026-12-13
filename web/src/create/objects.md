@@ -55,6 +55,10 @@ fires destruction events.
 
 ## Asteroid
 
+In `.nova`, `spawn_asteroid` names both a placed object (`id`) and an
+asteroid blueprint (`asteroid`). An `OnAsteroidMined` filter for
+`asteroid(id = mod/blueprint)` matches the blueprint, not the placed name.
+
 A noise-generated destructible rock. `radius` drives the mesh, collider
 and radar signature together. Every asteroid can be carved and
 destroyed. An asteroid never sources a gravity well - only a [planet](#planet)
@@ -294,12 +298,9 @@ saved: stock and credits return to their authored values when the scenario loads
 
 The table below is the base catalog; a mod adds its own items under its own
 ids, and any ship's stock, a canister or a trade may carry them the same way.
-The base game must define all eleven ids below, each in its category:
-`HullPlate` feeds a repair, the ammunition a weapon's reload, the ores mining
-yield, generated ships draw `Rations` and `SalvagedParts`, and a
-supply job that asks for `Medkit` reads as a rescue. A dependent mod may
-replace one with its own mass and prices, never another category; a mod item
-of its own is generic authored stock. See [Content files](../mod-files/#content-files).
+The base content references these items in repair rules, weapon ammo fields,
+[asteroid cargo tables](../cargo/), recipes, or stock tables. A dependent mod
+may replace the definitions. See [Content files](../mod-files/#content-files).
 
 | Item | Mass | Category | Lot | Ask | Bid |
 | --- | --- | --- | --- | --- | --- |
@@ -313,7 +314,7 @@ of its own is generic authored stock. See [Content files](../mod-files/#content-
 | `CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
 | `Rations` | 2 kg | Food | 1 | 8 | 6 |
 | `SalvagedParts` | 25 kg | Parts | 1 | 120 | 90 |
-| `Medkit` | 2 kg | Repair | 1 | 60 | 45 |
+| `Medkit` | 2 kg | Medical | 1 | 60 | 45 |
 
 Ask and Bid are credits for one lot of items, the same on every ship. A
 trade of a count that is not a whole lot pays its share, rounded up for a
@@ -348,7 +349,7 @@ see [Recipes](../mod-files/#recipes) for the format.
 | `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, T2 |
 | `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, T3 |
 
-A generated station stocks the `Material` and `Parts` items whose recipe tier
+A generated station stocks the `Material` and `Parts` items whose recipe
 its advancement reaches, see [Craft](../stations/#craft).
 
 Base ships one [consumable](../mod-files/#consumables) item. It is not a
@@ -510,6 +511,9 @@ crashing, so a missing dependency is visible instead of fatal.
 | field | type | default | meaning |
 |---|---|---|---|
 | `input_mapping` | map | `{}` | per-SECTION bindings, keyed by section id: `{ "turret_port": [ Mouse(Left) ] }`. Values are `Keyboard(<KeyCode>)` / `Mouse(<MouseButton>)` / `Gamepad(<GamepadButton>)` - modifier-free buttons only. Every `Mining` section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship |
+
+A `.nova` `spawn_ship` with `controller = player` assigns the standard
+weapon and mining bindings to the blueprint's sections.
 
 `Player((..))` is STRICT: a key that is not in that table is a load error
 naming the key, not a key quietly dropped.

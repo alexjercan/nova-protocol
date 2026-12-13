@@ -183,10 +183,9 @@ fn start_the_world(world: &mut World) {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStyles>(),
         world.resource::<GameItems>(),
-        world.resource::<GameConsumables>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
-        world.resource::<GameTradeProfiles>(),
+        world.resource::<GameCargoTables>(),
     )
     .unwrap_or_else(|refusal| panic!("music sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     world.insert_resource(session);

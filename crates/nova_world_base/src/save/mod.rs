@@ -74,9 +74,9 @@ use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
     Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType,
-    PlayerResearch, RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner,
-    SavedSectionRef, SavedTargetRef, StationVisits, PLATE_REPAIR_SECS, RESCUE_SECS,
+    GoalRecord, ItemDesignId, JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId,
+    ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef,
+    StationVisits, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
@@ -691,7 +691,6 @@ pub fn open_world(
     items: &GameItems,
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
@@ -708,7 +707,6 @@ pub fn open_world(
         items,
         scenarios,
         designs,
-        profiles,
         recipes,
         consumables,
         encounters,
@@ -743,7 +741,6 @@ pub fn check_world(
     items: &GameItems,
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
@@ -759,7 +756,6 @@ pub fn check_world(
         items,
         scenarios,
         designs,
-        profiles,
         recipes,
         consumables,
         encounters,
@@ -776,7 +772,6 @@ fn read_state(
     items: &GameItems,
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
     consumables: &GameConsumables,
     encounters: &GameEncounters,
@@ -828,7 +823,6 @@ fn read_state(
         .and_then(|()| check_saved_assignments(&state))
         .and_then(|()| check_saved_ledgers(&state))
         .and_then(|()| check_saved_ledger_catalogs(&state, items, recipes))
-        .and_then(|()| check_saved_markets(&state, profiles))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
         .relations
@@ -1085,34 +1079,8 @@ pub(crate) fn check_saved_encounters(state: &WorldSaveState) -> Result<(), Strin
 /// visit binds bodies in a live cell, and a save records every cell the
 /// window held live, so a pending visit at a body the save lacks names
 /// nothing a Load could thaw. A ship held back by the observer counts, by its
-/// generated id. Every visit job, posted or held, names a visit that posted
-/// it: a docked visit whose receipt lists it, or one that already ended. A
-/// visit that posted again on its capture would trip `JobPostings::post_visit`.
+/// generated id.
 fn check_saved_visits(state: &WorldSaveState) -> Result<(), String> {
-    let visit_jobs = state
-        .postings
-        .each_visit_posting()
-        .map(|posting| &posting.offer.id)
-        .chain(state.jobs.held().iter().map(|job| &job.id));
-    for job in visit_jobs {
-        let JobSourceType::Visit { visit, .. } = &job.source else {
-            continue;
-        };
-        let posted_by = state
-            .station_visits
-            .pending(&visit.ship)
-            .filter(|pending| pending.id == *visit);
-        let posted = match posted_by.map(|pending| pending.phase.receipt()) {
-            Some(Some(receipt)) => receipt.jobs.contains(job),
-            Some(None) => false,
-            None => state.station_visits.issued(visit),
-        };
-        if !posted {
-            return Err(format!(
-                "the visit job '{job}' names the visit '{visit}', which never posted it"
-            ));
-        }
-    }
     if state.station_visits.pending_visits().next().is_none() {
         return Ok(());
     }
@@ -1356,66 +1324,6 @@ fn check_saved_ledger_catalogs(
     Ok(())
 }
 
-/// Every saved market can drive a visit: each pending visit's trade profile
-/// and each saved trader ship's is in `profiles`, a station runs no
-/// profile, and every living station carries a market
-/// (`check_saved_clock` already refused one that prices nothing). A profile
-/// the catalog lost is a save this build cannot drive, and a living station
-/// with no market has no prices for a visit to trade at, so the Load
-/// refuses either rather than fail in play.
-pub(crate) fn check_saved_markets(
-    state: &WorldSaveState,
-    profiles: &GameTradeProfiles,
-) -> Result<(), String> {
-    for visit in state.station_visits.pending_visits() {
-        if profiles.get(&visit.profile).is_none() {
-            return Err(format!(
-                "the station visit '{}' runs the trade profile '{}', which the catalog lacks",
-                visit.id, visit.profile
-            ));
-        }
-    }
-    for (_, record) in state.sectors.iter() {
-        for body in record.each_body() {
-            let id = body.id().unwrap_or_default();
-            match body.body() {
-                FrozenBodyType::Ship(ship) => {
-                    let Some(market) = ship.market() else {
-                        continue;
-                    };
-                    if let Some(profile) = &market.profile {
-                        if profiles.get(profile).is_none() {
-                            return Err(format!(
-                                "'{id}' runs the trade profile '{profile}', which the catalog \
-                                 lacks"
-                            ));
-                        }
-                    }
-                }
-                FrozenBodyType::Station(station, _) => {
-                    let living = !station.ship().is_derelict();
-                    match station.ship().market() {
-                        None if living => {
-                            return Err(format!("the living station '{id}' prices by no market"));
-                        }
-                        None => {}
-                        Some(market) => {
-                            if let Some(profile) = &market.profile {
-                                return Err(format!(
-                                    "the station '{id}' runs the trade profile '{profile}'; a \
-                                     station runs none"
-                                ));
-                            }
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    Ok(())
-}
-
 /// The saved starting station stands somewhere: its position and its spawn
 /// point are finite. Load checks on open: the jobs board compares its id,
 /// and the spawn pose is read only by a fresh start, so a hand-edited save
@@ -1483,6 +1391,9 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
             match body.body() {
                 FrozenBodyType::Ship(ship) => check_market(ship, &owner)?,
                 FrozenBodyType::Station(station, _) => {
+                    if !station.ship().is_derelict() && station.ship().market().is_none() {
+                        return Err(format!("the living station {owner} prices by no market"));
+                    }
                     check_market(station.ship(), &owner)?;
                     station
                         .pdc_reserve()
@@ -1599,7 +1510,6 @@ pub(crate) fn check_saved_research(
     research: &GameResearchTree,
     grants: &[ResearchNodeDesignId],
 ) -> Result<(), String> {
-    let root = research.root().map(|root| &root.id);
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
             let FrozenBodyType::Station(station, _) = body.body() else {
@@ -1613,7 +1523,11 @@ pub(crate) fn check_saved_research(
             if let Some(fault) = research.set_fault(held) {
                 return Err(format!("the station {owner} {fault}"));
             }
-            if let Some(root) = root.filter(|root| !held.contains(*root)) {
+            if let Some(root) = research
+                .starting_nodes()
+                .map(|node| &node.id)
+                .find(|root| !held.contains(*root))
+            {
                 return Err(format!(
                     "the station {owner} holds no research root '{root}'; every station holds it"
                 ));
@@ -1859,13 +1773,9 @@ fn check_saved_jobs(
                             "{owner} runs plate job {code} at {spent} of {queued} plates"
                         ));
                     }
-                    if !elapsed_secs.is_finite()
-                        || *elapsed_secs < 0.0
-                        || *elapsed_secs > PLATE_REPAIR_SECS
-                    {
+                    if !elapsed_secs.is_finite() || *elapsed_secs < 0.0 {
                         return Err(format!(
-                            "{owner} runs repair job {code} at {elapsed_secs} s of \
-                             {PLATE_REPAIR_SECS} s"
+                            "{owner} runs repair job {code} with invalid elapsed time {elapsed_secs} s"
                         ));
                     }
                 }

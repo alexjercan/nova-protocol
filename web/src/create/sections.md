@@ -40,13 +40,6 @@ shared `base` block and one kind-specific block:
             description: "A light engine for small ships.",
             health: 70.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {"Nozzle": 1, "Frame": 1, "Panel": 1},
-                strip_yield: 0.5,
-            ),
         ),
         kind: Thruster((
             magnitude: 1.0,
@@ -64,12 +57,11 @@ shared `base` block and one kind-specific block:
 | `base.description` | string | required | Editor and tooltip description. |
 | `base.health` | number | required | Hit points before the section is destroyed. Positive and finite. |
 | `base.density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1.0` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
-| `base.advancement` | number | required | Lowest civilization advancement, `0` to `1`, that builds this part in the open world. A civilization builds the part when its station research set holds the node that opens it (see [Research nodes](mod-files.md#research-nodes)); that node's threshold must be at least this value. A start hull carries parts at `0` only. Content lint rejects a non-finite value or one outside `0..=1`. |
-| `base.draw_weight` | number | required | How often a generator draws this part against the other known parts of its family: `1.0` is common, `0.1` is rare. Positive and finite. |
-| `base.build` | build recipe | required | What a station charges to rebuild this section. See [Build recipe](#build-recipe). |
+| `base.strip_yield` | optional number | world default | Fraction of each assembly input a whole strip returns before rounding. Must be in `(0, 1]`. |
+| `base.strip_keep` | optional item id | `None` | Assembly input with a minimum return of one before damage and rounding. |
 | `base.destroy_sound` | `Option` asset ref | `None` | Sound played when this section is destroyed. Omitted means silent. |
 | `base.collider` | `Option` collider | `None` | Physics shape. Omitted means a 1 x 1 x 1 cube. |
-| `base.link_points` | link-point list | `[]` | Structural sockets. Multi-section ships must derive one connected graph from their mates. Each point may set `skin: Bare` to stay unclad while open. |
+| `base.link_points` | link-point list | `[]` | Structural sockets. Multi-section ships must derive one connected graph from their mates. |
 | `base.hide_in_editor` | bool | `false` | `true` hides the prototype from the editor palette. Ships can still reference it. |
 | `base.damage_effects` | effect list | `([Cracks])` | The damage looks this section wears. Omitted means its surface cracks, which is what every section does unless it says otherwise. |
 | `base.animations` | track list | `[]` | Art the section moves when a gameplay cue calls for it - a bay's iris, a turret's stow. Omitted means the section has no moving parts. |
@@ -100,27 +92,19 @@ Every collider size, radius, length and height must be positive and finite.
 
 ### Build recipe
 
-Every section carries a `build` recipe: the credits and `Parts` items a
-docked station takes to rebuild it after the ship lost it. A section without
-one fails to load. A destroyed section drops no canister: the parts a strip of
-the whole section gives wait on its hull and leave with the hull's next payout,
-when the ship is neutralized, destroyed or stripped.
+A standalone `Recipe` with a `Section` output defines the inputs a station
+spends to add or rebuild that prototype. A section with no assembly recipe
+has no station build or recipe salvage. A destroyed section drops no canister:
+its salvage waits on its hull until the hull's next payout.
 
 ```ron
-build: (
-    credits: 80,
-    parts: {"Frame": 1, "Panel": 1},
-    strip_yield: 0.5,
-    strip_keep: Some("Panel"),
-),
+Recipe((
+    id: "my_mod/assemble_thruster",
+    inputs: [("Nozzle", 1), ("Frame", 1), ("Panel", 1)],
+    output: Section("my_mod_thruster"),
+    duration_secs: None,
+)),
 ```
-
-| field | type | meaning |
-|---|---|---|
-| `credits` | integer | Credits for the work, paid to the station. Above zero. |
-| `parts` | map of item id to count | Part items the build spends. Keys are quoted item ids in the `Parts` category; each count is above zero. |
-| `strip_yield` | number | The share of each part count a strip or the section's destruction gives back, rounded down per part. In `(0, 1]`. |
-| `strip_keep` | optional item id | One item of `parts` that counts at least one unit of a whole section. Leave it out for no minimum. |
 
 A strip is the Inventory pane's salvage of a whole docked wreck (a derelict
 or a neutralized ship). It takes the sections off one at a time, the port
@@ -140,58 +124,52 @@ section takes 1 s per recipe part, at least 3 s, and fires `OnStripped` (see
 gone.
 
 A rebuild takes the parts from the ship's cargo first and buys the rest from
-the station's stock at ask. The ship pays the recipe's `credits` plus the
+the station's stock at ask. The ship pays only for the
 bought parts; see [Rebuild](../stations/#rebuild). An add pays the new part's
 recipe the same way; see [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
 `Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
-`credits: 0`, or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
-a `strip_keep` that is not one of the recipe's `parts`. Lint also rejects a recipe
-whose strip pays as much as the build: the yielded parts at bid must be worth
-less than `credits` plus every part at ask. An inline section in a ship design
-is checked the same way.
+or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
+a `strip_keep` that is not a known assembly input. A section with no assembly
+recipe cannot name a kept part. The yielded parts at bid must be worth less
+than all assembly inputs at ask.
 
-Lint, then load, also refuse a section whose `advancement` is below the floor
-of the tier of a [recipe](../mod-files/#recipes) that makes one of its parts
-(T1 from 0, T2 from 0.25, T3 from 0.5): a station that builds the section
-must be able to craft its parts. A section at 0.3 may take `ArmorPlate`
-(T2), not `Composite` (T3). The refused pack is the one that last set the
-section or the recipe.
+An assembly recipe is available if no research node unlocks it, or if any
+one of its unlockers is complete. Sections without assembly recipes cannot
+be placed by the player. A generated civilization can build a section once
+its advancement reaches the earliest unlocker's normalized prerequisite depth.
 
-Base recipes, from the [item table](../objects/#inventory). The
-advancement is the section's; the parts of a first-tier section are all
-ship-made (T1), a second-tier section adds `ArmorPlate` (T2) and a
-third-tier section takes `Composite` (T3).
+Base assembly recipes:
 
 <!-- assets/base/sections/base.content.ron, from
      crates/nova_authoring/src/base_content/sections/. -->
 
-| section | advancement | credits | parts | strip_yield | strip_keep |
-|---|---|---|---|---|---|
-| light hull | 0 | 80 | 1 Frame, 1 Panel | 0.5 | Panel |
-| truss | 0.2 | 60 | 2 Frame | 0.5 | - |
-| reinforced, cargo and tank hull | 0.3 | 160 | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| solar panel | 0.5 | 40 | 2 Circuit, 1 Frame, 1 Composite | 0.5 | - |
-| basic thruster | 0 | 60 | 1 Nozzle, 1 Frame, 1 Panel | 0.5 | Nozzle |
-| vector thruster | 0.25 | 400 | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 | - |
-| capital thruster | 0.5 | 1200 | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 | - |
-| basic controller | 0 | 100 | 2 Circuit, 1 Panel | 0.5 | - |
-| armoured controller | 0.3 | 150 | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| PDC turret (Kinetic) | 0 | 100 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| twin PDC turret (Kinetic) | 0 | 100 | 3 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| PDC turret (Pierce) | 0.25 | 100 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| twin PDC turret (Pierce) | 0.25 | 100 | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| Serpent and Lance torpedo bay | 0 | 150 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 | - |
-| Dart torpedo bay | 0.25 | 225 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| railgun lance | 0.5 | 300 | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 | - |
-| heavy lance | 0.6 | 450 | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 | - |
-| docking port | 0 | 80 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| wide-gate docking port | 0.3 | 120 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| cargo intake | 0 | 60 | 2 Mechanism, 1 Frame, 2 Panel | 0.5 | - |
-| wide intake | 0.3 | 90 | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| mining beam | 0 | 100 | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 | Capacitor |
-| long mining beam | 0.3 | 150 | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 | Capacitor |
+| section | parts | strip_yield | strip_keep |
+|---|---|---|---|
+| light hull | 1 Frame, 1 Panel | 0.5 | Panel |
+| truss | 2 Frame | 0.5 | - |
+| reinforced, cargo and tank hull | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| solar panel | 2 Circuit, 1 Frame, 1 Composite | 0.5 | - |
+| basic thruster | 1 Nozzle, 1 Frame, 1 Panel | 0.5 | Nozzle |
+| vector thruster | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 | - |
+| capital thruster | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 | - |
+| basic controller | 2 Circuit, 1 Panel | 0.5 | - |
+| armoured controller | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| PDC turret (Kinetic) | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| twin PDC turret (Kinetic) | 3 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| PDC turret (Pierce) | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| twin PDC turret (Pierce) | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| Serpent and Lance torpedo bay | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 | - |
+| Dart torpedo bay | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| railgun lance | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 | - |
+| heavy lance | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 | - |
+| docking port | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| wide-gate docking port | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| cargo intake | 2 Mechanism, 1 Frame, 2 Panel | 0.5 | - |
+| wide intake | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| mining beam | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 | Capacitor |
+| long mining beam | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 | Capacitor |
 
 ### Stats that content lint checks
 
@@ -203,7 +181,7 @@ railgun `slug_damage`, or intake aperture is not positive and finite, and a
 railgun `charge_seconds` that is negative or not finite. It also rejects one
 section id defined by two mods in that catalog when neither depends on the
 other; replace a section only from a mod that depends on the one you replace.
-The catalog must also keep, at `advancement: 0.0`, at least one structural
+The catalog must also keep, at civilization advancement zero, at least one structural
 cube hull (one cell with a socket on every face), controller, thruster, cargo
 intake and docking port that a procedurally generated ship can use. A
 generated ship does not use a part without link points or a part that cannot
@@ -297,13 +275,7 @@ Rules:
 - Normals must be finite, nonzero, and unit length.
 - One point cannot mate with multiple points.
 - Unused exterior points are valid.
-- `skin` is optional and is `Clad` or `Bare`. Omitted means `Clad`: while the
-  point is open, the derived skin puts a plate (and maybe a greeble) on its
-  face. `Bare` makes the point a dead end: it still mates and still places
-  parts, but left open it gets no plate and no greeble. Use it for the end of
-  a run that should stop clean, such as a solar wing tip:
-  `(id: "positive_x", position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0), skin: Bare)`.
-  The shipped truss and solar panel sections are `Bare` on both ends.
+- A skinned hull clads open socket faces unless a section exit keeps the space clear.
 - A multi-section ship must form one connected mate graph.
 - Omitted `link_points` means no sockets. Collider contact and one-unit spacing
   do not provide compatibility behavior.
@@ -480,13 +452,6 @@ Section((
         description: "A reinforced hull section for spaceships.",
         health: 200.0,
         density: 1.0,
-        advancement: 0.3,
-        draw_weight: 1.0,
-        build: (
-            credits: 160,
-            parts: {"Frame": 1, "Panel": 2, "ArmorPlate": 1},
-            strip_yield: 0.5,
-        ),
     ),
     kind: Hull((
         render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
@@ -670,8 +635,6 @@ base: (
     id: "pdc_kinetic_turret_section",
     health: 130.0,
     density: 1.0,
-    advancement: 0.0,
-    draw_weight: 1.0,
     collider: Some(Cuboid(size: (0.5, 0.5, 0.5))),
     link_points: [(id: "base", position: (0.0, -0.25, 0.0), normal: (0.0, -1.0, 0.0))],
     damage_effects: ([Cracks, Sparks]),
@@ -694,6 +657,7 @@ base: (
     // name, description and sounds omitted
 ),
 kind: Turret((
+    ammo: "PdcRound",
     root: (
         offset: (0.0, -0.25, 0.0),                                    // housing (fixed)
         render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
@@ -833,12 +797,13 @@ Section-wide fields (once, alongside `root`):
 - `ammunition` - the magazine, as a decision rather than a missing number:
   `Unlimited` (the default - fires without a limit and never reloads) or
   `Limited(n)` for an ammo slot of `n` rounds.
+- `ammo` - required item ID for each turret, torpedo bay, and railgun. The item
+  must exist even if the weapon does not reload.
 - `reload` - how spent rounds come back: `Disabled` (the default - a spent
   magazine stays empty) or `Batch((delay, amount))`. Every successful shot
   resets the timer; after `delay` quiet seconds, `amount` rounds move from the
-  ship's own [inventory](../objects/#inventory) into the magazine - `PdcRound`
-  for a turret (both Kinetic and Pierce mounts draw the same item), `Torpedo`
-  for a bay, `RailSlug` for a railgun - clamped to the least of the magazine's
+  ship's own [inventory](../objects/#inventory) into the magazine. The batch
+  draws the `ammo` item and is clamped to the least of the magazine's
   missing rounds, `amount`, and what the ship carries. With none of that item
   in the ship's inventory the delay does not advance, so an empty magazine
   stays empty until the ship is restocked. Batches repeat while the weapon
@@ -853,6 +818,7 @@ torpedoes dealing blast damage. The shipped `torpedo_section`:
 
 ```ron
 kind: Torpedo((
+    ammo: "Torpedo",
     render_mesh: Some("dep://base/gltf/bay_tube.glb#Scene0"),
     spawn_offset: (0.0, 0.0, -1.0),
     spawn_rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
@@ -1055,6 +1021,7 @@ aims it, and tapping the trigger COMMITS the shot. One ships:
 
 ```ron
 kind: Railgun((
+    ammo: "RailSlug",
     render_mesh: Some("dep://base/gltf/railgun_lance.glb#Scene0"),
     muzzle_offset: (0.0, 0.0, -1.5),
     charge_seconds: 1.5,
@@ -1145,7 +1112,7 @@ kind: Railgun((
 - `ammunition` - shells carried: `Limited(n)`, or `Unlimited` (the default
   every weapon section shares).
 - `reload` - the same `Disabled` / `Batch((delay, amount))` a turret and a bay
-  use, drawing `RailSlug` items from the ship's inventory; with none left the
+  use, drawing the `ammo` item from the ship's inventory; with none left the
   wait does not start. For a one-shell magazine it IS the cadence: the shipped
   railgun is one shot every twelve quiet seconds, and the section's ammo gauge is the
   countdown.
@@ -1420,13 +1387,6 @@ Section((
         description: "Base hull, up-armored by the example mod to show section overlay by id.",
         health: 400.0,
         density: 1.0,
-        advancement: 0.0,
-        draw_weight: 1.0,
-        build: (
-            credits: 160,
-            parts: {"Frame": 1, "Panel": 2},
-            strip_yield: 0.5,
-        ),
     ),
     kind: Hull((
         render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),

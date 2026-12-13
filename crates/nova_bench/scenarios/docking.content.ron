@@ -124,7 +124,6 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    skin: true,
                                     style: Some("industrial"),
                                     collapse_sound: Some("base/sounds/destroy_ship.wav"),
                                     lock_on_sound: Some("base/sounds/lock_on.wav"),
@@ -199,7 +198,6 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    skin: true,
                                     style: Some("industrial"),
                                     collapse_sound: Some("base/sounds/destroy_ship.wav"),
                                 ),

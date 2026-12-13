@@ -187,7 +187,6 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
            description: "A basic shield section for spaceships.".to_string(),
            health: 100.0,
            density: 1.0, // tonnes per cubic cell of the collider
-           build: recipes::shield(),
            damage_effects: DamageEffects(vec![DamageEffect::Cracks, DamageEffect::Sparks]),
            ..default()
        },
@@ -195,9 +194,9 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    },
    ```
 
-   `build` is required: add a recipe row to
-   `crates/nova_authoring/src/base_content/sections/recipes.rs` from the
-   `Parts` items in `items.rs`. Content lint refuses a recipe that strips for
+   To make the section buildable, add a section-output recipe row to
+   `crates/nova_authoring/src/base_content/sections/recipes.rs` using priced
+   parts from `items.rs`. Content lint refuses a recipe that strips for
    as much as it costs (see [Ship sections internals](sections.md#sections-nova_shipsections)).
 
    `damage_effects` is a real design decision per kind, not boilerplate. The

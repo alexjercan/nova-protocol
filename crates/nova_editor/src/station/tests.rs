@@ -1,6 +1,6 @@
 //! The station design a marked ship writes, and what refuses it.
 
-use nova_gameplay::prelude::{GameResearchTree, ItemCategoryType, ItemDesign, ItemMarketType};
+use nova_gameplay::prelude::{GameResearchTree, ItemCategoryType, ItemDesign};
 use nova_scenario::prelude::{SectionSource, SpaceshipSectionConfig};
 use nova_ship::prelude::{
     unit_cube_link_points, BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig,
@@ -40,22 +40,18 @@ fn sections() -> GameSections {
 
 /// The three role goods, at 10 kg, 2 kg and 25 kg each.
 fn items() -> GameItems {
-    let item = |role: ItemRoleType, mass_g: u32| ItemDesign {
-        id: ItemDesignId::from(role),
-        name: role.id().to_string(),
+    let item = |role: &str, category: ItemCategoryType, mass_g: u32| ItemDesign {
+        id: role.into(),
+        name: role.to_string(),
         about: String::new(),
-        category: ItemCategoryType::Parts,
+        category,
         mass_g,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 1,
-            bid_cr: 1,
-        },
+        target_price_cr: Some(1),
     };
     GameItems::new([
-        item(ItemRoleType::HullPlate, 10_000),
-        item(ItemRoleType::Rations, 2_000),
-        item(ItemRoleType::SalvagedParts, 25_000),
+        item("HullPlate", ItemCategoryType::Repair, 10_000),
+        item("Rations", ItemCategoryType::Food, 2_000),
+        item("SalvagedParts", ItemCategoryType::Parts, 25_000),
     ])
 }
 
@@ -113,7 +109,6 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
         "a save writes the design under its scenario and the node's own id"
     );
     assert_eq!(design.name, "Outpost");
-    assert_eq!(design.design.storage_cap_g, STORAGE_CAP_G);
     assert_eq!(design.design.credits, CREDITS);
     assert_eq!(
         design.design.hull.integrity.collapse_threshold,
@@ -128,9 +123,9 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     assert_eq!(
         stock,
         [
-            (ItemRoleType::HullPlate.id().to_string(), 8),
-            (ItemRoleType::Rations.id().to_string(), 20),
-            (ItemRoleType::SalvagedParts.id().to_string(), 3),
+            ("HullPlate".to_string(), 8),
+            ("Rations".to_string(), 20),
+            ("SalvagedParts".to_string(), 3),
         ]
     );
     assert!(
@@ -146,10 +141,10 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     );
 }
 
-/// A hull with no plates has no hold, so it opens with nothing to sell
-/// rather than with stock the spawn could not fit.
+/// A hull with no Hull section has no storage capacity, so it opens with
+/// nothing to sell and is refused by the station lint.
 #[test]
-fn a_marked_hull_with_no_hold_opens_with_no_stock() {
+fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
     let design = station_design(
         &marked(&[DOCK, BRIDGE]),
         HullForm::Inline,
@@ -159,14 +154,17 @@ fn a_marked_hull_with_no_hold_opens_with_no_stock() {
     );
 
     assert_eq!(design.design.stock.stacks().count(), 0);
-    assert!(station_faults(
+    let faults: Vec<String> = station_faults(
         &design,
         &sections(),
         &items(),
         &GameStyles::default(),
-        &GameResearchTree::default()
+        &GameResearchTree::default(),
     )
-    .is_empty());
+    .iter()
+    .map(|fault| short_fault(fault).to_string())
+    .collect();
+    assert_eq!(faults, ["hull has no Hull section"]);
 }
 
 /// The three ways a hull fails as a station are the station lint's, and the

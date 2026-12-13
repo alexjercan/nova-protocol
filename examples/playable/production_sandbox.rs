@@ -162,10 +162,7 @@ fn stage_the_slots(world: &mut World) {
         // The buys apply in order this frame, so each pays the price that
         // follows the `owned` slots before it.
         for owned in 1..HOME_SLOTS {
-            let price_cr = world
-                .resource::<GamePriceTable>()
-                .0
-                .stations
+            let price_cr = STATION_ECONOMY
                 .next_slot_price_cr(owned)
                 .expect("production_sandbox: the price table prices HOME's slots");
             world.write_message(StationLedgerCommand::BuySlot {
@@ -183,8 +180,12 @@ fn stage_the_slots(world: &mut World) {
     world.resource_mut::<SlotStaging>().set = true;
     let tree = world.resource::<GameResearchTree>().clone();
     // The section list follows the set, as the spawn derives it.
+    let recipes = world.resource::<GameRecipes>().clone();
     let research = |held: BTreeSet<ResearchNodeDesignId>| {
-        (StationBuilds(tree.sections(&held)), StationResearch(held))
+        (
+            StationBuilds(tree.sections(&recipes, &held)),
+            StationResearch(held),
+        )
     };
     if let Some(home) = staged(world, HOME_ID) {
         let mut held = world
@@ -196,7 +197,8 @@ fn stage_the_slots(world: &mut World) {
         world.entity_mut(home).insert(research(held));
     }
     let root = tree
-        .root()
+        .starting_nodes()
+        .next()
         .expect("production_sandbox: the merged tree has a root")
         .id
         .clone();
@@ -218,7 +220,7 @@ fn stage_the_slots(world: &mut World) {
     let items = world.resource::<GameItems>().clone();
     if let Some(outpost) = staged(world, OUTPOST_ID) {
         if let Some(mut hold) = world.get_mut::<ShipInventory>(outpost) {
-            hold.add(&items, &ItemRoleType::IronOre.into(), OUTPOST_IRON);
+            hold.add(&items, &"IronOre".into(), OUTPOST_IRON);
         }
     }
 }
@@ -358,11 +360,8 @@ mod smoke {
     }
 
     /// The price of the slot after `slots` slots.
-    fn slot_price(world: &World, slots: usize) -> u32 {
-        world
-            .resource::<GamePriceTable>()
-            .0
-            .stations
+    fn slot_price(_world: &World, slots: usize) -> u32 {
+        STATION_ECONOMY
             .next_slot_price_cr(slots)
             .expect("production_sandbox: the next slot has a price")
     }
@@ -382,10 +381,7 @@ mod smoke {
     /// then the `+` row for slot 4 at its price.
     fn assert_the_stations_production(world: &mut World) {
         let texts = texts_under(world, STATIONS_DETAIL);
-        let price = world
-            .resource::<GamePriceTable>()
-            .0
-            .stations
+        let price = STATION_ECONOMY
             .next_slot_price_cr(3)
             .expect("production_sandbox: slot 4 has a price");
         for word in [
@@ -1306,10 +1302,9 @@ mod smoke {
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: check the fifth slot's price")
-            .on_enter(|world: &mut World| {
-                let table = world.resource::<GamePriceTable>();
+            .on_enter(|_: &mut World| {
                 assert_eq!(
-                    table.0.stations.next_slot_price_cr(4),
+                    STATION_ECONOMY.next_slot_price_cr(4),
                     Some(35_000),
                     "production_sandbox: past the list a slot adds the last step"
                 );

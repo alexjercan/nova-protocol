@@ -5,8 +5,8 @@
 //! world, so the queue it changes runs once the interface closes.
 //!
 //! The page splits into the tree panel and the detail panel. The
-//! tree reads left to right (`tree`): a column per tier and depth under the
-//! tier heads, and a link from each need into each node that needs it. A
+//! tree reads left to right (`tree`): a column per band and depth under the
+//! band heads, and a link from each need into each node that needs it. A
 //! node chip carries its state (Done, Running, Blocked, Queued n, Ready,
 //! Locked) and, while it has units done, a units bar: a time-left bar with
 //! no figure, lit while the node runs.
@@ -79,7 +79,7 @@ pub const RESEARCH_PANE: &str = "ResearchPane";
 /// The name of the Research detail panel.
 pub const RESEARCH_DETAIL: &str = "ResearchDetail";
 
-/// The name of the tree's canvas: the tier heads, the links and the chips.
+/// The name of the tree's canvas: the band heads, the links and the chips.
 pub const RESEARCH_TREE: &str = "ResearchTree";
 
 /// The name prefix of a tree node chip; the node id follows.
@@ -340,7 +340,7 @@ pub(crate) fn update_research_view(
             // The viewport keeps its pan: a pick rebuilds the tree in place.
             commands.entity(scroll).despawn_children();
             if let Some(view) = &tree.0 {
-                let layout = TreeLayout::new(&tree_view.layout(), |id| {
+                let layout = TreeLayout::new(&view.places, |id| {
                     tree_view.get(id).map_or(&[], |node| node.needs.as_slice())
                 });
                 commands.entity(scroll).with_children(|scroll| {
@@ -389,7 +389,7 @@ pub(crate) fn update_research_view(
     }
 }
 
-/// The tree: the tier heads, the needs links, then the node chips, laid
+/// The tree: the band heads, the needs links, then the node chips, laid
 /// out by `layout` on a canvas, then the clearance under it.
 ///
 /// The links go under the chips. Links of the picked node go last, so they
@@ -429,7 +429,7 @@ fn spawn_tree(
         ))
         .with_children(|canvas| {
             for head in &layout.heads {
-                spawn_tier_head(canvas, view, layout, head);
+                spawn_band_head(canvas, view, layout, head);
             }
             for (_, tone, link) in &links {
                 for run in &link.runs {
@@ -474,9 +474,9 @@ fn spawn_tree(
     ));
 }
 
-/// A tier's head over its columns: the tier and its nodes done, over the
+/// A band's head over its columns: the band and its nodes done, over the
 /// block rule.
-fn spawn_tier_head(
+fn spawn_band_head(
     canvas: &mut ChildSpawnerCommands,
     view: &PlayerResearchView,
     layout: &TreeLayout,
@@ -486,7 +486,7 @@ fn spawn_tier_head(
         .chips
         .iter()
         .filter_map(|chip| view.node(&chip.node))
-        .filter(|row| row.tier == head.tier)
+        .filter(|row| row.band == head.band)
         .collect();
     let done = rows.iter().filter(|row| row.level > 0).count();
     canvas
@@ -505,7 +505,7 @@ fn spawn_tier_head(
             ThemedRoleBorder(UiPaintType::BlockRule),
         ))
         .with_child(block_header(
-            head.tier.tag(),
+            format!("Complexity {}", head.band),
             format!("{done} / {}", rows.len()),
         ));
 }

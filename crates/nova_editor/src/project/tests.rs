@@ -721,6 +721,7 @@ pub(crate) fn load_bundle(app: &mut App, id: &str, resources: &[&str]) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),

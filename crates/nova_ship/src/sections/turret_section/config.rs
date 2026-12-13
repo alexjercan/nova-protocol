@@ -133,6 +133,8 @@ pub struct TurretJoint {
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TurretSectionConfig {
+    /// Authored item drawn from cargo when this weapon reloads.
+    pub ammo: ItemDesignId,
     /// The turret's kinematic joint tree (base -> ... -> muzzle). Replaces the
     /// old flat yaw/pitch/offset/render-mesh fields.
     pub root: TurretJoint,
@@ -233,13 +235,6 @@ pub struct TurretSectionConfig {
     pub reload: ReloadConfig,
 }
 
-impl TurretSectionConfig {
-    /// The item a reloading turret draws from its ship's hold. Kinetic and
-    /// Pierce mounts load the same round: the mount, not the item, decides
-    /// the damage type.
-    pub const RELOAD_ITEM: ItemRoleType = ItemRoleType::PdcRound;
-}
-
 /// The stock muzzle speed [`REFERENCE_CLOSING_SPEED`](nova_gameplay::prelude::REFERENCE_CLOSING_SPEED)
 /// is anchored at, and therefore the speed the default turret's representative
 /// damage is computed from - one constant, so the two cannot disagree.
@@ -248,6 +243,7 @@ const DEFAULT_MUZZLE_SPEED: MetersPerSecond = MetersPerSecond(1_000.0);
 impl Default for TurretSectionConfig {
     fn default() -> Self {
         Self {
+            ammo: "".into(),
             // The same kinematic chain the flat config used to build:
             // base(fixed) -> yaw(Y) -> pitch(X) -> barrel(fixed) -> muzzle.
             root: TurretJoint {

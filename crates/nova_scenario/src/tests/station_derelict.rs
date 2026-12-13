@@ -40,25 +40,25 @@ pub(super) fn design() -> StationDesign {
                     "core",
                     Vec3::ZERO,
                     Quat::IDENTITY,
-                    REINFORCED_HULL_SECTION_ID,
+                    "reinforced_hull_section",
                 ),
                 section(
                     "bridge",
                     Vec3::X,
                     Quat::IDENTITY,
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "basic_controller_section",
                 ),
                 section(
                     "collar",
                     Vec3::NEG_Z,
                     Quat::IDENTITY,
-                    DOCKING_PORT_SECTION_ID,
+                    "docking_port_section",
                 ),
                 section(
                     "gun",
                     Vec3::new(0.0, 0.75, 0.0),
                     Quat::IDENTITY,
-                    PDC_KINETIC_TURRET_SECTION_ID,
+                    "pdc_kinetic_turret_section",
                 ),
             ],
             integrity: ShipIntegrityConfig {
@@ -68,10 +68,8 @@ pub(super) fn design() -> StationDesign {
         },
         research: Vec::new(),
         advancement: 0.0,
-        storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 100,
-        kept_port: "collar".to_string(),
     }
 }
 
@@ -155,6 +153,7 @@ fn a_station_that_loses_its_last_turret_turns_into_a_dead_station() {
             &mut entity,
             &design(),
             &StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design()),
                 allegiance: Allegiance::Enemy,
                 derelict: false,
@@ -283,6 +282,7 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
             &mut entity,
             &design(),
             &StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design()),
                 allegiance: Allegiance::Neutral,
                 derelict: true,

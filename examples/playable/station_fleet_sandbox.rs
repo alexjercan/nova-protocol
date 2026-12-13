@@ -243,6 +243,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
         &StationAssignment,
         &Position,
     ), (With<AISpaceshipMarker>, With<ShipInventory>)>();
+    let cargo = world.resource::<GameCargoTables>();
     let mut miners: Vec<(f32, GeneratedBodyId, Watched)> = q_miners
         .iter(world)
         .filter_map(|(miner, id, assignment, position)| {
@@ -253,7 +254,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
                 .iter()
                 .find(|(_, station)| *station == assignment.station)?;
             let (rock, _, kind) = rocks.iter().find(|(_, rock, _)| rock == site)?;
-            let ore = ore_for_asteroid_kind(kind)?;
+            let ore = ore_for_asteroid_kind(cargo, kind)?;
             Some((
                 position.0.distance(at),
                 id.clone(),
@@ -261,7 +262,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
                     miner,
                     station: *station,
                     rock: *rock,
-                    ore: ItemDesignId::from(ore),
+                    ore: ore.clone(),
                     stock_before: 0,
                 },
             ))

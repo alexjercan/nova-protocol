@@ -122,7 +122,8 @@ fn depot(stations: &GameStationDesigns, tree: &GameResearchTree) -> StationDesig
         .clone();
     design.advancement = 0.0;
     design.research = vec![tree
-        .root()
+        .starting_nodes()
+        .next()
         .expect("crafting_tree: the merged tree has a root")
         .id
         .clone()];
@@ -383,21 +384,15 @@ mod smoke {
         );
         let waystation =
             station_void::station_root(world, T2_ID).expect("crafting_tree: WAYSTATION is up");
-        let tier = |world: &World, station: Entity| {
+        let holds_steel = |station| {
             world
-                .get::<StationAdvancement>(station)
-                .map(|advancement| CraftTierType::at_advancement(advancement.0))
+                .get::<StationResearch>(station)
+                .unwrap()
+                .0
+                .contains(&"base/steel_smelting".into())
         };
-        assert_eq!(
-            tier(world, depot),
-            Some(CraftTierType::T1),
-            "crafting_tree: DEPOT is T1"
-        );
-        assert_eq!(
-            tier(world, waystation),
-            Some(CraftTierType::T2),
-            "crafting_tree: WAYSTATION is T2"
-        );
+        assert!(!holds_steel(depot));
+        assert!(holds_steel(waystation));
         for (id, count) in HOLD {
             assert_eq!(held(world, id), count, "crafting_tree: {id} aboard");
         }
@@ -534,7 +529,7 @@ mod smoke {
             .expect("crafting_tree: the player carries its design");
         let offered = world
             .resource::<GameSections>()
-            .get_section(LIGHT_HULL_SECTION_ID)
+            .get_section("light_hull_section")
             .expect("crafting_tree: the catalogue has the light hull");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -632,7 +627,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: LIGHT_HULL_SECTION_ID.to_string(),
+            prototype: "light_hull_section".to_string(),
             mount: MountPose::default(),
         });
     }

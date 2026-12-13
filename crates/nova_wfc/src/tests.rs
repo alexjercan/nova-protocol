@@ -8,8 +8,8 @@ use bevy::prelude::{default, Quat, UVec3, Vec3};
 use nova_gameplay::prelude::GameItems;
 use nova_scenario::prelude::{SectionSource, ShipDesign, SpaceshipSectionConfig};
 use nova_ship::prelude::{
-    BaseSectionConfig, GameSections, GameStyles, HullSectionConfig, LinkPoint, LinkPointSkinType,
-    SectionCollider, SectionConfig, SectionKind, GRID_EPSILON,
+    BaseSectionConfig, GameSections, GameStyles, HullSectionConfig, LinkPoint, SectionCollider,
+    SectionConfig, SectionKind, GRID_EPSILON,
 };
 
 use crate::{
@@ -30,8 +30,11 @@ fn catalog_items() -> GameItems {
 
 fn catalog_tiles() -> (GameSections, TileSet) {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let tiles = TileSet::build(&sections, &WfcPlan::standard_hull())
-        .expect("the standard plan reads against the shipped catalog");
+    let tiles = TileSet::build(
+        &sections,
+        &WfcPlan::standard_hull(&sections).expect("standard hull catalog"),
+    )
+    .expect("the standard plan reads against the shipped catalog");
     (sections, tiles)
 }
 
@@ -114,7 +117,7 @@ fn generated_hulls_roll_two_cell_bays() {
         })
     };
     let armed = (0..64)
-        .map(|seed| tiles.hull(seed, true, None).expect("the seed collapses"))
+        .map(|seed| tiles.hull(seed, None).expect("the seed collapses"))
         .find(carries_bay)
         .expect("no hull in seeds 0..64 rolled a bay, which is what starved the arena draft");
     refuse_unmated_contacts(&armed, &sections);
@@ -127,8 +130,8 @@ fn generated_hulls_roll_two_cell_bays() {
 fn one_seed_names_one_hull() {
     let (_, tiles) = catalog_tiles();
     for seed in [0, 7, 20_260_816] {
-        let first = tiles.hull(seed, true, None).expect("the seed collapses");
-        let second = tiles.hull(seed, true, None).expect("the seed collapses");
+        let first = tiles.hull(seed, None).expect("the seed collapses");
+        let second = tiles.hull(seed, None).expect("the seed collapses");
         assert_eq!(first.sections.len(), second.sections.len());
         for (a, b) in first.sections.iter().zip(&second.sections) {
             assert_eq!(a.id, b.id, "seed {seed} placed a different section");
@@ -143,7 +146,7 @@ fn one_seed_names_one_hull() {
 #[test]
 fn a_plan_naming_an_absent_prototype_is_refused_with_the_id_in_the_line() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.parts[0].prototype = "no_such_section".to_string();
 
     let Err(error) = TileSet::build(&sections, &plan) else {
@@ -181,7 +184,6 @@ fn a_plan_drawing_a_bay_that_fires_off_axis_is_refused_with_the_id_in_the_line()
         id: "aft".to_string(),
         position: Vec3::Z * 0.5,
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     catalog.push(oblique(bay, "oblique_two_cell_bay"));
     catalog.push(one_cell);
@@ -190,7 +192,7 @@ fn a_plan_drawing_a_bay_that_fires_off_axis_is_refused_with_the_id_in_the_line()
     let built: Vec<&str> = ["oblique_two_cell_bay", "oblique_one_cell_bay"]
         .into_iter()
         .filter(|id| {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.parts.push(WfcPart {
                 prototype: id.to_string(),
                 weight: 1.0,
@@ -232,7 +234,7 @@ fn a_plan_drawing_a_bay_that_fires_off_axis_is_refused_with_the_id_in_the_line()
 #[test]
 fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographed() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.grid.length = 6;
     plan.keel.bow_gun = Some(LANCE.to_string());
     plan.parts.push(WfcPart {
@@ -242,7 +244,7 @@ fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographe
         zone: Some(WfcZone::Bow),
     });
 
-    let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, false, None));
+    let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, None));
     let Err(line) = refused else {
         panic!("a grid that cannot hold the block it seeds has to come back as a line");
     };
@@ -256,7 +258,7 @@ fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographe
     plan.parts.last_mut().expect("just pushed").zone = None;
     assert!(
         TileSet::build(&sections, &plan)
-            .and_then(|set| set.hull(0, false, None))
+            .and_then(|set| set.hull(0, None))
             .is_ok(),
         "the six-cell grid itself is fine; only the zone that cuts the lance is not"
     );
@@ -272,7 +274,7 @@ const LANCE: &str = "railgun_lance_section";
 fn generated_hulls_clear_the_games_own_content_lint() {
     let (sections, tiles) = catalog_tiles();
     for seed in 0..8u64 {
-        let hull = tiles.hull(seed, true, None).expect("the seed collapses");
+        let hull = tiles.hull(seed, None).expect("the seed collapses");
         let errors = hull_errors(&hull, &sections, &catalog_items(), &GameStyles::default());
         assert!(
             errors.is_empty(),
@@ -300,22 +302,22 @@ fn a_plan_the_collapse_cannot_run_in_is_refused_rather_than_run() {
     // what to change.
     let bent = [
         ("half_width", "across its half-width", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.grid.half_width = 1;
             plan
         }),
         ("height", "cell(s) tall", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.grid.height = 0;
             plan
         }),
         ("length", "cell(s) long", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.grid.length = 1;
             plan
         }),
         ("a grid too big to hold", "stops at", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             // Exactly 2^32 cells, the product that used to wrap to a grid of
             // nothing rather than be refused.
             plan.grid = WfcGrid {
@@ -326,35 +328,35 @@ fn a_plan_the_collapse_cannot_run_in_is_refused_rather_than_run() {
             plan
         }),
         ("a negative weight", "which is not a weight", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.parts[0].weight = -1.0;
             plan
         }),
         ("a weight that is not a number", "which is not a weight", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.parts[0].weight = f32::NAN;
             plan
         }),
         ("vacuum priced at infinity", "prices vacuum base", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.vacuum.base = f32::INFINITY;
             plan
         }),
         ("nothing drawable", "draws nothing", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             for part in &mut plan.parts {
                 part.weight = 0.0;
             }
             plan
         }),
         ("no parts at all", "draws nothing", {
-            let mut plan = WfcPlan::standard_hull();
+            let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
             plan.parts.clear();
             plan
         }),
     ];
     for (what, expected, plan) in bent {
-        let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, false, None));
+        let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, None));
         let Err(line) = refused else {
             panic!("a plan with {what} has to come back as a line, not as a hull");
         };
@@ -372,7 +374,7 @@ fn a_plan_the_collapse_cannot_run_in_is_refused_rather_than_run() {
 #[test]
 fn a_cell_whose_taste_cancelled_out_still_draws_something() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     // Legal by the gate - one part carries the whole draw - and every other
     // weight is zero, which is what leaves most cells with nothing to spend.
     for part in &mut plan.parts {
@@ -383,14 +385,20 @@ fn a_cell_whose_taste_cancelled_out_still_draws_something() {
     let set = TileSet::build(&sections, &plan).expect("the gate accepts this one");
     for seed in 0..8 {
         // Either answer is fine. What is not fine is a panic.
-        let _ = set.hull(seed, false, None);
+        let _ = set.hull(seed, None);
     }
 }
 
 /// The shipped plan with `id` seeded as its stern drive and drawn beside
 /// the parts it already draws, in a grid of the given size.
-fn plan_driven_by(id: &str, half_width: u32, height: u32, length: u32) -> WfcPlan {
-    let mut plan = WfcPlan::standard_hull();
+fn plan_driven_by(
+    sections: &GameSections,
+    id: &str,
+    half_width: u32,
+    height: u32,
+    length: u32,
+) -> WfcPlan {
+    let mut plan = WfcPlan::standard_hull(sections).expect("standard hull catalog");
     plan.grid.half_width = half_width;
     plan.grid.height = height;
     plan.grid.length = length;
@@ -431,7 +439,7 @@ fn a_drive_wider_than_one_cell_is_read_as_a_block_of_joined_cells() {
         ("vector_thruster_section", UVec3::new(3, 3, 2)),
         ("capital_thruster_section", UVec3::new(5, 5, 3)),
     ] {
-        let set = TileSet::build(&sections, &plan_driven_by(id, 7, 7, 15))
+        let set = TileSet::build(&sections, &plan_driven_by(&sections, id, 7, 7, 15))
             .unwrap_or_else(|why| panic!("'{id}' reads against the catalog: {why}"));
         let block: Vec<usize> = (0..set.tiles.len())
             .filter(|index| {
@@ -494,11 +502,11 @@ fn a_drive_bigger_than_one_cell_reaches_the_transom_of_every_hull() {
         ("vector_thruster_section", 4, 5, 11),
         ("capital_thruster_section", 6, 5, 13),
     ] {
-        let plan = plan_driven_by(id, half_width, height, length);
+        let plan = plan_driven_by(&sections, id, half_width, height, length);
         let set = TileSet::build(&sections, &plan).expect("the plan builds");
         for seed in 0..8u64 {
             let hull = set
-                .hull(seed, true, None)
+                .hull(seed, None)
                 .unwrap_or_else(|why| panic!("'{id}' seed {seed}: {why}"));
             let drives = hull
                 .sections
@@ -539,7 +547,7 @@ fn a_drive_bigger_than_one_cell_reaches_the_transom_of_every_hull() {
 #[test]
 fn a_bare_transom_leaves_the_seeded_drive_bolted_to_the_keel() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.keel.bow_gun = Some("railgun_lance_section".to_string());
     let set = TileSet::build(&sections, &plan).expect("the plan builds");
     let drive = plan.keel.stern_drive.clone();
@@ -553,7 +561,7 @@ fn a_bare_transom_leaves_the_seeded_drive_bolted_to_the_keel() {
 
     for seed in 0..64u64 {
         let hull = set
-            .hull(seed, true, None)
+            .hull(seed, None)
             .unwrap_or_else(|why| panic!("seed {seed}: {why}"));
         let seeded = hull.sections.iter().find(|section| section.id == corner);
         assert!(
@@ -576,7 +584,7 @@ fn a_grid_too_small_for_its_stern_drive_says_how_big_it_has_to_be() {
         ("capital_thruster_section", 6, 4, 11, "needs 5"),
         ("capital_thruster_section", 6, 5, 3, "needs 4"),
     ] {
-        let plan = plan_driven_by(id, half_width, height, length);
+        let plan = plan_driven_by(&sections, id, half_width, height, length);
         let refused = TileSet::build(&sections, &plan)
             .err()
             .unwrap_or_else(|| panic!("a {half_width}x{height}x{length} grid cannot hold '{id}'"));
@@ -599,13 +607,13 @@ fn a_grid_too_small_for_its_stern_drive_says_how_big_it_has_to_be() {
 #[test]
 fn a_seeded_bow_gun_stands_on_the_nose_of_every_hull() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.keel.bow_gun = Some("railgun_lance_section".to_string());
     let set = TileSet::build(&sections, &plan).expect("the plan builds");
 
     for seed in 0..8u64 {
         let hull = set
-            .hull(seed, true, None)
+            .hull(seed, None)
             .unwrap_or_else(|why| panic!("seed {seed}: {why}"));
         let guns: Vec<&SpaceshipSectionConfig> = hull
             .sections
@@ -648,7 +656,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
         (WfcZone::Dorsal, (|y: f32| y > 0.0) as fn(f32) -> bool),
         (WfcZone::Ventral, |y: f32| y < 0.0),
     ] {
-        let mut plan = WfcPlan::standard_hull();
+        let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
         for part in &mut plan.parts {
             if part.prototype.starts_with("pdc_") {
                 part.zone = Some(zone);
@@ -658,7 +666,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
         let mut seen = 0;
         for seed in 0..8u64 {
             let hull = set
-                .hull(seed, true, None)
+                .hull(seed, None)
                 .unwrap_or_else(|why| panic!("{zone:?} seed {seed}: {why}"));
             for section in &hull.sections {
                 let SectionSource::Prototype { id, .. } = &section.source else {
@@ -685,7 +693,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
 #[test]
 fn a_grid_whose_two_seeded_ends_meet_is_refused() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.keel.bow_gun = Some("railgun_lance_section".to_string());
     plan.grid.length = 4;
     let Err(refusal) = TileSet::build(&sections, &plan) else {
@@ -697,7 +705,7 @@ fn a_grid_whose_two_seeded_ends_meet_is_refused() {
     );
 
     // A spinal gun stands in the keel COLUMN, so it cannot be a block.
-    let mut plan = WfcPlan::standard_hull();
+    let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
     plan.keel.bow_gun = Some("vector_thruster_section".to_string());
     let Err(refusal) = TileSet::build(&sections, &plan) else {
         panic!("a 3x3x2 block cannot stand in the keel column as a spinal gun");
@@ -802,7 +810,6 @@ fn the_exemption_callback_always_sees_the_lower_section_index_first() {
         id: id.to_string(),
         position,
         normal,
-        skin: LinkPointSkinType::Clad,
     };
     let section = |id: &str, points: Vec<LinkPoint>| SectionConfig {
         base: BaseSectionConfig {

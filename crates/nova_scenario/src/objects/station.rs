@@ -52,23 +52,26 @@ use nova_events::prelude::{
     LIVING_STATION_TYPE_NAME,
 };
 use nova_gameplay::prelude::{
-    circular_orbit_speed, well_accel, Allegiance, DerelictShipMarker, GameResearchTree,
-    GravitySettings, GravityWell, ItemDesignId, LootableShipMarker, NeutralizedMarker,
-    OwnedStationMarker, ResearchNodeDesignId, ResearchStatType, RetaliationTarget,
-    SectionInactiveMarker, SectionMarker, ShipInventory, ShipInventoryStock, StationResearch,
-    UnsettledBody,
+    circular_orbit_speed, well_accel, Allegiance, AuthoredStationMarket, DerelictShipMarker,
+    GameCargoConsts, GameResearchTree, GravitySettings, GravityWell, ItemDesignId,
+    LootableShipMarker, NeutralizedMarker, OwnedStationMarker, ResearchNodeDesignId,
+    ResearchStatType, RetaliationTarget, SectionInactiveMarker, SectionMarker, ShipInventory,
+    ShipInventoryStock, StationResearch, UnsettledBody,
 };
 pub use nova_gameplay::prelude::{
-    StationAdvancement, StationBuilds, StationDesignId, StationKeptPort, StationMarker,
-    StationStorage,
+    GameRecipes, StationAdvancement, StationBuilds, StationDesignId, StationKeptPort,
+    StationMarker, StationStorage,
 };
 use nova_ship::prelude::{
-    AISpaceshipMarker, SectionBuildConfig, ShipCapabilities, StationPdcReserve, StationPost,
+    AISpaceshipMarker, GameSections, SectionBuildConfig, SectionKind, ShipCapabilities,
+    StationPdcReserve, StationPost,
 };
 
 use crate::objects::{
     parked_hulls::prelude::{freeze_parked_hulls, FrozenParkedHull, PendingParkedHulls},
-    ship_design::prelude::{ShipDesign, ShipDesignSource},
+    ship_design::prelude::{
+        resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource, HULL_SECTION_CARGO_G,
+    },
     spaceship::{
         derelict_keeps_live,
         prelude::{
@@ -357,8 +360,8 @@ pub fn station_orbit_velocity(
 /// What a station IS, apart from any one spawn of it: its hull, what it
 /// offers, what it holds and what it pays with.
 ///
-/// Every field is required in RON. A storage cap of zero is refused at
-/// lint, see `lint_station_design`.
+/// Every field is required in RON. Storage capacity is derived from the hull's
+/// `Hull` sections using [`GameCargoConsts`] (default [`HULL_SECTION_CARGO_G`]).
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -379,18 +382,10 @@ pub struct StationDesign {
     /// tier floor this reaches, and the ones above that its `research`
     /// opens. A generated station writes its civilization's advancement.
     pub advancement: f32,
-    /// How many grams [`StationStorage`] takes. Above zero: every living
-    /// station offers storage.
-    pub storage_cap_g: u32,
     /// The stock the station's hold opens with, within the hull's hold.
     pub stock: ShipInventoryStock,
     /// The credits the station trades with at spawn.
     pub credits: u32,
-    /// The id of the hull's docking section the station keeps for the
-    /// player ([`StationKeptPort`]): no AI ship docks there, or where its hull
-    /// stands in that port's DOCK corridor. A generated station opens every
-    /// other port on the far side, so no berth blocks it.
-    pub kept_port: String,
 }
 
 /// One authored station design in the catalog: an id, a name, what it is,
@@ -463,6 +458,9 @@ impl GameStationDesigns {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationConfig {
+    /// Scarcity targets from the `.nova` cargo table, if one is selected.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub market: Option<AuthoredStationMarket>,
     /// The design: a catalog design by id, or one written inline.
     pub design: StationDesignSource,
     /// Which side the station belongs to. An Enemy or Player station fires
@@ -481,7 +479,7 @@ pub struct StationConfig {
 /// root with the design's stock and credits, plus [`StationMarker`], the
 /// design's [`StationResearch`], the
 /// [`StationBuilds`] that set opens ([`queue_station_builds`]), an empty
-/// [`StationStorage`] and a full [`StationPdcReserve`]. The caller
+/// [`StationStorage`], the first resolved docking section reserved for the player, and a full [`StationPdcReserve`]. The caller
 /// resolves `config.design` to `design`. A living station is AI-driven and defends
 /// itself; a dead one has no driver, takes its loot marker and is Neutral.
 ///
@@ -507,12 +505,43 @@ pub fn station_scenario_object(
         entity.insert(DerelictShipMarker);
     }
     let living = !config.derelict;
+    if let Some(market) = config.market.as_ref().filter(|_| living) {
+        entity.insert(market.clone());
+    }
     let held = StationResearch(design.research.iter().cloned().collect());
     queue_station_builds(entity, &held);
-    queue_station_storage(entity, design.storage_cap_g, &held);
+    let hull = ShipDesignSource::Inline(design.hull.clone());
+    let station_hull = hull.clone();
+    let held_nodes = held.0.clone();
+    entity.queue(move |mut station: EntityWorldMut| {
+        let per_hull_g = station
+            .world()
+            .get_resource::<GameCargoConsts>()
+            .map_or(HULL_SECTION_CARGO_G, |consts| {
+                consts.0.hull_section_cargo_g.min(u64::from(u32::MAX)) as u32
+            });
+        let percent = station
+            .world()
+            .get_resource::<GameResearchTree>()
+            .map_or(0, |tree| {
+                tree.bonus(&held_nodes, &BTreeMap::new(), ResearchStatType::StorageCap)
+            });
+        let sections = station.world().resource::<GameSections>();
+        let (resolved, _) =
+            resolve_ship_design(&station_hull, &GameShipDesigns::default(), sections);
+        let cap_g = resolved.cargo_capacity_g_with(per_hull_g);
+        let kept_port = resolved
+            .sections
+            .into_iter()
+            .find(|section| matches!(section.config.kind, SectionKind::Docking(_)))
+            .map_or_else(String::new, |section| section.id);
+        let mut storage = StationStorage::new(cap_g);
+        storage.set_bonus(percent);
+        station.insert((StationKeptPort(kept_port), storage));
+    });
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
-            design: ShipDesignSource::Inline(design.hull.clone()),
+            design: hull,
             controller: if living {
                 station_ai()
             } else {
@@ -532,7 +561,6 @@ pub fn station_scenario_object(
         StationMarker,
         held,
         StationAdvancement(design.advancement),
-        StationKeptPort(design.kept_port.clone()),
         StationPdcReserve::full(),
     ));
     // Its own insert: the spaceship bundle above already names the hull
@@ -553,38 +581,22 @@ pub fn station_scenario_object(
 pub fn queue_station_builds(entity: &mut EntityCommands, held: &StationResearch) {
     let held = held.0.clone();
     entity.queue(move |mut station: EntityWorldMut| {
+        let no_recipes = GameRecipes::default();
+        let recipes = station
+            .world()
+            .get_resource::<GameRecipes>()
+            .unwrap_or(&no_recipes);
         let builds = match station.world().get_resource::<GameResearchTree>() {
-            Some(tree) => tree.sections(&held),
+            Some(tree) => tree.sections(recipes, &held),
             None => {
                 assert!(
                     held.is_empty(),
                     "a station holds research nodes {held:?} and no research tree is loaded"
                 );
-                Vec::new()
+                GameResearchTree::default().sections(recipes, &held)
             }
         };
         station.insert(StationBuilds(builds));
-    });
-}
-
-/// Queue the empty [`StationStorage`] of a station spawned from its design
-/// with `cap_g` as authored: the cap moves by the
-/// [`ResearchStatType::StorageCap`] bonus of the set it holds (`held`) in
-/// the merged [`GameResearchTree`], one level each: the player's levels
-/// reach an owned station when its ledger settles. A rig with no tree
-/// holds no node.
-fn queue_station_storage(entity: &mut EntityCommands, cap_g: u32, held: &StationResearch) {
-    let held = held.0.clone();
-    entity.queue(move |mut station: EntityWorldMut| {
-        let percent = station
-            .world()
-            .get_resource::<GameResearchTree>()
-            .map_or(0, |tree| {
-                tree.bonus(&held, &BTreeMap::new(), ResearchStatType::StorageCap)
-            });
-        let mut storage = StationStorage::new(cap_g);
-        storage.set_bonus(percent);
-        station.insert(storage);
     });
 }
 

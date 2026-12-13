@@ -162,6 +162,7 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             allegiance: Allegiance::Neutral,
             derelict: false,
@@ -246,6 +247,7 @@ fn generated_hull() -> ShipDesign {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&ids),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("station add: the base snapshot is refused: {faults:?}"));
     let role = ShipRoleType::Armored;
@@ -255,11 +257,7 @@ fn generated_hull() -> ShipDesign {
     };
     let advancement = (0..=ADVANCEMENT_STEPS)
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .expect("station add: the base snapshot fields an armored hull");
     let request = ShipLayoutRequest {
         seed: HULL_SEED,
@@ -318,7 +316,7 @@ mod walk {
     const AIM_INSET: f32 = 0.15;
     /// The kinetic PDC's row in the Catalogue view's parts table.
     fn pdc_row() -> String {
-        format!("HullPart-{PDC_KINETIC_TURRET_SECTION_ID}")
+        "HullPart-pdc_kinetic_turret_section".to_owned()
     }
     /// The PNG of the Map pane the tab click opens after the add.
     const MAP_AFTER_SHOT: &str = "station-add-map-after.png";
@@ -666,7 +664,7 @@ mod walk {
         let design = design(world, player);
         let offered = world
             .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .get_section("pdc_kinetic_turret_section")
             .expect("station add probe: the catalogue has the kinetic PDC");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -760,7 +758,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.taken,
-            prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
+            prototype: "pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -922,7 +920,7 @@ mod walk {
     }
 
     fn pdc_in_hand() -> Arc<Predicate> {
-        when(|world| world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID))
+        when(|world| world.resource::<HeldPart>().id() == Some("pdc_kinetic_turret_section"))
     }
 
     /// Point at the round's free sockets in turn, `AIM_FRAMES` frames each,
@@ -997,7 +995,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.point,
-            prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
+            prototype: "pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -1049,7 +1047,7 @@ mod walk {
         let added = design
             .get(&target.id)
             .expect("station add probe: the design carries the PDC");
-        assert_eq!(added.config.base.id, PDC_KINETIC_TURRET_SECTION_ID);
+        assert_eq!(added.config.base.id, "pdc_kinetic_turret_section");
         assert!(
             added.position.abs_diff_eq(target.position, 1e-4)
                 && added.rotation.abs_diff_eq(target.rotation, 1e-4),
@@ -1095,7 +1093,7 @@ mod walk {
             .find(|section| section.id == target.id)
             .expect("station add probe: the owned design names the PDC");
         assert!(
-            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == PDC_KINETIC_TURRET_SECTION_ID),
+            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == "pdc_kinetic_turret_section"),
             "station add probe: the owned design names the kinetic PDC: {:?}",
             authored.source
         );
@@ -1116,7 +1114,7 @@ mod walk {
         let event = added_events[0].clone();
         assert_eq!(event["id"], PLAYER_ID);
         assert_eq!(event["section"], target.new_code);
-        assert_eq!(event["part"], PDC_KINETIC_TURRET_SECTION_ID);
+        assert_eq!(event["part"], "pdc_kinetic_turret_section");
         assert_eq!(event["at"], target.code);
         assert_eq!(event["point"], target.point);
         assert_eq!(event["price_cr"], PRICE);
@@ -1209,7 +1207,7 @@ mod walk {
             design(world, player)
                 .get(&id)
                 .map(|section| section.config.base.id.as_str()),
-            Some(PDC_KINETIC_TURRET_SECTION_ID),
+            Some("pdc_kinetic_turret_section"),
             "station add probe: the thawed design carries the kinetic PDC"
         );
         assert!(
@@ -1366,7 +1364,7 @@ mod walk {
                 &pdc_row(),
                 when(|world| {
                     world.resource::<HullRuntime>().catalogue_picked()
-                        == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                        == Some("pdc_kinetic_turret_section")
                 }),
                 SESSION_SECS,
             )

@@ -161,18 +161,6 @@
                                                 description: "A capital-grade siege torpedo battery: slow salvo, armored ordnance, ship-killing blast.",
                                                 health: 100.0,
                                                 density: 1.0,
-                                                build: (
-                                                    credits: 150,
-                                                    parts: {
-                                                        "Circuit": 1,
-                                                        "Frame": 2,
-                                                        "Mechanism": 1,
-                                                        "Panel": 2,
-                                                    },
-                                                    strip_yield: 0.5,
-                                                ),
-                                                advancement: 1.0,
-                                                draw_weight: 1.0,
                                                 destroy_sound: Some("self://sounds/explosion.wav"),
                                                 collider: Some(Cuboid(
                                                     size: (
@@ -318,6 +306,7 @@
                                                 ],
                                             ),
                                             kind: Torpedo((
+                                                ammo: "Torpedo",
                                                 render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
                                                 spawn_offset: (
                                                     0.0,
@@ -1253,7 +1242,6 @@
                                     collapse_threshold: Some(0.8),
                                 ),
                                 presentation: (
-                                    skin: true,
                                     style: Some("scrap"),
                                     collapse_sound: Some("self://sounds/destroy_ship.wav"),
                                     lock_on_sound: Some("self://sounds/lock_on.wav"),

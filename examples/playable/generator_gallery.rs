@@ -105,6 +105,16 @@ fn main() -> bevy::app::AppExit {
         .with_game_plugins(|app: &mut App| {
             app.insert_resource(Controls::default());
             app.init_resource::<Orbit>();
+            // Strip cladding only for this diagnostic view, before the skin system runs.
+            app.add_observer(
+                |add: On<Add<ShipSkin>>,
+                 preview: Res<Controls>,
+                 mut skins: Query<&mut ShipSkin>| {
+                    if preview.skin == SkinType::Bare {
+                        skins.get_mut(add.entity).expect("skin was added").0 = false;
+                    }
+                },
+            );
             app.add_systems(OnEnter(GameAssetsStates::Loaded), pin_snapshot);
             app.add_systems(
                 Update,
@@ -413,6 +423,7 @@ fn pin_snapshot(
         &packs,
         &nova_authoring::generation::build_palettes(),
         &research,
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -611,7 +622,6 @@ fn generate_row(
             }
         };
         let mut design = layout.design;
-        design.presentation.skin = controls.skin == SkinType::Clad;
         if let Some(style) = &controls.style {
             design.presentation.style = Some(style.clone());
         }
@@ -671,7 +681,6 @@ fn generate_row(
                 continue;
             }
         };
-        station.hull.presentation.skin = controls.skin == SkinType::Clad;
         if let Some(style) = &controls.style {
             station.hull.presentation.style = Some(style.clone());
         }

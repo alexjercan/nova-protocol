@@ -68,10 +68,10 @@ The [modding reference](reference/) is the exhaustive catalog:
 - [Stations for mods](stations/) - parked hulls with a docking port, what
   they hold and what a docked ship does there.
 - [Start roles for mods](start-roles/) - New Game starts: a hull and a kit.
-- [Price tables for mods](prices/) - the factors a generated trader prices by.
+- [Market pricing](prices/) - scarcity and the `.nova` pricing constants.
 - [Research for mods](research/) - research nodes and packs, the merged-tree
   lint, the tree layout and saves.
-- [Trade profiles for mods](trade-profiles/) - what a visiting ship trades and posts.
+- [Cargo tables](cargo/) - starting stock, credits, and scarcity targets.
 - [Ship skin styles for mods](styles/) - the look a hull's cladding wears.
 - [Training lessons for mods](lessons/) - a handbook screen and the practice
   range it hands off to.

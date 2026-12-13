@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::AssetRef;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS;
+use nova_ship::prelude::{GameSections, DEFAULT_SKYBOX_BRIGHTNESS};
 
 use crate::{
     node::{ScenarioNode, ASTEROID_TEXTURE, DESTROY_SOUND},
@@ -81,9 +81,9 @@ impl ScenarioTemplate {
 
     /// The objects the document is seeded with, in the form a SAVE writes -
     /// so a template goes in through the same lift a loaded file does.
-    pub(crate) fn objects(self) -> Vec<ScenarioObjectConfig> {
+    pub(crate) fn objects(self, sections: Option<&GameSections>) -> Vec<ScenarioObjectConfig> {
         match self {
-            Self::Range => default_world_objects(),
+            Self::Range => default_world_objects(sections),
             Self::Arena => arena_objects(),
             Self::Empty => vec![],
         }
@@ -226,6 +226,7 @@ fn ring_scatter(ring: &Ring) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
                 radius: ring.radius.0,

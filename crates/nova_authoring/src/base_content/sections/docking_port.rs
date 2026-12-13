@@ -7,11 +7,9 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{assets::BaseContentAssets, sections::DOCKING_PORT_SECTION_ID};
 
 /// A hatch, a sleeve and the machinery that drives it, all behind hull plate.
 /// Between the exposed drive and the command core: a port is soft enough that
@@ -69,9 +67,7 @@ struct DockingPortSpec<'a> {
     name: &'a str,
     description: &'a str,
     health: f32,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     capture_distance: Meters,
     capture_angle: f32,
     maximum_relative_speed: MetersPerSecond,
@@ -88,9 +84,9 @@ fn docking_port_prototype(meshes: &BaseContentAssets, spec: DockingPortSpec<'_>)
             description: spec.description.to_string(),
             health: spec.health,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: None,
             link_points: dock_link_points(),
@@ -129,9 +125,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // Light machinery behind a hatch: softer than the command
                 // core it is bolted beside, tougher than exposed propulsion.
                 health: DOCKING_BASE_HEALTH,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::docking_port(),
+
                 // One cell of reach between the two RETRACTED faces, which
                 // is exactly what two 0.5 sleeves bridge.
                 capture_distance: Meters(10.0),
@@ -155,9 +149,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               at 8 m/s of closing speed, and the port takes \
                               more damage before it fails.",
                 health: 110.0,
-                advancement: 0.3,
-                draw_weight: 0.6,
-                build: recipes::wide_docking_port(),
+
                 // Half a cell past the retracted faces the sleeves bridge:
                 // the sleeves still overlap on purpose, and the joint is the
                 // mechanic.

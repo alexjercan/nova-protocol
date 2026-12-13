@@ -129,7 +129,6 @@ pub(crate) struct LiftedShip {
     /// also what the editor shows the moment it is flipped to AI.
     pub(crate) pilot: AIControllerConfig,
     pub(crate) pose: Transform,
-    pub(crate) skin: bool,
     pub(crate) style: Option<String>,
     pub(crate) sections: Vec<SpaceshipSectionConfig>,
     /// The keys each section fires on, by section id. Sorted, because the
@@ -169,7 +168,6 @@ impl LiftedShip {
                 .filter(|(_, binds)| !binds.is_empty())
                 .map(|(section, binds)| (section, binds.clone()))
                 .collect(),
-            skin: self.skin,
             style: self.style.clone(),
             position: self.pose.translation,
             rotation: self.pose.rotation,
@@ -390,6 +388,7 @@ fn writes_back(
             ..
         }) if old_save => *id = spelled.as_str().into(),
         ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(id),
             ..
         }) if old_save => *id = spelled.as_str().into(),
@@ -424,6 +423,7 @@ fn design_writes_back(
             held.name == ship.id && format!("{:?}", held.design) == format!("{written:?}")
         }),
         ScenarioObjectKind::Station(StationConfig {
+            market: None,
             design: StationDesignSource::Prototype(id),
             ..
         }) => designs
@@ -477,7 +477,6 @@ fn lift_spaceship(
         pilot,
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        skin: design.presentation.skin,
         style: design.presentation.style.clone(),
         sections: design.sections.clone(),
         binds,
@@ -512,7 +511,6 @@ fn lift_station(
         pilot: AIControllerConfig::default(),
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        skin: design.design.hull.presentation.skin,
         style: design.design.hull.presentation.style.clone(),
         sections: design.design.hull.sections.clone(),
         binds: BTreeMap::new(),
@@ -536,7 +534,7 @@ pub(crate) fn insert_lifted_ship(
         NodeId(ship.id.clone()),
         ShipNode {
             name: ship.name.clone(),
-            skin: ship.skin,
+            skin: true,
             style: ship.style.clone(),
             driver: ship.driver,
             allegiance: ship.allegiance,

@@ -282,6 +282,23 @@ pub struct OnDefeatedEventInfo {
     pub type_name: String,
 }
 
+/// A damage pulse decreased a ship's aggregate hull health.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("ondamage")]
+#[event_info(OnHullDamageEventInfo)]
+pub struct OnHullDamageEvent;
+
+/// The damaged ship and its post-damage aggregate health.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct OnHullDamageEventInfo {
+    /// Scenario object ID.
+    pub id: String,
+    /// Scenario entity type name.
+    pub type_name: String,
+    /// Remaining health divided by the hull's pinned maximum health.
+    pub hp_fraction: f32,
+}
+
 /// Event kind fired when a scenario object is destroyed (`ondestroyed`); carries
 /// [`OnDestroyedEventInfo`] naming the destroyed entity.
 #[derive(Debug, Clone, EventKind, Reflect)]

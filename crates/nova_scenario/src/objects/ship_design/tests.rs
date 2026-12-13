@@ -431,7 +431,6 @@ fn the_base_voice_names_every_cue_at_a_file_that_exists() {
             "{cue}: no file at assets/{path}"
         );
     }
-    assert!(!voice.skin, "the voice is not a look");
     assert_eq!(voice.style, None);
 }
 

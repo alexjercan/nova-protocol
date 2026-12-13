@@ -1230,14 +1230,11 @@ fn skin_index(world: &World, root: Entity) -> Option<SkinIndex> {
     if structure.is_empty() {
         return None;
     }
-    // The style as the live ship wears it: its palette's greeble habit
-    // applied, so the index reads the pieces the spawn solved.
-    let worn = world
+    let style = world
         .get::<ShipStyle>(root)
         .zip(world.get_resource::<GameStyles>())
         .and_then(|(worn, styles)| worn.resolve(styles))
-        .map(|look| look.worn_style());
-    let style = worn.as_deref();
+        .map(|look| look.style);
     let mut plates = derive_skin(&structure);
     let decor = style.map_or_else(Vec::new, |style| {
         let keep_out = DecorKeepOut::of(
@@ -1680,10 +1677,7 @@ fn ordnance_record(world: &World, entity: Entity) -> (String, serde_json::Value)
 mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use nova_gameplay::{
-        prelude::{DamageType, ItemRoleType},
-        test_support::test_items,
-    };
+    use nova_gameplay::{prelude::DamageType, test_support::test_items};
     use nova_ship::prelude::{unit_cube_link_points, SectionReloadConfig};
 
     use super::*;
@@ -1732,7 +1726,7 @@ mod tests {
                 delay: 4.0,
                 amount: 5,
             },
-            ItemRoleType::PdcRound.into(),
+            "PdcRound".into(),
         );
         reload.elapsed = 1.5;
         let section = app
@@ -1922,8 +1916,8 @@ mod tests {
         fn spawn_canisters(app: &mut App, ids: [u64; 2]) {
             let items = test_items();
             for id in ids {
-                let mut canister = CargoCanister::new(&items, &ItemRoleType::IronOre.into(), 2);
-                canister.add(&items, &ItemRoleType::HullPlate.into(), 1);
+                let mut canister = CargoCanister::new(&items, &"IronOre".into(), 2);
+                canister.add(&items, &"HullPlate".into(), 1);
                 app.world_mut().spawn((
                     canister,
                     CargoCanisterRuntimeId(id),
@@ -1976,7 +1970,7 @@ mod tests {
         // The spawn refuses a canister without an id, so the id is lost after.
         app.world_mut()
             .spawn((
-                CargoCanister::new(&test_items(), &ItemRoleType::IronOre.into(), 1),
+                CargoCanister::new(&test_items(), &"IronOre".into(), 1),
                 CargoCanisterRuntimeId(3),
             ))
             .remove::<CargoCanisterRuntimeId>();
@@ -1989,7 +1983,7 @@ mod tests {
         let mut app = rig();
         for _ in 0..2 {
             app.world_mut().spawn((
-                CargoCanister::new(&test_items(), &ItemRoleType::IronOre.into(), 1),
+                CargoCanister::new(&test_items(), &"IronOre".into(), 1),
                 CargoCanisterRuntimeId(7),
                 Transform::IDENTITY,
                 LinearVelocity(Vec3::ZERO),
@@ -2054,10 +2048,7 @@ mod tests {
             ShipInventory::new(
                 &items,
                 100_000,
-                [
-                    (ItemRoleType::IronOre.into(), 3),
-                    (ItemRoleType::HullPlate.into(), 2),
-                ],
+                [("IronOre".into(), 3), ("HullPlate".into(), 2)],
             ),
             ShipCredits(250),
         ));
@@ -2079,8 +2070,8 @@ mod tests {
 
         let mut entity = app.world_mut().entity_mut(player);
         let mut inventory = entity.get_mut::<ShipInventory>().unwrap();
-        inventory.remove(&ItemRoleType::HullPlate.into(), 2);
-        inventory.add(&items, &ItemRoleType::PdcRound.into(), 5);
+        inventory.remove(&"HullPlate".into(), 2);
+        inventory.add(&items, &"PdcRound".into(), 5);
         entity.get_mut::<ShipCredits>().unwrap().0 = 330;
         app.update();
 

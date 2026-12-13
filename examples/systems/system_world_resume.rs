@@ -907,7 +907,7 @@ fn inject_fixture(world: &mut World) {
         .get::<GlobalTransform>(rock)
         .expect("the fixture rock has a transform")
         .translation();
-    let canister_contents = CargoCanister::new(&items, &ItemRoleType::IronOre.into(), 3);
+    let canister_contents = CargoCanister::new(&items, &"IronOre".into(), 3);
     let canister = world
         .spawn((
             cargo_canister(
@@ -1311,7 +1311,6 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
         world.resource::<GameItems>(),
         &RegisteredScenarios::from(world.resource::<GameScenarios>()),
         world.resource::<GameShipDesigns>(),
-        world.resource::<GameTradeProfiles>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameConsumables>(),
         world.resource::<GameEncounters>(),

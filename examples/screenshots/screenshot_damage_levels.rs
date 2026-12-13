@@ -148,6 +148,16 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn custom_plugin(app: &mut App) {
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, mut ships: Query<(&EntityId, &mut ShipSkin)>| {
+            let Ok((id, mut skin)) = ships.get_mut(add.entity) else {
+                return;
+            };
+            if let Some(index) = (0..CLAD.len()).find(|&index| id.0 == column_id(index)) {
+                skin.0 = CLAD[index];
+            }
+        },
+    );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_gallery);
     app.add_systems(Update, hold_the_throttle_open);
 }
@@ -584,11 +594,7 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
             integrity: ShipIntegrityConfig {
                 collapse_threshold: Some(0.0),
             },
-            presentation: ShipPresentationConfig {
-                // Clad in every column but the last - see `CLAD`.
-                skin: CLAD[level_index],
-                ..ShipPresentationConfig::base_voice()
-            },
+            presentation: ShipPresentationConfig::base_voice(),
         }),
         ..default()
     };

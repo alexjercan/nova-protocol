@@ -8,7 +8,6 @@ pub mod ammo;
 pub mod ammo_warning;
 pub mod base_section;
 pub mod cargo_intake_section;
-pub mod catalog_ids;
 pub mod cell_grid;
 pub mod clearance;
 pub mod consumables;
@@ -63,24 +62,24 @@ pub mod turret_section;
 pub mod prelude {
     pub use super::{
         ammo::prelude::*, ammo_warning::prelude::*, base_section::prelude::*,
-        cargo_intake_section::prelude::*, catalog_ids::prelude::*, cell_grid::prelude::*,
-        clearance::prelude::*, consumables::prelude::*, controller_section::prelude::*,
-        craft_job::prelude::*, damage_cracks::prelude::*, damage_effects::prelude::*,
-        damage_plume::prelude::*, damage_sparks::prelude::*, design_sections::prelude::*,
-        docking_section::prelude::*, escort_hire::prelude::*, faction_palette::prelude::*,
-        fixture::prelude::*, frozen::prelude::*, frozen_piece::prelude::*,
-        frozen_rounds::prelude::*, greeble_solver::prelude::*, hull_move::prelude::*,
-        hull_radius::prelude::*, hull_section::prelude::*, integrity::prelude::*,
-        link_points::prelude::*, live_structure_anchor, mining_section::prelude::*,
-        parked_hull::prelude::*, patch::prelude::*, placeholder_art::prelude::*,
-        railgun_section::prelude::*, repair_jobs::prelude::*, rescue_call::prelude::*,
-        section_add::prelude::*, section_animation::prelude::*, section_preview::prelude::*,
-        section_strip::prelude::*, shell_shape::prelude::*, shell_skin::prelude::*,
-        ship_measure::prelude::*, signature::prelude::*, skin_decor::prelude::*,
-        skin_reading::prelude::*, skin_report::prelude::*, skin_style::prelude::*,
-        skin_surface::prelude::*, station_buy::prelude::*, station_rebuild::prelude::*,
-        thruster_section::prelude::*, torpedo_section::prelude::*, turret_section::prelude::*,
-        SpaceshipSectionPlugin, SpaceshipSectionSystems,
+        cargo_intake_section::prelude::*, cell_grid::prelude::*, clearance::prelude::*,
+        consumables::prelude::*, controller_section::prelude::*, craft_job::prelude::*,
+        damage_cracks::prelude::*, damage_effects::prelude::*, damage_plume::prelude::*,
+        damage_sparks::prelude::*, design_sections::prelude::*, docking_section::prelude::*,
+        escort_hire::prelude::*, faction_palette::prelude::*, fixture::prelude::*,
+        frozen::prelude::*, frozen_piece::prelude::*, frozen_rounds::prelude::*,
+        greeble_solver::prelude::*, hull_move::prelude::*, hull_radius::prelude::*,
+        hull_section::prelude::*, integrity::prelude::*, link_points::prelude::*,
+        live_structure_anchor, mining_section::prelude::*, parked_hull::prelude::*,
+        patch::prelude::*, placeholder_art::prelude::*, railgun_section::prelude::*,
+        repair_jobs::prelude::*, rescue_call::prelude::*, section_add::prelude::*,
+        section_animation::prelude::*, section_preview::prelude::*, section_strip::prelude::*,
+        shell_shape::prelude::*, shell_skin::prelude::*, ship_measure::prelude::*,
+        signature::prelude::*, skin_decor::prelude::*, skin_reading::prelude::*,
+        skin_report::prelude::*, skin_style::prelude::*, skin_surface::prelude::*,
+        station_buy::prelude::*, station_rebuild::prelude::*, thruster_section::prelude::*,
+        torpedo_section::prelude::*, turret_section::prelude::*, SpaceshipSectionPlugin,
+        SpaceshipSectionSystems,
     };
 }
 

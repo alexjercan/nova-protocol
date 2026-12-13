@@ -675,18 +675,13 @@ mod smoke {
     /// no silicon is aboard; the waystation lacks the railgun node, so the
     /// T3 rail slug is not listed.
     fn assert_the_rows(world: &mut World) {
-        let (research, advancement) = world
-            .query_filtered::<(&StationResearch, &StationAdvancement), With<StationMarker>>()
+        let research = world
+            .query_filtered::<&StationResearch, With<StationMarker>>()
             .single(world)
-            .map(|(research, advancement)| (research.clone(), *advancement))
+            .cloned()
             .expect("craft_sandbox: one station");
-        let station = CraftStationAt::new(
-            world.resource::<GameResearchTree>(),
-            &research,
-            advancement,
-            false,
-            None,
-        );
+        let station =
+            CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false, None);
         let recipes = world.resource::<GameRecipes>().clone();
         let shown = listed_rows(world);
         let mut want: Vec<RecipeDesignId> = recipes

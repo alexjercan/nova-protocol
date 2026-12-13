@@ -114,15 +114,6 @@
                 ),
             ),
         ),
-        greeble_density: 0.9,
-        accents: [
-            (
-                style: "armoured",
-                fixture: "armoured_applique",
-                weight: 0.4,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "rust",
@@ -239,15 +230,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.7,
-        accents: [
-            (
-                style: "salvage",
-                fixture: "salvage_weld_seam",
-                weight: 0.5,
-                max_count: 4,
-            ),
-        ],
     )),
     Palette((
         id: "ochre",
@@ -364,15 +346,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.3,
-        accents: [
-            (
-                style: "industrial",
-                fixture: "industrial_floodlight",
-                weight: 0.5,
-                max_count: 3,
-            ),
-        ],
     )),
     Palette((
         id: "bone",
@@ -489,8 +462,6 @@
                 ),
             ),
         ),
-        greeble_density: 0.55,
-        accents: [],
     )),
     Palette((
         id: "olive",
@@ -607,15 +578,6 @@
                 ),
             ),
         ),
-        greeble_density: 0.8,
-        accents: [
-            (
-                style: "salvage",
-                fixture: "salvage_drum",
-                weight: 0.4,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "moss",
@@ -732,15 +694,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.0,
-        accents: [
-            (
-                style: "civilian",
-                fixture: "civilian_dish",
-                weight: 0.3,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "emerald",
@@ -857,15 +810,6 @@
                 ),
             ),
         ),
-        greeble_density: 0.75,
-        accents: [
-            (
-                style: "civilian",
-                fixture: "civilian_skylight",
-                weight: 0.3,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "teal",
@@ -982,8 +926,6 @@
                 ),
             ),
         ),
-        greeble_density: 0.7,
-        accents: [],
     )),
     Palette((
         id: "sky",
@@ -1100,15 +1042,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.25,
-        accents: [
-            (
-                style: "industrial",
-                fixture: "industrial_radiator",
-                weight: 0.4,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "steel",
@@ -1225,15 +1158,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.2,
-        accents: [
-            (
-                style: "armoured",
-                fixture: "armoured_sensor",
-                weight: 0.4,
-                max_count: 3,
-            ),
-        ],
     )),
     Palette((
         id: "cobalt",
@@ -1350,15 +1274,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.0,
-        accents: [
-            (
-                style: "civilian",
-                fixture: "civilian_beacon",
-                weight: 0.4,
-                max_count: 4,
-            ),
-        ],
     )),
     Palette((
         id: "indigo",
@@ -1475,21 +1390,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.5,
-        accents: [
-            (
-                style: "industrial",
-                fixture: "industrial_stencil",
-                weight: 0.6,
-                max_count: 4,
-            ),
-            (
-                style: "armoured",
-                fixture: "armoured_mast",
-                weight: 0.3,
-                max_count: 1,
-            ),
-        ],
     )),
     Palette((
         id: "plum",
@@ -1606,21 +1506,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.8,
-        accents: [
-            (
-                style: "salvage",
-                fixture: "salvage_hose",
-                weight: 0.4,
-                max_count: 2,
-            ),
-            (
-                style: "armoured",
-                fixture: "armoured_chaff",
-                weight: 0.3,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "crimson",
@@ -1737,21 +1622,6 @@
                 ),
             ),
         ),
-        greeble_density: 1.4,
-        accents: [
-            (
-                style: "armoured",
-                fixture: "armoured_strake",
-                weight: 0.4,
-                max_count: 3,
-            ),
-            (
-                style: "industrial",
-                fixture: "industrial_hazard_band",
-                weight: 0.3,
-                max_count: 2,
-            ),
-        ],
     )),
     Palette((
         id: "slate",
@@ -1868,14 +1738,5 @@
                 ),
             ),
         ),
-        greeble_density: 0.6,
-        accents: [
-            (
-                style: "salvage",
-                fixture: "salvage_grille",
-                weight: 0.4,
-                max_count: 2,
-            ),
-        ],
     )),
 ]

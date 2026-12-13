@@ -357,13 +357,9 @@ mod tests {
     use nova_events::units::prelude::Meters;
     use nova_gameplay::{
         prelude::{
-            AssetRef, CraftTierType, ItemDesignId, JobOfferRule, PriceClamp, PriceFactor,
-            PriceTable, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-            ResearchNodeDesignId, RestockRule, ScarcityRule, StationEconomyRule,
+            AssetRef, ItemDesignId, ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId,
         },
-        test_support::{
-            test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-        },
+        test_support::{test_items, test_research_pack_recipes, test_research_tree},
     };
     use nova_modding::prelude::{
         BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -378,50 +374,11 @@ mod tests {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 100.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Hull(HullSectionConfig::default()),
         }))
-    }
-
-    /// A minimal valid price table, with no cluster or role rules.
-    fn price_table() -> Content {
-        Content::PriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: PriceFactor {
-                    ask: 1.5,
-                    bid: 1.25,
-                },
-                glut: PriceFactor { ask: 0.9, bid: 0.5 },
-                glut_share: 3.0,
-                unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-            },
-            restock: RestockRule {
-                recovery_seconds: 1_000.0,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_200.0,
-                escort_offer_seconds: 3_600.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: 3_600.0,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: vec![],
-            roles: vec![],
-        })
     }
 
     /// A mining section with a NaN reach, no collider and neither stow track.
@@ -430,8 +387,7 @@ mod tests {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 10.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Mining(MiningSectionConfig {
@@ -455,17 +411,19 @@ mod tests {
             id: ResearchNodeDesignId::from(format!("{id}/sections").as_str()),
             name: format!("{id} sections"),
             about: format!("The {id} mod's sections."),
-            tier: CraftTierType::T1,
             needs: vec![ResearchNodeDesignId::from("base/t1_core")],
             units: 1,
             unit_secs: 1.0,
             packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
             effects: sections
                 .iter()
-                .map(|section| ResearchEffectType::UnlockSection(section.clone()))
+                .map(|section| {
+                    ResearchEffectType::UnlockRecipe(
+                        format!("fixture/assemble_{}", section).as_str().into(),
+                    )
+                })
                 .collect(),
             repeats: false,
-            generation: ResearchGenerationType::Always { threshold: 0.0 },
         })
     }
 
@@ -519,6 +477,7 @@ mod tests {
                 .resource_mut::<Assets<BundleAsset>>()
                 .add(BundleAsset {
                     content: vec![content.clone()],
+                    nova_files: vec![],
                     meta: ModMeta::default(),
                     new_game_scenario: None,
                     resources: vec![],
@@ -553,19 +512,28 @@ mod tests {
         let extra = extra
             .into_iter()
             .chain((!extra_sections.is_empty()).then(|| section_opener("extra", &extra_sections)))
+            .chain(extra_sections.iter().map(|section| {
+                Content::Recipe(nova_gameplay::test_support::test_section_recipe(
+                    section,
+                    &[("Panel", 1)],
+                ))
+            }))
             .collect();
-        // The merge refuses a base pack without every role item or a price table.
         let base = base
             .into_iter()
             .chain(base_tree.into_iter().map(Content::ResearchNode))
+            .chain(base_sections.iter().map(|section| {
+                Content::Recipe(nova_gameplay::test_support::test_section_recipe(
+                    section,
+                    &[("Panel", 1)],
+                ))
+            }))
             .chain(test_items().iter().cloned().map(Content::Item))
-            .chain(test_research_packs().into_iter().map(Content::ResearchPack))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
                     .map(Content::Recipe),
             )
-            .chain([price_table()])
             .collect();
         let (base_entry, base_content) = entry("base", true, base);
         let (extra_entry, extra_content) = entry("extra", false, extra);
@@ -931,6 +899,7 @@ mod tests {
             .resource_mut::<Assets<BundleAsset>>()
             .add(BundleAsset {
                 content: vec![content],
+                nova_files: vec![],
                 meta: ModMeta {
                     dependencies: vec!["extra".to_string()],
                     ..default()

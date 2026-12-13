@@ -122,18 +122,8 @@ pub struct ShipIntegrityConfig {
 /// than falling back to another ship's.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(default))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct ShipPresentationConfig {
-    /// Whether the ship wears a DERIVED skin: cladding computed from the
-    /// structure at spawn, with nothing authored and nothing saved. See
-    /// `ShipSkin`.
-    ///
-    /// `false` by default: the derivation reads a hull as unit cells, which
-    /// the catalog's cube sections are and the modelled semantic parts are
-    /// not. Designs built of cube sections set it: generated ships and
-    /// stations and the block-built base ships.
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "is_false"))]
-    pub skin: bool,
     /// The LOOK the derived skin wears, by style id: the material of each
     /// surface role plus the decoration scattered over it. See
     /// `ShipStyleConfig`.
@@ -230,7 +220,6 @@ pub struct ShipPresentationConfig {
 impl Default for ShipPresentationConfig {
     fn default() -> Self {
         Self {
-            skin: false,
             style: None,
             palette: None,
             collapse_sound: None,
@@ -253,7 +242,7 @@ impl Default for ShipPresentationConfig {
 impl ShipPresentationConfig {
     /// The base fleet's cockpit voice, for a hull built in Rust rather than
     /// authored in a mod: every cue the catalog ships name, at the base
-    /// content's asset paths. `skin` and `style` stay the default, so a
+    /// content's asset paths. `style` stays the default, so a
     /// caller spells its look on top with `..Self::base_voice()`.
     ///
     /// AUTHORED-OR-SILENT is the rule, and this is how an example, a bench
@@ -279,13 +268,6 @@ impl ShipPresentationConfig {
             ..Self::default()
         }
     }
-}
-
-/// `skip_serializing_if` predicate for a `bool` that defaults to false, so an
-/// unclad design keeps the field out of its RON entirely.
-#[cfg(feature = "serde")]
-fn is_false(flag: &bool) -> bool {
-    !*flag
 }
 
 /// `skip_serializing_if` for the hull-alarm threshold, so only a design that
@@ -431,6 +413,16 @@ impl ResolvedShipDesign {
     ///
     /// When the hull count times [`HULL_SECTION_CARGO_G`] overflows a `u32`.
     pub fn cargo_capacity_g(&self) -> u32 {
+        self.cargo_capacity_g_with(HULL_SECTION_CARGO_G)
+    }
+
+    /// The mass a hull's hold or station storage takes, in grams:
+    /// `hull_section_cargo_g` per hull section.
+    ///
+    /// # Panics
+    ///
+    /// When the hull count times `hull_section_cargo_g` overflows a `u32`.
+    pub fn cargo_capacity_g_with(&self, hull_section_cargo_g: u32) -> u32 {
         let hulls = self
             .sections
             .iter()
@@ -438,7 +430,7 @@ impl ResolvedShipDesign {
             .count();
         u32::try_from(hulls)
             .ok()
-            .and_then(|hulls| hulls.checked_mul(HULL_SECTION_CARGO_G))
+            .and_then(|hulls| hulls.checked_mul(hull_section_cargo_g))
             .unwrap_or_else(|| panic!("{hulls} hull sections overflow a u32 cargo capacity"))
     }
 }

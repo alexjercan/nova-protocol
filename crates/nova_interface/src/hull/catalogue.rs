@@ -11,7 +11,7 @@
 //! from the station's stock), Queued (the craft queue already makes every
 //! part the hold and the station lack), Craft (Craft can make them now) and
 //! Unavailable (no valid plan makes them now, Place can never pay for the
-//! parts the holds cover, or the part's tier is above what the site fits;
+//! parts the holds cover;
 //! the row is muted). A price the ship cannot pay
 //! paints Danger. The table sorts by a head press; the filter only filters
 //! rows. A legend at the panel's foot shows the five chips. No Preparation
@@ -25,9 +25,8 @@
 //! 3. the action slot, one line of a price and one verb by Preparation:
 //!    Place for Ready, Buy and Queued, Craft for Craft and for Unavailable
 //!    with a short recipe part. Unavailable with every part covered has a
-//!    price that cannot be paid: Place, tagged `PRICE`. A part above the
-//!    site's tier shows Place only, tagged `NEEDS T2 REFIT` or
-//!    `NEEDS T3 REFIT`. A Craft refused for a full hold is tagged `CARGO`,
+//!    price that cannot be paid: Place, tagged `PRICE`. A Craft refused for a
+//!    full hold is tagged `CARGO`,
 //!    for fees the station balance cannot take `PRICE`. Place's price is red
 //!    while the ship cannot pay it. Craft's is the fees and purchases of what
 //!    it queues: red while Craft is refused and it is above 0, `-` while a
@@ -39,7 +38,7 @@
 //!    takes the amber frame;
 //! 5. for Buy, the Raw table of the recipe parts: what the hold gives under
 //!    Storage, what Place buys under Buy, headed by the Credits row of the
-//!    whole Place price: the recipe's credits and each bought part at its
+//!    whole Place price: each bought part at its
 //!    reference price, split by the ship's balance into Buy and a red
 //!    Missing ([`spawn_steps_and_raw`]). Where the slot holds Craft,
 //!    Craft: the step chain and the Raw table of the missing parts' plan
@@ -210,8 +209,7 @@ pub(crate) enum PartPreparationType {
     /// lack.
     Craft,
     /// No valid plan makes the parts ready now, Place can never pay for the
-    /// parts the holds cover, or the part's tier is above what the site fits
-    /// ([`PartRow::above_tier`]).
+    /// parts the holds cover.
     Unavailable,
 }
 
@@ -264,16 +262,12 @@ pub(crate) struct PartRow {
     /// The ship's balance does not cover the price.
     pub(crate) short: bool,
     pub(crate) preparation: PartPreparationType,
-    /// The part's tier, while it is above what the site fits: the row is
-    /// then Unavailable and Place is tagged with it.
-    pub(crate) above_tier: Option<CraftTierType>,
     /// Each recipe item: its id, name, category, count, and whether the hold
     /// and the station's stock together have fewer.
     pub(crate) needs: Vec<(ItemDesignId, String, ItemCategoryType, u32, bool)>,
     /// What Place takes from the hold and buys from the station's stock;
     /// `None` while [`plan_recipe_payment`] refuses even an unbounded
-    /// balance, or the part is above the site's tier. Only Buy buys any
-    /// part.
+    /// balance. Only Buy buys any part.
     pub(crate) payment: Option<RecipePayment>,
 }
 
@@ -293,13 +287,13 @@ impl PartRow {
 pub(crate) fn part_row(
     items: &GameItems,
     offered: &SectionConfig,
+    inputs: &[(ItemDesignId, u32)],
     (stock, stock_cr): (&ShipInventory, u32),
     (own, own_cr): (&ShipInventory, u32),
     missing: impl FnOnce() -> PartPreparationType,
 ) -> PartRow {
-    let recipe = &offered.base.build;
     let (price_cr, preparation, payment) =
-        match plan_recipe_payment(items, recipe, stock, stock_cr, own, u32::MAX) {
+        match plan_recipe_payment(items, inputs, stock, stock_cr, own, u32::MAX) {
             Ok(payment) => {
                 let preparation = if payment.bought.is_empty() {
                     PartPreparationType::Ready
@@ -334,11 +328,9 @@ pub(crate) fn part_row(
         price_cr,
         short: price_cr.is_some_and(|price| price > u64::from(own_cr)),
         preparation,
-        above_tier: None,
-        needs: recipe
-            .parts
+        needs: inputs
             .iter()
-            .map(|(item, &count)| {
+            .map(|&(ref item, count)| {
                 let design = items.design(item);
                 (
                     item.clone(),
@@ -358,6 +350,7 @@ pub(crate) fn part_row(
 pub(crate) fn section_card(
     section: &SectionConfig,
     items: &GameItems,
+    recipes: &GameRecipes,
     icons: &InterfaceIcons,
 ) -> TooltipCard {
     let base = &section.base;
@@ -379,28 +372,31 @@ pub(crate) fn section_card(
             place: String::new(),
             about: base.description.clone(),
         },
-        blocks: vec![TooltipBlock {
-            title: "Recipe".to_string(),
-            recipe: Some(RecipeChainStep {
-                needs: base
-                    .build
-                    .parts
-                    .iter()
-                    .map(|(item, &count)| {
-                        let design = items.design(item);
-                        icons.recipe_need(
-                            &design.name,
-                            design.category,
-                            count,
-                            RecipeTallyType::Count,
-                        )
-                    })
-                    .collect(),
-                over: String::new(),
-                out: RecipeOut::count(&base.name, icons.section(family), family.color(), 1),
-            }),
-            ..default()
-        }],
+        blocks: recipes
+            .section_recipe(&base.id)
+            .map(|assembly| TooltipBlock {
+                title: "Recipe".to_string(),
+                recipe: Some(RecipeChainStep {
+                    needs: assembly
+                        .inputs
+                        .iter()
+                        .map(|&(ref item, count)| {
+                            let design = items.design(item);
+                            icons.recipe_need(
+                                &design.name,
+                                design.category,
+                                count,
+                                RecipeTallyType::Count,
+                            )
+                        })
+                        .collect(),
+                    over: String::new(),
+                    out: RecipeOut::count(&base.name, icons.section(family), family.color(), 1),
+                }),
+                ..default()
+            })
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -444,8 +440,7 @@ pub(crate) fn shown_rows(
 }
 
 /// Every value the parts table's rows read besides the item, section and
-/// recipe catalogs: the player hull and the site it refits at, the tier the
-/// site fits and whether the player owns it, the change ticks of the research
+/// recipe catalogs: the player hull and the site it refits at, the change ticks of the research
 /// tree and of the player's research, which stand for the blueprints, the
 /// hull's hold and balance and the site's stock and balance as Place reads
 /// them, and the craft site and queue as [`PartsPlanKey`] holds them. Two
@@ -454,8 +449,7 @@ pub(crate) fn shown_rows(
 pub(crate) struct CatalogueRowsKey {
     player: Entity,
     partner: Entity,
-    tier: CraftTierType,
-    owned: bool,
+    recipes_changed: Tick,
     tree_changed: Tick,
     research_changed: Tick,
     own: ShipInventory,
@@ -472,7 +466,7 @@ pub(crate) struct CatalogueRowsCache(Option<(CatalogueRowsKey, Vec<PartRow>)>);
 
 /// One row for each blueprint of the player at the site, in tree order, or
 /// `None` while the ship is not docked at a living station that refits. A
-/// part above the site's tier is Unavailable. A part the holds miss is Queued while the queue makes every missing unit, else Craft or
+/// part the holds miss is Queued while the queue makes every missing unit, else Craft or
 /// Unavailable by [`PartsBuild::plan`] at the `craft`
 /// site with its `queue`. The rows are planned again only when their
 /// [`CatalogueRowsKey`] differs from the one `cache` holds.
@@ -497,7 +491,7 @@ fn station_rows(
         .fitting
         .as_deref()
         .expect("a site past the Refit gate has a fitting");
-    let (_, _, owned, tree_changed, research_changed) = site
+    let (_, tree_changed, research_changed, recipes_changed) = site
         .fitting
         .borrow()
         .as_ref()
@@ -510,8 +504,7 @@ fn station_rows(
     let key = CatalogueRowsKey {
         player: resolved.player,
         partner,
-        tier: fitting.tier,
-        owned,
+        recipes_changed,
         tree_changed,
         research_changed,
         own: own.clone(),
@@ -529,7 +522,7 @@ fn station_rows(
     let rows: Vec<PartRow> = fitting
         .blueprints
         .iter()
-        .map(|(id, tier)| {
+        .map(|id| {
             // Research lint refuses an unknown id; a tree that skipped lint
             // fails here rather than listing nothing for it.
             let offered = sections.get_section(id).unwrap_or_else(|| {
@@ -537,39 +530,30 @@ fn station_rows(
                     "research opens '{id}', which GameSections lacks; research lint refuses this"
                 )
             });
-            (offered, *tier)
+            offered
         })
-        .filter(|(offered, _)| !offered.base.hide_in_editor)
-        .map(|(offered, tier)| {
-            let above_tier = fitting.allows(&offered.base.id).is_err().then_some(tier);
-            let row = part_row(items, offered, (stock, stock_cr), (own, own_cr), || {
-                if above_tier.is_some() {
-                    return PartPreparationType::Unavailable;
-                }
-                let build = parts_build(
-                    recipes,
-                    &offered.base.build.parts,
-                    (own, stock),
-                    queue,
-                    craft,
-                );
-                if !build.wants() {
-                    return PartPreparationType::Queued;
-                }
-                match build.plan(recipes, items, craft, pending_g) {
-                    Ok(_) => PartPreparationType::Craft,
-                    Err(_) => PartPreparationType::Unavailable,
-                }
-            });
-            match above_tier {
-                Some(tier) => PartRow {
-                    preparation: PartPreparationType::Unavailable,
-                    above_tier: Some(tier),
-                    payment: None,
-                    ..row
+        .filter(|offered| !offered.base.hide_in_editor)
+        .filter_map(|offered| {
+            let recipe = recipes.section_recipe(&offered.base.id)?;
+            let row = part_row(
+                items,
+                offered,
+                &recipe.inputs,
+                (stock, stock_cr),
+                (own, own_cr),
+                || {
+                    let inputs = recipe.inputs.iter().cloned().collect();
+                    let build = parts_build(recipes, &inputs, (own, stock), queue, craft);
+                    if !build.wants() {
+                        return PartPreparationType::Queued;
+                    }
+                    match build.plan(recipes, items, craft, pending_g) {
+                        Ok(_) => PartPreparationType::Craft,
+                        Err(_) => PartPreparationType::Unavailable,
+                    }
                 },
-                None => row,
-            }
+            );
+            Some(row)
         })
         .collect();
     cache.0 = Some((key, rows.clone()));
@@ -1215,8 +1199,7 @@ fn spawn_part_detail(
         .and_then(|build| build.refusal.as_ref());
     if let Some(PartsRefusalType::Planner(CraftRefusalType::BadBatches)) = refusal {
         // Lint and Load refuse a section recipe past the batch limit at
-        // every authored station tier; a station that researched part of a
-        // tier can still reach one.
+        // the research sets it checks, but a custom set can still reach one.
         error!(
             "spawn_part_detail: the planner refuses the missing parts of '{}': {refusal:?}",
             row.name
@@ -1229,7 +1212,6 @@ fn spawn_part_detail(
             let covered = !row.needs.iter().any(|need| need.4);
             match row.preparation {
                 // Nothing is crafted for a part Place cannot fit here.
-                _ if row.above_tier.is_some() => spawn_place(line, row),
                 PartPreparationType::Ready
                 | PartPreparationType::Buy
                 | PartPreparationType::Queued => spawn_place(line, row),
@@ -1255,17 +1237,10 @@ fn spawn_part_detail(
 }
 
 /// Spawn the price of `row`, then Place, ready while [`PartRow::ready`], which
-/// puts the part in hand and returns to the Sections view. Above the site's
-/// tier it is tagged with the tier it needs. On any other Unavailable row,
-/// whose price cannot be paid, it is tagged `PRICE`.
+/// puts the part in hand and returns to the Sections view. An Unavailable
+/// row that cannot be paid for is tagged `PRICE`.
 fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
-    let gate = if let Some(needs) = row.above_tier {
-        VerbGate::Tagged(match needs {
-            CraftTierType::T1 => unreachable!("every Refit site fits T1"),
-            CraftTierType::T2 => "NEEDS T2 REFIT",
-            CraftTierType::T3 => "NEEDS T3 REFIT",
-        })
-    } else if row.ready() {
+    let gate = if row.ready() {
         VerbGate::Ready
     } else if matches!(row.preparation, PartPreparationType::Unavailable) {
         VerbGate::Tagged("PRICE")
@@ -1676,29 +1651,32 @@ mod tests {
 
     use super::*;
 
-    /// A PDC whose recipe is a turret body, a barrel and two section panels,
-    /// plus 100 cr of work.
+    /// A PDC prototype for catalogue rows.
     fn pdc() -> SectionConfig {
         SectionConfig {
             base: BaseSectionConfig {
                 id: "pdc".to_string(),
                 name: "PDC".to_string(),
                 health: 110.0,
-                build: BuildRecipe {
-                    credits: 100,
-                    parts: [
-                        ("Composite".into(), 1),
-                        ("Capacitor".into(), 1),
-                        ("Panel".into(), 2),
-                    ]
-                    .into(),
-                    strip_yield: 0.5,
-                    strip_keep: None,
-                },
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig::default()),
         }
+    }
+
+    fn part_row(
+        items: &GameItems,
+        section: &SectionConfig,
+        stock: (&ShipInventory, u32),
+        own: (&ShipInventory, u32),
+        missing: impl FnOnce() -> PartPreparationType,
+    ) -> PartRow {
+        let inputs = [
+            ("Composite".into(), 1),
+            ("Capacitor".into(), 1),
+            ("Panel".into(), 2),
+        ];
+        super::part_row(items, section, &inputs, stock, own, missing)
     }
 
     fn hold(items: &GameItems, stacks: &[(&str, u32)]) -> ShipInventory {
@@ -1717,8 +1695,7 @@ mod tests {
         panic!("the holds cover every part, so nothing is missing")
     }
 
-    /// A part whose every recipe item is in the ship's hold is Ready, and
-    /// its price is the work alone.
+    /// A part covered by the ship's hold is Ready and costs no credits.
     #[test]
     fn a_part_the_hold_covers_is_ready() {
         let items = test_items();
@@ -1727,11 +1704,11 @@ mod tests {
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Ready);
-        assert_eq!(row.price_cr, Some(100));
+        assert_eq!(row.price_cr, Some(0));
         assert!(row.ready());
     }
 
-    /// A part the station's stock completes reads Buy, its price adds the
+    /// A part the station's stock completes reads Buy, its price covers the
     /// bought items at the station's ask, and it lists only what it buys.
     #[test]
     fn a_part_the_station_completes_reads_buy_and_lists_only_its_buys() {
@@ -1741,7 +1718,7 @@ mod tests {
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
-        assert_eq!(row.price_cr, Some(100 + 342));
+        assert_eq!(row.price_cr, Some(342));
         assert!(row.ready());
         let payment = row.payment.expect("a Buy row carries its payment");
         assert_eq!(payment.bought, [("Composite".into(), 1)].into());
@@ -1799,7 +1776,7 @@ mod tests {
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 50), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
-        assert_eq!(row.price_cr, Some(100 + 342));
+        assert_eq!(row.price_cr, Some(342));
         assert!(row.short);
         assert!(!row.ready());
     }

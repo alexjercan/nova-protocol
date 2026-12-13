@@ -29,6 +29,16 @@ mod torpedo_bay;
 mod turret;
 
 /// The authoring-owned prototype ids a block hull mounts by name.
+pub(crate) const BASIC_CONTROLLER_SECTION_ID: &str = "basic_controller_section";
+pub(crate) const BASIC_THRUSTER_SECTION_ID: &str = "basic_thruster_section";
+pub(crate) const DOCKING_PORT_SECTION_ID: &str = "docking_port_section";
+pub(crate) const LIGHT_HULL_SECTION_ID: &str = "light_hull_section";
+pub(crate) const PDC_KINETIC_TURRET_SECTION_ID: &str = "pdc_kinetic_turret_section";
+pub(crate) const PDC_PIERCE_TURRET_SECTION_ID: &str = "pdc_pierce_turret_section";
+pub(crate) const RAILGUN_LANCE_SECTION_ID: &str = "railgun_lance_section";
+pub(crate) const REINFORCED_HULL_SECTION_ID: &str = "reinforced_hull_section";
+pub(crate) const TORPEDO_SECTION_ID: &str = "torpedo_section";
+
 pub(crate) use cargo_intake::CARGO_INTAKE_SECTION_ID;
 pub(crate) use hull::{CARGO_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID};
 pub(crate) use mining_beam::MINING_BEAM_SECTION_ID;
@@ -134,9 +144,7 @@ mod range_tests {
 mod ordnance_tests {
     use bevy::platform::collections::HashMap;
     use nova_events::prelude::*;
-    use nova_ship::prelude::{
-        SectionKind, TorpedoSectionConfig, TorpedoTypeConfig, TORPEDO_SECTION_ID,
-    };
+    use nova_ship::prelude::{SectionKind, TorpedoSectionConfig, TorpedoTypeConfig};
 
     use super::*;
 
@@ -164,7 +172,7 @@ mod ordnance_tests {
 
         let (id, bay) = bays
             .iter()
-            .find(|(id, _)| id == TORPEDO_SECTION_ID)
+            .find(|(id, _)| id == super::TORPEDO_SECTION_ID)
             .expect("the standard assault bay ships in the catalog");
         assert_eq!(
             bay.blast_radius,
@@ -402,7 +410,9 @@ mod ammunition_tests {
 
 #[cfg(test)]
 mod recipe_tests {
-    use nova_gameplay::prelude::{BuildRecipe, ItemDesignId};
+    use nova_gameplay::prelude::{
+        section_strip_parts_at, GameRecipes, GameSalvageConsts, ItemDesignId,
+    };
 
     use super::*;
 
@@ -417,29 +427,37 @@ mod recipe_tests {
             ("mining_beam_section", "Capacitor"),
             ("long_mining_beam_section", "Capacitor"),
         ];
-        let refund = |recipe: &BuildRecipe| -> Vec<(ItemDesignId, u32)> {
-            recipe
-                .strip_parts()
-                .map(|(item, count)| (item.clone(), count))
-                .collect()
-        };
+        let recipes = GameRecipes::new(recipes::assembly_recipes());
+        let salvage = GameSalvageConsts::default();
         let mut found = 0;
         for section in section_catalog(&BaseContentAssets::from_paths()) {
             let id = section.base.id.as_str();
-            let build = &section.base.build;
-            let by_yield = refund(&BuildRecipe {
-                strip_keep: None,
-                ..build.clone()
-            });
+            let recipe = recipes
+                .section_recipe(id)
+                .expect("every base prototype has an assembly recipe");
+            let yield_ = section
+                .base
+                .strip_yield
+                .unwrap_or(salvage.0.default_strip_yield as f32);
+            let refund = |keep| {
+                section_strip_parts_at(&recipe.inputs, yield_, keep, 1.0)
+                    .map(|(item, count)| (item.clone(), count))
+                    .collect::<Vec<_>>()
+            };
+            let by_yield = refund(None);
             match kept.iter().find(|(kept, _)| *kept == id) {
                 Some((_, part)) => {
                     assert!(by_yield.is_empty(), "'{id}': {by_yield:?}");
-                    assert_eq!(refund(build), [(ItemDesignId::from(*part), 1)], "'{id}'");
+                    assert_eq!(
+                        refund(section.base.strip_keep.as_ref()),
+                        [(ItemDesignId::from(*part), 1)],
+                        "'{id}'"
+                    );
                     found += 1;
                 }
                 None => {
-                    assert_eq!(build.strip_keep, None, "'{id}'");
-                    assert_eq!(refund(build), by_yield, "'{id}'");
+                    assert_eq!(section.base.strip_keep, None, "'{id}'");
+                    assert_eq!(refund(section.base.strip_keep.as_ref()), by_yield, "'{id}'");
                 }
             }
         }

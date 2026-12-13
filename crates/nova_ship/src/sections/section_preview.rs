@@ -103,8 +103,7 @@ pub fn spawn_display_skin(
     commands
         .entity(parent)
         .insert(look.map(|look| look.key()).unwrap_or_default());
-    let worn = look.map(|look| look.worn_style());
-    let style = worn.as_deref();
+    let style = look.map(|look| look.style);
     let placed: Vec<PlacedPart> = sections
         .iter()
         .map(|section| {

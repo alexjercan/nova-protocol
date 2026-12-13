@@ -174,20 +174,21 @@ fn drive_the_sandbox(world: &mut World) {
 
 /// The station's price: see [`station_price_cr`].
 fn station_price(world: &World, station: Entity) -> u64 {
-    let recipes: Vec<BuildRecipe> = world
+    let sections: Vec<&str> = world
         .get::<Children>(station)
         .map(|children| {
             children
                 .iter()
                 .filter_map(|child| world.get::<SectionBuildConfig>(child))
-                .map(|config| config.0.base.build.clone())
+                .map(|config| config.0.base.id.as_str())
                 .collect()
         })
         .unwrap_or_default();
     let empty = ShipInventory::default();
     station_price_cr(
         world.resource::<GameItems>(),
-        &recipes,
+        world.resource::<GameRecipes>(),
+        sections,
         world.get::<ShipInventory>(station).unwrap_or(&empty),
         world
             .get::<ShipCredits>(station)
@@ -232,7 +233,8 @@ fn draw_the_station(
     sandbox: Res<Sandbox>,
     chart: Option<Res<Chart>>,
     items: Option<Res<GameItems>>,
-    price_table: Option<Res<GamePriceTable>>,
+    recipes: Option<Res<GameRecipes>>,
+    pricing: Option<Res<GamePricingConsts>>,
     admission: DockAdmission,
     q_station: Query<(
         &GlobalTransform,
@@ -368,7 +370,7 @@ fn draw_the_station(
     } else {
         panel.hint("TAB", "Stations tab > Buy station");
     }
-    let Some(items) = items.as_deref() else {
+    let (Some(items), Some(recipes)) = (items.as_deref(), recipes.as_deref()) else {
         panel.label_tinted(
             centre,
             format!("{}\n{}", name.as_str(), side_text(side)),
@@ -376,12 +378,11 @@ fn draw_the_station(
         );
         return;
     };
-    let recipes: Vec<BuildRecipe> = children
+    let sections = children
         .iter()
         .filter_map(|child| q_sections.get(child).ok())
-        .map(|config| config.0.base.build.clone())
-        .collect();
-    let price = station_price_cr(items, &recipes, stock, station_cr.0);
+        .map(|config| config.0.base.id.as_str());
+    let price = station_price_cr(items, recipes, sections, stock, station_cr.0);
     panel.label_tinted(
         centre,
         format!(
@@ -406,29 +407,26 @@ fn draw_the_station(
         .next()
         .map_or("the hold is empty".to_string(), |(item, _)| {
             let design = items.design(item);
-            let quote = match (market, price_table.as_deref()) {
+            let quote = match (market, pricing.as_deref()) {
                 // `price` names the station's sale price here.
                 (Some(market), Some(table)) => {
-                    nova_protocol::prelude::price(&table.0, design, market, stock.count(item))
+                    nova_protocol::prelude::price(table, design, &market.target, stock.count(item))
                 }
                 (Some(_), None) => return "the price table is not loaded".to_string(),
-                (None, _) => PriceQuote::reference(design),
+                (None, Some(table)) => PriceQuote::reference(table, design),
+                (None, None) => PriceQuote::reference(&GamePricingConsts::default(), design),
             };
             let Some(quote) = quote else {
                 return format!("{item} is craft-only: no market prices it");
             };
-            let prices = if owned {
-                TradePriceType::Owned
+            let (prices, pays) = if owned {
+                (TradePriceType::Owned, 0)
             } else {
-                TradePriceType::Market(quote.price)
-            };
-            let pays = match prices {
-                TradePriceType::Owned => 0,
-                TradePriceType::Market(price) => price.buy_cr(1),
+                (TradePriceType::Market(quote.price), quote.price.buy_cr(1))
             };
             format!(
-                "{prices:?}: a Buy of 1 {item} pays {pays} cr (ask {}, bid {}, lot {})",
-                quote.price.ask_cr, quote.price.bid_cr, quote.price.lot
+                "{prices:?}: a Buy of 1 {item} pays {pays} cr (ask {}, bid {})",
+                quote.price.ask_cr, quote.price.bid_cr
             )
         });
     panel.detail(format!("trade prices: {sample}"));

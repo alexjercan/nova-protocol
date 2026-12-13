@@ -30,9 +30,7 @@ use bevy::prelude::*;
 use nova_assets::mod_refs::prelude::SELF_SCHEME;
 use nova_gameplay::prelude::AssetRef;
 use nova_modding::prelude::Content;
-use nova_ship::prelude::{
-    LinkPoint, LinkPointSkinType, RenderMeshTransform, SectionConfig, SectionKind,
-};
+use nova_ship::prelude::{LinkPoint, RenderMeshTransform, SectionConfig, SectionKind};
 
 use self::verbs::glb_fault;
 use crate::{
@@ -93,8 +91,6 @@ pub(crate) struct SocketNode {
     pub(crate) order: u32,
     /// The normal it was read with. See [`SocketNode::normal`].
     pub(crate) authored: Vec3,
-    /// What the skin does with its face.
-    pub(crate) skin: LinkPointSkinType,
 }
 
 impl SocketNode {
@@ -158,7 +154,6 @@ pub(crate) fn spawn_socket(
             SocketNode {
                 order,
                 authored: socket.normal,
-                skin: socket.skin,
             },
             Transform::from_translation(socket.position)
                 .with_rotation(socket_rotation(socket.normal)),
@@ -184,7 +179,6 @@ pub(crate) fn lower_bench<'a>(
                 id: id.0.clone(),
                 position: pose.translation,
                 normal: socket.normal(pose.rotation),
-                skin: socket.skin,
             })
             .collect();
     }

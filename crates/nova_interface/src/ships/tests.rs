@@ -249,30 +249,30 @@ fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_canno
 
 #[test]
 fn a_miner_s_ore_list_lists_nearest_then_its_ores_by_item_name_each_in_its_own_tone() {
-    let ore = |id: ItemRoleType| ItemDesignId::from(id);
-    let iron = MineOreType::Ore(ore(ItemRoleType::IronOre));
+    let ore = |id: &str| ItemDesignId::from(id);
+    let iron = MineOreType::Ore(ore("IronOre"));
     let ores = vec![
         (
-            ore(ItemRoleType::WaterIce),
+            ore("WaterIce"),
             "Water ice".to_string(),
             ItemCategoryType::Raw,
             true,
         ),
         // The kept ore, its last rock gone.
         (
-            ore(ItemRoleType::IronOre),
+            ore("IronOre"),
             "Iron ore".to_string(),
             ItemCategoryType::Raw,
             false,
         ),
         (
-            ore(ItemRoleType::CarbonOre),
+            ore("CarbonOre"),
             "Carbon ore".to_string(),
             ItemCategoryType::Raw,
             true,
         ),
         (
-            ore(ItemRoleType::StoneOre),
+            ore("StoneOre"),
             "Stone ore".to_string(),
             ItemCategoryType::Raw,
             true,
@@ -325,26 +325,25 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
     use super::detail::spawn_ore_list;
     use crate::icons::InterfaceIcons;
 
-    let ore = |id: ItemRoleType| ItemDesignId::from(id);
+    let ore = |id: &str| ItemDesignId::from(id);
     let station = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home", 0);
     let worker = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home_worker", 0);
-    let entry = |id: ItemRoleType, name: &str, open: bool| {
-        (ore(id), name.to_string(), ItemCategoryType::Raw, open)
-    };
+    let entry =
+        |id: &str, name: &str, open: bool| (ore(id), name.to_string(), ItemCategoryType::Raw, open);
     // The kept iron lost its last rock; carbon is still in reach.
     let lost = ore_choice(
         true,
         vec![
-            entry(ItemRoleType::CarbonOre, "Carbon ore", true),
-            entry(ItemRoleType::IronOre, "Iron ore", false),
+            entry("CarbonOre", "Carbon ore", true),
+            entry("IronOre", "Iron ore", false),
         ],
-        &MineOreType::Ore(ore(ItemRoleType::IronOre)),
+        &MineOreType::Ore(ore("IronOre")),
     );
     // Carbon is kept and in reach.
     let kept = ore_choice(
         true,
-        vec![entry(ItemRoleType::CarbonOre, "Carbon ore", true)],
-        &MineOreType::Ore(ore(ItemRoleType::CarbonOre)),
+        vec![entry("CarbonOre", "Carbon ore", true)],
+        &MineOreType::Ore(ore("CarbonOre")),
     );
     let mut app = App::new();
     app.add_message::<StationLedgerCommand>();
@@ -380,8 +379,8 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
             .map(|(_, entity)| *entity)
             .unwrap_or_else(|| panic!("no Ore row {key}"))
     };
-    let iron = ore(ItemRoleType::IronOre).to_string();
-    let carbon = ore(ItemRoleType::CarbonOre).to_string();
+    let iron = ore("IronOre").to_string();
+    let carbon = ore("CarbonOre").to_string();
     let (lost_nearest, lost_carbon, lost_iron) = (
         row(&lost_rows, "Nearest"),
         row(&lost_rows, &carbon),
@@ -422,7 +421,7 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
         sent,
         [
             picked(MineOreType::Nearest),
-            picked(MineOreType::Ore(ore(ItemRoleType::CarbonOre))),
+            picked(MineOreType::Ore(ore("CarbonOre"))),
             picked(MineOreType::Nearest),
         ],
         "only the open rows other than the kept ore raise"

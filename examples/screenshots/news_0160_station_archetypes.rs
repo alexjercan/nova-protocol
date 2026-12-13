@@ -284,6 +284,7 @@ fn load_row(
                     rotation: *rotation,
                 },
                 kind: ScenarioObjectKind::Station(StationConfig {
+                    market: None,
                     design: StationDesignSource::Inline(design.clone()),
                     allegiance: Allegiance::Neutral,
                     derelict: false,

@@ -173,11 +173,14 @@ mod tests {
     fn recovery() -> Job {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), 1, 2),
-            kind: JobType::Recover {
+            kind: JobType::Salvage {
                 wreck: GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_wreck", 0),
                 wreck_name: "Wreck".to_string(),
-                item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+                item: ItemDesignId::from("IronOre"),
                 count: 4,
             },
             target: station,
@@ -209,7 +212,7 @@ mod tests {
         let id = format!("{station}#1.2");
         let job_fields = [
             (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-            (JOB_KIND_FIELD_NAME, "Recover"),
+            (JOB_KIND_FIELD_NAME, "Salvage"),
             (JOB_POST_KEY_FIELD_NAME, ""),
             (JOB_REWARD_FIELD_NAME, "420"),
             (JOB_STATION_FIELD_NAME, station.as_str()),
@@ -243,6 +246,9 @@ mod tests {
     fn a_job_hailed_in_space_fires_no_job_event() {
         let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "encounter_0_caller", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::hail(caller.clone(), 0),
             kind: JobType::Distress {
                 caller: caller.clone(),
@@ -278,9 +284,12 @@ mod tests {
     fn a_scenario_s_job_carries_its_key_at_every_step() {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::scenario(station.clone(), "walk"),
-            kind: JobType::Procure {
-                item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+            kind: JobType::Delivery {
+                item: ItemDesignId::from("IronOre"),
                 count: 4,
             },
             target: station.clone(),
@@ -292,7 +301,7 @@ mod tests {
         let id = format!("{station}#walk");
         let job_fields = [
             (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-            (JOB_KIND_FIELD_NAME, "Procure"),
+            (JOB_KIND_FIELD_NAME, "Delivery"),
             (JOB_POST_KEY_FIELD_NAME, "walk"),
             (JOB_REWARD_FIELD_NAME, "90"),
             (JOB_STATION_FIELD_NAME, station.as_str()),
@@ -348,7 +357,7 @@ mod tests {
                 fields(&[
                     (JOB_DROP_CAUSE_FIELD_NAME, cause),
                     (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-                    (JOB_KIND_FIELD_NAME, "Recover"),
+                    (JOB_KIND_FIELD_NAME, "Salvage"),
                     (JOB_POST_KEY_FIELD_NAME, ""),
                     (JOB_REWARD_FIELD_NAME, "420"),
                     (JOB_STATION_FIELD_NAME, station.as_str()),

@@ -58,7 +58,7 @@ use open_world_stage::{free_ports, jump_facing, the_player, window_settled, Open
 )]
 struct Cli;
 
-/// The world seed: `system_station_visits`'s, whose start window holds AI
+/// The world seed: one whose start window holds AI
 /// traffic near the starting station.
 const SANDBOX_SEED: u32 = 13;
 /// The start role the player flies.

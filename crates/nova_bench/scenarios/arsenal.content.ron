@@ -137,7 +137,6 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    skin: true,
                                     style: Some("armoured"),
                                 ),
                             )),

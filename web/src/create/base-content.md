@@ -82,8 +82,7 @@ A ship's outer SKIN is DERIVED from the structure it wraps, as a pure function
 of it: nothing places a plate, no id names one, and none is saved. Build the
 structure and the skin follows. There is nothing here for a mod to reference.
 
-A ship asks for it with one field - `skin: true` on the
-[ship](../ships/)'s hull - and gets destructible cladding: each plate
+Ships and stations derive cladding at spawn.
 carries its own health and mass, comes off when it is shot out, and leaves the
 hull behind it bare. Build the hull out of the unit-cell sections above;
 modelled parts a mod brings are shapes of their own sizes and are not on the
@@ -104,7 +103,7 @@ have an id.
 | `patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `armoured`, `civilian` and `station` pieces. The Patrol Picket wears it |
 | `station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
 
-A ship names one with `style: Some("<id>")` beside `skin: true` on its
+A ship names one with `style: Some("<id>")` on its
 [design](../ships/#the-design). A mod declaring
 a `Style` with the same id replaces that look everywhere; a new id is a new look.
 See [Ship skin styles](../styles/).
@@ -171,7 +170,7 @@ reusing its id - see [Campaigns](../campaigns/).
 
 There are no other content kinds - a content file holds `Section`, `Scenario`,
 `Campaign`, `Ship`, `Station`, `StartRole`, `Style`, `Palette`, `Lesson`,
-`UiTheme`, `Item`, `PriceTable`, `TradeProfile`, `Recipe`, `Consumable`,
+`UiTheme`, `Item`, `Cargo`, `Recipe`, `Consumable`,
 `ResearchPack`, `ResearchNode`, `Encounter` and `MusicTrack` items only (the base songs are in
 [Mod files](../mod-files/#music-tracks), the base research tree in
 [Research for mods](../research/#base-tree));
@@ -335,10 +334,8 @@ How a mod item interacts with this catalog (implemented in
 
 - The matching key is the id string per kind - `Section` matches on
   `base.id`; `Scenario`, `Campaign`, `Ship`, `Station`, `StartRole`, `Style`,
-  `Lesson`, `UiTheme`, `Item`, `TradeProfile`, `Recipe`, `Encounter` and
-  `ResearchNode` on `id`; `Consumable` and `ResearchPack` on `item`. There is one
-  `PriceTable`: a later bundle's table replaces it whole. Names and file paths
-  never participate.
+  `Lesson`, `UiTheme`, `Item`, `Cargo`, `Recipe`, `Encounter` and
+  `ResearchNode` on `id`; `Consumable` and `ResearchPack` on `item`. Names and file paths never participate.
 - Same id as base (or an earlier bundle) = REPLACE, whole item. It is not a
   field-level patch: an overlay must restate every field it wants to keep.
   `Item`, `ResearchPack` and `ResearchNode` replacement requires a one-way

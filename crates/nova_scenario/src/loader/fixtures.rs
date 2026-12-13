@@ -15,6 +15,7 @@ pub(crate) fn spawn_object_action() -> EventActionConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             kind: KIND_ROCK.into(),
             destroy_sound: None,
             radius: Meters(10.0),

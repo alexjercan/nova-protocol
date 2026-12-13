@@ -6,17 +6,6 @@
             description: "A reinforced hull section for spaceships.",
             health: 200.0,
             density: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -110,17 +99,7 @@
             description: "A thin-walled hull section; scavenger grade.",
             health: 60.0,
             density: 1.0,
-            build: (
-                credits: 80,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-                strip_keep: Some("Panel"),
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
+            strip_keep: Some("Panel"),
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -214,17 +193,6 @@
             description: "A hull section packed with caged freight; every face reads the same.",
             health: 200.0,
             density: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -318,17 +286,6 @@
             description: "A hull section carrying a pressure vessel in open frame rails.",
             health: 200.0,
             density: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -422,15 +379,6 @@
             description: "An open girder cell for station spokes and rings; it mates only at its two ends.",
             health: 120.0,
             density: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.2,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -445,7 +393,6 @@
                         0.0,
                         1.0,
                     ),
-                    skin: Bare,
                 ),
                 (
                     id: "negative_z",
@@ -459,7 +406,6 @@
                         0.0,
                         -1.0,
                     ),
-                    skin: Bare,
                 ),
             ],
         ),
@@ -474,17 +420,6 @@
             description: "A thin solar panel one cell wide; panels chain side to side into a wing.",
             health: 40.0,
             density: 1.0,
-            build: (
-                credits: 40,
-                parts: {
-                    "Circuit": 2,
-                    "Composite": 1,
-                    "Frame": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.5,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -506,7 +441,6 @@
                         0.0,
                         0.0,
                     ),
-                    skin: Bare,
                 ),
                 (
                     id: "negative_x",
@@ -520,7 +454,6 @@
                         0.0,
                         0.0,
                     ),
-                    skin: Bare,
                 ),
             ],
         ),
@@ -535,17 +468,6 @@
             description: "A reinforced hull section at half again the health and mass.",
             health: 300.0,
             density: 1.5,
-            build: (
-                credits: 240,
-                parts: {
-                    "ArmorPlate": 2,
-                    "Frame": 2,
-                    "Panel": 3,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.6,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -639,18 +561,7 @@
             description: "A basic thruster section for spaceships.",
             health: 70.0,
             density: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Nozzle": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-                strip_keep: Some("Nozzle"),
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
+            strip_keep: Some("Nozzle"),
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -722,18 +633,7 @@
             description: "A 3x3x2 vectoring drive for larger ships.",
             health: 480.0,
             density: 1.0,
-            build: (
-                credits: 400,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 2,
-                    "Nozzle": 4,
-                    "Panel": 2,
-                },
-                strip_yield: 0.3,
-            ),
-            advancement: 0.25,
-            draw_weight: 1.0,
+            strip_yield: Some(0.3),
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -916,18 +816,7 @@
             description: "A 5x5x3 capital drive for the largest ships.",
             health: 1250.0,
             density: 1.0,
-            build: (
-                credits: 1200,
-                parts: {
-                    "Composite": 2,
-                    "Frame": 6,
-                    "Nozzle": 10,
-                    "Panel": 4,
-                },
-                strip_yield: 0.3,
-            ),
-            advancement: 0.5,
-            draw_weight: 1.0,
+            strip_yield: Some(0.3),
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1318,16 +1207,6 @@
             description: "A basic controller section for spaceships.",
             health: 100.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Circuit": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -1427,17 +1306,6 @@
             description: "The same core in an armoured cell: it takes more damage before it fails and turns the hull harder, but it answers the stick more slowly.",
             health: 160.0,
             density: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Circuit": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 0.6,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -1537,17 +1405,6 @@
             description: "A compact point-defense mount that fits any hull face. Slugs: the hardest single hit, harder still on a charge, and they stop at anything they cannot destroy.",
             health: 130.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1605,6 +1462,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -1733,18 +1591,6 @@
             description: "The same mount firing penetrators. Half the damage per hit, dealt to EVERY section the round rakes through - closing fast buys depth, not damage. Worse against one thin target, better against a deep one.",
             health: 130.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.25,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1802,6 +1648,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -1930,17 +1777,6 @@
             description: "The same slugs from a two-barrel mount. Each tube fires at half the gatling\'s cadence, so the magazine drains no faster - the trade is two offset streams instead of one dense one.",
             health: 130.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 3,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -1998,6 +1834,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2137,18 +1974,6 @@
             description: "Penetrators from the two-barrel mount: half per-hit damage dealt through every layer, split across two offset streams at the same total rate.",
             health: 130.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Mechanism": 3,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.25,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2206,6 +2031,7 @@
             ],
         ),
         kind: Turret((
+            ammo: "PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2345,18 +2171,6 @@
             description: "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running.",
             health: 100.0,
             density: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.25,
-            draw_weight: 0.1,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2501,6 +2315,7 @@
             ],
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
             spawn_offset: (
                 0.0,
@@ -2556,18 +2371,6 @@
             description: "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back.",
             health: 100.0,
             density: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.25,
-            draw_weight: 0.1,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2712,6 +2515,7 @@
             ],
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
             spawn_offset: (
                 0.0,
@@ -2767,19 +2571,6 @@
             description: "The same bay and the same warhead, loaded with Dart torpedoes: the Lance\'s straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it.",
             health: 100.0,
             density: 1.0,
-            build: (
-                credits: 225,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Circuit": 1,
-                    "Frame": 2,
-                    "Mechanism": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.25,
-            draw_weight: 0.3,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -2924,6 +2715,7 @@
             ],
         ),
         kind: Torpedo((
+            ammo: "Torpedo",
             render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
             spawn_offset: (
                 0.0,
@@ -2979,18 +2771,6 @@
             description: "A spinal kinetic lance: no traverse, so the HULL aims it. Tapping the trigger COMMITS - the bolt walks the bore and the shot leaves when it arrives, whether or not the nose is still on the target. What leaves rakes through everything in the line, and shoves the ship that fired.",
             health: 180.0,
             density: 1.0,
-            build: (
-                credits: 300,
-                parts: {
-                    "Capacitor": 3,
-                    "Composite": 1,
-                    "Frame": 2,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.5,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -3191,6 +2971,7 @@
             ],
         ),
         kind: Railgun((
+            ammo: "RailSlug",
             render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
             muzzle_offset: (
                 0.0,
@@ -3222,18 +3003,6 @@
             description: "The same spinal lance with a heavier slug: the bolt walks the bore for 2 s, and what leaves deals half again the damage and bores half again as deep through everything in the line.",
             health: 180.0,
             density: 1.0,
-            build: (
-                credits: 450,
-                parts: {
-                    "Capacitor": 3,
-                    "Composite": 2,
-                    "Frame": 2,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.6,
-            draw_weight: 0.5,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -3434,6 +3203,7 @@
             ],
         ),
         kind: Railgun((
+            ammo: "RailSlug",
             render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
             muzzle_offset: (
                 0.0,
@@ -3465,17 +3235,6 @@
             description: "A sealed-hatch docking port. Lock the ship you want to dock with, close to within a cell of its port with your own port facing it, and DOCK clamps the two hulls together; the sleeves reach across once the clamp holds. The pair flies as one body: the other ship flies it until HELM takes it, and DOCK again from either side lets go.",
             health: 90.0,
             density: 1.0,
-            build: (
-                credits: 80,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -3581,18 +3340,6 @@
             description: "The same hatch with a wider capture gate: DOCK takes hold from 15 m out, 25 degrees off and at 8 m/s of closing speed, and the port takes more damage before it fails.",
             health: 110.0,
             density: 1.0,
-            build: (
-                credits: 120,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 0.6,
             destroy_sound: Some("self://sounds/explosion.wav"),
             link_points: [
                 (
@@ -3698,17 +3445,6 @@
             description: "A cargo mouth behind an accordion door. It pulls a canister within 120 m in front of it in at 8 m/s and folds the door open for it. When a canister reaches into the 1 m in front of its opening, the intake takes, at any speed, every whole item that fits the cargo. The rest stays in the same canister. Jettison in the Inventory pane drops a canister out through the same door; it is not pulled back.",
             health: 90.0,
             density: 1.0,
-            build: (
-                credits: 60,
-                parts: {
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -3966,18 +3702,6 @@
             description: "The same door and cargo mouth with a wider trigger: it pulls a canister within 160 m in at 10 m/s, the take reaches 1.5 m out over a 28 x 18 m opening, and the machinery takes a third more damage before it fails.",
             health: 120.0,
             density: 1.0,
-            build: (
-                credits: 90,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Frame": 1,
-                    "Mechanism": 2,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
-            advancement: 0.3,
-            draw_weight: 0.6,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -4235,18 +3959,7 @@
             description: "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut.",
             health: 90.0,
             density: 1.0,
-            build: (
-                credits: 100,
-                parts: {
-                    "Capacitor": 1,
-                    "Mechanism": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-                strip_keep: Some("Capacitor"),
-            ),
-            advancement: 0.0,
-            draw_weight: 1.0,
+            strip_keep: Some("Capacitor"),
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (
@@ -4373,19 +4086,7 @@
             description: "The same emitter with a longer, faster beam: it cuts rock within 160 m, pulses every 0.8 s, and its casing takes more damage before it fails.",
             health: 110.0,
             density: 1.0,
-            build: (
-                credits: 150,
-                parts: {
-                    "ArmorPlate": 1,
-                    "Capacitor": 1,
-                    "Mechanism": 1,
-                    "Panel": 1,
-                },
-                strip_yield: 0.5,
-                strip_keep: Some("Capacitor"),
-            ),
-            advancement: 0.3,
-            draw_weight: 0.6,
+            strip_keep: Some("Capacitor"),
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
                 size: (

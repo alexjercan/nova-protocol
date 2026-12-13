@@ -72,16 +72,6 @@ pub(crate) fn campaign(id: &str, members: &[&str]) -> CampaignConfig {
         scenarios: members.iter().map(|s| s.to_string()).collect(),
     }
 }
-/// A recipe every item catalog accepts: no parts, so it names nothing a
-/// fixture catalog could lack, and some credits, so it is never free.
-pub(crate) fn fixture_recipe() -> nova_gameplay::prelude::BuildRecipe {
-    nova_gameplay::prelude::BuildRecipe {
-        credits: 1,
-        parts: Default::default(),
-        strip_yield: 0.5,
-        strip_keep: None,
-    }
-}
 
 /// A catalog of known unit-cube hull prototypes.
 pub(crate) fn sections(ids: &[&str]) -> KnownSections {
@@ -91,9 +81,7 @@ pub(crate) fn sections(ids: &[&str]) -> KnownSections {
             base: nova_ship::prelude::BaseSectionConfig {
                 id: (*id).to_string(),
                 link_points: nova_ship::prelude::unit_cube_link_points(),
-                build: fixture_recipe(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -145,10 +133,8 @@ pub(crate) fn stations(ids: &[&str]) -> KnownStationDesigns {
                 },
                 research: Vec::new(),
                 advancement: 0.0,
-                storage_cap_g: 0,
                 stock: ShipInventoryStock::default(),
                 credits: 0,
-                kept_port: "hull".to_string(),
             },
         })
         .collect();
@@ -213,9 +199,7 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                 base: nova_ship::prelude::BaseSectionConfig {
                     id: section_id.to_string(),
                     link_points: nova_ship::prelude::unit_cube_link_points(),
-                    build: fixture_recipe(),
-                    advancement: 0.0,
-                    draw_weight: 1.0,
+
                     health: 1.0,
                     ..default()
                 },
@@ -241,12 +225,22 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                     ),
                     section(
                         "spinal",
-                        nova_ship::prelude::SectionKind::Railgun(default()),
+                        nova_ship::prelude::SectionKind::Railgun(
+                            nova_ship::prelude::RailgunSectionConfig {
+                                ammo: "RailSlug".into(),
+                                ..default()
+                            },
+                        ),
                         1.0,
                     ),
                     section(
                         "bay",
-                        nova_ship::prelude::SectionKind::Torpedo(default()),
+                        nova_ship::prelude::SectionKind::Torpedo(
+                            nova_ship::prelude::TorpedoSectionConfig {
+                                ammo: "Torpedo".into(),
+                                ..default()
+                            },
+                        ),
                         -1.0,
                     ),
                 ],

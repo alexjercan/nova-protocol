@@ -473,7 +473,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         at(
             sections,
             id.to_string(),
-            REINFORCED_HULL_SECTION_ID,
+            "reinforced_hull_section",
             position,
         )
     };
@@ -482,7 +482,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         at(
             sections,
             LANCE_ID.to_string(),
-            RAILGUN_LANCE_SECTION_ID,
+            "railgun_lance_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
         // Beside the lance's aft cell, so the gun reads as MOUNTED on a spine
@@ -495,7 +495,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         at(
             sections,
             "bridge".to_string(),
-            BASIC_CONTROLLER_SECTION_ID,
+            "basic_controller_section",
             Vec3::new(0.0, 0.0, 2.0),
         ),
         hull("flank_port", Vec3::new(-1.0, 0.0, 2.0)),
@@ -505,13 +505,13 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         at(
             sections,
             "drive_port".to_string(),
-            BASIC_THRUSTER_SECTION_ID,
+            "basic_thruster_section",
             Vec3::new(-1.0, 0.0, 3.0),
         ),
         at(
             sections,
             "drive_starboard".to_string(),
-            BASIC_THRUSTER_SECTION_ID,
+            "basic_thruster_section",
             Vec3::new(1.0, 0.0, 3.0),
         ),
     ]
@@ -554,11 +554,11 @@ fn block_cells() -> Vec<IVec3> {
 /// eleven-to-one.
 fn block_plate(cell: IVec3) -> &'static str {
     if cell == BLOCK_BRIDGE_CELL {
-        BASIC_CONTROLLER_SECTION_ID
+        "basic_controller_section"
     } else if cell_offset(cell) <= SIEGE_RAKE_CELLS {
-        REINFORCED_HULL_SECTION_ID
+        "reinforced_hull_section"
     } else {
-        LIGHT_HULL_SECTION_ID
+        "light_hull_section"
     }
 }
 
@@ -642,7 +642,7 @@ fn lance_range(
                     at(
                         sections,
                         "mount".to_string(),
-                        REINFORCED_HULL_SECTION_ID,
+                        "reinforced_hull_section",
                         Vec3::new(0.0, 0.0, 1.0),
                     ),
                 ],

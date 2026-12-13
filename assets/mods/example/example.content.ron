@@ -57,16 +57,7 @@
             description: "Base hull, up-armored by the example mod to show section overlay by id.",
             health: 400.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             link_points: [
                 (
                     id: "positive_x",
@@ -170,16 +161,7 @@
             description: "A brand-new section the example mod adds: the toughest hull on the board at 500 hp.",
             health: 500.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 160,
-                parts: {
-                    "Frame": 1,
-                    "Panel": 2,
-                },
-                strip_yield: 0.5,
-            ),
+
             link_points: [
                 (
                     id: "positive_x",
@@ -266,43 +248,23 @@
         )),
     )),
     // -- 12. RESEARCH NODE --------------------------------------------------
-    // Every section a station builds is opened by exactly one research node;
-    // lint refuses a mod section no node opens. A `ResearchNode` names its
-    // `tier` band (T1, T2, T3), the nodes it `needs` (known ids, no cycle),
-    // `units` above 0 of `unit_secs` game seconds each, the research `packs`
-    // one unit spends (none above its tier), at least one effect
-    // (`UnlockSection`, `UnlockRecipe`, which the player's ships then craft
-    // on board and every station the player owns makes in Production,
-    // `ResearchTier`, which marks
-    // the first node of a band, `Bonus`) and
-    // its `generation`: `Always(threshold: ..)` joins every generated
-    // station at that advancement, `Drawn(threshold: ..)` joins a seeded
-    // half of them. The threshold is at least each need's and each
-    // opened section's advancement. A station's set always holds the root,
-    // `base/t1_core`.
+    // The effect unlocks the assembly recipe for the plated hull.
     ResearchNode((
         id: "example/plated_hulls",
         name: "Plated hulls (Example Mod)",
         about: "The plated hull section.",
-        tier: T1,
         needs: ["base/t1_core"],
         units: 15,
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
-        effects: [UnlockSection("example_plated_hull_section")],
+        effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
         repeats: false,
-        generation: Always(threshold: 0.1),
     )),
-    // The same id as a base node REPLACES it, and keeps its row on the
-    // Research tab. Two mods may define one node only when one depends on
-    // the other. This one is the base T2 node with the plated hulls added
-    // to `needs`, so every station that holds it holds them. A node a band
-    // marker needs is `Always`.
+    // This override adds the plated hull research as a prerequisite.
     ResearchNode((
         id: "base/t2_metallurgy",
-        name: "T2 metallurgy",
-        about: "The first T2 research. Advanced research packs made in Production at every station you own, below T2 too.",
-        tier: T2,
+        name: "Advanced metallurgy",
+        about: "Advanced research packs for further research.",
         needs: [
             "base/steel_smelting",
             "base/electronics",
@@ -312,11 +274,9 @@
         unit_secs: 30.0,
         packs: {"ResearchPack": 1},
         effects: [
-            ResearchTier(T2),
             UnlockRecipe("base/advanced_research_pack"),
         ],
         repeats: false,
-        generation: Always(threshold: 0.25),
     )),
     // -- 3. PLAYABLE SCENARIO ----------------------------------------------
     // A small, self-contained shooting gallery. Its LOOK is owned by this mod:
@@ -943,36 +903,30 @@
     // -- 5. ITEM AND RECIPE ----------------------------------------------------
     // A NEW item id, so it ADDS to the catalog. Any ship stock, canister or
     // trade may carry it. Every field is required: `mass_g` above 0 grams and
-    // `market`. A traded item states `Traded` with `lot` above 0 (the count
-    // one `ask_cr` and `bid_cr` price: 1 here, 100 for base PDC rounds), and
-    // `bid_cr` (what a Sell earns per lot) at most `ask_cr` (what a Buy pays
-    // per lot). A Buy rounds its credits up, a Sell rounds them down and is
-    // refused when it earns 0 cr. Only a Research item is `CraftOnly`: no
-    // market buys, sells or stocks it, and it needs a `ResearchPack` design
-    // that names its tier. The ten
-    // ids the game itself uses - "HullPlate", the ammunition, the ores,
-    // "Rations" and "SalvagedParts" - belong to base. A mod may replace one
-    // whole, with its own mass and prices but the same category, because base
-    // is a dependency of every mod.
+    // `target_price_cr` (Some(cr) for a traded equilibrium price per unit, or
+    // None for an unpriced craft-only item). The role ids the game itself uses
+    // - "HullPlate", the ammunition, the ores, "Rations", "SalvagedParts" and
+    // "Medkit" - belong to base. A mod may replace one whole, with its own
+    // mass and price but the same category, because base is a dependency of
+    // every mod.
     Item((
         id: "example_survey_core",
         name: "Survey core",
         about: "A sealed sensor core from the example mod. Traders buy and sell it.",
         category: Parts,
         mass_g: 5000,
-        market: Traded(lot: 1, ask_cr: 60, bid_cr: 45),
+        target_price_cr: Some(52),
     )),
     // A NEW recipe id ADDS a recipe to the Craft list; a base id such as
     // "base/pdc_round" replaces that recipe whole. Every field is required.
     // `inputs` lists each item a batch takes once, in the order the view shows
     // them; the output is not an input. `duration_secs` is the game seconds a
     // batch runs, above 0. No recipe is station-only. It runs on board,
-    // anywhere, in flight and docked too, for no fee, unless a research node
-    // opens it: then only once the player holds that node. Else it runs
-    // docked at a living station whose tier reaches the recipe's `tier` or
-    // whose research opens it, and pays it `station_fee_cr` a batch, none at
-    // a station the player owns. `tier` is T1, T2 or T3: a station crafts the
-    // recipe with no node only when its advancement reaches 0, 0.25 or 0.5.
+    // anywhere, in flight and docked too, unless a research node opens it:
+    // then only once the player holds that node. Else it runs docked at a
+    // living station whose tier reaches the recipe's `tier` or whose research
+    // opens it. `tier` is T1, T2 or T3: a station crafts the recipe with no
+    // node only when its advancement reaches 0, 0.25 or 0.5.
     // Lint refuses a recipe whose inputs at ask cost less than its output
     // sells for at bid, whose output weighs more than its inputs, whose tier
     // is below the tier of an input's recipe, or whose tier is below the
@@ -983,10 +937,8 @@
         inputs: [
             ("SalvagedParts", 1),
         ],
-        output: ("example_survey_core", 1),
-        duration_secs: 12.0,
-        station_fee_cr: 2,
-        tier: T1,
+        output: Item("example_survey_core", 1),
+        duration_secs: Some(12.0),
     )),
     // -- 6. ONE-SECTOR GENERATED WORLD --------------------------------------
     // `world: Generated((seed: Some(n), bounds: Some(..), extent: ..))` runs
@@ -1697,9 +1649,8 @@
     // sections those nodes open are what it rebuilds. The player places a
     // section by the player's own research, not the station's.
     // `advancement`
-    // is in [0, 1]: with no node it runs a recipe only when it reaches the
-    // floor of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
-    // is above zero. `stock` seeds the hull's
+    // is in [0, 1]. Storage capacity is derived from the hull's Hull
+    // sections (100 kg per block by default). `stock` seeds the hull's
     // own cargo (four plates here = 400 kg) and `credits` is what it trades
     // with. `kept_port` names the hull's docking section the station keeps
     // for the player: no AI ship docks there, or where its hull stands in
@@ -1756,31 +1707,26 @@
             ),
             research: ["base/t1_core"],
             advancement: 0.0,
-            storage_cap_g: 50000,
             stock: {"example_survey_core": 4},
             credits: 1000,
-            kept_port: "collar",
         ),
     )),
     // -- 10. START ROLE -----------------------------------------------------
     // A `StartRole` is one row in the New Game wizard's role list: the icon
     // shape drawn beside its name there and on the Load list, the catalog
-    // hull the player starts in, a kit of credits and items, the job mix its
-    // boards lean to and its goal: a chain of steps, each a `kind` with its
-    // count and the `reward_cr` its hand-in pays. Every field is required.
+    // hull the player starts in, a kit of credits and items, and its charter.
+    // Each charter step names a job definition and a positive `count`.
+    // The job's formula supplies its reward. Every field is required.
     // `icon` is one of `Drill`, `Claw`, `Container`, `Star`, `Shield` or
     // `Blades`; a missing or unknown icon fails lint. `hull` must name a ship
     // design a loaded bundle declares (here the base `light_freighter`),
     // every kit item must be in the item catalog, the kit must fit the hull's
     // cargo, and a goal must list at least one step, each with a count and a
-    // reward above zero: lint refuses each failure. `research_grants` lists
+    // known job ID: lint refuses each failure. `research_grants` lists
     // the research nodes the player holds from the New Game on, each alone:
     // a grant holds none of the node's prerequisites. Lint refuses an
     // unknown node, the research root and a node listed twice; `[]` grants
-    // nothing. `fitted_section_perks` lists the hull's sections above
-    // advancement 0 the role may start with; it grants no research. Lint
-    // refuses an unknown section, one listed twice and one not on the hull;
-    // `[]` fits advancement-0 parts only. The wizard derives the weapon keys from the hull's sections,
+    // nothing. The wizard derives the weapon keys from the hull's sections,
     // so a role binds nothing itself.
     StartRole((
         id: "example_surveyor",
@@ -1792,16 +1738,14 @@
             credits: 1500,
             stock: {"example_survey_core": 10, "Rations": 20},
         ),
-        jobs: Trade,
         goal: (
             title: "Survey runs",
             steps: [
-                (kind: CargoRuns(jobs: 2), reward_cr: 2000),
-                (kind: StationsOwned(stations: 1), reward_cr: 10000),
+                (job: "base/freight_delivery", count: 2),
+                (job: "base/first_station", count: 1),
             ],
         ),
         research_grants: [],
-        fitted_section_perks: [],
         lore: "Survey crews map the rock fields and sell the data cores to any station that pays.",
     )),
     // -- 11. ENCOUNTER ------------------------------------------------------
@@ -1842,5 +1786,23 @@
         artist: "Type 42",
         licence: CcBy4,
         credit: "\"Hidden Nebula\" - Music by Type 42 - type42.bandcamp.com. Licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://opengameart.org/content/distant-sci-fielectronic-music-pack. Changes: transcoded to OGG Vorbis q4.",
+    )),
+    Recipe((
+        id: "base/assemble_reinforced_hull_section",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("reinforced_hull_section"),
+        duration_secs: None,
+    )),
+    Recipe((
+        id: "example/assemble_example_plated_hull_section",
+        inputs: [
+            ("Frame", 1),
+            ("Panel", 2),
+        ],
+        output: Section("example_plated_hull_section"),
+        duration_secs: None,
     )),
 ]

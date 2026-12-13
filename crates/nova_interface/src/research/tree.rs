@@ -1,6 +1,6 @@
 //! Where the Research tree draws each node chip and each needs link.
 //!
-//! The tree reads left to right: a column per tier and depth (T1 core, the
+//! The tree reads left to right: a column per band and depth (T1 core, the
 //! T1 branches, the T2 nodes T2 metallurgy needs, T2 metallurgy, the T2
 //! branches, ...), a row per node in merge order, each column centred on the
 //! tallest one.
@@ -35,7 +35,7 @@ const COLUMN_GAP: f32 = 28.0;
 /// The gap between two chips of a column.
 const ROW_GAP: f32 = metrics::GAP_L;
 
-/// The band over the columns that holds the tier heads.
+/// The band over the columns that holds the band heads.
 pub(crate) const HEAD_H: f32 = 32.0;
 
 /// The thickness of a link.
@@ -57,10 +57,10 @@ pub(crate) struct TreeLink {
     pub(crate) runs: Vec<Rect>,
 }
 
-/// One tier head over its columns: the tier, its left edge and its width.
+/// One band head over its columns: the band, its left edge and its width.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TreeHead {
-    pub(crate) tier: CraftTierType,
+    pub(crate) band: usize,
     pub(crate) x: f32,
     pub(crate) width: f32,
 }
@@ -82,16 +82,16 @@ impl TreeLayout {
         places: &[ResearchNodePlace],
         needs: impl Fn(&ResearchNodeDesignId) -> &'a [ResearchNodeDesignId],
     ) -> Self {
-        let mut columns: Vec<(CraftTierType, u32)> = places
+        let mut columns: Vec<(usize, u32)> = places
             .iter()
-            .map(|place| (place.tier, place.depth))
+            .map(|place| (place.band, place.depth))
             .collect();
         columns.sort();
         columns.dedup();
         let column_of = |place: &ResearchNodePlace| {
             columns
                 .iter()
-                .position(|key| *key == (place.tier, place.depth))
+                .position(|key| *key == (place.band, place.depth))
                 .unwrap_or_default()
         };
         let tallest = columns
@@ -99,7 +99,7 @@ impl TreeLayout {
             .map(|key| {
                 places
                     .iter()
-                    .filter(|place| (place.tier, place.depth) == *key)
+                    .filter(|place| (place.band, place.depth) == *key)
                     .count()
             })
             .max()
@@ -110,7 +110,7 @@ impl TreeLayout {
         for (index, key) in columns.iter().enumerate() {
             let mut column: Vec<&ResearchNodePlace> = places
                 .iter()
-                .filter(|place| (place.tier, place.depth) == *key)
+                .filter(|place| (place.band, place.depth) == *key)
                 .collect();
             column.sort_by_key(|place| place.row);
             let offset = (tallest - column.len()) as f32 / 2.0;
@@ -161,13 +161,13 @@ impl TreeLayout {
             .fold(height, |reach, run| reach.max(run.max.y));
         let heads = columns.iter().enumerate().fold(
             Vec::<TreeHead>::new(),
-            |mut heads, (index, (tier, _))| {
+            |mut heads, (index, (band, _))| {
                 match heads.last_mut() {
-                    Some(head) if head.tier == *tier => {
+                    Some(head) if head.band == *band => {
                         head.width = index as f32 * pitch_x + CHIP_W - head.x;
                     }
                     _ => heads.push(TreeHead {
-                        tier: *tier,
+                        band: *band,
                         x: index as f32 * pitch_x,
                         width: CHIP_W,
                     }),

@@ -492,12 +492,6 @@ pub(crate) struct CraftSite {
 }
 
 impl CraftSite {
-    /// The player owns the docked station, which takes no fee
-    /// ([`CraftStationAt::owned`](nova_gameplay::prelude::CraftStationAt::owned)).
-    fn owned(&self) -> bool {
-        self.stocks.station.as_ref().is_some_and(|at| at.owned)
-    }
-
     /// The mode a step of `recipe` runs in here ([`RecipeDesign::mode_at`]);
     /// `None` when it runs nowhere here.
     fn mode(&self, recipe: &RecipeDesign) -> Option<CraftModeType> {
@@ -607,9 +601,9 @@ pub(crate) struct RawView {
     /// rows: the recipe parts in id order, with no asked item.
     rows: Vec<RawRow>,
     /// What the action pays in all, as it charges it, for the Credits row: a
-    /// craft's Cost (its fees and buys, [`CraftPlan::fee_cr`] and
-    /// [`CraftPlan::buy_cr`]), Place's price ([`RecipePayment::price_cr`]).
-    /// `None` while a unit is short, so no partial sum reads as a price.
+    /// craft's Cost ([`CraftPlan::buy_cr`]), Place's price
+    /// ([`RecipePayment::price_cr`]). `None` while a unit is short, so no
+    /// partial sum reads as a price.
     cost: Option<u64>,
     /// The payer's balance the action checks: the Credits row splits `cost`
     /// into the part it covers, under Buy, and the rest, under Missing.
@@ -627,8 +621,6 @@ pub(crate) struct CardView {
     head: ItemHeadSpec,
     /// The recipe as authored: what one batch takes and makes, and its time.
     recipe: ChainStepView,
-    /// The recipe's tier tag, beside the Recipe box's title.
-    tier: &'static str,
     /// The step chain in run order, the asked step last; the asked recipe
     /// alone while [`plan_craft_short`] refuses too.
     chain: Vec<ChainStepView>,
@@ -639,9 +631,9 @@ pub(crate) struct CardView {
     /// runs here, so Total time reads `-`, as the Cost does: a chain that
     /// cannot run has no time.
     secs: Option<f32>,
-    /// The fees and the buys of a plan that prices every unit; `None` while
-    /// a unit is short or no plan runs here, so the Cost reads `-`.
-    cost: Option<(u64, u64)>,
+    /// The buys of a plan that prices every unit; `None` while a unit is
+    /// short or no plan runs here, so the Cost reads `-`.
+    cost: Option<u64>,
     /// Craft queues these batches now; a Cost above 0 is red while it does
     /// not.
     actionable: bool,
@@ -747,7 +739,7 @@ fn shown_recipes<'a>(
     filter: Option<ItemCategoryType>,
 ) -> Vec<&'a RecipeDesign> {
     let mut shown: Vec<&RecipeDesign> = recipes
-        .iter()
+        .item_recipes()
         .filter(|recipe| {
             runs_here(recipe, site)
                 && filter
@@ -797,9 +789,9 @@ fn inputs_of(
 struct BatchView {
     /// The recipe's inputs that nothing covers.
     short: BTreeSet<ItemDesignId>,
-    /// The fees and the buys, while the batch can charge credits and its
-    /// plan prices every unit.
-    cost: Option<(u64, u64)>,
+    /// The buys, while the batch can charge credits and its plan prices
+    /// every unit.
+    cost: Option<u64>,
     /// Craft queues the batch now.
     actionable: bool,
 }
@@ -827,7 +819,7 @@ fn batch_view(
             .collect(),
         cost: plan
             .filter(|plan| charges(plan) && priced(plan))
-            .map(|plan| (plan.fee_cr, plan.buy_cr)),
+            .map(|plan| plan.buy_cr),
         actionable: craft_fits(recipes, recipe, items, site, pending_g, 1),
     }
 }
@@ -857,7 +849,6 @@ pub(crate) fn recipe_block(
 ) -> TooltipBlock {
     TooltipBlock {
         title: "Recipe".to_string(),
-        tag: recipe.tier.tag().to_string(),
         recipe: Some(step_tiles(&chain_step(recipe, items, 1), icons)),
         ..default()
     }
@@ -879,11 +870,11 @@ fn recipe_row(
             need.tally = RecipeTallyType::CountShort;
         }
     }
-    let cost = batch.cost.map(|(fee_cr, buy_cr)| TooltipRow {
+    let cost = batch.cost.map(|buy_cr| TooltipRow {
         label: "Cost".to_string(),
-        value: cr_digits(fee_cr + buy_cr),
-        unit: cost_unit(fee_cr, buy_cr),
-        short: !batch.actionable && fee_cr + buy_cr > 0,
+        value: cr_digits(buy_cr),
+        unit: "cr".to_string(),
+        short: !batch.actionable && buy_cr > 0,
         ..default()
     });
     RecipeRow {
@@ -896,7 +887,6 @@ fn recipe_row(
             icons,
             vec![TooltipBlock {
                 title: "Craft".to_string(),
-                tag: recipe.tier.tag().to_string(),
                 rows: cost.into_iter().collect(),
                 recipe: Some(step),
                 ..default()
@@ -926,7 +916,7 @@ fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32) -> ChainSt
             output.category,
             recipe.output_count().saturating_mul(batches),
         ),
-        secs: (recipe.duration_secs * batches as f32).ceil() as u32,
+        secs: (recipe.batch_secs() * batches as f32).ceil() as u32,
     }
 }
 
@@ -1021,14 +1011,10 @@ fn craft_ceiling(
 ) -> u32 {
     let stocks = &site.stocks;
     let station = stocks.station.as_ref();
-    let Some(mode) = recipe.mode_at(&stocks.ship, station) else {
+    if recipe.mode_at(&stocks.ship, station).is_none() {
         return 0;
-    };
-    let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
-    let fee = recipe.fee_in(mode, site.owned());
-    if fee > 0 {
-        ceiling = ceiling.min(u64::from(stocks.own_cr) / u64::from(fee));
     }
+    let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
     let (mut known, mut open) = (BTreeMap::new(), BTreeSet::new());
     for (item, count) in &recipe.inputs {
         if *count == 0 || count.checked_mul(CRAFT_BATCHES_MAX).is_none() {
@@ -1090,7 +1076,7 @@ fn obtainable(
         .get(item)
         .map_or(0, |offer| u64::from(offer.stock));
     let mut units = held.saturating_add(market);
-    for maker in recipes.iter().filter(|recipe| {
+    for maker in recipes.item_recipes().filter(|recipe| {
         recipe.output_item() == item
             && recipe
                 .mode_at(&stocks.ship, stocks.station.as_ref())
@@ -1250,10 +1236,10 @@ pub(crate) enum PartsRefusalType {
 pub(crate) struct PartsRowsView {
     pub(crate) chain: Vec<ChainStepView>,
     pub(crate) raw: RawView,
-    /// The plan's game seconds, and its fees and buys while it prices every
-    /// unit (no input short, no part uncraftable); `None` while no plan of
-    /// the craftable parts can be made, even one short of inputs.
-    pub(crate) totals: Option<(f32, Option<(u64, u64)>)>,
+    /// The plan's game seconds, and its buys while it prices every unit (no
+    /// input short, no part uncraftable); `None` while no plan of the
+    /// craftable parts can be made, even one short of inputs.
+    pub(crate) totals: Option<(f32, Option<u64>)>,
 }
 
 impl PartsBuild<'_> {
@@ -1342,9 +1328,8 @@ impl PartsBuild<'_> {
         let (chain, mut raw, totals) = match &plan {
             Some(plan) => {
                 let (chain, mut raw) = plan_rows(plan, &self.asks, recipes, items, site);
-                let cost = (self.uncraftable.is_empty() && priced(plan))
-                    .then_some((plan.fee_cr, plan.buy_cr));
-                raw.cost = cost.map(|(fee_cr, buy_cr)| fee_cr + buy_cr);
+                let cost = (self.uncraftable.is_empty() && priced(plan)).then_some(plan.buy_cr);
+                raw.cost = cost;
                 (chain, raw, Some((plan.secs, cost)))
             }
             None => (
@@ -1423,7 +1408,7 @@ impl CraftSite {
 /// The Raw table of what Place takes and buys by `payment` for `recipe` at
 /// `site`: one row per part, in id order, with the units from the ship's
 /// hold under Storage, the units from the station's stock under Buy, and
-/// Place's whole price, the recipe's credits and the bought units, as the
+/// Place's whole price, the cost of the bought units, as the
 /// Credits row's quote. The Buy column shows whether or not the docked partner
 /// trades, as Place buys from its stock.
 pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &CraftSite) -> RawView {
@@ -1471,10 +1456,6 @@ fn priced(plan: &CraftPlan) -> bool {
 /// steps that buys nothing is free, docked or not.
 fn charges(plan: &CraftPlan) -> bool {
     plan.takes.iter().any(|take| take.bought > 0)
-        || plan
-            .steps
-            .iter()
-            .any(|step| step.mode == CraftModeType::Station)
 }
 
 /// The items of `plan` in craft order: each input no step makes, in the
@@ -1599,15 +1580,12 @@ pub(crate) fn card_view(
     let (chain, raw, secs, cost) = match &plan {
         Some(plan) => {
             let (chain, raw) = plan_rows(plan, &asks, recipes, items, site);
-            let cost = priced(plan).then_some((plan.fee_cr, plan.buy_cr));
+            let cost = priced(plan).then_some(plan.buy_cr);
             (chain, Some(raw), priced(plan).then_some(plan.secs), cost)
         }
         None => (vec![chain_step(recipe, items, batches)], None, None, None),
     };
-    let charges = match &plan {
-        Some(plan) => charges(plan),
-        None => site.mode(recipe) == Some(CraftModeType::Station),
-    };
+    let charges = plan.as_ref().is_some_and(charges);
     let mut head = item_head(output, icons);
     head.name = makes_name(recipe, items);
     head.place = ship_name.to_string();
@@ -1615,7 +1593,6 @@ pub(crate) fn card_view(
     CardView {
         head,
         recipe: chain_step(recipe, items, 1),
-        tier: recipe.tier.tag(),
         chain,
         raw,
         secs,
@@ -2227,7 +2204,7 @@ fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
 /// then the recipe as authored, one batch, as a [`recipe_plan`] row.
 fn spawn_card_recipe(block: &mut ChildSpawnerCommands, card: &CardView, icons: &InterfaceIcons) {
     block.spawn(box_rows()).with_children(|rows| {
-        rows.spawn(block_header("Recipe", card.tier));
+        rows.spawn(block_header("Recipe", ""));
         rows.spawn((
             Name::new(CRAFT_RECIPE),
             recipe_plan(vec![plan_step(&card.recipe, icons)]),
@@ -2698,22 +2675,10 @@ pub(crate) fn place_raw_prices(
     }
 }
 
-/// The unit after the Cost figure: `cr`, then each non-zero part of the
-/// split, `fees` then `buy`, so `2 cr, fees 2` shows where a lone part goes.
-pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
-    let mut unit = "cr".to_string();
-    for (word, part) in [("fees", fee_cr), ("buy", buy_cr)] {
-        if part > 0 {
-            unit.push_str(&format!(", {word} {}", cr_digits(part)));
-        }
-    }
-    unit
-}
-
 /// Spawn the Craft action box's figures under its amount row: while the
-/// craft can charge credits, Cost (the fees and the buys, red while Craft
-/// cannot queue them and they are above 0; `-` while a unit is short), then
-/// Total time (`-` while a unit is short).
+/// craft can charge credits, Cost (the buys, red while Craft cannot queue
+/// them and they are above 0; `-` while a unit is short), then Total time
+/// (`-` while a unit is short).
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
     if card.charges {
         spawn_kv(
@@ -2733,19 +2698,19 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
     spawn_kv(foot, "Total time", time);
 }
 
-/// The Cost figure of `cost`, the fees and the buys: red while the action
-/// does not take it now and it is above 0, `-` while no quote prices every
-/// unit. A Cost of 0 stays neutral while a gate other than credits, such as
-/// room, refuses the action.
-pub(crate) fn cost_value(cost: Option<(u64, u64)>, actionable: bool) -> impl Bundle {
+/// The Cost figure of `cost`, the buys: red while the action does not take
+/// it now and it is above 0, `-` while no quote prices every unit. A Cost
+/// of 0 stays neutral while a gate other than credits, such as room,
+/// refuses the action.
+pub(crate) fn cost_value(cost: Option<u64>, actionable: bool) -> impl Bundle {
     match cost {
-        Some((fee_cr, buy_cr)) => {
-            let tone = if actionable || fee_cr + buy_cr == 0 {
+        Some(buy_cr) => {
+            let tone = if actionable || buy_cr == 0 {
                 UiColorType::Text
             } else {
                 UiColorType::Danger
             };
-            value_unit_toned(cr_digits(fee_cr + buy_cr), &cost_unit(fee_cr, buy_cr), tone)
+            value_unit_toned(cr_digits(buy_cr), "cr", tone)
         }
         None => value_unit_toned("-".to_string(), "", UiColorType::TextSecondary),
     }
@@ -3277,13 +3242,13 @@ pub(crate) fn section_parts_build<'r>(
         Some((stock, credits))
     })?;
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-    Some(parts_build(
-        recipes,
-        &offered.base.build.parts,
-        (own, stock),
-        queue,
-        site,
-    ))
+    let inputs = recipes
+        .section_recipe(&offered.base.id)?
+        .inputs
+        .iter()
+        .cloned()
+        .collect();
+    Some(parts_build(recipes, &inputs, (own, stock), queue, site))
 }
 
 /// Take what `plan` takes out of the own stocks of `site` and buy the rest
@@ -3329,16 +3294,6 @@ pub(crate) fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, pl
         let earned =
             credits.0 + u32::try_from(price_cr).expect("plan_craft caps buys at the balance");
         reports.change_credits(&mut credits, earned, CreditChangeCauseType::Trade);
-    }
-    if plan.fee_cr > 0 {
-        let partner = partner.expect("a fee is paid at the docked station");
-        let fee = u32::try_from(plan.fee_cr).expect("plan_craft caps fees at the balance");
-        let (mut credits, mut reports) = ships.credits_mut(site.ship);
-        let paid = credits.0 - fee;
-        reports.change_credits(&mut credits, paid, CreditChangeCauseType::Craft);
-        let (mut credits, mut reports) = ships.credits_mut(partner);
-        let earned = credits.0 + fee;
-        reports.change_credits(&mut credits, earned, CreditChangeCauseType::Craft);
     }
 }
 

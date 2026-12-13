@@ -904,10 +904,7 @@ mod walk {
             let (disabled, gate) = read.get(&row).cloned().unwrap_or_else(|| {
                 panic!("station jobs: the row '{title}' ({row}) was not read: {read:?}")
             });
-            if matches!(
-                job.kind,
-                JobType::Escort { .. } | JobType::Neutralize { .. }
-            ) {
+            if matches!(job.kind, JobType::Escort { .. } | JobType::Bounty { .. }) {
                 assert!(disabled, "station jobs: '{title}' greys its Accept");
                 assert_eq!(
                     gate,
@@ -934,7 +931,7 @@ mod walk {
             .iter()
             .enumerate()
             .filter_map(|(index, job)| match &job.kind {
-                JobType::Procure { item, count } => {
+                JobType::Delivery { item, count } => {
                     Some((index, job, items.design(item).stack_mass_g(*count)))
                 }
                 _ => None,
@@ -1193,7 +1190,6 @@ mod walk {
             world.resource::<GameItems>(),
             &RegisteredScenarios::from(world.resource::<GameScenarios>()),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
             world.resource::<GameConsumables>(),
             world.resource::<GameEncounters>(),
@@ -1292,7 +1288,7 @@ mod walk {
     /// Fill the hold with the job's goods and note both balances.
     fn give_the_goods(world: &mut World) {
         let (_, job) = the_job(world);
-        let JobType::Procure { item, count } = job.kind.clone() else {
+        let JobType::Delivery { item, count } = job.kind.clone() else {
             panic!("station jobs: the walked job is a procurement: {job:?}")
         };
         let items = world.resource::<GameItems>().clone();
@@ -1331,7 +1327,7 @@ mod walk {
     /// the job, and the open world granted its first-delivery bonus.
     fn assert_the_hand_in(world: &mut World) {
         let (_, job) = the_job(world);
-        let JobType::Procure { item, count } = job.kind.clone() else {
+        let JobType::Delivery { item, count } = job.kind.clone() else {
             panic!("station jobs: the walked job is a procurement: {job:?}")
         };
         let (own_before, station_before) =
@@ -1434,7 +1430,7 @@ mod walk {
         let (_, job) = the_job(world);
         let before = world.resource::<JobWatch>().board.clone();
         let items = world.resource::<GameItems>().clone();
-        let rule = world.resource::<GamePriceTable>().0.jobs;
+        let rule = JOB_OFFERS;
         let clock = world.resource::<WorldClock>().play_seconds;
         let station = station(world);
         let board = world
@@ -1515,7 +1511,7 @@ mod walk {
     /// DISCLOSED FIXTURE STATE: the interface holds the game paused, so
     /// nothing but this step moves play time across each unheld offer's window.
     fn bump_the_clock_past_offer(world: &mut World) {
-        let rule = world.resource::<GamePriceTable>().0.jobs;
+        let rule = JOB_OFFERS;
         let now = world.resource::<WorldClock>().play_seconds;
         let station = station_id(world);
         let postings = world.resource::<JobPostings>();
@@ -1545,7 +1541,7 @@ mod walk {
         let before = world.resource::<JobWatch>().board.clone();
         let bumped_to = world.resource::<JobWatch>().bumped_to.expect("bumped");
         let items = world.resource::<GameItems>().clone();
-        let rule = world.resource::<GamePriceTable>().0.jobs;
+        let rule = JOB_OFFERS;
         let clock = world.resource::<WorldClock>().play_seconds;
         let jobs = world.resource::<Jobs>().clone();
         assert_eq!(

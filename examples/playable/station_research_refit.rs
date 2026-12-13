@@ -147,7 +147,8 @@ fn stage_shop(world: &mut World, shop: Entity) {
     });
     let tree = GameResearchTree::new(tree.iter().cloned().chain(restated));
     let root: std::collections::BTreeSet<ResearchNodeDesignId> = [tree
-        .root()
+        .starting_nodes()
+        .next()
         .expect("station_research_refit: the merged tree has a root")
         .id
         .clone()]
@@ -155,26 +156,23 @@ fn stage_shop(world: &mut World, shop: Entity) {
     let mut research = world.resource_mut::<PlayerResearch>();
     research.done.insert(POINT_DEFENCE.into());
     let own = StationResearch(root);
-    let builds = StationBuilds(tree.sections(&research.at_station(&own)));
+    let set = research.at_station(&own);
+    let builds = StationBuilds(tree.sections(world.resource::<GameRecipes>(), &set));
     world.entity_mut(shop).insert((builds, own));
     world.insert_resource(tree);
     let items = world.resource::<GameItems>().clone();
     let parts_of = |world: &World, id: &str| -> Vec<(ItemDesignId, u32)> {
         world
-            .resource::<GameSections>()
-            .get_section(id)
-            .expect("station_research_refit: the base sections hold the fitted parts")
-            .base
-            .build
-            .parts
-            .iter()
-            .map(|(item, &count)| (item.clone(), count))
-            .collect()
+            .resource::<GameRecipes>()
+            .section_recipe(id)
+            .expect("station_research_refit: the fitted part has an assembly recipe")
+            .inputs
+            .clone()
     };
     let (pdc, twin) = (parts_of(world, PDC), parts_of(world, TWIN_PDC));
     if let Some(mut hold) = world.get_mut::<ShipInventory>(shop) {
         hold.add(&items, &"ResearchPack".into(), PACKS);
-        hold.add(&items, &ItemRoleType::PdcRound.id().into(), ROUNDS);
+        hold.add(&items, &"PdcRound".into(), ROUNDS);
         for (part, count) in &pdc {
             hold.add(&items, part, *count);
         }

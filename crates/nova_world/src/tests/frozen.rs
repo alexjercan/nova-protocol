@@ -12,28 +12,27 @@ use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_events::prelude::{EntityId, Meters, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::{
     prelude::{
-        circular_orbit_speed, AssetRef, BuildRecipe, CargoCanister, CargoCanisterRuntimeId,
-        DamageMark, DamageMarks, DerelictShipMarker, GravitySettings, GravityWell, Health,
-        HealthApplyDamage, IntegrityDestroyMarker, ItemDesignId, ItemRoleType, NovaGravityPlugin,
-        PlayerSpaceshipMarker, SectionMarker, ShipCredits, ShipInventory, ShipInventoryStock,
-        SpaceshipRootMarker, StationResearch, TempEntity, TraderMarket,
+        circular_orbit_speed, AssetRef, CargoCanister, CargoCanisterRuntimeId, DamageMark,
+        DamageMarks, DerelictShipMarker, GameRecipes, GameSalvageConsts, GravitySettings,
+        GravityWell, Health, HealthApplyDamage, IntegrityDestroyMarker, NovaGravityPlugin,
+        PlayerSpaceshipMarker, RecipeDesign, RecipeOutput, SectionMarker, ShipCredits,
+        ShipInventory, ShipInventoryStock, SpaceshipRootMarker, StationResearch, TempEntity,
+        TraderMarket,
     },
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
 use nova_scenario::prelude::{
-    freeze_ship, station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker,
-    AsteroidPlugin, CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, SectionSource,
-    ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
-    SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker, StationStorage,
-    WreckCargoPlugin,
+    station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker, AsteroidPlugin,
+    CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, SectionSource,
+    SpaceshipPlugin, SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker,
+    StationStorage, WreckCargoPlugin,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
     BodyRadius, DockedHelmType, DockedShip, DockingConnection, DockingConnectionRequest,
     DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, NovaFlightPlugin,
-    PDControllerPlugin, SavedJointFrame, SectionAnimations, SectionConfig, SectionKind,
-    ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig, TurretSectionConfig,
-    UndockSeparation,
+    PDControllerPlugin, SavedJointFrame, SectionConfig, SectionKind, SpaceshipSectionPlugin,
+    ThrusterSectionConfig, TurretSectionConfig, UndockSeparation,
 };
 
 use super::{
@@ -46,7 +45,7 @@ use crate::{
     FrozenBody, FrozenBodyType, FrozenSector, FrozenSectors, GeneratedBodyId, ObserverBody,
     PendingSectorShip, PendingSectorStation, ReadySectors, SectorAsteroid, SectorCoord,
     SectorGenerationInput, SectorGenerator, SectorJobStats, SectorManifest, SectorRoot,
-    SectorSnapshotError, ThawedAfter, WorldClock, WorldConfig, WorldObserver,
+    ThawedAfter, WorldClock, WorldConfig, WorldObserver,
 };
 
 /// Arm `config` around `centre` with nothing live yet, so the arming frame's
@@ -161,32 +160,8 @@ fn docking_hull(app: &mut App, at: Vec3, rotation: Quat, parent: Option<Entity>)
     ship
 }
 
-/// The `fore` docking port `docking_hull` builds `ship` with.
-fn fore_section(world: &mut World, ship: Entity) -> Entity {
-    world
-        .query::<(Entity, &EntityId, &ChildOf)>()
-        .iter(world)
-        .find(|(_, id, child_of)| id.0 == "fore" && child_of.parent() == ship)
-        .map(|(entity, ..)| entity)
-        .expect("the hull has a fore section")
-}
-
 /// The prototype a thawed ship's own `fore` docking port resolves against.
 const TEST_DOCKING_SECTION_ID: &str = "test_docking";
-
-/// A single-section design naming `TEST_DOCKING_SECTION_ID` as `fore`: what a
-/// thawed `docking_hull` ship resolves its frozen `fore` section against.
-fn docking_hull_design() -> SpaceshipDesign {
-    SpaceshipDesign(ShipDesignSource::Inline(ShipDesign {
-        sections: vec![SpaceshipSectionConfig {
-            id: "fore".into(),
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
-        }],
-        ..default()
-    }))
-}
 
 /// Load `TEST_DOCKING_SECTION_ID` into `app`'s section catalog, alongside the
 /// hull prototype `ship_app` already seeds it with.
@@ -197,8 +172,7 @@ fn load_docking_section(app: &mut App) {
         .push(SectionConfig {
             base: BaseSectionConfig {
                 id: TEST_DOCKING_SECTION_ID.to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Docking(DockingSectionConfig::default()),
@@ -778,7 +752,7 @@ fn wreckable(input: SectorGenerationInput) -> SectorManifest {
     aft.position = Vec3::Z;
     aft.source = SectionSource::prototype(TEST_TURRET_SECTION_ID);
     design.sections.push(aft);
-    fought.spawn.inventory = ShipInventoryStock::new([(ItemRoleType::IronOre.into(), 10)]);
+    fought.spawn.inventory = ShipInventoryStock::new([("IronOre".into(), 10)]);
     let held = ship(
         sector_id(input.coord, "ship", 1),
         centre + Meters3::new(0.0, 0.0, quarter),
@@ -809,6 +783,12 @@ fn unfinished_ship_app() -> App {
     ));
     app.insert_resource(test_sections());
     app.insert_resource(test_research());
+    app.insert_resource(GameRecipes::new([RecipeDesign {
+        id: format!("assemble_{TEST_HULL_SECTION_ID}").as_str().into(),
+        inputs: vec![("HullPlate".into(), 1)],
+        output: RecipeOutput::Section(TEST_HULL_SECTION_ID.into()),
+        duration_secs: None,
+    }]));
     app.insert_resource(test_items());
     app.init_resource::<nova_gameplay::inventory::CargoCanisterIdAllocator>();
     app.init_resource::<Remeshes>();
@@ -855,8 +835,7 @@ fn wreck_home(app: &mut App) -> (Entity, Entity) {
         .push(SectionConfig {
             base: BaseSectionConfig {
                 id: TEST_TURRET_SECTION_ID.to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig::default()),
@@ -926,7 +905,7 @@ fn wreck_home(app: &mut App) -> (Entity, Entity) {
     world
         .get_mut::<ShipInventory>(fought)
         .expect("a ship has a hold")
-        .remove(&ItemRoleType::IronOre.into(), 7);
+        .remove(&"IronOre".into(), 7);
     world.entity_mut(fought).insert(ShipCredits(0));
     settle(app);
     (rock, fought)
@@ -1252,7 +1231,7 @@ fn a_snapshot_of_the_live_world_reads_back_as_the_same_world() {
     let id = world
         .resource_mut::<nova_gameplay::inventory::CargoCanisterIdAllocator>()
         .mint();
-    let contents = CargoCanister::new(&test_items(), &ItemRoleType::IronOre.into(), 4);
+    let contents = CargoCanister::new(&test_items(), &"IronOre".into(), 4);
     world.spawn((
         cargo_canister(
             contents.clone(),
@@ -1283,8 +1262,7 @@ fn a_snapshot_of_the_live_world_reads_back_as_the_same_world() {
         .push(SectionConfig {
             base: BaseSectionConfig {
                 id: TEST_TURRET_SECTION_ID.to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig::default()),
@@ -1551,13 +1529,15 @@ fn station_dock_home(input: SectorGenerationInput) -> SectorManifest {
     let StationDesignSource::Inline(design) = &mut dock.spawn.design else {
         unreachable!("the test station is inline");
     };
-    design.hull.sections.push(SpaceshipSectionConfig {
-        id: "spare".into(),
-        position: Vec3::new(0.0, 1.0, 0.0),
-        rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
-    });
-    design.kept_port = "spare".into();
+    design.hull.sections.insert(
+        0,
+        SpaceshipSectionConfig {
+            id: "spare".into(),
+            position: Vec3::new(0.0, 1.0, 0.0),
+            rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
+        },
+    );
     manifest.stations.push(dock);
     let mut visitor = ship(
         sector_id(input.coord, "ship", 0),
@@ -2307,8 +2287,8 @@ fn a_loose_canister_freezes_with_the_cell_it_drifts_in() {
         .resource_mut::<nova_gameplay::inventory::CargoCanisterIdAllocator>()
         .mint();
     let items = test_items();
-    let mut contents = CargoCanister::new(&items, &ItemRoleType::IronOre.into(), 4);
-    contents.add(&items, &ItemRoleType::WaterIce.into(), 2);
+    let mut contents = CargoCanister::new(&items, &"IronOre".into(), 4);
+    contents.add(&items, &"WaterIce".into(), 2);
     let at = Transform::from_translation(home.centre(edge).to_engine() + Vec3::Y * 40.0);
     let canister = world
         .spawn((
@@ -2351,10 +2331,8 @@ fn a_loose_canister_freezes_with_the_cell_it_drifts_in() {
 /// hull section's 100 kg hold.
 fn laden_ship(input: SectorGenerationInput) -> SectorManifest {
     let mut manifest = one_ship(input);
-    manifest.ships[0].spawn.inventory = ShipInventoryStock::new([
-        (ItemRoleType::IronOre.into(), 5),
-        (ItemRoleType::PdcRound.into(), 200),
-    ]);
+    manifest.ships[0].spawn.inventory =
+        ShipInventoryStock::new([("IronOre".into(), 5), ("PdcRound".into(), 200)]);
     manifest
 }
 
@@ -2387,23 +2365,20 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
     let mut app = unfinished_ship_app();
     app.add_plugins((MiningPlugin { render: false }, WreckCargoPlugin));
     app.finish();
-    {
+    let hull_id = {
         let mut sections = app.world_mut().resource_mut::<GameSections>();
         let hull = &mut sections.0[0].base;
-        // The test hull has no health by default, and a hit of nothing
-        // destroys nothing.
         hull.health = 100.0;
-        hull.build = BuildRecipe {
-            credits: 80,
-            // 15 composites and a panel, 930 kg: with the hold, two canisters.
-            parts: [("Composite", 30), ("Panel", 3)]
-                .into_iter()
-                .map(|(item, count)| (ItemDesignId::from(item), count))
-                .collect(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
-    }
+        hull.id.clone()
+    };
+    // 15 composites and a panel, 930 kg: with the hold, two canisters.
+    app.insert_resource(GameRecipes::new([
+        nova_gameplay::test_support::test_section_recipe(
+            &hull_id,
+            &[("Composite", 30), ("Panel", 3)],
+        ),
+    ]));
+    app.init_resource::<GameSalvageConsts>();
     let home = SectorCoord::ORIGIN;
     arm(app.world_mut(), answering(laden_ship), home);
     materialize::<Answers>(app.world_mut(), home, far());

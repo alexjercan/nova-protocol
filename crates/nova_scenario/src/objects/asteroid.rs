@@ -24,7 +24,10 @@ use super::{
     asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt},
 };
-use crate::mining::prelude::{MinedCanisterQueue, MinedOre};
+use crate::mining::{
+    prelude::{MinedCanisterQueue, MinedOre},
+    NovaMinedCanisters,
+};
 
 /// The asteroid scenario object and its config, the prepared-geometry half of
 /// the spawn, the radius, mass, mesh and texture components, the
@@ -33,9 +36,10 @@ pub mod prelude {
     pub use super::{
         asteroid_scenario_object, asteroid_scenario_object_prepared, asteroid_seed_from_id,
         freeze_asteroid, prepare_asteroid_geometry, prepare_frozen_asteroid, thaw_asteroid,
-        AsteroidConfig, AsteroidMarker, AsteroidPlugin, AsteroidRadius, AsteroidRenderMesh,
-        AsteroidSeed, AsteroidTexture, FrozenAsteroid, PlanetHeight, PlanetHeightNoise,
-        PreparedAsteroid, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_GEOMETRIC_FACTOR_MIN,
+        AsteroidConfig, AsteroidDesignId, AsteroidMarker, AsteroidPlugin, AsteroidRadius,
+        AsteroidRenderMesh, AsteroidSeed, AsteroidTexture, FrozenAsteroid, PlanetHeight,
+        PlanetHeightNoise, PreparedAsteroid, ASTEROID_GEOMETRIC_FACTOR_MAX,
+        ASTEROID_GEOMETRIC_FACTOR_MIN,
     };
 }
 
@@ -53,6 +57,9 @@ pub mod prelude {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct AsteroidConfig {
+    /// The blueprint selected by `.nova` lowering, if this is a blueprint instance.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub design_id: Option<AsteroidDesignId>,
     /// Nominal radius; drives mesh scale.
     pub radius: Meters,
     /// Initial velocity in meters per second on each axis. Required; zero is
@@ -322,6 +329,9 @@ pub fn asteroid_scenario_object_prepared(
     seed: u32,
     geometry: PreparedAsteroid,
 ) {
+    if let Some(id) = &config.design_id {
+        entity.insert(id.clone());
+    }
     assert!(
         config.initial_velocity.is_finite(),
         "asteroid_scenario_object_prepared: initial velocity {:?} is not finite",
@@ -427,6 +437,10 @@ pub fn asteroid_scenario_object_prepared(
 #[derive(Component, Clone, Debug, Reflect)]
 pub struct AsteroidMarker;
 
+/// The `.nova` blueprint of a live asteroid, distinct from its placed entity ID.
+#[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
+pub struct AsteroidDesignId(pub String);
+
 /// The asteroid's surface texture ref (from [`AsteroidConfig::texture`]),
 /// carried on the root; `insert_asteroid_render` resolves it to a live handle
 /// for the generated mesh's material.
@@ -475,6 +489,11 @@ pub struct FrozenAsteroid {
     pending_seed: Option<u8>,
     mined_ore: Option<MinedOre>,
     mined_queue: Option<MinedCanisterQueue>,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    nova_mined: Option<NovaMinedCanisters>,
 }
 
 impl FrozenAsteroid {
@@ -485,6 +504,11 @@ impl FrozenAsteroid {
             self.mined_queue
                 .iter()
                 .flat_map(MinedCanisterQueue::canisters)
+                .chain(
+                    self.nova_mined
+                        .iter()
+                        .flat_map(NovaMinedCanisters::canisters),
+                )
                 .flat_map(|canister| canister.stacks().map(|(item, _)| item)),
         )
     }
@@ -633,6 +657,7 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
         pending_seed,
         mined_ore: world.get::<MinedOre>(node).cloned(),
         mined_queue: world.get::<MinedCanisterQueue>(node).cloned(),
+        nova_mined: world.get::<NovaMinedCanisters>(node).cloned(),
     })
 }
 
@@ -682,6 +707,7 @@ pub fn thaw_asteroid(
         pending_seed,
         mined_ore,
         mined_queue,
+        nova_mined,
     } = frozen;
     let PreparedAsteroid {
         mesh,
@@ -771,6 +797,9 @@ pub fn thaw_asteroid(
     }
     if let Some(queue) = mined_queue {
         node.insert(queue);
+    }
+    if let Some(pending) = nova_mined {
+        node.insert(pending);
     }
 }
 
@@ -1497,6 +1526,7 @@ mod tests {
     /// are in world units - a 200 m rock is 20 of them.
     fn rock(radius: Meters) -> AsteroidConfig {
         AsteroidConfig {
+            design_id: None,
             kind: KIND_ROCK.into(),
             destroy_sound: None,
             radius,

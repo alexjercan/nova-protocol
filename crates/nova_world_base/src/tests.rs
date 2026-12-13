@@ -4,8 +4,7 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack};
 use nova_events::prelude::{Meters, Meters3, WorldExtentType};
 use nova_gameplay::prelude::{
-    Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ItemRoleType, ShipRoleType,
-    ShipSizeType,
+    Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType,
@@ -50,10 +49,9 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
         &loaded(),
         &styles(),
         &nova_gameplay::test_support::test_items(),
-        &nova_gameplay::prelude::GameConsumables::default(),
-        &nova_gameplay::prelude::GameRecipes::default(),
+        &crate::test_support::fixture_recipes(),
         &crate::test_support::fixture_research(),
-        &nova_gameplay::prelude::GameTradeProfiles::default(),
+        &crate::test_support::fixture_cargo(),
         WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and archetype has a style")
@@ -105,8 +103,8 @@ fn world(on: ScenarioWorldType) -> World {
     world.insert_resource(styles());
     world.insert_resource(nova_gameplay::test_support::test_items());
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
-    world.init_resource::<nova_gameplay::prelude::GameRecipes>();
-    world.init_resource::<GameTradeProfiles>();
+    world.insert_resource(crate::test_support::fixture_recipes());
+    world.insert_resource(crate::test_support::fixture_cargo());
     world.insert_resource(crate::test_support::fixture_research());
     world
 }
@@ -263,11 +261,8 @@ fn every_planned_ship_carries_goods_its_hold_fits_and_credits() {
                         ship.id
                     );
                     assert!(spawn.lootable, "derelict {} is not lootable", ship.id);
-                    plateless_wrecks += usize::from(
-                        !stacks
-                            .iter()
-                            .any(|(item, _)| item.as_str() == ItemRoleType::HullPlate.id()),
-                    );
+                    plateless_wrecks +=
+                        usize::from(!stacks.iter().any(|(item, _)| item.as_str() == "HullPlate"));
                     1..=500
                 }
             };
@@ -474,7 +469,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x0eb7_1cc5_11c5_fee4,
+        0xa3ae_1d45_26a1_9e1e,
         "the pinned window's bodies changed"
     );
 }

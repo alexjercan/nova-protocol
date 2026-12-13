@@ -3,15 +3,13 @@
 //! A form is the config walked by reflection, the same walk a scenario's nodes
 //! get. What reflection cannot reach is written here by hand. A section's mesh
 //! and its destroy sound are `#[reflect(ignore)]`, so they are text with a
-//! rule. A build recipe's parts, a start role's stock and a campaign's member
+//! rule. A start role's stock and a campaign's member
 //! list are list editors ([`RowValue::List`]): a row per entry, picked from
 //! the ids the mod sees. A theme's palette is the fixed colour set, drawn as a
 //! grid of swatches ([`RowValue::Palette`]).
 
 use bevy::{prelude::*, reflect::PartialReflect};
-use nova_gameplay::prelude::{
-    ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ShipInventoryStock,
-};
+use nova_gameplay::prelude::{ItemDesign, ItemDesignId, ShipInventoryStock};
 use nova_modding::prelude::Content;
 use nova_ship::prelude::{RenderMeshTransform, SectionCollider, SectionConfig};
 use nova_ui::theme::{UiColorType, UiPalette, UiThemeConfig};
@@ -66,8 +64,6 @@ impl AssetTextType {
 /// A list field of the item, edited a row at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AssetListType {
-    /// A section's build recipe: an item and a count a row.
-    Parts,
     /// A start role's kit stock: an item and a count a row.
     Stock,
     /// A campaign's member scenarios, in play order.
@@ -78,7 +74,6 @@ impl AssetListType {
     /// The undo step an edit of this list records.
     pub(crate) fn edit_label(self) -> &'static str {
         match self {
-            Self::Parts => "Edit Parts",
             Self::Stock => "Edit Stock",
             Self::Scenarios => "Edit Scenarios",
         }
@@ -86,22 +81,18 @@ impl AssetListType {
 
     /// Whether a row carries a count.
     pub(crate) fn counted(self) -> bool {
-        matches!(self, Self::Parts | Self::Stock)
+        matches!(self, Self::Stock)
     }
 
-    /// Whether `item` may stand on a row: a build recipe takes only items of
-    /// the Parts category, which is what the recipe lint holds it to.
+    /// Whether `item` has the content kind the row needs.
     pub(crate) fn takes(self, item: &Content) -> bool {
-        match (self, item) {
-            (Self::Parts, Content::Item(design)) => design.category == ItemCategoryType::Parts,
-            _ => item.kind() == self.names_kind(),
-        }
+        item.kind() == self.names_kind()
     }
 
     /// The content kind a row names.
     pub(crate) fn names_kind(self) -> &'static str {
         match self {
-            Self::Parts | Self::Stock => "item",
+            Self::Stock => "item",
             Self::Scenarios => "scenario",
         }
     }
@@ -109,7 +100,6 @@ impl AssetListType {
     /// A row's content kind with its article, for a refusal.
     pub(crate) fn noun(self) -> &'static str {
         match self {
-            Self::Parts => "a Parts item",
             Self::Stock => "an item",
             Self::Scenarios => "a scenario",
         }
@@ -118,7 +108,6 @@ impl AssetListType {
     /// What the add row says.
     pub(crate) fn add_word(self) -> &'static str {
         match self {
-            Self::Parts => "Add part",
             Self::Stock => "Add item",
             Self::Scenarios => "Add scenario",
         }
@@ -204,11 +193,9 @@ pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
         Content::Palette(config) => config,
         Content::StartRole(config) => config,
         Content::Item(config) => config,
-        Content::PriceTable(config) => config,
-        Content::TradeProfile(config) => config,
+        Content::Cargo(config) => config,
         Content::Recipe(config) => config,
         Content::Consumable(config) => config,
-        Content::ResearchPack(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_ref(),
@@ -217,6 +204,8 @@ pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
         | Content::Ship(_)
         | Content::Station(_)
         | Content::Lesson(_)
+        | Content::Job(_)
+        | Content::HullRepair(_)
         | Content::ResearchNode(_) => return None,
     })
 }
@@ -229,11 +218,9 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
         Content::Palette(config) => config,
         Content::StartRole(config) => config,
         Content::Item(config) => config,
-        Content::PriceTable(config) => config,
-        Content::TradeProfile(config) => config,
+        Content::Cargo(config) => config,
         Content::Recipe(config) => config,
         Content::Consumable(config) => config,
-        Content::ResearchPack(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_mut(),
@@ -242,20 +229,20 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
         | Content::Ship(_)
         | Content::Station(_)
         | Content::Lesson(_)
+        | Content::Job(_)
+        | Content::HullRepair(_)
         | Content::ResearchNode(_) => return None,
     })
 }
 
 /// What one field of `item` breaks against another, in the words the unit
-/// slot shows, or `None` when its fields agree. The cross-field rule of
-/// `item_faults`: a traded lot never bids above its ask, or buying and
-/// selling back would gain credits.
+/// slot shows, or `None` when its fields agree.
 pub(crate) fn form_fault(item: &Content) -> Option<String> {
     match item {
         Content::Item(ItemDesign {
-            market: ItemMarketType::Traded { ask_cr, bid_cr, .. },
+            target_price_cr: Some(0),
             ..
-        }) if bid_cr > ask_cr => Some(format!("bid over ask {ask_cr}")),
+        }) => Some("price must be above 0".to_string()),
         _ => None,
     }
 }
@@ -313,14 +300,6 @@ fn counted_entries<'a>(stacks: impl Iterator<Item = (&'a ItemDesignId, u32)>) ->
 /// The rows `kind` reads as on `item`.
 pub(crate) fn list_entries(item: &Content, kind: AssetListType) -> Vec<ListEntry> {
     match (item, kind) {
-        (Content::Section(config), AssetListType::Parts) => counted_entries(
-            config
-                .base
-                .build
-                .parts
-                .iter()
-                .map(|(id, count)| (id, *count)),
-        ),
         (Content::StartRole(role), AssetListType::Stock) => {
             counted_entries(role.kit.stock.stacks())
         }
@@ -412,9 +391,6 @@ pub(crate) fn set_list_entries(
             .collect::<Vec<_>>()
     };
     match (item, kind) {
-        (Content::Section(config), AssetListType::Parts) => {
-            config.base.build.parts = counted().into_iter().collect();
-        }
         (Content::StartRole(role), AssetListType::Stock) => {
             role.kit.stock = ShipInventoryStock::new(counted());
         }
@@ -544,30 +520,9 @@ fn section_rows(config: &SectionConfig, rows: &mut Vec<InspectorRow>) {
     let mut base = Vec::new();
     walk_edited(&config.base, FieldRoot::Asset, Vec::new(), &mut base);
     base.retain(|row| {
-        !is_under(row, "id")
-            && !is_under(row, "collider")
-            && !is_under(row, "link_points")
-            && row.path.get(1) != Some(&PathStep::Field("parts".to_string()))
+        !is_under(row, "id") && !is_under(row, "collider") && !is_under(row, "link_points")
     });
     rows.extend(base);
-    // Beside the rest of its group: a group heading repeats after any other row.
-    let build = "Build".to_string();
-    let after = rows
-        .iter()
-        .rposition(|row| row.group.first() == Some(&build))
-        .map_or(rows.len(), |last| last + 1);
-    rows.insert(
-        after,
-        InspectorRow {
-            group: vec![build],
-            ..list_row(
-                AssetListType::Parts,
-                "Parts",
-                &Content::Section(Box::new(config.clone())),
-            )
-        }
-        .saying("What the section costs in items: an item and a count a row."),
-    );
     let mut sound = text_row(
         AssetTextType::DestroySound,
         "Destroy Sound",
@@ -750,11 +705,7 @@ fn palette_row(theme: &UiThemeConfig, inherited: &UiPalette) -> InspectorRow {
 /// The rows of the bench's root: the item itself. `inherited` is the palette
 /// a UI theme takes from the themes it inherits, and empty for anything else.
 pub(crate) fn asset_rows(item: &Content, inherited: &UiPalette) -> Vec<InspectorRow> {
-    let mut rows = match item {
-        Content::PriceTable(_) => vec![fixed(FieldRoot::Asset, "Id", item.id())
-            .saying("A mod states one price table, and it replaces the base table whole.")],
-        _ => vec![id_row(item)],
-    };
+    let mut rows = vec![id_row(item)];
     match item {
         Content::Section(config) => section_rows(config, &mut rows),
         other => form_rows(other, inherited, &mut rows),

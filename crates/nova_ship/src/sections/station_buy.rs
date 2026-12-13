@@ -20,7 +20,7 @@
 
 use bevy::prelude::Name;
 use nova_gameplay::prelude::{
-    Allegiance, BuildRecipe, GameItems, OwnedStationMarker, ShipInventory,
+    Allegiance, GameItems, GameRecipes, OwnedStationMarker, ShipInventory,
 };
 
 use super::parked_hull::hull_price_cr;
@@ -72,7 +72,8 @@ pub const STATION_OWNERSHIP_FACTOR: (u64, u64) = (2, 1);
 /// credits. Wide so no station overflows it.
 pub fn station_price_cr<'a>(
     items: &GameItems,
-    recipes: impl IntoIterator<Item = &'a BuildRecipe>,
+    recipes: &GameRecipes,
+    sections: impl IntoIterator<Item = &'a str>,
     stock: &ShipInventory,
     credits_cr: u32,
 ) -> u64 {
@@ -87,7 +88,8 @@ pub fn station_price_cr<'a>(
         })
         .sum();
     let (numerator, denominator) = STATION_OWNERSHIP_FACTOR;
-    (hull_price_cr(items, recipes) + stock_cr + u64::from(credits_cr)).saturating_mul(numerator)
+    (hull_price_cr(items, recipes, sections) + stock_cr + u64::from(credits_cr))
+        .saturating_mul(numerator)
         / denominator
 }
 
@@ -168,7 +170,10 @@ pub fn plan_station_buy(
 mod tests {
     use nova_gameplay::prelude::ItemDesignId;
 
-    use super::{super::parked_hull::tests::items, *};
+    use super::{
+        super::parked_hull::tests::{items, recipes},
+        *,
+    };
 
     /// The price is every recipe at ask, the hold at ask and the credits,
     /// twice over.
@@ -176,20 +181,15 @@ mod tests {
     fn a_station_costs_twice_its_sections_stock_and_credits_at_ask() {
         let items = items();
         let plate = ItemDesignId::from("plate");
-        let recipe = BuildRecipe {
-            credits: 30,
-            parts: [(plate.clone(), 2)].into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
-        // Two sections at 30 + 2 x 10 each; a hold of 5 plates at ask 10.
+        let recipes = recipes();
+        let ask = items.design(&plate).traded_price().buy_cr(1);
         let stock = ShipInventory::new(&items, 1_000_000, [(plate, 5)]);
         assert_eq!(
-            station_price_cr(&items, [&recipe, &recipe], &stock, 400),
-            (2 * (30 + 2 * 10) + 5 * 10 + 400) * 2
+            station_price_cr(&items, &recipes, ["pdc", "pdc"], &stock, 400),
+            (2 * (2 * ask) + 5 * ask + 400) * 2
         );
         assert_eq!(
-            station_price_cr(&items, [], &ShipInventory::default(), 0),
+            station_price_cr(&items, &recipes, [], &ShipInventory::default(), 0),
             0
         );
     }

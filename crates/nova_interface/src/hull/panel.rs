@@ -640,10 +640,13 @@ pub(crate) fn repair_card_need(
     disabled: bool,
     requested: Option<u32>,
     stock: u32,
+    repair_health: f32,
 ) -> u32 {
-    let full = plate_repair_limit(health, disabled, u32::MAX);
+    let full = plate_repair_limit(health, disabled, u32::MAX, repair_health);
     match requested {
-        Some(requested) if requested > 0 && plate_repair_limit(health, disabled, stock) > 0 => {
+        Some(requested)
+            if requested > 0 && plate_repair_limit(health, disabled, stock, repair_health) > 0 =>
+        {
             requested.min(full)
         }
         _ => full,
@@ -781,7 +784,12 @@ pub(crate) fn update_hull_panel(
     // no-section state rather than panic on a query the scene has not
     // caught up to yet.
     let inventory = q_inventory.single().ok();
-    let stock = inventory.map_or(0, |(inventory, jobs, ..)| free_plates(inventory, jobs));
+    let stock = selected
+        .as_ref()
+        .zip(inventory)
+        .map_or(0, |(view, (inventory, jobs, ..))| {
+            free_plates(inventory, jobs, &view.repair_rule.0)
+        });
     // A section under repair takes no second job: its Repair block hides
     // and the In progress row shows the running one.
     let busy = |view: &HullSectionView| {
@@ -791,20 +799,35 @@ pub(crate) fn update_hull_panel(
     };
     let selected = inventory.and(selected);
     if runtime.repair_target != runtime.selected {
-        runtime.requested_plates = selected
-            .as_ref()
-            .map(|view| plate_repair_limit(view.health.as_ref(), view.disabled, stock));
+        runtime.requested_plates = selected.as_ref().map(|view| {
+            plate_repair_limit(
+                view.health.as_ref(),
+                view.disabled,
+                stock,
+                view.repair_rule.1,
+            )
+        });
         if runtime.selected.is_none()
             || (inventory.is_some()
                 && selected.as_ref().is_none_or(|view| {
-                    plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0
+                    plate_repair_limit(
+                        view.health.as_ref(),
+                        view.disabled,
+                        u32::MAX,
+                        view.repair_rule.1,
+                    ) > 0
                 }))
         {
             runtime.repair_target = runtime.selected;
         }
     }
     let limit = selected.as_ref().map_or(0, |view| {
-        plate_repair_limit(view.health.as_ref(), view.disabled, stock)
+        plate_repair_limit(
+            view.health.as_ref(),
+            view.disabled,
+            stock,
+            view.repair_rule.1,
+        )
     });
     // The draft follows the amount row: plates arriving at `0 / 0` open it
     // at Max, as a selection does, and a draft past a shrunk limit drops to
@@ -826,7 +849,14 @@ pub(crate) fn update_hull_panel(
         .as_ref()
         .filter(|_| !read_only)
         .filter(|view| !busy(view))
-        .is_some_and(|view| plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0);
+        .is_some_and(|view| {
+            plate_repair_limit(
+                view.health.as_ref(),
+                view.disabled,
+                u32::MAX,
+                view.repair_rule.1,
+            ) > 0
+        });
     // An UNBOUND weapon is the one that most needs a key, so a section that
     // takes a binding offers Rebind with or without one.
     let rebind = !read_only
@@ -1009,29 +1039,36 @@ pub(crate) fn update_hull_section_views(
     let Some(items) = items.as_deref() else {
         return;
     };
-    let stock = holds
-        .p0()
-        .single()
-        .map_or(0, |(inventory, jobs)| free_plates(inventory, jobs));
+    let stock = selected.as_ref().map_or(0, |view| {
+        holds.p0().single().map_or(0, |(inventory, jobs)| {
+            free_plates(inventory, jobs, &view.repair_rule.0)
+        })
+    });
     let planner = holds.p1();
     let card = selected.as_ref().map(|view| {
         let health = view.health.as_ref();
-        let need = repair_card_need(health, view.disabled, runtime.requested_plates, stock);
+        let need = repair_card_need(
+            health,
+            view.disabled,
+            runtime.requested_plates,
+            stock,
+            view.repair_rule.1,
+        );
         let from = view.integrity().unwrap_or(1.0);
-        let to = plan_plate_repair(health, view.disabled, need, u32::MAX)
+        let to = plan_plate_repair(health, view.disabled, need, u32::MAX, view.repair_rule.1)
             .ok()
             .zip(health)
             .map_or(from, |(repair, health)| {
                 (repair.current / health.max).clamp(0.0, 1.0)
             });
-        let plate_id = ItemDesignId::from(ItemRoleType::HullPlate);
-        let plate = items.design(&plate_id);
+        let plate_id = &view.repair_rule.0;
+        let plate = items.design(plate_id);
         let parts = BTreeMap::from([(plate_id.clone(), need)]);
         // The Catalogue view and a hidden Repair form show no card.
         let plan_parts =
             runtime.view != HullViewType::Catalogue && runtime.panel_repairable && need > stock;
         let (cover, craft_rows) = card_craft(planner.as_ref().filter(|_| plan_parts), &parts, None);
-        let (queued, craft) = cover.get(&plate_id).copied().unwrap_or_default();
+        let (queued, craft) = cover.get(plate_id).copied().unwrap_or_default();
         RepairCardView {
             code: view.code.clone(),
             family: SectionIconType::of(view.kind),
@@ -1043,7 +1080,7 @@ pub(crate) fn update_hull_section_views(
                 queued,
                 craft,
             },
-            secs: (PLATE_REPAIR_SECS * need as f32).round() as u32,
+            secs: (view.repair_rule.2 * need as f32).round() as u32,
             from,
             to,
             craft: craft_rows,

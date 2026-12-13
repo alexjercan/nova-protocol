@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use nova_gameplay::prelude::{kg_text, GameItems, GameResearchTree, ItemCategoryType};
+use nova_gameplay::prelude::{kg_text, GameItems, GameResearchTree};
 use nova_ship::prelude::{GameStyles, SectionKind};
 
 use super::{ship::check_design_sections, KnownSections, LintIssue};
@@ -22,14 +22,13 @@ use crate::prelude::*;
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
-/// - the hull has a Docking section but `kept_port` names none of them;
 /// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
 ///   station states the share of its hull it collapses at;
 /// - `research` names a node the merged `research` tree lacks, lists one
 ///   twice, lacks the tree's root or holds a node without one it needs;
-/// - `stock` names an item `items` does not hold or a Research item, which
+/// - `stock` names an item `items` does not hold or a craft-only item, which
 ///   no station stock lists, or weighs more than the hull's hold;
-/// - `storage_cap_g` is zero: every living station offers storage.
+/// - the hull has no Hull section, leaving zero derived storage capacity.
 pub fn lint_station_design(
     id: &str,
     design: &StationDesign,
@@ -62,22 +61,10 @@ pub fn lint_station_design(
             .iter()
             .any(|section| wanted(&section.config.kind))
     };
-    // A hull with no Docking section has no port to keep: the missing port
-    // is the one fault, not a second one about `kept_port`.
     if !has(|kind| matches!(kind, SectionKind::Docking(_))) {
         issues.push(LintIssue::error(
             source,
             format!("station '{id}': no Docking section; nothing could dock with it"),
-        ));
-    } else if !resolved.sections.iter().any(|section| {
-        section.id == design.kept_port && matches!(section.config.kind, SectionKind::Docking(_))
-    }) {
-        issues.push(LintIssue::error(
-            source,
-            format!(
-                "station '{id}': kept_port '{}' names no Docking section of the hull",
-                design.kept_port
-            ),
         ));
     }
     for section in &resolved.sections {
@@ -131,7 +118,7 @@ pub fn lint_station_design(
             ));
         }
     }
-    if let Some(root) = research.root() {
+    for root in research.starting_nodes() {
         if !held.contains(&root.id) {
             issues.push(LintIssue::error(
                 source,
@@ -148,10 +135,12 @@ pub fn lint_station_design(
             format!("station '{id}': research {fault}"),
         ));
     }
-    if design.storage_cap_g == 0 {
+    if resolved.cargo_capacity_g() == 0 {
         issues.push(LintIssue::error(
             source,
-            format!("station '{id}': storage_cap_g is 0; every living station offers storage"),
+            format!(
+                "station '{id}': hull has no Hull section; every living station offers storage"
+            ),
         ));
     }
 
@@ -165,13 +154,10 @@ pub fn lint_station_design(
                     format!("station '{id}': unknown item '{item}'"),
                 ));
             }
-            Some(stocked) if stocked.category == ItemCategoryType::Research => {
+            Some(stocked) if !stocked.is_traded() => {
                 issues.push(LintIssue::error(
                     source,
-                    format!(
-                        "station '{id}': stock lists the Research item '{item}'; no station \
-                         stock lists a research pack"
-                    ),
+                    format!("station '{id}': stock lists craft-only item '{item}'"),
                 ));
             }
             Some(_) => {}
@@ -200,8 +186,8 @@ pub fn lint_station_design(
 mod tests {
     use bevy::prelude::*;
     use nova_gameplay::prelude::{
-        Allegiance, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        ResearchNodeDesignId, ShipInventoryStock,
+        Allegiance, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ResearchNodeDesignId,
+        ShipInventoryStock,
     };
     use nova_ship::prelude::{
         BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig, HullSectionConfig,
@@ -220,14 +206,11 @@ mod tests {
 
     /// A root that opens the plate, and a node past it.
     fn tree() -> GameResearchTree {
-        use nova_gameplay::prelude::{
-            CraftTierType, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-        };
+        use nova_gameplay::prelude::{ResearchEffectType, ResearchNodeDesign};
         let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
             id: ResearchNodeDesignId::from(id),
             name: id.to_string(),
             about: id.to_string(),
-            tier: CraftTierType::T1,
             needs: needs
                 .iter()
                 .map(|need| ResearchNodeDesignId::from(*need))
@@ -235,9 +218,10 @@ mod tests {
             units: 0,
             unit_secs: 0.0,
             packs: Default::default(),
-            effects: vec![ResearchEffectType::UnlockSection(PLATE.to_string())],
+            effects: vec![ResearchEffectType::UnlockRecipe(
+                format!("assemble_{}", PLATE).as_str().into(),
+            )],
             repeats: false,
-            generation: ResearchGenerationType::Always { threshold: 0.0 },
         };
         GameResearchTree::new([node(CORE, &[]), node(PLATING, &[CORE])])
     }
@@ -275,19 +259,15 @@ mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Parts,
                 mass_g: 50_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 1,
-                    bid_cr: 1,
-                },
+                target_price_cr: Some(1),
             },
             ItemDesign {
                 id: ItemDesignId::from("pack"),
                 name: "Pack".to_string(),
                 about: String::new(),
-                category: ItemCategoryType::Research,
+                category: ItemCategoryType::Material,
                 mass_g: 40_000,
-                market: ItemMarketType::CraftOnly,
+                target_price_cr: None,
             },
         ])
     }
@@ -319,10 +299,8 @@ mod tests {
             },
             research: vec![ResearchNodeDesignId::from(CORE)],
             advancement: 0.0,
-            storage_cap_g: 100_000,
             stock: ShipInventoryStock::new([(ItemDesignId::from("crate"), 1)]),
             credits: 100,
-            kept_port: "port".to_string(),
         }
     }
 
@@ -388,20 +366,6 @@ mod tests {
     }
 
     #[test]
-    fn a_kept_port_that_names_no_docking_section_is_refused() {
-        for kept in ["bridge", "no_such_port"] {
-            let mut design = sound();
-            design.kept_port = kept.to_string();
-            let found = errors(&design);
-            assert!(
-                found.iter().any(|message| message
-                    .contains(&format!("kept_port '{kept}' names no Docking section"))),
-                "{found:?}"
-            );
-        }
-    }
-
-    #[test]
     fn a_station_with_a_thruster_or_no_controller_is_refused() {
         let mut design = sound();
         design.hull.sections[1] = placed("bridge", DRIVE, 1.0);
@@ -442,12 +406,13 @@ mod tests {
     }
 
     #[test]
-    fn a_station_with_no_storage_cap_is_refused() {
+    fn a_station_with_no_hull_section_is_refused() {
         let mut uncapped = sound();
-        uncapped.storage_cap_g = 0;
+        uncapped.hull.sections.truncate(2);
+        uncapped.stock = ShipInventoryStock::default();
         assert!(errors(&uncapped)
             .iter()
-            .any(|message| message.contains("storage_cap_g is 0")),);
+            .any(|message| message.contains("no Hull section")),);
     }
 
     #[test]
@@ -469,13 +434,13 @@ mod tests {
     }
 
     #[test]
-    fn a_research_item_in_a_station_stock_is_refused() {
+    fn a_craft_only_item_in_station_stock_is_refused() {
         let mut stocked = sound();
         stocked.stock = ShipInventoryStock::new([(ItemDesignId::from("pack"), 1)]);
         assert!(
             errors(&stocked)
                 .iter()
-                .any(|message| message.contains("stock lists the Research item 'pack'")),
+                .any(|message| message.contains("stock lists craft-only item 'pack'")),
             "{:?}",
             errors(&stocked)
         );
@@ -496,6 +461,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Station(StationConfig {
+                    market: None,
                     design: StationDesignSource::Prototype(design.into()),
                     allegiance: Allegiance::Neutral,
                     derelict: false,
@@ -512,7 +478,6 @@ mod tests {
                 &known(&["test_scenario"]),
                 &GameItems::default(),
                 &GameStyles::default(),
-                &nova_gameplay::prelude::GameTradeProfiles::default(),
             )
         };
         let unknown = lint("no_such_station");

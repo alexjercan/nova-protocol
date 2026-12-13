@@ -318,8 +318,7 @@ fn distinct(
 }
 
 /// Every combination of `keys`' words, the first key's words varying
-/// slowest: a new price rule takes the next category for the first cluster
-/// before it moves to the next cluster.
+/// slowest.
 fn combinations(keys: &[Key]) -> impl Iterator<Item = Vec<String>> + '_ {
     let total: usize = keys.iter().map(|key| key.words.len().max(1)).product();
     (0..total).map(move |mut index| {

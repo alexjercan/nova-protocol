@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use bevy::prelude::Vec3;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
-    kg_text, plan_recipe_requirements, ship_recipes, AssetRef, CraftStationAt, CraftTierType,
-    GameItems, GameRecipes, GameResearchTree, ItemCategoryType, ShipInventoryStock,
-    StationResearch,
+    kg_text, plan_recipe_requirements, section_parts_value_cr, section_strip_value_cr,
+    ship_recipes, AssetRef, CraftStationAt, GameItems, GameRecipes, GameResearchTree,
+    GameSalvageConsts, ItemCategoryType, RecipeDesign, ShipInventoryStock, StationResearch,
 };
 use nova_ship::prelude::{
     candidate_link_point_mates, derive_link_point_graph, duplicate_muzzle_id, muzzle_ids,
@@ -250,7 +250,13 @@ pub(super) fn check_design_sections(
     for section in &design.sections {
         if let SectionSource::Inline(inline) = &section.source {
             issues.extend(lint_section_config(inline, source));
-            issues.extend(lint_section_recipe(inline, items, source));
+            issues.extend(lint_section_recipe(
+                inline,
+                None,
+                items,
+                GameSalvageConsts::default().0.default_strip_yield as f32,
+                source,
+            ));
         }
     }
 }
@@ -281,9 +287,8 @@ pub fn lint_ship_design_config(
 }
 
 /// Whether one section's build recipe can be built and never pays: every part
-/// is a known [`ItemCategoryType::Parts`] item with a count above zero, the
-/// work costs credits, `strip_yield` is in `(0, 1]`, and the strip value at
-/// bid is below the recipe value at ask (`R = credits + sum(n * ask)`,
+/// is a known [`ItemCategoryType::Parts`] item with a count above zero, `strip_yield` is in `(0, 1]`, and a nonempty recipe has a strip value at
+/// bid below the recipe value at ask (`R = sum(n * ask)`,
 /// `S = sum(floor(yield * n) * bid)`, with `max(yield * n, 1)` for the
 /// `strip_keep` part). Every finding is an Error.
 ///
@@ -292,14 +297,25 @@ pub fn lint_ship_design_config(
 /// section a design carries.
 pub fn lint_section_recipe(
     config: &SectionConfig,
+    recipe: Option<&RecipeDesign>,
     items: &GameItems,
+    default_strip_yield: f32,
     source: &str,
 ) -> Vec<LintIssue> {
     let id = config.base.id.as_str();
-    let recipe = &config.base.build;
+    let inputs = recipe.map_or(&[][..], |recipe| recipe.inputs.as_slice());
     let mut issues = Vec::new();
+    if let Some(ammo) = config.kind.reload_item() {
+        if items.get(ammo).is_none() {
+            issues.push(LintIssue::error(
+                source,
+                format!("section '{id}': unknown ammo item '{ammo}'"),
+            ));
+        }
+    }
+    issues.extend(lint_strip_keep(config, recipe, source));
     let mut priced = true;
-    for (item, &count) in &recipe.parts {
+    for &(ref item, count) in inputs {
         match items.get(item) {
             None => {
                 priced = false;
@@ -318,34 +334,35 @@ pub fn lint_section_recipe(
                     ),
                 ));
             }
+            Some(design) if !design.is_traded() => {
+                priced = false;
+                issues.push(LintIssue::error(
+                    source,
+                    format!("section '{id}': build recipe input '{item}' has no market price"),
+                ));
+            }
             Some(_) => {}
         }
         if count == 0 {
+            priced = false;
             issues.push(LintIssue::error(
                 source,
                 format!("section '{id}': build recipe part '{item}' has count 0"),
             ));
         }
     }
-    if recipe.credits == 0 {
-        issues.push(LintIssue::error(
-            source,
-            format!("section '{id}': build recipe costs 0 credits"),
-        ));
-    }
-    let yield_valid = recipe.strip_yield > 0.0 && recipe.strip_yield <= 1.0;
+    let strip_yield = config.base.strip_yield.unwrap_or(default_strip_yield);
+    let yield_valid = strip_yield > 0.0 && strip_yield <= 1.0;
     if !yield_valid {
         issues.push(LintIssue::error(
             source,
-            format!(
-                "section '{id}': build recipe strip_yield {} is outside (0, 1]",
-                recipe.strip_yield
-            ),
+            format!("section '{id}': strip_yield {strip_yield} is outside (0, 1]"),
         ));
     }
-    if priced && yield_valid {
-        let value = recipe.value_cr(items);
-        let strip = recipe.strip_value_cr(items);
+    if priced && yield_valid && recipe.is_some() && issues.is_empty() {
+        let value = section_parts_value_cr(inputs, items);
+        let strip =
+            section_strip_value_cr(inputs, strip_yield, config.base.strip_keep.as_ref(), items);
         if strip >= value {
             issues.push(LintIssue::error(
                 source,
@@ -377,28 +394,17 @@ pub fn section_craft_sites<'a>(
 ) -> Vec<Option<CraftStationAt>> {
     let authored = stations
         .into_iter()
-        .map(|design| {
-            (
-                design.research.iter().cloned().collect(),
-                design.advancement,
-            )
-        })
-        .filter(|(set, _): &(BTreeSet<_>, f32)| set.iter().all(|id| tree.get(id).is_some()));
-    let bands = CraftTierType::ALL.into_iter().map(|band| {
-        (
-            tree.iter()
-                .filter(|node| node.tier <= band)
-                .map(|node| node.id.clone())
-                .collect(),
-            band.floor(),
-        )
-    });
+        .map(|design| design.research.iter().cloned().collect::<BTreeSet<_>>())
+        .filter(|set| tree.set_fault(set).is_none());
+    let generated = tree
+        .iter()
+        .filter_map(|node| tree.node_advancement(&node.id))
+        .map(|adv| tree.generated(adv));
     let mut sites = vec![None];
-    for (set, advancement) in authored.chain(bands) {
+    for set in authored.chain(generated) {
         let site = Some(CraftStationAt::new(
             tree,
             &StationResearch(set),
-            StationAdvancement(advancement),
             false,
             None,
         ));
@@ -423,7 +429,14 @@ pub fn lint_section_requirements(
     source: &str,
 ) -> Vec<LintIssue> {
     let id = config.base.id.as_str();
-    let parts = &config.base.build.parts;
+    let Some(recipe) = recipes.section_recipe(id) else {
+        return Vec::new();
+    };
+    let parts = recipe
+        .inputs
+        .iter()
+        .cloned()
+        .collect::<std::collections::BTreeMap<_, _>>();
     if parts.values().any(|count| *count == 0) {
         return Vec::new();
     }
@@ -431,10 +444,14 @@ pub fn lint_section_requirements(
     sites
         .iter()
         .find_map(|site| {
-            let refusal = plan_recipe_requirements(recipes, parts, &aboard, site.as_ref()).err()?;
+            let refusal =
+                plan_recipe_requirements(recipes, &parts, &aboard, site.as_ref()).err()?;
             let at = match site {
                 None => "with no station".to_string(),
-                Some(at) => format!("at a {} station with {} recipes", at.tier, at.recipes.len()),
+                Some(at) => format!(
+                    "at a station with {} locked recipes",
+                    at.locked_recipes.len()
+                ),
             };
             Some(LintIssue::error(
                 source,
@@ -445,15 +462,14 @@ pub fn lint_section_requirements(
         .collect()
 }
 
-/// Whether one section's build recipe keeps a part it does not name: a
-/// `strip_keep` outside `parts` is an Error.
-///
-/// Beside [`lint_section_recipe`] and not inside it: the load gate refuses on
-/// this one, also for an inline section of a catalog ship or station, and the
-/// rule needs no item catalog.
-pub fn lint_strip_keep(config: &SectionConfig, source: &str) -> Option<LintIssue> {
-    let kept = config.base.build.strip_keep.as_ref()?;
-    (!config.base.build.parts.contains_key(kept)).then(|| {
+/// Reject a kept strip part that does not occur in the section's assembly recipe.
+pub fn lint_strip_keep(
+    config: &SectionConfig,
+    recipe: Option<&RecipeDesign>,
+    source: &str,
+) -> Option<LintIssue> {
+    let kept = config.base.strip_keep.as_ref()?;
+    (!recipe.is_some_and(|recipe| recipe.inputs.iter().any(|(item, _)| item == kept))).then(|| {
         LintIssue::error(
             source,
             format!(
@@ -473,8 +489,7 @@ pub fn lint_strip_keep(config: &SectionConfig, source: &str) -> Option<LintIssue
 /// `lint_scenario` runs it on inline turret sections.
 pub fn lint_section_config(config: &SectionConfig, source: &str) -> Vec<LintIssue> {
     let mut issues = Vec::new();
-    check_part_tier(config, source, &mut issues);
-    issues.extend(lint_strip_keep(config, source));
+    check_section_stats(config, source, &mut issues);
     match &config.kind {
         SectionKind::Controller(controller) => {
             check_controller_config(config.base.id.as_str(), controller, source, &mut issues);
@@ -525,38 +540,15 @@ pub fn lint_section_config(config: &SectionConfig, source: &str) -> Vec<LintIssu
     issues
 }
 
-/// The physical and generated-part numbers every section authors:
-/// `advancement` finite in `[0, 1]`; `health`, `draw_weight` and `density`
-/// finite and positive; and the collider's mass at that density finite and
-/// positive, so avian can move the section. The open world's part snapshot
-/// refuses the same advancement, health and draw weight at arming
-/// (`ShipPartFault::InvalidStat`).
-fn check_part_tier(config: &SectionConfig, source: &str, issues: &mut Vec<LintIssue>) {
+/// Checks that health, density and collider mass permit a live physics body.
+fn check_section_stats(config: &SectionConfig, source: &str, issues: &mut Vec<LintIssue>) {
     let id = config.base.id.as_str();
-    let advancement = config.base.advancement;
-    if !(0.0..=1.0).contains(&advancement) {
-        issues.push(LintIssue::error(
-            source,
-            format!(
-                "section '{id}': advancement must be a finite number in [0, 1], got {advancement}"
-            ),
-        ));
-    }
     // Zero health spawns a part already destroyed.
     let health = config.base.health;
     if !(health.is_finite() && health > 0.0) {
         issues.push(LintIssue::error(
             source,
             format!("section '{id}': health must be a finite positive number, got {health}"),
-        ));
-    }
-    let draw_weight = config.base.draw_weight;
-    if !(draw_weight.is_finite() && draw_weight > 0.0) {
-        issues.push(LintIssue::error(
-            source,
-            format!(
-                "section '{id}': draw_weight must be a finite positive number, got {draw_weight}"
-            ),
         ));
     }
     let density = config.base.density;
@@ -1400,58 +1392,43 @@ mod tests {
     use crate::lint::fixtures::*;
 
     /// Every section authors its generated-part tier and its density: an
-    /// advancement outside `[0, 1]`, a non-positive draw weight, health or
-    /// density, or a collider whose mass at that density is not a finite
-    /// positive number is an error, and the common `0.0` / `1.0` / `1.0` /
-    /// `1.0` set passes.
+    /// advancement outside `[0, 1]`, non-positive health or density, or a
+    /// collider with a mass that is not finite and positive is an error.
     #[test]
-    fn a_section_tier_or_density_outside_its_range_is_an_error() {
+    fn a_section_requires_positive_health_and_density() {
         use nova_ship::prelude::{
             BaseSectionConfig, HullSectionConfig, SectionCollider, SectionConfig, SectionKind,
         };
 
-        let tiered =
-            |advancement: f32, draw_weight: f32, health: f32, density: f32| SectionConfig {
-                base: BaseSectionConfig {
-                    id: "plate".to_string(),
-                    advancement,
-                    draw_weight,
-                    health,
-                    density,
-                    ..default()
-                },
-                kind: SectionKind::Hull(HullSectionConfig::default()),
-            };
-        assert!(errors(&lint_section_config(&tiered(0.0, 1.0, 1.0, 1.0), "plate")).is_empty());
-        assert!(errors(&lint_section_config(&tiered(1.0, 0.1, 0.5, 1.5), "plate")).is_empty());
-        for (advancement, draw_weight, health, density, needle) in [
-            (1.5, 1.0, 1.0, 1.0, "advancement"),
-            (-0.1, 1.0, 1.0, 1.0, "advancement"),
-            (f32::NAN, 1.0, 1.0, 1.0, "advancement"),
-            (0.0, 0.0, 1.0, 1.0, "draw_weight"),
-            (0.0, -1.0, 1.0, 1.0, "draw_weight"),
-            (0.0, f32::INFINITY, 1.0, 1.0, "draw_weight"),
-            (0.0, 1.0, 0.0, 1.0, "health"),
-            (0.0, 1.0, -5.0, 1.0, "health"),
-            (0.0, 1.0, f32::NAN, 1.0, "health"),
-            (0.0, 1.0, 1.0, 0.0, "density"),
-            (0.0, 1.0, 1.0, -1.0, "density"),
-            (0.0, 1.0, 1.0, f32::NAN, "density"),
-            (0.0, 1.0, 1.0, f32::INFINITY, "density"),
+        let tiered = |health: f32, density: f32| SectionConfig {
+            base: BaseSectionConfig {
+                id: "plate".to_string(),
+
+                health,
+                density,
+                ..default()
+            },
+            kind: SectionKind::Hull(HullSectionConfig::default()),
+        };
+        assert!(errors(&lint_section_config(&tiered(1.0, 1.0), "plate")).is_empty());
+        assert!(errors(&lint_section_config(&tiered(0.5, 1.5), "plate")).is_empty());
+        for (health, density, needle) in [
+            (0.0, 1.0, "health"),
+            (-5.0, 1.0, "health"),
+            (f32::NAN, 1.0, "health"),
+            (1.0, 0.0, "density"),
+            (1.0, -1.0, "density"),
+            (1.0, f32::NAN, "density"),
+            (1.0, f32::INFINITY, "density"),
         ] {
-            let issues =
-                lint_section_config(&tiered(advancement, draw_weight, health, density), "plate");
+            let issues = lint_section_config(&tiered(health, density), "plate");
             let errs = errors(&issues);
-            assert_eq!(
-                errs.len(),
-                1,
-                "{advancement} / {draw_weight} / {health} / {density}: {issues:?}"
-            );
+            assert_eq!(errs.len(), 1, "{health} / {density}: {issues:?}");
             assert!(errs[0].message.contains(needle), "{issues:?}");
         }
 
         // A finite density on a collider too large to weigh.
-        let mut huge = tiered(0.0, 1.0, 1.0, 2.0);
+        let mut huge = tiered(2.0, 1.0);
         huge.base.collider = Some(SectionCollider::Cuboid {
             size: Vec3::splat(1e20),
         });
@@ -1472,7 +1449,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1509,7 +1485,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1524,7 +1499,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(issues.is_empty(), "a known ship lints clean: {issues:?}");
     }
@@ -1571,7 +1545,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1587,7 +1560,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         )
         .is_empty());
     }
@@ -1660,8 +1632,7 @@ mod tests {
         let bay = |fire_rate: f32| SectionConfig {
             base: BaseSectionConfig {
                 id: "bay".to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -1849,8 +1820,7 @@ mod tests {
         let controller = |steering_lag| SectionConfig {
             base: BaseSectionConfig {
                 id: "computer".to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -1893,9 +1863,7 @@ mod tests {
 
     #[test]
     fn malformed_link_points_and_disconnected_ships_are_errors() {
-        use nova_ship::prelude::{
-            BaseSectionConfig, HullSectionConfig, LinkPoint, LinkPointSkinType,
-        };
+        use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, LinkPoint};
 
         let malformed = SectionConfig {
             base: BaseSectionConfig {
@@ -1905,17 +1873,14 @@ mod tests {
                         id: "dup".to_string(),
                         position: Vec3::ZERO,
                         normal: Vec3::X,
-                        skin: LinkPointSkinType::Clad,
                     },
                     LinkPoint {
                         id: "dup".to_string(),
                         position: Vec3::X,
                         normal: Vec3::ZERO,
-                        skin: LinkPointSkinType::Clad,
                     },
                 ],
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -1938,8 +1903,7 @@ mod tests {
         let no_points = SectionConfig {
             base: BaseSectionConfig {
                 id: "empty".to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -1971,7 +1935,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(
             issues
@@ -2016,7 +1979,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -2068,7 +2030,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert_eq!(
             issues
@@ -2089,7 +2050,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(issues.is_empty(), "{issues:?}");
     }
@@ -2112,8 +2072,7 @@ mod tests {
                     base: BaseSectionConfig {
                         collider,
                         link_points: nova_ship::prelude::unit_cube_link_points(),
-                        advancement: 0.0,
-                        draw_weight: 1.0,
+
                         health: 1.0,
                         ..Default::default()
                     },
@@ -2165,7 +2124,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert_eq!(
             issues
@@ -2192,7 +2150,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(
             issues
@@ -2218,7 +2175,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert_eq!(
             issues
@@ -2249,7 +2205,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(
             issues
@@ -2274,7 +2229,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(
             issues
@@ -2287,9 +2241,7 @@ mod tests {
     /// A two-section fixture used to prove that a direct mate authorizes an
     /// intentional collider overlap.
     fn ship_with_mated_overlap() -> (EventActionConfig, KnownSections) {
-        use nova_ship::prelude::{
-            BaseSectionConfig, HullSectionConfig, LinkPoint, LinkPointSkinType,
-        };
+        use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, LinkPoint};
 
         let section = |id: &str, normal: Vec3| SectionConfig {
             base: BaseSectionConfig {
@@ -2301,10 +2253,8 @@ mod tests {
                     id: "mate".to_string(),
                     position: normal * 0.25,
                     normal,
-                    skin: LinkPointSkinType::Clad,
                 }],
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2354,7 +2304,6 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
-            &nova_gameplay::prelude::GameTradeProfiles::default(),
         );
         assert!(issues.is_empty(), "{issues:?}");
     }
@@ -2370,9 +2319,7 @@ mod tests {
     /// is still reported.
     #[test]
     fn a_hull_that_fails_the_graph_still_exempts_its_authored_mates() {
-        use nova_ship::prelude::{
-            BaseSectionConfig, HullSectionConfig, LinkPoint, LinkPointSkinType,
-        };
+        use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, LinkPoint};
 
         let box_collider = Some(SectionCollider::Cuboid {
             size: Vec3::splat(2.0),
@@ -2385,10 +2332,8 @@ mod tests {
                     id: "mate".to_string(),
                     position: normal * 0.25,
                     normal,
-                    skin: LinkPointSkinType::Clad,
                 }],
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2400,8 +2345,7 @@ mod tests {
             base: BaseSectionConfig {
                 id: "loose".to_string(),
                 collider: box_collider,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2489,8 +2433,7 @@ mod tests {
         let turret = |root: TurretJoint| SectionConfig {
             base: BaseSectionConfig {
                 id: "t".to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..Default::default()
             },
@@ -2617,8 +2560,7 @@ mod tests {
                 collider: Some(SectionCollider::Cuboid {
                     size: Vec3::splat(size),
                 }),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2669,8 +2611,7 @@ mod tests {
                 id: "intake".to_string(),
                 collider,
                 animations,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2748,8 +2689,7 @@ mod tests {
                     open_seconds: 1.2,
                     close_seconds: 0.8,
                 }],
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2773,8 +2713,7 @@ mod tests {
         let lance = |railgun| SectionConfig {
             base: BaseSectionConfig {
                 id: "lance".to_string(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -2789,6 +2728,7 @@ mod tests {
             "a lance with no sounds falls back, it is not wrong"
         );
         let unnamed = RailgunSectionConfig {
+            ammo: "RailSlug".into(),
             impact_sound: Some(String::new().into()),
             ..default()
         };
@@ -2813,34 +2753,34 @@ mod tests {
         );
     }
 
-    /// A section whose recipe names `parts` at `credits` and `strip_yield`.
-    fn recipe_section(parts: &[(&str, u32)], credits: u32, strip_yield: f32) -> SectionConfig {
+    /// A section whose recipe names `parts` and `strip_yield`.
+    fn recipe_section(parts: &[(&str, u32)], strip_yield: f32) -> (SectionConfig, RecipeDesign) {
         use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, SectionKind};
-        SectionConfig {
+        let config = SectionConfig {
             base: BaseSectionConfig {
                 id: "pdc".to_string(),
-                build: nova_gameplay::prelude::BuildRecipe {
-                    credits,
-                    parts: parts
-                        .iter()
-                        .map(|&(id, count)| (id.into(), count))
-                        .collect(),
-                    strip_yield,
-                    strip_keep: None,
-                },
-                advancement: 0.0,
-                draw_weight: 1.0,
+                strip_yield: Some(strip_yield),
                 health: 1.0,
                 ..default()
             },
             kind: SectionKind::Hull(HullSectionConfig::default()),
-        }
+        };
+        (
+            config,
+            nova_gameplay::test_support::test_section_recipe("pdc", parts),
+        )
     }
 
-    /// The single recipe Error `config` draws against `items`, which must
-    /// contain `needle`.
-    fn recipe_refused(config: &SectionConfig, items: &GameItems, needle: &str) {
-        let issues = lint_section_recipe(config, items, "pdc");
+    fn recipe_issues(
+        (config, recipe): &(SectionConfig, RecipeDesign),
+        items: &GameItems,
+    ) -> Vec<LintIssue> {
+        lint_section_recipe(config, Some(recipe), items, 0.5, "pdc")
+    }
+
+    /// The single recipe error must contain `needle`.
+    fn recipe_refused(config: &(SectionConfig, RecipeDesign), items: &GameItems, needle: &str) {
+        let issues = recipe_issues(config, items);
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
         assert!(errs[0].message.contains(needle), "{issues:?}");
@@ -2856,17 +2796,16 @@ mod tests {
                 ("Mechanism", 1),
                 ("Panel", 2),
             ],
-            100,
             0.5,
         );
-        assert!(lint_section_recipe(&pdc, &items, "pdc").is_empty());
+        assert!(recipe_issues(&pdc, &items).is_empty());
     }
 
     #[test]
     fn a_recipe_part_no_catalog_holds_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
         recipe_refused(
-            &recipe_section(&[("NoSuchPart", 1)], 100, 0.5),
+            &recipe_section(&[("NoSuchPart", 1)], 0.5),
             &items,
             "unknown item 'NoSuchPart'",
         );
@@ -2875,31 +2814,13 @@ mod tests {
     #[test]
     fn a_recipe_part_outside_the_parts_category_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
-        recipe_refused(
-            &recipe_section(&[("Rations", 1)], 100, 0.5),
-            &items,
-            "not Parts",
-        );
+        recipe_refused(&recipe_section(&[("Rations", 1)], 0.5), &items, "not Parts");
     }
 
     #[test]
     fn a_recipe_part_counted_zero_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
-        recipe_refused(
-            &recipe_section(&[("Panel", 0)], 100, 0.5),
-            &items,
-            "count 0",
-        );
-    }
-
-    #[test]
-    fn a_recipe_that_costs_no_credits_is_an_error() {
-        let items = nova_gameplay::test_support::test_items();
-        recipe_refused(
-            &recipe_section(&[("Panel", 2)], 0, 0.5),
-            &items,
-            "0 credits",
-        );
+        recipe_refused(&recipe_section(&[("Panel", 0)], 0.5), &items, "count 0");
     }
 
     #[test]
@@ -2907,56 +2828,41 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         for bad in [0.0, -0.5, 1.01, f32::NAN] {
             recipe_refused(
-                &recipe_section(&[("Panel", 2)], 100, bad),
+                &recipe_section(&[("Panel", 2)], bad),
                 &items,
                 "outside (0, 1]",
             );
         }
-        let full = recipe_section(&[("Panel", 2)], 100, 1.0);
-        assert!(lint_section_recipe(&full, &items, "pdc").is_empty());
+        let full = recipe_section(&[("Panel", 2)], 1.0);
+        assert!(recipe_issues(&full, &items).is_empty());
     }
 
     #[test]
     fn a_recipe_that_keeps_a_part_it_does_not_name_is_an_error() {
-        let mut config = recipe_section(&[("Panel", 2)], 100, 0.5);
-        config.base.build.strip_keep = Some("Panel".into());
-        assert!(errors(&lint_section_config(&config, "pdc")).is_empty());
-        config.base.build.strip_keep = Some("Frame".into());
-        let issues = lint_section_config(&config, "pdc");
-        let errs = errors(&issues);
-        assert_eq!(errs.len(), 1, "{issues:?}");
-        assert!(errs[0].message.contains("strip_keep 'Frame'"), "{issues:?}");
+        let items = nova_gameplay::test_support::test_items();
+        let mut config = recipe_section(&[("Panel", 2)], 0.5);
+        config.0.base.strip_keep = Some("Panel".into());
+        assert!(recipe_issues(&config, &items).is_empty());
+        assert!(lint_strip_keep(&config.0, None, "pdc").is_some());
+        config.0.base.strip_keep = Some("Frame".into());
+        recipe_refused(&config, &items, "strip_keep 'Frame'");
     }
 
-    /// The money pump: a part whose bid matches its ask, stripped whole,
-    /// sells for more than the build costs once the work is cheap enough.
+    /// A part with a one-credit ask can round to the same bid.
     #[test]
     fn a_recipe_that_strips_for_its_price_or_more_is_an_error() {
-        use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemMarketType};
+        use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
         let items = GameItems::new([ItemDesign {
             id: "Gold".into(),
             name: "Gold".to_string(),
             about: "Sells at what it costs.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 100,
-                bid_cr: 100,
-            },
+            target_price_cr: Some(1),
         }]);
-        // R = 1 + 2 * 100 = 201, S = 2 * 100 = 200: below, clean.
-        let below = recipe_section(&[("Gold", 2)], 1, 1.0);
-        assert!(lint_section_recipe(&below, &items, "pdc").is_empty());
-        let items = GameItems::new([ItemDesign {
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 100,
-                bid_cr: 101,
-            },
-            ..items.get(&"Gold".into()).unwrap().clone()
-        }]);
-        // R = 201, S = 202: the strip pays.
-        recipe_refused(&below, &items, "strips for 202 cr");
+        let partial = recipe_section(&[("Gold", 2)], 0.5);
+        assert!(recipe_issues(&partial, &items).is_empty());
+        let full = recipe_section(&[("Gold", 2)], 1.0);
+        recipe_refused(&full, &items, "not below");
     }
 }

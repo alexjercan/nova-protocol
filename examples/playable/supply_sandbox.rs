@@ -67,12 +67,12 @@ enum SupplyItemType {
 
 impl SupplyItemType {
     /// The base item the goods are.
-    fn role(self) -> ItemRoleType {
+    fn role(self) -> &'static str {
         match self {
-            Self::Medkit => ItemRoleType::Medkit,
-            Self::Rations => ItemRoleType::Rations,
-            Self::Ammo => ItemRoleType::PdcRound,
-            Self::Plates => ItemRoleType::HullPlate,
+            Self::Medkit => "Medkit",
+            Self::Rations => "Rations",
+            Self::Ammo => "PdcRound",
+            Self::Plates => "HullPlate",
         }
     }
 
@@ -202,11 +202,11 @@ struct Sandbox {
 fn caller_of(job: &Job) -> Option<&GeneratedBodyId> {
     match &job.kind {
         JobType::Supply { caller, .. } => Some(caller),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Escort { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 
@@ -445,7 +445,7 @@ fn draw_the_supply(
     ) else {
         return;
     };
-    let goods = items.role(cli.item.role());
+    let goods = items.design(&cli.item.role().into());
     let connection = docked.and_then(|docked| q_connections.get(docked.connection).ok());
     let body = |id: &GeneratedBodyId| q_bodies.iter().find(|(_, worn, ..)| *worn == id);
     let range =

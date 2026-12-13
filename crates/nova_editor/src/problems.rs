@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::mod_refs::prelude::{resource_ref_violations, SELF_SCHEME};
-use nova_gameplay::prelude::{GameItems, GameResearchTree, GameTradeProfiles};
+use nova_gameplay::prelude::{GameItems, GameResearchTree};
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, GameStyles, TargetingSettings};
@@ -186,7 +186,6 @@ pub(crate) struct ProblemSources<'w, 's> {
     scenarios: Option<Res<'w, GameScenarios>>,
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
-    profiles: Option<Res<'w, GameTradeProfiles>>,
     bench: Query<'w, 's, &'static AssetNode>,
     q_sockets: Query<'w, 's, (&'static NodeId, &'static Transform, &'static SocketNode)>,
     q_parts: Query<'w, 's, (Entity, &'static AssetPartType)>,
@@ -354,7 +353,7 @@ impl ProblemSources<'_, '_> {
         let scenario = self.assets.resolved(range_scenario(
             &world_settings(&self.context, &self.q_settings),
             linted_range(world),
-            world_objects(&self.context, &self.q_objects),
+            world_objects(&self.context, &self.q_objects, self.sections.as_deref()),
             &fleet,
             world_script(&self.context, &self.script),
             &targeting,
@@ -423,7 +422,6 @@ impl ProblemSources<'_, '_> {
         known_scenarios.insert(scenario.id.clone());
         let no_items = GameItems::default();
         let no_styles = GameStyles::default();
-        let no_profiles = GameTradeProfiles::default();
         let issues = lint_scenario(
             &scenario,
             &known_sections,
@@ -432,7 +430,6 @@ impl ProblemSources<'_, '_> {
             &known_scenarios,
             self.items.as_deref().unwrap_or(&no_items),
             self.styles.as_deref().unwrap_or(&no_styles),
-            self.profiles.as_deref().unwrap_or(&no_profiles),
         );
 
         // Each prototype once, however many hulls carry it.

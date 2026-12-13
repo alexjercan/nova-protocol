@@ -114,6 +114,11 @@ fn main() -> bevy::app::AppExit {
 fn bench_plugin(app: &mut App, roster: Roster, requested: StyleRequest) {
     app.insert_resource(roster);
     app.insert_resource(requested);
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, roster: Res<Roster>, mut skins: Query<&mut ShipSkin>| {
+            skins.get_mut(add.entity).expect("skin was added").0 = roster.clad;
+        },
+    );
     // Enabled only for a hand-run: a capture composes its own frame.
     app.insert_resource(IdleOrbit::new(!capturing()));
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_roster);
@@ -371,7 +376,6 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
             // sections above at spawn - which is what makes the clad frame
             // evidence rather than a picture of what this file decided.
             presentation: ShipPresentationConfig {
-                skin: roster.clad,
                 style: roster.clad.then_some(style).flatten().map(str::to_string),
                 ..ShipPresentationConfig::base_voice()
             },
@@ -507,7 +511,6 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &GameTradeProfiles::default(),
     );
     let errors: Vec<&str> = issues
         .iter()

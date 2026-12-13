@@ -12,10 +12,8 @@ import {
     CRAFT_ITEMS,
     CRAFT_RECIPES,
     craftChain,
-    craftFeeCr,
     craftModeAt,
     type CraftRecipe,
-    type CraftTier,
     ADVANCEMENT_SATURATION_KM,
     ADVANCEMENT_VARIATION,
     advancementBand,
@@ -28,7 +26,6 @@ import {
     KEY_ROW_LAYOUT,
     KEY_ROW_VERBS,
     keyRowChips,
-    PART_KNOWN_CHANCE,
     V0180_REFINE_ADVANCEMENT,
     START_BLOCK_KM,
     ARRIVAL_STANDOFF,
@@ -117,16 +114,8 @@ import {
     MERIT_STEP,
     OFFENCE_STEP,
     OFFENCE_WINDOW_SECONDS,
-    PRICE_CLAMP,
-    PRICE_CLUSTER_RULES,
-    PRICE_CLUSTERS,
-    PRICE_GLUT,
-    PRICE_GLUT_SHARE,
     PRICE_ITEMS,
-    PRICE_ROLE_RULES,
-    PRICE_ROLES,
-    PRICE_STARVED,
-    PRICE_UNKEPT,
+    PRICE_SCARCITY,
     priceFactors,
     PROVOKED_WINDOW_SECONDS,
     SOUND_FADE_OUT_SHARE,
@@ -1159,137 +1148,77 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // ---- price-factors --------------------------------------------------------
 
-// The market scope's price table and items are the base content builders'.
+// The scope uses per-unit anchors from the base item catalog and engine defaults.
 {
-    const MARKET = "crates/nova_authoring/src/base_content/market.rs";
-    const ITEMS = "crates/nova_authoring/src/base_content/items.rs";
-    const rustF32 = (name: string): number =>
-        rustNumber(MARKET, new RegExp(`const ${name}: f32 = ([\\d.]+);`));
-    const factor = (name: string, side: "ask" | "bid"): number =>
-        rustNumber(
-            MARKET,
-            new RegExp(
-                `const ${name}: PriceFactor = PriceFactor \\{\\s*` +
-                    (side === "ask"
-                        ? "ask: ([\\d.]+),\\s*bid: [\\d.]+"
-                        : "ask: [\\d.]+,\\s*bid: ([\\d.]+)")
-            )
-        );
-    assert.equal(PRICE_CLAMP.min, rustF32("CLAMP_MIN"));
-    assert.equal(PRICE_CLAMP.max, rustF32("CLAMP_MAX"));
-    assert.equal(PRICE_GLUT_SHARE, rustF32("GLUT_SHARE"));
-    for (const [name, side] of [
-        ["STARVED", PRICE_STARVED],
-        ["GLUT", PRICE_GLUT],
-        ["UNKEPT", PRICE_UNKEPT],
-    ] as const) {
-        assert.equal(side.ask, factor(name, "ask"), `${name} ask`);
-        assert.equal(side.bid, factor(name, "bid"), `${name} bid`);
-    }
-    const rules = (
-        kind: "cluster" | "role",
-        owner: string
-    ): [string, string, number][] => {
-        const text = readFileSync(join(REPO, MARKET), "utf8");
-        const pattern = new RegExp(
-            `${kind}\\(\\s*${owner}::(\\w+),\\s*ItemCategoryType::(\\w+),\\s*(\\w+),?\\s*\\)`,
-            "g"
-        );
-        return [...text.matchAll(pattern)].map((hit) => [
-            hit[1],
-            hit[2],
-            rustF32(hit[3]),
-        ]);
-    };
-    assert.deepEqual(PRICE_CLUSTER_RULES, rules("cluster", "ClusterType"));
-    assert.deepEqual(PRICE_ROLE_RULES, rules("role", "ShipRoleType"));
-    for (const item of PRICE_ITEMS) {
-        const field = (index: number): string => {
-            const fields = [
-                '"([^"]+)"',
-                '"[^"]*"',
-                "(\\w+)",
-                "[\\d_]+",
-                "(\\d+)",
-                "(\\d+)",
-                "(\\d+)",
-            ].map((part, at) =>
-                at === index ? part : part.replace(/[()]/g, "")
-            );
-            return rustSays(
-                ITEMS,
-                new RegExp(
-                    `ItemRoleType::${item.id}\\.id\\(\\),\\s*` +
-                        fields.join(",\\s*")
-                )
-            );
-        };
-        assert.equal(item.name, field(0), `${item.id} name`);
-        assert.equal(item.category, field(2), `${item.id} category`);
-        assert.equal(item.priceLot, Number(field(4)), `${item.id} lot`);
-        assert.equal(item.askCr, Number(field(5)), `${item.id} ask`);
-        assert.equal(item.bidCr, Number(field(6)), `${item.id} bid`);
-    }
-    assert.equal(PRICE_ITEMS.length, 10, "the ten ItemRoleType items");
+    const catalog = readFileSync(
+        join(REPO, "assets/base/items/base.content.ron"),
+        "utf8"
+    );
+    const priced = new Map(
+        [
+            ...catalog.matchAll(
+                /Item\(\(\s*id: "(\w+)",\s*name: "([^"]+)",(?:(?!\)\),)[^])*?target_price_cr: Some\((\d+)\)/g
+            ),
+        ].map(([, id, name, anchor]) => [
+            id,
+            { id, name, anchorCr: Number(anchor) },
+        ])
+    );
+    for (const item of PRICE_ITEMS) assert.deepEqual(item, priced.get(item.id));
+    const pricing = "crates/nova_lang/src/ast.rs";
+    assert.deepEqual(PRICE_SCARCITY, {
+        min: rustNumber(
+            pricing,
+            /price_mult_range: FloatRange \{ min: ([\d.]+)/
+        ),
+        max: rustNumber(
+            pricing,
+            /price_mult_range: FloatRange \{ min: [\d.]+, max: ([\d.]+)/
+        ),
+        curve: rustNumber(pricing, /scarcity_curve: ([\d.]+)/),
+        buffer: rustNumber(pricing, /empty_stock_buffer: ([\d.]+)/),
+        spread: rustNumber(pricing, /bid_ask_spread: ([\d.]+)/),
+        unkeptTarget: rustNumber(
+            "crates/nova_gameplay/src/market.rs",
+            /UNKEPT_TARGET: u32 = (\d+)/
+        ),
+    });
 }
 
-// A trader prices reference x scarcity x cluster x civilization, clamped,
-// rounded to the nearest credit (nova_gameplay/src/market.rs `price`).
+// A higher stock lowers the per-unit quote; the spread and bounds still apply.
 {
-    const at = priceFactors("HullPlate", "RockOnly", "Civilian", 1);
+    assert.deepEqual(priceFactors("HullPlate", 100, 100), {
+        multiplier: 1,
+        clamped: false,
+        askCr: 29,
+        bidCr: 27,
+    });
+    assert.deepEqual(priceFactors("HullPlate", 0, 100), {
+        multiplier: 2.5,
+        clamped: true,
+        askCr: 73,
+        bidCr: 67,
+    });
+    assert.deepEqual(priceFactors("HullPlate", 1000, 100), {
+        multiplier: 0.4,
+        clamped: true,
+        askCr: 12,
+        bidCr: 11,
+    });
     assert.deepEqual(
-        [at.askCr, at.bidCr, at.clamped, at.askDeltaPercent],
-        [40, 30, false, 0],
-        "a kept item at its target with no rule deals at reference"
+        priceFactors("Torpedo", 25, 0),
+        priceFactors("Torpedo", 25, 50)
     );
-    const starved = priceFactors("PdcRound", "RockOnly", "Civilian", 0);
-    assert.deepEqual(
-        [starved.askCr, starved.bidCr],
-        [15, 9],
-        "empty cargo asks x1.5 and pays x1.25 per lot of 100 (8.75 rounds to 9)"
+    assert.ok(
+        priceFactors("IronOre", 50, 100).askCr >
+            priceFactors("IronOre", 100, 100).askCr
     );
-    const half = priceFactors("HullPlate", "RockOnly", "Civilian", 0.5);
-    assert.deepEqual(half.scarcity, { ask: 1.25, bid: 1.125 }, "linear to 1");
-    const glut = priceFactors("HullPlate", "RockOnly", "Civilian", 3);
-    assert.deepEqual([glut.askCr, glut.bidCr], [36, 18], "full glut at 3x");
-    assert.deepEqual(
-        priceFactors("HullPlate", "RockOnly", "Civilian", 5),
-        glut,
-        "the glut factor holds past 3x"
-    );
-    const unkept = priceFactors("Torpedo", "RockOnly", "Civilian", null);
-    assert.deepEqual(
-        [unkept.askCr, unkept.bidCr],
-        [400, 270],
-        "an item the trader keeps none of pays 0.9 of reference"
-    );
-    // market_sandbox's claim: iron ore sells for more among planets.
-    const planets = priceFactors("IronOre", "PlanetHeavy", "Industrial", 1);
-    const rocks = priceFactors("IronOre", "AsteroidRich", "Industrial", 1);
-    assert.deepEqual([planets.bidCr, rocks.bidCr], [14, 6]);
-    assert.equal(planets.bidDeltaPercent, 16, "14 on 12 is +16%, toward zero");
-    assert.equal(rocks.bidDeltaPercent, -50);
-    const wrecks = priceFactors(
-        "SalvagedParts",
-        "DerelictField",
-        "Scavenger",
-        1
-    );
-    assert.equal(wrecks.askCr, 67, "120 x 0.7 x 0.8");
-    const plate = priceFactors("HullPlate", "DerelictField", "Armored", 1);
-    assert.equal(plate.askCr, 39, "40 x 0.85 x 1.15");
-    // The scope's note: with one role at full weight the base table never
-    // reaches the clamp, and a bid is never above its ask.
-    for (const item of PRICE_ITEMS)
-        for (const cluster of PRICE_CLUSTERS)
-            for (const role of PRICE_ROLES)
-                for (const share of [null, 0, 0.5, 1, 2, 3]) {
-                    const quote = priceFactors(item.id, cluster, role, share);
-                    const where = `${item.id} ${cluster} ${role} ${share}`;
-                    assert.ok(!quote.clamped, `clamped at ${where}`);
-                    assert.ok(quote.total.bid <= quote.total.ask, where);
-                    assert.ok(quote.bidCr <= quote.askCr, where);
-                }
+    for (const item of PRICE_ITEMS) {
+        for (const stock of [0, 50, 100, 300]) {
+            const quote = priceFactors(item.id, stock, 100);
+            assert.ok(quote.askCr >= 1 && quote.bidCr <= quote.askCr);
+        }
+    }
 }
 
 // ---- relation-ledger --------------------------------------------------------
@@ -1459,7 +1388,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     const authored: CraftRecipe[] = [
         ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
-    ].map((hit) => {
+    ].filter((hit) => hit[1].includes("output: Item(")).map((hit) => {
         const body = hit[1];
         const [inputText, outputText] = body.split("output:");
         const pairs = (part: string): [string, number][] =>
@@ -1471,11 +1400,9 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         return {
             id,
             inputs: pairs(inputText),
-            output: pairs(outputText)[0],
-            secs: Number((body.match(/duration_secs: ([\d.]+)/) ?? [])[1]),
-            feeCr: Number((body.match(/station_fee_cr: (\d+)/) ?? [])[1]),
+            output: ((m) => [m[1], Number(m[2])])(outputText.match(/Item\(\s*"(\w+)",\s*(\d+),?\s*\)/)!),
+            secs: Number((body.match(/duration_secs: Some\(([\d.]+)/) ?? [])[1]),
             gated: opened.has(id),
-            tier: Number((body.match(/tier: T(\d)/) ?? [])[1]) as CraftTier,
         };
     });
     assert.deepEqual(CRAFT_RECIPES, authored);
@@ -1522,12 +1449,11 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     ]);
     // Without its node a torpedo runs only at a station of its tier; with
     // it, on board anywhere for no fee.
-    assert.equal(craftModeAt(torpedoRecipe, 2, false), "station");
-    assert.equal(craftModeAt(torpedoRecipe, 1, false), null);
+    assert.equal(craftModeAt(torpedoRecipe, "researched_station", false), "station");
+    assert.equal(craftModeAt(torpedoRecipe, "locked_station", false), null);
     assert.equal(craftModeAt(torpedoRecipe, "ship", false), null);
     assert.equal(craftModeAt(torpedoRecipe, "ship", true), "ship");
-    assert.equal(craftModeAt(torpedoRecipe, 2, true), "ship");
-    assert.equal(craftFeeCr(torpedo.steps, 3, true), 0);
+    assert.equal(craftModeAt(torpedoRecipe, "researched_station", true), "ship");
     // Iron plate runs on board with no node; the frame needs its node on
     // board, else a station fee: 3 batches at 2 cr.
     const frame = craftChain("Frame", 3);
@@ -1540,10 +1466,8 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     assert.equal(craftModeAt(frame.steps[0].recipe, "ship", false), "ship");
     assert.equal(craftModeAt(frame.steps[1].recipe, "ship", false), null);
-    assert.equal(craftModeAt(frame.steps[1].recipe, 1, false), "station");
-    assert.equal(craftFeeCr(frame.steps, 1, false), 6);
-    assert.equal(craftFeeCr(frame.steps, 1, true), 0);
-    // Rounds come 150 a batch: one batch takes one plate and one graphite.
+    assert.equal(craftModeAt(frame.steps[1].recipe, "researched_station", false), "station");
+    // Rounds come 40 a batch: one batch takes one plate and one graphite.
     assert.deepEqual(craftChain("PdcRound", 1).raw, [
         ["IronOre", 2],
         ["CarbonOre", 2],
@@ -1552,11 +1476,9 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // ---- advancement-gates ----------------------------------------------------
 
-// The chart scope's constants and gates are the world generator's and the
-// section builders'.
+// The chart shows historical 0.18.0 gates over the civilization curve.
 {
     const CIVILIZATIONS = "crates/nova_world_base/src/civilizations.rs";
-    const SECTIONS = "crates/nova_authoring/src/base_content/sections";
     const rustKm = (name: string): number =>
         Number(
             rustSays(
@@ -1575,13 +1497,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
             /const ADVANCEMENT_VARIATION: f32 = ([\d.]+);/
         )
     );
-    assert.equal(
-        PART_KNOWN_CHANCE,
-        rustNumber(
-            "crates/nova_gameplay/src/research.rs",
-            /const KNOWN_CHANCE: f32 = ([\d.]+);/
-        )
-    );
     // The start looks one lattice step out on each axis: start.rs.
     assert.equal(
         rustNumber(
@@ -1592,31 +1507,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     assert.equal(Math.round(START_BLOCK_KM), 485);
     assert.equal(ADVANCEMENT_GATES[0].advancement, V0180_REFINE_ADVANCEMENT);
-    const builders: Record<string, string> = {
-        dart_torpedo_section: "torpedo_bay.rs",
-        wide_intake_section: "cargo_intake.rs",
-        long_mining_beam_section: "mining_beam.rs",
-        armoured_controller_section: "controller.rs",
-        wide_docking_port_section: "docking_port.rs",
-        heavy_railgun_section: "railgun.rs",
-    };
-    for (const gate of ADVANCEMENT_GATES.slice(1)) {
-        const file = `${SECTIONS}/${builders[gate.id]}`;
-        // The id constant, then the first `advancement` of the spec that
-        // names it.
-        const constant = rustSays(
-            file,
-            new RegExp(`const (\\w+): &str = "${gate.id}";`)
-        );
-        assert.equal(
-            gate.advancement,
-            rustNumber(
-                file,
-                new RegExp(`id: ${constant},[\\s\\S]*?advancement: ([\\d.]+),`)
-            ),
-            `${gate.id} gate`
-        );
-    }
+
 }
 
 // The curve reads the ring table of civilizations.rs

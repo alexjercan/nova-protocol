@@ -13061,278 +13061,59 @@ function initGeneratedShipRoles(host: HTMLElement): void {
     update();
 }
 
-// ---- price-factors: what a generated trader asks and pays -----------------
+// ---- price-factors --------------------------------------------------------
 
-// The base price table, from crates/nova_authoring/src/base_content/market.rs
-// (CLAMP :14-16, STARVED :20, GLUT :26, GLUT_SHARE :28, UNKEPT :31, the
-// cluster and role factors :45-65), and the ten base items with their
-// category and reference ask and bid
-// (crates/nova_authoring/src/base_content/items.rs:49-136,
-// nova_gameplay/src/inventory.rs `ItemRoleType::category`). The pricing is
-// nova_gameplay/src/market.rs `price`: every factor is an f32, so the scope
-// rounds each step to f32 with Math.fround and lands on the game's credit.
-/** An item category the price table names. */
-export type PriceCategory =
-    "Raw" | "Ammo" | "Repair" | "Parts" | "Food" | "Contraband";
-/** A cluster type a trader stands in, in `ClusterType::ALL` order. */
-export type PriceCluster =
-    "AsteroidRich" | "RockOnly" | "PlanetHeavy" | "DerelictField";
-/** A civilization role, in `ShipRoleType::ALL` order. */
-export type PriceRole = "Civilian" | "Industrial" | "Scavenger" | "Armored";
-/** A multiplier on each side of a price. */
-export interface PriceSide {
-    ask: number;
-    bid: number;
-}
+// PricingConsts::default and quote_price_with_consts in nova_lang, with
+// the nominal unkept target from nova_gameplay's market.rs.
+export const PRICE_SCARCITY = {
+    min: 0.4,
+    max: 2.5,
+    curve: 0.8,
+    buffer: 0.25,
+    spread: 0.08,
+    unkeptTarget: 50,
+};
 
-export const PRICE_CLAMP = { min: 0.25, max: 3.0 };
-export const PRICE_STARVED: PriceSide = { ask: 1.5, bid: 1.25 };
-export const PRICE_GLUT: PriceSide = { ask: 0.9, bid: 0.6 };
-export const PRICE_GLUT_SHARE = 3.0;
-export const PRICE_UNKEPT: PriceSide = { ask: 1.0, bid: 0.9 };
-export const PRICE_CLUSTERS: PriceCluster[] = [
-    "AsteroidRich",
-    "RockOnly",
-    "PlanetHeavy",
-    "DerelictField",
-];
-export const PRICE_ROLES: PriceRole[] = [
-    "Civilian",
-    "Industrial",
-    "Scavenger",
-    "Armored",
-];
-/** The cluster rules: one factor moves ask and bid alike. */
-export const PRICE_CLUSTER_RULES: [PriceCluster, PriceCategory, number][] = [
-    ["AsteroidRich", "Raw", 0.6],
-    ["RockOnly", "Raw", 0.8],
-    ["PlanetHeavy", "Raw", 1.5],
-    ["DerelictField", "Parts", 0.7],
-    ["DerelictField", "Repair", 0.85],
-];
-/** The civilization role rules: one factor moves ask and bid alike. */
-export const PRICE_ROLE_RULES: [PriceRole, PriceCategory, number][] = [
-    ["Industrial", "Raw", 0.8],
-    ["Civilian", "Food", 1.25],
-    ["Scavenger", "Parts", 0.8],
-    ["Scavenger", "Contraband", 0.8],
-    ["Armored", "Ammo", 1.25],
-    ["Armored", "Repair", 1.15],
-];
-/**
- * The ten base items, in `ItemRoleType::ALL` order. `askCr` and `bidCr`
- * price one `priceLot` items, not one item: `crates/nova_authoring/src/
- * base_content/items.rs` `item_catalog`.
- */
-export const PRICE_ITEMS: {
-    id: string;
-    name: string;
-    category: PriceCategory;
-    priceLot: number;
-    askCr: number;
-    bidCr: number;
-}[] = [
-    {
-        id: "HullPlate",
-        name: "Hull plate",
-        category: "Repair",
-        priceLot: 1,
-        askCr: 40,
-        bidCr: 30,
-    },
-    {
-        id: "PdcRound",
-        name: "PDC round",
-        category: "Ammo",
-        priceLot: 100,
-        askCr: 10,
-        bidCr: 7,
-    },
-    {
-        id: "RailSlug",
-        name: "Rail slug",
-        category: "Ammo",
-        priceLot: 1,
-        askCr: 40,
-        bidCr: 30,
-    },
-    {
-        id: "Torpedo",
-        name: "Torpedo",
-        category: "Ammo",
-        priceLot: 1,
-        askCr: 400,
-        bidCr: 300,
-    },
-    {
-        id: "StoneOre",
-        name: "Stone ore",
-        category: "Raw",
-        priceLot: 1,
-        askCr: 4,
-        bidCr: 3,
-    },
-    {
-        id: "IronOre",
-        name: "Iron ore",
-        category: "Raw",
-        priceLot: 1,
-        askCr: 16,
-        bidCr: 12,
-    },
-    {
-        id: "WaterIce",
-        name: "Water ice",
-        category: "Raw",
-        priceLot: 1,
-        askCr: 12,
-        bidCr: 9,
-    },
-    {
-        id: "CarbonOre",
-        name: "Carbon ore",
-        category: "Raw",
-        priceLot: 1,
-        askCr: 8,
-        bidCr: 6,
-    },
-    {
-        id: "Rations",
-        name: "Rations",
-        category: "Food",
-        priceLot: 1,
-        askCr: 8,
-        bidCr: 6,
-    },
-    {
-        id: "SalvagedParts",
-        name: "Salvaged parts",
-        category: "Parts",
-        priceLot: 1,
-        askCr: 120,
-        bidCr: 90,
-    },
+/** A selection of priced base items and their per-unit catalog anchors. */
+export const PRICE_ITEMS = [
+    { id: "HullPlate", name: "Hull plate", anchorCr: 28 },
+    { id: "PdcRound", name: "PDC round", anchorCr: 1 },
+    { id: "RailSlug", name: "Rail slug", anchorCr: 35 },
+    { id: "Torpedo", name: "Torpedo", anchorCr: 304 },
+    { id: "StoneOre", name: "Stone ore", anchorCr: 3 },
+    { id: "IronOre", name: "Iron ore", anchorCr: 14 },
+    { id: "WaterIce", name: "Water ice", anchorCr: 10 },
+    { id: "CarbonOre", name: "Carbon ore", anchorCr: 7 },
+    { id: "Rations", name: "Rations", anchorCr: 7 },
+    { id: "SalvagedParts", name: "Salvaged parts", anchorCr: 105 },
 ];
 
-/** A trader's price for one item and the factors that made it. */
-export interface PriceFactors {
-    scarcity: PriceSide;
-    cluster: PriceSide;
-    civilization: PriceSide;
-    /** The product of the three, after the clamp. */
-    total: PriceSide;
-    /** Whether the clamp moved either side. */
-    clamped: boolean;
-    /** Credits a Buy pays for one lot of the item's `priceLot`. */
-    askCr: number;
-    /** Credits a Sell earns for one lot of the item's `priceLot`. */
-    bidCr: number;
-    /** The ask against the reference ask, in percent toward zero. */
-    askDeltaPercent: number;
-    /** The bid against the reference bid, in percent toward zero. */
-    bidDeltaPercent: number;
-}
-
-const f32 = Math.fround;
-
-function priceLerp(a: PriceSide, b: PriceSide, t: number): PriceSide {
-    return {
-        ask: f32(a.ask + f32(f32(b.ask - a.ask) * t)),
-        bid: f32(a.bid + f32(f32(b.bid - a.bid) * t)),
-    };
-}
-
-function priceTimes(a: PriceSide, b: PriceSide): PriceSide {
-    return { ask: f32(a.ask * b.ask), bid: f32(a.bid * b.bid) };
-}
-
-function priceRule<K>(
-    rules: [K, PriceCategory, number][],
-    key: K,
-    category: PriceCategory
-): PriceSide {
-    const rule = rules.find(([k, c]) => k === key && c === category);
-    const factor = f32(rule ? rule[2] : 1);
-    return { ask: factor, bid: factor };
-}
-
-/**
- * The price of the base item `itemId` at a trader in `cluster` whose
- * civilization prefers `role` alone, holding `stockShare` times its target
- * stock, or `null` for an item it keeps none of.
- */
-export function priceFactors(
-    itemId: string,
-    cluster: PriceCluster,
-    role: PriceRole,
-    stockShare: number | null
-): PriceFactors {
+/** Quote one unit at a station holding `stock` units against its `target`. */
+export function priceFactors(itemId: string, stock: number, target: number) {
     const item = PRICE_ITEMS.find((candidate) => candidate.id === itemId);
     if (!item) throw new Error(`priceFactors: unknown item ${itemId}`);
-    const one: PriceSide = { ask: 1, bid: 1 };
-    const side = (s: PriceSide): PriceSide => ({
-        ask: f32(s.ask),
-        bid: f32(s.bid),
-    });
-    let scarcity: PriceSide;
-    if (stockShare === null) {
-        scarcity = side(PRICE_UNKEPT);
-    } else {
-        const share = f32(stockShare);
-        if (share <= 1) {
-            scarcity = priceLerp(side(PRICE_STARVED), one, share);
-        } else {
-            const t = Math.min(
-                f32(f32(share - 1) / f32(PRICE_GLUT_SHARE - 1)),
-                1
-            );
-            scarcity = priceLerp(one, side(PRICE_GLUT), t);
-        }
-    }
-    const clusterFactor = priceRule(
-        PRICE_CLUSTER_RULES,
-        cluster,
-        item.category
+    const t = Math.max(1, target === 0 ? PRICE_SCARCITY.unkeptTarget : target);
+    const k = PRICE_SCARCITY.buffer * t;
+    const raw = ((t + k) / (Math.max(0, stock) + k)) ** PRICE_SCARCITY.curve;
+    const multiplier = Math.min(
+        PRICE_SCARCITY.max,
+        Math.max(PRICE_SCARCITY.min, raw)
     );
-    // A civilization of one role: its share is 1 and every other role's 0,
-    // so the preference-weighted blend is that role's rule alone.
-    const civilization = priceRule(PRICE_ROLE_RULES, role, item.category);
-    const raw = priceTimes(priceTimes(scarcity, clusterFactor), civilization);
-    const clamp = (v: number): number =>
-        Math.min(Math.max(v, f32(PRICE_CLAMP.min)), f32(PRICE_CLAMP.max));
-    const total = { ask: clamp(raw.ask), bid: clamp(raw.bid) };
-    const askCr = Math.round(item.askCr * total.ask);
-    const bidCr = Math.round(item.bidCr * total.bid);
-    const delta = (price: number, reference: number): number =>
-        reference === 0
-            ? 0
-            : Math.trunc(((price - reference) * 100) / reference);
-    return {
-        scarcity,
-        cluster: clusterFactor,
-        civilization,
-        total,
-        clamped: total.ask !== raw.ask || total.bid !== raw.bid,
-        askCr,
-        bidCr,
-        askDeltaPercent: delta(askCr, item.askCr),
-        bidDeltaPercent: delta(bidCr, item.bidCr),
-    };
+    const mid = item.anchorCr * multiplier;
+    const halfSpread = PRICE_SCARCITY.spread / 2;
+    const askCr = Math.max(1, Math.round(mid * (1 + halfSpread)));
+    let bidCr = Math.max(0, Math.round(mid * (1 - halfSpread)));
+    if (bidCr >= askCr && askCr > 1) bidCr = askCr - 1;
+    return { multiplier, clamped: multiplier !== raw, askCr, bidCr };
 }
 
 function initPriceFactors(host: HTMLElement): void {
     header(
         host,
-        "Market scope: one trader's price",
-        "Pick an item, the cluster the trader stands in and the role its " +
-            "civilization prefers, then move the trader's stock. The ask is " +
-            "what a Buy pays and the bid what a Sell earns; each is the " +
-            "reference times three factors, clamped."
+        "Market scope: current scarcity pricing",
+        "Move the stock to see the current per-unit quote. A station charges the ask and pays the bid."
     );
-
     let itemIndex = PRICE_ITEMS.findIndex((item) => item.id === "IronOre");
-    let clusterIndex = 2;
-    let roleIndex = 1;
     let unkept = false;
     const itemKeys = keyRow(
         PRICE_ITEMS.map((item) => item.name.toUpperCase()),
@@ -13342,39 +13123,15 @@ function initPriceFactors(host: HTMLElement): void {
             update();
         }
     );
-    const clusterWords: Record<PriceCluster, string> = {
-        AsteroidRich: "ASTEROID-RICH",
-        RockOnly: "ROCK-ONLY",
-        PlanetHeavy: "PLANET-HEAVY",
-        DerelictField: "DERELICT FIELD",
-    };
-    const clusterKeys = keyRow(
-        PRICE_CLUSTERS.map((cluster) => clusterWords[cluster]),
-        clusterIndex,
-        (index) => {
-            clusterIndex = index;
-            update();
-        }
-    );
-    const roleKeys = keyRow(
-        PRICE_ROLES.map((role) => role.toUpperCase()),
-        roleIndex,
-        (index) => {
-            roleIndex = index;
-            update();
-        }
-    );
-    const controls = el("div", "widget__controls");
     const stock = control(
-        "trader stock",
+        "stock",
         0,
         300,
-        5,
+        1,
         100,
-        (v) => `${v}% of target`,
+        (v) => `${v} units`,
         () => update()
     );
-    controls.appendChild(stock.row);
     const unkeptKey = el("button", "widget__btn", "UNKEPT");
     unkeptKey.type = "button";
     unkeptKey.setAttribute("aria-pressed", "false");
@@ -13382,111 +13139,31 @@ function initPriceFactors(host: HTMLElement): void {
         unkept = !unkept;
         unkeptKey.classList.toggle("is-on", unkept);
         unkeptKey.setAttribute("aria-pressed", String(unkept));
-        stock.input.disabled = unkept;
         update();
     });
     const unkeptRow = el("div", "widget__keys");
     unkeptRow.appendChild(unkeptKey);
-
-    const stack = el("div", "widget__stack");
     const stats = el("div", "widget__stats");
-    const referenceStat = stat(stats, "reference");
-    const asksStat = stat(stats, "asks");
-    const paysStat = stat(stats, "pays");
+    const anchor = stat(stats, "anchor");
+    const scarcity = stat(stats, "scarcity");
+    const asks = stat(stats, "asks");
+    const pays = stat(stats, "pays");
     const readout = el("p", "widget__readout");
     readout.setAttribute("aria-live", "polite");
-
-    const factor = (v: number): string => `x${numText(v, 3)}`;
-    const signed = (v: number): string => (v > 0 ? `+${v}%` : `${v}%`);
     const update = (): void => {
         const item = PRICE_ITEMS[itemIndex];
-        const cluster = PRICE_CLUSTERS[clusterIndex];
-        const role = PRICE_ROLES[roleIndex];
-        const share = Number(stock.input.value) / 100;
-        const quote = priceFactors(
-            item.id,
-            cluster,
-            role,
-            unkept ? null : share
-        );
-        const pair = (s: PriceSide): string =>
-            `ask ${factor(s.ask)} bid ${factor(s.bid)}`;
-        const cell = (word: string, s: PriceSide): HTMLElement =>
-            sectionCell(
-                word,
-                pair(s),
-                s.ask === 1 && s.bid === 1 ? "is-off" : "is-live"
-            );
-        stack.replaceChildren(
-            cell("SCARCITY", quote.scarcity),
-            cell("CLUSTER", quote.cluster),
-            cell("CIVILIZATION", quote.civilization),
-            sectionCell(
-                quote.clamped ? "TOTAL clamped" : "TOTAL",
-                pair(quote.total),
-                quote.clamped ? "is-hit" : "is-live"
-            )
-        );
-        // The Inventory inspector's labels: crates/nova_gameplay/src/inventory.rs
-        // `lot_cr_text`, crates/nova_interface/src/inventory/app.rs `price_text`.
-        const lotSuffix = item.priceLot > 1 ? ` / ${item.priceLot}` : "";
-        const separator = item.priceLot > 1 ? " | " : " / ";
-        referenceStat.textContent = `${item.askCr} cr${lotSuffix}${separator}${item.bidCr} cr${lotSuffix}`;
-        asksStat.textContent = `${quote.askCr} cr${lotSuffix} (${signed(quote.askDeltaPercent)})`;
-        paysStat.textContent = `${quote.bidCr} cr${lotSuffix} (${signed(quote.bidDeltaPercent)})`;
-        const stockWords = unkept
-            ? "keeps none of it, so it pays a little under reference for what it only resells"
-            : share <= 0
-              ? "has none left, so it asks and pays the starved factor"
-              : share < 1
-                ? "is short of its target, so it asks and pays more"
-                : share === 1
-                  ? "holds what it spawned with, so scarcity is 1"
-                  : share < PRICE_GLUT_SHARE
-                    ? "is over its target, so it asks and pays less"
-                    : `holds ${PRICE_GLUT_SHARE} times its target or more, so the glut factor applies in full`;
-        const lotWords =
-            item.priceLot > 1 ? ` per lot of ${item.priceLot}` : "";
-        readout.textContent =
-            `${item.name} (${item.category}) at a ${clusterWords[cluster].toLowerCase()} ` +
-            `${role.toLowerCase()} trader: a Buy pays ${quote.askCr} cr and a ` +
-            `Sell earns ${quote.bidCr} cr${lotWords}. The trader ${stockWords}.`;
+        const quantity = Number(stock.input.value);
+        const quote = priceFactors(item.id, quantity, unkept ? 0 : 100);
+        anchor.textContent = `${item.anchorCr} cr`;
+        scarcity.textContent = `x${numText(quote.multiplier, 3)}${quote.clamped ? " clamped" : ""}`;
+        asks.textContent = `${quote.askCr} cr`;
+        pays.textContent = `${quote.bidCr} cr`;
+        const target = unkept
+            ? `${PRICE_SCARCITY.unkeptTarget} (nominal)`
+            : "100";
+        readout.textContent = `${item.name}: ${quantity} units in stock, target ${target}.`;
     };
-
-    // Each key row names its choice for sighted and screen-reader users
-    // alike; the group takes the word, so the visible copy is hidden from
-    // the accessibility tree and not read twice.
-    for (const [keys, word] of [
-        [itemKeys, "item"],
-        [clusterKeys, "cluster"],
-        [roleKeys, "role"],
-    ] as const) {
-        keys.row.setAttribute("role", "group");
-        keys.row.setAttribute("aria-label", word);
-        const name = el("span", "widget__keys-label", word);
-        name.setAttribute("aria-hidden", "true");
-        keys.row.prepend(name);
-        host.appendChild(keys.row);
-    }
-    host.appendChild(controls);
-    host.appendChild(unkeptRow);
-    host.appendChild(stack);
-    host.appendChild(stats);
-    host.appendChild(readout);
-    const note = el(
-        "p",
-        "widget__note",
-        `Each side is clamped between x${PRICE_CLAMP.min} and x${PRICE_CLAMP.max} ` +
-            "and rounds to the nearest credit. A real civilization weighs " +
-            "its four role preferences; this scope gives one role all of the " +
-            "weight. Every factor's bid is at most its ask, so a trader never " +
-            "pays more than it charges. Rules and fields: "
-    );
-    const link = el("a", "", "price tables for mods");
-    link.href = "/create/prices/";
-    note.appendChild(link);
-    note.append(".");
-    host.appendChild(note);
+    host.append(itemKeys.row, stock.row, unkeptRow, stats, readout);
     update();
 }
 
@@ -13935,7 +13612,6 @@ export const CIVILIZATION_LATTICE_KM = 240; // civilizations.rs:42
 export const CIVILIZATION_JITTER_KM = 40; // civilizations.rs:45
 export const INFLUENCE_REACH_KM = 320; // civilizations.rs:51
 export const V0180_REFINE_ADVANCEMENT = 0.25; // station_layout.rs:143 at v0.18.0
-export const PART_KNOWN_CHANCE = 0.5; // research.rs KNOWN_CHANCE
 /**
  * The farthest a civilization of the New Game start block can have its
  * centre: one lattice step and the whole jitter on each of the three axes.
@@ -15060,9 +14736,6 @@ function initSoundLevels(host: HTMLElement): void {
 // one step per recipe of its chain, each step after the steps that make its
 // inputs (`plan_craft`); the queue has no cap.
 
-/** A recipe tier: T1, T2 or T3. */
-export type CraftTier = 1 | 2 | 3;
-
 /** One base recipe. */
 export interface CraftRecipe {
     id: string;
@@ -15073,16 +14746,10 @@ export interface CraftRecipe {
     /** Game seconds one batch runs. */
     secs: number;
     /**
-     * The fee a batch pays a station that crafts it, its `station_fee_cr`. On
-     * board a batch pays none.
-     */
-    feeCr: number;
-    /**
      * Whether a research node opens the recipe: it then runs on board only
-     * while the player holds the node, else at a station of its tier.
+     * while the player holds an unlocker, or at a station that holds one.
      */
     gated: boolean;
-    tier: CraftTier;
 }
 
 /** The base recipes, in the builder's tree order. */
@@ -15092,27 +14759,21 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["IronOre", 2]],
         output: ["IronPlate", 1],
         secs: 6,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/graphite",
         inputs: [["CarbonOre", 2]],
         output: ["Graphite", 1],
         secs: 6,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/water",
         inputs: [["WaterIce", 1]],
         output: ["Water", 1],
         secs: 4,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/ceramic",
@@ -15122,9 +14783,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Ceramic", 1],
         secs: 8,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/silicon",
@@ -15134,9 +14793,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Silicon", 1],
         secs: 8,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/steel",
@@ -15146,27 +14803,21 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Steel", 1],
         secs: 12,
-        feeCr: 8,
         gated: true,
-        tier: 2,
     },
     {
         id: "base/carbon_fibre",
         inputs: [["Graphite", 3]],
         output: ["CarbonFibre", 1],
         secs: 16,
-        feeCr: 20,
         gated: true,
-        tier: 3,
     },
     {
         id: "base/frame",
         inputs: [["IronPlate", 2]],
         output: ["Frame", 1],
         secs: 8,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/panel",
@@ -15176,9 +14827,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Panel", 1],
         secs: 8,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/mechanism",
@@ -15188,9 +14837,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Mechanism", 1],
         secs: 10,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/circuit",
@@ -15200,9 +14847,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Circuit", 1],
         secs: 10,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/nozzle",
@@ -15212,9 +14857,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Nozzle", 1],
         secs: 10,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/capacitor",
@@ -15224,9 +14867,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Capacitor", 1],
         secs: 10,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/armor_plate",
@@ -15236,9 +14877,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["ArmorPlate", 1],
         secs: 15,
-        feeCr: 8,
         gated: true,
-        tier: 2,
     },
     {
         id: "base/composite",
@@ -15248,18 +14887,14 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Composite", 1],
         secs: 20,
-        feeCr: 20,
         gated: true,
-        tier: 3,
     },
     {
         id: "base/hull_plate",
         inputs: [["IronPlate", 1]],
         output: ["HullPlate", 1],
         secs: 4,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/pdc_round",
@@ -15267,11 +14902,9 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
             ["IronPlate", 1],
             ["Graphite", 1],
         ],
-        output: ["PdcRound", 150],
+        output: ["PdcRound", 40],
         secs: 8,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/repair_kit",
@@ -15281,9 +14914,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["RepairKit", 1],
         secs: 12,
-        feeCr: 2,
         gated: true,
-        tier: 1,
     },
     {
         id: "base/medkit",
@@ -15293,9 +14924,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Medkit", 1],
         secs: 8,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/torpedo",
@@ -15307,18 +14936,14 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Torpedo", 1],
         secs: 30,
-        feeCr: 8,
         gated: true,
-        tier: 2,
     },
     {
         id: "base/rail_slug",
         inputs: [["Steel", 1]],
         output: ["RailSlug", 2],
         secs: 10,
-        feeCr: 20,
         gated: true,
-        tier: 3,
     },
     {
         id: "base/research_pack",
@@ -15329,9 +14954,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["ResearchPack", 1],
         secs: 12,
-        feeCr: 2,
         gated: false,
-        tier: 1,
     },
     {
         id: "base/advanced_research_pack",
@@ -15342,9 +14965,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["AdvancedResearchPack", 1],
         secs: 20,
-        feeCr: 8,
         gated: true,
-        tier: 2,
     },
     {
         id: "base/expert_research_pack",
@@ -15355,9 +14976,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["ExpertResearchPack", 1],
         secs: 30,
-        feeCr: 20,
         gated: true,
-        tier: 3,
     },
 ];
 
@@ -15384,55 +15003,32 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
     Composite: { name: "Composite", category: "Parts" },
     HullPlate: { name: "Hull plate", category: "Repair" },
     PdcRound: { name: "PDC round", category: "Ammo" },
-    Medkit: { name: "Medkit", category: "Repair" },
+    Medkit: { name: "Medkit", category: "Medical" },
     RepairKit: { name: "Repair kit", category: "Repair" },
     Torpedo: { name: "Torpedo", category: "Ammo" },
     RailSlug: { name: "Rail slug", category: "Ammo" },
-    ResearchPack: { name: "Research pack", category: "Research" },
+    ResearchPack: { name: "Research pack", category: "Material" },
     AdvancedResearchPack: {
         name: "Advanced research pack",
-        category: "Research",
+        category: "Material",
     },
-    ExpertResearchPack: { name: "Expert research pack", category: "Research" },
+    ExpertResearchPack: { name: "Expert research pack", category: "Material" },
 };
 
-/**
- * Where the ship is: undocked, or docked at a station of that tier that
- * holds no research node.
- */
-export type CraftSite = "ship" | CraftTier;
+/** Whether the ship is docked, and whether that station holds every unlocker. */
+export type CraftSite = "ship" | "locked_station" | "researched_station";
 
-/** Where a step runs: on board with no fee, or at the station for its fee. */
+/** Where a step runs. */
 export type CraftMode = "ship" | "station";
 
-/**
- * Where `recipe` runs at `site`, `held` when the player holds every node that
- * opens a recipe: on board first, docked too, when no node opens it or the
- * player holds the node; else at a docked station of its tier or above;
- * else `null`, it does not run there.
- */
+/** Selects the ship first, then the station if it holds an unlocker. */
 export function craftModeAt(
     recipe: CraftRecipe,
     site: CraftSite,
     held: boolean
 ): CraftMode | null {
     if (!recipe.gated || held) return "ship";
-    return site !== "ship" && site >= recipe.tier ? "station" : null;
-}
-
-/** The fees of every `steps` batch that runs at the station, not on board. */
-export function craftFeeCr(
-    steps: CraftStep[],
-    site: CraftSite,
-    held: boolean
-): number {
-    return steps.reduce(
-        (sum, step) =>
-            craftModeAt(step.recipe, site, held) === "station"
-                ? sum + step.recipe.feeCr * step.batches
-                : sum,
-        0
-    );
+    return site === "researched_station" ? "station" : null;
 }
 
 /** One step of a planned chain: a recipe and the batches it runs. */
@@ -15533,17 +15129,17 @@ function initCraftingTree(host: HTMLElement): void {
         "Craft list: the tree from ore",
         "Pick where the ship is and the research you hold, then a recipe. " +
             "A recipe no node opens, or one whose node you hold, runs on " +
-            "board with no fee, docked too. Else it runs only at a station " +
-            "of its tier for the station's fee. A recipe that does not run " +
+            "board, docked too. Else it runs only at a station " +
+            "with an unlocker. A recipe that does not run " +
             "there is dim here, after the live rows, and Craft is disabled; " +
             "the game's Craft list does not list it. The chain is what one " +
             "Craft queues when cargo is only ore."
     );
 
-    const sites: CraftSite[] = ["ship", 1, 2, 3];
-    const siteWords = ["UNDOCKED", "T1 STATION", "T2 STATION", "T3 STATION"];
-    const categories = ["Material", "Parts", "Repair", "Ammo", "Research"];
-    let site: CraftSite = 2;
+    const sites: CraftSite[] = ["ship", "locked_station", "researched_station"];
+    const siteWords = ["UNDOCKED", "STATION: NO NODES", "STATION: EVERY NODE"];
+    const categories = ["Material", "Parts", "Repair", "Ammo", "Medical"];
+    let site: CraftSite = "researched_station";
     let held = false;
     let category: string | null = null;
     let picked =
@@ -15585,7 +15181,6 @@ function initCraftingTree(host: HTMLElement): void {
     const controls = el("div", "widget__controls");
     controls.appendChild(batchControl.row);
 
-    // The site the keys above pick: SHIP, or STATION and the docked tier.
     // The game's Craft column has no such chip; it lists what runs there.
     const siteChip = el("span", "widget__recipe-site");
     const table = el("div", "widget__recipes");
@@ -15594,8 +15189,8 @@ function initCraftingTree(host: HTMLElement): void {
         ["Craft", "widget__recipe-makes"],
         ["Needs", "widget__recipe-needs"],
         ["Time", ""],
-        ["Tier", ""],
-        ["Cost", ""],
+        ["Research", ""],
+        ["Site", ""],
     ]) {
         head.appendChild(el("span", cls || undefined, word));
     }
@@ -15624,7 +15219,7 @@ function initCraftingTree(host: HTMLElement): void {
             )
         );
         row.appendChild(el("span", undefined, `${recipe.secs} s`));
-        row.appendChild(el("span", "widget__recipe-tier", `T${recipe.tier}`));
+        row.appendChild(el("span", "widget__recipe-tier", recipe.gated ? "Required" : "None"));
         const cost = el("span");
         costs.push(cost);
         row.appendChild(cost);
@@ -15640,13 +15235,12 @@ function initCraftingTree(host: HTMLElement): void {
     const stats = el("div", "widget__stats");
     const stepsStat = stat(stats, "steps");
     const timeStat = stat(stats, "time");
-    const feeStat = stat(stats, "fees");
     const oreStat = stat(stats, "ore");
     const craftStat = stat(stats, "Craft");
     const readout = el("p", "widget__readout");
 
     const update = (): void => {
-        siteChip.textContent = site === "ship" ? "SHIP" : `STATION T${site}`;
+        siteChip.textContent = siteWords[sites.indexOf(site)];
         // The live rows first, then the dim ones, as the game sorts them;
         // the game orders each group by id, the widget keeps tree order.
         const live: HTMLElement[] = [];
@@ -15656,7 +15250,7 @@ function initCraftingTree(host: HTMLElement): void {
             const mode = craftModeAt(recipe, site, held);
             const runs = mode !== null;
             costs[at].textContent =
-                mode === "ship" ? "SHIP" : `${recipe.feeCr} cr`;
+                mode?.toUpperCase() ?? "LOCKED";
             row.hidden =
                 category !== null &&
                 CRAFT_ITEMS[recipe.output[0]]?.category !== category;
@@ -15685,7 +15279,7 @@ function initCraftingTree(host: HTMLElement): void {
                 el(
                     "span",
                     "widget__recipe-tier",
-                    mode === "ship" ? "SHIP" : `T${step.recipe.tier}`
+                    mode?.toUpperCase() ?? "LOCKED"
                 )
             );
             line.appendChild(
@@ -15704,7 +15298,6 @@ function initCraftingTree(host: HTMLElement): void {
         );
         stepsStat.textContent = `${plan.steps.length}`;
         timeStat.textContent = craftSecsText(plan.secs);
-        feeStat.textContent = `${craftFeeCr(plan.steps, site, held)} cr`;
         oreStat.textContent = plan.raw
             .map(([item, n]) => `${n} ${craftItemName(item)}`)
             .join(", ");
@@ -15719,8 +15312,8 @@ function initCraftingTree(host: HTMLElement): void {
                 site === "ship"
                     ? `A research node opens ${name}. Undocked, without the ` +
                       "node, its row is dim and its Craft is disabled."
-                    : `${name} is T${picked.tier}: without its node it needs ` +
-                      "a station of its tier or above. Here its row is dim " +
+                    : `${name} requires a research node. This station does not ` +
+                      "hold it, so the row is dim " +
                       "and Craft is disabled.";
             return;
         }
@@ -15735,14 +15328,14 @@ function initCraftingTree(host: HTMLElement): void {
                 `With only ore aboard, ${name} needs ${names} first, and ` +
                 (site === "ship"
                     ? "undocked no station crafts it. "
-                    : "this station's tier is below it. ") +
+                    : "this station has not researched it. ") +
                 "Carry it, buy it, or research its node.";
             return;
         }
         readout.textContent =
             `One Craft queues ${plan.steps.length} steps, inputs first, and ` +
             `runs them one at a time in ${craftSecsText(plan.secs)} of game ` +
-            "time. Inputs and fees leave at Craft; a station you own takes no fee.";
+            "time. Craft takes the inputs when you queue it.";
     };
 
     host.appendChild(siteKeys.row);

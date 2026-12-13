@@ -162,6 +162,7 @@ fn keep_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(design),
                 allegiance: Allegiance::Neutral,
                 derelict: false,
@@ -264,7 +265,6 @@ fn land_the_fixture(world: &mut World) {
                 },
                 role_preference: [1.0, 1.0, 0.0, 0.0],
                 target: BTreeMap::from([(ItemDesignId::from(SOLD_ITEM), MARKET_KEEPS)]),
-                profile: None,
             },
         ))
         .remove::<StationKeptPort>();

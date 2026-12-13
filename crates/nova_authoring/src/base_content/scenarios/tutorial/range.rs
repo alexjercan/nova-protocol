@@ -23,7 +23,9 @@ use nova_ship::prelude::*;
 
 use crate::{
     base_content::{
+        items::PDC_ROUND,
         scenarios::{marks::Mark, SCATTER_SEED},
+        sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships,
     },
     scenario_helpers::prelude::*,
@@ -139,7 +141,7 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             // `PLANETOID_MASS`): an intentional stationary start.
             initial_velocity: MetersPerSecond3::ZERO,
             // The gun's idle reload draws on this finite reserve.
-            inventory: ShipInventoryStock::new([(ItemRoleType::PdcRound.into(), 2000)]),
+            inventory: ShipInventoryStock::new([(PDC_ROUND.into(), 2000)]),
             lootable: false,
             credits: 2_000,
         }),
@@ -451,6 +453,7 @@ pub(crate) fn belts(texture: &AssetRef<Image>) -> Vec<EventActionConfig> {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                        design_id: None,
                         kind: KIND_ROCK.into(),
                         destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                         radius: belt.radius.0,

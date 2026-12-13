@@ -2,8 +2,7 @@
 //!
 //! A start role is content (`StartRole` in `nova_scenario`) and the masks are
 //! drawn by the interface, which cannot depend on the scenario crate; the
-//! enum lives here, below both, as [`JobMixType`](crate::jobs::JobMixType)
-//! does.
+//! enum lives here so both consumers can share the same visual identity.
 
 use bevy::prelude::*;
 

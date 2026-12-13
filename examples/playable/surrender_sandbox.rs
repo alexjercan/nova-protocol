@@ -153,8 +153,14 @@ fn raider(world: &World) -> SpaceshipConfig {
     SpaceshipConfig {
         allegiance: Some(Allegiance::Enemy),
         inventory: ShipInventoryStock::new([
-            (items.role(ItemRoleType::IronOre).id.clone(), RAIDER_ORE),
-            (items.role(ItemRoleType::PdcRound).id.clone(), RAIDER_ROUNDS),
+            (
+                items.design(&ItemDesignId::from("IronOre")).id.clone(),
+                RAIDER_ORE,
+            ),
+            (
+                items.design(&ItemDesignId::from("PdcRound")).id.clone(),
+                RAIDER_ROUNDS,
+            ),
         ]),
         ..fixtures::ship(
             world.resource::<GameSections>(),
@@ -275,8 +281,8 @@ fn read_the_keys(world: &mut World) {
 /// How many of the raider's ore and rounds `ship` holds.
 fn raider_items(world: &World, ship: Option<Entity>) -> (u32, u32) {
     let items = world.resource::<GameItems>();
-    let ore = items.role(ItemRoleType::IronOre).id.clone();
-    let rounds = items.role(ItemRoleType::PdcRound).id.clone();
+    let ore = items.design(&ItemDesignId::from("IronOre")).id.clone();
+    let rounds = items.design(&ItemDesignId::from("PdcRound")).id.clone();
     ship.and_then(|ship| world.get::<ShipInventory>(ship))
         .map_or((0, 0), |hold| (hold.count(&ore), hold.count(&rounds)))
 }
@@ -365,8 +371,8 @@ mod smoke {
             return false;
         }
         let items = world.resource::<GameItems>();
-        let ore = items.role(ItemRoleType::IronOre).id.clone();
-        let rounds = items.role(ItemRoleType::PdcRound).id.clone();
+        let ore = items.design(&ItemDesignId::from("IronOre")).id.clone();
+        let rounds = items.design(&ItemDesignId::from("PdcRound")).id.clone();
         world
             .try_query::<&CargoCanister>()
             .is_some_and(|mut query| {

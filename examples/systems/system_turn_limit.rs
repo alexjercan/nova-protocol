@@ -224,7 +224,6 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
                     collapse_threshold: Some(0.0),
                 },
                 presentation: ShipPresentationConfig {
-                    skin: true,
                     style: Some("industrial".to_string()),
                     ..ShipPresentationConfig::base_voice()
                 },

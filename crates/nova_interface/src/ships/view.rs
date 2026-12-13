@@ -162,24 +162,17 @@ pub(crate) struct OreOption {
     pub(crate) open: bool,
 }
 
-/// The tone the icon of item `id` of `category` takes where one ore stands
-/// beside another, as on a miner's Ore list. Every ore shares the Raw
-/// category glyph and no item carries art of its own, so each rock ore
-/// takes the theme colour nearest the look of the rock that yields it
-/// (`asteroid_kind_look`): stone the warm amber, metal the bright text, ice
-/// the pale cyan, carbon the dim text. Any other item takes its category's
-/// tone ([`ItemCategoryType::tone`]).
-pub(crate) fn ore_color(id: &ItemDesignId, category: ItemCategoryType) -> UiColorType {
-    let role = ItemRoleType::ALL
-        .into_iter()
-        .find(|role| role.id() == id.as_str());
-    match role {
-        Some(ItemRoleType::StoneOre) => UiColorType::AccentDark,
-        Some(ItemRoleType::IronOre) => UiColorType::Text,
-        Some(ItemRoleType::WaterIce) => UiColorType::Nav,
-        Some(ItemRoleType::CarbonOre) => UiColorType::TextSecondary,
-        _ => category.tone(),
+/// Neighboring ore rows share a glyph, so cycle theme tones in display order.
+fn ore_color(index: usize, category: ItemCategoryType) -> UiColorType {
+    if category != ItemCategoryType::Raw {
+        return category.tone();
     }
+    [
+        UiColorType::AccentDark,
+        UiColorType::Text,
+        UiColorType::Nav,
+        UiColorType::TextSecondary,
+    ][index % 4]
 }
 
 /// The Ore list of a station miner: its options and the one it cuts.
@@ -211,9 +204,10 @@ pub(crate) fn ore_choice(
     })
     .chain(
         ores.into_iter()
-            .map(|(id, label, category, open)| OreOption {
+            .enumerate()
+            .map(|(index, (id, label, category, open))| OreOption {
                 label,
-                icon: Some((category, ore_color(&id, category))),
+                icon: Some((category, ore_color(index, category))),
                 ore: MineOreType::Ore(id),
                 open,
             }),
@@ -585,8 +579,8 @@ impl ShipHulls<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct ShipsReads<'w, 's> {
     items: Option<Res<'w, GameItems>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     styles: Option<Res<'w, GameStyles>>,
-    table: Option<Res<'w, GamePriceTable>>,
     ledgers: Option<Res<'w, StationLedgers>>,
     sectors: Option<Res<'w, FrozenSectors>>,
     hulls: ShipHulls<'w, 's>,
@@ -897,10 +891,10 @@ impl ShipsReads<'_, '_> {
                 };
                 let idle = row.job == ShipJobType::Idle;
                 let fee_cr = Some(record.fee_cr).filter(|fee| *fee > 0).or(
-                    match (live, self.items.as_deref(), self.table.as_deref()) {
-                        (Some((ship, _)), Some(items), Some(table)) => ship
-                            .5
-                            .map(|design| worker_hire_fee_cr(&table.0.stations, items, &design.0)),
+                    match (live, self.items.as_deref(), self.recipes.as_deref()) {
+                        (Some((ship, _)), Some(items), Some(recipes)) => ship.5.map(|design| {
+                            worker_hire_fee_cr(&STATION_ECONOMY, items, recipes, &design.0)
+                        }),
                         _ => None,
                     },
                 );
@@ -1336,10 +1330,10 @@ impl ShipsReads<'_, '_> {
     /// One row per worker the docked station offers.
     fn offer_rows(&self, rows: &mut Vec<ShipRow>) {
         let offers = &self.offers;
-        let (Some(resolved), Some(items), Some(table)) = (
+        let (Some(resolved), Some(items), Some(recipes)) = (
             offers.resolved(),
             self.items.as_deref(),
-            self.table.as_deref(),
+            self.recipes.as_deref(),
         ) else {
             return;
         };
@@ -1350,7 +1344,7 @@ impl ShipsReads<'_, '_> {
             name: self.station_name(partner),
             owned: None,
         };
-        let shift = shift_text(f64::from(table.0.stations.patrol_shift_seconds));
+        let shift = shift_text(f64::from(STATION_ECONOMY.patrol_shift_seconds));
         let offer_row = |entity: Entity, job: ShipJobType, price: u64, kind: ShipRowKindType| {
             let ship = self.hulls.get(entity)?;
             let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
@@ -1382,7 +1376,7 @@ impl ShipsReads<'_, '_> {
             let Ok((_, design)) = offers.q_workers.get(worker) else {
                 continue;
             };
-            let fee_cr = worker_hire_fee_cr(&table.0.stations, items, &design.0);
+            let fee_cr = worker_hire_fee_cr(&STATION_ECONOMY, items, recipes, &design.0);
             let hire = plan_worker_offer(
                 &resolved,
                 u64::from(fee_cr),

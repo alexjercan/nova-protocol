@@ -43,29 +43,24 @@ fn station_design() -> StationDesign {
                     "core",
                     Vec3::ZERO,
                     Quat::IDENTITY,
-                    REINFORCED_HULL_SECTION_ID,
+                    "reinforced_hull_section",
                 ),
                 section(
                     "bridge",
                     Vec3::Y,
                     Quat::IDENTITY,
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "basic_controller_section",
                 ),
                 section(
                     "gun",
                     Vec3::new(0.0, 2.0, 0.0),
                     Quat::IDENTITY,
-                    PDC_KINETIC_TURRET_SECTION_ID,
+                    "pdc_kinetic_turret_section",
                 ),
-                section(
-                    "north",
-                    Vec3::NEG_Z,
-                    Quat::IDENTITY,
-                    DOCKING_PORT_SECTION_ID,
-                ),
-                section("south", Vec3::Z, turn(2.0 * half), DOCKING_PORT_SECTION_ID),
-                section("east", Vec3::X, turn(-half), DOCKING_PORT_SECTION_ID),
-                section("west", Vec3::NEG_X, turn(half), DOCKING_PORT_SECTION_ID),
+                section("north", Vec3::NEG_Z, Quat::IDENTITY, "docking_port_section"),
+                section("south", Vec3::Z, turn(2.0 * half), "docking_port_section"),
+                section("east", Vec3::X, turn(-half), "docking_port_section"),
+                section("west", Vec3::NEG_X, turn(half), "docking_port_section"),
             ],
             integrity: ShipIntegrityConfig {
                 collapse_threshold: Some(0.5),
@@ -74,10 +69,8 @@ fn station_design() -> StationDesign {
         },
         research: Vec::new(),
         advancement: 0.0,
-        storage_cap_g: 0,
         stock: ShipInventoryStock::default(),
         credits: 100,
-        kept_port: "north".to_string(),
     }
 }
 
@@ -85,24 +78,19 @@ fn station_design() -> StationDesign {
 fn ship_design() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            section(
-                "collar",
-                Vec3::ZERO,
-                Quat::IDENTITY,
-                DOCKING_PORT_SECTION_ID,
-            ),
-            section("plate", Vec3::Z, Quat::IDENTITY, REINFORCED_HULL_SECTION_ID),
+            section("collar", Vec3::ZERO, Quat::IDENTITY, "docking_port_section"),
+            section("plate", Vec3::Z, Quat::IDENTITY, "reinforced_hull_section"),
             section(
                 "gun",
                 Vec3::new(0.0, 1.0, 1.0),
                 Quat::IDENTITY,
-                PDC_KINETIC_TURRET_SECTION_ID,
+                "pdc_kinetic_turret_section",
             ),
             section(
                 "helm",
                 Vec3::new(0.0, 0.0, 2.0),
                 Quat::IDENTITY,
-                BASIC_CONTROLLER_SECTION_ID,
+                "basic_controller_section",
             ),
         ],
         ..default()
@@ -180,6 +168,7 @@ fn yard(app: &mut App) -> Entity {
             &mut entity,
             &station_design(),
             &StationConfig {
+                market: None,
                 design: StationDesignSource::Inline(station_design()),
                 allegiance: Allegiance::Neutral,
                 derelict: false,

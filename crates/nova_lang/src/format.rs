@@ -1,0 +1,753 @@
+//! Canonical deterministic `.nova` pretty-printer.
+//!
+//! Guarantees that `parse_nova(&format_nova(&file))` round-trips cleanly to an
+//! equivalent AST (ignoring source spans).
+
+use std::fmt::Write as _;
+
+use crate::ast::*;
+
+/// Formats a complete [`NovaFile`] into canonical `.nova` source text.
+pub fn format_nova(file: &NovaFile) -> String {
+    let mut out = String::new();
+    if let Some(mod_name) = &file.mod_name {
+        let _ = writeln!(out, "mod {}", quote_str(mod_name));
+        if !file.decls.is_empty() {
+            out.push('\n');
+        }
+    }
+    for (idx, decl) in file.decls.iter().enumerate() {
+        if idx > 0 {
+            out.push('\n');
+        }
+        write_decl(&mut out, decl);
+    }
+    out
+}
+
+/// Formats a single top-level [`Decl`] into canonical `.nova` source text.
+pub fn format_decl(decl: &Decl) -> String {
+    let mut out = String::new();
+    write_decl(&mut out, decl);
+    out
+}
+
+/// Formats an arithmetic/comparison [`Expr`] into canonical `.nova` syntax.
+pub fn format_expr(expr: &Expr) -> String {
+    let mut out = String::new();
+    write_expr(&mut out, expr, 0);
+    out
+}
+
+fn quote_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn fmt_num(v: f64) -> String {
+    if v.fract() == 0.0 && v.is_finite() && v.abs() < 1e15 {
+        let i = v as i64;
+        if (i as f64) == v {
+            return i.to_string();
+        }
+    }
+    format!("{v}")
+}
+
+fn fmt_duration(secs: f64) -> String {
+    format!("{}s", fmt_num(secs))
+}
+
+fn fmt_vec3(v: [f64; 3]) -> String {
+    format!("({}, {}, {})", fmt_num(v[0]), fmt_num(v[1]), fmt_num(v[2]))
+}
+
+fn fmt_int_range(r: IntRange) -> String {
+    if r.min == r.max {
+        r.min.to_string()
+    } else {
+        format!("{}..{}", r.min, r.max)
+    }
+}
+
+fn fmt_float_range(r: FloatRange) -> String {
+    format!("{}..{}", fmt_num(r.min), fmt_num(r.max))
+}
+
+fn fmt_surface_finish(f: &SurfaceFinish) -> String {
+    format!(
+        "({}, {}, {})",
+        quote_str(&f.color),
+        fmt_num(f.roughness),
+        fmt_num(f.metallic)
+    )
+}
+
+fn bin_prec(op: BinaryOp) -> u8 {
+    match op {
+        BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
+            1
+        }
+        BinaryOp::Add | BinaryOp::Sub => 2,
+        BinaryOp::Mul | BinaryOp::Div => 3,
+        BinaryOp::Pow => 4,
+    }
+}
+
+fn bin_sym(op: BinaryOp) -> &'static str {
+    match op {
+        BinaryOp::Add => "+",
+        BinaryOp::Sub => "-",
+        BinaryOp::Mul => "*",
+        BinaryOp::Div => "/",
+        BinaryOp::Pow => "^",
+        BinaryOp::Eq => "==",
+        BinaryOp::Ne => "!=",
+        BinaryOp::Lt => "<",
+        BinaryOp::Le => "<=",
+        BinaryOp::Gt => ">",
+        BinaryOp::Ge => ">=",
+    }
+}
+
+fn write_expr(out: &mut String, expr: &Expr, parent_prec: u8) {
+    match expr {
+        Expr::Number(n) => out.push_str(&fmt_num(*n)),
+        Expr::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Expr::Str(s) => out.push_str(&quote_str(s)),
+        Expr::Var(name) => out.push_str(name),
+        Expr::Neg(inner) => {
+            let need_parens = parent_prec > 4;
+            if need_parens {
+                out.push('(');
+            }
+            out.push('-');
+            write_expr(out, inner, 5);
+            if need_parens {
+                out.push(')');
+            }
+        }
+        Expr::Binary { lhs, op, rhs } => {
+            let prec = bin_prec(*op);
+            let need_parens = prec < parent_prec;
+            if need_parens {
+                out.push('(');
+            }
+            let lhs_prec = if matches!(op, BinaryOp::Pow) {
+                prec + 1
+            } else {
+                prec
+            };
+            let rhs_prec = if matches!(op, BinaryOp::Pow) {
+                prec
+            } else {
+                prec + 1
+            };
+            write_expr(out, lhs, lhs_prec);
+            out.push(' ');
+            out.push_str(bin_sym(*op));
+            out.push(' ');
+            write_expr(out, rhs, rhs_prec);
+            if need_parens {
+                out.push(')');
+            }
+        }
+        Expr::Call { name, args } => {
+            out.push_str(name);
+            out.push('(');
+            for (idx, arg) in args.iter().enumerate() {
+                if idx > 0 {
+                    out.push_str(", ");
+                }
+                write_expr(out, arg, 0);
+            }
+            out.push(')');
+        }
+    }
+}
+
+fn write_call_arg_value(out: &mut String, value: &CallArgValue) {
+    match value {
+        CallArgValue::SlashId(id) => out.push_str(id.as_str()),
+        CallArgValue::Ident(ident) => out.push_str(ident),
+        CallArgValue::Str(s) => out.push_str(&quote_str(s)),
+        CallArgValue::Int(i) => {
+            let _ = write!(out, "{i}");
+        }
+        CallArgValue::Float(f) => out.push_str(&fmt_num(*f)),
+        CallArgValue::DurationSecs(d) => out.push_str(&fmt_duration(*d)),
+        CallArgValue::Percent(p) => {
+            if *p >= 0.0 {
+                let _ = write!(out, "{}%", fmt_num(*p));
+            } else {
+                let _ = write!(out, "{}%", fmt_num(*p));
+            }
+        }
+        CallArgValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        CallArgValue::Vec3(v) => out.push_str(&fmt_vec3(*v)),
+        CallArgValue::List(items) => {
+            out.push('[');
+            for (idx, item) in items.iter().enumerate() {
+                if idx > 0 {
+                    out.push_str(", ");
+                }
+                write_call_arg_value(out, item);
+            }
+            out.push(']');
+        }
+        CallArgValue::Call(call) => write_call_expr(out, call),
+        CallArgValue::Expr(expr) => write_expr(out, expr, 0),
+    }
+}
+
+fn write_call_expr(out: &mut String, call: &CallExpr) {
+    out.push_str(&call.name);
+    out.push('(');
+    for (idx, arg) in call.args.iter().enumerate() {
+        if idx > 0 {
+            out.push_str(", ");
+        }
+        if let Some(name) = &arg.name {
+            out.push_str(name);
+            out.push_str(" = ");
+        }
+        write_call_arg_value(out, &arg.value);
+    }
+    out.push(')');
+}
+
+fn write_slash_id_list(out: &mut String, ids: &[SlashId]) {
+    out.push('[');
+    for (idx, id) in ids.iter().enumerate() {
+        if idx > 0 {
+            out.push_str(", ");
+        }
+        out.push_str(id.as_str());
+    }
+    out.push(']');
+}
+
+fn write_cargo_body(out: &mut String, body: &CargoBody, indent: &str) {
+    out.push_str("{\n");
+    if let Some(cr) = body.credits {
+        let _ = writeln!(out, "{indent}  credits = {}", fmt_int_range(cr));
+    }
+    if body.rolls > 0 {
+        let _ = writeln!(out, "{indent}  rolls = {}", body.rolls);
+    }
+    if !body.items.is_empty() {
+        let _ = writeln!(out, "{indent}  items = [");
+        for entry in &body.items {
+            if let Some(w) = entry.weight {
+                let _ = writeln!(
+                    out,
+                    "{indent}    {{ item = {}, qty = {}, weight = {} }},",
+                    entry.item,
+                    fmt_int_range(entry.qty),
+                    w
+                );
+            } else {
+                let _ = writeln!(
+                    out,
+                    "{indent}    {{ item = {}, qty = {} }},",
+                    entry.item,
+                    fmt_int_range(entry.qty)
+                );
+            }
+        }
+        let _ = writeln!(out, "{indent}  ]");
+    }
+    let _ = write!(out, "{indent}}}");
+}
+
+fn write_event_handler(out: &mut String, handler: &EventHandler, indent: &str) {
+    if handler.once {
+        let _ = writeln!(out, "{indent}on {} once {{", handler.event);
+    } else {
+        let _ = writeln!(out, "{indent}on {} {{", handler.event);
+    }
+    if !handler.filters.is_empty() {
+        let _ = write!(out, "{indent}  filter ");
+        for (idx, f) in handler.filters.iter().enumerate() {
+            if idx > 0 {
+                out.push_str(", ");
+            }
+            write_call_expr(out, f);
+        }
+        out.push('\n');
+    }
+    for action in &handler.actions {
+        let _ = write!(out, "{indent}  ");
+        write_call_expr(out, action);
+        out.push('\n');
+    }
+    let _ = writeln!(out, "{indent}}}");
+}
+
+fn write_hull_blueprint(out: &mut String, keyword: &str, bp: &HullBlueprintDecl) {
+    let _ = writeln!(out, "{keyword} {} {{", bp.id);
+    let _ = writeln!(out, "  name = {}", quote_str(&bp.name));
+    out.push_str("  sections = [\n");
+    for s in &bp.sections {
+        let _ = write!(
+            out,
+            "    {{ id = {}, section = {}, pos = {}",
+            quote_str(&s.id),
+            s.section,
+            fmt_vec3(s.pos)
+        );
+        if s.rot != [0.0, 0.0, 0.0] {
+            let _ = write!(out, ", rot = {}", fmt_vec3(s.rot));
+        }
+        out.push_str(" },\n");
+    }
+    out.push_str("  ]\n");
+    out.push_str("}\n");
+}
+
+fn write_decl(out: &mut String, decl: &Decl) {
+    match decl {
+        Decl::Consts(ConstsDecl::Pricing(c)) => {
+            out.push_str("consts pricing {\n");
+            let _ = writeln!(
+                out,
+                "  labor_rate_per_sec = {}",
+                fmt_num(c.labor_rate_per_sec)
+            );
+            let _ = writeln!(out, "  bid_ask_spread = {}", fmt_num(c.bid_ask_spread));
+            let _ = writeln!(out, "  scarcity_curve = {}", fmt_num(c.scarcity_curve));
+            let _ = writeln!(
+                out,
+                "  empty_stock_buffer = {}",
+                fmt_num(c.empty_stock_buffer)
+            );
+            let _ = writeln!(
+                out,
+                "  price_mult_range = {}",
+                fmt_float_range(c.price_mult_range)
+            );
+            out.push_str("}\n");
+        }
+        Decl::Consts(ConstsDecl::Salvage(c)) => {
+            out.push_str("consts salvage {\n");
+            let _ = writeln!(
+                out,
+                "  default_strip_yield = {}",
+                fmt_num(c.default_strip_yield)
+            );
+            out.push_str("}\n");
+        }
+        Decl::Consts(ConstsDecl::Cargo(c)) => {
+            out.push_str("consts cargo {\n");
+            let _ = writeln!(out, "  hull_section_cargo_g = {}", c.hull_section_cargo_g);
+            let _ = writeln!(out, "  canister_max_mass_g = {}", c.canister_max_mass_g);
+            let _ = writeln!(
+                out,
+                "  credits_adv_scale = {}",
+                format_expr(&c.credits_adv_scale)
+            );
+            let _ = writeln!(
+                out,
+                "  item_qty_adv_scale = {}",
+                format_expr(&c.item_qty_adv_scale)
+            );
+            out.push_str("}\n");
+        }
+        Decl::HullRepair(hr) => {
+            let _ = writeln!(out, "hull_repair {} {{", hr.target);
+            let _ = writeln!(out, "  item = {}", hr.item);
+            let _ = writeln!(out, "  health = {}", fmt_num(hr.health));
+            let _ = writeln!(out, "  duration = {}", fmt_duration(hr.duration_secs));
+            out.push_str("}\n");
+        }
+        Decl::Item(item) => {
+            let _ = writeln!(out, "item {} {{", item.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&item.name));
+            let _ = writeln!(out, "  description = {}", quote_str(&item.description));
+            let _ = writeln!(out, "  mass_g = {}", item.mass_g);
+            if let Some(price) = item.target_price_cr {
+                let _ = writeln!(out, "  target_price_cr = {price}");
+            }
+            out.push_str("}\n");
+        }
+        Decl::Section(sec) => {
+            let _ = writeln!(out, "section {} {{", sec.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&sec.name));
+            let _ = writeln!(out, "  description = {}", quote_str(&sec.description));
+            let _ = writeln!(out, "  health = {}", fmt_num(sec.health));
+            let _ = writeln!(out, "  density = {}", fmt_num(sec.density));
+            match &sec.collider {
+                ColliderShape::Cuboid(v) => {
+                    let _ = writeln!(
+                        out,
+                        "  collider = cuboid({}, {}, {})",
+                        fmt_num(v[0]),
+                        fmt_num(v[1]),
+                        fmt_num(v[2])
+                    );
+                }
+                ColliderShape::Sphere(r) => {
+                    let _ = writeln!(out, "  collider = sphere({})", fmt_num(*r));
+                }
+                ColliderShape::Capsule { radius, length } => {
+                    let _ = writeln!(
+                        out,
+                        "  collider = capsule(radius = {}, length = {})",
+                        fmt_num(*radius),
+                        fmt_num(*length)
+                    );
+                }
+                ColliderShape::Cylinder { radius, height } => {
+                    let _ = writeln!(
+                        out,
+                        "  collider = cylinder(radius = {}, height = {})",
+                        fmt_num(*radius),
+                        fmt_num(*height)
+                    );
+                }
+            }
+            match &sec.link_points {
+                LinkPointsSpec::AllSixFaces => {
+                    out.push_str("  link_points = all_six_faces()\n");
+                }
+                LinkPointsSpec::Sockets(sockets) => {
+                    out.push_str("  link_points = [\n");
+                    for sock in sockets {
+                        let _ = writeln!(
+                            out,
+                            "    socket(pos = {}, normal = {}),",
+                            fmt_vec3(sock.pos),
+                            fmt_vec3(sock.normal)
+                        );
+                    }
+                    out.push_str("  ]\n");
+                }
+            }
+            if let Some(mesh) = &sec.render_mesh {
+                let _ = writeln!(out, "  render_mesh = {}", quote_str(mesh));
+            }
+            if let Some(snd) = &sec.destroy_sound {
+                let _ = writeln!(out, "  destroy_sound = {}", quote_str(snd));
+            }
+            if let Some(y) = sec.strip_yield {
+                let _ = writeln!(out, "  strip_yield = {}", fmt_num(y));
+            }
+            if let Some(keep) = &sec.strip_keep {
+                let _ = writeln!(out, "  strip_keep = {keep}");
+            }
+            out.push_str("  kind = ");
+            match &sec.kind {
+                SectionKind::Hull => out.push_str("hull()\n"),
+                SectionKind::Thruster { magnitude } => {
+                    let _ = writeln!(out, "thruster(magnitude = {})", fmt_num(*magnitude));
+                }
+                SectionKind::Controller { torque } => {
+                    let _ = writeln!(out, "controller(torque = {})", fmt_num(*torque));
+                }
+                SectionKind::Turret { ammo, rpm, range_m } => {
+                    let _ = writeln!(
+                        out,
+                        "turret(ammo = {ammo}, rpm = {rpm}, range_m = {})",
+                        fmt_num(*range_m)
+                    );
+                }
+                SectionKind::Torpedo { ammo, range_m } => {
+                    let _ = writeln!(
+                        out,
+                        "torpedo(ammo = {ammo}, range_m = {})",
+                        fmt_num(*range_m)
+                    );
+                }
+                SectionKind::Railgun { ammo, speed_mps } => {
+                    let _ = writeln!(
+                        out,
+                        "railgun(ammo = {ammo}, speed_mps = {})",
+                        fmt_num(*speed_mps)
+                    );
+                }
+                SectionKind::Docking { capture_radius_m } => {
+                    let _ = writeln!(
+                        out,
+                        "docking(capture_radius_m = {})",
+                        fmt_num(*capture_radius_m)
+                    );
+                }
+                SectionKind::CargoIntake { reach_m } => {
+                    let _ = writeln!(out, "cargo_intake(reach_m = {})", fmt_num(*reach_m));
+                }
+                SectionKind::Mining { range_m } => {
+                    let _ = writeln!(out, "mining(range_m = {})", fmt_num(*range_m));
+                }
+            }
+            out.push_str("}\n");
+        }
+        Decl::Recipe(recipe) => {
+            let _ = writeln!(out, "recipe {} {{", recipe.id);
+            out.push_str("  inputs {\n");
+            for (item, count) in &recipe.inputs {
+                let _ = writeln!(out, "    {item} = {count}");
+            }
+            out.push_str("  }\n");
+            out.push_str("  outputs {\n");
+            for out_line in &recipe.outputs {
+                let kw = match out_line.kind {
+                    RecipeOutputKind::Item => "item",
+                    RecipeOutputKind::Section => "section",
+                };
+                let _ = writeln!(out, "    {kw} {} = {}", out_line.id, out_line.count);
+            }
+            out.push_str("  }\n");
+            if let Some(dur) = recipe.duration_secs {
+                let _ = writeln!(out, "  duration = {}", fmt_duration(dur));
+            }
+            out.push_str("}\n");
+        }
+        Decl::Research(node) => {
+            let _ = writeln!(out, "research {} {{", node.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&node.name));
+            let _ = writeln!(out, "  description = {}", quote_str(&node.description));
+            if !node.needs.is_empty() {
+                out.push_str("  needs = ");
+                write_slash_id_list(out, &node.needs);
+                out.push('\n');
+            }
+            if node.repeats {
+                out.push_str("  repeats = true\n");
+            }
+            if let Some(scale) = &node.repeat_scale {
+                let _ = writeln!(out, "  repeat_scale = {}", format_expr(scale));
+            }
+            out.push_str("  cost {\n");
+            for line in &node.cost {
+                let _ = writeln!(
+                    out,
+                    "    {} x {} duration {}",
+                    line.count,
+                    line.item,
+                    fmt_duration(line.duration_secs)
+                );
+            }
+            out.push_str("  }\n");
+            out.push_str("  effects = [\n");
+            for eff in &node.effects {
+                out.push_str("    ");
+                write_call_expr(out, eff);
+                out.push_str(",\n");
+            }
+            out.push_str("  ]\n");
+            out.push_str("}\n");
+        }
+        Decl::Cargo(cargo) => {
+            let _ = write!(out, "cargo {} ", cargo.id);
+            write_cargo_body(out, &cargo.body, "");
+            out.push('\n');
+        }
+        Decl::Asteroid(ast) => {
+            let _ = writeln!(out, "asteroid {} {{", ast.id);
+            let _ = writeln!(out, "  kind = {}", ast.kind);
+            let _ = writeln!(out, "  texture = {}", quote_str(&ast.texture));
+            if let Some(snd) = &ast.destroy_sound {
+                let _ = writeln!(out, "  destroy_sound = {}", quote_str(snd));
+            }
+            out.push_str("}\n");
+        }
+        Decl::GlobalEvent(handler) => {
+            write_event_handler(out, handler, "");
+        }
+        Decl::Style(style) => {
+            let _ = writeln!(out, "style {} {{", style.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&style.name));
+            out.push_str("  palette {\n");
+            let _ = writeln!(out, "    top = {}", fmt_surface_finish(&style.top));
+            let _ = writeln!(out, "    wall = {}", fmt_surface_finish(&style.wall));
+            out.push_str("  }\n");
+            if !style.fixtures.is_empty() {
+                out.push_str("  fixtures = [\n");
+                for fx in &style.fixtures {
+                    let _ = writeln!(
+                        out,
+                        "    {{ id = {}, model = {}, health = {}, collider = {}, tint = {} }},",
+                        quote_str(&fx.id),
+                        quote_str(&fx.model),
+                        fmt_num(fx.health),
+                        fmt_vec3(fx.collider),
+                        fx.tint
+                    );
+                }
+                out.push_str("  ]\n");
+            }
+            if !style.greeble_rules.is_empty() {
+                out.push_str("  greeble_rules {\n");
+                for (rule_name, rule) in &style.greeble_rules {
+                    let _ = write!(out, "    {rule_name} = {{ ");
+                    if let Some(fx) = &rule.fixture {
+                        let _ = write!(out, "fixture = {}, ", quote_str(fx));
+                    }
+                    let _ = write!(out, "weight = {}", fmt_num(rule.weight));
+                    if let Some(mc) = rule.max_count {
+                        let _ = write!(out, ", max_count = {mc}");
+                    }
+                    if let Some(ms) = rule.min_spacing {
+                        let _ = write!(out, ", min_spacing = {ms}");
+                    }
+                    out.push_str(" }\n");
+                }
+                out.push_str("  }\n");
+            }
+            out.push_str("}\n");
+        }
+        Decl::FactionProfile(fp) => {
+            let _ = writeln!(out, "faction_profile {} {{", fp.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&fp.name));
+            if !fp.name_variants.is_empty() {
+                out.push_str("  name_variants = [");
+                for (idx, nv) in fp.name_variants.iter().enumerate() {
+                    if idx > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(&quote_str(nv));
+                }
+                out.push_str("]\n");
+            }
+            out.push_str("  roles {\n");
+            for (role_name, role) in &fp.roles {
+                let _ = writeln!(out, "    {role_name} = {{");
+                let _ = writeln!(
+                    out,
+                    "      colors = {{ top = {}, wall = {} }}",
+                    fmt_surface_finish(&role.top),
+                    fmt_surface_finish(&role.wall)
+                );
+                let _ = writeln!(out, "      style = {}", role.style);
+                out.push_str("      blueprints = ");
+                write_slash_id_list(out, &role.blueprints);
+                out.push('\n');
+                out.push_str("      cargo = ");
+                write_slash_id_list(out, &role.cargo);
+                out.push('\n');
+                out.push_str("    }\n");
+            }
+            out.push_str("  }\n");
+            out.push_str("}\n");
+        }
+        Decl::Ship(bp) => write_hull_blueprint(out, "ship", bp),
+        Decl::Station(bp) => write_hull_blueprint(out, "station", bp),
+        Decl::Job(job) => {
+            let _ = writeln!(out, "job {} {{", job.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&job.name));
+            let kind_str = match job.kind {
+                JobKind::Delivery => "delivery",
+                JobKind::Salvage => "salvage",
+                JobKind::Escort => "escort",
+                JobKind::Distress => "distress",
+                JobKind::Bounty => "bounty",
+                JobKind::Supply => "supply",
+                JobKind::OwnStation => "own_station",
+                JobKind::RaidShips => "raid_ships",
+            };
+            let _ = writeln!(out, "  kind = {kind_str}");
+            let _ = writeln!(out, "  weight = {}", job.weight);
+            if let Some(pf) = &job.player_filter {
+                out.push_str("  player_filter = ");
+                write_call_arg_value(out, pf);
+                out.push('\n');
+            }
+            if !job.items.is_empty() {
+                out.push_str("  items = ");
+                write_slash_id_list(out, &job.items);
+                out.push('\n');
+            }
+            if let Some(qty) = job.qty {
+                let _ = writeln!(out, "  qty = {}", fmt_int_range(qty));
+            }
+            if !job.targets.is_empty() {
+                out.push_str("  targets = ");
+                write_slash_id_list(out, &job.targets);
+                out.push('\n');
+            }
+            if let Some(count) = job.count {
+                let _ = writeln!(out, "  count = {count}");
+            }
+            let _ = writeln!(out, "  reward_cr = {}", format_expr(&job.reward_cr));
+            out.push_str("}\n");
+        }
+        Decl::StartRole(sr) => {
+            let _ = writeln!(out, "start_role {} {{", sr.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&sr.name));
+            let _ = writeln!(out, "  icon = {}", sr.icon);
+            let _ = writeln!(out, "  description = {}", quote_str(&sr.description));
+            let _ = writeln!(out, "  lore = {}", quote_str(&sr.lore));
+            let _ = writeln!(out, "  ship = {}", sr.ship);
+            let _ = writeln!(out, "  style = {}", sr.style);
+            match &sr.cargo {
+                CargoSpec::Ref(id) => {
+                    let _ = writeln!(out, "  cargo = {id}");
+                }
+                CargoSpec::Inline(body) => {
+                    out.push_str("  cargo ");
+                    write_cargo_body(out, body, "  ");
+                    out.push('\n');
+                }
+            }
+            out.push_str("  goal {\n");
+            let _ = writeln!(out, "    title = {}", quote_str(&sr.goal.title));
+            out.push_str("    steps = [");
+            for (idx, step) in sr.goal.steps.iter().enumerate() {
+                if idx > 0 {
+                    out.push_str(", ");
+                }
+                let _ = write!(out, "{} x {}", step.count, step.job);
+            }
+            out.push_str("]\n");
+            out.push_str("  }\n");
+            if !sr.grants.is_empty() {
+                out.push_str("  grants = [");
+                for (idx, grant) in sr.grants.iter().enumerate() {
+                    if idx > 0 {
+                        out.push_str(", ");
+                    }
+                    write_call_expr(out, grant);
+                }
+                out.push_str("]\n");
+            }
+            out.push_str("}\n");
+        }
+        Decl::Encounter(enc) => {
+            let _ = writeln!(out, "encounter {} {{", enc.id);
+            let _ = writeln!(out, "  weight = {}", enc.weight);
+            out.push_str("  player_filter = ");
+            write_call_arg_value(out, &enc.player_filter);
+            out.push('\n');
+            out.push_str("  kind = ");
+            write_call_expr(out, &enc.kind);
+            out.push('\n');
+            out.push_str("}\n");
+        }
+        Decl::Scenario(sc) => {
+            let _ = writeln!(out, "scenario {} {{", sc.id);
+            let _ = writeln!(out, "  name = {}", quote_str(&sc.name));
+            let _ = writeln!(out, "  description = {}", quote_str(&sc.description));
+            let _ = writeln!(out, "  role = {}", sc.role);
+            let _ = writeln!(out, "  cubemap = {}", quote_str(&sc.cubemap));
+            out.push_str("  world = ");
+            write_call_expr(out, &sc.world);
+            out.push('\n');
+            for handler in &sc.handlers {
+                write_event_handler(out, handler, "  ");
+            }
+            out.push_str("}\n");
+        }
+    }
+}

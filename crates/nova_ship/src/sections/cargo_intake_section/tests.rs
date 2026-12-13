@@ -91,7 +91,7 @@ fn spawn_intake_ship(
             SpaceshipRootMarker,
             RigidBody::Dynamic,
             transform,
-            ShipInventory::new(&items, 400_000, [(ItemRoleType::HullPlate.into(), stock)]),
+            ShipInventory::new(&items, 400_000, [("HullPlate".into(), stock)]),
         ))
         .id();
     app.world_mut().spawn((
@@ -149,7 +149,7 @@ fn drifting_canister(
     velocity: Vec3,
 ) -> Entity {
     let items = app.world().resource::<GameItems>().clone();
-    let contents = CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), count);
+    let contents = CargoCanister::new(&items, &"HullPlate".into(), count);
     drifting_contents(app, contents, at, rotation, velocity)
 }
 
@@ -223,7 +223,7 @@ fn plates(app: &App, ship: Entity) -> u32 {
     app.world()
         .get::<ShipInventory>(ship)
         .unwrap()
-        .count(&ItemRoleType::HullPlate.into())
+        .count(&"HullPlate".into())
 }
 
 fn takes(app: &App) -> u32 {
@@ -556,7 +556,7 @@ fn a_canister_heavier_than_the_free_room_gives_up_the_whole_items_that_fit() {
     assert_eq!(
         app.world().resource::<Takes>().0[0],
         [TakenStack {
-            item: ItemRoleType::HullPlate.into(),
+            item: "HullPlate".into(),
             count: 2,
             hold_total: 40
         }],
@@ -593,7 +593,7 @@ fn a_canister_heavier_than_the_free_room_gives_up_the_whole_items_that_fit() {
     app.world_mut()
         .get_mut::<ShipInventory>(ship)
         .unwrap()
-        .remove(&ItemRoleType::HullPlate.into(), 2);
+        .remove(&"HullPlate".into(), 2);
     assert!(
         run_until_gone(&mut app, thawed, 120),
         "the rest was never taken"
@@ -672,7 +672,7 @@ fn a_canister_the_hold_cannot_take_is_not_pulled_through_an_open_door() {
     let oversized_at = Vec3::new(-1.0, 0.0, -4.5);
     let oversized = drifting_contents(
         &mut app,
-        CargoCanister::new(&items, &ItemRoleType::RailSlug.into(), 1),
+        CargoCanister::new(&items, &"RailSlug".into(), 1),
         oversized_at,
         Quat::IDENTITY,
         Vec3::ZERO,
@@ -826,8 +826,8 @@ fn a_canister_a_full_hold_cannot_take_is_not_pulled() {
 fn two_intakes_on_one_ship_share_its_holds_room() {
     let (mut app, ship, _) = intakes_app(38, &[-1.5, 1.5]);
     let items = app.world().resource::<GameItems>().clone();
-    let mut mixed = CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 4);
-    mixed.add(&items, &ItemRoleType::RailSlug.into(), 1);
+    let mut mixed = CargoCanister::new(&items, &"HullPlate".into(), 4);
+    mixed.add(&items, &"RailSlug".into(), 1);
     let canister = drifting_contents(
         &mut app,
         mixed,
@@ -897,11 +897,11 @@ fn an_ejected_canister_leaves_without_being_taken_back() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 4),
+            CargoCanister::new(&items, &"HullPlate".into(), 4),
         ])));
 
     // The ejection waits for the door, then leaves across the face.
-    let hull_plate = ItemRoleType::HullPlate.into();
+    let hull_plate = "HullPlate".into();
     let mut frames = 0;
     let (canister, birth) = loop {
         app.update();
@@ -966,7 +966,7 @@ fn speculative_ejection_contact_is_refused_until_actual_reentry() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 4),
+            CargoCanister::new(&items, &"HullPlate".into(), 4),
         ])));
 
     let mut frames = 0;
@@ -1071,9 +1071,9 @@ fn queued_canisters_leave_in_order_through_an_open_door_once_each_birth_point_cl
     let (mut app, ship, intake) = intake_app(8);
     let items = app.world().resource::<GameItems>().clone();
     let queued = [
-        CargoCanister::new(&items, &ItemRoleType::Torpedo.into(), 1),
-        CargoCanister::new(&items, &ItemRoleType::RailSlug.into(), 10),
-        CargoCanister::new(&items, &ItemRoleType::PdcRound.into(), 1_000),
+        CargoCanister::new(&items, &"Torpedo".into(), 1),
+        CargoCanister::new(&items, &"RailSlug".into(), 10),
+        CargoCanister::new(&items, &"PdcRound".into(), 1_000),
     ];
 
     // The interface pauses virtual time: a queue confirmed then waits.
@@ -1140,11 +1140,7 @@ fn a_canister_of_a_catalog_only_item_is_taken_into_the_hold() {
         about: "A catalog-only item for tests.".into(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        },
+        target_price_cr: Some(52),
     };
     let fixture_id = ItemDesignId::from("fixture_core");
     // One plate, because a stock stack may not be zero.
@@ -1185,8 +1181,8 @@ fn a_despawned_intake_loses_its_waiting_canisters() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 4),
-            CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 3),
+            CargoCanister::new(&items, &"HullPlate".into(), 4),
+            CargoCanister::new(&items, &"HullPlate".into(), 3),
         ])));
     let mut frames = 0;
     while canisters(&mut app).is_empty() {
@@ -1203,14 +1199,7 @@ fn a_despawned_intake_loses_its_waiting_canisters() {
         .into_iter()
         .map(|(_, canister, _)| canister)
         .collect();
-    assert_eq!(
-        left,
-        [CargoCanister::new(
-            &items,
-            &ItemRoleType::HullPlate.into(),
-            4
-        )]
-    );
+    assert_eq!(left, [CargoCanister::new(&items, &"HullPlate".into(), 4)]);
     assert!(app
         .world_mut()
         .query::<&CargoIntakeEjectionQueue>()

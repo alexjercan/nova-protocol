@@ -12,16 +12,20 @@ use std::{
 use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
-    GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign,
-    ResearchNodeDesign, ResearchPackDesign, SectionClass, TradeProfileDesign,
+    CargoDesign, ConsumableDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree,
+    ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign, SectionClass,
 };
 use nova_input::prelude::InputSource;
+use nova_lang::{
+    ast::NovaFile,
+    compile::{compile_world, DeclarationSource, ModPackage},
+    parser::parse_nova,
+};
 use nova_mod_format::{
     deps::{transitive_deps, DepGraph},
-    BundleManifest, BASE_MOD_ID,
+    is_nova_content_path, BundleManifest, BASE_MOD_ID,
 };
-use nova_modding::prelude::{Content, PRICE_TABLE_ID};
+use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
     CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownSections,
@@ -72,11 +76,11 @@ struct WalkedBundle {
     ships: Vec<ShipDesignPrototype>,
     stations: Vec<StationDesignPrototype>,
     start_roles: Vec<StartRole>,
-    price_tables: Vec<PriceTable>,
-    trade_profiles: Vec<TradeProfileDesign>,
+    job_designs: Vec<JobDesign>,
+    cargo_tables: Vec<CargoDesign>,
+    hull_repairs: Vec<nova_lang::ast::HullRepairDecl>,
     recipes: Vec<RecipeDesign>,
     consumables: Vec<ConsumableDesign>,
-    research_packs: Vec<ResearchPackDesign>,
     research_nodes: Vec<ResearchNodeDesign>,
     encounters: Vec<EncounterDesign>,
     music_tracks: Vec<MusicTrackDesign>,
@@ -91,6 +95,8 @@ struct WalkedBundle {
     /// mod-relative `self://` resource-ref check can see every kind, and so
     /// the unified report can point each finding at its source file.
     content: Vec<(String, Content)>,
+    nova: Vec<(String, Result<NovaFile, String>)>,
+    nova_errors: Vec<(String, String, String)>,
     /// The balance findings this bundle's author declared intended, read from
     /// its own [`BALANCE_ACKS_FILE`]. Empty when the file is absent - most
     /// bundles ack nothing.
@@ -102,14 +108,11 @@ struct WalkedBundle {
 }
 
 impl WalkedBundle {
-    /// The bundle-relative file a content element (scenario, section or
-    /// campaign id) was authored in, for report provenance. `None` when no
-    /// content item carries that id (e.g. a finding about a missing/foreign
-    /// prototype).
-    fn file_of(&self, element_id: &str) -> Option<&str> {
-        self.content
-            .iter()
-            .find_map(|(file, item)| (item.id() == element_id).then_some(file.as_str()))
+    /// The bundle-relative file of an authored element of this kind.
+    fn file_of(&self, kind: &str, element_id: &str) -> Option<&str> {
+        self.content.iter().find_map(|(file, item)| {
+            (item.kind() == kind && item.id() == element_id).then_some(file.as_str())
+        })
     }
 }
 
@@ -138,8 +141,20 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     .unwrap_or_else(|err| panic!("parse {}: {err}", manifest_path.display()));
 
     let mut content = Vec::new();
+    let mut nova = Vec::new();
     for rel in &manifest.content {
         let path = dir.join(rel);
+        if is_nova_content_path(rel) {
+            let parsed = std::fs::read_to_string(&path)
+                .map_err(|error| format!("ERR[nova_read]: {error}"))
+                .and_then(|source| {
+                    parse_nova(&source).map_err(|error| {
+                        format!("{}: ERR[nova_parse]: {}", error.span, error.message)
+                    })
+                });
+            nova.push((rel.clone(), parsed));
+            continue;
+        }
         let items: Vec<Content> = ron::de::from_str(
             &std::fs::read_to_string(&path)
                 .unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
@@ -147,74 +162,147 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         .unwrap_or_else(|err| panic!("parse {}: {err}", path.display()));
         content.extend(items.into_iter().map(|item| (rel.clone(), item)));
     }
-    let mut items = Vec::new();
-    let mut sections = Vec::new();
-    let mut ships = Vec::new();
-    let mut stations = Vec::new();
-    let mut start_roles = Vec::new();
-    let mut price_tables = Vec::new();
-    let mut trade_profiles = Vec::new();
-    let mut recipes = Vec::new();
-    let mut consumables = Vec::new();
-    let mut research_packs = Vec::new();
-    let mut research_nodes = Vec::new();
-    let mut encounters = Vec::new();
-    let mut music_tracks = Vec::new();
-    let mut scenarios = Vec::new();
-    let mut campaigns = Vec::new();
-    let mut lessons = Vec::new();
-    let mut ui_themes = Vec::new();
-    let mut styles = Vec::new();
-    let mut palettes = Vec::new();
-    for (_, item) in &content {
-        match item {
-            Content::Item(design) => items.push(design.clone()),
-            Content::Section(section) => sections.push(section.as_ref().clone()),
-            Content::Ship(ship) => ships.push(ship.clone()),
-            Content::Station(station) => stations.push(station.clone()),
-            Content::StartRole(role) => start_roles.push(role.clone()),
-            Content::PriceTable(table) => price_tables.push(table.clone()),
-            Content::TradeProfile(profile) => trade_profiles.push(profile.clone()),
-            Content::Recipe(recipe) => recipes.push(recipe.clone()),
-            Content::Consumable(consumable) => consumables.push(consumable.clone()),
-            Content::ResearchPack(pack) => research_packs.push(pack.clone()),
-            Content::ResearchNode(node) => research_nodes.push(node.clone()),
-            Content::Encounter(encounter) => encounters.push(encounter.clone()),
-            Content::MusicTrack(track) => music_tracks.push(track.clone()),
-            Content::Scenario(scenario) => scenarios.push(scenario.clone()),
-            Content::Campaign(campaign) => campaigns.push(campaign.clone()),
-            Content::Lesson(lesson) => lessons.push(lesson.clone()),
-            Content::UiTheme(theme) => ui_themes.push(theme.as_ref().clone()),
-            Content::Style(style) => styles.push(style.clone()),
-            Content::Palette(palette) => palettes.push(palette.clone()),
-        }
-    }
-    WalkedBundle {
+    let mut bundle = WalkedBundle {
         id: id.to_string(),
         dir: dir.to_path_buf(),
-        items,
-        sections,
-        ships,
-        stations,
-        start_roles,
-        price_tables,
-        trade_profiles,
-        recipes,
-        consumables,
-        research_packs,
-        research_nodes,
-        encounters,
-        music_tracks,
-        scenarios,
-        campaigns,
-        lessons,
-        ui_themes,
-        styles,
-        palettes,
+        items: Vec::new(),
+        sections: Vec::new(),
+        ships: Vec::new(),
+        stations: Vec::new(),
+        start_roles: Vec::new(),
+        job_designs: Vec::new(),
+        cargo_tables: Vec::new(),
+        hull_repairs: Vec::new(),
+        recipes: Vec::new(),
+        consumables: Vec::new(),
+        research_nodes: Vec::new(),
+        encounters: Vec::new(),
+        music_tracks: Vec::new(),
+        scenarios: Vec::new(),
+        campaigns: Vec::new(),
+        lessons: Vec::new(),
+        ui_themes: Vec::new(),
+        styles: Vec::new(),
+        palettes: Vec::new(),
         sound_faults: sound_faults(dir, &manifest.resources),
         manifest,
-        content,
+        content: Vec::new(),
+        nova,
+        nova_errors: Vec::new(),
         acks: read_acks(dir),
+    };
+    for (file, item) in content {
+        bundle.add_content(file, item);
+    }
+    bundle
+}
+
+impl WalkedBundle {
+    fn add_content(&mut self, file: String, item: Content) {
+        match &item {
+            Content::Item(design) => self.items.push(design.clone()),
+            Content::Section(section) => self.sections.push(section.as_ref().clone()),
+            Content::Ship(ship) => self.ships.push(ship.clone()),
+            Content::Station(station) => self.stations.push(station.clone()),
+            Content::StartRole(role) => self.start_roles.push(role.clone()),
+            Content::Job(job) => self.job_designs.push(job.clone()),
+            Content::HullRepair(rule) => self.hull_repairs.push(rule.clone()),
+            Content::Cargo(profile) => self.cargo_tables.push(profile.clone()),
+            Content::Recipe(recipe) => self.recipes.push(recipe.clone()),
+            Content::Consumable(consumable) => self.consumables.push(consumable.clone()),
+            Content::ResearchNode(node) => self.research_nodes.push(node.clone()),
+            Content::Encounter(encounter) => self.encounters.push(encounter.clone()),
+            Content::MusicTrack(track) => self.music_tracks.push(track.clone()),
+            Content::Scenario(scenario) => self.scenarios.push(scenario.clone()),
+            Content::Campaign(campaign) => self.campaigns.push(campaign.clone()),
+            Content::Lesson(lesson) => self.lessons.push(lesson.clone()),
+            Content::UiTheme(theme) => self.ui_themes.push(theme.as_ref().clone()),
+            Content::Style(style) => self.styles.push(style.clone()),
+            Content::Palette(palette) => self.palettes.push(palette.clone()),
+        }
+        self.content.push((file, item));
+    }
+}
+
+fn project_nova_bundles(all: &mut [WalkedBundle]) {
+    for index in 0..all.len() {
+        let bundle = &all[index];
+        if bundle.nova.is_empty() {
+            continue;
+        }
+        let mut errors = Vec::new();
+        let mut packages = Vec::new();
+        let mut files_by_package = BTreeMap::new();
+        for dependency in effective_bundles(bundle, all) {
+            let mut files = Vec::new();
+            let mut paths = Vec::new();
+            for (file, parsed) in &dependency.nova {
+                match parsed {
+                    Ok(parsed) => {
+                        paths.push(file.as_str());
+                        files.push(parsed.clone());
+                    }
+                    Err(error) => errors.push((
+                        dependency.id.clone(),
+                        file.clone(),
+                        format!("{}/{}: {error}", dependency.id, file),
+                    )),
+                }
+            }
+            if !files.is_empty() {
+                let mut dependencies = dependency.manifest.meta.dependencies.clone();
+                if dependency.id != BASE_MOD_ID
+                    && !dependencies.iter().any(|dep| dep == BASE_MOD_ID)
+                {
+                    dependencies.push(BASE_MOD_ID.to_string());
+                }
+                files_by_package.insert(dependency.id.as_str(), paths);
+                packages.push(ModPackage {
+                    id: dependency.id.clone(),
+                    dependencies,
+                    files,
+                });
+            }
+        }
+        let path =
+            |source: &DeclarationSource| files_by_package[source.package.as_str()][source.file];
+        let diagnostic = |source: &DeclarationSource, message: String| {
+            let owner = &source.package;
+            let file = path(source);
+            let span = source.span;
+            (
+                owner.clone(),
+                file.to_owned(),
+                format!("{owner}/{file}:{span}: {message}"),
+            )
+        };
+        let mut content = Vec::new();
+        if errors.is_empty() {
+            match compile_world(&packages) {
+                Ok(world) => match nova_assets::project_nova_content(&world) {
+                    Ok(projected) => {
+                        for entry in projected {
+                            if entry.source.package == bundle.id {
+                                content.push((path(entry.source).to_owned(), entry.content));
+                            }
+                        }
+                    }
+                    Err(error) => errors.push(diagnostic(
+                        error.source,
+                        format!("ERR[nova_projection]: {}", error.message),
+                    )),
+                },
+                Err(diagnostics) => errors.extend(
+                    diagnostics
+                        .into_iter()
+                        .map(|error| diagnostic(error.location(), error.to_string())),
+                ),
+            }
+        }
+        all[index].nova_errors = errors;
+        for (file, item) in content {
+            all[index].add_content(file, item);
+        }
     }
 }
 
@@ -415,7 +503,10 @@ fn extent_issues(scenario: &ScenarioConfig) -> Vec<LintIssue> {
 /// Lint `bundle`'s scenarios given the whole walked set (known sections
 /// = base + the bundle's own + its declared dependencies'; known
 /// scenarios = every id across `all` plus the bundle's own).
-fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, LintIssue)> {
+fn lint_bundle<'a>(
+    bundle: &'a WalkedBundle,
+    all: &[WalkedBundle],
+) -> Vec<(String, Option<&'a str>, LintIssue)> {
     let bundles_by_id: HashMap<&str, &WalkedBundle> =
         all.iter().map(|b| (b.id.as_str(), b)).collect();
     let mut known_scenarios: HashSet<String> = all
@@ -486,15 +577,21 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
 
     let known_styles = visible_catalog(bundle, all);
 
-    // Visible trade profiles, overlaid last-wins by id like the merge.
-    let mut known_profiles = GameTradeProfiles::default();
-    for walked in effective_bundles(bundle, all) {
-        for profile in &walked.trade_profiles {
-            known_profiles.0.insert(profile.id.clone(), profile.clone());
-        }
-    }
-
-    let mut issues = Vec::new();
+    let mut issues: Vec<_> = bundle
+        .nova_errors
+        .iter()
+        .map(|(owner, file, message)| {
+            (
+                owner.clone(),
+                Some(file.as_str()),
+                LintIssue {
+                    severity: LintSeverity::Error,
+                    scenario: file.clone(),
+                    message: message.clone(),
+                },
+            )
+        })
+        .collect();
     for scenario in &bundle.scenarios {
         for issue in lint_scenario(
             scenario,
@@ -504,9 +601,12 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_scenarios,
             &known_items,
             &known_styles,
-            &known_profiles,
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
+                issue,
+            ));
         }
     }
 
@@ -521,7 +621,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_styles,
             ship.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("ship", ship.id.as_str()),
+                issue,
+            ));
         }
     }
     // Station well-formedness, the same rule: every station THIS bundle
@@ -536,7 +640,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_research,
             station.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("station", station.id.as_str()),
+                issue,
+            ));
         }
     }
 
@@ -550,45 +658,49 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_items,
             &known_research,
             role.id.as_str(),
+            |id| {
+                std::iter::once(bundle)
+                    .chain(all.iter().filter(|candidate| {
+                        candidate.id == BASE_MOD_ID
+                            || bundle.manifest.meta.dependencies.contains(&candidate.id)
+                    }))
+                    .any(|candidate| candidate.job_designs.iter().any(|job| &job.id == id))
+            },
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("start role", role.id.as_str()),
+                issue,
+            ));
         }
     }
 
-    // The price table: the same refusals the merge gate makes, so a table
-    // that can push a bid above its ask, or a base without one, fails here
-    // before it fails at load.
-    let mut price_faults: Vec<String> = bundle
-        .price_tables
-        .iter()
-        .flat_map(price_table_faults)
-        .collect();
-    if bundle.price_tables.len() > 1 {
-        price_faults.push(format!(
-            "states {} price tables; a bundle states at most one",
-            bundle.price_tables.len()
-        ));
-    }
-    if bundle.id == BASE_MOD_ID && bundle.price_tables.is_empty() {
-        price_faults.push("states no price table; base must state one".to_string());
-    }
-    for message in price_faults {
-        issues.push((
-            bundle.id.clone(),
-            LintIssue {
-                severity: LintSeverity::Error,
-                scenario: PRICE_TABLE_ID.to_string(),
-                message,
-            },
-        ));
-    }
-
-    // Trade profiles: the faults the merge reports, against the items this
-    // bundle sees with what it depends on.
-    for profile in &bundle.trade_profiles {
-        for message in trade_profile_faults(profile, &known_items) {
+    for design in &bundle.job_designs {
+        for fault in design.faults(&known_items) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("job", design.id.as_str()),
+                LintIssue::error(design.id.as_str(), fault),
+            ));
+        }
+    }
+
+    // Cargo tables: the faults the merge reports, against the items this
+    // bundle sees with what it depends on.
+    for rule in &bundle.hull_repairs {
+        for fault in nova_assets::items::hull_repair_faults(rule, &known_items) {
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("hull repair", "*"),
+                LintIssue::error("hull repairs", fault),
+            ));
+        }
+    }
+    for profile in &bundle.cargo_tables {
+        for message in nova_assets::items::cargo_faults(profile, &known_items) {
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("cargo", profile.id.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: profile.id.to_string(),
@@ -612,6 +724,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         if !(bounds.radius.0 > 0.0 && bounds.radius.0 <= OPEN_WORLD_BOUNDS_RADIUS_MAX.0) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.id.clone(),
@@ -629,7 +742,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // on the open world's cell edge.
     for scenario in &bundle.scenarios {
         for issue in extent_issues(scenario) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
+                issue,
+            ));
         }
     }
 
@@ -661,6 +778,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             if let Some(message) = message {
                 issues.push((
                     bundle.id.clone(),
+                    bundle.file_of("scenario", start),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: start.clone(),
@@ -676,7 +794,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // renders a header row launching nothing.
     for campaign in &bundle.campaigns {
         for issue in lint_campaign(campaign, &scenarios_by_id) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("campaign", &campaign.id),
+                issue,
+            ));
         }
     }
 
@@ -702,11 +824,15 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         &known_scenarios,
         &practice_ranges,
         &launchable,
-    )
-    .into_iter()
-    .chain(unused_practice_ranges(all_lessons, &own_ranges));
-    for issue in findings {
-        issues.push((bundle.id.clone(), lesson_issue(issue)));
+    );
+    for (kind, findings) in [
+        ("lesson", findings),
+        ("scenario", unused_practice_ranges(all_lessons, &own_ranges)),
+    ] {
+        for issue in findings {
+            let file = bundle.file_of(kind, &issue.lesson);
+            issues.push((bundle.id.clone(), file, lesson_issue(issue)));
+        }
     }
 
     // UI-theme well-formedness: a theme must RESOLVE - every role reachable
@@ -734,6 +860,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         for issue in lint_theme(theme, &visible_themes) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("ui theme", &theme.id),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: theme.id.clone(),
@@ -748,16 +875,28 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // mod catalog is caught even when no scenario inlines it.
     for section in &bundle.sections {
         for issue in nova_scenario::prelude::lint_section_config(section, bundle.id.as_str()) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
         // A build recipe names parts, so it is judged against the catalog this
         // bundle sees, the same `known_items` the stations read.
         for issue in nova_scenario::prelude::lint_section_recipe(
             section,
+            known_recipes.section_recipe(&section.base.id),
             &known_items,
+            nova_gameplay::prelude::GameSalvageConsts::default()
+                .0
+                .default_strip_yield as f32,
             section.base.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
         for issue in nova_scenario::prelude::lint_section_requirements(
             section,
@@ -765,7 +904,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &craft_sites,
             section.base.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
     }
 
@@ -811,11 +954,12 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         declared_deps: &declared_deps,
         deps: &dep_refs,
     };
-    for (_, item) in &bundle.content {
+    for (file, item) in &bundle.content {
         let (scenario, kind) = (item.id().to_string(), item.kind());
         for message in nova_assets::mod_refs::resource_ref_violations(item, &scope) {
             issues.push((
                 bundle.id.clone(),
+                Some(file.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.clone(),
@@ -831,6 +975,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             for fault in style.compile_greebles().err().into_iter().flatten() {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -841,6 +986,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             for fault in fixture_tint_faults(bundle, all, style) {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -849,13 +995,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
                 ));
             }
         }
-        // A palette's colours stay out of the hostile and key bands, and its
-        // greeble habit names real pieces and compiles on every style. The
-        // merge drops a palette that fails.
         if let Content::Palette(palette) = item {
-            for fault in palette.faults(&visible_catalog(bundle, all)) {
+            for fault in palette.faults() {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -871,6 +1015,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         for bare in nova_assets::mod_refs::bare_asset_refs(item) {
             issues.push((
                 bundle.id.clone(),
+                Some(file.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.clone(),
@@ -886,6 +1031,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     for (resource, fault) in &bundle.sound_faults {
         issues.push((
             bundle.id.clone(),
+            Some(resource.as_str()),
             LintIssue {
                 severity: LintSeverity::Error,
                 scenario: resource.clone(),
@@ -946,10 +1092,15 @@ pub fn tree_acks() -> Vec<(String, BalanceAck)> {
 /// Walk the whole repo content tree and lint every scenario. Returns
 /// `(bundle id, issue)` pairs in a stable order.
 pub fn lint_content_tree() -> Vec<(String, LintIssue)> {
-    let bundles = walk_repo_bundles();
+    let mut bundles = walk_repo_bundles();
+    project_nova_bundles(&mut bundles);
     let mut issues = Vec::new();
     for bundle in &bundles {
-        issues.extend(lint_bundle(bundle, &bundles));
+        issues.extend(
+            lint_bundle(bundle, &bundles)
+                .into_iter()
+                .map(|(owner, _, issue)| (owner, issue)),
+        );
     }
     issues
 }
@@ -987,11 +1138,16 @@ pub fn lint_target(dir: &Path) -> Vec<(String, LintIssue)> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "target".to_string());
     let target = read_bundle(&id, dir);
-    let repo: Vec<WalkedBundle> = walk_repo_bundles()
+    let mut repo: Vec<WalkedBundle> = walk_repo_bundles()
         .into_iter()
         .filter(|b| b.id != target.id)
         .collect();
-    lint_bundle(&target, &repo)
+    repo.push(target);
+    project_nova_bundles(&mut repo);
+    lint_bundle(repo.last().expect("target was pushed"), &repo)
+        .into_iter()
+        .map(|(owner, _, issue)| (owner, issue))
+        .collect()
 }
 
 /// The effective section catalog of the repo bundles `ids` as ship-part
@@ -1349,10 +1505,10 @@ fn build_report(
     target: Option<String>,
 ) -> ContentReport {
     let by_id: HashMap<&str, &WalkedBundle> = all.iter().map(|b| (b.id.as_str(), b)).collect();
-    let file_of = |bundle: &str, element: &str| -> Option<String> {
+    let file_of = |bundle: &str, kind: &str, element: &str| -> Option<String> {
         by_id
             .get(bundle)
-            .and_then(|b| b.file_of(element))
+            .and_then(|b| b.file_of(kind, element))
             .map(str::to_string)
     };
 
@@ -1360,11 +1516,10 @@ fn build_report(
 
     // 1. Reference / geometry / resource checks (nova_scenario::lint).
     for bundle in all.iter().filter(|b| report_ids.contains(&b.id)) {
-        for (bundle_id, issue) in lint_bundle(bundle, all) {
-            let file = file_of(&bundle_id, &issue.scenario);
+        for (bundle_id, file, issue) in lint_bundle(bundle, all) {
             findings.push(Finding {
                 bundle: bundle_id,
-                file,
+                file: file.map(str::to_owned),
                 severity: lint_severity(issue.severity),
                 category: Category::Reference,
                 element: issue.scenario,
@@ -1390,46 +1545,57 @@ fn build_report(
                 &ship_part_packs(base, all),
                 &visible_catalog(base, all).palettes,
                 &visible_research(base, all),
+                &GameRecipes::new(
+                    effective_bundles(base, all)
+                        .into_iter()
+                        .flat_map(|bundle| bundle.recipes.iter().cloned()),
+                ),
             )
             .err()
         })
         .unwrap_or_default();
-    let mut ship_part_faults: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut ship_part_faults: BTreeSet<(String, &str, String, String)> = BTreeSet::new();
     for bundle in all.iter().filter(|b| report_ids.contains(&b.id)) {
         let Err(faults) = ShipPartSnapshot::build(
             &ship_part_packs(bundle, all),
             &visible_catalog(bundle, all).palettes,
             &visible_research(bundle, all),
+            &GameRecipes::new(
+                effective_bundles(bundle, all)
+                    .into_iter()
+                    .flat_map(|bundle| bundle.recipes.iter().cloned()),
+            ),
         ) else {
             continue;
         };
         for fault in faults {
-            let (owner, element) = match &fault {
+            let (owner, kind, element) = match &fault {
                 ShipPartFault::InvalidStat { pack, id, .. }
                 | ShipPartFault::DuplicateInPack { pack, id }
-                | ShipPartFault::UnlanedExit { pack, id, .. } => (pack, id.as_str()),
+                | ShipPartFault::UnlanedExit { pack, id, .. } => (pack, "section", id.as_str()),
                 ShipPartFault::DuplicatePack { pack }
-                | ShipPartFault::UnknownDependency { pack, .. } => (pack, "ship parts"),
+                | ShipPartFault::UnknownDependency { pack, .. } => (pack, "", "ship parts"),
                 ShipPartFault::UnorderedDuplicate { id, first, second } => {
                     let owner = if !report_ids.contains(first) && report_ids.contains(second) {
                         second
                     } else {
                         first
                     };
-                    (owner, id.as_str())
+                    (owner, "section", id.as_str())
                 }
                 ShipPartFault::MissingFamily(_) | ShipPartFault::MissingUniversalTurret
                     if base_ship_part_faults.contains(&fault) =>
                 {
-                    (&base_id, "ship parts")
+                    (&base_id, "", "ship parts")
                 }
                 ShipPartFault::MissingFamily(_) | ShipPartFault::MissingUniversalTurret => {
-                    (&bundle.id, "ship parts")
+                    (&bundle.id, "", "ship parts")
                 }
                 ShipPartFault::TooFewPalettes { .. } if base_ship_part_faults.contains(&fault) => {
-                    (&base_id, "palettes")
+                    (&base_id, "", "palettes")
                 }
-                ShipPartFault::TooFewPalettes { .. } => (&bundle.id, "palettes"),
+                ShipPartFault::TooFewPalettes { .. } => (&bundle.id, "", "palettes"),
+                ShipPartFault::InvalidResearch(id) => (&bundle.id, "research node", id.as_str()),
                 ShipPartFault::MissingRoleStyle { .. }
                 | ShipPartFault::MissingStationStyle { .. }
                 | ShipPartFault::MissingStationPart { .. } => {
@@ -1439,12 +1605,12 @@ fn build_report(
                     )
                 }
             };
-            ship_part_faults.insert((owner.clone(), element.to_string(), fault.to_string()));
+            ship_part_faults.insert((owner.clone(), kind, element.to_string(), fault.to_string()));
         }
     }
-    for (bundle, element, message) in ship_part_faults {
+    for (bundle, kind, element, message) in ship_part_faults {
         findings.push(Finding {
-            file: file_of(&bundle, &element),
+            file: file_of(&bundle, kind, &element),
             bundle,
             severity: ReportSeverity::Error,
             category: Category::Reference,
@@ -1477,7 +1643,6 @@ fn build_report(
             items: walked.items.iter().collect(),
             recipes: walked.recipes.iter().collect(),
             consumables: walked.consumables.iter().collect(),
-            research_packs: walked.research_packs.iter().collect(),
             research_nodes: walked.research_nodes.iter().collect(),
             encounters: walked.encounters.iter().collect(),
             music_tracks: walked.music_tracks.iter().collect(),
@@ -1542,7 +1707,7 @@ fn build_report(
         .collect();
     let (active, acked, stale) = crate::balance::partition_findings(balance_findings, &acks);
     for (bundle, finding) in active {
-        let file = file_of(&bundle, &finding.scenario);
+        let file = file_of(&bundle, "scenario", &finding.scenario);
         let suggestion = match finding.kind {
             crate::balance::FindingKind::SpawnedDead => Some(format!(
                 "spawn '{}' outside its threat envelope, or delay it past OnStart so the \
@@ -1574,7 +1739,7 @@ fn build_report(
     for (bundle, ack) in stale {
         findings.push(Finding {
             bundle: bundle.to_string(),
-            file: file_of(bundle, &ack.scenario),
+            file: file_of(bundle, "scenario", &ack.scenario),
             severity: ReportSeverity::Error,
             category: Category::Balance,
             element: format!("{} > {}", ack.scenario, ack.hostile),
@@ -1590,7 +1755,7 @@ fn build_report(
     let acked_findings: Vec<AckedFinding> = acked
         .into_iter()
         .map(|(bundle, finding, ack)| AckedFinding {
-            file: file_of(&bundle, &finding.scenario),
+            file: file_of(&bundle, "scenario", &finding.scenario),
             element: format!("{} > {}", finding.scenario, finding.hostile),
             message: finding.message,
             ack_task: ack.task.clone(),
@@ -1607,7 +1772,7 @@ fn build_report(
                 let key = source.label();
                 findings.push(Finding {
                     bundle: bundle.id.clone(),
-                    file: file_of(&bundle.id, &scenario.id),
+                    file: file_of(&bundle.id, "scenario", &scenario.id),
                     severity: ReportSeverity::Error,
                     category: Category::InputOverlap,
                     element: format!("{} > {}", scenario.id, section_id),
@@ -1635,7 +1800,7 @@ fn build_report(
             }
             creative_maps.push(CreativeMap {
                 bundle: bundle.id.clone(),
-                file: file_of(&bundle.id, &scenario.id),
+                file: file_of(&bundle.id, "scenario", &scenario.id),
                 scenario: scenario.id.clone(),
                 actions,
             });
@@ -1665,7 +1830,8 @@ fn build_report(
 /// located to its source file. This is what `content lint` (no `--target`)
 /// produces.
 pub fn collect_tree() -> ContentReport {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let report_ids: HashSet<String> = all.iter().map(|b| b.id.clone()).collect();
     build_report(&all, &report_ids, None)
 }
@@ -1687,6 +1853,7 @@ pub fn collect_target(dir: &Path) -> ContentReport {
         .filter(|b| b.id != target_id)
         .collect();
     all.push(target);
+    project_nova_bundles(&mut all);
     let report_ids: HashSet<String> = std::iter::once(target_id.clone()).collect();
     build_report(&all, &report_ids, Some(target_id))
 }
@@ -1694,10 +1861,7 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 #[cfg(test)]
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
-    use nova_gameplay::prelude::{
-        AssetRef, CraftTierType, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-    };
+    use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
@@ -1712,9 +1876,220 @@ mod tests {
         build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
         WalkedBundle,
     };
-    use crate::base_content::{
-        items::item_catalog, recipes::recipe_catalog, research::research_pack_catalog,
-    };
+    use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
+
+    fn nova_bundle(
+        id: &str,
+        deps: &[&str],
+        files: &[(&str, &str)],
+    ) -> (tempfile::TempDir, WalkedBundle) {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = BundleManifest {
+            content: files.iter().map(|(name, _)| (*name).into()).collect(),
+            resources: vec![],
+            meta: ModMeta {
+                dependencies: deps.iter().map(|dep| (*dep).into()).collect(),
+                ..Default::default()
+            },
+            new_game_scenario: None,
+        };
+        std::fs::write(
+            dir.path().join("test.bundle.ron"),
+            ron::ser::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
+        for (name, source) in files {
+            std::fs::write(dir.path().join(name), source).unwrap();
+        }
+        let bundle = super::read_bundle(id, dir.path());
+        (dir, bundle)
+    }
+
+    #[test]
+    fn nova_consumable_and_diagnostics_point_to_the_handler_file() {
+        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", mass_g = 100 }"#;
+        let handler = r#"on OnItemUsed {
+  filter item(id = demo/kit)
+  repair_section(target = most_damaged, amount = 40)
+}"#;
+        let (_dir, bundle) = nova_bundle(
+            "demo",
+            &[],
+            &[("items.nova", item), ("handlers.nova", handler)],
+        );
+        let mut bundles = [bundle];
+        super::project_nova_bundles(&mut bundles);
+        assert!(
+            bundles[0].nova_errors.is_empty(),
+            "{:?}",
+            bundles[0].nova_errors
+        );
+        assert!(bundles[0]
+            .content
+            .iter()
+            .any(|(file, item)| file == "handlers.nova"
+                && matches!(item, Content::Consumable(kit) if kit.item.as_str() == "demo/kit")));
+        for (invalid, diagnostic) in [
+            (
+                handler.replace("demo/kit", "demo/missing"),
+                "1:1: ERR[unknown_item]",
+            ),
+            (
+                format!("{handler}\n{handler}"),
+                "5:1: ERR[nova_projection]: the consumable 'demo/kit' is defined more than once",
+            ),
+        ] {
+            let (_dir, bundle) = nova_bundle(
+                "demo",
+                &[],
+                &[("items.nova", item), ("handlers.nova", &invalid)],
+            );
+            let mut bundles = [bundle];
+            super::project_nova_bundles(&mut bundles);
+            let issues = lint_bundle(&bundles[0], &bundles);
+            let [(owner, file, issue)] = issues.as_slice() else {
+                panic!("expected one handler diagnostic: {issues:?}");
+            };
+            assert_eq!(owner, "demo");
+            assert_eq!(*file, Some("handlers.nova"));
+            assert_eq!(issue.scenario, "handlers.nova");
+            assert!(
+                issue
+                    .message
+                    .contains(&format!("demo/handlers.nova:{diagnostic}")),
+                "{}",
+                issue.message
+            );
+        }
+    }
+
+    #[test]
+    fn nova_overrides_and_diagnostics_point_to_the_dependent_file() {
+        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", mass_g = 100 }"#;
+        let repair = "hull_repair * { item = dep/kit, health = 20, duration = 1s }";
+        let (dep_dir, dep) =
+            nova_bundle("dep", &[], &[("items.nova", item), ("repair.nova", repair)]);
+        let replacement = item.replace("100", "200");
+        let (_target, target) = nova_bundle(
+            "target",
+            &["dep"],
+            &[("skip.nova", ""), ("replacement.nova", &replacement)],
+        );
+        let mut bundles = [target, dep];
+        super::project_nova_bundles(&mut bundles);
+        assert!(
+            bundles[0].nova_errors.is_empty(),
+            "{:?}",
+            bundles[0].nova_errors
+        );
+        assert!(bundles[0].content.iter().any(|(file, item)| file == "replacement.nova"
+            && matches!(item, Content::Item(kit) if kit.id.as_str() == "dep/kit" && kit.mass_g == 200)));
+
+        let invalid_item = item.replace("100", "0");
+        let invalid_repair = repair.replace("dep/kit", "dep/missing");
+        let (_target, target) = nova_bundle(
+            "target",
+            &["dep"],
+            &[
+                ("replacement.nova", &invalid_item),
+                ("override.nova", &invalid_repair),
+            ],
+        );
+        let mut bundles = [target, super::read_bundle("dep", dep_dir.path())];
+        super::project_nova_bundles(&mut bundles);
+        let issues = lint_bundle(&bundles[0], &bundles);
+        for (file, code) in [
+            ("replacement.nova", "invalid_item_mass"),
+            ("override.nova", "unknown_item"),
+        ] {
+            assert!(
+                issues.iter().any(|(owner, source, issue)| owner == "target"
+                    && *source == Some(file)
+                    && issue.scenario == file
+                    && issue
+                        .message
+                        .contains(&format!("target/{file}:1:1: ERR[{code}]"))),
+                "{issues:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn nova_lint_projects_dependencies_and_reports_source_diagnostics() {
+        let dep = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let write_mod = |dir: &std::path::Path, deps: Vec<String>, source: &str| {
+            let manifest = BundleManifest {
+                content: vec!["content.nova".into()],
+                resources: vec![],
+                meta: ModMeta {
+                    dependencies: deps,
+                    ..Default::default()
+                },
+                new_game_scenario: None,
+            };
+            std::fs::write(
+                dir.join("test.bundle.ron"),
+                ron::ser::to_string(&manifest).unwrap(),
+            )
+            .unwrap();
+            std::fs::write(dir.join("content.nova"), source).unwrap();
+        };
+        write_mod(
+            dep.path(),
+            vec![],
+            r#"
+item ore/raw { name = "Ore", description = "Raw ore", mass_g = 100, target_price_cr = 10 }
+section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, kind = thruster(magnitude = 20) }
+"#,
+        );
+        let valid = r#"
+item works/plate { name = "Plate", description = "Metal plate", mass_g = 200 }
+recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, duration = 1s }
+"#;
+        let check = |source| {
+            write_mod(target.path(), vec!["ore".into()], source);
+            let mut bundles = [
+                super::read_bundle("works", target.path()),
+                super::read_bundle("ore", dep.path()),
+            ];
+            super::project_nova_bundles(&mut bundles);
+            let issues = lint_bundle(&bundles[0], &bundles)
+                .into_iter()
+                .map(|(owner, file, issue)| (owner, file.map(str::to_owned), issue))
+                .collect::<Vec<_>>();
+            (bundles, issues)
+        };
+        let (bundles, issues) = check(valid);
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(bundles[0].recipes.len(), 1);
+        assert_eq!(
+            bundles[0].file_of("recipe", "works/plate"),
+            Some("content.nova")
+        );
+        let (_, issues) = check(
+            r#"station works/bad {
+  name = "Bad", sections = [{ id = "drive", section = ore/drive, pos = (0, 0, 0) }]
+}"#,
+        );
+        assert!(
+            issues
+                .iter()
+                .any(|(_, _, issue)| issue.severity == super::LintSeverity::Error
+                    && issue.scenario == "content.nova"
+                    && issue
+                        .message
+                        .contains("works/content.nova:1:1: ERR[station_thruster]")),
+            "{issues:?}"
+        );
+        let (_, issues) = check("item ??");
+        assert!(
+            issues
+                .iter()
+                .any(|(_, _, issue)| issue.message.contains("content.nova: 1:6: ERR[nova_parse]")),
+            "{issues:?}"
+        );
+    }
 
     /// Whether `message` is a [`ShipPartFault::MissingFamily`] of some
     /// family.
@@ -1739,7 +2114,7 @@ mod tests {
     /// A hull section whose render mesh is `render_mesh` (a resource ref).
     fn section(id: &str, render_mesh: &str) -> Content {
         let ron = format!(
-            r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5)), kind: Hull((render_mesh: Some("{render_mesh}")))))"#
+            r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0), kind: Hull((render_mesh: Some("{render_mesh}")))))"#
         );
         ron::from_str(&ron).expect("section parses")
     }
@@ -1846,13 +2221,6 @@ mod tests {
                 _ => None,
             })
             .collect();
-        let research_packs = content
-            .iter()
-            .filter_map(|c| match c {
-                Content::ResearchPack(pack) => Some(pack.clone()),
-                _ => None,
-            })
-            .collect();
         let research_nodes = content
             .iter()
             .filter_map(|c| match c {
@@ -1877,11 +2245,11 @@ mod tests {
             ships,
             stations: Vec::new(),
             start_roles: Vec::new(),
-            price_tables: Vec::new(),
-            trade_profiles: Vec::new(),
+            job_designs: Vec::new(),
+            cargo_tables: Vec::new(),
+            hull_repairs: Vec::new(),
             recipes,
             consumables: Vec::new(),
-            research_packs,
             research_nodes,
             encounters: Vec::new(),
             music_tracks: Vec::new(),
@@ -1899,6 +2267,8 @@ mod tests {
                 .collect(),
             acks: Vec::new(),
             sound_faults: Vec::new(),
+            nova: Vec::new(),
+            nova_errors: Vec::new(),
         }
     }
 
@@ -1906,7 +2276,7 @@ mod tests {
     fn messages(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<String> {
         lint_bundle(bundle, all)
             .into_iter()
-            .map(|(_, issue)| issue.message)
+            .map(|(_, _, issue)| issue.message)
             .collect()
     }
 
@@ -1981,11 +2351,11 @@ mod tests {
         let bundle = super::read_bundle("sounds", dir.path());
         let issues: Vec<_> = lint_bundle(&bundle, &[])
             .into_iter()
-            .filter(|(_, issue)| issue.message.starts_with("sound "))
+            .filter(|(_, _, issue)| issue.message.starts_with("sound "))
             .collect();
         let refused: Vec<&str> = issues
             .iter()
-            .map(|(_, issue)| issue.scenario.as_str())
+            .map(|(_, _, issue)| issue.scenario.as_str())
             .collect();
         assert_eq!(
             refused,
@@ -1994,13 +2364,13 @@ mod tests {
         );
         assert!(issues
             .iter()
-            .all(|(_, issue)| issue.severity == LintSeverity::Error));
+            .all(|(_, _, issue)| issue.severity == LintSeverity::Error));
         let message = |resource: &str| {
             &issues
                 .iter()
-                .find(|(_, issue)| issue.scenario == resource)
+                .find(|(_, _, issue)| issue.scenario == resource)
                 .unwrap()
-                .1
+                .2
                 .message
         };
         assert!(message("sounds/silent.wav").contains("is silent"));
@@ -2023,11 +2393,7 @@ mod tests {
                 about: "A fixture item.".to_string(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
-                },
+                target_price_cr: Some(7),
             })
         };
         let all = vec![
@@ -2038,11 +2404,6 @@ mod tests {
                 item_catalog()
                     .into_iter()
                     .map(Content::Item)
-                    .chain(
-                        research_pack_catalog()
-                            .into_iter()
-                            .map(Content::ResearchPack),
-                    )
                     .chain(recipe_catalog().into_iter().map(Content::Recipe))
                     .collect(),
             ),
@@ -2077,7 +2438,7 @@ mod tests {
     fn a_ship_part_stat_fault_is_reported_once_against_its_authoring_bundle() {
         let hull = |id: &str, health: f32| -> Content {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5)), kind: Hull((render_mesh: None))))"#
+                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0), kind: Hull((render_mesh: None))))"#
             );
             ron::from_str(&ron).expect("section parses")
         };
@@ -2154,7 +2515,7 @@ mod tests {
                 })
                 .collect();
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5), link_points: [{}]), kind: {kind}))"#,
+                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [{}]), kind: {kind}))"#,
                 links.join(", ")
             );
             ron::from_str(&ron).expect("section parses")
@@ -2203,24 +2564,19 @@ mod tests {
             ),
         ];
         let mut base = base;
-        base.push(Content::ResearchNode(ResearchNodeDesign {
-            id: "base/root".into(),
-            name: "Root".to_string(),
-            about: "Opens the fixture parts.".to_string(),
-            tier: CraftTierType::T1,
-            needs: Vec::new(),
-            units: 0,
-            unit_secs: 0.0,
-            packs: Default::default(),
-            effects: std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
-                .chain(
-                    ["hull", "controller", "thruster", "intake", "dock"]
-                        .map(|id| ResearchEffectType::UnlockSection(id.to_string())),
-                )
-                .collect(),
-            repeats: false,
-            generation: ResearchGenerationType::Always { threshold: 0.0 },
-        }));
+        let recipes: Vec<_> = base
+            .iter()
+            .filter_map(|content| match content {
+                Content::Section(section) => Some(Content::Recipe(
+                    nova_gameplay::test_support::test_section_recipe(
+                        &section.base.id,
+                        &[("Panel", 1)],
+                    ),
+                )),
+                _ => None,
+            })
+            .collect();
+        base.extend(recipes);
         let all = vec![
             walked("base", &[], &[], base),
             walked("left", &["base"], &[], vec![intake(&[])]),
@@ -2255,7 +2611,7 @@ mod tests {
     fn an_unlaned_exit_is_reported_once_against_its_authoring_bundle() {
         let bay = |id: &str| -> Content {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5), link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
+                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
             );
             ron::from_str(&ron).expect("section parses")
         };

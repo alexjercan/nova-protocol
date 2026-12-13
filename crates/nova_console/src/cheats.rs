@@ -512,13 +512,9 @@ pub fn scenario_load(world: &mut World, id: &str) -> CommandResult {
     ])
 }
 
-/// The tiers `research unlock` takes as a band: each names the node that
-/// opens its band. T1 is the root, which every run holds.
-pub(crate) const UNLOCK_BANDS: [CraftTierType; 2] = [CraftTierType::T2, CraftTierType::T3];
-
-/// `research unlock <node|T2|T3>`: finish a node or tier marker and its
+/// `research unlock <node>`: finish a node and its
 /// missing prerequisites, or add one level to the named repeatable
-/// ([`PlayerResearch::unlock`]). This does not change grants or station tiers.
+/// ([`PlayerResearch::unlock`]). This does not change grants.
 pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
     const NAME: &str = "research unlock";
     // The research belongs to a run. Outside one the next run replaces it.
@@ -531,12 +527,7 @@ pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
     ) else {
         return CommandResult::error(NAME, Some(CLASS), format!("{NAME}: no research is loaded"));
     };
-    let node = match UNLOCK_BANDS.iter().find(|tier| tier.tag() == word) {
-        Some(band) => tree
-            .iter()
-            .find(|node| node.tiers().any(|tier| tier == *band)),
-        None => tree.get(&word.into()),
-    };
+    let node = tree.get(&word.into());
     let Some(node) = node else {
         return CommandResult::error(
             NAME,
@@ -694,11 +685,7 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 EntityId("player_spaceship".to_string()),
-                ShipInventory::new(
-                    &items,
-                    400_000,
-                    [(ItemDesignId::from(ItemRoleType::HullPlate), 12)],
-                ),
+                ShipInventory::new(&items, 400_000, [(ItemDesignId::from("HullPlate"), 12)]),
             ))
             .id();
         world.insert_resource(items);
@@ -742,10 +729,10 @@ mod tests {
         assert_eq!(
             hold.stacks().collect::<Vec<_>>(),
             [
-                (&ItemDesignId::from(ItemRoleType::HullPlate), 17),
-                (&ItemDesignId::from(ItemRoleType::PdcRound), 300),
-                (&ItemDesignId::from(ItemRoleType::RailSlug), 1),
-                (&ItemDesignId::from(ItemRoleType::Torpedo), 1),
+                (&ItemDesignId::from("HullPlate"), 17),
+                (&ItemDesignId::from("PdcRound"), 300),
+                (&ItemDesignId::from("RailSlug"), 1),
+                (&ItemDesignId::from("Torpedo"), 1),
             ]
         );
         assert_eq!(hold.used_g(&items), 400_000);
@@ -835,7 +822,7 @@ mod tests {
         let (mut world, ship) = world_with_hold(true);
         let plates = |world: &World| {
             let hold = world.get::<ShipInventory>(ship).expect("hold");
-            hold.count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            hold.count(&ItemDesignId::from("HullPlate"))
         };
         assert_eq!(
             run(&mut world, "give player_spaceship HullPlate").status,
@@ -1009,25 +996,19 @@ mod tests {
                 id: id.into(),
                 name: id.to_string(),
                 about: String::new(),
-                tier: CraftTierType::T1,
                 needs: needs.iter().map(|id| (*id).into()).collect(),
                 units: if root { 0 } else { 5 },
                 unit_secs: 1.0,
                 packs: Default::default(),
                 effects,
                 repeats: false,
-                generation: ResearchGenerationType::Always { threshold: 0.0 },
             }
         };
         let tree = GameResearchTree::new([
             node("base/core", &[], Vec::new()),
             node("base/a", &["base/core"], Vec::new()),
             node("base/b", &["base/core"], Vec::new()),
-            node(
-                "base/t2",
-                &["base/a"],
-                vec![ResearchEffectType::ResearchTier(CraftTierType::T2)],
-            ),
+            node("base/t2", &["base/a"], vec![]),
         ]);
         let mut research = PlayerResearch::new(&tree, &[]);
         research.queue = vec!["base/a".into(), "base/b".into()];
@@ -1042,7 +1023,7 @@ mod tests {
     #[test]
     fn research_unlock_takes_a_band_or_a_node_and_lists_what_it_gave() {
         let mut world = world_with_research(true);
-        let result = run(&mut world, "research unlock T2");
+        let result = run(&mut world, "research unlock base/t2");
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         let listed: Vec<&str> = result.rows.iter().map(|row| row.text.as_str()).collect();
         assert_eq!(listed, ["2 unlocked:", "  base/a", "  base/t2"]);
@@ -1143,7 +1124,7 @@ mod tests {
             "ammo player_spaceship refill",
             "ammo player_spaceship infinite on",
             "rcs player_spaceship refill",
-            "research unlock T2",
+            "research unlock base/t2",
             "encounter start base/ambush",
         ] {
             let result = run(&mut world, line);

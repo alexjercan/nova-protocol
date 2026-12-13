@@ -466,7 +466,7 @@ mod tests {
         use bevy::ecs::message::Messages;
         use nova_events::prelude::SectorCoord;
         use nova_gameplay::prelude::{
-            Allegiance, BuildRecipe, ItemDesignId, RetaliationTarget, ShipCredits, ShipInventory,
+            Allegiance, GameRecipes, ItemDesignId, RetaliationTarget, ShipCredits, ShipInventory,
             ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationMarker,
             RESCUE_FEE_CR, RESCUE_SECS,
         };
@@ -480,6 +480,9 @@ mod tests {
         let panel = ItemDesignId::from("Panel");
         let mut world = World::new();
         world.insert_resource(items.clone());
+        world.insert_resource(GameRecipes::new([
+            nova_gameplay::test_support::test_section_recipe("plate", &[("Panel", 2)]),
+        ]));
         world.init_resource::<CivilizationRelations>();
         world.init_resource::<WorldClock>();
         world.init_resource::<Messages<RescueCallEnded>>();
@@ -504,12 +507,6 @@ mod tests {
             config: SectionConfig {
                 base: BaseSectionConfig {
                     id: "plate".to_string(),
-                    build: BuildRecipe {
-                        credits: 50,
-                        parts: [(panel.clone(), 2)].into(),
-                        strip_yield: 0.5,
-                        strip_keep: None,
-                    },
                     ..default()
                 },
                 kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -571,7 +568,7 @@ mod tests {
         assert_eq!(state(&world), (1_000, 3, false));
 
         world.entity_mut(angered).insert(RetaliationTarget(None));
-        let paid_cr = RESCUE_FEE_CR + 50;
+        let paid_cr = RESCUE_FEE_CR;
         assert_eq!(call(&mut world), vec![RescueEndType::Answered { paid_cr }]);
         assert_eq!(state(&world), (1_000 - paid_cr, 1, true));
         assert_eq!(
@@ -595,7 +592,7 @@ mod tests {
             .collect();
         assert_eq!(
             rebuilt,
-            vec![("HULL-1".to_string(), [(panel.clone(), 2)].into(), 50)]
+            vec![("HULL-1".to_string(), [(panel.clone(), 2)].into(), 0)]
         );
 
         // The call is gone: a second answer takes nothing.

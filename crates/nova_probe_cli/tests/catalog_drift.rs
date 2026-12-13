@@ -1274,7 +1274,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "system_station_visits",
         &[
             "a profiled ship binds a visit to a living station",
             "a docked visit's receipt conserves credits and goods",

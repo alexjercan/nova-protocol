@@ -3008,8 +3008,11 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     let station = GeneratedBodyId::new(cell, "cluster_2_0_n1_station", 0);
     let far = GeneratedBodyId::new(SectorCoord::new(-3, 0, 0), "cluster_n3_0_0_station", 0);
     let bring = |poster: &GeneratedBodyId, slot: u32, count: u32, reward: u32| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(poster.clone(), slot, 0),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: ItemDesignId::from("IronOre"),
             count,
         },
@@ -3020,7 +3023,7 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     };
     // The hold carries seven plates: the plate procurement alone is ready.
     let done = JobId::slot(station.clone(), 1, 0);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("HullPlate");
     app.world_mut().spawn((
         SpaceshipRootMarker,
         PlayerSpaceshipMarker,
@@ -3035,7 +3038,10 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
         let mut jobs = app.world_mut().resource_mut::<Jobs>();
         jobs.accept(bring(&station, 0, 4, 146));
         jobs.accept(Job {
-            kind: JobType::Procure {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
+            kind: JobType::Delivery {
                 item: plate,
                 count: 7,
             },
@@ -3096,6 +3102,9 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let wreck = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_wreck", 0);
     let job = |slot: u32, kind: JobType| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station.clone(), slot, 0),
         kind,
         target: station.clone(),
@@ -3106,7 +3115,7 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let recover = |slot: u32| {
         job(
             slot,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Drifting spar".to_string(),
                 item: ItemDesignId::from("HullPlate"),
@@ -3116,7 +3125,7 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     };
     let bring = job(
         0,
-        JobType::Procure {
+        JobType::Delivery {
             item: ItemDesignId::from("IronOre"),
             count: 4,
         },
@@ -3200,8 +3209,11 @@ fn a_job_marked_pick_heads_with_its_job() {
         0.0,
     );
     let recover = |slot: u32, count: u32| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), slot, 0),
-        kind: JobType::Recover {
+        kind: JobType::Salvage {
             wreck: wreck_id.clone(),
             wreck_name: "Drifting spar".to_string(),
             item: ItemDesignId::from("HullPlate"),

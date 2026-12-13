@@ -289,6 +289,14 @@ registry::scenario_actions! {
         effect: Injection,
         inspect: Reflect,
     },
+    /// Destroy a scoped ship, including its normal destruction effects.
+    DestroyShip(DestroyShipActionConfig) {
+        label: "Destroy Ship",
+        category: World,
+        stem: "destroy",
+        effect: Injection,
+        inspect: Reflect,
+    },
     /// Despawn the scoped object whose id matches.
     DespawnScenarioObject(DespawnScenarioObjectActionConfig) {
         label: "Despawn Object",
@@ -496,14 +504,6 @@ registry::scenario_actions! {
         label: "Clear Ship Order",
         category: Ships,
         stem: "unorder",
-        effect: Injection,
-        inspect: Reflect,
-    },
-    /// Give one generated AI trader a trade profile, or take it away.
-    SetTradeProfile(SetTradeProfileActionConfig) {
-        label: "Set Trade Profile",
-        category: Trade,
-        stem: "trade_profile",
         effect: Injection,
         inspect: Reflect,
     },

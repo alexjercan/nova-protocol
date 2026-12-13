@@ -25,8 +25,8 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    CivilizationId, ClusterType, GameConsumables, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, RelationType,
+    CivilizationId, ClusterType, GameCargoTables, GameItems, GameRecipes, GameResearchTree,
+    RelationType,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_gameplay::prelude::{SectionInactiveMarker, SectionMarker, StationKeptPort};
@@ -80,12 +80,7 @@ pub(crate) fn block_stations(
     let edge = OPEN_WORLD_SECTOR_EDGE;
     let fields = EnvironmentFields::new(seed);
     let civilizations = CivilizationField::new(seed);
-    let mut claims = StationClaims::new(
-        generator.parts(),
-        generator.items(),
-        generator.consumables(),
-        generator.recipes(),
-    );
+    let mut claims = StationClaims::new(generator.parts());
     let mut hosts = |clearance, node| {
         Ok(cluster_at(&fields, seed, edge, node)?
             .is_some_and(|cluster| station_pose(&cluster, edge, clearance, seed).is_some()))
@@ -283,19 +278,17 @@ pub fn start_session(
     loaded: &LoadedSectionPacks,
     styles: &GameStyles,
     items: &GameItems,
-    consumables: &GameConsumables,
     recipes: &GameRecipes,
     research: &GameResearchTree,
-    profiles: &GameTradeProfiles,
+    cargo: &GameCargoTables,
 ) -> Result<OpenWorldSession, String> {
     let generator = NovaLayeredWorld::from_loaded(
         loaded,
         styles,
         items,
-        consumables,
         recipes,
         research,
-        profiles,
+        cargo,
         WorldExtentType::Unbounded,
     )
     .map_err(|faults| {

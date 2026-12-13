@@ -25,7 +25,7 @@ fn styled_hulls() -> Vec<(String, ShipDesign)> {
         .map(|station| (station.id.to_string(), station.design.hull));
     ships
         .chain(stations)
-        .filter(|(_, design)| design.presentation.skin && design.presentation.style.is_some())
+        .filter(|(_, design)| design.presentation.style.is_some())
         .collect()
 }
 

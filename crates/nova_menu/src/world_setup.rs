@@ -35,7 +35,7 @@ use nova_hud::prelude::{
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
-    RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
+    RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
@@ -1084,7 +1084,6 @@ fn role_hull_preview(
                 config: section.config,
             })
             .collect(),
-        skin: resolved.presentation.skin,
         style: ShipStyle {
             style: resolved.presentation.style,
             palette: resolved.presentation.palette,
@@ -1101,77 +1100,28 @@ fn counted(n: u32, one: &str, many: &str) -> String {
     }
 }
 
-/// What one goal step asks of the player, as its predicate counts it in
-/// `nova_world_base::goal`: hand-ins by the job kinds the board names, ships
-/// neutralized, or stations owned at once.
-fn objective(kind: &RoleGoalType) -> String {
-    match *kind {
-        RoleGoalType::OreDeliveries { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "raw-material Delivery job",
-                "raw-material Delivery jobs"
-            )
-        ),
-        RoleGoalType::Recoveries { jobs } => {
-            format!("Hand in {}", counted(jobs, "Salvage job", "Salvage jobs"))
-        }
-        RoleGoalType::CargoRuns { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "Delivery/Supply/Escort job",
-                "Delivery/Supply/Escort jobs"
-            )
-        ),
-        RoleGoalType::KillList { hulls } => {
-            format!(
-                "Hand in bounties on {}",
-                counted(hulls, "ship", "distinct ships")
-            )
-        }
-        RoleGoalType::Patrols { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "Distress/Supply/Escort job",
-                "Distress/Supply/Escort jobs"
-            )
-        ),
-        RoleGoalType::Outlaw { hulls } => format!("Neutralize {}", counted(hulls, "ship", "ships")),
-        RoleGoalType::StationsOwned { stations: 1 } => "Own a station".to_string(),
-        RoleGoalType::StationsOwned { stations } => format!("Own {stations} stations"),
-    }
+fn objective(step: &RoleGoalStep, designs: &nova_gameplay::prelude::GameJobDesigns) -> String {
+    let design = designs
+        .get(&step.job)
+        .expect("start role job was validated");
+    format!("{} x {}", step.count, design.name)
 }
 
 /// Research nodes are unlocked; fitted perks do not grant any research.
 /// Content lint rejects unknown IDs; a node removed during a reload cannot
 /// supply a name or hover description.
-fn role_bonuses(
-    line: &mut ChildSpawnerCommands,
-    role: &StartRole,
-    research: &GameResearchTree,
-    sections: &GameSections,
-) {
-    let grants = role.research_grants.iter().filter_map(|id| {
-        let node = research.get(id)?;
-        Some((
-            format!("{} (Research)", node.name),
-            format!("Unlocked at the start. {}", node.about),
-        ))
-    });
-    let perks = role.fitted_section_perks.iter().filter_map(|id| {
-        let section = sections.get_section(id)?;
-        Some((
-            format!("{} (Section)", section.base.name),
-            format!(
-                "{} Already fitted. You still need research to fit another.",
-                section.base.description
-            ),
-        ))
-    });
-    let mut bonuses = grants.chain(perks).peekable();
+fn role_bonuses(line: &mut ChildSpawnerCommands, role: &StartRole, research: &GameResearchTree) {
+    let mut bonuses = role
+        .research_grants
+        .iter()
+        .filter_map(|id| {
+            let node = research.get(id)?;
+            Some((
+                format!("{} (Research)", node.name),
+                format!("Unlocked at the start. {}", node.about),
+            ))
+        })
+        .peekable();
     if bonuses.peek().is_none() {
         return;
     }
@@ -1237,7 +1187,10 @@ pub(crate) fn refresh_start_role_details(
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
     items: Res<GameItems>,
-    research: Res<GameResearchTree>,
+    catalogs: (
+        Res<GameResearchTree>,
+        Res<nova_gameplay::prelude::GameJobDesigns>,
+    ),
     icons: Res<InterfaceIcons>,
 ) {
     let Some(selection) = selections.iter().next() else {
@@ -1408,12 +1361,12 @@ pub(crate) fn refresh_start_role_details(
                             });
                         });
                 }
-                role_bonuses(lines, role, &research, &sections);
+                role_bonuses(lines, role, &catalogs.0);
                 for (index, step) in role.goal.steps.iter().enumerate() {
                     lines.spawn(detail_row(
                         "Start Role Details Objective",
                         if index == 0 { "Objectives" } else { "" },
-                        format!("{}. {}", index + 1, objective(&step.kind)),
+                        format!("{}. {}", index + 1, objective(step, &catalogs.1)),
                         UiColorType::TextBody,
                     ));
                 }
@@ -1452,10 +1405,9 @@ pub(crate) fn refresh_seed_preview(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
 ) {
     let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
         (seeds.iter_mut().next(), previews.single())
@@ -1492,24 +1444,22 @@ pub(crate) fn refresh_seed_preview(
     if drawn.is_some_and(|drawn| drawn.seed == seed) {
         return;
     }
-    let (loaded, styles, items, consumables, recipes, research, profiles) = (
+    let (loaded, styles, items, recipes, research, cargo) = (
         loaded.clone(),
         styles.clone(),
         items.clone(),
-        consumables.clone(),
         recipes.clone(),
         research.clone(),
-        profiles.clone(),
+        cargo.clone(),
     );
     let task = AsyncComputeTaskPool::get().spawn(async move {
         let generator = NovaLayeredWorld::from_loaded(
             &loaded,
             &styles,
             &items,
-            &consumables,
             &recipes,
             &research,
-            &profiles,
+            &cargo,
             WorldExtentType::Unbounded,
         )
         .map_err(|faults| {

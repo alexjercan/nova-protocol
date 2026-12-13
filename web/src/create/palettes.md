@@ -2,21 +2,18 @@
 
 <!-- Source: crates/nova_ship/src/sections/faction_palette.rs
      (`FactionPaletteConfig`, `FactionPaletteConfig::faults`,
-     `SkinLook::worn_style`, GREEBLE_DENSITY_RANGE, MAGENTA_BAND_DEGREES,
      DECOR_KEY_COLOR). Pick per civilization:
      crates/nova_world_base/src/ship_parts.rs `ShipPartSnapshot::palette`.
      Key tint: crates/nova_ship/src/sections/skin_decor.rs `tint_decor_keys`.
      Base palettes: crates/nova_authoring/src/base_content/palettes.rs. -->
 
-A `Palette` is the colours one civilization paints its hulls in, and its habit
-with greebles. In a New Game world the generator gives every civilization one
+A `Palette` defines the plate finishes for a civilization. In a New Game world
+the generator gives every civilization one
 palette from the catalog. Its civilians, industrials, scavengers, armored
 ships, wrecks and stations all wear it, so a ship's colour says whose it is.
 
-A palette changes the PLATES and the DECORATION a [style](../styles/) places.
-The style still says which pieces a role's hull carries and where they go; the
-palette says what colour the plates are, how busy the hull is, and which extra
-pieces this civilization bolts on.
+A palette changes the plate finish. The [style](../styles/) still controls
+which greebles a hull carries and where they go.
 
 For RON spelling rules such as double parentheses and tagged colours, see
 [RON spelling rules](../reference/#how-ron-content-is-written).
@@ -79,10 +76,6 @@ editor builds wear their style's own palette.
                 wall: (color: Srgba((red: 0.17, green: 0.15, blue: 0.12, alpha: 1.0)), roughness: 0.75, metallic: 0.3),
             ),
         ),
-        greeble_density: 1.2,
-        accents: [
-            (style: "salvage", fixture: "salvage_drum", weight: 0.4, max_count: 2),
-        ],
     )),
 ]
 ```
@@ -92,8 +85,6 @@ editor builds wear their style's own palette.
 | `id` | string | what a design names this palette by. A base id REPLACES that palette |
 | `name` | string | display name |
 | `roles` | roles | one plate finish per role and one for stations, all five required |
-| `greeble_density` | float | how busy the hull is, 0.5 to 2.0. 1.0 keeps the style's own |
-| `accents` | list | extra pieces this civilization adds, may be empty |
 
 Every field is required. There is no default palette and no default finish.
 
@@ -111,27 +102,6 @@ of the hue. A few base palettes (maroon, plum, bone, emerald, sky)
 make every tone darker or lighter by one factor and keep the role order. A mod
 palette may break that order, but a player reads the role by it.
 
-### `greeble_density`
-
-Every empty greeble of the wearing style has its weight divided by this
-factor. Above 1.0 fewer plates stay bare; below 1.0 more do. The style's own
-`max_count` and `near` rules still hold, so a dense palette cannot crowd a
-piece the style limits.
-
-### `accents`
-
-| field | type | meaning |
-|---|---|---|
-| `style` | string | the style that authors the piece |
-| `fixture` | string | its fixture id within that style |
-| `weight` | float | its greeble weight against the wearing style's own weights, above 0 |
-| `max_count` | integer | the most copies on one hull, at least 1 |
-
-An accent is placed alone: it takes the link points of the wearing style's
-first empty greeble, so it may stand where an empty plate may. A style with no
-empty greeble places no accent. An accent may name a piece of any loaded
-style, so a civilization can carry one kit's sensor on every hull it builds.
-
 ## Greeble tint: the key colour
 
 A greeble model may leave part of itself for the hull to colour. Paint that
@@ -148,11 +118,7 @@ A fixture with `tint: Baked` keeps every colour of its model.
 Lint refuses a palette, and the load drops it with an error, when:
 
 - a `top` or `wall` colour has a hue within 20 degrees of the key magenta
-  (hue 300): a piece that missed its tint must still show;
-- `greeble_density` is outside 0.5 to 2.0;
-- an accent names a style or fixture that no loaded style lists, names one
-  fixture twice, or has a weight not above 0 or a `max_count` of 0;
-- a style's greeble rules no longer compile with the palette's habit applied.
+  (hue 300): a piece that missed its tint must still show.
 
 A grey colour, with a saturation under 0.15, has no hue and passes the hue
 check. Reds are allowed. Keep a red or a purple well clear of magenta, so a
@@ -182,7 +148,6 @@ A hand-made [ship](../ships/) may name a palette in its presentation:
 
 ```ron
 presentation: (
-    skin: true,
     style: Some("civilian"),
     palette: Some((id: "teal", role: Civilian)),
 ),

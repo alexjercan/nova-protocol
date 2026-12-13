@@ -139,6 +139,7 @@ fn field(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design_id: None,
                 radius: ROCK_RADIUS.0,
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: KIND_ROCK.into(),

@@ -168,12 +168,12 @@ impl LocatedKindType {
     /// rescue: the framing the range proves.
     pub fn wants(self, kind: &JobType, items: &GameItems) -> bool {
         match (self, kind) {
-            (LocatedKindType::Recover, JobType::Recover { .. })
+            (LocatedKindType::Recover, JobType::Salvage { .. })
             | (LocatedKindType::Escort, JobType::Escort { .. })
             | (LocatedKindType::Distress, JobType::Distress { .. })
-            | (LocatedKindType::Neutralize, JobType::Neutralize { .. }) => true,
+            | (LocatedKindType::Neutralize, JobType::Bounty { .. }) => true,
             (LocatedKindType::Supply, JobType::Supply { item, .. }) => {
-                *item == items.role(ItemRoleType::Medkit).id
+                *item == items.design(&ItemDesignId::from("Medkit")).id
             }
             _ => false,
         }
@@ -987,7 +987,7 @@ fn posted_boards(world: &mut World) -> Vec<(GeneratedBodyId, SectorCoord, Meters
 /// Whether the player's hold takes the whole stack a recovery or a supply
 /// asks for.
 fn stack_fits(world: &World, job: &Job) -> bool {
-    let (JobType::Recover { item, count, .. } | JobType::Supply { item, count, .. }) = &job.kind
+    let (JobType::Salvage { item, count, .. } | JobType::Supply { item, count, .. }) = &job.kind
     else {
         return true;
     };
@@ -1009,6 +1009,7 @@ fn choose_the_job(world: &mut World) {
     // The Jobs pane disables Accept on a job the hull cannot do.
     let player = player(world);
     let mut fit = JobHullFit {
+        has_cargo_intake: false,
         hold_capacity_g: world
             .get::<ShipInventory>(player)
             .map_or(0, ShipInventory::capacity_g),
@@ -1037,7 +1038,7 @@ fn choose_the_job(world: &mut World) {
             .enumerate()
             .find(|(_, job)| {
                 let own_target = match job.kind {
-                    JobType::Recover { .. } | JobType::Neutralize { .. } => job.spawns_target(),
+                    JobType::Salvage { .. } | JobType::Bounty { .. } => job.spawns_target(),
                     _ => true,
                 };
                 kind.wants(&job.kind, items)
@@ -1201,7 +1202,7 @@ fn assert_the_accept(world: &mut World) {
                 );
             }
         }
-        JobType::Recover {
+        JobType::Salvage {
             wreck, item, count, ..
         } => {
             let entity = body_wearing(world, wreck).expect("the wreck stands");
@@ -1227,7 +1228,7 @@ fn assert_the_accept(world: &mut World) {
             );
             assert_the_leg(world, &job, entity);
         }
-        JobType::Neutralize { hull, .. } => {
+        JobType::Bounty { hull, .. } => {
             let entity = body_wearing(world, hull).expect("the hull stands");
             assert!(
                 world.get::<NeutralizedMarker>(entity).is_none(),
@@ -1244,7 +1245,7 @@ fn assert_the_accept(world: &mut World) {
             );
             assert_the_leg(world, &job, entity);
         }
-        JobType::Procure { .. } => panic!("{tag} job: a located job was chosen"),
+        JobType::Delivery { .. } => panic!("{tag} job: a located job was chosen"),
     }
     let title = job.title(&items);
     let shown = texts(world);
@@ -2163,7 +2164,7 @@ fn do_the_work(world: &mut World) {
         return;
     };
     match (kind, &job.kind) {
-        (LocatedKindType::Recover, JobType::Recover { item, count, .. }) => {
+        (LocatedKindType::Recover, JobType::Salvage { item, count, .. }) => {
             let worked = world.resource::<LocatedJobWatch>().worked;
             if !docked_with(world, Some(target)) && !worked {
                 berth_and_dock(world, target);
@@ -2199,7 +2200,7 @@ fn do_the_work(world: &mut World) {
         | (LocatedKindType::Supply, JobType::Supply { .. }) => {
             berth_and_dock(world, target);
         }
-        (LocatedKindType::Neutralize, JobType::Neutralize { .. }) => {
+        (LocatedKindType::Neutralize, JobType::Bounty { .. }) => {
             disable_the_hull(world, target);
         }
         (kind, other) => panic!("{} job: the chosen job is {other:?}", kind.label()),
@@ -2216,7 +2217,7 @@ fn assert_the_done(world: &mut World) {
     assert!(jobs.is_ready(&job, hold), "{tag} job: the job is ready");
     // A recovery is ready off the hold and never marked; every other kind
     // is marked done.
-    let marked: &[JobId] = if matches!(job.kind, JobType::Recover { .. }) {
+    let marked: &[JobId] = if matches!(job.kind, JobType::Salvage { .. }) {
         &[]
     } else {
         std::slice::from_ref(&job.id)
@@ -2229,7 +2230,7 @@ fn assert_the_done(world: &mut World) {
     if kind(world) == LocatedKindType::Neutralize {
         assert_eq!(
             world.resource::<GoalProgress>().steps[0].line,
-            GoalLine::new("Bounties handed in", 0, 3),
+            GoalLine::new("Raider bounty", 0, 3),
             "{tag} job: the kill alone counts no bounty"
         );
     }
@@ -2311,7 +2312,7 @@ fn assert_the_hand_in(world: &mut World) {
     if kind(world) == LocatedKindType::Neutralize {
         assert_eq!(
             world.resource::<GoalProgress>().steps[0].line,
-            GoalLine::new("Bounties handed in", 1, 3),
+            GoalLine::new("Raider bounty", 1, 3),
             "{tag} job: the hand-in counts one bounty"
         );
     }

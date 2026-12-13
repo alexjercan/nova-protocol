@@ -17,7 +17,7 @@ use nova_scenario::prelude::*;
 use nova_ship::prelude::{DockingSectionMarker, TravelLock};
 use nova_world::prelude::{loaded_sectors, FrozenSectors, SectorRoot};
 
-use crate::{cheats::UNLOCK_BANDS, lookup::Controlled};
+use crate::lookup::Controlled;
 
 /// Publish every live set the command catalog can complete against.
 ///
@@ -133,11 +133,7 @@ pub(crate) fn publish_live_values(
     }
     if let Some(research) = research {
         let nodes: Vec<String> = research.iter().map(|node| node.id.to_string()).collect();
-        let bands = UNLOCK_BANDS.iter().map(|tier| tier.tag().to_string());
-        entries.push((
-            live::UNLOCK.to_string(),
-            nodes.iter().cloned().chain(bands).collect(),
-        ));
+        entries.push((live::UNLOCK.to_string(), nodes.clone()));
         entries.push((live::NODE.to_string(), nodes));
     }
     if let Some(events) = events {

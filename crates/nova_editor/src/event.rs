@@ -769,6 +769,9 @@ impl ActionChoiceExt for ActionChoice {
                     min_separation: None,
                 })
             }
+            ActionChoice::DestroyShip => {
+                EventActionConfig::DestroyShip(DestroyShipActionConfig { id: String::new() })
+            }
             ActionChoice::DespawnScenarioObject => {
                 EventActionConfig::DespawnScenarioObject(DespawnScenarioObjectActionConfig {
                     id: String::new(),
@@ -889,12 +892,6 @@ impl ActionChoiceExt for ActionChoice {
             ActionChoice::ClearShipOrder => {
                 EventActionConfig::ClearShipOrder(ClearShipOrderActionConfig {
                     ship: String::new(),
-                })
-            }
-            ActionChoice::SetTradeProfile => {
-                EventActionConfig::SetTradeProfile(SetTradeProfileActionConfig {
-                    ship: String::new(),
-                    profile: None,
                 })
             }
             ActionChoice::GrantCredits => {
@@ -1041,6 +1038,7 @@ fn stock_object() -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design_id: None,
             radius: Meters(30.0),
             initial_velocity: MetersPerSecond3::ZERO,
             texture: AssetRef::from(crate::node::ASTEROID_TEXTURE),
@@ -2196,7 +2194,6 @@ mod name_coverage {
                 &HashSet::new(),
                 &GameItems::default(),
                 &GameStyles::default(),
-                &nova_gameplay::prelude::GameTradeProfiles::default(),
             );
             let dangling = issues
                 .iter()

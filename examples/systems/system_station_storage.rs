@@ -689,7 +689,7 @@ mod walk {
         // its stock of each item at the choice: the Buy of a plate leaves the
         // ration stock where it is.
         let items = world.resource::<GameItems>().clone();
-        let table = world.resource::<GamePriceTable>().0.clone();
+        let table = world.resource::<GamePricingConsts>().clone();
         let market = world
             .get::<TraderMarket>(entity)
             .expect("station storage: a living station carries a TraderMarket")
@@ -697,7 +697,7 @@ mod walk {
         let plate_ask = price(
             &table,
             items.design(&PLATE.into()),
-            &market,
+            &market.target,
             stock_of(&stock, PLATE),
         )
         .expect("station storage: hull plates are traded")
@@ -706,7 +706,7 @@ mod walk {
         let ration_bid = price(
             &table,
             items.design(&RATIONS.into()),
-            &market,
+            &market.target,
             stock_of(&stock, RATIONS),
         )
         .expect("station storage: rations are traded")
@@ -1072,7 +1072,6 @@ mod walk {
             world.resource::<GameItems>(),
             &RegisteredScenarios::from(world.resource::<GameScenarios>()),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
             world.resource::<GameConsumables>(),
             world.resource::<GameEncounters>(),

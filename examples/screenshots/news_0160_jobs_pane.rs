@@ -290,7 +290,7 @@ fn pick_the_procure(world: &mut World, seed: u32) {
     let Some(job) = board
         .0
         .iter()
-        .find(|job| matches!(job.kind, JobType::Procure { .. }))
+        .find(|job| matches!(job.kind, JobType::Delivery { .. }))
         .cloned()
     else {
         let kinds: Vec<&str> = board.0.iter().map(|job| job.kind.label()).collect();

@@ -43,8 +43,8 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
     ship_recipes, CraftModeType, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems,
     GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch, RecipeDesign,
-    RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement, StationMarker,
-    StationResearch, CRAFT_BATCHES_MAX,
+    RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationMarker, StationResearch,
+    CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -92,13 +92,13 @@ pub struct CraftQueueStep {
 impl CraftQueueStep {
     /// The share of the step done, in `[0, 1]`, with `recipe` its recipe.
     pub fn progress(&self, recipe: &RecipeDesign) -> f32 {
-        let done = self.done as f32 + self.elapsed_secs / recipe.duration_secs;
+        let done = self.done as f32 + self.elapsed_secs / recipe.batch_secs();
         (done / self.queued.max(1) as f32).clamp(0.0, 1.0)
     }
 
     /// Game seconds the step has left to run, never below zero.
     pub fn remaining_secs(&self, recipe: &RecipeDesign) -> f32 {
-        (self.queued.saturating_sub(self.done) as f32 * recipe.duration_secs - self.elapsed_secs)
+        (self.queued.saturating_sub(self.done) as f32 * recipe.batch_secs() - self.elapsed_secs)
             .max(0.0)
     }
 
@@ -257,6 +257,13 @@ impl ShipCraftQueue {
                 ));
                 continue;
             };
+            if recipe.item_output().is_none() {
+                faults.push(format!(
+                    "craft step {id} names section recipe '{}'",
+                    step.recipe
+                ));
+                continue;
+            }
             if step.mode == CraftModeType::Ship && !ship.contains(&step.recipe) {
                 faults.push(format!(
                     "craft step {id} runs '{}' on the ship, which the player's research does \
@@ -270,10 +277,11 @@ impl ShipCraftQueue {
                     step.done, step.queued
                 ));
             }
-            if !(0.0..=recipe.duration_secs).contains(&step.elapsed_secs) {
+            if !(0.0..=recipe.batch_secs()).contains(&step.elapsed_secs) {
                 faults.push(format!(
                     "craft step {id} has {} s run of a {} s batch",
-                    step.elapsed_secs, recipe.duration_secs
+                    step.elapsed_secs,
+                    recipe.batch_secs()
                 ));
             }
             if step.job.is_some() && !step.is_top() {
@@ -306,7 +314,8 @@ impl ShipCraftQueue {
                     .filter(|child| {
                         recipes
                             .get(&child.recipe)
-                            .is_some_and(|child| child.output_item() == item)
+                            .and_then(RecipeDesign::item_output)
+                            .is_some_and(|(output, _)| output == item)
                     })
                     .filter_map(|child| child.feeds.get(&id))
                     .map(|units| u64::from(*units))
@@ -353,7 +362,6 @@ pub struct CraftStations<'w, 's> {
         's,
         (
             Option<&'static StationResearch>,
-            Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
         ),
@@ -383,22 +391,16 @@ impl CraftStations<'_, '_> {
             Some(docked) => self.partner(ship, docked)?,
             None => ship,
         };
-        let (research, advancement, derelict, owned) = self.stations.get(partner).ok()?;
+        let (research, derelict, owned) = self.stations.get(partner).ok()?;
         if derelict {
             return None;
         }
         let Some(research) = research else {
             panic!("living station {partner:?} carries no StationResearch");
         };
-        let Some(advancement) = advancement else {
-            panic!("living station {partner:?} carries no StationAdvancement");
-        };
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
-        Some((
-            partner,
-            CraftStationAt::new(tree, research, *advancement, owned, None),
-        ))
+        Some((partner, CraftStationAt::new(tree, research, owned, None)))
     }
 
     /// The recipes the player's hulls run on board ([`ship_recipes`]) with
@@ -548,7 +550,7 @@ fn run_front_step(
     hold: &mut ShipInventory,
     budget: f32,
 ) -> (f32, Option<Option<u32>>) {
-    let duration = recipe.duration_secs;
+    let duration = recipe.batch_secs();
     let output = recipe.output_item();
     queue.steps[0].elapsed_secs += budget;
     loop {
@@ -662,10 +664,7 @@ mod tests {
         time::TimeUpdateStrategy,
     };
     use nova_gameplay::{
-        prelude::{
-            plan_craft, CraftStocks, CraftTierType, ResearchEffectType, ResearchNodeDesign,
-            ShipCredits,
-        },
+        prelude::{plan_craft, CraftStocks, ResearchEffectType, ResearchNodeDesign, ShipCredits},
         test_support::{test_items, test_spine_research, test_spine_tree},
     };
 
@@ -677,60 +676,38 @@ mod tests {
     /// and the T2 armor plate, 30 cr a batch at a station, 10 s a batch. No
     /// node of [`test_spine_tree`] opens one, so each runs on board.
     fn recipes() -> GameRecipes {
-        let recipe =
-            |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, station_fee_cr, tier| {
-                RecipeDesign {
-                    id: RecipeDesignId::from(id),
-                    inputs: inputs
-                        .iter()
-                        .map(|(item, count)| (ItemDesignId::from(*item), *count))
-                        .collect(),
-                    output: (ItemDesignId::from(output.0), output.1),
-                    duration_secs: secs,
-                    station_fee_cr,
-                    tier,
-                }
-            };
+        let recipe = |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs| RecipeDesign {
+            id: RecipeDesignId::from(id),
+            inputs: inputs
+                .iter()
+                .map(|(item, count)| (ItemDesignId::from(*item), *count))
+                .collect(),
+            output: nova_gameplay::prelude::RecipeOutput::Item(
+                ItemDesignId::from(output.0),
+                output.1,
+            ),
+            duration_secs: Some(secs),
+        };
         GameRecipes::new([
             recipe(
                 "base/pdc_round",
                 &[("IronOre", 1), ("StoneOre", 1)],
                 ("PdcRound", 100),
                 8.0,
-                2,
-                CraftTierType::T1,
             ),
-            recipe(
-                "base/hull_plate",
-                &[("IronOre", 2)],
-                ("HullPlate", 1),
-                8.0,
-                2,
-                CraftTierType::T1,
-            ),
-            recipe(
-                "base/panel",
-                &[("HullPlate", 2)],
-                ("Panel", 1),
-                8.0,
-                2,
-                CraftTierType::T1,
-            ),
+            recipe("base/hull_plate", &[("IronOre", 2)], ("HullPlate", 1), 8.0),
+            recipe("base/panel", &[("HullPlate", 2)], ("Panel", 1), 8.0),
             recipe(
                 "base/repair_kit",
                 &[("HullPlate", 1), ("Panel", 1)],
                 ("RepairKit", 1),
                 8.0,
-                2,
-                CraftTierType::T1,
             ),
             recipe(
                 "base/armor_plate",
                 &[("IronOre", 2), ("CarbonOre", 1)],
                 ("ArmorPlate", 1),
                 10.0,
-                30,
-                CraftTierType::T2,
             ),
         ])
     }
@@ -1013,14 +990,13 @@ mod tests {
 
     /// Docks `ship` at a new living station at the advancement floor
     /// of `tier` that holds the research spine to it; returns the station.
-    fn dock_at_craft_station(app: &mut App, ship: Entity, tier: CraftTierType) -> Entity {
+    fn dock_at_craft_station(app: &mut App, ship: Entity, depth: usize) -> Entity {
         let station = app
             .world_mut()
             .spawn((
                 SpaceshipRootMarker,
                 StationMarker,
-                test_spine_research(tier),
-                StationAdvancement(tier.floor()),
+                test_spine_research(depth),
                 ShipCredits(1_000),
             ))
             .id();
@@ -1049,6 +1025,15 @@ mod tests {
     #[test]
     fn a_station_step_waits_until_docked_at_a_craft_station_that_crafts_it() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
+        app.insert_resource(GameResearchTree::new(
+            test_spine_tree().iter().cloned().map(|mut node| {
+                if node.id.as_str() == "base/t2" {
+                    node.effects
+                        .push(ResearchEffectType::UnlockRecipe("base/armor_plate".into()));
+                }
+                node
+            }),
+        ));
         let held = BTreeMap::from([
             (ItemDesignId::from("IronOre"), 2),
             (ItemDesignId::from("CarbonOre"), 1),
@@ -1070,12 +1055,12 @@ mod tests {
         let elapsed = |app: &App| queue(app, ship).unwrap().steps[0].elapsed_secs;
         app.update();
         assert_eq!(elapsed(&app), 7.0);
-        let low = dock_at_craft_station(&mut app, ship, CraftTierType::T1);
+        let low = dock_at_craft_station(&mut app, ship, 0);
         app.update();
         assert_eq!(elapsed(&app), 7.0);
         app.world_mut().entity_mut(ship).remove::<DockedShip>();
         app.world_mut().despawn(low);
-        let station = dock_at_craft_station(&mut app, ship, CraftTierType::T2);
+        let station = dock_at_craft_station(&mut app, ship, 1);
         app.world_mut()
             .entity_mut(station)
             .insert(DerelictShipMarker);
@@ -1160,7 +1145,7 @@ mod tests {
         player.done.insert("armor".into());
         app.insert_resource(player);
         app.insert_resource(tree);
-        let station = dock_at_craft_station(&mut app, ship, CraftTierType::T1);
+        let station = dock_at_craft_station(&mut app, ship, 0);
         app.world_mut()
             .entity_mut(station)
             .insert(OwnedStationMarker);
@@ -1182,8 +1167,7 @@ mod tests {
             .clone();
         let native = RecipeDesign {
             id: RecipeDesignId::from("fixture/t1_station"),
-            station_fee_cr: 2,
-            tier: CraftTierType::T1,
+
             ..armor.clone()
         };
         assert_eq!(
@@ -1197,8 +1181,6 @@ mod tests {
         );
         assert_eq!(armor.mode_at(&BTreeSet::new(), Some(&at)), None);
         assert!(at.owned);
-        assert_eq!(native.fee_in(CraftModeType::Station, at.owned), 0);
-        assert_eq!(native.fee_in(CraftModeType::Station, false), 2);
     }
 
     /// A batch whose output does not fit the hold waits at its end, and

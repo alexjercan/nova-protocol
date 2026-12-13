@@ -1,11 +1,11 @@
-//! Station visits: generated ships with a trade profile fly to a nearby
-//! living station, dock there, trade, post their profile's jobs and leave.
+//! Station visits: generated trader ships fly to a nearby
+//! living station, dock there, trade and leave.
 //!
 //! [`drive_station_visits`] is the one writer of
 //! [`StationVisits`](nova_gameplay::prelude::StationVisits). Every frame it
 //! walks the pending visits of live ships, then binds new ones:
 //!
-//! - an intact AI generated ship with a profile, no helm order, no dock, no
+//! - an intact AI generated trader ship, no helm order, no dock, no
 //!   pending visit and no station run (an Idle station worker counts as free
 //!   traffic), whose wait has passed, binds the nearest live living
 //!   station within [`VISIT_RANGE`] that is not the
@@ -14,14 +14,7 @@
 //!   takes a Dock order to it. One visitor per station bounds the traffic by
 //!   the stations the window holds;
 //! - on the frame the ship stands docked at its station, the same system
-//!   runs the profile's trades against the station's stock, balance and
-//!   price, posts its jobs beside the station's slots up to
-//!   [`VISIT_EXTRAS_MAX`] unaccepted ones, and stores the receipt. A lawful
-//!   station's market does not deal in contraband
-//!   ([`market_deals_in`](nova_gameplay::prelude::market_deals_in)): there a
-//!   contraband intention trades nothing and a contraband job is not
-//!   posted. The
-//!   receipt marks the visit docked, so nothing runs twice, whatever
+//!   trades toward each market target and records the receipt once, even if it
 //!   freezes, thaws or Loads come after;
 //! - [`VISIT_DWELL`] of play after the capture the ship cancels its order
 //!   and asks to be let go, and the visit departs: once undocked, the ship
@@ -62,13 +55,11 @@ use nova_events::prelude::{
     EventKind, GameEvent, GeneratedBodyId, Meters, Meters3, OnDestroyedEvent,
 };
 use nova_gameplay::prelude::{
-    apply_visit_trades, market_deals_in, DerelictShipMarker, Fnv32, GameItems, GamePriceTable,
-    GameTradeProfiles, Job, JobId, JobPostings, JobReward, JobSourceType, JobType, Jobs,
+    apply_visit_trades, DerelictShipMarker, Fnv32, GameItems, GamePricingConsts,
     LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
     PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory, SpaceshipRootMarker,
     StationAssignment, StationMarker, StationVisit, StationVisitId, StationVisitPhaseType,
-    StationVisitReceipt, StationVisits, TraderMarket, VisitJobType, WorkerRunType, WorldClock,
-    VISIT_EXTRAS_MAX,
+    StationVisitReceipt, StationVisits, TraderMarket, WorkerRunType, WorldClock,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AISpaceshipMarker, DockAdmission, DockedShip, DockingConnection,
@@ -208,11 +199,8 @@ pub(crate) fn drive_station_visits(
     clock: Res<WorldClock>,
     time: Res<Time<Virtual>>,
     items: Res<GameItems>,
-    table: Res<GamePriceTable>,
-    profiles: Res<GameTradeProfiles>,
-    jobs: Res<Jobs>,
+    table: Res<GamePricingConsts>,
     mut visits: ResMut<StationVisits>,
-    mut postings: ResMut<JobPostings>,
     admission: DockAdmission,
     ships: Query<
         (
@@ -293,7 +281,9 @@ pub(crate) fn drive_station_visits(
         })
     };
 
-    for ((ship, id, at, _, settled), (order, reported, docked, has_reports), flags) in &ships {
+    for ((ship, id, at, ship_market, settled), (order, reported, docked, has_reports), flags) in
+        &ships
+    {
         let Some(mut visit) = visits.pending(id).cloned() else {
             continue;
         };
@@ -360,17 +350,14 @@ pub(crate) fn drive_station_visits(
                         station,
                         &items,
                         &table,
-                        &profiles,
-                        &jobs,
-                        &mut postings,
-                        now,
+                        ship_market.expect("visiting ship has a market"),
                         ship,
                         &mut holds,
                     );
                     info!(
                         "nova_world_base: the visit '{}' docks at '{}' at {now:.1} s of play: \
-                         trades {:?}, posts {:?}",
-                        visit.id, visit.station, receipt.trades, receipt.jobs
+                         trades {:?}",
+                        visit.id, visit.station, receipt.trades
                     );
                     visits.dock(id, now, receipt);
                 } else if ours && reported {
@@ -520,7 +507,7 @@ pub(crate) fn drive_station_visits(
         .collect();
     ordered.sort_by(|a, b| a.0 .1.cmp(b.0 .1));
     for ((ship, id, at, market, _), (order, _, docked, has_reports), _) in ordered {
-        let Some(profile) = market.and_then(|market| market.profile.as_ref()) else {
+        if market.is_none() {
             continue;
         };
         if order.is_some() || docked.is_some() || visits.pending(id).is_some() {
@@ -551,7 +538,7 @@ pub(crate) fn drive_station_visits(
         else {
             continue;
         };
-        let visit = match visits.bind(id.clone(), (*station_id).clone(), profile.clone(), now) {
+        let visit = match visits.bind(id.clone(), (*station_id).clone(), now) {
             Ok(visit) => visit,
             Err(refusal) => {
                 warn!("nova_world_base: '{id}' binds no visit to '{station_id}': {refusal}");
@@ -572,123 +559,51 @@ pub(crate) fn drive_station_visits(
             ShipOrderHelmAuthority,
         ));
         info!(
-            "nova_world_base: '{id}' binds the visit '{visit}' to '{station_id}' under '{profile}' \
+            "nova_world_base: '{id}' binds the visit '{visit}' to '{station_id}' \
              at {now:.1} s of play, {:.0} m off",
             from.distance(station.at).get()
         );
     }
 }
 
-/// Run `visit`'s profile at `station` on the frame its ship stands docked
-/// there: its trades, then its jobs, each in list order, and give back the receipt. A lawful
-/// station trades no contraband intention (its line reads a count of zero)
-/// and posts no job that asks for a contraband item.
-///
-/// # Panics
-///
-/// When the profile is no longer in the catalog, the station prices by no
-/// market, or the ship or the station has no hold or balance: a Load checks
-/// the profile and that every living station keeps a market, generation
-/// gives every living station one, and a docked station and a settled ship
-/// carry a hold and a balance.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the visit, both holds, the catalogs and the postings, changed in one frame"
-)]
+/// Move stock toward the two markets' targets once on docking.
 fn dock_visit(
     visit: &StationVisit,
     station: &LiveStation,
     items: &GameItems,
-    table: &GamePriceTable,
-    profiles: &GameTradeProfiles,
-    jobs: &Jobs,
-    postings: &mut JobPostings,
-    now: f64,
+    table: &GamePricingConsts,
+    ship_market: &TraderMarket,
     ship: Entity,
     holds: &mut Query<(&mut ShipInventory, &mut ShipCredits)>,
 ) -> StationVisitReceipt {
-    let profile = profiles.get(&visit.profile).unwrap_or_else(|| {
+    let market = station.market.expect("living station has a market");
+    let Ok([(mut ship_hold, mut ship_cr), (mut station_hold, mut station_cr)]) =
+        holds.get_many_mut([ship, station.entity])
+    else {
         panic!(
-            "the visit '{}' runs the profile '{}', which the catalog lacks",
-            visit.id, visit.profile
-        )
-    });
-    let mut receipt = StationVisitReceipt::default();
-    if !profile.trades.is_empty() {
-        let market = station.market.unwrap_or_else(|| {
-            panic!("the living station '{}' prices by no market", visit.station)
-        });
-        let Ok([(mut ship_hold, mut ship_cr), (mut station_hold, mut station_cr)]) =
-            holds.get_many_mut([ship, station.entity])
-        else {
-            panic!(
-                "the visit '{}' finds no hold and balance on its ship or its station",
-                visit.id
-            );
-        };
-        receipt.trades = apply_visit_trades(
+            "visit '{}' has no hold and balance on its ship or station",
+            visit.id
+        );
+    };
+    StationVisitReceipt {
+        trades: apply_visit_trades(
             items,
-            &table.0,
+            table,
             market,
+            ship_market,
             station.lawful,
-            &profile.trades,
             &mut ship_hold,
             &mut ship_cr.0,
             &mut station_hold,
             &mut station_cr.0,
-        );
+        ),
     }
-    for (index, template) in profile.jobs.iter().enumerate() {
-        if postings.open_visit_postings(&visit.station, jobs) >= VISIT_EXTRAS_MAX {
-            info!(
-                "nova_world_base: the visit '{}' skips {} job(s): '{}' holds {VISIT_EXTRAS_MAX} \
-                 open visit postings",
-                visit.id,
-                profile.jobs.len() - index,
-                visit.station
-            );
-            break;
-        }
-        let VisitJobType::Procure {
-            item,
-            count,
-            reward_cr,
-        } = template;
-        if !market_deals_in(items.design(item), station.lawful) {
-            info!(
-                "nova_world_base: the visit '{}' posts no job for '{item}': '{}' is lawful \
-                 and does not deal in contraband",
-                visit.id, visit.station
-            );
-            continue;
-        }
-        let job = Job {
-            id: JobId {
-                poster: visit.station.clone(),
-                source: JobSourceType::Visit {
-                    visit: visit.id.clone(),
-                    index: index as u32,
-                },
-            },
-            kind: JobType::Procure {
-                item: item.clone(),
-                count: *count,
-            },
-            target: visit.station.clone(),
-            leg_m: 0,
-            threat: 0,
-            reward: JobReward::flat(*reward_cr),
-        };
-        receipt.jobs.push(job.id.clone());
-        postings.post_visit(job, now);
-    }
-    receipt
 }
 
 /// End the pending visit of a ship, and every pending visit to a station,
 /// on the `ondestroyed` of that body: the entity is gone, so the writer
-/// would wait on it forever. A visit already docked keeps what it traded
-/// and posted. A live ship still flying to a lost station has its visit's
+/// would wait on it forever. A visit already docked keeps its trades. A live
+/// ship still flying to a lost station has its visit's
 /// Dock order cancelled. A neutralized body stays, and the writer ends its
 /// visits by its marker.
 pub(crate) fn end_visits_on_loss(
@@ -741,14 +656,12 @@ pub(crate) fn end_visits_on_loss(
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeMap, time::Duration};
+    use std::time::Duration;
 
     use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
     use nova_gameplay::prelude::{
-        Allegiance, CivilizationId, ClusterType, ItemDesignId, ItemRoleType, ItemTradeType,
-        JobOfferRule, LawfulStationMarker, PriceClamp, PriceFactor, PriceTable, RestockRule,
-        ScarcityRule, StationEconomyRule, StationVisit, TradeIntent, TradeProfileDesign,
-        TradeProfileDesignId,
+        Allegiance, CivilizationId, ClusterType, ItemDesignId, ItemTradeType, LawfulStationMarker,
+        StationVisit,
     };
     use nova_ship::prelude::{DockedHelmType, DockingSectionMarker};
 
@@ -758,54 +671,14 @@ mod tests {
     const START_CR: u32 = 10_000;
 
     fn ore() -> ItemDesignId {
-        ItemDesignId::from(ItemRoleType::IronOre)
+        ItemDesignId::from("IronOre")
     }
 
     fn rations() -> ItemDesignId {
-        ItemDesignId::from(ItemRoleType::Rations)
+        ItemDesignId::from("Rations")
     }
 
-    fn procure(count: u32) -> VisitJobType {
-        VisitJobType::Procure {
-            item: ore(),
-            count,
-            reward_cr: 50,
-        }
-    }
-
-    /// A profile that sells 6 ore and buys 2 rations, and posts `jobs`.
-    fn trading_profile(jobs: usize) -> TradeProfileDesign {
-        let items = nova_gameplay::test_support::test_items();
-        TradeProfileDesign {
-            id: TradeProfileDesignId::from("test/visitor"),
-            generated: Vec::new(),
-            trades: vec![
-                TradeIntent {
-                    item: ore(),
-                    side: ItemTradeType::Sell,
-                    quantity: 6,
-                    limit_cr: 1,
-                },
-                TradeIntent {
-                    item: rations(),
-                    side: ItemTradeType::Buy,
-                    quantity: 2,
-                    limit_cr: items.design(&rations()).traded_price().ask_cr * 3,
-                },
-            ],
-            jobs: (0..jobs).map(|index| procure(index as u32 + 1)).collect(),
-        }
-    }
-
-    fn empty_profile() -> TradeProfileDesign {
-        TradeProfileDesign {
-            trades: Vec::new(),
-            jobs: Vec::new(),
-            ..trading_profile(0)
-        }
-    }
-
-    fn market(profile: Option<TradeProfileDesignId>) -> TraderMarket {
+    fn market(target: impl IntoIterator<Item = (ItemDesignId, u32)>) -> TraderMarket {
         TraderMarket {
             cluster: ClusterType::RockOnly,
             civilization: CivilizationId {
@@ -813,44 +686,15 @@ mod tests {
                 node: [0, 0, 0],
             },
             role_preference: [1.0, 0.0, 0.0, 0.0],
-            target: BTreeMap::new(),
-            profile,
+            target: target.into_iter().collect(),
         }
     }
 
-    fn flat_price_table() -> GamePriceTable {
-        let one = PriceFactor::ONE;
-        GamePriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: one,
-                glut: one,
-                glut_share: 3.0,
-                unkept: one,
-            },
-            restock: RestockRule {
-                recovery_seconds: 1_000.0,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_200.0,
-                escort_offer_seconds: 3_600.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: 3_600.0,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: Vec::new(),
-            roles: Vec::new(),
-        })
+    fn pricing() -> GamePricingConsts {
+        let mut pricing = GamePricingConsts::default();
+        pricing.0.scarcity_curve = 0.0;
+        pricing.0.bid_ask_spread = 0.0;
+        pricing
     }
 
     /// A visitor and a station that admits it, 1 km apart, in an app that
@@ -863,11 +707,10 @@ mod tests {
         station: Entity,
         ship_id: GeneratedBodyId,
         station_id: GeneratedBodyId,
-        profile: TradeProfileDesign,
     }
 
     impl Rig {
-        fn new(profile: TradeProfileDesign) -> Self {
+        fn new() -> Self {
             let items = nova_gameplay::test_support::test_items();
             let ship_id = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "visitor", 0);
             let station_id = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "station", 0);
@@ -881,13 +724,7 @@ mod tests {
             .insert_resource(WorldClock::default())
             .insert_resource(Time::<Virtual>::default())
             .insert_resource(items.clone())
-            .insert_resource(flat_price_table())
-            .insert_resource(GameTradeProfiles(BTreeMap::from([(
-                profile.id.clone(),
-                profile.clone(),
-            )])))
-            .init_resource::<Jobs>()
-            .init_resource::<JobPostings>()
+            .insert_resource(pricing())
             .init_resource::<StationVisits>()
             .add_systems(Update, drive_station_visits)
             .add_observer(end_visits_on_loss);
@@ -899,7 +736,7 @@ mod tests {
                     station_id.clone(),
                     GlobalTransform::from_xyz(100.0, 0.0, 0.0),
                     Allegiance::Neutral,
-                    market(None),
+                    market([(ore(), 6), (rations(), 1)]),
                     ShipInventory::new(&items, 1_000_000, [(rations(), 3)]),
                     ShipCredits(START_CR),
                     HullEnvelopeRadius(20.0),
@@ -916,7 +753,6 @@ mod tests {
                 station,
                 ship_id,
                 station_id,
-                profile,
             };
             rig.ship = rig.spawn_ship(
                 ShipInventory::new(&items, 1_000_000, [(ore(), 10)]),
@@ -934,7 +770,7 @@ mod tests {
                     self.ship_id.clone(),
                     GlobalTransform::default(),
                     Allegiance::Neutral,
-                    market(Some(self.profile.id.clone())),
+                    market([(ore(), 4), (rations(), 2)]),
                     hold,
                     ShipCredits(credits),
                     HullEnvelopeRadius(3.0),
@@ -1076,9 +912,9 @@ mod tests {
             connection
         }
 
-        /// Both holds, both balances and the postings, for a before/after
+        /// Both holds and both balances, for a before/after
         /// comparison.
-        fn ledger(&self) -> (ShipInventory, u32, ShipInventory, u32, JobPostings) {
+        fn ledger(&self) -> (ShipInventory, u32, ShipInventory, u32) {
             let world = self.app.world();
             let ship = world.get::<ShipInventory>(self.ship).unwrap().clone();
             let station = world.get::<ShipInventory>(self.station).unwrap().clone();
@@ -1087,20 +923,7 @@ mod tests {
                 world.get::<ShipCredits>(self.ship).unwrap().0,
                 station,
                 world.get::<ShipCredits>(self.station).unwrap().0,
-                world.resource::<JobPostings>().clone(),
             )
-        }
-
-        fn visit_job_ids(&self, visit: &StationVisitId, count: u32) -> Vec<JobId> {
-            (0..count)
-                .map(|index| JobId {
-                    poster: self.station_id.clone(),
-                    source: JobSourceType::Visit {
-                        visit: visit.clone(),
-                        index,
-                    },
-                })
-                .collect()
         }
 
         fn fire(&mut self, event: GameEvent) {
@@ -1137,8 +960,8 @@ mod tests {
     }
 
     #[test]
-    fn a_docked_visit_trades_and_posts_once_and_a_thaw_or_load_never_repeats_it() {
-        let mut rig = Rig::new(trading_profile(2));
+    fn a_docked_visit_trades_once_and_a_thaw_or_load_never_repeats_it() {
+        let mut rig = Rig::new();
         let (visit, bound_at) = rig.bind();
         let before = rig.ledger();
 
@@ -1160,10 +983,8 @@ mod tests {
             (rations(), ItemTradeType::Buy, 2)
         );
         assert!(sold.price_cr > 0 && bought.price_cr > 0);
-        let want_jobs = rig.visit_job_ids(&visit.id, 2);
-        assert_eq!(receipt.jobs, want_jobs);
 
-        let (ship_hold, ship_cr, station_hold, station_cr, postings) = rig.ledger();
+        let (ship_hold, ship_cr, station_hold, station_cr) = rig.ledger();
         assert_eq!(
             (ship_hold.count(&ore()), station_hold.count(&ore())),
             (4, 6)
@@ -1186,12 +1007,6 @@ mod tests {
                 "{item} conserved"
             );
         }
-        let posted: Vec<JobId> = postings
-            .visit_postings(&rig.station_id)
-            .iter()
-            .map(|posting| posting.offer.id.clone())
-            .collect();
-        assert_eq!(posted, want_jobs);
         let settled = rig.ledger();
         let key = visit.id.to_string();
 
@@ -1210,7 +1025,7 @@ mod tests {
         rig.capture(rig.ship);
         assert_eq!(rig.order(), None);
         rig.at(docked_at + 5.0);
-        assert_eq!(rig.ledger(), settled, "a thaw trades and posts nothing");
+        assert_eq!(rig.ledger(), settled, "a thaw trades nothing");
         assert_eq!(
             rig.order(),
             Some((
@@ -1226,19 +1041,15 @@ mod tests {
         // A Load: the ledger round-trips through its save form and the
         // restored ship carries no order.
         let visits_ron = ron::to_string(rig.app.world().resource::<StationVisits>()).unwrap();
-        let postings_ron = ron::to_string(rig.app.world().resource::<JobPostings>()).unwrap();
         rig.app
             .world_mut()
             .insert_resource(ron::from_str::<StationVisits>(&visits_ron).unwrap());
         rig.app
             .world_mut()
-            .insert_resource(ron::from_str::<JobPostings>(&postings_ron).unwrap());
-        rig.app
-            .world_mut()
             .entity_mut(rig.ship)
             .remove::<(ShipHelmOrder, ShipOrderHelmAuthority)>();
         rig.at(docked_at + 10.0);
-        assert_eq!(rig.ledger(), settled, "a Load trades and posts nothing");
+        assert_eq!(rig.ledger(), settled, "a Load trades nothing");
         assert_eq!(docked_receipt(&rig.visit().unwrap()).1, receipt);
         assert_eq!(rig.order().map(|order| order.0), Some(key));
 
@@ -1255,150 +1066,37 @@ mod tests {
         assert_eq!(rig.ledger(), settled, "leaving moves nothing");
     }
 
-    /// A profile that sells two cores and six ore, and asks for a core and
-    /// for ore.
-    fn contraband_profile() -> TradeProfileDesign {
+    #[test]
+    fn lawful_station_does_not_buy_contraband_from_a_visitor() {
+        let mut rig = Rig::new();
         let cores = ItemDesignId::from("UnmarkedCores");
-        let sell = |item: ItemDesignId, quantity| TradeIntent {
-            item,
-            side: ItemTradeType::Sell,
-            quantity,
-            limit_cr: 1,
-        };
-        TradeProfileDesign {
-            trades: vec![sell(cores.clone(), 2), sell(ore(), 6)],
-            jobs: vec![
-                VisitJobType::Procure {
-                    item: cores,
-                    count: 1,
-                    reward_cr: 400,
-                },
-                procure(2),
-            ],
-            ..trading_profile(0)
-        }
-    }
-
-    /// Dock a visitor that carries two cores under [`contraband_profile`] at
-    /// a station that is `lawful` or not, and give back the counts its
-    /// trades moved, the cores it and the station hold, and the jobs it
-    /// posted.
-    fn contraband_visit(lawful: bool) -> (Vec<u32>, (u32, u32), Vec<JobId>, Rig) {
-        let mut rig = Rig::new(contraband_profile());
-        let items = nova_gameplay::test_support::test_items();
-        let cores = ItemDesignId::from("UnmarkedCores");
-        let world = rig.app.world_mut();
-        if lawful {
-            world.entity_mut(rig.station).insert(LawfulStationMarker);
-        }
-        world
+        let items = rig.app.world().resource::<GameItems>().clone();
+        rig.app
+            .world_mut()
             .get_mut::<ShipInventory>(rig.ship)
             .unwrap()
             .add(&items, &cores, 2);
+        rig.app
+            .world_mut()
+            .entity_mut(rig.station)
+            .insert(LawfulStationMarker);
+        rig.app
+            .world_mut()
+            .get_mut::<TraderMarket>(rig.station)
+            .unwrap()
+            .target
+            .insert(cores.clone(), 2);
         let (_, bound_at) = rig.bind();
         rig.capture(rig.ship);
-        rig.at(bound_at + 30.0);
-        let (_, receipt) = docked_receipt(&rig.visit().expect("the visit is pending"));
-        let world = rig.app.world();
-        let held = |entity| world.get::<ShipInventory>(entity).unwrap().count(&cores);
-        (
-            receipt.trades.iter().map(|line| line.count).collect(),
-            (held(rig.ship), held(rig.station)),
-            receipt.jobs,
-            rig,
-        )
-    }
-
-    #[test]
-    fn a_lawful_station_docks_a_contraband_carrier_and_deals_in_none_of_it() {
-        let (trades, cores, jobs, rig) = contraband_visit(true);
-        assert_eq!(trades, [0, 6], "the ore sells and the cores do not");
-        assert_eq!(cores, (2, 0), "the cores stay aboard");
-        let visit = rig.visit().expect("the visit is pending").id;
-        assert_eq!(
-            jobs,
-            rig.visit_job_ids(&visit, 2)[1..],
-            "the ore job alone is posted, under its own profile index"
-        );
-        assert_eq!(
-            rig.app
-                .world()
-                .resource::<JobPostings>()
-                .open_visit_postings(&rig.station_id, &Jobs::default()),
-            1
-        );
-    }
-
-    #[test]
-    fn a_station_that_is_not_lawful_buys_a_visitors_contraband_and_posts_its_job() {
-        let (trades, cores, jobs, rig) = contraband_visit(false);
-        assert_eq!(trades, [2, 6]);
-        assert_eq!(cores, (0, 2), "the cores are sold");
-        let visit = rig.visit().expect("the visit is pending").id;
-        assert_eq!(jobs, rig.visit_job_ids(&visit, 2));
-    }
-
-    #[test]
-    fn an_empty_profile_visit_docks_and_leaves_without_moving_anything() {
-        let mut rig = Rig::new(empty_profile());
-        let (visit, bound_at) = rig.bind();
-        let before = rig.ledger();
-
-        let docked_at = bound_at + 10.0;
-        rig.capture(rig.ship);
-        rig.at(docked_at);
-
-        let (stamp, receipt) = docked_receipt(&rig.visit().expect("the visit stands"));
-        assert_eq!(stamp, docked_at);
-        assert_eq!(receipt, StationVisitReceipt::default());
-        assert_eq!(rig.ledger(), before, "nothing moved");
-        assert!(rig.app.world().resource::<JobPostings>().is_empty());
-
-        let leaves_at = docked_at + VISIT_DWELL;
-        rig.at(leaves_at);
-        rig.fly_clear(&visit.id, leaves_at + 1.0);
-        rig.at(leaves_at + 2.0);
-        assert_visit_ended(&rig, leaves_at + 2.0);
-        assert_eq!(rig.ledger(), before, "leaving moves nothing");
-    }
-
-    #[test]
-    fn a_station_holds_at_most_three_open_visit_jobs_and_skips_the_rest() {
-        let mut rig = Rig::new(trading_profile(5));
-        let (visit, bound_at) = rig.bind();
-
-        rig.capture(rig.ship);
         rig.at(bound_at + 10.0);
-
-        let (_, receipt) = docked_receipt(&rig.visit().expect("the visit stands"));
-        assert_eq!(VISIT_EXTRAS_MAX, 3);
-        assert_eq!(
-            receipt.jobs,
-            rig.visit_job_ids(&visit.id, 3),
-            "indices 0..3"
-        );
-        let postings = rig.app.world().resource::<JobPostings>();
-        assert_eq!(postings.visit_postings(&rig.station_id).len(), 3);
-        assert_eq!(
-            postings.open_visit_postings(&rig.station_id, &Jobs::default()),
-            VISIT_EXTRAS_MAX
-        );
-        for skipped in rig.visit_job_ids(&visit.id, 5).split_off(3) {
-            assert!(
-                postings.visit_posting(&skipped).is_none(),
-                "{skipped} skipped"
-            );
-        }
+        let (ship, _, station, _) = rig.ledger();
+        assert_eq!((ship.count(&cores), station.count(&cores)), (2, 0));
     }
-
-    /// The Release requests the writer queued, by ship.
-    #[derive(Resource, Default)]
-    struct Releases(Vec<Entity>);
 
     #[test]
     fn a_lost_station_ends_the_visit_and_a_stalled_approach_withdraws_without_a_transfer() {
         // Destroyed: the observer ends it on the event.
-        let mut rig = Rig::new(trading_profile(2));
+        let mut rig = Rig::new();
         let (_, bound_at) = rig.bind();
         let before = rig.ledger();
         let station_id = rig.station_id.clone();
@@ -1415,7 +1113,7 @@ mod tests {
         assert_eq!(rig.ledger(), before, "no transfer, no posting");
 
         // Neutralized while approaching: the writer ends it by the marker.
-        let mut rig = Rig::new(trading_profile(2));
+        let mut rig = Rig::new();
         let (_, bound_at) = rig.bind();
         let before = rig.ledger();
         rig.app
@@ -1428,7 +1126,7 @@ mod tests {
 
         // An approach that never docks withdraws, flies clear and gives the
         // station back.
-        let mut rig = Rig::new(trading_profile(2));
+        let mut rig = Rig::new();
         let (visit, bound_at) = rig.bind();
         let before = rig.ledger();
         rig.at(bound_at + VISIT_APPROACH_MAX);
@@ -1457,7 +1155,7 @@ mod tests {
     /// stands that far out gives the station back at once.
     #[test]
     fn a_failed_approach_keeps_its_station_until_its_ship_stands_clear() {
-        let mut rig = Rig::new(trading_profile(2));
+        let mut rig = Rig::new();
         let (visit, bound_at) = rig.bind();
         let before = rig.ledger();
         let items = nova_gameplay::test_support::test_items();
@@ -1468,7 +1166,7 @@ mod tests {
             next_id.clone(),
             GlobalTransform::from_xyz(-100.0, 0.0, 0.0),
             Allegiance::Neutral,
-            market(Some(rig.profile.id.clone())),
+            market([(ore(), 4), (rations(), 2)]),
             ShipInventory::new(&items, 1_000_000, []),
             ShipCredits(START_CR),
         ));
@@ -1523,7 +1221,10 @@ mod tests {
     /// every later visit of that ship.
     #[test]
     fn a_docked_visitor_is_let_go_when_its_station_stops_living() {
-        let mut rig = Rig::new(trading_profile(0));
+        #[derive(Resource, Default)]
+        struct Releases(Vec<Entity>);
+
+        let mut rig = Rig::new();
         rig.app.init_resource::<Releases>().add_observer(
             |release: On<DockingReleaseRequest>, mut releases: ResMut<Releases>| {
                 releases.0.push(release.entity);
@@ -1557,7 +1258,7 @@ mod tests {
     /// visitor docked for the other 30 s of its dwell after the thaw.
     #[test]
     fn a_frozen_visit_resumes_its_approach_and_dwell_with_the_time_they_had_left() {
-        let mut rig = Rig::new(trading_profile(0));
+        let mut rig = Rig::new();
         let (_, bound_at) = rig.bind();
         rig.at(bound_at + 800.0);
         rig.freeze_and_thaw(5_000.0);
@@ -1589,7 +1290,7 @@ mod tests {
             "the approach runs out on walked play"
         );
 
-        let mut rig = Rig::new(trading_profile(0));
+        let mut rig = Rig::new();
         let (_, bound_at) = rig.bind();
         let docked_at = bound_at + 10.0;
         rig.capture(rig.ship);
@@ -1624,7 +1325,7 @@ mod tests {
     /// the departure point stands past both hulls' reach.
     #[test]
     fn a_departing_visitor_keeps_its_station_until_it_flies_clear() {
-        let mut rig = Rig::new(trading_profile(0));
+        let mut rig = Rig::new();
         let (visit, bound_at) = rig.bind();
         let items = nova_gameplay::test_support::test_items();
         let next_id = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "visitor", 1);
@@ -1637,7 +1338,7 @@ mod tests {
                 next_id.clone(),
                 GlobalTransform::from_xyz(-100.0, 0.0, 0.0),
                 Allegiance::Neutral,
-                market(Some(rig.profile.id.clone())),
+                market([(ore(), 4), (rations(), 2)]),
                 ShipInventory::new(&items, 1_000_000, []),
                 ShipCredits(START_CR),
             ))

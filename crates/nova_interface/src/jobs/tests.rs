@@ -13,39 +13,6 @@ use crate::pointer_rig::{hear_ui_cues, take_cues};
 
 /// A price table with every factor at one: the hand-in reads only its
 /// offer window.
-fn price_table() -> PriceTable {
-    PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor::ONE,
-            glut: PriceFactor::ONE,
-            glut_share: 3.0,
-            unkept: PriceFactor::ONE,
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_200.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: Vec::new(),
-        roles: Vec::new(),
-    }
-}
 
 /// The job handler and the cue player on a manual real clock, with the
 /// UI sound bank captured and no UI tree: the cue must not need the pane.
@@ -56,7 +23,6 @@ fn jobs_app() -> App {
         0.5,
     )));
     app.insert_resource(test_items());
-    app.insert_resource(GamePriceTable(price_table()));
     app.init_resource::<JobsRuntime>();
     app.init_resource::<BalanceCountUp>();
     app.init_resource::<Chart>();
@@ -102,11 +68,14 @@ fn neutral_civilization() -> CivilizationId {
 /// a step.
 fn hand_in_fixture(app: &mut App, civilization: CivilizationId) -> (Entity, Job) {
     let items = test_items();
-    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    let iron = ItemDesignId::from("IronOre");
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), 0, 0),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: iron.clone(),
             count: 4,
         },
@@ -144,7 +113,6 @@ fn hand_in_fixture(app: &mut App, civilization: CivilizationId) -> (Entity, Job)
             StationBuilds(Vec::new()),
             JobBoard(Vec::new()),
             TraderMarket {
-                profile: None,
                 cluster: ClusterType::RockOnly,
                 civilization,
                 role_preference: [1.0; 4],
@@ -244,6 +212,9 @@ fn drop_fixture(
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "job_caller", 0);
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), 0, 0),
         kind: JobType::Distress { caller },
         target: station_id.clone(),
@@ -300,6 +271,9 @@ fn offer_fixture(app: &mut App, own_cr: u32, station_cr: u32) -> (Entity, Entity
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "job_caller", 0);
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), 0, 0),
         kind: JobType::Distress { caller },
         target: station_id.clone(),
@@ -348,10 +322,13 @@ fn offer_fixture(app: &mut App, own_cr: u32, station_cr: u32) -> (Entity, Entity
 /// Post `job` at its station's slot 0 with two filler slots, so
 /// [`JobPostings::slot`] reads its posting current.
 fn post_current(app: &mut App, job: &Job) {
-    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    let iron = ItemDesignId::from("IronOre");
     let filler = |slot: u32| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(job.id.poster.clone(), slot, 0),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: iron.clone(),
             count: 1,
         },
@@ -607,9 +584,12 @@ fn a_scenario_s_job_is_accepted_past_any_window_and_handed_in_under_its_key() {
     let (_, slot_job) = hand_in_fixture(&mut app, neutral_civilization());
     let station_id = slot_job.id.poster.clone();
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::scenario(station_id.clone(), "walk"),
-        kind: JobType::Procure {
-            item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+        kind: JobType::Delivery {
+            item: ItemDesignId::from("IronOre"),
             count: 4,
         },
         target: station_id,
@@ -658,13 +638,16 @@ fn an_accept_command_for_a_job_the_hull_cannot_do_is_refused() {
     app.add_observer(|_: On<JobAccepted>, mut accepted: ResMut<Accepted>| accepted.0 += 1);
     let (_, slot_job) = hand_in_fixture(&mut app, neutral_civilization());
     let station_id = slot_job.id.poster.clone();
-    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    let iron = ItemDesignId::from("IronOre");
     // The fixture's hold takes 100 kg.
     let one_g = test_items().design(&iron).stack_mass_g(1);
     let count = u32::try_from(100_000 / one_g + 1).expect("a small count");
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::scenario(station_id.clone(), "heavy"),
-        kind: JobType::Procure { item: iron, count },
+        kind: JobType::Delivery { item: iron, count },
         target: station_id,
         leg_m: 0,
         threat: 0,
@@ -872,9 +855,12 @@ fn pane_player(app: &mut App) -> Entity {
 fn pane_station(app: &mut App) -> Entity {
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), 0, 0),
-        kind: JobType::Procure {
-            item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+        kind: JobType::Delivery {
+            item: ItemDesignId::from("IronOre"),
             count: 4,
         },
         target: station_id.clone(),
@@ -1287,6 +1273,9 @@ fn a_row_press_picks_its_job_and_lights_only_its_row() {
     let (record, _) = pane_hail(HailJobType::Distress);
     let (_, held) = pane_hail(HailJobType::Supply);
     let held = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(held.id.poster.clone(), 7, 0),
         ..held
     };
@@ -1601,10 +1590,13 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
 fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
     let mut app = pane_app();
     let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("HullPlate");
     let job = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station.clone(), 0, 0),
-        kind: JobType::Recover {
+        kind: JobType::Salvage {
             wreck: GeneratedBodyId::new(SectorCoord::ORIGIN, "job_wreck", 0),
             wreck_name: "Wreck".to_string(),
             item: plate.clone(),
@@ -1726,6 +1718,9 @@ fn a_delivery_s_map_opens_the_posting_station_s_cell() {
         .clone();
     let poster = GeneratedBodyId::new(SectorCoord::new(2, 0, -1), "cluster_2_0_n1_station", 0);
     let held = Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(poster.clone(), 0, 0),
         target: poster.clone(),
         ..offer.clone()

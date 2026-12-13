@@ -140,6 +140,7 @@ fn turret_with_muzzle(fire_rate: f32) -> SectionNode {
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig {
+                ammo: "PdcRound".into(),
                 root: joint(None, vec![muzzle]),
                 ..default()
             }),
@@ -170,6 +171,7 @@ fn asteroid(config: AsteroidConfig) -> ObjectNode {
 
 fn stock_asteroid() -> AsteroidConfig {
     AsteroidConfig {
+        design_id: None,
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -390,6 +392,7 @@ fn the_kind_reads_as_a_pick_list_of_the_shipped_kinds() {
 #[test]
 fn a_kind_the_game_does_not_ship_stays_the_text_it_is() {
     let rock = asteroid(AsteroidConfig {
+        design_id: None,
         kind: "obsidian".into(),
         ..stock_asteroid()
     });
@@ -699,6 +702,7 @@ fn weapons_open_on_valid_ammo_and_reload_controls() {
                 ..default()
             },
             kind: SectionKind::Torpedo(TorpedoSectionConfig {
+                ammo: "Torpedo".into(),
                 ammunition: AmmoCapacity::Limited(6),
                 reload: ReloadConfig::Batch(SectionReloadConfig {
                     delay: 10.0,
@@ -1360,6 +1364,7 @@ fn a_named_field_beats_the_family_it_belongs_to() {
 #[test]
 fn a_scrub_of_a_whole_number_stays_whole() {
     let mut config = AsteroidConfig {
+        design_id: None,
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1387,6 +1392,7 @@ fn a_scrub_of_a_whole_number_stays_whole() {
 #[test]
 fn a_scrub_of_an_unsigned_number_stops_at_zero() {
     let mut config = AsteroidConfig {
+        design_id: None,
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1417,6 +1423,7 @@ fn a_scrub_of_an_unsigned_number_stops_at_zero() {
 #[test]
 fn a_scrub_of_an_empty_optional_says_to_type_one() {
     let mut config = AsteroidConfig {
+        design_id: None,
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -2237,6 +2244,7 @@ fn twin_pdc() -> SectionConfig {
             ..default()
         },
         kind: SectionKind::Turret(TurretSectionConfig {
+            ammo: "PdcRound".into(),
             root: TurretJoint {
                 children: vec![barrel("left", 10.0), barrel("right", 10.0)],
                 ..barrel("unused", 0.0)
@@ -2682,39 +2690,6 @@ fn entries(rows: &[InspectorRow], label: &str) -> usize {
     rows.iter()
         .filter(|row| matches!(row.value, RowValue::Remove) && row.label.starts_with(label))
         .count()
-}
-
-/// A price rule added to the table is a rule no other rule keys alike, and a
-/// removed one is gone. Once every cluster holds a rule for every category,
-/// the add is refused and says why.
-#[test]
-fn a_price_rule_is_added_distinct_removed_and_refused_when_none_is_left() {
-    let mut item = form_of("price table");
-    let rows = form_rows_of(&item);
-    let before = entries(&rows, "Clusters");
-    let add = append_row(&rows, "Clusters").path.clone();
-    let config = content_reflect_mut(&mut item).expect("a form");
-
-    append_item(config, &add, ADD).expect("a free cluster and category");
-    let rows = form_rows_of(&item);
-    assert_eq!(entries(&rows, "Clusters"), before + 1);
-
-    let last = rows
-        .iter()
-        .rfind(|row| matches!(row.value, RowValue::Remove) && row.label.starts_with("Clusters"))
-        .expect("the new rule")
-        .path
-        .clone();
-    let config = content_reflect_mut(&mut item).expect("a form");
-    remove_item(config, &last).expect("the rule drops");
-    assert_eq!(entries(&form_rows_of(&item), "Clusters"), before);
-
-    let config = content_reflect_mut(&mut item).expect("a form");
-    let refused = (0..1_000)
-        .find_map(|_| append_item(config, &add, ADD).err())
-        .expect("the keys run out");
-    assert_eq!(refused, "every cluster already has an entry");
-    assert!(append_item(config, &add, "Gold").is_err());
 }
 
 /// A fixture added to a style mints its own id and takes a model through its

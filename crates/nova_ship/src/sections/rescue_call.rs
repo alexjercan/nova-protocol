@@ -22,8 +22,9 @@ use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3};
 use nova_gameplay::prelude::{
     plan_rescue_bill, stranded_reasons, CivilizationId, ControllerSectionMarker, GameItems,
-    RescueBill, SectionClass, SectionInactiveMarker, SectionMarker, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StrandedFacts, StrandedType, ThrusterSectionMarker, RESCUE_SECS,
+    GameRecipes, RescueBill, SectionClass, SectionInactiveMarker, SectionMarker, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StrandedFacts, StrandedType, ThrusterSectionMarker,
+    RESCUE_SECS,
 };
 
 use super::prelude::{
@@ -200,20 +201,20 @@ pub fn rescue_bill(world: &World, ship: Entity, chain: &[String]) -> RescueBill 
         Some(jobs) => jobs.free_hold(own),
         None => own.clone(),
     };
-    let recipes: Vec<_> = chain
+    let recipes = world.resource::<GameRecipes>();
+    let inputs: Vec<_> = chain
         .iter()
         .map(|id| {
-            &design
-                .get(id)
-                .unwrap_or_else(|| {
-                    panic!("rescue_bill: ship {ship:?} has no design section '{id}'")
-                })
-                .config
-                .base
-                .build
+            let section = design.get(id).unwrap_or_else(|| {
+                panic!("rescue_bill: ship {ship:?} has no design section '{id}'")
+            });
+            // Rescue can restore unique sections that have no market recipe.
+            recipes
+                .section_recipe(&section.config.base.id)
+                .map_or(&[][..], |recipe| recipe.inputs.as_slice())
         })
         .collect();
-    plan_rescue_bill(world.resource::<GameItems>(), &recipes, &free, credits.0)
+    plan_rescue_bill(world.resource::<GameItems>(), &inputs, &free, credits.0)
 }
 
 /// The rescue the Hull pane offers ship root `ship`, or `None` while it is

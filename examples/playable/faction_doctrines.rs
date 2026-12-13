@@ -155,6 +155,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -244,7 +245,7 @@ fn main() -> bevy::app::AppExit {
 fn lay_out_the_row(yard: &Yard, index: usize) -> Stage {
     let civilization = yard.civilizations[index];
     let snapshot = &yard.snapshot;
-    let roles = snapshot.eligible_roles(civilization, yard.advancement);
+    let roles = snapshot.eligible_roles(yard.advancement);
     let middle = (STANDS as f32 - 1.0) * 0.5;
     let slot = |at: usize| Vec3::NEG_X * ((at as f32 - middle) * yard.pitch);
     let mut stands = Vec::new();

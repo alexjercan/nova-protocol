@@ -154,9 +154,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
         SectionAddRefusalType::Blueprint(SectionFitRefusalType::NotResearched) => {
             "NO BLUEPRINT".to_string()
         }
-        SectionAddRefusalType::Blueprint(SectionFitRefusalType::AboveTier { needs, .. }) => {
-            format!("NEEDS {needs} REFIT")
-        }
+
         SectionAddRefusalType::NoDrive => "NO DRIVE".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Occupied) => "TAKEN".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::NoSockets) => "NO SOCKET".to_string(),
@@ -167,6 +165,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
             build_fault_tag(fault).to_string()
         }
         SectionAddRefusalType::NoFreeKey => "NO KEY".to_string(),
+        SectionAddRefusalType::NoRecipe => "No assembly recipe".to_string(),
         SectionAddRefusalType::Payment(refusal) => payment_refusal_tag(refusal),
     }
 }
@@ -236,6 +235,7 @@ impl ResolvedSite<'_> {
     pub(crate) fn plan_add(
         &self,
         items: &GameItems,
+        recipes: &GameRecipes,
         offered: &SectionConfig,
         fit: Result<(Vec3, Quat), SectionAddFaultType>,
         bound: &[(String, SectionClass, Vec<InputSource>)],
@@ -254,6 +254,7 @@ impl ResolvedSite<'_> {
         };
         plan_section_add(
             items,
+            recipes,
             offered,
             fit,
             bound
@@ -282,6 +283,7 @@ pub(crate) fn apply_hull_add_commands(
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
+    recipes: Option<Res<GameRecipes>>,
     site: StationSite,
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
     mut q_holds: SiteHolds,
@@ -290,9 +292,12 @@ pub(crate) fn apply_hull_add_commands(
     if messages.is_empty() {
         return;
     }
-    let (Some(resolved), Some(items), Some(sections)) =
-        (site.resolve(StationSiteType::Refit), items, sections)
-    else {
+    let (Some(resolved), Some(items), Some(sections), Some(recipes)) = (
+        site.resolve(StationSiteType::Refit),
+        items,
+        sections,
+        recipes,
+    ) else {
         messages.clear();
         return;
     };
@@ -354,7 +359,9 @@ pub(crate) fn apply_hull_add_commands(
                     .ok()
                     .map(|(stock, credits, _)| (stock, credits.0))
             });
-            resolved.plan_add(&items, offered, fit, &bound, own, own_cr.0, partner)
+            resolved.plan_add(
+                &items, &recipes, offered, fit, &bound, own, own_cr.0, partner,
+            )
         };
         let plan = match planned {
             Ok(plan) => plan,
@@ -383,7 +390,13 @@ pub(crate) fn apply_hull_add_commands(
             part: offered.base.id.clone(),
             at: code.clone(),
             point: command.point.clone(),
-            parts: offered.base.build.parts.clone(),
+            parts: recipes
+                .section_recipe(&offered.base.id)
+                .expect("planned add has a recipe")
+                .inputs
+                .iter()
+                .cloned()
+                .collect(),
             price_cr: payment.price_cr,
         });
         commands.trigger(SectionAddRequest {

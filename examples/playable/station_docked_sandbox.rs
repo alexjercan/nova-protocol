@@ -154,7 +154,7 @@ const PARTS_PER_ITEM: u32 = 4;
 const CARGO_INTAKE_SECTION_ID: &str = "cargo_intake_section";
 /// The parts the walk takes from the Catalogue, whose blueprints
 /// [`set_the_fixture`] gives. The sandbox picks a station that builds both.
-const WALK_PARTS: [&str; 2] = [PDC_KINETIC_TURRET_SECTION_ID, CARGO_INTAKE_SECTION_ID];
+const WALK_PARTS: [&str; 2] = ["pdc_kinetic_turret_section", CARGO_INTAKE_SECTION_ID];
 /// How far from the station the player parks before the berth.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 fn main() -> bevy::app::AppExit {
@@ -241,10 +241,9 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -258,10 +257,9 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
     )
     .unwrap_or_else(|refusal| panic!("station sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!("station sandbox: the start docks at '{}'", session.start.id);
@@ -569,9 +567,9 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     world.resource_mut::<PlayerResearch>().done.extend(nodes);
     let items = world.resource::<GameItems>().clone();
     let parts: std::collections::BTreeSet<ItemDesignId> = world
-        .resource::<GameSections>()
-        .iter()
-        .flat_map(|section| section.base.build.parts.keys().cloned())
+        .resource::<GameRecipes>()
+        .section_recipes()
+        .flat_map(|(_, recipe)| recipe.inputs.iter().map(|(item, _)| item.clone()))
         .collect();
     let mut given: Vec<(ItemDesignId, u32)> = Vec::new();
     if let Some(mut hold) = world.get_mut::<ShipInventory>(player) {
@@ -1140,7 +1138,7 @@ mod smoke {
     /// Where the placed kinetic PDC stands, once the add selected it.
     fn placed_position(world: &World) -> Option<Vec3> {
         let section = world.resource::<HullRuntime>().selected()?;
-        if built_part(world, section).as_deref() != Some(PDC_KINETIC_TURRET_SECTION_ID) {
+        if built_part(world, section).as_deref() != Some("pdc_kinetic_turret_section") {
             return None;
         }
         design_position(world, section)
@@ -1931,14 +1929,29 @@ mod smoke {
     }
 
     /// The live section `section`'s design prototype and its recipe.
-    fn built(world: &World, section: Entity) -> Option<(String, BuildRecipe)> {
+    fn built(world: &World, section: Entity) -> Option<(&str, StripTarget<'_>)> {
         let id = &world.get::<EntityId>(section)?.0;
-        let design = world
+        let base = &world
             .get::<ShipDesignSections>(player_root(world)?)?
-            .get(id)?;
+            .get(id)?
+            .config
+            .base;
+        let inputs = world
+            .resource::<GameRecipes>()
+            .section_recipe(&base.id)?
+            .inputs
+            .as_slice();
+        let strip_yield = base
+            .strip_yield
+            .unwrap_or_else(|| world.resource::<GameSalvageConsts>().0.default_strip_yield as f32);
         Some((
-            design.config.base.id.clone(),
-            design.config.base.build.clone(),
+            &base.id,
+            StripTarget {
+                inputs,
+                strip_yield,
+                strip_keep: base.strip_keep.as_ref(),
+                health_share: integrity(world, section),
+            },
         ))
     }
 
@@ -1959,8 +1972,9 @@ mod smoke {
         let (_, recipe) = built(world, selected).expect("station sandbox: a design section");
         let items = world.resource::<GameItems>();
         recipe
-            .strip_parts_at(integrity(world, selected))
-            .map(|(item, count)| (items.design(item).name.clone(), count))
+            .parts()
+            .into_iter()
+            .map(|(item, count)| (items.design(&item).name.clone(), count))
             .collect()
     }
 
@@ -2258,11 +2272,11 @@ mod smoke {
         let (_, recipe) = selected
             .and_then(|selected| built(world, selected))
             .expect("station sandbox: a design section");
-        let share = integrity(world, selected.expect("a selection"));
         let items = world.resource::<GameItems>();
         let need: u64 = recipe
-            .strip_parts_at(share)
-            .map(|(item, count)| u64::from(items.design(item).mass_g) * u64::from(count))
+            .parts()
+            .into_iter()
+            .map(|(item, count)| u64::from(items.design(&item).mass_g) * u64::from(count))
             .sum();
         let hold = player_root(world)
             .and_then(|player| world.get::<ShipInventory>(player))
@@ -2465,7 +2479,7 @@ mod smoke {
     }
 
     fn first_thruster_built(world: &World) -> Option<Entity> {
-        first_of(world, BASIC_THRUSTER_SECTION_ID)
+        first_of(world, "basic_thruster_section")
     }
 
     fn first_mining_beam(world: &World) -> Option<Entity> {
@@ -2534,7 +2548,7 @@ mod smoke {
             .resource::<HullRuntime>()
             .selected()
             .is_some_and(|selected| {
-                built(world, selected).is_some_and(|(id, _)| id == LIGHT_HULL_SECTION_ID)
+                built(world, selected).is_some_and(|(id, _)| id == "light_hull_section")
                     && integrity(world, selected) >= 1.0
                     && may_come_off(world, true)
             })
@@ -3416,7 +3430,7 @@ mod smoke {
             .add();
         let script = take_the_part(
             script,
-            PDC_KINETIC_TURRET_SECTION_ID,
+            "pdc_kinetic_turret_section",
             Some(CATALOGUE_ALL_SHOT),
             CATALOGUE_SHOT,
         );

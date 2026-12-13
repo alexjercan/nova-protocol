@@ -1,0 +1,706 @@
+[
+    Cargo((
+        id: "base/ship_industrial",
+        items: [
+            (
+                item: "IronOre",
+                qty: (
+                    1,
+                    4,
+                ),
+                weight: None,
+            ),
+            (
+                item: "StoneOre",
+                qty: (
+                    1,
+                    4,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Rations",
+                qty: (
+                    1,
+                    3,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            60,
+            120,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/ship_civilian",
+        items: [
+            (
+                item: "Rations",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Medkit",
+                qty: (
+                    1,
+                    4,
+                ),
+                weight: None,
+            ),
+            (
+                item: "WaterIce",
+                qty: (
+                    1,
+                    3,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            80,
+            160,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/ship_scavenger",
+        items: [
+            (
+                item: "SalvagedParts",
+                qty: (
+                    1,
+                    3,
+                ),
+                weight: None,
+            ),
+            (
+                item: "HullPlate",
+                qty: (
+                    1,
+                    4,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            60,
+            120,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/ship_armored",
+        items: [
+            (
+                item: "PdcRound",
+                qty: (
+                    8,
+                    32,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Rations",
+                qty: (
+                    1,
+                    4,
+                ),
+                weight: None,
+            ),
+            (
+                item: "HullPlate",
+                qty: (
+                    1,
+                    3,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            80,
+            160,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/station_ring",
+        items: [
+            (
+                item: "IronOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "StoneOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "CarbonOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "WaterIce",
+                qty: (
+                    4,
+                    12,
+                ),
+                weight: None,
+            ),
+            (
+                item: "HullPlate",
+                qty: (
+                    12,
+                    24,
+                ),
+                weight: None,
+            ),
+            (
+                item: "PdcRound",
+                qty: (
+                    4000,
+                    5000,
+                ),
+                weight: None,
+            ),
+            (
+                item: "SalvagedParts",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Rations",
+                qty: (
+                    12,
+                    36,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Medkit",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RailSlug",
+                qty: (
+                    30,
+                    60,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Torpedo",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Frame",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Panel",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Mechanism",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Circuit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Nozzle",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Capacitor",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "ArmorPlate",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Composite",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RepairKit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            10000,
+            10000,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/station_spire",
+        items: [
+            (
+                item: "IronOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "StoneOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "CarbonOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "WaterIce",
+                qty: (
+                    4,
+                    12,
+                ),
+                weight: None,
+            ),
+            (
+                item: "HullPlate",
+                qty: (
+                    12,
+                    24,
+                ),
+                weight: None,
+            ),
+            (
+                item: "PdcRound",
+                qty: (
+                    8000,
+                    10000,
+                ),
+                weight: None,
+            ),
+            (
+                item: "SalvagedParts",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Rations",
+                qty: (
+                    6,
+                    18,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Medkit",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RailSlug",
+                qty: (
+                    30,
+                    60,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Torpedo",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Frame",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Panel",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Mechanism",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Circuit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Nozzle",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Capacitor",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "ArmorPlate",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Composite",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RepairKit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            10000,
+            10000,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "base/station_yard",
+        items: [
+            (
+                item: "IronOre",
+                qty: (
+                    6,
+                    20,
+                ),
+                weight: None,
+            ),
+            (
+                item: "StoneOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "CarbonOre",
+                qty: (
+                    3,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "WaterIce",
+                qty: (
+                    4,
+                    12,
+                ),
+                weight: None,
+            ),
+            (
+                item: "HullPlate",
+                qty: (
+                    12,
+                    24,
+                ),
+                weight: None,
+            ),
+            (
+                item: "PdcRound",
+                qty: (
+                    4000,
+                    5000,
+                ),
+                weight: None,
+            ),
+            (
+                item: "SalvagedParts",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Rations",
+                qty: (
+                    6,
+                    18,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Medkit",
+                qty: (
+                    2,
+                    8,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RailSlug",
+                qty: (
+                    30,
+                    60,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Torpedo",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Frame",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Panel",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Mechanism",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Circuit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Nozzle",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Capacitor",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "ArmorPlate",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "Composite",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+            (
+                item: "RepairKit",
+                qty: (
+                    4,
+                    10,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: Some((
+            10000,
+            10000,
+        )),
+        rolls: 0,
+    )),
+    Cargo((
+        id: "asteroid/rock",
+        items: [
+            (
+                item: "StoneOre",
+                qty: (
+                    1,
+                    1,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: None,
+        rolls: 0,
+    )),
+    Cargo((
+        id: "asteroid/metal",
+        items: [
+            (
+                item: "IronOre",
+                qty: (
+                    1,
+                    1,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: None,
+        rolls: 0,
+    )),
+    Cargo((
+        id: "asteroid/ice",
+        items: [
+            (
+                item: "WaterIce",
+                qty: (
+                    1,
+                    1,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: None,
+        rolls: 0,
+    )),
+    Cargo((
+        id: "asteroid/carbon",
+        items: [
+            (
+                item: "CarbonOre",
+                qty: (
+                    1,
+                    1,
+                ),
+                weight: None,
+            ),
+        ],
+        credits: None,
+        rolls: 0,
+    )),
+    Cargo((
+        id: "asteroid/plain",
+        items: [],
+        credits: None,
+        rolls: 0,
+    )),
+]

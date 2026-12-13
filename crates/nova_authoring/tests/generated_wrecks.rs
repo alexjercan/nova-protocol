@@ -27,10 +27,11 @@ fn every_base_wreck_at_advancement_zero_breaks_its_mirror() {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     for seed in 0..12 {
-        for role in snapshot.eligible_roles(CIVILIZATION, 0.0) {
+        for role in snapshot.eligible_roles(0.0) {
             let request = request(seed, role, 0.0);
             let wreck = generate_wreck(&snapshot, request)
                 .unwrap_or_else(|failure| panic!("seed {seed}, {role:?}: {failure}"));
@@ -58,6 +59,7 @@ fn every_base_ship_carries_an_intake_clear_of_its_ports() {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let config = |section: &SpaceshipSectionConfig| {
@@ -71,7 +73,7 @@ fn every_base_ship_carries_an_intake_clear_of_its_ports() {
     };
     for advancement in [0.0, 1.0] {
         for seed in 0..12 {
-            for role in snapshot.eligible_roles(CIVILIZATION, advancement) {
+            for role in snapshot.eligible_roles(advancement) {
                 let request = request(seed, role, advancement);
                 let context = format!("seed {seed}, {role:?}, advancement {advancement}");
                 let ship = generate_ship(&snapshot, request)
@@ -121,12 +123,13 @@ fn the_capital_drive_mounts_from_mid_advancement_only() {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     for advancement in [0.0, 0.25, 0.45, 0.6, 0.8, 1.0] {
         let mut capital = 0;
         for seed in 0..32 {
-            for role in snapshot.eligible_roles(CIVILIZATION, advancement) {
+            for role in snapshot.eligible_roles(advancement) {
                 let context = format!("seed {seed}, {role:?}, advancement {advancement}");
                 let ship = generate_ship(&snapshot, request(seed, role, advancement))
                     .unwrap_or_else(|failure| panic!("{context}: {failure}"));
@@ -154,9 +157,10 @@ fn generated_ships_at_full_advancement_stay_within_the_section_budget() {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
-    for role in snapshot.eligible_roles(CIVILIZATION, 1.0) {
+    for role in snapshot.eligible_roles(1.0) {
         for seed in 1..=32 {
             let ship = generate_ship(&snapshot, request(seed, role, 1.0))
                 .unwrap_or_else(|failure| panic!("seed {seed}, {role:?}: {failure}"));

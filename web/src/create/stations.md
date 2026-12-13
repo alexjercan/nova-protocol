@@ -54,7 +54,6 @@ capability set) off it.
             storage_cap_g: 50000,
             stock: {"HullPlate": 4},
             credits: 1000,
-            kept_port: "collar",
         ),
     )),
 ]
@@ -68,22 +67,21 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `id` | string | what a spawn names this design by. A mod reusing a base id REPLACES that station everywhere |
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
 | `about` | string | what this station is, for a reader |
-| `design` | station | the station itself: the seven fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
+| `design` | station | the station itself: the fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
-| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and the `Station` recipes they open it crafts above its tier (see [Craft](#craft)) |
+| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and their unlocked item recipes are available at that station (see [Craft](#craft)) |
 | `advancement` | number | the station's advancement, in [0, 1]. Its tier, stock and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero: lint refuses 0 |
-| `stock` | stock | what the hull's own cargo opens with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) and list no `Research` item |
+| `stock` | stock | what the hull's own cargo opens with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) and list no `CraftOnly` item |
 | `credits` | whole number | the credits the station trades with at spawn |
-| `kept_port` | string | the id of the hull's `Docking` section the station keeps for the player. No AI ship docks there, or where its hull would stand in that port's DOCK corridor, so the player always finds a way in. Lint refuses an id that names no `Docking` section |
 
-The `Docking` section is what a ship docks to. The `Controller` section is
+The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
 what levels the station, see below.
 
 Every living station does the same things; a derelict does none of them. A
 docked ship trades with a living station as it trades with a ship and keeps
 items in its storage (see [Trade and storage](#trade-and-storage)). It crafts
-the recipes of its tier for their fee (see [Craft](#craft)), rebuilds and
+its unlocked item recipes (see [Craft](#craft)), rebuilds and
 refits (see [Rebuild](#rebuild), [Add](#add), [Switch](#switch) and
 [Hire a worker](#hire-a-worker)) and posts a job board (see [Jobs](#jobs)).
 The Stations pane lists its roster as **Ships**.
@@ -142,7 +140,7 @@ not a derelict.
 
 | rule | what happens |
 |---|---|
-| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
+| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
 | storage | the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
@@ -158,60 +156,23 @@ over-cap refusal, and finds the storage in the leave save and after a Load.
 
 ## Craft
 
-A ship runs recipes from the **Craft** view of the TAB interface's Inventory
-pane. A recipe is content, see [Content files](../mod-files/#recipes). No
-recipe is station-only. A recipe runs on board, anywhere and in flight too,
-with no fee, while no research node opens it or the player holds the node
-that does, done or granted. It runs on board first, docked too, and the
-docked market still sells it any short input at its quote. Otherwise it
-runs only while the ship is docked to a living station whose tier, from its
-`advancement`, is at least the recipe's `tier`, or whose `research` opens
-the recipe, and pays that station its `station_fee_cr` a batch; the buys
-still cost. A station you own crafts the same way, with no fee: the
-player's research adds no recipe above its tier to its Craft list. Its
-Production slots also make each recipe that a node of the player's
-research opens. No research moves its tier. A recipe may take `Raw` items:
-the base ore recipes are opened by no node, so every ship refines ore with
-no fee. The Craft list shows only the recipes that run there. A recipe the
-player cannot run on board is not listed above the station's tier, or
-undocked. The Production slot select lists the recipes above
-the station's tier the same way, after the live ones, and they cannot be
-picked.
+A ship can run an item recipe in **Craft** if it has no unlocker or the
+player holds any one unlocker. Otherwise it can run at a living docked station
+whose own research opens it. There is no station fee. The docked market can
+sell missing inputs. Production at an owned station also uses player research.
 
-| tier | station `advancement` | base recipes of the tier | base fee a batch |
-|---|---|---|---|
-| `T1` | below 0.25 | the ore refining, the six parts, `HullPlate`, `PdcRound`, `RepairKit`, `Medkit`, `ResearchPack` | 2 cr |
-| `T2` | from 0.25 | `Steel`, `ArmorPlate`, `Torpedo`, `AdvancedResearchPack` | 8 cr |
-| `T3` | from 0.5 | `CarbonFibre`, `Composite`, `RailSlug`, `ExpertResearchPack` | 20 cr |
-
-`base/t2_metallurgy` and `base/t3_composites` mark the first nodes of the
-`T2` and `T3` research bands. They move no station tier. They open the
-`AdvancedResearchPack` and `ExpertResearchPack` recipes, so a station that
-holds one crafts that pack below its tier, your ships craft it on board
-once you hold it, and a station you own makes it in Production below its
-tier.
-
-The base game authors 24 recipes. Seven run on every ship from the start:
-they refine `IronPlate`, `Graphite`, `Water`, `Ceramic` and `Silicon`, and
-make `Medkit` and `ResearchPack`. A research node opens each of the other
-17, on board for the player who holds it. See
-[Crafting](../../wiki/crafting/#recipes) for every recipe.
-
-A generated station stocks every `Material` and `Parts` item that a recipe
-it crafts makes, by its tier or its research, at least one of each,
-so a `Craft` there can buy a short input. A `T1` station sells `IronPlate` and
-no `Steel`.
+Generated stations stock materials and parts they can craft and the inputs
+of section recipes they can assemble.
 
 | rule | what happens |
 |---|---|
-| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a recipe that runs neither on board nor at the docked station (a recipe runs on board while no node opens it or the player holds the node that does, else at a station that crafts it for its `station_fee_cr`), an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
+| a Craft | queues the recipe chain if the recipes run here, stocks, sub-crafts or the market cover the inputs, and the player can pay for purchases |
 | sources | each input comes first from the ship's cargo, the docked station's Storage, the cargo of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedo_bays` is 10 steps |
 | the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the cargo. A batch whose output does not fit the cargo waits at its end |
 | a Station step | it waits while the ship is not docked at a living station that crafts it. A step keeps the mode it was queued in: a station step stays one after the player gains the node |
-| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
+| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the credits paid for buys |
 | cargo use | inputs that running repair jobs hold back are not counted |
-| events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
 | a saved world | the queue is saved with the ship and resumes on load. A save whose queue names a recipe the catalog lacks or holds counts no session wrote is refused on open |
 
 The proofs are `system_ship_craft`, where a recipe crafts in flight and
@@ -231,9 +192,9 @@ holds the root, so any station rebuilds a start hull's parts.
 | rule | what happens |
 |---|---|
 | the gate | docked to a living station. A dead station and a ship offer no rebuild, and a station you control rebuilds nothing on itself: Rebuild needs a dock |
-| the recipe | the section's [build recipe](../sections/#build-recipe): its `credits` plus every part |
+| the recipe | the section's [build recipe](../sections/#build-recipe): every part |
 | parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
-| credits | the ship pays the recipe's `credits` plus the bought parts. The station receives all of it |
+| credits | the ship pays only for the bought parts. The station receives all of it |
 | refusals | in this order: no `Rebuild` service, the station does not build the section, section not lost, no live section to attach to where the design places it, a part neither cargo nor stock can cover, too few credits |
 | the result | the section spawns where the design places it, at full health, with the key binding it had when it was lost |
 | events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
@@ -269,7 +230,7 @@ chosen point with a price or the reason it cannot be added.
 | the recipe | the part's [build recipe](../sections/#build-recipe), paid as a rebuild pays it |
 | the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
 | the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
-| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a part above the tier (`NEEDS T2 REFIT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
+| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
 | the result | the part spawns at full health under the next code of its kind. The ship keeps it across a save |
 | events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
 
@@ -513,12 +474,9 @@ is drawn again.
 Every living generated station trades, stores, rebuilds, refits, crafts and
 posts jobs. Its stock is half goods and half parts: the recipe parts of every
 section its civilization builds, and every `Material` and `Parts` item that a
-recipe it crafts makes. It crafts the recipes of its tier and below, and
-those its research set opens.
-It rebuilds the sections its research set opens. The set is every `Always`
-node whose threshold its advancement reaches, and
-each `Drawn` one with chance 0.5 keyed to the civilization and the node id,
-when every node it needs is held. The parts hold at least one
+recipe it crafts makes. A generated station holds all research up to its
+civilization's advancement, measured by normalized prerequisite depth.
+It can assemble each section whose recipe is unlocked. The parts hold at least one
 recipe of every section it rebuilds: for each item, the largest count any
 one of those recipes asks, so it can sell the parts of each of those
 sections from its own stock. Each of those made items has at least one unit. Its goods are hull
@@ -614,7 +572,7 @@ field - also wears `StarterBoardMarker` beside its board, for every posting
 of the session; it is the one board that draws for the player's hull, and no
 other board ever carries the marker. Every slot that posts there posts a job
 the player's current hull can do: a slot whose drawn kind the hull is refused
-for draws again, by the mix's weights and off the same slot stream, among the
+for draws again, by eligible job weights and off the same slot stream, among the
 kinds the hull can do, and a procurement too heavy for the cargo is cut to it.
 The board waits for the player's ship to stand before it draws. A held slot,
 and a slot that does not renew, stays as it is. Each
@@ -623,7 +581,7 @@ the offer it posted (`SlotPosting`, kept per station in the `JobPostings`
 session resource, saved with the world). A slot's offer is drawn once, when
 the slot posts, from the world seed, the station's generated id, the slot, the
 posting number, the cluster types of its sector, the advancement of the
-station's civilization, the start role's job mix, the board's standing offers, the field around the station and, on the starting
+station's civilization, eligible authored job definitions and their draw weights, the board's standing offers, the field around the station and, on the starting
 station's board, the player's hull, off its own `WyRand` seeded from FNV-64 of
 `(seed, "station_jobs", station id, slot, posting)`. The offer then stands as drawn until its slot renews: a
 looted wreck, a job held elsewhere, a thaw or a Load never changes it. A job's
@@ -632,8 +590,8 @@ id is the posting station's id, its board slot and its posting number
 
 A slot renews - moves to its next posting, stamped now - when its job is
 handed in, when a player pays to delete a current unheld offer at the posting station, or when an
-unheld offer stands past the price table's `jobs.offer_seconds`
-(`jobs.escort_offer_seconds` for an escort). The bodies the old posting
+unheld offer stands past the engine job offer window
+(the escort offer window for an escort). The bodies the old posting
 could have put in the world (a hauler, its raiders, a caller, a wreck, each named
 `<station stem>_job_<slot>_<posting>_<part>`) are despawned before the
 slot posts again under the next posting number, with fresh body ids.
@@ -643,18 +601,11 @@ hauler, wreck, caller or poster, retires the job and its bodies at
 once. Its slot waits until the original offer window expires before it
 renews; the old offer's Accept is refused as expired.
 
-Each slot draws its kind by the start role's `jobs` mix (see
-[start roles](../start-roles/)), as weights over `Procure`, `Recover`,
-`Escort`, `Distress`, `Neutralize` and `Supply`:
-
-| mix | roles | Procure | Recover | Escort | Distress | Neutralize | Supply |
-|---|---|---|---|---|---|---|---|
-| `Mining` | industrial | 5 | 1 | 0 | 2 | 0 | 4 |
-| `Salvage` | scavenger | 1 | 6 | 1 | 2 | 1 | 1 |
-| `Trade` | transport; no session | 3 | 1 | 1 | 2 | 0 | 5 |
-| `Bounty` | bounty hunter | 2 | 2 | 2 | 2 | 4 | 0 |
-| `Patrol` | military | 2 | 0 | 4 | 1 | 3 | 2 |
-| `Raid` | pirate | 1 | 5 | 0 | 1 | 4 | 1 |
+Each slot draws from the loaded `job` definitions. The player's hull must pass the
+job's `player_filter`, and the chance to draw an eligible job is proportional to
+its `weight`. A zero-weight job never posts. The slot quotes the job's `reward_cr`
+using the requested cargo, the station's ask price, and the target and distance
+when they apply. The payout is fixed for that offer.
 
 A weight of 0 never draws its kind.
 
@@ -684,13 +635,12 @@ shorter escort leg that reaches the waiting hauler. A `Recover`
 and a `Neutralize` that name a body of the cube read theirs off the world at
 the posting, to 100 m; one that names its own target draws its leg like the
 others, a `Recover` 6,000 to 16,000 m and a `Neutralize` 8,000 to 16,000 m,
-so its raider's chase ends short of the poster. A `Procure` has no leg. A job posted by a [trade profile](../trade-profiles/) or
-a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
+so its raider's chase ends short of the poster. A `Procure` has no leg. A job posted by a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
 no leg and no threat.
 
 A `Supply` draws its item from its own pool: every `Food`, `Ammo` and
 `Repair` item, and a `Raw` or `Parts` item that asks at most 20 cr a unit,
-never `Contraband` or `Research`. It draws the framing first and then an item of that
+never `Contraband` or a `CraftOnly` item. It draws the framing first and then an item of that
 framing, so a cheap raw item never crowds out a rescue. The count is 2 to 8
 lots of the item's `lot`, capped at the units that fit in 200 kg, the
 smallest start cargo space, and at least one. The item frames the title and the

@@ -114,7 +114,6 @@ pub(crate) struct StationsReads<'w, 's> {
     pub(crate) recipes: Option<Res<'w, GameRecipes>>,
     /// The merged tree; a rig that merged no content has none.
     pub(crate) research: Option<Res<'w, GameResearchTree>>,
-    pub(crate) table: Option<Res<'w, GamePriceTable>>,
     pub(crate) ledgers: Option<Res<'w, StationLedgers>>,
     /// The player's research; a rig with no station ledger has none.
     pub(crate) player_research: Option<Res<'w, PlayerResearch>>,
@@ -157,8 +156,6 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) hold: &'a ShipInventory,
     /// Its own nodes.
     pub(crate) research: &'a StationResearch,
-    /// What its craft tier comes from.
-    pub(crate) advancement: StationAdvancement,
     /// Its own nodes and the player's held ones: its recipes, sections
     /// and bonuses.
     pub(crate) set: BTreeSet<ResearchNodeDesignId>,
@@ -183,7 +180,7 @@ impl StationsReads<'_, '_> {
 
     /// The live or frozen record of the owned station `id`.
     pub(crate) fn owned_station(&self, id: &GeneratedBodyId) -> Option<OwnedRead<'_>> {
-        if let Some((_, _, name, credits, hold, research, advancement)) =
+        if let Some((_, _, name, credits, hold, research, _)) =
             self.owned.iter().find(|(_, station, ..)| *station == id)
         {
             return Some(OwnedRead {
@@ -191,7 +188,6 @@ impl StationsReads<'_, '_> {
                 credits_cr: credits.0,
                 hold,
                 research,
-                advancement: *advancement,
                 set: self.owned_set(research),
                 levels: self
                     .player_research
@@ -205,7 +201,6 @@ impl StationsReads<'_, '_> {
             credits_cr: station.ship().credits(),
             hold: station.ship().inventory(),
             research: station.research(),
-            advancement: StationAdvancement(station.advancement()),
             set: self.owned_set(station.research()),
             levels: self
                 .player_research

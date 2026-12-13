@@ -483,7 +483,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("industrial"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -1613,7 +1612,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("salvage"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -2420,7 +2418,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("civilian"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -3091,7 +3088,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -3762,7 +3758,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("scrap"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -4348,7 +4343,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("patrol"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -4730,7 +4724,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -7356,7 +7349,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -8010,7 +8002,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("civilian"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
@@ -8222,7 +8213,6 @@
             ],
             integrity: (),
             presentation: (
-                skin: true,
                 style: Some("industrial"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),

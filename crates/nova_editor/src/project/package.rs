@@ -22,10 +22,7 @@ use nova_assets::{
     mod_cache::prelude::is_safe_id,
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
-use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, ResearchNodeDesign,
-};
+use nova_gameplay::prelude::{GameItems, GameRecipes, GameResearchTree, ResearchNodeDesign};
 use nova_modding::prelude::{Content, BASE_MOD_ID};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{FactionPaletteConfig, GameStyles, SectionConfig};
@@ -184,21 +181,20 @@ fn lint_judged(
         outcome.stations.iter().map(|station| &station.design),
     );
     let styles = GameStyles::new(outcome.styles.clone(), outcome.palettes.clone());
-    let profiles = GameTradeProfiles(
-        outcome
-            .trade_profiles
-            .iter()
-            .map(|profile| (profile.id.clone(), profile.clone()))
-            .collect(),
-    );
-
     let mut issues: Vec<LintIssue> = Vec::new();
-    let mut tables = 0;
     for item in own_items.iter().filter(|item| judged(item)) {
         match item {
             Content::Section(config) => {
                 issues.extend(lint_section_config(config, own));
-                issues.extend(lint_section_recipe(config, &items, own));
+                issues.extend(lint_section_recipe(
+                    config,
+                    recipes.section_recipe(&config.base.id),
+                    &items,
+                    nova_gameplay::prelude::GameSalvageConsts::default()
+                        .0
+                        .default_strip_yield as f32,
+                    own,
+                ));
                 issues.extend(lint_section_requirements(
                     config,
                     &recipes,
@@ -214,7 +210,6 @@ fn lint_judged(
                 &scenario_ids,
                 &items,
                 &styles,
-                &profiles,
             )),
             Content::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
             Content::Style(style) => {
@@ -228,7 +223,7 @@ fn lint_judged(
             }
             Content::Palette(palette) => found.extend(
                 palette
-                    .faults(&styles)
+                    .faults()
                     .iter()
                     .map(|fault| error(format!("palette {}: {fault}", palette.id))),
             ),
@@ -255,35 +250,30 @@ fn lint_judged(
                 &items,
                 &research,
                 role.id.as_str(),
+                |id| outcome.job_designs.contains_key(id),
             )),
-            Content::TradeProfile(profile) => found.extend(
-                trade_profile_faults(profile, &items)
+            Content::Job(job) => found.extend(job.faults(&items).into_iter().map(error)),
+            Content::Cargo(profile) => found.extend(
+                nova_assets::items::cargo_faults(profile, &items)
                     .into_iter()
-                    .map(|fault| error(format!("trade profile {}: {fault}", profile.id))),
+                    .map(|fault| error(format!("cargo {}: {fault}", profile.id))),
             ),
-            Content::PriceTable(table) => {
-                tables += 1;
-                found.extend(price_table_faults(table).into_iter().map(error));
-            }
             Content::UiTheme(theme) => found.extend(
                 lint_theme(theme, &outcome.ui_themes)
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
             ),
-            // The item rule judges recipes, consumables, research packs and
+            // The item rule judges recipes, consumables and
             // nodes, encounters and music tracks with every visible pack.
             Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)
             | Content::Consumable(_)
-            | Content::ResearchPack(_)
+            | Content::HullRepair(_)
             | Content::ResearchNode(_)
             | Content::Encounter(_)
             | Content::MusicTrack(_) => {}
         }
-    }
-    if tables > 1 {
-        found.push(error("a mod may state one price table"));
     }
     let lessons = own_items
         .iter()
@@ -367,18 +357,39 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         overlay(&mut palettes, &pack.items);
         overlay_research(&mut nodes, &pack.items);
     }
-    let faults = |parts: &[ShipPartPack],
-                  palettes: &[FactionPaletteConfig],
-                  nodes: &[ResearchNodeDesign]|
-     -> Vec<String> {
-        ShipPartSnapshot::build(parts, palettes, &GameResearchTree::new(nodes.to_vec()))
-            .err()
-            .into_iter()
-            .flatten()
-            .map(|fault| fault.to_string())
+    let recipes = |items: &[&Content]| -> Vec<_> {
+        items
+            .iter()
+            .filter_map(|item| match item {
+                Content::Recipe(recipe) => Some(recipe.clone()),
+                _ => None,
+            })
             .collect()
     };
-    let before = faults(&parts, &palettes, &nodes);
+    let mut recipe_designs: Vec<_> = packs.iter().flat_map(|pack| recipes(&pack.items)).collect();
+    let faults = |parts: &[ShipPartPack],
+                  palettes: &[FactionPaletteConfig],
+                  nodes: &[ResearchNodeDesign],
+                  recipes: &GameRecipes|
+     -> Vec<String> {
+        ShipPartSnapshot::build(
+            parts,
+            palettes,
+            &GameResearchTree::new(nodes.to_vec()),
+            recipes,
+        )
+        .err()
+        .into_iter()
+        .flatten()
+        .map(|fault| fault.to_string())
+        .collect()
+    };
+    let before = faults(
+        &parts,
+        &palettes,
+        &nodes,
+        &GameRecipes::new(recipe_designs.iter().cloned()),
+    );
     let own_items: Vec<&Content> = data.items().collect();
     parts.push(ShipPartPack {
         id: own.to_string(),
@@ -387,7 +398,8 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     });
     overlay(&mut palettes, &own_items);
     overlay_research(&mut nodes, &own_items);
-    faults(&parts, &palettes, &nodes)
+    recipe_designs.extend(recipes(&own_items));
+    faults(&parts, &palettes, &nodes, &GameRecipes::new(recipe_designs))
         .into_iter()
         .filter(|fault| !before.contains(fault))
         .map(error)
@@ -482,13 +494,6 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
                 .iter()
                 .filter_map(|item| match item {
                     Content::Consumable(design) => Some(design),
-                    _ => None,
-                })
-                .collect(),
-            research_packs: content
-                .iter()
-                .filter_map(|item| match item {
-                    Content::ResearchPack(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
