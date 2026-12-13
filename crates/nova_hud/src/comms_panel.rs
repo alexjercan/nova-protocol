@@ -24,7 +24,7 @@
 use std::collections::VecDeque;
 
 use bevy::prelude::*;
-use nova_gameplay::asset_ref::AssetRef;
+use nova_gameplay::{asset_ref::AssetRef, prelude::ClockFreeze};
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
     hud::{body_colour, CHIP_BORDER_ALPHA, CHIP_FILL},
@@ -42,8 +42,9 @@ use crate::prelude::HudKeepOutPanel;
 /// ends of the sync need it.
 pub mod prelude {
     pub use super::{
-        StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS, COMMS_DWELL_SECS,
-        COMMS_FADE_OUT_SECS,
+        capture_comms_display, reset_comms_display, restore_comms_display, SavedCommsCard,
+        SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS,
+        COMMS_DWELL_SECS, COMMS_FADE_OUT_SECS,
     };
 }
 
@@ -68,9 +69,7 @@ pub struct StoryLine {
 
 /// The loaded scenario's story-message log, in delivery order. Written by
 /// nova_scenario's event-world sync (append-only within a scenario, emptied
-/// on teardown); the comms panel displays it through the paced queue. Lives
-/// in nova_gameplay because the HUD cannot depend on nova_scenario (the
-/// dependency points the other way) - the same split as `GameObjectives`.
+/// on teardown); the comms panel displays it through the paced queue.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct StoryFeed(pub Vec<StoryLine>);
 
@@ -164,23 +163,23 @@ enum CommsIconKind {
 struct VisibleCommsLine {
     /// Identity of this showing line, matched by [`CommsLineId`] on its card.
     id: u64,
+    story_index: usize,
     line: StoryLine,
     age_secs: f32,
 }
 
-impl VisibleCommsLine {
-    fn dwell_secs(&self) -> f32 {
-        self.line
-            .dwell
-            .map(|secs| secs.clamp(COMMS_DWELL_MIN_SECS, COMMS_DWELL_MAX_SECS))
-            .unwrap_or(COMMS_DWELL_SECS)
-    }
+fn dwell_secs(dwell: Option<f32>) -> f32 {
+    dwell
+        .map(|secs| secs.clamp(COMMS_DWELL_MIN_SECS, COMMS_DWELL_MAX_SECS))
+        .unwrap_or(COMMS_DWELL_SECS)
+}
 
+impl VisibleCommsLine {
     fn alpha(&self) -> f32 {
         if self.age_secs < COMMS_FADE_IN_SECS {
             return (self.age_secs / COMMS_FADE_IN_SECS).clamp(0.0, 1.0);
         }
-        let fade_start = self.dwell_secs();
+        let fade_start = dwell_secs(self.line.dwell);
         if self.age_secs <= fade_start {
             return 1.0;
         }
@@ -188,7 +187,95 @@ impl VisibleCommsLine {
     }
 
     fn expired(&self) -> bool {
-        self.age_secs >= self.dwell_secs() + COMMS_FADE_OUT_SECS
+        self.age_secs >= dwell_secs(self.line.dwell) + COMMS_FADE_OUT_SECS
+    }
+}
+
+/// One visible card, identified by its position in the saved story log.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedCommsCard {
+    /// Index in the append-only story, not a match by text or speaker.
+    pub story_index: usize,
+    /// Age on the play clock, including any elapsed part of the fade.
+    pub age_secs: f32,
+}
+
+/// The comms display at the save point, separate from the full story log.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedCommsDisplay {
+    /// Number of story entries the display queue has consumed.
+    pub seen: usize,
+    /// Story indexes waiting to appear, oldest first.
+    pub pending: Vec<usize>,
+    /// Cards on screen, oldest first.
+    pub visible: Vec<SavedCommsCard>,
+}
+
+impl SavedCommsDisplay {
+    /// Check the cursor, indexes, queue order and ages against the saved story.
+    /// `dwell_at` reads the authored dwell at a valid index in that story.
+    ///
+    /// # Errors
+    ///
+    /// If this checkpoint could not have come from the comms display.
+    pub fn validate(
+        &self,
+        story_len: usize,
+        dwell_at: impl Fn(usize) -> Option<f32>,
+    ) -> Result<(), String> {
+        if self.seen > story_len {
+            return Err(format!(
+                "cursor {} is past {story_len} story entries",
+                self.seen
+            ));
+        }
+        if self.visible.len() > COMMS_VISIBLE_CAP || self.pending.len() > COMMS_PENDING_CAP {
+            return Err("visible or pending queue exceeds its capacity".into());
+        }
+        let mut previous = None;
+        for index in self
+            .visible
+            .iter()
+            .map(|card| card.story_index)
+            .chain(self.pending.iter().copied())
+        {
+            if index >= self.seen || previous.is_some_and(|last| index <= last) {
+                return Err(format!(
+                    "story index {index} is not in increasing consumed order (cursor {})",
+                    self.seen
+                ));
+            }
+            previous = Some(index);
+        }
+        if !self.pending.is_empty()
+            && (self.visible.len() != COMMS_VISIBLE_CAP
+                || !self
+                    .pending
+                    .iter()
+                    .copied()
+                    .eq(self.seen - self.pending.len()..self.seen))
+        {
+            return Err("pending cards must follow a full stack and end at the cursor".into());
+        }
+        if self
+            .visible
+            .windows(2)
+            .any(|pair| pair[0].age_secs < pair[1].age_secs)
+        {
+            return Err("a later visible card is older than its predecessor".into());
+        }
+        for card in &self.visible {
+            let end = dwell_secs(dwell_at(card.story_index)) + COMMS_FADE_OUT_SECS;
+            if !(0.0..end).contains(&card.age_secs) {
+                return Err(format!(
+                    "story index {} has invalid visible age {} (ends at {end})",
+                    card.story_index, card.age_secs
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -201,9 +288,9 @@ struct CommsQueue {
     /// The next [`CommsLineId`]. Never reused, so a despawned card's id cannot
     /// be mistaken for a live one.
     next_id: u64,
-    /// Lines waiting their turn, oldest first. Bounded by
+    /// Story indexes waiting their turn, oldest first. Bounded by
     /// [`COMMS_PENDING_CAP`].
-    pending: VecDeque<StoryLine>,
+    pending: VecDeque<usize>,
     /// Lines currently rendered, oldest first.
     visible: VecDeque<VisibleCommsLine>,
     /// Whether the overflow episode in progress has already been reported. A
@@ -216,6 +303,24 @@ struct CommsQueue {
 }
 
 impl CommsQueue {
+    fn reset(&mut self) {
+        self.seen = 0;
+        self.pending.clear();
+        self.visible.clear();
+        self.warned_overflow = false;
+    }
+
+    fn show(&mut self, story_index: usize, line: &StoryLine, age_secs: f32) {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.visible.push_back(VisibleCommsLine {
+            id,
+            story_index,
+            line: line.clone(),
+            age_secs,
+        });
+    }
+
     /// Drop the oldest waiting lines until the backlog fits
     /// [`COMMS_PENDING_CAP`], reporting the episode once.
     ///
@@ -250,6 +355,58 @@ impl CommsQueue {
     }
 }
 
+/// Capture the delivered, waiting and visible parts of the story feed.
+///
+/// # Panics
+///
+/// If the world does not have the comms panel's display queue.
+pub fn capture_comms_display(world: &World) -> SavedCommsDisplay {
+    let queue = world.resource::<CommsQueue>();
+    SavedCommsDisplay {
+        seen: queue.seen,
+        pending: queue.pending.iter().copied().collect(),
+        visible: queue
+            .visible
+            .iter()
+            .map(|card| SavedCommsCard {
+                story_index: card.story_index,
+                age_secs: card.age_secs,
+            })
+            .collect(),
+    }
+}
+
+/// Drop the old scenario's display state before its successor can post.
+pub fn reset_comms_display(world: &mut World) {
+    if let Some(mut queue) = world.get_resource_mut::<CommsQueue>() {
+        queue.reset();
+    }
+}
+
+/// Install a validated checkpoint and its feed together, before the next
+/// queue update. Visible cards bypass promotion, which owns the new cue.
+/// A scenario rig without a comms panel has no display queue to restore.
+///
+/// # Panics
+///
+/// If a visible index is outside the feed supplied by the caller.
+pub fn restore_comms_display(world: &mut World, feed: StoryFeed, saved: &SavedCommsDisplay) {
+    let Some(mut queue) = world.get_resource_mut::<CommsQueue>() else {
+        return;
+    };
+    queue.reset();
+    queue.seen = saved.seen;
+    queue.pending.extend(saved.pending.iter().copied());
+    for &SavedCommsCard {
+        story_index,
+        age_secs,
+    } in &saved.visible
+    {
+        queue.show(story_index, &feed.0[story_index], age_secs);
+    }
+    world.insert_resource(feed);
+}
+
 /// Drives the comms panel: the paced display queue over [`StoryFeed`] that
 /// shows speaker-attributed story lines as a bottom-left stack.
 pub struct CommsPanelPlugin;
@@ -263,8 +420,9 @@ impl Plugin for CommsPanelPlugin {
         app.add_systems(
             Update,
             (
-                enqueue_new_lines.run_if(resource_changed::<StoryFeed>),
-                drive_comms_stack,
+                (enqueue_new_lines, drive_comms_stack)
+                    .chain()
+                    .run_if(comms_can_advance),
                 reconcile_comms_cards,
                 paint_comms_cards,
             )
@@ -324,6 +482,12 @@ fn stand_the_cards_on_the_column_floor(
     }
 }
 
+// Paint the restored stack under the Load cover, but do not deliver new
+// feed entries or advance its clock before play resumes.
+fn comms_can_advance(freeze: Option<Res<ClockFreeze>>) -> bool {
+    !ClockFreeze::is_resuming(freeze.as_deref())
+}
+
 /// Feed changes drive the pending queue, bounded by [`COMMS_PENDING_CAP`]; an
 /// EMPTIED feed (scenario teardown) resets everything instantly - the
 /// leaked-line pin.
@@ -333,18 +497,16 @@ fn stand_the_cards_on_the_column_floor(
 /// card of every line that is no longer visible - so there is exactly one
 /// system that edits the card set, and teardown cannot drift from expiry.
 fn enqueue_new_lines(feed: Res<StoryFeed>, mut queue: ResMut<CommsQueue>) {
+    if feed.0.len() == queue.seen {
+        return;
+    }
     if feed.0.len() < queue.seen {
         // Teardown (the feed is append-only in-scenario, so shrinking means
         // reset): drop the queue and the visible stack.
-        queue.seen = 0;
-        queue.pending.clear();
-        queue.visible.clear();
-        queue.warned_overflow = false;
+        queue.reset();
     }
     let seen = queue.seen;
-    for line in feed.0.iter().skip(seen) {
-        queue.pending.push_back(line.clone());
-    }
+    queue.pending.extend(seen..feed.0.len());
     queue.seen = feed.0.len();
     queue.trim_backlog();
 }
@@ -353,6 +515,7 @@ fn enqueue_new_lines(feed: Res<StoryFeed>, mut queue: ResMut<CommsQueue>) {
 /// visible slots.
 fn drive_comms_stack(
     time: Res<Time>,
+    feed: Res<StoryFeed>,
     mut queue: ResMut<CommsQueue>,
     mut commands: Commands,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -368,16 +531,10 @@ fn drive_comms_stack(
     queue.visible.retain(|visible| !visible.expired());
 
     while queue.visible.len() < COMMS_VISIBLE_CAP {
-        let Some(line) = queue.pending.pop_front() else {
+        let Some(index) = queue.pending.pop_front() else {
             break;
         };
-        let id = queue.next_id;
-        queue.next_id += 1;
-        queue.visible.push_back(VisibleCommsLine {
-            id,
-            line,
-            age_secs: 0.0,
-        });
+        queue.show(index, &feed.0[index], 0.0);
         if let Some(bank) = &bank {
             commands.trigger(PlaySound::ui(
                 bank.get(UiSfx::CommsLine),
@@ -897,8 +1054,8 @@ mod tests {
             "the backlog is capped, and promoting into the stack comes out of it"
         );
         assert_eq!(
-            queue.pending.back().map(|line| line.text.as_str()),
-            Some(format!("line {}", burst - 1).as_str()),
+            queue.pending.back().copied(),
+            Some(burst - 1),
             "the newest line is never the one dropped"
         );
         let dropped = burst - COMMS_PENDING_CAP;
@@ -918,22 +1075,13 @@ mod tests {
     #[test]
     fn an_overflow_episode_is_reported_once_and_a_later_one_again() {
         let mut queue = CommsQueue::default();
-        let line = StoryLine {
-            accent: default_comms_accent(),
-            speaker: "MERIDIAN".to_string(),
-            text: "overrun".to_string(),
-            dwell: None,
-            icon: None,
-        };
-        for _ in 0..COMMS_PENDING_CAP + 4 {
-            queue.pending.push_back(line.clone());
-        }
+        queue.pending.extend(0..COMMS_PENDING_CAP + 4);
         queue.trim_backlog();
         assert_eq!(queue.pending.len(), COMMS_PENDING_CAP);
         assert!(queue.warned_overflow, "the episode is reported once");
 
         // Still over: the same episode, already said.
-        queue.pending.push_back(line.clone());
+        queue.pending.push_back(COMMS_PENDING_CAP + 4);
         queue.trim_backlog();
         queue.settle_backlog();
         assert!(
@@ -946,8 +1094,9 @@ mod tests {
         queue.settle_backlog();
         assert!(!queue.warned_overflow, "a settled backlog closes it");
 
-        queue.pending.push_back(line.clone());
-        queue.pending.push_back(line);
+        queue
+            .pending
+            .extend(COMMS_PENDING_CAP + 5..COMMS_PENDING_CAP + 7);
         queue.trim_backlog();
         assert!(queue.warned_overflow, "a later burst is reported again");
     }
@@ -1162,16 +1311,10 @@ mod tests {
                 "Line 2.".to_string(),
             ],
         );
-        let pending: Vec<String> = app
-            .world()
-            .resource::<CommsQueue>()
-            .pending
-            .iter()
-            .map(|l| l.text.clone())
-            .collect();
+        let pending = &app.world().resource::<CommsQueue>().pending;
         assert_eq!(
-            pending,
-            vec!["Line 3.", "Line 4.", "Line 5."],
+            *pending,
+            [3, 4, 5],
             "every line outside the visible window remains pending"
         );
     }

@@ -809,6 +809,14 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_start(&state)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    let story = &state.scenario.story;
+    state
+        .scenario
+        .comms
+        .validate(story.len(), |index| story[index].dwell)
+        .map_err(|fault| {
+            WorldRefusal::Unreadable(format!("{state_name}: comms display: {fault}"))
+        })?;
     state
         .chart
         .validate()

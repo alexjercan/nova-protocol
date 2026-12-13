@@ -183,7 +183,8 @@ to another scenario.
   run, recorded by `SpentHandlers` from the engine's `HandlerRetired`
   trigger), calls `NovaEventWorld::restore` (clock, variables, objectives,
   story, readouts, timers rebased from their REMAINING seconds), mirrors the
-  objectives into `GameObjectives`, seeds `SpentHandlers` and `GeneratedMarks`,
+  objectives into `GameObjectives`, restores the story feed and its comms
+  display checkpoint together, seeds `SpentHandlers` and `GeneratedMarks`,
   and fires `OnResume` instead of `OnStart`. A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load

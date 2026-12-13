@@ -291,7 +291,7 @@ mod tests {
     }
 
     fn save(app: &App) -> SavedScenario {
-        SavedScenario::capture(&objective_handlers(), app.world())
+        SavedScenario::capture(&objective_handlers(), app.world(), default())
     }
 
     /// The Take a job chip stays up on a fresh world until the first

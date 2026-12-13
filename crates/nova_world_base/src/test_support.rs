@@ -158,8 +158,9 @@ impl Plugin for WorldSaveTestPlugin {
         if !app.is_plugin_added::<nova_ship::prelude::DockForecastPlugin>() {
             app.add_plugins(nova_ship::prelude::DockForecastPlugin);
         }
-        // The save writes the HUD's pulse clock.
+        // The save reads the HUD's pulse clock and comms display.
         app.init_resource::<nova_gameplay::prelude::PresentationClock>();
+        app.add_plugins(nova_hud::comms_panel::CommsPanelPlugin);
     }
 }
 

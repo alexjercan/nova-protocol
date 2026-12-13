@@ -104,6 +104,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
+- **(breaking)** Load keeps active and waiting comms cards without replaying expired cards or cues for cards already shown. Saves without a comms checkpoint are refused.
 - Basic Training now ends by pointing you at New Game for your first posting. Before, it pointed at the Scenarios board.
 - A new world's Take a job chip now shows the interface key beside it and leaves on your first interface open, also after a Load. Before, it stayed until your first accepted job.
 - New `OnInterfaceOpened` scenario event fires when the player opens the interface from flight. An `ObjectiveChipHold` chip now shows the interface key in place of its diamond.
