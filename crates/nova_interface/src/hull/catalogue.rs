@@ -86,14 +86,13 @@ use super::{
 };
 use crate::{
     craft::{
-        craft_total_time_tip, live_time_pick, over_job_panel, parts_build, player_site,
-        queue_output_units, queue_pending_g, queue_view, recipe_ingredient, section_parts_build,
-        side_column, side_panel, spawn_job_head, spawn_job_panel, spawn_steps, CraftAskType,
-        CraftSite, CraftStartCommand, PartsPlanKey, PartsPlanView, PartsRefusalType,
-        PlayerCraftQuery, QueueView, CRAFT_CHAIN,
+        over_job_panel, parts_build, player_site, queue_output_units, queue_pending_g, queue_view,
+        recipe_ingredient, section_parts_build, side_column, side_panel, spawn_job_head,
+        spawn_job_panel, spawn_plan_time, spawn_steps, CraftAskType, CraftSite, CraftStartCommand,
+        PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery, QueueView, CRAFT_CHAIN,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::{catalog_item_card, duration_text, InventoryShips},
+    inventory::{catalog_item_card, InventoryShips},
     pane::{gated_verb, InterfacePaneType},
     terminal::NovaOsAppInput,
     viewer::{orbit_eye, OrbitGesture},
@@ -1247,27 +1246,21 @@ fn spawn_part_plan(
     spawn_block_header(area, "Place", "", |slot| {
         spawn_place(slot, row, detail.build.as_ref());
     });
-    let (time, cost, short) = match detail.build.as_ref().map(|build| &build.plan) {
-        Some(PartsPlanView::Ready { secs, cost, .. }) => (Some(*secs), Some(*cost), false),
-        Some(PartsPlanView::Refused(_)) => (None, None, false),
-        None => (row.ready().then_some(0.0), row.price_cr, row.short),
+    let (cost, short) = match detail.build.as_ref().map(|build| &build.plan) {
+        Some(PartsPlanView::Ready { timing, cost, .. }) => {
+            spawn_plan_time(area, Some(*timing), TextRole::Value.tone());
+            (Some(*cost), false)
+        }
+        Some(PartsPlanView::Refused(_)) => {
+            spawn_plan_time(area, None, TextRole::Value.tone());
+            (None, false)
+        }
+        None => {
+            let time = if row.ready() { "0 s" } else { "-" };
+            spawn_kv(area, "Total time", text(time, TextRole::Value));
+            (row.price_cr, row.short)
+        }
     };
-    let time_tip = match &detail.build {
-        Some(BuildView {
-            plan: PartsPlanView::Ready { secs, .. },
-            ..
-        }) => craft_total_time_tip(*secs),
-        _ => String::new(),
-    };
-    spawn_kv(
-        area,
-        "Total time",
-        (Node::default(), Tooltip(time_tip), live_time_pick()),
-    )
-    .with_child(text(
-        time.map_or_else(|| "-".to_string(), duration_text),
-        TextRole::Value,
-    ));
     spawn_kv(
         area,
         "Total cost",

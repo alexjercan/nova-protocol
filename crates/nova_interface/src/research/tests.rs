@@ -41,7 +41,7 @@ fn node(
     }
 }
 
-/// The root; `bays` (4 units) and `speed` (2 units, Recipe time -10 %)
+/// The root; `bays` (4 units) and `speed` (2 units, 10% faster crafting)
 /// need it; `t2` needs both.
 fn tree() -> GameResearchTree {
     GameResearchTree::new([
@@ -278,9 +278,9 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
                 Ok(step("Panel", "Torpedo bay"))
             ),
             (
-                "Recipe time -10 %".to_string(),
+                "10% faster crafting".to_string(),
                 "Bonus",
-                Err("Recipe time -10 %\nsteel for tests.".to_string())
+                Err("10% faster crafting\nsteel for tests.".to_string())
             ),
         ]
     );

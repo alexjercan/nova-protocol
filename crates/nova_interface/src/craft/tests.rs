@@ -66,6 +66,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             own_cr: 100,
             ..default()
         },
+        time_scale: 1.0,
         load_g: (0, 400_000),
         free_g: 400_000,
     };
@@ -735,7 +736,7 @@ fn a_merged_step_shows_once_with_its_summed_output() {
     assert_eq!(
         plan_steps
             .iter()
-            .map(|step| (step.ins.clone(), step.out.clone(), step.secs))
+            .map(|step| (step.ins.clone(), step.out.clone(), step.timing.seconds()))
             .collect::<Vec<_>>(),
         [
             chain(&[("IronOre", 8)], ("Hull plate", Repair, 4), 32.0),
@@ -1049,6 +1050,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
             ],
             ..default()
         },
+        time_scale: 1.0,
         load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
         free_g: 35_000,
     };
@@ -1217,6 +1219,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             station_cr: Some(0),
             own_cr: 10_000,
         },
+        time_scale: 1.0,
         load_g: (0, 10_000_000),
         free_g: 10_000_000,
     };
@@ -1248,9 +1251,10 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
                 made,
             ),
             out_id: out_id.into(),
-            secs: batch_secs * made as f32,
-            batch_secs,
-            batches: made,
+            timing: CraftTiming {
+                base_secs: batch_secs * f64::from(made),
+                scale: 1.0,
+            },
             held: Some([(ItemDesignId::from(input), held)].into()),
         };
     use ItemCategoryType::{Material, Repair};
@@ -1263,7 +1267,10 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
                 step("IronPlate", 23, "HullPlate", Repair, 23, 4.0, 2),
             ],
             buys: vec![(PlanItem::new(&items, &ore, 30), quote)],
-            secs: 218.0,
+            timing: CraftTiming {
+                base_secs: 218.0,
+                scale: 1.0
+            },
             cost_cr: quote,
         }
     );
@@ -1311,6 +1318,7 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
             own_cr: 100,
             ..default()
         },
+        time_scale: 1.0,
         load_g: (0, 400_000),
         free_g: 400_000,
     }

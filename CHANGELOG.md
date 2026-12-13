@@ -63,8 +63,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Player Craft at a station uses the station's own recipes, even an owned one; your research runs its recipes on board instead. Owned Production still uses your research grants.
 - Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's cargo; done nodes give owned stations sections, Production recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
-- Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.
-- Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
+- Research Speed I, II and III+ cut your research unit time, to no less than 50%.
+- Craft Speed cuts batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. Its duration scale stops at 40%.
+- Ammo time I, II and III+ apply a separate duration scale to ammo batches in owned-station Production only, with a 40% floor.
+- Storage I and II add 25% storage each; Storage III+ adds 5% a level.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
 - No recipe is station-only. One no node opens runs free on board, docked too; a gated one does once you hold its node, at any tier, else a station of its tier crafts it for a fee.
 - New T1 nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and mining beam mounts leave T1 core. Industrial holds Mining Beam, Bounty Hunter Point Defence.
@@ -162,7 +164,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
 - Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
-- Production and Research show original batches on recipe hover. Time hovers show base time, the research duration scale and effective time.
+- Recipe hovers show authored batches. Live Craft, Hull prerequisite and Production time hovers show base time x duration scale = effective time.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
 - The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.

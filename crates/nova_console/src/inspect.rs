@@ -309,7 +309,7 @@ pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
                 units_line(tree, research, node)
             )),
             TerminalRow::output(format!("NEEDS ........ {}", list_or_dash(&needs))),
-            TerminalRow::output(format!("ABOUT ........ {}", node.about)),
+            TerminalRow::output(format!("ABOUT ........ {}", node.description())),
         ]);
     }
     let held = tree.iter().filter(|node| research.holds(&node.id)).count();

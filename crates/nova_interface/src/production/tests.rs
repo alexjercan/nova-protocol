@@ -264,9 +264,9 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
     assert_eq!(run.left_secs, Some(45));
     assert_eq!(
         run.timing,
-        Some(BatchTime {
+        Some(CraftTiming {
             base_secs: 90.0,
-            effective_secs: 90.0
+            scale: 1.0,
         })
     );
     assert_eq!(arrow_words(&run), "45 s");
@@ -332,8 +332,10 @@ fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
     station.set.insert(id);
     let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree));
     assert_eq!(run.left_secs, Some(65));
-    assert!(batch_time_tip(run.timing.unwrap(), ItemCategoryType::Ammo)
-        .ends_with("Effective: 90 s x 0.7200 = 64.80 s"));
+    assert_eq!(
+        crate::craft::craft_time_tip(run.timing.unwrap()),
+        "90 s x 0.72 = 64.8 s"
+    );
 }
 
 /// Owner report 2026-11-27: the Production selects made no sound when they

@@ -1999,12 +1999,11 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender stands in for a living station of the station
-    // recipe's tier, under the fixture spine.
-    world.insert_resource(nova_gameplay::test_support::test_spine_tree());
+    // The tender crafts the T2 recipe by advancement, under the same tree
+    // that the save used for the player's held research.
     world.entity_mut(tender).insert((
         StationMarker,
-        nova_gameplay::test_support::test_spine_research(nova_gameplay::prelude::CraftTierType::T2),
+        rooted(),
         StationAdvancement(0.25),
         StationKeptPort("port".to_string()),
         ShipCredits(0),

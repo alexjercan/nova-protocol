@@ -340,6 +340,8 @@ pub(crate) struct CraftSite {
     sources: Vec<CraftSourceType>,
     /// What a craft reads.
     stocks: CraftStocks,
+    /// The player's current duration scale in either mode.
+    time_scale: f64,
     /// The hold's load and capacity, in grams.
     load_g: (u64, u64),
     /// The hold's free room, which a Cancel's refund must fit.
@@ -427,9 +429,7 @@ pub(crate) struct ChainStepView {
     /// The output: name, category, units.
     out: (String, ItemCategoryType, u32),
     out_id: ItemDesignId,
-    secs: f32,
-    batch_secs: f32,
-    batches: u32,
+    timing: CraftTiming,
     /// Units already allocated to the step, including any public buys.
     held: Option<BTreeMap<ItemDesignId, u32>>,
 }
@@ -450,7 +450,7 @@ enum CardPlanType {
     Ready {
         chain: Vec<ChainStepView>,
         buys: Vec<(PlanItem, u64)>,
-        secs: f32,
+        timing: CraftTiming,
         cost_cr: u64,
     },
     Blocked {
@@ -659,7 +659,7 @@ pub(crate) fn authored_recipe(
     items: &GameItems,
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
-    let step = chain_step(recipe, items, 1);
+    let step = chain_step(recipe, items, 1, 1.0);
     RecipePlanStep::counted(
         step.ins
             .iter()
@@ -681,13 +681,12 @@ fn recipe_batch(
     recipe: &RecipeDesign,
     items: &GameItems,
     icons: &InterfaceIcons,
-    batches: u32,
+    (batches, scale): (u32, f64),
     availability: &[RecipeTallyType],
-    show_sources: bool,
 ) -> RecipePlanStep {
-    let mut row = plan_step(&chain_step(recipe, items, batches), items, icons);
+    let mut row = plan_step(&chain_step(recipe, items, batches, scale), items, icons);
     for ((need, (item, _)), tally) in row.needs.iter_mut().zip(&recipe.inputs).zip(availability) {
-        *need = recipe_ingredient(items.design(item), need.need, *tally, icons, show_sources);
+        *need = recipe_ingredient(items.design(item), need.need, *tally, icons, true);
     }
     row
 }
@@ -769,7 +768,7 @@ pub(crate) fn ingredient_availability(
 }
 
 /// The step chain row of `batches` batches of `recipe`.
-fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32) -> ChainStepView {
+fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32, scale: f64) -> ChainStepView {
     let output = items.design(recipe.output_item());
     ChainStepView {
         ins: inputs_of(recipe, items, batches),
@@ -779,9 +778,7 @@ fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32) -> ChainSt
             recipe.output_count().saturating_mul(batches),
         ),
         out_id: output.id.clone(),
-        secs: recipe.duration_secs * batches as f32,
-        batch_secs: recipe.duration_secs,
-        batches,
+        timing: recipe.timing(batches, scale),
         held: None,
     }
 }
@@ -1106,7 +1103,7 @@ pub(crate) enum PartsPlanView {
     Ready {
         steps: Vec<RecipePlanStep>,
         purchases: Vec<RecipePlanStep>,
-        secs: f32,
+        timing: CraftTiming,
         cost: u64,
     },
     Refused(String),
@@ -1142,7 +1139,7 @@ impl PartsPlanView {
             });
         let steps = plan.steps.iter().map(|step| {
             let recipe = recipes.design(&step.recipe);
-            let mut chain = chain_step(recipe, items, step.batches);
+            let mut chain = chain_step(recipe, items, step.batches, site.time_scale);
             chain.held = Some(step.held.clone());
             let mut row = plan_step(&chain, items, icons);
             for (need, (id, _)) in row.needs.iter_mut().zip(&recipe.inputs) {
@@ -1174,7 +1171,7 @@ impl PartsPlanView {
         Self::Ready {
             steps: steps.collect(),
             purchases: buys.collect(),
-            secs: plan.secs,
+            timing: plan.timing(site.time_scale),
             cost: plan.cost_cr(),
         }
     }
@@ -1182,13 +1179,13 @@ impl PartsPlanView {
 
 /// Render a Hull plan's totals and the same compact rows as Inventory Craft.
 pub(crate) fn spawn_parts_plan(area: &mut ChildSpawnerCommands, plan: &PartsPlanView) {
-    let (time, cost) = match plan {
-        PartsPlanView::Ready { secs, cost, .. } => {
-            (duration_text(*secs), format!("{} cr", cr_digits(*cost)))
+    let (timing, cost) = match plan {
+        PartsPlanView::Ready { timing, cost, .. } => {
+            (Some(*timing), format!("{} cr", cr_digits(*cost)))
         }
-        PartsPlanView::Refused(_) => ("-".to_string(), "-".to_string()),
+        PartsPlanView::Refused(_) => (None, "-".to_string()),
     };
-    spawn_kv(area, "Total time", text(time, TextRole::Value));
+    spawn_plan_time(area, timing, TextRole::Value.tone());
     spawn_kv(
         area,
         "Total cost",
@@ -1288,6 +1285,7 @@ pub(crate) struct PartsPlanKey {
     partner: Option<Entity>,
     sources: Vec<CraftSourceType>,
     stocks: CraftStocks,
+    time_scale: f64,
     load_g: (u64, u64),
     queue: Vec<(RecipeDesignId, u32, u32, u32)>,
 }
@@ -1300,6 +1298,7 @@ impl CraftSite {
             partner: self.partner,
             sources: self.sources.clone(),
             stocks: self.stocks.clone(),
+            time_scale: self.time_scale,
             load_g: self.load_g,
             queue: queue.map_or_else(Vec::new, |queue| {
                 queue
@@ -1329,7 +1328,12 @@ fn card_plan(
                     .steps
                     .iter()
                     .map(|step| {
-                        let mut row = chain_step(recipes.design(&step.recipe), items, step.batches);
+                        let mut row = chain_step(
+                            recipes.design(&step.recipe),
+                            items,
+                            step.batches,
+                            site.time_scale,
+                        );
                         row.held = Some(step.held.clone());
                         row
                     })
@@ -1345,7 +1349,7 @@ fn card_plan(
                         )
                     })
                     .collect(),
-                secs: plan.secs,
+                timing: plan.timing(site.time_scale),
                 cost_cr: plan.cost_cr(),
             };
         }
@@ -1435,7 +1439,13 @@ pub(crate) fn card_view(
     )
     .then(|| {
         let mut row = attach_ingredients(
-            recipe_batch(recipe, items, icons, batches, availability, true),
+            recipe_batch(
+                recipe,
+                items,
+                icons,
+                (batches, site.time_scale),
+                availability,
+            ),
             ids(),
             &ingredients,
         );
@@ -1601,6 +1611,7 @@ pub(crate) fn player_site(
             station_cr: pair.partner.map(|partner| ships.ship(partner).3),
             own_cr,
         },
+        time_scale: stations.time_scale(),
         load_g: (u64::from(hold.used_g(items)), u64::from(hold.capacity_g())),
         free_g: hold.free_g(items),
     })
@@ -2024,10 +2035,10 @@ fn plan_step(step: &ChainStepView, items: &GameItems, icons: &InterfaceIcons) ->
                 recipe_ingredient(items.design(&input.id), input.count, tally, icons, true)
             })
             .collect(),
-        duration_text(step.secs),
+        craft_time_text(step.timing.seconds()),
         icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
     );
-    row.time_tip = Some(format!("Base: {} s per batch\nBatches: {}\nCraft duration: 1.00x (no research modifier)\nEffective: {} s\nCraft Speed only affects Production.", step.batch_secs, step.batches, step.secs));
+    row.time_tip = Some(craft_time_tip(step.timing));
     row
 }
 
@@ -2099,26 +2110,17 @@ fn spawn_card_plan(
 
 /// Put both totals on the same right edge, including an unquoted dash.
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, plan: &CardPlanType) {
-    let (time, cost, tone) = match plan {
-        CardPlanType::Ready { secs, cost_cr, .. } => (
-            duration_text(*secs),
+    let (timing, cost, tone) = match plan {
+        CardPlanType::Ready {
+            timing, cost_cr, ..
+        } => (
+            Some(*timing),
             format!("{} cr", cr_digits(*cost_cr)),
             TextRole::Value.tone(),
         ),
-        CardPlanType::Blocked { .. } => {
-            ("-".to_string(), "-".to_string(), UiColorType::TextSecondary)
-        }
+        CardPlanType::Blocked { .. } => (None, "-".to_string(), UiColorType::TextSecondary),
     };
-    let total_tip = match plan {
-        CardPlanType::Ready { secs, .. } => craft_total_time_tip(*secs),
-        CardPlanType::Blocked { .. } => String::new(),
-    };
-    spawn_kv(
-        foot,
-        "Total time",
-        (Node::default(), Tooltip(total_tip), live_time_pick()),
-    )
-    .with_child(text_toned(time, TextRole::Value, tone));
+    spawn_plan_time(foot, timing, tone);
     spawn_kv(
         foot,
         "Total cost",
@@ -2129,13 +2131,49 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, plan: &CardPlanType) {
     );
 }
 
-/// Craft uses authored batch durations; only station Production is scaled.
-pub(crate) fn craft_total_time_tip(secs: f32) -> String {
-    format!("Base: {secs} s across the quoted batches\nCraft duration: 1.00x (no research modifier)\nEffective: {secs} s\nCraft Speed only affects Production.")
+/// Live work durations show fractional seconds; countdowns still round up.
+pub(crate) fn craft_time_text(secs: f64) -> String {
+    if secs > 0.0 && secs < 0.005 {
+        return format!("{secs:.2e} s");
+    }
+    let fixed = format!("{secs:.2}");
+    format!("{} s", fixed.trim_end_matches('0').trim_end_matches('.'))
+}
+
+/// The same formula on Inventory, Hull and Production live work.
+pub(crate) fn craft_time_tip(timing: CraftTiming) -> String {
+    let scale = timing.scale;
+    let decimals = if (scale * 100.0 - (scale * 100.0).round()).abs() < 1e-8 {
+        2
+    } else {
+        4
+    };
+    format!(
+        "{} x {scale:.decimals$} = {}",
+        craft_time_text(timing.base_secs),
+        craft_time_text(timing.seconds())
+    )
+}
+
+pub(crate) fn spawn_plan_time(
+    area: &mut ChildSpawnerCommands,
+    timing: Option<CraftTiming>,
+    tone: UiColorType,
+) {
+    let (time, tip) = match timing {
+        Some(timing) => (craft_time_text(timing.seconds()), craft_time_tip(timing)),
+        None => ("-".to_string(), String::new()),
+    };
+    spawn_kv(
+        area,
+        "Total time",
+        (Node::default(), Tooltip(tip), live_time_pick()),
+    )
+    .with_child(text_toned(time, TextRole::Value, tone));
 }
 
 /// A time label can show its tooltip without consuming input below it.
-pub(crate) fn live_time_pick() -> Pickable {
+fn live_time_pick() -> Pickable {
     Pickable {
         should_block_lower: false,
         is_hoverable: true,
@@ -2386,7 +2424,7 @@ pub(crate) fn sync_craft_view(
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
     let left = queue.map_or_else(
         || "-".to_string(),
-        |queue| duration_text(queue.remaining_secs(recipes)),
+        |queue| duration_text(queue.remaining_secs(recipes, site.time_scale)),
     );
     let run = queue
         .and_then(|queue| queue.steps.first())
@@ -2394,7 +2432,7 @@ pub(crate) fn sync_craft_view(
             let design = recipes.design(&front.recipe);
             TimeBar {
                 progress: front.progress(design),
-                left_secs: Some(front.remaining_secs(design)),
+                left_secs: Some(front.remaining_secs(design, site.time_scale)),
             }
         });
     for (field, text, run_bar) in &mut q_field {

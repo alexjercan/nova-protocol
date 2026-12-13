@@ -1158,7 +1158,7 @@ fn role_bonuses(
         let node = research.get(id)?;
         Some((
             format!("{} (Research)", node.name),
-            format!("Unlocked at the start. {}", node.about),
+            format!("Unlocked at the start. {}", node.description()),
         ))
     });
     let perks = role.fitted_section_perks.iter().filter_map(|id| {

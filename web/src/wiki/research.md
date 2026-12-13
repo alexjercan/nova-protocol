@@ -88,9 +88,9 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 ## Bonuses
 
-<!-- Readers: crates/nova_world_base/src/station_ledger.rs `batch_seconds`
+<!-- Readers: crates/nova_world_base/src/station_ledger.rs `production_batch_timing`
      (CraftTime, AmmoTime); crates/nova_gameplay/src/research.rs
-     `PlayerResearch::unit_secs` (ResearchTime);
+     `PlayerResearch::craft_time_scale` (CraftTime) and `PlayerResearch::unit_secs` (ResearchTime);
      crates/nova_scenario/src/objects/station.rs `queue_station_storage` and
      station_ledger.rs (StorageCap);
      crates/nova_ship/src/sections/railgun_section/firing.rs (RailRecoil) and
@@ -100,20 +100,20 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 | Bonus | What it changes | Nodes | Limit |
 | --- | --- | --- | --- |
-| Recipe time | The time of every batch in Production slots, whatever the recipe. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
-| Ammo recipe time | The time to craft a PDC round, torpedo or rail slug batch in Production slots. It never changes a weapon reload. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
+| Crafting time | Batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
+| Production ammo time | A separate multiplier for Ammo outputs in owned-station Production. It multiplies Craft Speed there. It does not change Inventory, Hull or reload times. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
 | Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
 | Storage cap | The size of your storage at this station. | Storage I, II: +25% each. III+: +5% per level | none |
 | Rail recoil | The recoil shove of a railgun on the hull you pilot. It never changes the slug. | Rail focus: -25% | 75% of the base shove |
 | Rail reload | The time of a railgun reload on the hull you pilot. It never changes the charge, the damage or the magazine. | Rail battery: -15% | 85% of the base time |
 
-A PDC round, torpedo or rail slug batch takes both recipe time and ammo recipe time. Recipe time and ammo recipe time do not change a craft you queue on your ship.
+In owned-station Production, a node held by both you and the station counts once. An ammo batch there uses both time scales. For example, Craft Speed I and Ammo time I multiply to 0.90 x 0.80 = 0.72. The floor applies to each scale before they multiply.
 
-A fixed time bonus adds to the others. A **gap** level then closes its share of what is left between your time and the limit, so each level gives less than the one before and the time never goes below the limit. With Craft Speed I and II a batch takes 80% of its base time; level 1 of Craft Speed III+ closes a tenth of the 40 points to the limit, so the batch takes 76%.
+Fixed bonuses for the same stat add. A **gap** level then closes its share of what is left between that scale and its floor. With Craft Speed I and II the scale is 80%; level 1 of Craft Speed III+ closes a tenth of the 40 points to the floor, so the scale is 76%.
 
 Rail recoil and rail reload come from your nodes only, and apply only to the hull you pilot at that moment. Another ship of yours that you do not pilot, and every NPC ship, gets none. When you leave the helm during a reload, the share done stays and the rest runs at the base rate. When you take the helm, the bonus applies to the rest.
 
-The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows recipe time and ammo recipe time.
+The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows the two duration bonuses that Production uses.
 
 ### Salvage Recovery
 
@@ -142,7 +142,7 @@ The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites*
 | Mining Beam | T1 | Electronics | 10 x 25 s, 1 P1 | Mining Beam | always |
 | Hull Repair | T1 | Structural parts | 10 x 20 s, 1 P1 | Hull plate and repair kit on board | always |
 | Twin PDC | T1 | Point Defence | 10 x 20 s, 1 P1 | Twin PDC Turret (Kinetic) | always, from 0.04 |
-| Craft Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Recipe time -10% | always, from 0.10 |
+| Craft Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | 10% faster crafting | always, from 0.10 |
 | Research Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Research time -10% | always, from 0.10 |
 | Ammo time I | T1 | Point Defence | 15 x 20 s, 1 P1 | Ammo recipe time -20% | half, from 0.12 |
 | Truss frames | T1 | Structural parts | 20 x 20 s, 1 P1 | Truss | half, from 0.20 |
@@ -157,7 +157,7 @@ The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites*
 | Armored hulls | T2 | Armor plate | 20 x 30 s, 1 P1 + 1 P2 | Reinforced Hull, Armoured Controller | always, from 0.30 |
 | Freight hulls | T2 | T2 metallurgy | 20 x 30 s, 1 P1 + 1 P2 | Cargo Hull, Tank Hull, Wide-Gate Docking Port | always, from 0.30 |
 | Deep mining | T2 | T2 metallurgy, Mining Beam | 15 x 30 s, 1 P1 + 1 P2 | Wide Intake, Long Mining Beam | half, from 0.30 |
-| Craft Speed II | T2 | T2 metallurgy, Craft Speed I | 30 x 30 s, 1 P1 + 1 P2 | Recipe time -10% | always, from 0.35 |
+| Craft Speed II | T2 | T2 metallurgy, Craft Speed I | 30 x 30 s, 1 P1 + 1 P2 | 10% faster crafting | always, from 0.35 |
 | Research Speed II | T2 | T2 metallurgy, Research Speed I | 25 x 30 s, 1 P2 | Research time -10% | always, from 0.35 |
 | Salvage Recovery I | T2 | T2 metallurgy | 25 x 30 s, 1 P2 | Salvage Recovery 10% | half, from 0.35 |
 | Storage I | T2 | T2 metallurgy | 25 x 30 s, 1 P2 | Storage cap +25% | half, from 0.40 |

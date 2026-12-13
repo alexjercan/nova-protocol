@@ -39,7 +39,7 @@ Your ship refines four ores into materials and assembles the materials into part
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | repair in flight or docked; rebuild docked at a station that rebuilds | Hull plates and repair kits fix a damaged section; a [rebuild](../interface/#the-hull) puts a lost one back. |
 
-A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
+A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock. Craft Speed applies to Ship and Station steps, including parts queued from Hull. Research changes the time left, not the work already done. Hover a live time for the calculation. The authored recipe still shows the base batch.
 
 | Ore | Mined from | Ask / bid |
 | --- | --- | --- |

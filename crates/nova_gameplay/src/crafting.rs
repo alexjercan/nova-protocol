@@ -13,9 +13,9 @@
 //! - At the station, else, while the ship is docked at, or is, a living
 //!   station that crafts the recipe ([`RecipeDesign::runs_at`]): the
 //!   recipe's tier is at most the station's native tier, or the station's
-//!   own [`StationResearch`] opens it. A station the player owns adds no
-//!   [`PlayerResearch`] to a craft; only its Production does
-//!   ([`CraftStationAt::new`]). The station takes the recipe's
+//!   own [`StationResearch`] opens it. Only Production adds the player's
+//!   recipe unlocks to an owned station ([`CraftStationAt::new`]). Player
+//!   Craft Speed applies in either mode. The station takes the recipe's
 //!   `station_fee_cr` per batch, none at a station the player owns
 //!   ([`CraftStationAt::owned`]).
 //!
@@ -57,8 +57,8 @@ pub mod prelude {
         plan_recipe_requirements, recipe_faults, recipe_floor_fault, recipe_making,
         recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
         ship_recipes, CraftInputSource, CraftModeType, CraftOffer, CraftPlan, CraftPlanStep,
-        CraftRefusalType, CraftStationAt, CraftStocks, CraftTake, CraftTierType, GameRecipes,
-        RecipeDesign, RecipeDesignId, RecipeRequirements, CRAFT_BATCHES_MAX,
+        CraftRefusalType, CraftStationAt, CraftStocks, CraftTake, CraftTierType, CraftTiming,
+        GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements, CRAFT_BATCHES_MAX,
     };
 }
 
@@ -212,7 +212,31 @@ pub struct RecipeDesign {
     pub tier: CraftTierType,
 }
 
+/// Authored work and its duration scale, for a batch or a chain of batches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CraftTiming {
+    /// The work in unmodified recipe seconds.
+    pub base_secs: f64,
+    /// Game seconds per unmodified recipe second.
+    pub scale: f64,
+}
+
+impl CraftTiming {
+    /// Game seconds this work takes at the current speed.
+    pub fn seconds(self) -> f64 {
+        self.base_secs * self.scale
+    }
+}
+
 impl RecipeDesign {
+    /// Timing for `batches` at the current duration scale.
+    pub fn timing(&self, batches: u32, scale: f64) -> CraftTiming {
+        CraftTiming {
+            base_secs: f64::from(self.duration_secs) * f64::from(batches),
+            scale,
+        }
+    }
+
     /// Whether the recipe runs at the living station `station`, the
     /// one the ship is docked at or is: at a station of its tier or above
     /// with no research node, and at a station whose research opens it.
@@ -690,11 +714,19 @@ pub struct CraftPlan {
     pub fee_cr: u64,
     /// What the buys cost, paid to the docked market at Craft.
     pub buy_cr: u64,
-    /// Game seconds the steps run, one after another.
-    pub secs: f32,
+    /// Unmodified recipe seconds across all steps.
+    pub base_secs: f64,
 }
 
 impl CraftPlan {
+    /// Timing of the whole chain at the current player duration scale.
+    pub fn timing(&self, scale: f64) -> CraftTiming {
+        CraftTiming {
+            base_secs: self.base_secs,
+            scale,
+        }
+    }
+
     /// The fees and the buys.
     pub fn cost_cr(&self) -> u64 {
         self.fee_cr + self.buy_cr
@@ -1174,16 +1206,21 @@ fn plan_chain(
         take.bought_cr = stocks.market[&take.item].price.buy_cr(take.bought);
     }
     let buy_cr: u64 = planner.takes.values().map(|take| take.bought_cr).sum();
-    let secs = steps
+    let base_secs = steps
         .iter()
-        .map(|step| recipes.design(&step.recipe).duration_secs * step.batches as f32)
+        .map(|step| {
+            recipes
+                .design(&step.recipe)
+                .timing(step.batches, 1.0)
+                .base_secs
+        })
         .sum();
     Ok(CraftPlan {
         steps,
         takes: planner.takes.into_values().collect(),
         fee_cr: planner.fee_cr,
         buy_cr,
-        secs,
+        base_secs,
     })
 }
 
@@ -1708,7 +1745,7 @@ mod tests {
         assert_eq!(take(&plan, "IronOre").from, vec![6]);
         assert_eq!(take(&plan, "IronPlate").made, 3);
         assert_eq!(take(&plan, "HullPlate").made, 2);
-        assert_eq!((plan.cost_cr(), plan.secs), (6, 56.0));
+        assert_eq!((plan.cost_cr(), plan.base_secs), (6, 56.0));
     }
 
     /// A merged step may not pass the batch cap: a craft whose chain needs

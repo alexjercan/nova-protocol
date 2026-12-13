@@ -2641,7 +2641,7 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         tier: CraftTierType::T1,
     };
     let seconds = |recipe: &RecipeDesign, set: &BTreeSet<ResearchNodeDesignId>| {
-        batch_seconds(recipe, set, &BTreeMap::new(), &items, &tree)
+        production_batch_timing(recipe, set, &BTreeMap::new(), &items, &tree).seconds()
     };
     assert_eq!(seconds(&station_recipe, &fast.0), 81.0);
     assert_eq!(seconds(&rounds_recipe(), &fast.0), 81.0);

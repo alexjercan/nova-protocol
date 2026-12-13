@@ -140,13 +140,12 @@ impl From<&str> for ResearchNodeDesignId {
     }
 }
 
-/// A stat a research node moves. Each stat has one reader.
+/// A stat a research node moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ResearchStatType {
-    /// The time of a recipe batch in the Production slots of a station that
-    /// holds the node, whatever site the recipe is authored for. Never a
-    /// Craft on the ship, never research time.
+    /// The time of a recipe batch in the player craft queue or owned-station
+    /// Production. Does not change research time.
     CraftTime,
     /// The time of a recipe batch whose output is Ammo, in the Production
     /// slots of a station that holds the node. Never a weapon reload.
@@ -254,6 +253,31 @@ pub enum ResearchEffectType {
     },
 }
 
+impl ResearchEffectType {
+    /// Effect text for Craft Speed, derived from the duration bonus or gap.
+    pub fn craft_speed_text(&self) -> Option<String> {
+        match self {
+            Self::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent,
+            } => Some(format!("{}% faster crafting", percent.unsigned_abs())),
+            Self::Approach {
+                stat: ResearchStatType::CraftTime,
+                percent,
+            } => {
+                let floor = 100
+                    + ResearchStatType::CraftTime
+                        .floor_percent()
+                        .expect("CraftTime floor");
+                Some(format!(
+                    "Each level closes {percent}% of the gap to {floor}% of base crafting time"
+                ))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// How a generated station comes to hold a node.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -317,6 +341,18 @@ pub struct ResearchNodeDesign {
 }
 
 impl ResearchNodeDesign {
+    /// Player-facing summary. For a standalone Craft Speed effect, use the
+    /// effect rather than the older authored description: changing content
+    /// copy alone would invalidate the catalog digest of existing saves.
+    pub fn description(&self) -> std::borrow::Cow<'_, str> {
+        if let [effect] = self.effects.as_slice() {
+            if let Some(text) = effect.craft_speed_text() {
+                return text.into();
+            }
+        }
+        self.about.as_str().into()
+    }
+
     /// The sections it opens, in authored order, each with the other node
     /// a conditional grant also needs.
     pub fn section_grants(&self) -> impl Iterator<Item = (&str, Option<&ResearchNodeDesignId>)> {
@@ -874,6 +910,11 @@ impl PlayerResearch {
     /// The nodes the player holds: the done ones and the granted ones.
     pub fn held(&self) -> BTreeSet<ResearchNodeDesignId> {
         self.done.union(&self.granted).cloned().collect()
+    }
+
+    /// The duration scale of both modes of the player craft queue.
+    pub fn craft_time_scale(&self, tree: &GameResearchTree) -> f64 {
+        tree.scale(&self.held(), &self.levels, ResearchStatType::CraftTime)
     }
 
     /// Whether the player holds `node`, done or granted.

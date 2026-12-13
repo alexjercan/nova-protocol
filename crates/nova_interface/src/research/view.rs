@@ -342,8 +342,8 @@ pub(crate) fn clock_text(secs: f32) -> String {
 /// The word of a bonus stat on the station panel.
 pub(crate) fn stat_word(stat: ResearchStatType) -> &'static str {
     match stat {
-        ResearchStatType::CraftTime => "Recipe time",
-        ResearchStatType::AmmoTime => "Ammo recipe time",
+        ResearchStatType::CraftTime => "Crafting time",
+        ResearchStatType::AmmoTime => "Production ammo time",
         ResearchStatType::ResearchTime => "Research time",
         ResearchStatType::StorageCap => "Storage cap",
         ResearchStatType::RailRecoil => "Rail recoil",
@@ -494,16 +494,17 @@ impl ResearchContent<'_> {
 
     /// One `effect` of `node`.
     fn effect(&self, node: &ResearchNodeDesign, effect: &ResearchEffectType) -> EffectRow {
+        let description = node.description();
         let about = |label: String, kind: &'static str| {
             let (icon, tone) = if kind == "Tier" {
                 (self.icons.research_tier.clone(), UiColorType::Research)
             } else {
                 (self.icons.research_bonus.clone(), UiColorType::Nav)
             };
-            let body = if node.about.is_empty() || node.about == label {
+            let body = if description.is_empty() || description == label {
                 label.clone()
             } else {
-                format!("{label}\n{}", node.about)
+                format!("{label}\n{description}")
             };
             EffectRow {
                 label,
@@ -511,6 +512,9 @@ impl ResearchContent<'_> {
                 hover: EffectHoverType::About { body, icon, tone },
             }
         };
+        if let Some(text) = effect.craft_speed_text() {
+            return about(text, "Bonus");
+        }
         match effect {
             ResearchEffectType::ResearchTier(tier) => {
                 about(format!("Research {}", tier.tag()), "Tier")

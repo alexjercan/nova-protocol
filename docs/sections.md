@@ -298,7 +298,14 @@ while a `Station` step of a recipe the player now holds still waits for a
 station), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
-so the TAB interface holds it. A step turns its held inputs into output per
+so the TAB interface holds it. The player's held `CraftTime` scales the time
+in either mode. A batch saves `elapsed_secs` as unmodified recipe seconds
+of work. Research changes the rate of future work, not the work already
+done. The view converts the remaining work with the current scale.
+`settle_player_research` runs after the craft tick, so a completion changes
+the rate from the next tick. Owned-station Production still compares its
+banked game seconds with the current batch duration, and applies its separate
+`AmmoTime` scale only to Ammo outputs. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
 units it owes, the earliest queued first, and the rest enters the cargo. A
 batch whose output does not fit waits at its end. A `Station` step waits

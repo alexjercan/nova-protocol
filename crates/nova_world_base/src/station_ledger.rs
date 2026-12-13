@@ -25,7 +25,7 @@
 //!   research at the station, its own and the player's
 //!   ([`PlayerResearch::at_station`]): [`ResearchStatType::CraftTime`] for
 //!   every batch and [`ResearchStatType::AmmoTime`] also for a recipe that
-//!   makes Ammo ([`batch_seconds`]).
+//!   makes Ammo ([`production_batch_timing`]).
 //! - A settle moves the station's storage cap to the
 //!   [`ResearchStatType::StorageCap`] bonus at the station, the player's
 //!   levels included. The player's research queue is no station's: it runs
@@ -97,14 +97,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
-    GamePriceTable, GameRecipes, GameResearchTree, HireContract, ItemCategoryType, ItemDesignId,
-    ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
-    ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule, StationMarker,
-    StationResearch, StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
-    WorldClock,
+    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt,
+    CraftTiming, GameItems, GamePriceTable, GameRecipes, GameResearchTree, HireContract,
+    ItemCategoryType, ItemDesignId, ItemTradeType, MineOreType, OwnedShipMarker,
+    OwnedStationMarker, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PriceTable,
+    RecipeDesign, RecipeDesignId, ResearchNodeDesignId, ResearchStatType, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StationAdvancement, StationAssignment, StationBuilds,
+    StationEconomyRule, StationMarker, StationResearch, StationStorage, TradeIntent, TradeKeepType,
+    TraderMarket, WorkerRunType, WorldClock,
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
@@ -112,8 +112,8 @@ use nova_scenario::prelude::{
     SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
-    cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
-    ShipHelmOrder, FLEET_SIDES,
+    cancel_ship_order, AIFollow, AISpaceshipMarker, CraftJobSystems, DockedShip,
+    DockingReleaseRequest, ShipHelmOrder, FLEET_SIDES,
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, ThawedAfter};
 
@@ -228,7 +228,7 @@ impl StationLedger {
 
     /// How far slot `slot` is through its batch at play second `now`, 0 to
     /// 1: the banked time plus the time since the last settle, over the
-    /// batch time ([`batch_seconds`]) under the research at the station
+    /// batch time ([`production_batch_timing`]) under the research at the station
     /// (`set`). 0 while the slot runs nothing, is not bought, or the
     /// station's hold (`hold`) lacks a batch's inputs or its output's room.
     /// The Production tab reads it between settles, so its bars move each
@@ -254,30 +254,27 @@ impl StationLedger {
             return 0.0;
         }
         let banked = slot.banked_seconds + (now - self.settled_at).max(0.0);
-        let duration = batch_seconds(recipe, set, levels, items, tree).max(f64::EPSILON);
-        (banked / duration).fract() as f32
+        let duration = production_batch_timing(recipe, set, levels, items, tree).seconds();
+        (banked / duration).clamp(0.0, 1.0) as f32
     }
 }
 
-/// One batch of `recipe` in a Production slot of a station whose research,
-/// its own and the player's, is `set` at the player's `levels`, in
-/// seconds: the recipe's time scaled by the [`ResearchStatType::CraftTime`]
-/// scale, and also by the [`ResearchStatType::AmmoTime`] scale for a recipe
-/// whose output is Ammo ([`GameResearchTree::scale`]). The batch runs at the
-/// station, so a recipe that also runs on a ship takes the same scale.
-pub fn batch_seconds(
+/// Timing of one batch in an owned station's Production slot. `set` is
+/// the union of the station's and player's held nodes, so no node counts
+/// twice. Only Production compounds CraftTime with the separate AmmoTime
+/// scale, and only for an Ammo output.
+pub fn production_batch_timing(
     recipe: &RecipeDesign,
     set: &BTreeSet<ResearchNodeDesignId>,
     levels: &BTreeMap<ResearchNodeDesignId, u32>,
     items: &GameItems,
     tree: &GameResearchTree,
-) -> f64 {
-    let mut seconds =
-        f64::from(recipe.duration_secs) * tree.scale(set, levels, ResearchStatType::CraftTime);
-    if items.design(&recipe.output.0).category == ItemCategoryType::Ammo {
-        seconds *= tree.scale(set, levels, ResearchStatType::AmmoTime);
+) -> CraftTiming {
+    let mut scale = tree.scale(set, levels, ResearchStatType::CraftTime);
+    if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
+        scale *= tree.scale(set, levels, ResearchStatType::AmmoTime);
     }
-    seconds
+    recipe.timing(1, scale)
 }
 
 /// One production slot of an owned station: the recipe it runs and the time
@@ -837,7 +834,7 @@ fn produce_slot(
         return;
     };
     let recipe = world.recipes.design(id);
-    let duration = batch_seconds(recipe, set, levels, world.items, world.tree);
+    let duration = production_batch_timing(recipe, set, levels, world.items, world.tree).seconds();
     slot.banked_seconds += dt;
     loop {
         if !batch_fits(recipe, hold, world.items) {
@@ -1261,7 +1258,8 @@ pub(crate) fn build(app: &mut App) {
             own_station_workers,
             settle_thawed_ledgers,
             settle_live_ledgers,
-            settle_player_research,
+            // Both craft clocks spend this frame before a completion changes their speed.
+            settle_player_research.after(CraftJobSystems),
             apply_station_ledger_commands,
             apply_research_commands,
             derive_researched_builds,

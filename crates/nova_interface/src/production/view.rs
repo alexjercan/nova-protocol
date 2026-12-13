@@ -7,7 +7,7 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::StateChipType;
 use nova_world_base::prelude::{
-    batch_seconds, slot_block, SlotBlockType, StationLedger, StationLedgers,
+    production_batch_timing, slot_block, SlotBlockType, StationLedger, StationLedgers,
 };
 
 use crate::stations::StationsReads;
@@ -91,14 +91,7 @@ pub(crate) struct SlotRun {
     /// Whole seconds to the batch's end, while it runs.
     pub(crate) left_secs: Option<u32>,
     /// The batch's timing, while a recipe is set.
-    pub(crate) timing: Option<BatchTime>,
-}
-
-/// The authored and effective seconds of one Production batch.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct BatchTime {
-    pub(crate) base_secs: f32,
-    pub(crate) effective_secs: f64,
+    pub(crate) timing: Option<CraftTiming>,
 }
 
 /// What a Blocked slot reads beside its State when every input is on hand
@@ -177,8 +170,7 @@ pub(crate) fn slot_run(
     else {
         return SlotRun::default();
     };
-    let effective_secs = batch_seconds(recipe, &station.set, &station.levels, items, tree);
-    let duration = effective_secs as f32;
+    let timing = production_batch_timing(recipe, &station.set, &station.levels, items, tree);
     let running = slot_block(recipe, station.hold, items).is_none();
     let progress = station.ledger.slot_progress(
         slot,
@@ -188,11 +180,8 @@ pub(crate) fn slot_run(
     );
     SlotRun {
         progress,
-        left_secs: running.then(|| (duration * (1.0 - progress)).ceil().max(0.0) as u32),
-        timing: Some(BatchTime {
-            base_secs: recipe.duration_secs,
-            effective_secs,
-        }),
+        left_secs: running.then(|| (timing.seconds() * f64::from(1.0 - progress)).ceil() as u32),
+        timing: Some(timing),
     }
 }
 

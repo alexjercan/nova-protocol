@@ -167,7 +167,7 @@ pub(crate) struct ProductionView {
         Vec<AddSlotRow>,
         Option<GeneratedBodyId>,
     )>,
-    pub(crate) detail: Option<(SlotDetail, Option<BatchTime>)>,
+    pub(crate) detail: Option<(SlotDetail, Option<CraftTiming>)>,
 }
 
 /// The Production pane's body.
