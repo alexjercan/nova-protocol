@@ -3025,6 +3025,7 @@ pub(crate) mod fixture {
                     industrial: format!("industrial_{index}"),
                     scavenger: format!("scavenger_{index}"),
                     armored: format!("armored_{index}"),
+                    station: None,
                 },
                 ..Default::default()
             })

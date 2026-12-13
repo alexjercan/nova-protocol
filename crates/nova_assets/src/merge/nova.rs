@@ -474,6 +474,7 @@ fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, Strin
             industrial: style("industrial")?,
             scavenger: style("scavenger")?,
             armored: style("armored")?,
+            station: Some(style("station")?),
         },
     })
 }

@@ -567,7 +567,6 @@ faction_profile broken/market {
     station = {
       colors = { top = ("#aaaaaa", 0.5, 0.5), wall = ("#444444", 0.7, 0.2) }
       style = broken/outpost
-      blueprints = [broken/outpost]
       cargo = [broken/broken_stock]
     }
   }

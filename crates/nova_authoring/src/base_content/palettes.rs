@@ -140,6 +140,8 @@ fn shaded_palette(
             industrial: INDUSTRIAL_STYLE_ID.to_string(),
             scavenger: SALVAGE_STYLE_ID.to_string(),
             armored: ARMOURED_STYLE_ID.to_string(),
+            // Base stations keep their archetype's style.
+            station: None,
         },
     }
 }

@@ -863,7 +863,30 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let mut station_cargo_ids: BTreeSet<SlashId> = BTreeSet::new();
     for profile in faction_profiles.values() {
         let start = errors.len();
+        // The open world names civilizations from the seed and builds their
+        // hulls shape first; neither reads a pool yet. Refused, not dropped,
+        // until a runtime reads them.
+        if !profile.name_variants.is_empty() {
+            errors.push(CompileError::new(
+                "unsupported_name_variants",
+                format!(
+                    "faction_profile `{}`: `name_variants` is not supported yet; civilization \
+                     names come from the world seed",
+                    profile.id
+                ),
+            ));
+        }
         for (role_name, role) in &profile.roles {
+            if !role.blueprints.is_empty() {
+                errors.push(CompileError::new(
+                    "unsupported_blueprints",
+                    format!(
+                        "faction_profile `{}` role `{role_name}`: `blueprints` is not supported \
+                         yet; the open world generates every {role_name} hull",
+                        profile.id
+                    ),
+                ));
+            }
             if !styles.contains_key(&role.style) {
                 errors.push(CompileError::new(
                     "unknown_style",
@@ -872,22 +895,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                         profile.id, role.style
                     ),
                 ));
-            }
-            for bp in &role.blueprints {
-                let exists = if role_name == "station" {
-                    stations.contains_key(bp)
-                } else {
-                    ships.contains_key(bp)
-                };
-                if !exists {
-                    errors.push(CompileError::new(
-                        "unknown_blueprint",
-                        format!(
-                            "faction_profile `{}` role `{role_name}` references unknown blueprint `{bp}`",
-                            profile.id
-                        ),
-                    ));
-                }
             }
             for c_id in &role.cargo {
                 if !cargo_tables.contains_key(c_id) {

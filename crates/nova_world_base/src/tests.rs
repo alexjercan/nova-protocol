@@ -164,6 +164,115 @@ fn the_open_world_describes_the_same_sectors_in_any_visit_order() {
     assert_eq!(forward, strided, "a strided walk changed a sector");
 }
 
+/// A generated station wears the station style its civilization's palette
+/// names, and its archetype's own style when the palette names none, as the
+/// streamed sector spawns it. Arming refuses a palette station style that no
+/// loaded style authors.
+#[test]
+fn a_generated_station_wears_its_palette_station_style_else_its_archetype_style() {
+    use nova_scenario::prelude::StationDesignSource;
+    use nova_ship::prelude::ShipStyleConfig;
+
+    let armed_with = |station_style: &dyn Fn(usize) -> Option<String>, authored: bool| {
+        let fixture = styles();
+        let palettes: Vec<_> = fixture
+            .palettes
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, mut palette)| {
+                palette.styles.station = station_style(index);
+                palette
+            })
+            .collect();
+        let mut authored_styles = fixture.styles.clone();
+        if authored {
+            authored_styles.extend(
+                palettes
+                    .iter()
+                    .filter_map(|palette| palette.styles.station.clone())
+                    .map(|id| ShipStyleConfig { id, ..default() }),
+            );
+        }
+        NovaLayeredWorld::from_loaded(
+            &loaded(),
+            &GameStyles::new(authored_styles, palettes),
+            &nova_gameplay::test_support::test_items(),
+            &crate::test_support::fixture_recipes(),
+            &crate::test_support::fixture_research(),
+            &crate::test_support::fixture_cargo(),
+            WorldExtentType::Unbounded,
+        )
+    };
+    let stations = |generator: NovaLayeredWorld| {
+        let config = WorldConfig {
+            generator,
+            ..session_config()
+        };
+        let mut worn = Vec::new();
+        for coord in desired_sectors(SectorCoord::ORIGIN, config.active_radius) {
+            let description = generate_sector(&config, coord)
+                .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
+            for station in description.stations() {
+                let StationDesignSource::Inline(design) = &station.spawn.design else {
+                    panic!("station {} spawns an inline design", station.id);
+                };
+                let palette = config
+                    .generator
+                    .parts()
+                    .palette(station.civilization)
+                    .clone();
+                worn.push((
+                    station.id.to_string(),
+                    palette,
+                    design.hull.presentation.style.clone(),
+                ));
+            }
+        }
+        assert!(!worn.is_empty(), "the window must hold a generated station");
+        worn
+    };
+    let archetype_styles: Vec<&str> = StationArchetypeType::ALL
+        .into_iter()
+        .map(StationArchetypeType::style_id)
+        .collect();
+
+    let named = armed_with(&|index| Some(format!("station_{index}")), true)
+        .expect("every palette station style is authored");
+    for (id, palette, style) in stations(named) {
+        let index = palette
+            .as_str()
+            .strip_prefix("palette_")
+            .expect("a fixture palette id");
+        assert_eq!(
+            style.as_deref(),
+            Some(format!("station_{index}").as_str()),
+            "station {id} of {palette} wears its palette's station style"
+        );
+    }
+
+    let unnamed = armed_with(&|_| None, true).expect("the fixture arms");
+    for (id, palette, style) in stations(unnamed) {
+        assert!(
+            style
+                .as_deref()
+                .is_some_and(|style| archetype_styles.contains(&style)),
+            "station {id} of {palette} wears an archetype style, not {style:?}"
+        );
+    }
+
+    let faults = armed_with(&|index| Some(format!("station_{index}")), false)
+        .expect_err("an unauthored palette station style refuses the world");
+    assert!(
+        faults.iter().any(|fault| matches!(
+            fault,
+            ShipPartFault::MissingPaletteStationStyle { palette, style }
+                if palette.as_str() == "palette_0" && style == "station_0"
+        )),
+        "{faults:?}"
+    );
+}
+
 /// Every planned ship but a station worker is a goods and credit source: each
 /// in the live window carries stock its resolved hold fits and a positive
 /// balance in its condition's band, and a wreck's mixed stock need not hold a

@@ -99,6 +99,8 @@ impl NovaLayeredWorld {
     /// Every fault [`ShipPartSnapshot::build`] finds in the loaded sections,
     /// [`ShipPartFault::MissingRoleStyle`] for each palette role style
     /// `styles` does not hold,
+    /// [`ShipPartFault::MissingPaletteStationStyle`] for each palette
+    /// station style it does not hold,
     /// [`ShipPartFault::MissingStationStyle`] for each station archetype
     /// whose [`StationArchetypeType::style_id`] it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
@@ -139,6 +141,25 @@ impl NovaLayeredWorld {
                 style: style.to_string(),
             })
             .collect();
+        faults.extend(
+            styles
+                .palettes
+                .iter()
+                .filter_map(|palette| {
+                    palette
+                        .styles
+                        .station
+                        .as_ref()
+                        .map(|style| (palette, style))
+                })
+                .filter(|(_, style)| styles.get_style(style).is_none())
+                .map(
+                    |(palette, style)| ShipPartFault::MissingPaletteStationStyle {
+                        palette: palette.id.clone(),
+                        style: style.clone(),
+                    },
+                ),
+        );
         faults.extend(
             StationArchetypeType::ALL
                 .into_iter()

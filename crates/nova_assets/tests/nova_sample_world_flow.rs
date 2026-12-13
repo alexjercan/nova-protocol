@@ -127,20 +127,19 @@ fn write_sample_world(root: &Path) {
         "    { id = \"scoop\", section = base/cargo_scoop, pos = (0, 1, 1), rot = (0, 180, 0) },\n",
     );
     source.push_str(PLAYER_FLOW);
-    source.push_str("\nfaction_profile base/guild {\n  name = \"Miners Guild\"\n  name_variants = [\"Ironhand Guild\"]\n  roles {\n");
-    for (role, color, blueprint) in [
-        ("civilian", "#7a663d", "courier"),
-        ("industrial", "#5c6d7a", "courier"),
-        ("scavenger", "#553f2c", "courier"),
-        ("armored", "#364155", "courier"),
-        ("station", "#2c535a", "outpost"),
+    source.push_str("\nfaction_profile base/guild {\n  name = \"Miners Guild\"\n  roles {\n");
+    for (role, color) in [
+        ("civilian", "#7a663d"),
+        ("industrial", "#5c6d7a"),
+        ("scavenger", "#553f2c"),
+        ("armored", "#364155"),
+        ("station", "#2c535a"),
     ] {
         source.push_str(&format!(
             r##"
     {role} = {{
       colors = {{ top = ("{color}", 0.65, 0.35), wall = ("#3a352c", 0.8, 0.25) }}
       style = base/industrial
-      blueprints = [base/{blueprint}]
       cargo = [base/station_trade]
     }}"##,
         ));
@@ -326,6 +325,11 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
     assert_eq!(
         guild.roles.industrial.top.color,
         Color::LinearRgba(Srgba::hex("#5c6d7a").unwrap().into())
+    );
+    assert_eq!(
+        guild.styles.station.as_deref(),
+        Some("base/industrial"),
+        "a profile's station role style dresses its generated stations"
     );
 
     let tables = nova.asteroid_mined_tables("base/iron_rock").unwrap();

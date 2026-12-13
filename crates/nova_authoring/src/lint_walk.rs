@@ -649,8 +649,25 @@ fn lint_bundle<'a>(
     }
 
     // Palette role styles: every palette THIS bundle ships dresses each
-    // generated ship role in a visible style.
+    // generated ship role, and its stations when it names a station style,
+    // in a visible style.
     for palette in &bundle.palettes {
+        if let Some(style) = &palette.styles.station {
+            if known_styles.get_style(style).is_none() {
+                issues.push((
+                    bundle.id.clone(),
+                    bundle.file_of("palette", palette.id.as_str()),
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: palette.id.to_string(),
+                        message: format!(
+                            "palette '{}' dresses stations in unknown style '{style}'",
+                            palette.id
+                        ),
+                    },
+                ));
+            }
+        }
         for role in ShipRoleType::ALL {
             let style = palette.styles.get(role);
             if known_styles.get_style(style).is_none() {
@@ -1621,6 +1638,7 @@ fn build_report(
                 ShipPartFault::TooFewPalettes { .. } => (&bundle.id, "", "palettes"),
                 ShipPartFault::InvalidResearch(id) => (&bundle.id, "research node", id.as_str()),
                 ShipPartFault::MissingRoleStyle { .. }
+                | ShipPartFault::MissingPaletteStationStyle { .. }
                 | ShipPartFault::MissingStationStyle { .. }
                 | ShipPartFault::MissingStationPart { .. } => {
                     unreachable!(

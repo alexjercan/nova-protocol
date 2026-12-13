@@ -151,8 +151,8 @@ impl PaletteRolesConfig {
     }
 }
 
-/// The cladding style id a palette's generated ships of each role wear.
-/// Every field is required. Stations wear their archetype's style.
+/// The cladding style id a palette's generated ships of each role wear, and
+/// the one its generated stations wear. Every field is required in RON.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -165,6 +165,9 @@ pub struct PaletteRoleStylesConfig {
     pub scavenger: String,
     /// Armored hulls.
     pub armored: String,
+    /// Generated stations. `None` keeps each station archetype's own style;
+    /// a `.nova` `faction_profile` always names one.
+    pub station: Option<String>,
 }
 
 impl PaletteRoleStylesConfig {

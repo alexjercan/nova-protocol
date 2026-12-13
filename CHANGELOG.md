@@ -116,7 +116,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted.
 - `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry the parts taken from cargo and each section's share.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
-- New content kind `Palette`: a finish per role and for stations, and a style per ship role. Lint refuses a hue near key magenta, a style no `Style` authors, and under 8 palettes. The editor makes them.
+- New content kind `Palette`: finishes per role and station, a style per ship role, an optional station style. Lint refuses a hue near magenta, unknown styles, under 8 palettes. The editor makes them.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
 - A ship design may name `palette: Some((id, role))` in its presentation; lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
@@ -155,7 +155,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Mods may list `.nova` files in the bundle manifest: the game compiles them and loads them beside RON content, and reports each compile error at load. Base content is still RON.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run only `OnItemUsed` repair, `OnAsteroidMined` drops, `OnDestroyed` cargo ejection and `OnDamage` `destroy_ship`. The compiler refuses any other event, filter or action.
-- A `.nova` `faction_profile` names one style per ship role, and the civilization's generated ships of that role wear it.
+- A `.nova` `faction_profile` names a style per ship role and for stations, worn by its generated hulls. The compiler refuses role `blueprints` and `name_variants` for now.
 
 ### Interface & HUD
 

@@ -1370,7 +1370,11 @@ impl<'a> StationDraw<'a> {
                 // The base voice, as a generated ship wears it: an unset cue
                 // reads as a mute hull.
                 presentation: ShipPresentationConfig {
-                    style: Some(self.request.archetype.style_id().to_string()),
+                    style: Some(
+                        self.parts
+                            .station_style(self.request.civilization, self.request.archetype)
+                            .to_string(),
+                    ),
                     palette: Some(ShipPaletteConfig {
                         id: self.parts.palette(self.request.civilization).clone(),
                         role: PaletteRoleType::Station,

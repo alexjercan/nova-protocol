@@ -259,6 +259,14 @@ pub enum ShipPartFault {
         /// The style id the palette names for it.
         style: String,
     },
+    /// No loaded style has the id a palette names for its generated
+    /// stations.
+    MissingPaletteStationStyle {
+        /// The palette.
+        palette: FactionPaletteDesignId,
+        /// The style id the palette names for its stations.
+        style: String,
+    },
     /// No loaded style has the id an archetype's generated stations wear.
     MissingStationStyle {
         /// The archetype.
@@ -331,6 +339,11 @@ impl fmt::Display for ShipPartFault {
                 "palette '{palette}' dresses {} ships in style '{style}', and no loaded content \
                  authors it",
                 role.label()
+            ),
+            Self::MissingPaletteStationStyle { palette, style } => write!(
+                f,
+                "palette '{palette}' dresses stations in style '{style}', and no loaded content \
+                 authors it"
             ),
             Self::MissingStationStyle { archetype, style } => write!(
                 f,
@@ -564,6 +577,20 @@ impl ShipPartSnapshot {
     /// The style id ships of `role` wear in `civilization`'s palette.
     pub fn role_style(&self, civilization: CivilizationId, role: ShipRoleType) -> &str {
         self.palettes[self.palette(civilization)].get(role)
+    }
+
+    /// The style id a station of `archetype` that `civilization` keeps
+    /// wears: its palette's station style when the palette names one, else
+    /// the archetype's own ([`StationArchetypeType::style_id`]).
+    pub fn station_style(
+        &self,
+        civilization: CivilizationId,
+        archetype: StationArchetypeType,
+    ) -> &str {
+        self.palettes[self.palette(civilization)]
+            .station
+            .as_deref()
+            .unwrap_or(archetype.style_id())
     }
 
     /// Every pack id, sorted. Each is one source a generator weighs equally.

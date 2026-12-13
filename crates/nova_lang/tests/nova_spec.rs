@@ -389,18 +389,15 @@ station base/outpost {
 
 faction_profile base/guild {
   name = "Miners Guild"
-  name_variants = ["Ironhand Guild", "Deepbelt Syndicate"]
   roles {
     civilian = {
       colors = { top = ("#7a663d", 0.65, 0.35), wall = ("#3a352c", 0.8, 0.25) }
       style = base/industrial
-      blueprints = [base/courier]
       cargo = [base/raider_hold]
     }
     station = {
       colors = { top = ("#5c6d7a", 0.55, 0.45), wall = ("#2c353a", 0.75, 0.3) }
       style = base/industrial
-      blueprints = [base/outpost]
       cargo = [base/station_trade]
     }
   }
@@ -1038,7 +1035,6 @@ faction_profile base/f {
     station = {
       colors = { top = ("#aaaaaa", 0.5, 0.5), wall = ("#444444", 0.7, 0.2) }
       style = base/s
-      blueprints = [base/st]
       cargo = [base/market]
     }
   }
@@ -1394,6 +1390,53 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             (error.location().file, error.location().span.line),
             (handler_file, 1),
             "{handler}: the refusal is charged to the handler"
+        );
+    }
+}
+
+/// The open world names civilizations from the seed and generates every
+/// hull, so a `faction_profile` name pool or role blueprint list fails at the
+/// profile's declaration instead of being dropped.
+#[test]
+fn faction_profile_pools_the_world_does_not_read_fail_at_their_declaration() {
+    let cases = [
+        (
+            "faction_profile base/named {\n  name = \"Named\"\n  name_variants = [\"Ironhand Guild\"]\n  roles {\n  }\n}",
+            "unsupported_name_variants",
+            "`name_variants` is not supported yet",
+        ),
+        (
+            "faction_profile base/built {\n  name = \"Built\"\n  roles {\n    civilian = {\n      colors = { top = (\"#7a663d\", 0.65, 0.35), wall = (\"#3a352c\", 0.8, 0.25) }\n      style = base/industrial\n      blueprints = [base/courier]\n      cargo = [base/raider_hold]\n    }\n  }\n}",
+            "unsupported_blueprints",
+            "role `civilian`: `blueprints` is not supported yet",
+        ),
+    ];
+    for (profile, code, reason) in cases {
+        let mut files = parse_files(&[
+            BASE_CONSTS_NOVA,
+            BASE_ITEMS_NOVA,
+            BASE_SECTIONS_NOVA,
+            BASE_RECIPES_NOVA,
+            BASE_RESEARCH_NOVA,
+            BASE_CARGO_EVENTS_NOVA,
+            BASE_WORLD_NOVA,
+        ]);
+        let profile_file = files.len();
+        files.push(parse_nova(profile).expect("the profile parses"));
+        let errs = compile_world(&[ModPackage {
+            id: "base".to_string(),
+            dependencies: vec![],
+            files,
+        }])
+        .expect_err(profile);
+        assert_eq!(errs.len(), 1, "{profile}: {errs:?}");
+        let error = &errs[0];
+        assert_eq!(error.code, code, "{profile}: {error}");
+        assert!(error.message.contains(reason), "{profile}: {error}");
+        assert_eq!(
+            (error.location().file, error.location().span.line),
+            (profile_file, 1),
+            "{profile}: the refusal is charged to the profile"
         );
     }
 }

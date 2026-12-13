@@ -119,6 +119,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -241,6 +242,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -363,6 +365,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -485,6 +488,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -607,6 +611,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -729,6 +734,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -851,6 +857,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -973,6 +980,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1095,6 +1103,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1217,6 +1226,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1339,6 +1349,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1461,6 +1472,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1583,6 +1595,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1705,6 +1718,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
     Palette((
@@ -1827,6 +1841,7 @@
             industrial: "industrial",
             scavenger: "salvage",
             armored: "armoured",
+            station: None,
         ),
     )),
 ]
