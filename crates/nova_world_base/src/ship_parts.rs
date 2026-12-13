@@ -38,7 +38,8 @@ use nova_gameplay::prelude::{
 };
 use nova_ship::prelude::{
     cell_grid_fit, oriented_part, CellGridFault, FactionPaletteConfig, FactionPaletteDesignId,
-    SectionCollider, SectionConfig, SectionKind, TurretJoint, GRID_EPSILON, MIN_FACTION_PALETTES,
+    PaletteRoleStylesConfig, SectionCollider, SectionConfig, SectionKind, TurretJoint,
+    GRID_EPSILON, MIN_FACTION_PALETTES,
 };
 
 use crate::station_layout::StationArchetypeType;
@@ -248,12 +249,15 @@ pub enum ShipPartFault {
         /// [`CellGridFault::ObliqueExit`] or [`CellGridFault::SocketOnExitFace`].
         fault: CellGridFault,
     },
-    /// No loaded style has the id a role's generated ships wear.
+    /// No loaded style has the id a palette names for a role's generated
+    /// ships.
     MissingRoleStyle {
+        /// The palette.
+        palette: FactionPaletteDesignId,
         /// The role.
         role: ShipRoleType,
-        /// Its [`role_style_id`].
-        style: &'static str,
+        /// The style id the palette names for it.
+        style: String,
     },
     /// No loaded style has the id an archetype's generated stations wear.
     MissingStationStyle {
@@ -318,9 +322,14 @@ impl fmt::Display for ShipPartFault {
                  and armed ship of that research alone needs one"
             ),
             Self::UnlanedExit { pack, id, fault } => write!(f, "section '{id}' ({pack}) {fault}"),
-            Self::MissingRoleStyle { role, style } => write!(
+            Self::MissingRoleStyle {
+                palette,
+                role,
+                style,
+            } => write!(
                 f,
-                "{} ships wear style '{style}', and no loaded content authors it",
+                "palette '{palette}' dresses {} ships in style '{style}', and no loaded content \
+                 authors it",
                 role.label()
             ),
             Self::MissingStationStyle { archetype, style } => write!(
@@ -347,15 +356,15 @@ pub struct ShipPartSnapshot {
     sources: Vec<String>,
     parts: Vec<ShipPart>,
     excluded: BTreeMap<String, ShipPartExclusionType>,
-    palettes: Vec<FactionPaletteDesignId>,
+    palettes: BTreeMap<FactionPaletteDesignId, PaletteRoleStylesConfig>,
     research: GameResearchTree,
     content_hash: u64,
 }
 
 impl ShipPartSnapshot {
     /// Validate `packs` as one effective catalog, in any order, and collect
-    /// its usable parts, with the ids of the faction `palettes` the world
-    /// deals to its civilizations and the merged `research` tree that
+    /// its usable parts, with the faction `palettes` the world deals to its
+    /// civilizations (their ids and role styles) and the merged `research` tree that
     /// decides which parts a civilization knows. Returns every pack,
     /// definition, stat and palette fault, not only the first; the families
     /// of the universal research are checked once those are clear. The tree's own rules are
@@ -374,11 +383,9 @@ impl ShipPartSnapshot {
         if !faults.is_empty() {
             return Err(faults);
         }
-        let palettes: Vec<FactionPaletteDesignId> = palettes
+        let palettes: BTreeMap<FactionPaletteDesignId, PaletteRoleStylesConfig> = palettes
             .iter()
-            .map(|palette| palette.id.clone())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
+            .map(|palette| (palette.id.clone(), palette.styles.clone()))
             .collect();
 
         let mut by_id: BTreeMap<&str, &ShipPartPack> = BTreeMap::new();
@@ -526,7 +533,7 @@ impl ShipPartSnapshot {
             sources: by_id.keys().map(|id| id.to_string()).collect(),
             parts,
             excluded,
-            content_hash: content_hash(&effective, &palettes, research, recipes),
+            content_hash: content_hash(&effective, palettes.keys(), research, recipes),
             palettes,
             research: research.clone(),
         })
@@ -537,7 +544,7 @@ impl ShipPartSnapshot {
     /// once per world seed. Over `N >= 8` palettes the 26 lattice neighbours
     /// of a node all land on other entries, so no two neighbours share one.
     pub fn palette(&self, civilization: CivilizationId) -> &FactionPaletteDesignId {
-        let mut order: Vec<&FactionPaletteDesignId> = self.palettes.iter().collect();
+        let mut order: Vec<&FactionPaletteDesignId> = self.palettes.keys().collect();
         let mut stream = SeedStream::new(
             Fnv32::new()
                 .write(&civilization.world_seed.to_le_bytes())
@@ -552,6 +559,11 @@ impl ShipPartSnapshot {
         let slot = (i64::from(x) + 2 * i64::from(y) + 4 * i64::from(z))
             .rem_euclid(order.len() as i64) as usize;
         order[slot]
+    }
+
+    /// The style id ships of `role` wear in `civilization`'s palette.
+    pub fn role_style(&self, civilization: CivilizationId, role: ShipRoleType) -> &str {
+        self.palettes[self.palette(civilization)].get(role)
     }
 
     /// Every pack id, sorted. Each is one source a generator weighs equally.
@@ -833,9 +845,9 @@ fn for_each_muzzle_rate(joint: &TurretJoint, visit: &mut impl FnMut(f32)) {
 /// every research node in tree order as what generation reads of it (id,
 /// needs, generation, opened sections each with its conditional node or
 /// none), each closed by a zero byte.
-fn content_hash(
+fn content_hash<'a>(
     effective: &[(&str, &SectionConfig)],
-    palettes: &[FactionPaletteDesignId],
+    palettes: impl IntoIterator<Item = &'a FactionPaletteDesignId>,
     research: &GameResearchTree,
     recipes: &GameRecipes,
 ) -> u64 {

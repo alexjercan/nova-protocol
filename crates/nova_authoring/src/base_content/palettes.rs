@@ -22,7 +22,11 @@
 
 use bevy::prelude::Color;
 use nova_ship::prelude::{
-    FactionPaletteConfig, PaletteRoleType, PaletteRolesConfig, StylePalette, SurfaceFinish,
+    FactionPaletteConfig, PaletteRoleStylesConfig, PaletteRoleType, PaletteRolesConfig,
+    StylePalette, SurfaceFinish,
+};
+use nova_world_base::prelude::{
+    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID,
 };
 /// One role's tone: sRGB HSL saturation and lightness scales for the top
 /// surface, and its roughness and metallic.
@@ -130,6 +134,12 @@ fn shaded_palette(
             scavenger: finish(hue, PaletteRoleType::Scavenger),
             armored: finish(hue, PaletteRoleType::Armored),
             station: finish(hue, PaletteRoleType::Station),
+        },
+        styles: PaletteRoleStylesConfig {
+            civilian: CIVILIAN_STYLE_ID.to_string(),
+            industrial: INDUSTRIAL_STYLE_ID.to_string(),
+            scavenger: SALVAGE_STYLE_ID.to_string(),
+            armored: ARMOURED_STYLE_ID.to_string(),
         },
     }
 }

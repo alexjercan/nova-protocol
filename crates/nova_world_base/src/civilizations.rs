@@ -32,10 +32,7 @@ use nova_events::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::{CivilizationId, Fnv32, RelationType, SeedStream, ShipRoleType};
 use nova_world::prelude::*;
 
-use crate::{
-    clusters::ramp, environment::Environment, ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID,
-    INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID,
-};
+use crate::{clusters::ramp, environment::Environment};
 
 /// The spacing of the civilization lattice: one civilization per node. Each
 /// multiple of it from the origin is one ring of civilizations.
@@ -141,17 +138,6 @@ pub enum CivilizationStatusType {
     Living,
     /// It left derelicts.
     Extinct,
-}
-
-/// The id of the base style every ship of `role` wears, intact or wrecked.
-/// The open world refuses to arm over content that authors none of these.
-pub const fn role_style_id(role: ShipRoleType) -> &'static str {
-    match role {
-        ShipRoleType::Civilian => CIVILIAN_STYLE_ID,
-        ShipRoleType::Industrial => INDUSTRIAL_STYLE_ID,
-        ShipRoleType::Scavenger => SALVAGE_STYLE_ID,
-        ShipRoleType::Armored => ARMOURED_STYLE_ID,
-    }
 }
 
 /// One seeded civilization.

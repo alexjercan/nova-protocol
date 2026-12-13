@@ -33,8 +33,8 @@ use nova_world::prelude::{
 };
 
 use crate::{
-    role_style_id, save, GameStyles, NovaLayeredWorld, StationArchetypeType,
-    OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE,
+    save, GameStyles, NovaLayeredWorld, StationArchetypeType, OPEN_WORLD_ACTIVE_RADIUS,
+    OPEN_WORLD_SECTOR_EDGE,
 };
 
 /// A small, explicit cargo catalog for the generated-world fixture.
@@ -212,26 +212,31 @@ pub fn fixture_recipes() -> nova_gameplay::prelude::GameRecipes {
     crate::ship_layout::fixture::section_recipes(&crate::ship_layout::fixture::packs())
 }
 
-/// One style for each role's [`role_style_id`] and each station archetype's
-/// [`StationArchetypeType::style_id`], and the fixture palettes a generated
-/// hull names.
+/// The fixture palettes a generated hull names, one style for each role
+/// style they name and one for each station archetype's
+/// [`StationArchetypeType::style_id`].
 pub fn fixture_styles() -> GameStyles {
-    let mut ids: Vec<&str> = ShipRoleType::ALL.into_iter().map(role_style_id).collect();
-    ids.extend(
-        StationArchetypeType::ALL
-            .into_iter()
-            .map(StationArchetypeType::style_id),
-    );
+    let palettes = crate::ship_layout::fixture::palettes();
+    let mut ids: Vec<String> = palettes
+        .iter()
+        .flat_map(|palette| {
+            ShipRoleType::ALL
+                .into_iter()
+                .map(move |role| palette.styles.get(role).to_string())
+        })
+        .chain(
+            StationArchetypeType::ALL
+                .into_iter()
+                .map(|archetype| archetype.style_id().to_string()),
+        )
+        .collect();
     ids.sort_unstable();
     ids.dedup();
     GameStyles::new(
         ids.into_iter()
-            .map(|id| ShipStyleConfig {
-                id: id.to_string(),
-                ..default()
-            })
+            .map(|id| ShipStyleConfig { id, ..default() })
             .collect(),
-        crate::ship_layout::fixture::palettes(),
+        palettes,
     )
 }
 

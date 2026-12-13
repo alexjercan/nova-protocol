@@ -114,6 +114,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "rust",
@@ -229,6 +235,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -346,6 +358,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "bone",
@@ -461,6 +479,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -578,6 +602,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "moss",
@@ -693,6 +723,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -810,6 +846,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "teal",
@@ -925,6 +967,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -1042,6 +1090,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "steel",
@@ -1157,6 +1211,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -1274,6 +1334,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "indigo",
@@ -1389,6 +1455,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
     Palette((
@@ -1506,6 +1578,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "crimson",
@@ -1622,6 +1700,12 @@
                 ),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
     Palette((
         id: "slate",
@@ -1737,6 +1821,12 @@
                     metallic: 0.3,
                 ),
             ),
+        ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
         ),
     )),
 ]

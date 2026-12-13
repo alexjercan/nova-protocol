@@ -2858,7 +2858,8 @@ mod tests {
 
         use crate::sections::{
             faction_palette::{
-                FactionPaletteConfig, PaletteRoleType, PaletteRolesConfig, ShipPaletteConfig,
+                FactionPaletteConfig, PaletteRoleStylesConfig, PaletteRoleType, PaletteRolesConfig,
+                ShipPaletteConfig,
             },
             skin_style::{StylePalette, SurfaceFinish},
         };
@@ -2881,6 +2882,7 @@ mod tests {
                     armored: finish.clone(),
                     station: finish,
                 },
+                styles: PaletteRoleStylesConfig::default(),
             }
         };
         let teal = Color::linear_rgb(0.05, 0.3, 0.3);

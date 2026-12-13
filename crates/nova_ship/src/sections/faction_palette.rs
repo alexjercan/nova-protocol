@@ -25,9 +25,9 @@ use crate::sections::{
 /// palette lint.
 pub mod prelude {
     pub use super::{
-        FactionPaletteConfig, FactionPaletteDesignId, FactionPaletteFault, PaletteRoleType,
-        PaletteRolesConfig, ShipPaletteConfig, SkinLook, DECOR_KEY_COLOR, MAGENTA_BAND_DEGREES,
-        MIN_FACTION_PALETTES,
+        FactionPaletteConfig, FactionPaletteDesignId, FactionPaletteFault, PaletteRoleStylesConfig,
+        PaletteRoleType, PaletteRolesConfig, ShipPaletteConfig, SkinLook, DECOR_KEY_COLOR,
+        MAGENTA_BAND_DEGREES, MIN_FACTION_PALETTES,
     };
 }
 
@@ -151,7 +151,36 @@ impl PaletteRolesConfig {
     }
 }
 
-/// One civilization look: a plate finish per role and for stations. Content, merged by id like a style.
+/// The cladding style id a palette's generated ships of each role wear.
+/// Every field is required. Stations wear their archetype's style.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct PaletteRoleStylesConfig {
+    /// Civilian hulls.
+    pub civilian: String,
+    /// Industrial hulls.
+    pub industrial: String,
+    /// Scavenger hulls.
+    pub scavenger: String,
+    /// Armored hulls.
+    pub armored: String,
+}
+
+impl PaletteRoleStylesConfig {
+    /// The style id ships of `role` wear.
+    pub fn get(&self, role: ShipRoleType) -> &str {
+        match role {
+            ShipRoleType::Civilian => &self.civilian,
+            ShipRoleType::Industrial => &self.industrial,
+            ShipRoleType::Scavenger => &self.scavenger,
+            ShipRoleType::Armored => &self.armored,
+        }
+    }
+}
+
+/// One civilization look: a plate finish per role and for stations, and the
+/// style each ship role wears. Content, merged by id like a style.
 #[derive(Clone, Debug, Default, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -162,6 +191,8 @@ pub struct FactionPaletteConfig {
     pub name: String,
     /// The plate finish of each role.
     pub roles: PaletteRolesConfig,
+    /// The style each generated ship role wears.
+    pub styles: PaletteRoleStylesConfig,
 }
 
 /// Why a palette is refused.
@@ -309,6 +340,7 @@ mod tests {
                 armored: finish(color),
                 station: finish(color),
             },
+            styles: PaletteRoleStylesConfig::default(),
         }
     }
 

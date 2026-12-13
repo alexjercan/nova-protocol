@@ -845,6 +845,8 @@ struct ShipShot {
     clearance: Meters,
     /// The palette its civilization dresses it in.
     palette: FactionPaletteDesignId,
+    /// The style that palette names for its role.
+    style: String,
 }
 
 #[cfg(feature = "debug")]
@@ -929,9 +931,14 @@ fn search_ship_shots(world: &mut World) {
                     .unwrap_or_else(|fault| panic!("world features: {cell}: {fault}"));
                 for ship in manifest.ships {
                     planned += 1;
+                    let style = config
+                        .generator
+                        .parts()
+                        .role_style(ship.civilization, ship.role)
+                        .to_string();
                     assert_eq!(
-                        ship.design().presentation.style.as_deref(),
-                        Some(role_style_id(ship.role)),
+                        ship.design().presentation.style.as_ref(),
+                        Some(&style),
                         "world features: ship {} is planned in another style",
                         ship.id
                     );
@@ -956,6 +963,7 @@ fn search_ship_shots(world: &mut World) {
                         position: ship.position,
                         clearance: ship.clearance,
                         palette,
+                        style,
                     };
                     let r = ShipRoleType::ALL
                         .iter()
@@ -1078,8 +1086,8 @@ fn check_live_ship(world: &mut World, shot: &ShipShot) -> String {
         });
     assert_eq!(name, shot.name(), "world features: ship {} name", shot.id);
     assert_eq!(
-        style.as_deref(),
-        Some(role_style_id(shot.role)),
+        style.as_ref(),
+        Some(&shot.style),
         "world features: ship {} style",
         shot.id
     );

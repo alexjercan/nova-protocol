@@ -437,16 +437,19 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
 }
 
 fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, String> {
-    let role = |name| {
-        let spec = decl
-            .roles
+    let spec = |name| {
+        decl.roles
             .get(name)
-            .ok_or_else(|| format!("faction profile '{}': missing {name} colors", decl.id))?;
+            .ok_or_else(|| format!("faction profile '{}': missing {name} role", decl.id))
+    };
+    let role = |name| {
+        let spec = spec(name)?;
         Ok::<_, String>(StylePalette {
             top: finish(&decl.id, &spec.top)?,
             wall: finish(&decl.id, &spec.wall)?,
         })
     };
+    let style = |name| spec(name).map(|spec| spec.style.to_string());
     Ok(FactionPaletteConfig {
         id: decl.id.as_str().into(),
         name: decl.name.clone(),
@@ -456,6 +459,12 @@ fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, Strin
             scavenger: role("scavenger")?,
             armored: role("armored")?,
             station: role("station")?,
+        },
+        styles: PaletteRoleStylesConfig {
+            civilian: style("civilian")?,
+            industrial: style("industrial")?,
+            scavenger: style("scavenger")?,
+            armored: style("armored")?,
         },
     })
 }

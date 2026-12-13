@@ -72,7 +72,8 @@ Rocks are the other exception, and they carve for real - see [Shooting rock](../
      sector_ships.rs `plan_patrol`, clusters.rs `plan_patrols`. Layout from
      the loaded section catalog, including an industrial ship's seeded
      mining beams: crates/nova_world_base/src/ship_layout.rs `generate_ship`
-     and `generate_wreck`; role style: civilizations.rs `role_style_id`.
+     and `generate_wreck`; role style: ship_parts.rs
+     `ShipPartSnapshot::role_style`, authored per palette.
      Palette per civilization: crates/nova_world_base/src/ship_parts.rs
      `ShipPartSnapshot::palette`; base palettes and role tones:
      crates/nova_authoring/src/base_content/palettes.rs; station finish:

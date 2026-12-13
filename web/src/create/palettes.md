@@ -1,19 +1,23 @@
 # Faction palettes for mods
 
 <!-- Source: crates/nova_ship/src/sections/faction_palette.rs
-     (`FactionPaletteConfig`, `FactionPaletteConfig::faults`,
-     DECOR_KEY_COLOR). Pick per civilization:
-     crates/nova_world_base/src/ship_parts.rs `ShipPartSnapshot::palette`.
+     (`FactionPaletteConfig`, `PaletteRoleStylesConfig`,
+     `FactionPaletteConfig::faults`, DECOR_KEY_COLOR). Pick per civilization:
+     crates/nova_world_base/src/ship_parts.rs `ShipPartSnapshot::palette`,
+     `ShipPartSnapshot::role_style`. Style lint:
+     crates/nova_authoring/src/lint_walk.rs.
      Key tint: crates/nova_ship/src/sections/skin_decor.rs `tint_decor_keys`.
      Base palettes: crates/nova_authoring/src/base_content/palettes.rs. -->
 
-A `Palette` defines the plate finishes for a civilization. In a New Game world
+A `Palette` defines the plate finishes for a civilization and the style each
+generated ship role wears. In a New Game world
 the generator gives every civilization one
 palette from the catalog. Its civilians, industrials, scavengers, armored
 ships, wrecks and stations all wear it, so a ship's colour says whose it is.
 
-A palette changes the plate finish. The [style](../styles/) still controls
-which greebles a hull carries and where they go.
+A palette changes the plate finish and names a [style](../styles/) per ship
+role. The style controls which greebles a hull carries and where they go. A
+generated station wears its archetype's style, not a palette style.
 
 For RON spelling rules such as double parentheses and tagged colours, see
 [RON spelling rules](../reference/#how-ron-content-is-written).
@@ -76,6 +80,12 @@ editor builds wear their style's own palette.
                 wall: (color: Srgba((red: 0.17, green: 0.15, blue: 0.12, alpha: 1.0)), roughness: 0.75, metallic: 0.3),
             ),
         ),
+        styles: (
+            civilian: "civilian",
+            industrial: "industrial",
+            scavenger: "salvage",
+            armored: "armoured",
+        ),
     )),
 ]
 ```
@@ -85,6 +95,7 @@ editor builds wear their style's own palette.
 | `id` | string | what a design names this palette by. A base id REPLACES that palette |
 | `name` | string | display name |
 | `roles` | roles | one plate finish per role and one for stations, all five required |
+| `styles` | role styles | one style id per ship role, all four required |
 
 Every field is required. There is no default palette and no default finish.
 
@@ -101,6 +112,12 @@ industrial matte, scavenger dull, armored dark and metallic, station mid-grey
 of the hue. A few base palettes (maroon, plum, bone, emerald, sky)
 make every tone darker or lighter by one factor and keep the role order. A mod
 palette may break that order, but a player reads the role by it.
+
+### `styles`
+
+`civilian`, `industrial`, `scavenger` and `armored`. Each is the id of a
+loaded style. A generated ship and its wreck wear the style of their role. The
+base palettes all name the base styles shown above.
 
 ## Greeble tint: the key colour
 
@@ -128,6 +145,7 @@ Lint also refuses:
 
 - a ship design that names an unknown palette, or a palette with no style for
   it to dress;
+- a palette whose `styles` names a style that no visible content authors;
 - a fixture with `tint: Hull` whose model has no key colour, and a fixture
   with `tint: Baked` whose model has one: the first would never tint, and the
   second would show magenta;

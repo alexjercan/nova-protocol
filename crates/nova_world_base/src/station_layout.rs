@@ -2237,8 +2237,8 @@ mod tests {
 
     const ADVANCEMENTS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
 
-    /// A generated ship and its wreck wear their role's style in their
-    /// civilization's palette, at the role's finish, and a station wears its
+    /// A generated ship and its wreck wear the style their civilization's
+    /// palette names for their role, in that palette at the role's finish, and a station wears its
     /// archetype's style in the same palette at the station finish. Two
     /// neighbouring civilizations dress the same request in different
     /// palettes.
@@ -2247,12 +2247,8 @@ mod tests {
         use nova_gameplay::prelude::{ShipRoleType, ShipSizeType};
         use nova_ship::prelude::{PaletteRoleType, ShipPaletteConfig};
 
-        use crate::{
-            role_style_id,
-            ship_layout::{
-                generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType,
-                ShipSpareDriveType,
-            },
+        use crate::ship_layout::{
+            generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
         };
 
         let parts = snapshot();
@@ -2265,8 +2261,14 @@ mod tests {
             parts.palette(civilizations[1]),
             "neighbours share a palette"
         );
+        let palettes = crate::ship_layout::fixture::palettes();
         for civilization in civilizations {
             let palette = parts.palette(civilization).clone();
+            let styles = &palettes
+                .iter()
+                .find(|config| config.id == palette)
+                .expect("the snapshot deals a fixture palette")
+                .styles;
             for role in ShipRoleType::ALL {
                 let request = ShipLayoutRequest {
                     seed: 1,
@@ -2283,7 +2285,7 @@ mod tests {
                     let presentation = &layout.design.presentation;
                     assert_eq!(
                         presentation.style.as_deref(),
-                        Some(role_style_id(role)),
+                        Some(styles.get(role)),
                         "{role:?} {condition} wears the wrong style"
                     );
                     assert_eq!(

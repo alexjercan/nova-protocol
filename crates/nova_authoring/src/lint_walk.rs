@@ -13,7 +13,7 @@ use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     CargoDesign, ConsumableDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree,
-    ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign, SectionClass,
+    ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign, SectionClass, ShipRoleType,
 };
 use nova_input::prelude::InputSource;
 use nova_lang::{
@@ -645,6 +645,29 @@ fn lint_bundle<'a>(
                 bundle.file_of("station", station.id.as_str()),
                 issue,
             ));
+        }
+    }
+
+    // Palette role styles: every palette THIS bundle ships dresses each
+    // generated ship role in a visible style.
+    for palette in &bundle.palettes {
+        for role in ShipRoleType::ALL {
+            let style = palette.styles.get(role);
+            if known_styles.get_style(style).is_none() {
+                issues.push((
+                    bundle.id.clone(),
+                    bundle.file_of("palette", palette.id.as_str()),
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: palette.id.to_string(),
+                        message: format!(
+                            "palette '{}' dresses {} ships in unknown style '{style}'",
+                            palette.id,
+                            role.label()
+                        ),
+                    },
+                ));
+            }
         }
     }
 

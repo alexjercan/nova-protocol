@@ -23,7 +23,6 @@ use crate::{
     civilizations::Civilization,
     clusters::{plan_sector, validate_cluster_geometry},
     environment::EnvironmentFields,
-    role_style_id,
     ship_parts::{station_carries, ShipPartFault, ShipPartPack, ShipPartSnapshot},
     station_layout::{StationArchetypeType, STATION_FAMILIES},
 };
@@ -98,8 +97,8 @@ impl NovaLayeredWorld {
     /// # Errors
     ///
     /// Every fault [`ShipPartSnapshot::build`] finds in the loaded sections,
-    /// [`ShipPartFault::MissingRoleStyle`] for each role whose
-    /// [`role_style_id`] `styles` does not hold,
+    /// [`ShipPartFault::MissingRoleStyle`] for each palette role style
+    /// `styles` does not hold,
     /// [`ShipPartFault::MissingStationStyle`] for each station archetype
     /// whose [`StationArchetypeType::style_id`] it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
@@ -125,12 +124,19 @@ impl NovaLayeredWorld {
                 sections: pack.sections.clone(),
             })
             .collect();
-        let mut faults: Vec<ShipPartFault> = ShipRoleType::ALL
-            .into_iter()
-            .filter(|role| styles.get_style(role_style_id(*role)).is_none())
-            .map(|role| ShipPartFault::MissingRoleStyle {
+        let mut faults: Vec<ShipPartFault> = styles
+            .palettes
+            .iter()
+            .flat_map(|palette| {
+                ShipRoleType::ALL
+                    .into_iter()
+                    .map(move |role| (palette, role, palette.styles.get(role)))
+            })
+            .filter(|(_, _, style)| styles.get_style(style).is_none())
+            .map(|(palette, role, style)| ShipPartFault::MissingRoleStyle {
+                palette: palette.id.clone(),
                 role,
-                style: role_style_id(role),
+                style: style.to_string(),
             })
             .collect();
         faults.extend(

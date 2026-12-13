@@ -44,8 +44,9 @@
 //! alone, so every intact ship can be ruined. A seeded layout that fails
 //! is redrawn a fixed number of times, then the request fails with its seed,
 //! civilization, role and the last failed constraint. Nothing substitutes an
-//! authored hull. Every layout wears the derived skin in its role's base
-//! style, [`role_style_id`](crate::role_style_id).
+//! authored hull. Every layout wears the derived skin in the style its
+//! civilization's palette names for its role
+//! ([`ShipPartSnapshot::role_style`]).
 //!
 //! MINING. An industrial request carries mining beams with a chance that
 //! rises from [`MINING_CHANCE`]'s low end at advancement 0 to its high end at
@@ -98,7 +99,6 @@ use nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX;
 
 use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
-    role_style_id,
     ship_parts::{is_structural_cube, ShipPart, ShipPartFamilyType, ShipPartSnapshot},
 };
 
@@ -1990,7 +1990,11 @@ impl<'a> Draw<'a> {
                     // escort with no `rcs_loop_sound` pushed on its RCS in
                     // silence.
                     presentation: ShipPresentationConfig {
-                        style: Some(role_style_id(self.request.role).to_string()),
+                        style: Some(
+                            self.snapshot
+                                .role_style(self.request.civilization, self.request.role)
+                                .to_string(),
+                        ),
                         palette: Some(ShipPaletteConfig {
                             id: self.snapshot.palette(self.request.civilization).clone(),
                             role: self.request.role.into(),
@@ -2956,8 +2960,8 @@ pub(crate) mod fixture {
     use nova_ship::prelude::{
         BaseSectionConfig, CargoIntakeSectionConfig, ControllerSectionConfig, DockingSectionConfig,
         FactionPaletteConfig, HullSectionConfig, LinkPoint, MiningSectionConfig, MuzzleConfig,
-        SectionCollider, ThrusterSectionConfig, TurretSectionConfig, CELL_FACES,
-        MIN_FACTION_PALETTES,
+        PaletteRoleStylesConfig, SectionCollider, ThrusterSectionConfig, TurretSectionConfig,
+        CELL_FACES, MIN_FACTION_PALETTES,
     };
 
     use super::*;
@@ -3008,12 +3012,20 @@ pub(crate) mod fixture {
         }))
     }
 
-    /// The fewest palettes a snapshot takes, by id only: a generated hull
-    /// names one, and nothing in a test that names it reads its colours.
+    /// The fewest palettes a snapshot takes, by id and role styles: a
+    /// generated hull names one and wears its role's style, and nothing in a
+    /// test that names it reads its colours. Each palette dresses a role in
+    /// its own style, so a hull that wears another palette's style shows.
     pub(crate) fn palettes() -> Vec<FactionPaletteConfig> {
         (0..MIN_FACTION_PALETTES)
             .map(|index| FactionPaletteConfig {
                 id: format!("palette_{index}").as_str().into(),
+                styles: PaletteRoleStylesConfig {
+                    civilian: format!("civilian_{index}"),
+                    industrial: format!("industrial_{index}"),
+                    scavenger: format!("scavenger_{index}"),
+                    armored: format!("armored_{index}"),
+                },
                 ..Default::default()
             })
             .collect()

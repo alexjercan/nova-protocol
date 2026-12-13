@@ -469,7 +469,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x1d8a_a6cb_5ddb_d95b,
+        0x7d1f_0be1_5532_b0e9,
         "the pinned window's bodies changed"
     );
 }
@@ -643,12 +643,15 @@ fn an_open_world_whose_ship_parts_do_not_build_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "scavenger ships wear style 'salvage', and no loaded content authors it")]
-fn an_open_world_missing_a_role_style_is_refused() {
+#[should_panic(
+    expected = "palette 'palette_0' dresses scavenger ships in style 'scavenger_0', and no loaded \
+                content authors it"
+)]
+fn an_open_world_missing_a_palette_role_style_is_refused() {
     let mut world = world(session_world());
     world
         .resource_mut::<GameStyles>()
-        .retain(|style| style.id != SALVAGE_STYLE_ID);
+        .retain(|style| style.id != "scavenger_0");
     world.spawn(PlayerSpaceshipMarker);
 
     sync(&mut world);
