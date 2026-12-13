@@ -319,7 +319,7 @@ enum FillType {
     Short,
 }
 
-/// The goods a Procure or a Supply row asks for.
+/// The goods a Delivery or a Supply row asks for.
 #[derive(Clone)]
 struct Goods {
     kit_holds: bool,
@@ -334,7 +334,7 @@ struct Row {
     posting: u32,
     slot: u32,
     posted: JobKindType,
-    /// A recovery or a neutralize that names its own target: the field had
+    /// A Salvage or a Bounty that names its own target: the field had
     /// no body left to name, so the accept puts one in the world.
     spawned: bool,
     /// The real hull gate passes: the Jobs pane offers Accept on the row.
@@ -1136,7 +1136,7 @@ fn goal_count(catalog: &Catalog, role: usize, completed: &[Job], hulls_taken: u6
 }
 
 /// The ships the player raids doing `job`: every hull it neutralizes,
-/// whatever its side and whether it carries a market. A Neutralize takes
+/// whatever its side and whether it carries a market. A Bounty takes
 /// its one hull, a field hostile or the job's own raider; an Escort takes
 /// each of its raiders, as the paper time charges a fight for each; the
 /// other kinds take none.
@@ -1422,7 +1422,7 @@ fn board_census(
     (cells_live, first, rows, titles)
 }
 
-/// Whether the body of the field a recovery or a neutralize names still
+/// Whether the body of the field a Salvage or a Bounty names still
 /// qualifies in the mirror, by the Jobs pane's rule: the wreck carries the
 /// whole stack, or the hull stands un-neutralized. A job's own target is not
 /// mirrored, and the accept rule does not read this for it.
@@ -1815,7 +1815,7 @@ fn kind_label(kind: JobKindType) -> &'static str {
     }
 }
 
-/// `Procure 41.2%, Recover 3.0%, ...` over `kinds`.
+/// `Delivery 41.2%, Salvage 3.0%, ...` over `kinds`.
 fn kind_shares(kinds: &[JobKindType]) -> String {
     KINDS
         .iter()
@@ -1884,8 +1884,8 @@ const SUMMARY_HEAD: [&str; 22] = [
     "fire s",
     "rows that fit (mean)",
     "boards with 0 rows that fit",
-    "Recover rows with a spawned target",
-    "Neutralize rows with a spawned target",
+    "Salvage rows with a spawned target",
+    "Bounty rows with a spawned target",
     "first board has a row that pays",
     "first board has a goal row",
     "first board has a goal row that pays",
@@ -1895,7 +1895,7 @@ const SUMMARY_HEAD: [&str; 22] = [
     "greedy jobs (median)",
     "greedy seeds with no job",
     "greedy goal at 15 min (median / need)",
-    "Escort and Neutralize share of greedy pay",
+    "Escort and Bounty share of greedy pay",
 ];
 
 fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
@@ -1928,12 +1928,12 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
         out,
         "## What is real and what is modelled\n\n\
          Real, called and not copied:\n\n\
-         - Base content from the Rust builders: items, sections, ship designs, start roles, the \
-         price table, cargo tables, and the base ship part packs.\n\
+         - Base content from the Rust builders: items, sections, ship designs, start roles, \
+         cargo tables and the base ship part packs.\n\
          - The world generator (`NovaLayeredWorld`) and the start pick (`starting_station`).\n\
          - The board pass `post_station_boards`, run as a system: station order, the 27-cell \
          cube gate, the field rule (`FieldBodies`), the bodies other boards name, the draw \
-         (`station_job_offers`), the target a Recover or a Neutralize names for \
+         (`station_job_offers`), the target a Salvage or a Bounty names for \
          itself with none left in the field (its leg, its threat and the hold of its wreck, \
          `job_wreck`), the starter board's redraw for the hull, rewards and renewals.\n\
          - The hull read (`PlayerHull::fit`), the accept gate the Jobs pane and the accept \
@@ -1957,7 +1957,7 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
          - A spawned target is not mirrored: no accept runs, so its wreck and its raider never \
          stand. The row carries the leg, the threat and the stack the board posted.\n\
          - Postings 2 to {POSTINGS} of a slot are window renewals: the play clock steps past \
-         the longer offer window ({} s; Procure and the rest stand {} s, Escort {} s), no job \
+         the longer offer window ({} s; Delivery and the rest stand {} s, Escort {} s), no job \
          taken, so every board of the window renews, the start board whole. Kit, credits and \
          station stock stay as at the start for every posting.\n\
          - Visit postings, scenario postings, hails and encounters do not exist here. No \
@@ -1965,7 +1965,7 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
          - Goal: a row counts when `goal_progress` over that one job alone moves the role's \
          own line, the first. Stations owned is 0. For a goal that reads hulls taken, every \
          ship a job neutralizes counts as one raid, whatever its side and whether it carries \
-         a market: a Neutralize takes its one hull, a field hostile or the job's own raider, \
+         a market: a Bounty takes its one hull, a field hostile or the job's own raider, \
          and an Escort each of its raiders. The greedy run measures such a goal as it \
          measures every other. Beside it, the hunt-only paper run: from the start station to \
          the nearest trading hull of the window (an intact ship with a market, at its \
@@ -1993,17 +1993,17 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
          measurement).\n\n\
          | kind | paper seconds from accept to payout |\n\
          |---|---|\n\
-         | Procure | 0 when the kit holds the stack or the station sells it and the player can \
+         | Delivery | 0 when the kit holds the stack or the station sells it and the player can \
          pay and stow it; else, for a hull with a mining beam, a stack of an ore a rock of \
          the station's cell yields and the free hold takes: 2 t(rock) + cut + 1 dock; else \
          not doable (trade elsewhere is not modelled) |\n\
          | Supply | 2 t(leg) + 2 docks, with the stack from the kit or the station; else not \
          doable |\n\
-         | Recover | 2 t(leg) + 2 docks; not doable when the stack does not fit the free hold |\n\
+         | Salvage | 2 t(leg) + 2 docks; not doable when the stack does not fit the free hold |\n\
          | Distress | 2 t(leg) + 2 docks |\n\
          | Escort | leg / {} m/s (the hauler's cruise, `HAULER_CRUISE`) + raiders x fight + \
          t(leg) + 1 dock |\n\
-         | Neutralize | 2 t(leg) + fight + 1 dock |\n\n\
+         | Bounty | 2 t(leg) + fight + 1 dock |\n\n\
          Fight: {FIGHT_S_PER_HOSTILE} s a hostile hull (`FIGHT_S_PER_HOSTILE`, an assumption, \
          not a measurement). Content does not give it: a start-band raider's health over two \
          point-defence mounts' raw damage rate is a few seconds, and the measured ammunition \
@@ -2034,11 +2034,11 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
          that costs 0 s goes before any timed row, the larger net pay first. The job is \
          accepted, done, and handed in through the real plans; goods are bought through the \
          real trade plan and leave the station's stock; the station's credits pay the reward. \
-         The handed-in slot renews on the next board pass, the other slots stand. A Recover \
+         The handed-in slot renews on the next board pass, the other slots stand. A Salvage \
          empties its stack off the wreck and the player sells the stack to the station at its \
-         bid when the market takes it; that sale is listed apart. A Neutralize marks its hull \
+         bid when the market takes it; that sale is listed apart. A Bounty marks its hull \
          neutralized. A spawned target has no body here: its stack goes to the player and its \
-         raider counts as neutralized. A run stops at {GREEDY_JOB_CAP} jobs. Escort and Neutralize income is \
+         raider counts as neutralized. A run stops at {GREEDY_JOB_CAP} jobs. Escort and Bounty income is \
          listed apart because the model gives them a flat fight time and no losses.\n"
     );
 }
@@ -2268,8 +2268,8 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     let _ = writeln!(
         out,
         "| draw outcome, {POSTINGS} postings | value |\n|---|---|\n\
-         | Recover rows with a spawned target | {recover_line} |\n\
-         | Neutralize rows with a spawned target | {neutralize_line} |\n",
+         | Salvage rows with a spawned target | {recover_line} |\n\
+         | Bounty rows with a spawned target | {neutralize_line} |\n",
     );
 
     // Per kind.
@@ -2315,7 +2315,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     // Goods.
     let _ = writeln!(
         out,
-        "| goods of the rows that fit, {POSTINGS} postings | Procure | Supply |\n|---|---|---|"
+        "| goods of the rows that fit, {POSTINGS} postings | Delivery | Supply |\n|---|---|---|"
     );
     let goods_rows = |kind: JobKindType| -> Vec<(&Row, &Goods)> {
         all.iter()
@@ -2368,7 +2368,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
         .collect();
     let _ = writeln!(
         out,
-        "Recover rows that fit: {}; stack has room in the free hold: {}; the stack at the \
+        "Salvage rows that fit: {}; stack has room in the free hold: {}; the stack at the \
          station's bid, min / median / max: {} cr (kept by the player, not in net pay).\n",
         lifts.len(),
         share(
@@ -2390,7 +2390,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
          | seeds with a row that pays | {} |\n\
          | best row by net pay per paper minute: net pay cr, median | {} |\n\
          | best row: paper minutes, median | {} |\n\
-         | best row costs 0 s (a docked Procure) | {} |\n\
+         | best row costs 0 s (a docked Delivery) | {} |\n\
          | best row kind | {} |\n\
          | quickest row: paper seconds, median | {} |\n\
          | quickest row: seconds to first payout with the start dock, median | {} |\n\
@@ -2506,7 +2506,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
          | goal count at 15 min of {need}, quartiles | {} |\n\
          | seeds with goal step 1 paid by 15 min / its paper s, quartiles | {} / {} |\n\
          | net job pay by kind | {} |\n\
-         | Escort and Neutralize share of net job pay | {fight} |\n\
+         | Escort and Bounty share of net job pay | {fight} |\n\
          | docked 0 s rows: share of jobs / of net job pay | {} / {} |\n\
          | sale of recovered stacks cr, quartiles | {} |\n\
          | why the run stopped | {} |\n",

@@ -62,7 +62,7 @@ The whole vocabulary at a glance:
 | [`OnStored`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player stores a stack in a docked station's storage |
 | [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |
 | [`OnJobAccepted`](#onjobaccepted) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the Jobs pane accepts a board offer; `id` is the job's id; a refused accept, a hail job and a Load fire none |
-| [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | a held job's work in the world is finished and the job waits for its hand-in; a `Procure`, a hail job and a Load fire none |
+| [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | a held job's work in the world is finished and the job waits for its hand-in; a hail job and a Load fire none |
 | [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `other_id` | the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none |
 | [`OnJobDropped`](#onjobdropped) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `cause` | a held job ends with no hand-in: `cause` is `Lost` (the world took it) or `Abandoned` (the Drop button); a hail job fires none |
 | [`OnGoalStepDone`](#goal-events) | `step`, `reward_cr` | the start role goal's current step reads met and waits for its hand-in; a Load fires none |
@@ -1009,7 +1009,7 @@ the player's ship.
 
 | a job's life | events, in order |
 |---|---|
-| accepted, worked, handed in | `OnJobAccepted`, `OnJobDone` (not for a `Procure`), `OnJobHandedIn` |
+| accepted, worked, handed in | `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` |
 | accepted, then its hauler, wreck, caller or poster is lost | `OnJobAccepted`, `OnJobDropped` with `cause` `Lost` |
 | accepted, then dropped from the Jobs pane | `OnJobAccepted`, `OnJobDropped` with `cause` `Abandoned` |
 
@@ -1061,18 +1061,18 @@ A refused accept fires nothing.
 ## OnJobDone
 
 Fires when a held job's work is finished: the job stays held and waits for
-its hand-in at the posting station. An event job fires once. A `Recover` or
-a `Procure` fires each time its stack comes aboard: the stack leaving the
+its hand-in at the posting station. An event job fires once. A `Salvage` or
+a `Delivery` fires each time its stack comes aboard: the stack leaving the
 cargo makes the job not done again.
 
 | kind | done when |
 |---|---|
-| `Recover` | cargo has the asked units the player took off the wreck, docked with it or not |
+| `Salvage` | cargo has the asked units the player took off the wreck, docked with it or not |
 | `Escort` | the hauler reaches its mark |
 | `Distress` | the player docks with the caller |
-| `Neutralize` | the hull is neutralized or destroyed |
+| `Bounty` | the hull is neutralized or destroyed |
 | `Supply` | the player docks with the caller with the whole stack aboard, and the dock takes it |
-| `Procure` | cargo has the asked units |
+| `Delivery` | cargo has the asked units |
 
 ## OnJobHandedIn
 

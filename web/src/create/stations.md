@@ -96,7 +96,7 @@ stays, and a docked player tows it freely.
 |---|---|
 | self-levelling | the `Controller` section parks its target attitude on the spawn rotation and drives the hull with torque alone. Spun by a hit, the hull comes to rest within `STATION_LEVEL_TOLERANCE_RAD` (0.03 rad, about 1.7 degrees) of that attitude. No main-drive thrust is ever applied: only a `Thruster` section writes thrust, and the lint refuses one |
 | the post | a living station's RCS flies it back onto its post: toward the post at up to 5 m/s, slowing on a 1 m/s^2 curve, torque-free at each hull's centre of mass so the attitude hold and the dock joints see nothing. It idles inside 5 m of the post and 0.5 m/s of the post's motion, so a settled station spends nothing and its RCS magazine refills. A station under a scenario order, a dead station, a station you [control](#switch) and a hub whose docked ship holds the helm are left to whoever moves them |
-| damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below `collapse_threshold` of the pool it was built with (0.5 on every base station) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
+| damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below half the pool it was built with (the engine's station threshold, 0.5; a ship's is 0.10) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
 | turning dead | a living station whose last turret or last `Controller` section is lost (an unarmed station: its last `Controller`) turns into a dead station on the spot: services stop, it goes Neutral and lootable, its sections other than structure and docking ports switch off, and a docked player gets the helm. Cargo and storage stay. See [Dead stations](#dead-stations) |
 | the guns | a living station is AI-driven. Its turrets aim, its point defense covers it, and it answers fire; with no thruster the AI never moves it. An `Enemy` or `Player` station fires on hostile sides; a `Neutral` one only answers a ship that has dealt it 30 hit points in quick succession, so a scrape or a stray round does not provoke it. Primary fire holds while a ship is docked, and point defense never fires through the docked hull |
 | the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
@@ -402,8 +402,6 @@ The static lint and the load gate both refuse a station that:
 - has no `Docking` section (nothing could dock with it);
 - has any `Thruster` section (a station never flies);
 - has no `Controller` section (nothing would hold its attitude);
-- authors no `integrity.collapse_threshold`, or one outside `0..=1` (a
-  station states the share it collapses at);
 - lists no service;
 - has a `research` entry that no loaded node declares or that repeats, lacks
   the root `base/t1_core`, or holds a node without one it needs;
@@ -611,11 +609,11 @@ A weight of 0 never draws its kind.
 
 | kind | title | what it asks | reward |
 |---|---|---|---|
-| `Procure` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
-| `Recover` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict into the cargo, by Take or Strip. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its cargo | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
+| `Delivery` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
+| `Salvage` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict into the cargo, by Take or Strip. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its cargo | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
 | `Escort` | `Escort a hauler carrying 1200 cr` | a working-hull hauler spawns 2 km off the poster, clear of the largest station, on the job's leg and leaves at 100 m/s once you are undocked and within 1 km of it; see it reach its mark. Raiders lie in wait 2.5 km off the leg, 75 % along it, and engage within 3 km; they hunt the hauler and turn on a ship that shoots them for as long as it keeps shooting. The posting draws their count once from its civilization's advancement: 1 below 0.25, 1 or 2 below 0.5, 2 or 3 below 0.75, then 3. Each raider is a scavenger held to a size budget by the same bands: about 40 sections and one turret below 0.25, 68 and two turrets below 0.5, 108 and three below 0.75, with no torpedo bay or lance; then the full hull. The hauler mounts a mirrored pair of its bank's drive, firing aft, as near its primary flight computer as the hull allows, so a split keeps a drive on the piece that keeps the computer | base 200; goods: a quarter of the cargo value; range: the leg; threat: the raiders times the weapons of one raider, which is its band's turret count, or a full scavenger hull's weapon slots in the top band (3 at 0.75, 4 at 1) |
 | `Distress` | `Answer a distress call` | a neutral drifting caller spawns at the end of the job's leg: dock with the caller | base 200; range: the leg |
-| `Neutralize` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
+| `Bounty` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
 | `Supply` | `Rescue a stranded crew with 3 Medkit` | a neutral drifting caller spawns at the end of the job's leg, with none of the asked item aboard: dock with the caller with the whole stack in the cargo. The dock takes the stack. With the cargo short the dock takes nothing, the job stays open and the HUD posts `JOB-1: SHORT 2 MEDKIT` | base 200; goods: the stack at the ask plus half; range: the leg |
 
 A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
@@ -631,31 +629,31 @@ A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
 An `Escort`, a `Distress` and a `Supply` draw their leg per posting, in steps
 of 2,000 m: a `Distress` and a `Supply` 6,000 to 16,000 m, an `Escort` 12,000
 to 16,000 m. A raider chases within 6,000 m of where it lay in wait, and on a
-shorter escort leg that reaches the waiting hauler. A `Recover`
-and a `Neutralize` that name a body of the cube read theirs off the world at
+shorter escort leg that reaches the waiting hauler. A `Salvage`
+and a `Bounty` that name a body of the cube read theirs off the world at
 the posting, to 100 m; one that names its own target draws its leg like the
-others, a `Recover` 6,000 to 16,000 m and a `Neutralize` 8,000 to 16,000 m,
-so its raider's chase ends short of the poster. A `Procure` has no leg. A job posted by a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
+others, a `Salvage` 6,000 to 16,000 m and a `Bounty` 8,000 to 16,000 m,
+so its raider's chase ends short of the poster. A `Delivery` has no leg. A job posted by a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
 no leg and no threat.
 
-A `Supply` draws its item from its own pool: every `Food`, `Ammo` and
-`Repair` item, and a `Raw` or `Parts` item that asks at most 20 cr a unit,
-never `Contraband` or a `CraftOnly` item. It draws the framing first and then an item of that
-framing, so a cheap raw item never crowds out a rescue. The count is 2 to 8
-lots of the item's `lot`, capped at the units that fit in 200 kg, the
-smallest start cargo space, and at least one. The item frames the title and the
+A `Supply` draws its item from its own pool: every `Medical`, `Food`, `Ammo`
+and `Repair` item, and a `Raw`, `Material` or `Parts` item that asks at most
+20 cr a unit, never `Contraband` or an item with no `target_price_cr`. It
+draws the framing first and then an item of that framing, so a cheap raw
+item never crowds out a rescue. The count is 2 to 8 units, capped at the
+units that fit in 200 kg, the smallest start cargo space, and at least one. The item frames the title and the
 task:
 
 | item | frame | title | task |
 |---|---|---|---|
-| the `Medkit` role | rescue | `Rescue a stranded crew with <n> <item>` | dock with the stranded caller with the stack aboard for its injured crew |
+| `Medical` | rescue | `Rescue a stranded crew with <n> <item>` | dock with the stranded caller with the stack aboard for its injured crew |
 | `Food` | resupply | `Resupply a stranded ship with <n> <item>` | ... to feed its crew |
 | `Ammo` | rearm | `Rearm a stranded ship with <n> <item>` | ... to refill its magazines |
 | other `Repair` | repair | `Repair a stranded ship with <n> <item>` | ... to patch its breached hull |
-| `Raw`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | ... to get it under way |
+| `Raw`, `Material`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | ... to get it under way |
 
 The fee is 50 to 250 cr. The sector's clusters pick the item categories a
-`Procure` or `Recover` asks for:
+`Delivery` or `Salvage` asks for:
 
 | clusters | asks for |
 |---|---|
@@ -664,40 +662,40 @@ The fee is 50 to 250 cr. The sector's clusters pick the item categories a
 | `DerelictField` | `Parts`, `Repair` |
 | none | every category but `Ammo` |
 
-A `Procure` draws a distinct item from those categories while the pool
+A `Delivery` draws a distinct item from those categories while the pool
 allows (a catalog with none of them draws from every item a lawful market
-deals in, so never a `Contraband` or `CraftOnly` item) and a count of 2
-to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Recover` names a derelict with cargo that is not empty in the cube and one
-of its stacks; a `Neutralize` names an intact, un-neutralized Enemy hull in
+deals in, so never a `Contraband` item or one with no `target_price_cr`) and a count of 2
+to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Salvage` names a derelict with cargo that is not empty in the cube and one
+of its stacks; a `Bounty` names an intact, un-neutralized Enemy hull in
 the cube. A new offer never names a wreck or hull that a held job, a body a
 held job spawned, or an unexpired offer on any board already names, so two
 boards never pay for one target; a slot with no candidate left names its
 own target, which the accept spawns. A `Supply` drawn while its item pool is
-empty posts a `Procure` instead.
+empty posts a `Delivery` instead.
 
 The player accepts and hands in only while docked at a living station
 (`plan_job_accept`, `plan_job_hand_in`). An accept is refused
 while the job is held or completed, while its offer's window has passed
-(`Expired`: the station no longer offers it), and for a `Recover` or
-`Neutralize` whose target is gone. An accept raises `JobAccepted`: an `Escort`
+(`Expired`: the station no longer offers it), and for a `Salvage` or
+`Bounty` whose target is gone. An accept raises `JobAccepted`: an `Escort`
 spawns its hauler and its raiders, and the hauler waits with no helm order
 until the player stands undocked from the poster and within 1 km of the
 hauler, then flies a `Move` to its mark under a 100 m/s cruise cap; a
-`Distress` or a `Supply` spawns its caller, and a `Recover` or a `Neutralize`
+`Distress` or a `Supply` spawns its caller, and a `Salvage` or a `Bounty`
 that names its own target spawns it, with no refusal for a target that does
 not stand yet. A job is DONE when the open world sees its
 completion over the shipped event kinds: `onundocked` naming the wreck with
-the stack aboard and the wreck's stack gone (`Recover`), `onshipordercomplete`
+the stack aboard and the wreck's stack gone (`Salvage`), `onshipordercomplete`
 for the hauler's `Move` (`Escort`; the hauler neutralized or destroyed, or its
 `Move` failed because it lost its drives or its flight computer, drops the job
 and its bodies), `ondocked` with the caller (`Distress`; a `Supply` with the whole stack in
 the cargo, which the dock removes), `onneutralized` or
-`ondestroyed` naming the hull (`Neutralize`). A hand-in needs the posting
-station, the job done (a `Procure` is done with the goods in the cargo), and a
-station balance that covers the reward; it removes a `Procure`'s goods, pays
+`ondestroyed` naming the hull (`Bounty`). A hand-in needs the posting
+station, the job done (a `Delivery` is done with the goods in the cargo), and a
+station balance that covers the reward; it removes a `Delivery`'s goods, pays
 `OnCreditsChanged` with cause `JobReward` on both sides and lists the job
 completed. A scenario hears each step as a [job event](../events/#job-events):
-`OnJobAccepted`, `OnJobDone` (never for a `Procure`), `OnJobHandedIn`, and
+`OnJobAccepted`, `OnJobDone`, `OnJobHandedIn`, and
 `OnJobDropped` with cause `Lost` for a job the world took or `Abandoned` for
 the pane's Drop. Held, done and completed jobs are the `Jobs` session resource, and
 every board's slot postings and offers are the `JobPostings` session resource;

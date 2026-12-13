@@ -1095,10 +1095,10 @@ open world (`nova_world_base`) raises `JobDone` and `JobDropped` with cause
 `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` from the `Job` each carries,
 through one payload builder, so neither owner names a scenario event and the
 four payloads cannot drift. The payload's `kind` is `JobType::name`, one of
-`Procure`, `Recover`, `Escort`, `Distress`, `Neutralize` or `Supply`; a new
+`Delivery`, `Salvage`, `Escort`, `Distress`, `Bounty` or `Supply`; a new
 job kind reaches scenarios through that name with no bridge change. The
-Jobs pane and the Map show `JobType::display_name` instead, so the key
-stays fixed when a player-facing name changes. Only a
+Jobs pane and the Map show the same name, so a renamed kind also renames
+the `kind` a scenario filter must match. Only a
 board slot posts a `Supply`: `PostJob` and a visit post procurements. Each fires in the command flush of the system
 that moved the job. A Load restores `Jobs` in place and raises none of the
 gameplay events, so it fires none of these.
