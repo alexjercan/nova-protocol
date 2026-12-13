@@ -124,7 +124,7 @@ live cells of the extent, and with none it waits and retries. `clear_chart`
 keeps `ChartExtent` (`nova_gameplay`) beside `ChartSectorEdge`. The Sectors
 view draws and picks only the extent's cells, hides the layer stepper with
 one Y layer, and frames the extent at the centre. A crossing into a cell
-outside posts no sector notice and charts no visit.
+outside the extent charts no visit.
 
 Lint for `extent`:
 

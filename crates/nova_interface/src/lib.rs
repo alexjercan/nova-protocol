@@ -33,7 +33,6 @@
 //! | `research` | The Research pane: one owned station's research tree and queue. |
 //! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
-//! | `sector_notice` | The `SECTOR` HUD notice on a sector crossing. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
 
 #![warn(missing_docs)]
@@ -53,7 +52,6 @@ pub mod production;
 mod record;
 pub mod rename;
 pub mod research;
-pub mod sector_notice;
 pub mod ships;
 pub mod slot_buy;
 pub mod stations;
@@ -95,7 +93,6 @@ pub mod prelude {
         production::prelude::*,
         rename::{HULL_RENAME, HULL_RENAME_FIELD},
         research::prelude::*,
-        sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
         ships::prelude::*,
         slot_buy::prelude::*,
         stations::prelude::*,
@@ -274,7 +271,6 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(research::ResearchPanePlugin);
         app.add_plugins(factions::FactionsPanePlugin);
         rename::build(app);
-        app.add_plugins(sector_notice::SectorNoticePlugin);
 
         // The world save reads the record at the end of the frame, as this
         // frame wrote it. A record of an interface on screen holds the save until

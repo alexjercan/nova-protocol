@@ -319,9 +319,9 @@ batch whose output does not fit waits at its end. A `Station` step waits
 while the ship has no dock at a living station that crafts its recipe
 (`CraftStations::site`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
-`CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
-top step, removes it and every step that feeds it, keeps finished batches
-and refunds the items they hold, not the fees. The queue is saved as is on
+`CraftJobEnded`; `CraftJobCancelRequest` names a top step, removes it and
+every step that feeds it, keeps finished batches and refunds the items they
+hold, not the fees. The queue is saved as is on
 the ship's frozen state; a save is refused when its queue fails
 `ShipCraftQueue::faults` (`check_saved_jobs`). Every hull runs its queue,
 ship or station: its craft site (`CraftStations::site`) is the station it is

@@ -24,8 +24,7 @@
 //! `--start docked` (default) leaves the player docked at the starting
 //! station. `--start edge` undocks, which fires the refusal, and jumps the
 //! player 300 m inside the nearest face of its sector, at rest, bow on the
-//! face: burn ahead and the sector notice and the `OnSectorEntered` line
-//! show.
+//! face: burn ahead to see the `OnSectorEntered` comms line.
 //!
 //! ```text
 //! nix develop --command cargo run --example scenario_vocabulary_sandbox --features debug

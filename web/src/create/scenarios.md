@@ -126,8 +126,8 @@ Every `Generated` world writes `extent`; a world with no `extent` does not
 load. `extent: Unbounded` fills every cell, as the open world does.
 `extent: Sectors([(x: 0, y: 0, z: 0), ..])` lists the 32 km cells that
 generate. A listed cell holds exactly what the open world puts there on that
-seed. Every other cell is empty space: no body, no job leg, no encounter,
-no sector notice, and the Map's Sectors view draws only the listed cells.
+seed. Every other cell is empty space: no body, no job leg, no encounter.
+The Map's Sectors view draws only the listed cells.
 The edge stays open, so author `bounds` and its `OnExit` to say what
 happens when the player flies out.
 

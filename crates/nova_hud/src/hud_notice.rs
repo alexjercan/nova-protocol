@@ -37,11 +37,7 @@
 //! posts how: `SOS ANSWERED: PAID 1,400 CR` when the answer takes the bill,
 //! `SOS FAILED: NO ANSWER` when the station refuses and nothing is taken,
 //! `SOS ENDED: DOCKED` when the ship docks before the answer, and `NO FREE
-//! BERTH: SHIP FIXED` when the paid berth gives up. A craft step the player
-//! asked for that finishes ([`CraftJobEnded`]) posts `CRAFTED 500 PDC
-//! ROUND`; a step that feeds it posts nothing, and a craft never stops on its
-//! own. A cancel posts nothing: the player pressed it in the Inventory pane,
-//! where its row goes. The player's hold reserve of an ammunition item
+//! BERTH: SHIP FIXED` when the paid berth gives up. An ammunition reserve
 //! crossing into LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW:
 //! 400` or `TORPEDO DRY`, once per crossing. Other posters live elsewhere
 //! and write the same message, among them a completed objective
@@ -61,8 +57,8 @@
 //! What a line is about ([`HudNoticeType`]) sets its look: jobs and goals in
 //! the objective amber, a completed objective in amber and struck through,
 //! the ship's and the place's news in the plain readout tone. A line may end
-//! in a dimmer tail in the tone's unit ink: the `- FIRST VISIT` of a sector
-//! line, the name and total of a pickup line. The theme owns every colour and corner.
+//! in a dimmer tail in the tone's unit ink, such as the name and total of
+//! a pickup line. The theme owns every colour and corner.
 
 use bevy::{ecs::relationship::RelatedSpawner, prelude::*};
 use nova_gameplay::prelude::*;
@@ -70,9 +66,9 @@ use nova_ship::{
     flight::prelude::{MatchRefusal, MatchRefusalType},
     input::prelude::FlightVerbHints,
     sections::prelude::{
-        AmmoReserveCrossed, AmmoReserveWarningType, CraftJobEndType, CraftJobEnded, DockClamped,
-        DockPressRefusal, DockPressRefusalType, DockReleased, RepairJobEndType, RepairJobEnded,
-        RescueCallEnded, RescueEndType, TakenStack,
+        AmmoReserveCrossed, AmmoReserveWarningType, DockClamped, DockPressRefusal,
+        DockPressRefusalType, DockReleased, RepairJobEndType, RepairJobEnded, RescueCallEnded,
+        RescueEndType, TakenStack,
     },
 };
 use nova_sound::prelude::*;
@@ -283,19 +279,6 @@ impl HudNotice {
         *kind = new_kind;
         self
     }
-
-    /// Add a dimmer tail to a text notice.
-    ///
-    /// # Panics
-    ///
-    /// On a pickup, whose tail is derived from the item and hold count.
-    pub fn tail(mut self, new_tail: impl Into<String>) -> Self {
-        let HudNoticeLineType::Text { tail, .. } = &mut self.line else {
-            panic!("a pickup notice has no authored tail");
-        };
-        *tail = new_tail.into();
-        self
-    }
 }
 
 /// One line in the column as a save keeps it. Its age sets both the dwell
@@ -421,7 +404,7 @@ pub fn hud_notice_column_hud() -> impl Bundle {
 /// job's done, a paid hand-in, a hail, a refused supply dock and a player
 /// repair job's end to it, and runs `post_dock_refusal_notice`,
 /// `post_match_refusal_notice`, `post_dock_press_notice`,
-/// `post_repair_job_notice`, `post_rescue_notice`, `post_craft_job_notice`,
+/// `post_repair_job_notice`, `post_rescue_notice`,
 /// `show_hud_notices`, `stand_under_the_objective_stack` and
 /// `paint_hud_notices` chained in Update within [`NovaHudSystems`]. The
 /// column itself is a player-scoped widget spawned by `NovaHudPlugin`.
@@ -437,7 +420,6 @@ impl Plugin for HudNoticePlugin {
         app.add_message::<DockPressRefusal>();
         app.add_message::<RepairJobEnded>();
         app.add_message::<RescueCallEnded>();
-        app.add_message::<CraftJobEnded>();
         app.init_resource::<HudNoticeColumn>();
         app.register_type::<HudNoticeColumn>();
         app.register_type::<HudNoticeColumnMarker>();
@@ -461,7 +443,6 @@ impl Plugin for HudNoticePlugin {
                 post_dock_press_notice,
                 post_repair_job_notice,
                 post_rescue_notice,
-                post_craft_job_notice,
                 show_hud_notices,
                 stand_under_the_objective_stack,
                 paint_hud_notices,
@@ -562,46 +543,6 @@ fn post_rescue_notice(
             debug!("hud_notice: {line}");
             notices.write(HudNotice::new(line));
         }
-    }
-}
-
-/// Post how a player ship's craft job ended, unless the player cancelled
-/// it. A job runs only once the item and recipe catalogs load.
-fn post_craft_job_notice(
-    mut ended: MessageReader<CraftJobEnded>,
-    q_player: Query<(), With<PlayerSpaceshipMarker>>,
-    items: Option<Res<GameItems>>,
-    recipes: Option<Res<GameRecipes>>,
-    mut notices: MessageWriter<HudNotice>,
-) {
-    for ended in ended.read() {
-        if !q_player.contains(ended.ship) {
-            continue;
-        }
-        let (Some(items), Some(recipes)) = (items.as_deref(), recipes.as_deref()) else {
-            continue;
-        };
-        if let Some(line) = craft_job_end_line(items, recipes.design(&ended.recipe), &ended.end) {
-            debug!("hud_notice: {line}");
-            notices.write(HudNotice::new(line));
-        }
-    }
-}
-
-/// The notice line for a craft step of `recipe` the player asked for that
-/// finished; `None` for a cancel, whose pane row goes.
-fn craft_job_end_line(
-    items: &GameItems,
-    recipe: &RecipeDesign,
-    end: &CraftJobEndType,
-) -> Option<String> {
-    match end {
-        CraftJobEndType::Crafted { batches } => Some(format!(
-            "CRAFTED {} {}",
-            u64::from(*batches) * u64::from(recipe.output_count()),
-            items.design(recipe.output_item()).name.to_uppercase()
-        )),
-        CraftJobEndType::Cancelled { .. } => None,
     }
 }
 
@@ -1339,10 +1280,7 @@ mod tests {
     #[test]
     fn lines_join_at_the_bottom_and_the_oldest_leaves_first() {
         let mut app = notice_app();
-        post(
-            &mut app,
-            HudNotice::new("SECTOR (4, -2, 0)").tail("- FIRST VISIT"),
-        );
+        post(&mut app, HudNotice::new("MATCH: NO TARGET"));
         app.update();
         advance(&mut app, 1.0);
         post(&mut app, HudNotice::objective_done("Hold station"));
@@ -1351,11 +1289,7 @@ mod tests {
         app.update();
         assert_eq!(
             texts(&mut app),
-            [
-                "SECTOR (4, -2, 0) - FIRST VISIT",
-                "HOLD STATION",
-                "+ 4 IRON ORE (16)"
-            ],
+            ["MATCH: NO TARGET", "HOLD STATION", "+ 4 IRON ORE (16)"],
             "oldest first, newest at the bottom"
         );
 
@@ -1395,11 +1329,11 @@ mod tests {
             "a frame plays each cue once"
         );
 
-        post(&mut app, HudNotice::new("CRAFTED 20 STEEL"));
+        post(&mut app, HudNotice::new("RESEARCHED STEEL"));
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["DOCK: TOO FAR", "TORPEDO DRY", "CRAFTED 20 STEEL"],
+            ["DOCK: TOO FAR", "TORPEDO DRY", "RESEARCHED STEEL"],
             "without pickups, the oldest went at once"
         );
         assert_eq!(drawn(&mut app).len(), NOTICE_LINES);
@@ -1906,30 +1840,6 @@ mod tests {
         app.update();
         assert_eq!(newest(&mut app).0, "RELAY DOCK OCCUPIED");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
-    }
-
-    /// A finished craft step names the output it made; a cancel posts
-    /// nothing.
-    #[test]
-    fn a_craft_end_names_its_output_and_a_cancel_posts_nothing() {
-        let items = nova_gameplay::test_support::test_items();
-        let recipe = RecipeDesign {
-            id: RecipeDesignId::from("base/pdc_round"),
-            inputs: vec![
-                (ItemRoleType::IronOre.into(), 1),
-                (ItemRoleType::StoneOre.into(), 1),
-            ],
-            output: (ItemRoleType::PdcRound.into(), 100),
-            duration_secs: 8.0,
-            station_fee_cr: 2,
-            tier: CraftTierType::T1,
-        };
-        let line = |end| craft_job_end_line(&items, &recipe, &end);
-        assert_eq!(
-            line(CraftJobEndType::Crafted { batches: 5 }).as_deref(),
-            Some("CRAFTED 500 PDC ROUND")
-        );
-        assert_eq!(line(CraftJobEndType::Cancelled { batches: 2 }), None);
     }
 
     /// A bounty hand-in that the station paid as `code`.

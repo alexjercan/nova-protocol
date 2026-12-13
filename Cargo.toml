@@ -2021,13 +2021,6 @@ name = "news_0170_first_job"
 path = "examples/screenshots/news_0170_first_job.rs"
 required-features = ["debug"]
 
-# The v0.18.0 news sector still: the FIRST VISIT notice after a staged
-# crossing into a cell the chart had not recorded.
-[[example]]
-name = "news_0180_sector_notice"
-path = "examples/screenshots/news_0180_sector_notice.rs"
-required-features = ["debug"]
-
 # The v0.18.0 news railgun loop: a slug landing on a hull, slowed to a tenth,
 # on a range yawed off world -Z.
 [[example]]
