@@ -38,6 +38,13 @@ fn main() -> bevy::app::AppExit {
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
@@ -91,10 +98,7 @@ fn layered_target(
         "basic_controller_section",
         Vec3::new(0.0, 0.0, -6.0),
     ));
-    let mut ship = fixtures::ship(sections, SpaceshipController::None, &specs);
-    if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.integrity.collapse_threshold = Some(0.0);
-    }
+    let ship = fixtures::ship(sections, SpaceshipController::None, &specs);
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: id.to_string(),

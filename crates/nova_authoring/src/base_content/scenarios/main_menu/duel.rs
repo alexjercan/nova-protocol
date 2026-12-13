@@ -9,7 +9,12 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_scenario::prelude::*;
+use nova_scenario::{
+    prelude::*,
+    variables::{
+        VariableConditionNode, VariableExpressionNode, VariableFactorNode, VariableTermNode,
+    },
+};
 use nova_ship::prelude::*;
 
 use super::shared::{backdrop_camera, backdrop_rig, planetoid_glow};
@@ -500,12 +505,10 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         "Duel Rival",
         RIVAL_SPAWN,
         RIVAL_PATROL,
-        // An inline copy, so this actor comes apart early rather than
-        // holding together at the engine's 5% floor and lingering as a
-        // nearly empty hull; its guns are retuned down so the victor keeps
-        // its own.
+        // Catalog raider with retuned guns; its early collapse is authored
+        // below as a once OnDamage scenario event rather than a hull field.
         retuned(
-            ships::inline_raider(assets, RIVAL_COLLAPSE_THRESHOLD),
+            ships::design(ships::RAIDER_SHIP_ID),
             [
                 ("pdc_port", rival_mount.clone()),
                 ("pdc_starboard", rival_mount),
@@ -643,6 +646,28 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 kind: Some(ShipOrderKind::Patrol),
             })],
             actions: vec![rival_patrol],
+        },
+        // The rival comes apart once it loses a fifth of its built health so
+        // the duel's first half finishes on the first pass.
+        ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnDamage,
+            once: true,
+            filters: vec![
+                entity(RIVAL_ID),
+                EventFilterConfig::Expression(ExpressionFilterConfig(
+                    VariableConditionNode::new_less_than(
+                        VariableExpressionNode::new_term(VariableTermNode::new_factor(
+                            VariableFactorNode::new_event_field("hp_fraction"),
+                        )),
+                        number(f64::from(RIVAL_COLLAPSE_THRESHOLD)),
+                    ),
+                )),
+            ],
+            actions: vec![EventActionConfig::DestroyShip(DestroyShipActionConfig {
+                id: RIVAL_ID.to_string(),
+            })],
         },
         // Act two, armed by the rival's defeat (destroyed OR neutralized -
         // AI stops shooting a neutralized wreck, so waiting for full
@@ -829,13 +854,24 @@ mod tests {
                 _ => None,
             })
             .expect("the duel must spawn its rival");
-        let ShipDesignSource::Inline(design) = &rival.design else {
-            panic!("the duel rival must not retune the shared raider prototype");
+        let ShipDesignSource::Prototype { id, .. } = &rival.design else {
+            panic!("the duel rival should reference the catalog raider blueprint");
         };
-        assert_eq!(
-            design.integrity.collapse_threshold,
-            Some(RIVAL_COLLAPSE_THRESHOLD),
-            "the set-piece rival must collapse early"
+        assert_eq!(id.as_str(), ships::RAIDER_SHIP_ID);
+        let has_early_collapse = scenario.events.iter().any(|event| {
+            event.name == EventConfig::OnDamage
+                && event.once
+                && event.actions.iter().any(|action| {
+                    matches!(
+                        action,
+                        EventActionConfig::DestroyShip(DestroyShipActionConfig { id })
+                            if id == RIVAL_ID
+                    )
+                })
+        });
+        assert!(
+            has_early_collapse,
+            "the set-piece rival must collapse early through an OnDamage handler"
         );
     }
 

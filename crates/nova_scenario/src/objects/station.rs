@@ -29,7 +29,7 @@
 //! writes thrust and the station lint refuses one (`lint::station`).
 //!
 //! A station takes damage, collapses and is destroyed as a ship is: below
-//! the hull's authored `collapse_threshold` share of its pool (a sever that
+//! [`STATION_COLLAPSE_THRESHOLD`] of its pool (a sever that
 //! leaves the kept half there included) it is peeled apart and its root
 //! destroyed, and its hold and the player's storage drop as canisters
 //! (`wreck_cargo`). A living station that is neutralized - its last turret
@@ -64,7 +64,7 @@ pub use nova_gameplay::prelude::{
 };
 use nova_ship::prelude::{
     AISpaceshipMarker, GameSections, SectionBuildConfig, SectionKind, ShipCapabilities,
-    StationPdcReserve, StationPost,
+    StationPdcReserve, StationPost, StructuralCollapseThreshold,
 };
 
 use crate::objects::{
@@ -95,8 +95,8 @@ pub mod prelude {
 
 /// The share of its hull pool at which a station collapses: half, above the
 /// ship default, so a station comes apart sooner, a sever that cuts away
-/// half of it included. Every shipped station and every station the sandbox
-/// editor writes authors this value.
+/// half of it included. The station spawn and thaw insert it on every
+/// station; no design authors it.
 pub const STATION_COLLAPSE_THRESHOLD: f32 = 0.5;
 
 /// How far off its parked attitude a settled station may rest, in radians.
@@ -485,22 +485,11 @@ pub struct StationConfig {
 ///
 /// A derelict's marker lands before the root marker, so the section spawn
 /// reads it and builds the station's systems inactive.
-///
-/// # Panics
-///
-/// On a design whose hull authors no `integrity.collapse_threshold`: a
-/// station states the share of its hull it collapses at, and the lint
-/// refuses the design first.
 pub fn station_scenario_object(
     entity: &mut EntityCommands,
     design: &StationDesign,
     config: &StationConfig,
 ) {
-    assert!(
-        design.hull.integrity.collapse_threshold.is_some(),
-        "station_scenario_object: a station design authors no hull \
-         integrity.collapse_threshold, the share it collapses at"
-    );
     if config.derelict {
         entity.insert(DerelictShipMarker);
     }
@@ -558,6 +547,7 @@ pub fn station_scenario_object(
             lootable: config.derelict,
             credits: design.credits,
         }),
+        StructuralCollapseThreshold::new(STATION_COLLAPSE_THRESHOLD),
         StationMarker,
         held,
         StationAdvancement(design.advancement),
@@ -862,6 +852,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
     thaw_ship(entity, ship);
     queue_station_builds(entity, &held);
     entity.insert((
+        StructuralCollapseThreshold::new(STATION_COLLAPSE_THRESHOLD),
         StationMarker,
         held,
         StationAdvancement(advancement),

@@ -36,9 +36,6 @@ fn station_design() -> StationDesign {
                 section("bridge", Vec3::X, "basic_controller_section"),
                 section("collar", Vec3::NEG_Z, "docking_port_section"),
             ],
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.5),
-            },
             ..default()
         },
         research: Vec::new(),

@@ -22,17 +22,19 @@ use nova_gameplay::{
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
 use nova_scenario::prelude::{
-    station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker, AsteroidPlugin,
-    CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, SectionSource,
-    SpaceshipPlugin, SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker,
-    StationStorage, WreckCargoPlugin,
+    freeze_ship, station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker,
+    AsteroidPlugin, CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, SectionSource,
+    ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
+    SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker, StationStorage,
+    WreckCargoPlugin,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
     BodyRadius, DockedHelmType, DockedShip, DockingConnection, DockingConnectionRequest,
     DockingHelmRequest, DockingSectionConfig, FlightIntent, GameSections, NovaFlightPlugin,
-    PDControllerPlugin, SavedJointFrame, SectionConfig, SectionKind, SpaceshipSectionPlugin,
-    ThrusterSectionConfig, TurretSectionConfig, UndockSeparation,
+    PDControllerPlugin, SavedJointFrame, SectionAnimations, SectionConfig, SectionKind,
+    ShipCapabilities, SpaceshipSectionPlugin, ThrusterSectionConfig, TurretSectionConfig,
+    UndockSeparation,
 };
 
 use super::{
@@ -45,7 +47,7 @@ use crate::{
     FrozenBody, FrozenBodyType, FrozenSector, FrozenSectors, GeneratedBodyId, ObserverBody,
     PendingSectorShip, PendingSectorStation, ReadySectors, SectorAsteroid, SectorCoord,
     SectorGenerationInput, SectorGenerator, SectorJobStats, SectorManifest, SectorRoot,
-    ThawedAfter, WorldClock, WorldConfig, WorldObserver,
+    SectorSnapshotError, ThawedAfter, WorldClock, WorldConfig, WorldObserver,
 };
 
 /// Arm `config` around `centre` with nothing live yet, so the arming frame's
@@ -160,8 +162,32 @@ fn docking_hull(app: &mut App, at: Vec3, rotation: Quat, parent: Option<Entity>)
     ship
 }
 
+/// The `fore` docking port `docking_hull` builds `ship` with.
+fn fore_section(world: &mut World, ship: Entity) -> Entity {
+    world
+        .query::<(Entity, &EntityId, &ChildOf)>()
+        .iter(world)
+        .find(|(_, id, child_of)| id.0 == "fore" && child_of.parent() == ship)
+        .map(|(entity, ..)| entity)
+        .expect("the hull has a fore section")
+}
+
 /// The prototype a thawed ship's own `fore` docking port resolves against.
 const TEST_DOCKING_SECTION_ID: &str = "test_docking";
+
+/// A single-section design naming `TEST_DOCKING_SECTION_ID` as `fore`: what a
+/// thawed `docking_hull` ship resolves its frozen `fore` section against.
+fn docking_hull_design() -> SpaceshipDesign {
+    SpaceshipDesign(ShipDesignSource::Inline(ShipDesign {
+        sections: vec![SpaceshipSectionConfig {
+            id: "fore".into(),
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            source: SectionSource::prototype(TEST_DOCKING_SECTION_ID),
+        }],
+        ..default()
+    }))
+}
 
 /// Load `TEST_DOCKING_SECTION_ID` into `app`'s section catalog, alongside the
 /// hull prototype `ship_app` already seeds it with.

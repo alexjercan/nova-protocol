@@ -92,9 +92,6 @@ pub const FIXTURE_SCENARIO_ID: &str = "session";
 /// The start role id the fixture's saves name.
 pub const FIXTURE_ROLE_ID: &str = "fixture_role";
 
-/// The start role catalog a fixture save is checked against: one role,
-/// [`FIXTURE_ROLE_ID`], whose goal asks six bounties for 3,000 cr, then one
-/// owned station for 10,000 cr. Nothing spawns it, so its hull names no
 /// Explicit job definitions used by the world test rigs.
 pub fn fixture_job_designs() -> nova_gameplay::prelude::GameJobDesigns {
     use nova_gameplay::prelude::{GameJobDesigns, JobDesign, JobDesignId, JobKind};
@@ -144,6 +141,9 @@ pub fn fixture_job_designs() -> nova_gameplay::prelude::GameJobDesigns {
     )
 }
 
+/// The start role catalog a fixture save is checked against: one role,
+/// [`FIXTURE_ROLE_ID`], whose goal asks six bounties for 3,000 cr, then one
+/// owned station for 10,000 cr. Nothing spawns it, so its hull names no
 /// design.
 pub fn fixture_roles() -> GameStartRoles {
     GameStartRoles(vec![StartRole {
@@ -152,10 +152,12 @@ pub fn fixture_roles() -> GameStartRoles {
         icon: RoleIconType::Container,
         about: "A role the save fixtures name.".to_string(),
         hull: "fixture_hull".into(),
+        style: None,
         kit: StartKit {
             credits: 300,
             stock: ShipInventoryStock::default(),
         },
+        cargo: None,
         goal: RoleGoal {
             title: "A goal".to_string(),
             steps: vec![

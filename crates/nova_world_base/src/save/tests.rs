@@ -2977,7 +2977,7 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
         id: "fixture/ambush".into(),
         weight: 1,
         player: EncounterPlayerType::Armed,
-        kind: EncounterType::Ambush,
+        kind: EncounterType::Ambush(nova_gameplay::prelude::EncounterSpawnOverrides::default()),
     }]);
     world.insert_resource(designs_.clone());
     let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();

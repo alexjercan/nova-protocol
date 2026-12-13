@@ -114,6 +114,13 @@ fn main() -> bevy::app::AppExit {
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
@@ -268,7 +275,6 @@ fn toughened(
     mut ship: SpaceshipConfig,
 ) -> ScenarioObjectConfig {
     if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.integrity.collapse_threshold = Some(0.0);
         for section in &mut design.sections {
             let health = SectionConfigPatch {
                 health: Some(TOUGH_SECTION_HEALTH),

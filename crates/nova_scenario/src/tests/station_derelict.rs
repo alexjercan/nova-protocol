@@ -61,9 +61,6 @@ pub(super) fn design() -> StationDesign {
                     "pdc_kinetic_turret_section",
                 ),
             ],
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.5),
-            },
             ..default()
         },
         research: Vec::new(),

@@ -248,6 +248,7 @@ fn lint_judged(
                 &ships,
                 &sections,
                 &items,
+                &styles,
                 &research,
                 role.id.as_str(),
                 |id| outcome.job_designs.contains_key(id),

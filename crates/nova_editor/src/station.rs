@@ -18,8 +18,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{GameItems, GameResearchTree, ItemCategoryType, ShipInventoryStock};
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesign, ShipDesignSource, ShipIntegrityConfig, StationDesign, StationDesignId,
-    StationDesignPrototype, STATION_COLLAPSE_THRESHOLD,
+    ShipDesign, ShipDesignSource, StationDesign, StationDesignId, StationDesignPrototype,
 };
 use nova_ship::prelude::{GameSections, GameStyles};
 
@@ -64,12 +63,7 @@ pub(crate) fn station_design(
     items: &GameItems,
     research: &GameResearchTree,
 ) -> StationDesignPrototype {
-    let hull = ShipDesign {
-        integrity: ShipIntegrityConfig {
-            collapse_threshold: Some(STATION_COLLAPSE_THRESHOLD),
-        },
-        ..ship_design(ship)
-    };
+    let hull = ship_design(ship);
     let (resolved, _) = resolve_ship_design(
         &ShipDesignSource::Inline(hull.clone()),
         &GameShipDesigns::default(),
@@ -98,9 +92,6 @@ pub(crate) fn station_design(
 /// station differs in what it says about itself long before those.
 pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip) -> bool {
     let hull = ShipDesign {
-        integrity: ShipIntegrityConfig {
-            collapse_threshold: Some(STATION_COLLAPSE_THRESHOLD),
-        },
         presentation: held.design.hull.presentation.clone(),
         ..ship_design(ship)
     };

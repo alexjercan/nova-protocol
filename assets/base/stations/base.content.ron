@@ -330,9 +330,6 @@
                         ),
                     ),
                 ],
-                integrity: (
-                    collapse_threshold: Some(0.5),
-                ),
                 presentation: (
                     style: Some("industrial"),
                     collapse_sound: Some("self://sounds/destroy_ship.wav"),

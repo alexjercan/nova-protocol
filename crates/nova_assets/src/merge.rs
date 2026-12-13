@@ -849,6 +849,7 @@ pub fn register_bundles(
             &merged_ships,
             &merged_sections,
             &merged_items,
+            &merged_styles,
             &merged_research,
             role.id.as_str(),
             |id| outcome.job_designs.contains_key(id),
@@ -1599,7 +1600,7 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
 #[cfg(test)]
 mod tests {
     use bevy::ecs::world::CommandQueue;
-    use nova_gameplay::prelude::AssetRef;
+    use nova_gameplay::prelude::{AssetRef, EncounterSpawnOverrides};
     use nova_scenario::prelude::{InterfaceFeatureType, ScenarioConfig, ScenarioWorldType};
     use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, SectionKind};
 
@@ -1846,7 +1847,7 @@ mod tests {
                 id: id.into(),
                 weight,
                 player: EncounterPlayerType::Any,
-                kind: EncounterType::Derelict,
+                kind: EncounterType::Derelict(EncounterSpawnOverrides::default()),
             })
         };
         let base = [encounter("base/ambush", 2), encounter("base/find", 3)];

@@ -8,10 +8,7 @@
 //! (`nova_world_base`'s `generate_station`).
 
 use nova_gameplay::prelude::{ResearchNodeDesignId, ShipInventoryStock};
-use nova_scenario::prelude::{
-    ShipDesign, ShipIntegrityConfig, StationDesign, StationDesignPrototype,
-    STATION_COLLAPSE_THRESHOLD,
-};
+use nova_scenario::prelude::{StationDesign, StationDesignPrototype};
 use nova_world_base::prelude::BLOCK_WAYSTATION_STATION_ID;
 
 use super::{
@@ -59,12 +56,7 @@ fn waystation(assets: &BaseContentAssets) -> StationDesignPrototype {
 /// The waystation's hull, known research, and repair and trade stock.
 fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
     StationDesign {
-        hull: ShipDesign {
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(STATION_COLLAPSE_THRESHOLD),
-            },
-            ..ships::waystation_hull(assets)
-        },
+        hull: ships::waystation_hull(assets),
         research: WAYSTATION_RESEARCH
             .into_iter()
             .map(ResearchNodeDesignId::from)

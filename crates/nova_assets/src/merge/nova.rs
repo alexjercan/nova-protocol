@@ -225,9 +225,7 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
         content.push(wrap(
             source,
             (|| {
-                let mut hull = hull(decl);
-                // Unlike ships, live stations require an explicit collapse threshold.
-                hull.integrity.collapse_threshold = Some(DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD);
+                let hull = hull(decl);
                 Ok(Content::Station(StationDesignPrototype {
                     id: decl.id.as_str().into(),
                     name: decl.name.clone(),
@@ -331,32 +329,73 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
         "blades" => RoleIconType::Blades,
         icon => return Err(format!("start role '{id}': unknown icon '{icon}'")),
     };
-    let cargo = match &decl.cargo {
+    let cargo_body = match &decl.cargo {
         ast::CargoSpec::Ref(table) => &world.cargo_tables[table].body,
         ast::CargoSpec::Inline(body) => body,
     };
-    let exact = |range: ast::IntRange| {
-        if range.min != range.max {
-            return Err(format!(
-                "start role '{id}': the live kit requires exact cargo quantities"
-            ));
-        }
-        quantity(range.min, id)
+    let bounds = |range: ast::IntRange| -> Result<(u32, u32), String> {
+        Ok((quantity(range.min, id)?, quantity(range.max, id)?))
     };
-    let stock = cargo
-        .items
-        .iter()
-        .map(|entry| {
-            if entry.weight.is_some() {
-                return Err(format!(
-                    "start role '{id}': the live kit does not support weighted cargo"
-                ));
-            }
-            Ok((entry.item.as_str().into(), exact(entry.qty)?))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    let stock = ShipInventoryStock::checked(stock)
-        .map_err(|error| format!("start role '{id}': {error}"))?;
+    let is_exact = cargo_body
+        .credits
+        .is_none_or(|range| range.min == range.max)
+        && cargo_body
+            .items
+            .iter()
+            .all(|entry| entry.weight.is_none() && entry.qty.min == entry.qty.max);
+    let (kit, cargo) = if is_exact {
+        let stock = cargo_body
+            .items
+            .iter()
+            .map(|entry| Ok((entry.item.as_str().into(), quantity(entry.qty.min, id)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        let stock = ShipInventoryStock::checked(stock)
+            .map_err(|error| format!("start role '{id}': {error}"))?;
+        let credits = cargo_body
+            .credits
+            .map(|range| quantity(range.min, id))
+            .transpose()?
+            .unwrap_or(0);
+        (StartKit { credits, stock }, None)
+    } else {
+        let items = cargo_body
+            .items
+            .iter()
+            .map(|entry| {
+                Ok(CargoItemEntry {
+                    item: entry.item.as_str().into(),
+                    qty: bounds(entry.qty)?,
+                    weight: entry.weight,
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let table = CargoDesign {
+            id: CargoDesignId::from(format!("{id}/cargo").as_str()),
+            items,
+            credits: cargo_body.credits.map(bounds).transpose()?,
+            rolls: cargo_body.rolls,
+        };
+        let preview_stock = cargo_body
+            .items
+            .iter()
+            .filter(|entry| entry.weight.is_none() && entry.qty.min > 0)
+            .map(|entry| Ok((entry.item.as_str().into(), quantity(entry.qty.min, id)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        let preview_stock = ShipInventoryStock::checked(preview_stock)
+            .map_err(|error| format!("start role '{id}': {error}"))?;
+        let preview_credits = cargo_body
+            .credits
+            .map(|range| quantity(range.min, id))
+            .transpose()?
+            .unwrap_or(0);
+        (
+            StartKit {
+                credits: preview_credits,
+                stock: preview_stock,
+            },
+            Some(table),
+        )
+    };
     let mut research_grants = Vec::new();
     for grant in &decl.grants {
         match (grant.name.as_str(), grant.arg("research", 0)) {
@@ -388,10 +427,9 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
         icon,
         about: decl.description.clone(),
         hull: decl.ship.as_str().into(),
-        kit: StartKit {
-            credits: cargo.credits.map(exact).transpose()?.unwrap_or(0),
-            stock,
-        },
+        style: Some(decl.style.to_string()),
+        kit,
+        cargo,
         goal: RoleGoal {
             title: decl.goal.title.clone(),
             steps,
@@ -826,7 +864,7 @@ fn hull(decl: &ast::HullBlueprintDecl) -> ShipDesign {
 }
 
 fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {
-    use ast::CallArgValue::{Ident, Str};
+    use ast::CallArgValue::{Ident, SlashId, Str};
     let player = match &decl.player_filter {
         Ident(id) if id == "any" => EncounterPlayerType::Any,
         Ident(id) if id == "armed" => EncounterPlayerType::Armed,
@@ -837,9 +875,28 @@ fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {
             ))
         }
     };
+    let parse_overrides = || -> Result<EncounterSpawnOverrides, String> {
+        let mut overrides = EncounterSpawnOverrides::default();
+        for arg in &decl.kind.args {
+            match (arg.name.as_deref(), &arg.value) {
+                (Some("ship"), SlashId(id)) => overrides.ship = Some(id.to_string()),
+                (Some("style"), SlashId(id)) => overrides.style = Some(id.to_string()),
+                (Some("cargo"), SlashId(id)) => overrides.cargo = Some(id.as_str().into()),
+                (name, _) => {
+                    return Err(format!(
+                        "encounter '{}': unsupported {} argument '{}'",
+                        decl.id,
+                        decl.kind.name,
+                        name.unwrap_or("<positional>")
+                    ));
+                }
+            }
+        }
+        Ok(overrides)
+    };
     let kind = match decl.kind.name.as_str() {
-        "ambush" => EncounterType::Ambush,
-        "derelict" => EncounterType::Derelict,
+        "ambush" => EncounterType::Ambush(parse_overrides()?),
+        "derelict" => EncounterType::Derelict(parse_overrides()?),
         "hail" => {
             let job = match decl.kind.arg("job", 0) {
                 Some(Ident(id)) if id == "distress" => HailJobType::Distress,

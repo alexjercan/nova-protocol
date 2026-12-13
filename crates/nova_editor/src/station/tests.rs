@@ -110,10 +110,6 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     );
     assert_eq!(design.name, "Outpost");
     assert_eq!(design.design.credits, CREDITS);
-    assert_eq!(
-        design.design.hull.integrity.collapse_threshold,
-        Some(STATION_COLLAPSE_THRESHOLD)
-    );
     let stock: Vec<(String, u32)> = design
         .design
         .stock

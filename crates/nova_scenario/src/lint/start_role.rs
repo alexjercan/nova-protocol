@@ -5,8 +5,10 @@
 
 use std::collections::HashSet;
 
-use nova_gameplay::prelude::{GameItems, GameResearchTree, JobDesignId, ResearchNodeDesignId};
-use nova_ship::prelude::{intake_in_dock_approach, RefitPlacedSection, SectionKind};
+use nova_gameplay::prelude::{
+    CargoDesign, GameItems, GameResearchTree, JobDesignId, ResearchNodeDesignId,
+};
+use nova_ship::prelude::{intake_in_dock_approach, GameStyles, RefitPlacedSection, SectionKind};
 
 use super::{ship::check_stock, KnownSections, KnownShipDesigns, LintIssue};
 use crate::prelude::*;
@@ -32,6 +34,7 @@ pub fn lint_start_role(
     designs: &KnownShipDesigns,
     sections: &KnownSections,
     items: &GameItems,
+    styles: &GameStyles,
     research: &GameResearchTree,
     source: &str,
     known_job: impl Fn(&JobDesignId) -> bool,
@@ -59,6 +62,14 @@ pub fn lint_start_role(
             None
         }
     };
+    if let Some(style) = &role.style {
+        if styles.get_style(style).is_none() {
+            issues.push(LintIssue::error(
+                source,
+                format!("start role '{id}': style '{style}' is no known style"),
+            ));
+        }
+    }
     check_stock(
         "start role",
         id,
@@ -68,9 +79,78 @@ pub fn lint_start_role(
         source,
         &mut issues,
     );
+    if let Some(cargo) = &role.cargo {
+        check_cargo_table(id, cargo, capacity_g, items, source, &mut issues);
+    }
     check_goal(id, &role.goal, source, &mut issues, known_job);
     check_grants(id, &role.research_grants, research, source, &mut issues);
     issues
+}
+
+fn check_cargo_table(
+    id: &str,
+    cargo: &CargoDesign,
+    capacity_g: Option<u32>,
+    items: &GameItems,
+    source: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    let mut guaranteed_mass_g = 0u64;
+    let mut max_weighted_mass_g = 0u64;
+    for entry in &cargo.items {
+        let Some(item) = items.get(&entry.item) else {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': cargo names unknown item '{}'",
+                    entry.item
+                ),
+            ));
+            continue;
+        };
+        if entry.qty.0 > entry.qty.1 || entry.qty.1 == 0 {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': cargo item '{}' has invalid quantity bounds {:?}",
+                    entry.item, entry.qty
+                ),
+            ));
+        }
+        if entry.weight == Some(0) {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': cargo item '{}' has zero weight",
+                    entry.item
+                ),
+            ));
+        }
+        let mass = u64::from(item.mass_g).saturating_mul(u64::from(entry.qty.1));
+        if entry.weight.is_some() {
+            max_weighted_mass_g = max_weighted_mass_g.max(mass);
+        } else {
+            guaranteed_mass_g = guaranteed_mass_g.saturating_add(mass);
+        }
+    }
+    if cargo.credits.is_some_and(|(lo, hi)| lo > hi) {
+        issues.push(LintIssue::error(
+            source,
+            format!("start role '{id}': cargo has invalid credit bounds"),
+        ));
+    }
+    if let Some(capacity_g) = capacity_g {
+        let worst_mass = guaranteed_mass_g
+            .saturating_add(max_weighted_mass_g.saturating_mul(u64::from(cargo.rolls)));
+        if worst_mass > u64::from(capacity_g) {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "start role '{id}': cargo ({worst_mass} g) exceeds hull capacity ({capacity_g} g)"
+                ),
+            ));
+        }
+    }
 }
 
 /// Refuse a research grant of a node `research` does not hold, of its root,
@@ -206,11 +286,12 @@ mod tests {
             icon: RoleIconType::Shield,
             about: String::new(),
             hull: hull.into(),
+            style: None,
             kit: StartKit {
                 credits: 0,
                 stock: ShipInventoryStock::default(),
             },
-
+            cargo: None,
             goal: one_step_goal(3),
             research_grants: Vec::new(),
             lore: String::new(),
@@ -226,6 +307,7 @@ mod tests {
             &ships(&["picket"]),
             &sections(&["hull"]),
             &GameItems::default(),
+            &GameStyles::default(),
             &GameResearchTree::default(),
             "test",
             |job| job.as_str() == "test/bounty",
@@ -277,6 +359,7 @@ mod tests {
                 &ships(&["picket"]),
                 &sections(&["hull"]),
                 &GameItems::default(),
+                &GameStyles::default(),
                 &tree,
                 "test",
                 |job| job.as_str() == "test/bounty",
@@ -309,11 +392,12 @@ mod tests {
             icon: RoleIconType::Drill,
             about: String::new(),
             hull: "no_such_hull".into(),
+            style: None,
             kit: StartKit {
                 credits: 0,
                 stock: ShipInventoryStock::default(),
             },
-
+            cargo: None,
             goal: one_step_goal(3),
             research_grants: Vec::new(),
             lore: String::new(),
@@ -323,6 +407,7 @@ mod tests {
             &KnownShipDesigns::default(),
             &KnownSections::default(),
             &GameItems::default(),
+            &GameStyles::default(),
             &GameResearchTree::default(),
             "test",
             |job| job.as_str() == "test/bounty",

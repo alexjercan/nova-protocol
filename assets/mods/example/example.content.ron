@@ -1648,13 +1648,9 @@
     // is in [0, 1]. Storage capacity is derived from the hull's Hull
     // sections (100 kg per block by default). `stock` seeds the hull's
     // own cargo (four plates here = 400 kg) and `credits` is what it trades
-    // with. `kept_port` names the hull's docking section the station keeps
-    // for the player: no AI ship docks there, or where its hull stands in
-    // that port's DOCK corridor. The hull takes the same fields a `Ship`
-    // design does, and on a station `integrity: (collapse_threshold: ..)` is
-    // required: the share of the hull pool below which it takes no more
-    // damage. This one is four of this mod's plates, a bridge on top and a
-    // collar off the -X flank, built from base prototypes.
+    // with. The hull takes the same fields a `Ship` design does. This one is
+    // four of this mod's plates, a bridge on top and a collar off the -X flank,
+    // built from base prototypes.
     Station((
         id: "example_outpost",
         name: "Outpost (Example Mod)",
@@ -1699,7 +1695,6 @@
                         source: Prototype(id: "docking_port_section"),
                     ),
                 ],
-                integrity: (collapse_threshold: Some(0.5)),
             ),
             research: ["base/t1_core"],
             advancement: 0.0,

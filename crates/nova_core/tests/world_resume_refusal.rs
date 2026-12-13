@@ -201,6 +201,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     // its fields are private to `nova_interface`, so this rig runs the same
     // `Startup` system instead of hand-building the resource.
     app.init_asset::<Image>();
+    app.init_resource::<nova_gameplay::prelude::ItemCategoryIcons>();
     app.add_systems(Startup, nova_interface::prelude::init_interface_icons);
 
     app.add_plugins(LoadingScreenPlugin);

@@ -8,10 +8,11 @@ use bevy::prelude::*;
 use nova_assets::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::{
-    ClusterType, ConsumableType, EncounterPlayerType, EncounterType, GameCargoTables,
-    GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld,
-    GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, Job, JobId, JobReward, JobType,
-    RecipeOutput, ResearchCostLine, ResearchEffectType, ResearchStatType, TraderMarket,
+    ClusterType, ConsumableType, EncounterPlayerType, EncounterSpawnOverrides, EncounterType,
+    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
+    GameNovaWorld, GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, Job, JobId,
+    JobReward, JobType, RecipeOutput, ResearchCostLine, ResearchEffectType, ResearchStatType,
+    TraderMarket,
 };
 use nova_lang::prelude::{SlashId, UnlockerSource};
 use nova_scenario::prelude::{
@@ -346,8 +347,20 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
     let ambush = &encounters.0[&"base/ambush".into()];
     assert_eq!(
         (ambush.weight, ambush.player, &ambush.kind),
-        (5, EncounterPlayerType::Armed, &EncounterType::Ambush)
+        (
+            5,
+            EncounterPlayerType::Armed,
+            &EncounterType::Ambush(EncounterSpawnOverrides {
+                ship: Some("base/courier".into()),
+                style: Some("base/industrial".into()),
+                cargo: Some("base/station_trade".into()),
+            })
+        )
     );
+    let roles = app.world().resource::<GameStartRoles>();
+    let hunter = roles.get_role(&"frontier/hunter".into()).unwrap();
+    assert_eq!(hunter.style.as_deref(), Some("base/industrial"));
+    assert!(hunter.cargo.is_none());
 
     let nova_world = app
         .world()

@@ -393,7 +393,7 @@ impl SectorDescription {
             let design = ship.design();
             out.push_str(&format!(
                 "ship {} {} {} velocity {:?} c{:.2} {} {} {} stock {:?} credits {} side {:?} \
-                 lootable {} capabilities {:?} integrity {:?} presentation {:?}\n",
+                 lootable {} capabilities {:?} presentation {:?}\n",
                 ship.id,
                 point(ship.position),
                 canonical_rotation(ship.rotation),
@@ -407,7 +407,6 @@ impl SectorDescription {
                 spawn.allegiance,
                 spawn.lootable,
                 spawn.capabilities,
-                design.integrity,
                 design.presentation,
             ));
             match &spawn.controller {
@@ -441,7 +440,7 @@ impl SectorDescription {
             let design = station.design();
             out.push_str(&format!(
                 "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} \
-                 stock {:?} credits {} integrity {:?} presentation {:?}\n",
+                 stock {:?} credits {} presentation {:?}\n",
                 station.id,
                 point(station.position),
                 canonical_rotation(station.rotation),
@@ -452,7 +451,6 @@ impl SectorDescription {
                 spawn.allegiance,
                 design.stock.stacks().collect::<Vec<_>>(),
                 design.credits,
-                design.hull.integrity,
                 design.hull.presentation,
             ));
             canonical_sections(&mut out, &design.hull);

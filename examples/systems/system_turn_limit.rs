@@ -87,6 +87,13 @@ fn main() -> bevy::app::AppExit {
 
 fn range_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
     app.add_systems(
         FixedUpdate,
         drive_turn_demand.before(ControllerSectionSystems::SyncRotationInput),
@@ -217,12 +224,7 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
             controller: SpaceshipController::None,
             allegiance: None,
             design: ShipDesignSource::Inline(ShipDesign {
-                sections: hull, // The shortened hull must SURVIVE losing two of nine cells:
-                // this range is about what a damaged hull flies like, not
-                // about when one comes apart.
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.0),
-                },
+                sections: hull,
                 presentation: ShipPresentationConfig {
                     style: Some("industrial".to_string()),
                     ..ShipPresentationConfig::base_voice()

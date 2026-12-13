@@ -403,8 +403,8 @@ pub fn encounters(world: &mut World) -> CommandResult {
         .map(|design| {
             let kind = match design.kind {
                 EncounterType::Hail { .. } => "hail",
-                EncounterType::Ambush => "ambush",
-                EncounterType::Derelict => "derelict",
+                EncounterType::Ambush(_) => "ambush",
+                EncounterType::Derelict(_) => "derelict",
             };
             let state = match live {
                 Some(live) if live.design == design.id => "live",

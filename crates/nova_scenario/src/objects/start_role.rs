@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    GameJobDesigns, GoalLine, GoalProgress, GoalStep, Job, JobDesignId, JobKind,
+    CargoDesign, GameJobDesigns, GoalLine, GoalProgress, GoalStep, Job, JobDesignId, JobKind,
     ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
@@ -266,8 +266,21 @@ pub struct StartRole {
     pub about: String,
     /// The catalog ship design the player starts in.
     pub hull: ShipDesignId,
+    /// Optional style override applied to the spawned start ship.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub style: Option<String>,
     /// What the ship starts with.
     pub kit: StartKit,
+    /// Optional ranged or weighted cargo table rolled at New Game instead of
+    /// the exact `kit`.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub cargo: Option<CargoDesign>,
     /// The role's charter: a finite chain of steps.
     pub goal: RoleGoal,
     /// The research nodes the player holds from the New Game on, each

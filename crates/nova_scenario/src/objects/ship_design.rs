@@ -30,7 +30,7 @@ pub mod prelude {
     pub use super::{
         resolve_ship_design, section_id_errors, GameShipDesigns, ResolvedSection,
         ResolvedShipDesign, ShipDesign, ShipDesignError, ShipDesignId, ShipDesignPrototype,
-        ShipDesignSource, ShipIntegrityConfig, ShipPresentationConfig, HULL_SECTION_CARGO_G,
+        ShipDesignSource, ShipPresentationConfig, HULL_SECTION_CARGO_G,
     };
 }
 
@@ -82,32 +82,9 @@ pub struct ShipDesign {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub sections: Vec<SpaceshipSectionConfig>,
-    /// When what is left of this design stops being a ship.
-    #[cfg_attr(feature = "serde", serde(default))]
-    pub integrity: ShipIntegrityConfig,
     /// What this design looks like and sounds like.
     #[cfg_attr(feature = "serde", serde(default))]
     pub presentation: ShipPresentationConfig,
-}
-
-/// When a design comes apart: the structural half of what a build IS.
-#[derive(Clone, Copy, Debug, Default, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(default))]
-pub struct ShipIntegrityConfig {
-    /// Structural collapse: the fraction of the hull the ship was BUILT with
-    /// (its pinned maximum health) below which what is left comes apart and
-    /// the whole ship is destroyed. `None` (the authored default - omit the
-    /// field) uses `DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD`. Lower means the
-    /// ship must be dismantled further before it goes, which is how a capital
-    /// takes more killing than a fighter; `Some(0.0)` is "strip every last
-    /// section". In strict RON the `Option` keeps its variant:
-    /// `collapse_threshold: Some(0.1)`.
-    ///
-    /// On a station hull it is required: a station states the share it
-    /// collapses at rather than taking the ship default.
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    pub collapse_threshold: Option<f32>,
 }
 
 /// What a design LOOKS like and SOUNDS like: the derived skin, and the
@@ -396,8 +373,6 @@ pub struct ResolvedSection {
 pub struct ResolvedShipDesign {
     /// The placed, finished sections.
     pub sections: Vec<ResolvedSection>,
-    /// The design's structural configuration.
-    pub integrity: ShipIntegrityConfig,
     /// The design's look and voice.
     pub presentation: ShipPresentationConfig,
 }
@@ -560,7 +535,6 @@ pub fn resolve_ship_design(
 
     let mut resolved = ResolvedShipDesign {
         sections: Vec::with_capacity(design.sections.len()),
-        integrity: design.integrity,
         presentation: design.presentation.clone(),
     };
 

@@ -385,8 +385,33 @@ fn start_role_ship(
             role.id, role.hull
         )
     })?;
-    let design = ShipDesignSource::prototype(role.hull.clone());
+    let design = match &role.style {
+        Some(style) => {
+            let mut styled = prototype.design.clone();
+            styled.presentation.style = Some(style.clone());
+            ShipDesignSource::Inline(styled)
+        }
+        None => ShipDesignSource::prototype(role.hull.clone()),
+    };
     let (hull, _) = resolve_ship_design(&design, designs, sections);
+    let (inventory, credits) = match &role.cargo {
+        Some(table) => {
+            use bevy_rand::prelude::WyRand;
+            use rand::SeedableRng;
+            let consts = world
+                .get_resource::<nova_gameplay::prelude::GameCargoConsts>()
+                .cloned()
+                .unwrap_or_default();
+            let seed = nova_gameplay::prelude::Fnv64::new()
+                .write(&session.seed.to_le_bytes())
+                .write(b"start_role_cargo")
+                .write(role.id.as_str().as_bytes())
+                .finish();
+            let mut rng = WyRand::seed_from_u64(seed);
+            table.roll(&consts, 0.0, &mut rng)
+        }
+        None => (role.kit.stock.clone(), role.kit.credits),
+    };
     let start = &session.start;
     let facing = (start.position.get() - start.spawn.get()).normalize_or(Vec3::NEG_Z);
     let base = BaseScenarioObjectConfig {
@@ -403,9 +428,9 @@ fn start_role_ship(
         capabilities: default(),
         initial_velocity: MetersPerSecond3::ZERO,
         allegiance: None,
-        inventory: role.kit.stock.clone(),
+        inventory,
         lootable: false,
-        credits: role.kit.credits,
+        credits,
     };
     Ok((base, ship, start.id.clone()))
 }

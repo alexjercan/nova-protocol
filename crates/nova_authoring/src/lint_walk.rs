@@ -656,6 +656,7 @@ fn lint_bundle<'a>(
             &known_ships,
             &known_sections,
             &known_items,
+            &known_styles,
             &known_research,
             role.id.as_str(),
             |id| {

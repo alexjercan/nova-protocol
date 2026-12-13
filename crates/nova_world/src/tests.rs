@@ -33,9 +33,8 @@ use nova_gameplay::{
 use nova_scenario::prelude::{
     AIControllerConfig, AsteroidConfig, AsteroidMarker, AsteroidPlugin, PlanetConfig, PlanetMarker,
     PlanetType, PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource,
-    ShipIntegrityConfig, SpaceshipConfig, SpaceshipController, SpaceshipPlugin,
-    SpaceshipSectionConfig, StationConfig, StationDesign, StationDesignSource,
-    ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
+    SpaceshipConfig, SpaceshipController, SpaceshipPlugin, SpaceshipSectionConfig, StationConfig,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
 };
 use nova_ship::prelude::{
     BaseSectionConfig, GameSections, HullSectionConfig, SectionConfig, SectionKind,
@@ -222,9 +221,6 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
                 rotation: Quat::IDENTITY,
                 source: SectionSource::prototype(prototype),
             }],
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.5),
-            },
             ..default()
         },
         research: vec![TEST_RESEARCH_ROOT.into()],
@@ -1157,15 +1153,6 @@ fn canonical_text_tells_ship_design_fields_and_identity_apart() {
     let input = rocks().input(SectorCoord::ORIGIN);
     let variants: [(&str, fn(&mut SectorShip)); _] = [
         ("as built", |_| {}),
-        ("collapse 0.1", |ship| {
-            design_mut(ship).integrity.collapse_threshold = Some(0.1);
-        }),
-        ("collapse NaN", |ship| {
-            design_mut(ship).integrity.collapse_threshold = Some(f32::NAN);
-        }),
-        ("collapse inf", |ship| {
-            design_mut(ship).integrity.collapse_threshold = Some(f32::INFINITY);
-        }),
         ("styled", |ship| {
             design_mut(ship).presentation.style = Some("armoured".to_string());
         }),

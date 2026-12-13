@@ -10,8 +10,7 @@
 
 use nova_scenario::prelude::{
     SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource,
-    ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
-    SpaceshipSectionConfigPatch,
+    ShipPresentationConfig, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
 };
 use nova_ship::prelude::{
     AmmoCapacity, SectionConfigPatch, SectionKindPatch, TurretSectionConfigPatch,
@@ -110,27 +109,6 @@ pub(crate) fn patched_design(
         id: id.into(),
         section_patches: patches.into_iter().collect(),
     }
-}
-
-/// An inline copy of the raider hull with its own collapse threshold, which
-/// is a design-level field no spawn patch can reach.
-pub(crate) fn inline_raider(
-    assets: &BaseContentAssets,
-    collapse_threshold: f32,
-) -> ShipDesignSource {
-    let design = block::raider();
-    let style = design.style.to_string();
-    ShipDesignSource::Inline(ShipDesign {
-        sections: design.sections(),
-        integrity: ShipIntegrityConfig {
-            collapse_threshold: Some(collapse_threshold),
-        },
-        presentation: ShipPresentationConfig {
-            style: Some(style),
-            collapse_sound: Some(assets.ship_collapse_sound.clone()),
-            ..default_presentation(assets)
-        },
-    })
 }
 
 /// A ONE-OFF design, authored inline: a scripted battery that is a single tube,

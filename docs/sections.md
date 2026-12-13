@@ -1435,8 +1435,7 @@ fails if it escapes lint. `lootable: true` permits Take while docked even when
 the ship was not neutralized; `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a
 `Prototype` naming a catalog design by id with this spawn's own
-`section_patches` over it. The design carries the
-`integrity` (the optional `collapse_threshold`, below), the `presentation` (the
+`section_patches` over it. The design carries the `presentation` (the
 [derived cladding](#the-derived-skin), the style and the cockpit voice) and a
 list of `SpaceshipSectionConfig`, each placing one section at a `position` +
 `rotation` relative to the ship root. That `position` is the one authored vector
@@ -1958,8 +1957,9 @@ Damage flow:
    reading 100/100) and would make any fraction of it rebound. It is a running
    maximum rather than a set-once pin because a ship's sections can land across
    several frames.
-5. At or below its `StructuralCollapseThreshold` (`collapse_threshold` on the ship,
-   default 0.05) the root gets `StructuralCollapseMarker` and the ship starts
+5. At or below its `StructuralCollapseThreshold` (the engine default 0.05 on a
+   ship, `STATION_COLLAPSE_THRESHOLD` 0.5 on a station; a scenario breaks a
+   hull earlier with an `OnDamage` handler on `hp_fraction`) the root gets `StructuralCollapseMarker` and the ship starts
    TEARING ITSELF APART, rather than dying on the spot: `cascade_structural_collapse`
    disables every section still standing and hands them to steps 2 and 3 above.
    The extremities are leaves, so they go first and burst their debris; the

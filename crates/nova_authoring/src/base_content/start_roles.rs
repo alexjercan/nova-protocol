@@ -205,6 +205,7 @@ fn role(
         icon,
         about: about.to_string(),
         hull: hull.into(),
+        style: None,
         kit: StartKit {
             credits,
             stock: ShipInventoryStock::new(
@@ -213,6 +214,7 @@ fn role(
                     .map(|&(item, count)| (ItemDesignId::from(item), count)),
             ),
         },
+        cargo: None,
         goal,
         research_grants: grants
             .iter()

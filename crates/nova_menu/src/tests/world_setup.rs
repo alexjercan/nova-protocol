@@ -524,8 +524,8 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
     assert_eq!(
         row_values(&mut app, "Start Role Details Objective"),
         vec![
-            "1. Hand in bounties on 6 distinct ships".to_string(),
-            "2. Own a station".to_string(),
+            "1. 6 x Bounties handed in".to_string(),
+            "2. 1 x Stations owned".to_string(),
         ]
     );
     let mut hulls = app.world_mut().query::<&MenuHullPreview>();

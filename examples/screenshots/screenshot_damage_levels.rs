@@ -160,6 +160,13 @@ fn custom_plugin(app: &mut App) {
     );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_gallery);
     app.add_systems(Update, hold_the_throttle_open);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 /// Set once the row is bolted down, which is what lets the drives run.
@@ -589,11 +596,6 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],
-            // Nothing may collapse out from under the camera while it is being
-            // looked at, and the worst column sits at 0.9 of its health gone.
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.0),
-            },
             presentation: ShipPresentationConfig::base_voice(),
         }),
         ..default()

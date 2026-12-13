@@ -1043,13 +1043,20 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 .count() as u64;
             let capacity_g = hull_count.saturating_mul(cargo_consts.hull_section_cargo_g);
             if let Some(body) = resolved_cargo {
-                let mut total_mass_g = 0u64;
+                let mut guaranteed_mass_g = 0u64;
+                let mut max_weighted_mass_g = 0u64;
                 for entry in &body.items {
                     if let Some(item) = items.get(&entry.item) {
-                        total_mass_g =
-                            total_mass_g.saturating_add(item.mass_g.saturating_mul(entry.qty.max));
+                        let entry_mass = item.mass_g.saturating_mul(entry.qty.max);
+                        if entry.weight.is_some() {
+                            max_weighted_mass_g = max_weighted_mass_g.max(entry_mass);
+                        } else {
+                            guaranteed_mass_g = guaranteed_mass_g.saturating_add(entry_mass);
+                        }
                     }
                 }
+                let weighted_mass_g = max_weighted_mass_g.saturating_mul(u64::from(body.rolls));
+                let total_mass_g = guaranteed_mass_g.saturating_add(weighted_mass_g);
                 if total_mass_g > capacity_g {
                     errors.push(CompileError::new(
                         "start_cargo_over_capacity",
@@ -1070,6 +1077,70 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
             ));
         }
         locate_errors(&mut errors[start..], source("start_role", role.id.as_str()));
+    }
+
+    // ---- 9b. Validate Encounters ----
+    for enc in encounters.values() {
+        let start = errors.len();
+        match enc.kind.name.as_str() {
+            "ambush" | "derelict" => {
+                for arg in &enc.kind.args {
+                    match (arg.name.as_deref(), &arg.value) {
+                        (Some("ship"), CallArgValue::SlashId(id)) => {
+                            if !ships.contains_key(id) {
+                                errors.push(CompileError::new(
+                                    "unknown_ship",
+                                    format!(
+                                        "encounter `{}` references unknown ship `{id}`",
+                                        enc.id
+                                    ),
+                                ));
+                            }
+                        }
+                        (Some("style"), CallArgValue::SlashId(id)) => {
+                            if !styles.contains_key(id) {
+                                errors.push(CompileError::new(
+                                    "unknown_style",
+                                    format!(
+                                        "encounter `{}` references unknown style `{id}`",
+                                        enc.id
+                                    ),
+                                ));
+                            }
+                        }
+                        (Some("cargo"), CallArgValue::SlashId(id)) => {
+                            if !cargo_tables.contains_key(id) {
+                                errors.push(CompileError::new(
+                                    "unknown_cargo",
+                                    format!(
+                                        "encounter `{}` references unknown cargo `{id}`",
+                                        enc.id
+                                    ),
+                                ));
+                            }
+                        }
+                        (name, _) => {
+                            let label = name.unwrap_or("<positional>");
+                            errors.push(CompileError::new(
+                                "invalid_encounter_arg",
+                                format!(
+                                    "encounter `{}` {} has unsupported argument `{label}`",
+                                    enc.id, enc.kind.name
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+            "hail" => {}
+            other => {
+                errors.push(CompileError::new(
+                    "unknown_encounter_kind",
+                    format!("encounter `{}` has unknown kind `{other}`", enc.id),
+                ));
+            }
+        }
+        locate_errors(&mut errors[start..], source("encounter", enc.id.as_str()));
     }
 
     // ---- 10. Compute Item Crafting Complexity & Research UI Bands ----

@@ -59,10 +59,12 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                 icon,
                 about: format!("How {id} plays."),
                 hull: format!("{id}_hull").as_str().into(),
+                style: None,
                 kit: StartKit {
                     credits: 1_000,
                     stock: ShipInventoryStock::default(),
                 },
+                cargo: None,
                 goal: RoleGoal {
                     title: "A goal".to_string(),
                     steps: vec![
@@ -190,6 +192,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // the recipes Load checks a saved craft job against; the content merge
     // publishes them in production.
     app.insert_resource(dummy_roles());
+    app.insert_resource(nova_world_base::test_support::fixture_job_designs());
     app.init_resource::<GameShipDesigns>();
     app.insert_resource(nova_world_base::test_support::fixture_cargo());
     app.insert_resource(nova_world_base::test_support::fixture_recipes());
@@ -225,6 +228,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // needs a real `AssetPlugin`, not just the `Image` asset store.
     app.add_plugins(AssetPlugin::default());
     app.init_asset::<Image>();
+    app.init_resource::<nova_gameplay::prelude::ItemCategoryIcons>();
     app.add_systems(Startup, nova_interface::prelude::init_interface_icons);
     // The interface and the command modal hold the clocks; `InterfacePlugin`
     // registers the hold in production.

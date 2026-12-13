@@ -1326,7 +1326,7 @@ mod tests {
             id: "base/ambush".into(),
             weight: 1,
             player: EncounterPlayerType::Armed,
-            kind: EncounterType::Ambush,
+            kind: EncounterType::Ambush(nova_gameplay::prelude::EncounterSpawnOverrides::default()),
         }]));
         world.init_resource::<Messages<EncounterFireCommand>>();
         world.init_resource::<Encounters>();

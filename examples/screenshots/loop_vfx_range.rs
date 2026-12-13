@@ -224,6 +224,13 @@ fn main() -> bevy::app::AppExit {
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
     if std::env::var_os(BARE_SLUG_ENV).is_some() {
         app.add_observer(strip_wake);
         app.add_observer(strip_slug_light);
@@ -389,8 +396,9 @@ fn lance_platform(sections: &GameSections) -> ScenarioObjectConfig {
 /// collapse switched off.
 ///
 /// Both knobs serve the same end and neither is enough alone: health keeps a
-/// section alive under the warhead, and `collapse_threshold` keeps the ROOT
-/// from folding when the graph notices how much of it is wounded.
+/// section alive under the warhead, and the zero `StructuralCollapseThreshold`
+/// that `custom_plugin` inserts keeps the ROOT from folding when the graph
+/// notices how much of it is wounded.
 fn toughened(
     id: &str,
     name: &str,
@@ -398,7 +406,6 @@ fn toughened(
     mut ship: SpaceshipConfig,
 ) -> ScenarioObjectConfig {
     if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.integrity.collapse_threshold = Some(0.0);
         for section in &mut design.sections {
             let health = SectionConfigPatch {
                 health: Some(TOUGH_SECTION_HEALTH),

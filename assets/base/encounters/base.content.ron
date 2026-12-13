@@ -21,12 +21,12 @@
         id: "base/ambush",
         weight: 2,
         player: Armed,
-        kind: Ambush,
+        kind: Ambush(()),
     )),
     Encounter((
         id: "base/derelict_find",
         weight: 3,
         player: Any,
-        kind: Derelict,
+        kind: Derelict(()),
     )),
 ]

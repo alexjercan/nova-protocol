@@ -22,8 +22,6 @@ use crate::prelude::*;
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
-/// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
-///   station states the share of its hull it collapses at;
 /// - `research` names a node the merged `research` tree lacks, lists one
 ///   twice, lacks the tree's root or holds a node without one it needs;
 /// - `stock` names an item `items` does not hold or a craft-only item, which
@@ -83,21 +81,6 @@ pub fn lint_station_design(
             source,
             format!("station '{id}': no Controller section; nothing would hold its attitude"),
         ));
-    }
-
-    match design.hull.integrity.collapse_threshold {
-        Some(threshold) if (0.0..=1.0).contains(&threshold) => {}
-        Some(threshold) => issues.push(LintIssue::error(
-            source,
-            format!("station '{id}': integrity collapse_threshold {threshold} is outside 0..=1"),
-        )),
-        None => issues.push(LintIssue::error(
-            source,
-            format!(
-                "station '{id}': the hull authors no integrity collapse_threshold; a \
-                 station states the share it collapses at"
-            ),
-        )),
     }
 
     if !(0.0..=1.0).contains(&design.advancement) {
@@ -291,9 +274,6 @@ mod tests {
                     placed("plate_0", PLATE, 2.0),
                     placed("plate_1", PLATE, 3.0),
                 ],
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.5),
-                },
                 ..default()
             },
             research: vec![ResearchNodeDesignId::from(CORE)],
@@ -379,27 +359,6 @@ mod tests {
             found
                 .iter()
                 .any(|message| message.contains("no Controller section")),
-            "{found:?}"
-        );
-    }
-
-    #[test]
-    fn a_station_with_no_collapse_threshold_is_refused() {
-        let mut design = sound();
-        design.hull.integrity.collapse_threshold = None;
-        let found = errors(&design);
-        assert!(
-            found
-                .iter()
-                .any(|message| message.contains("no integrity collapse_threshold")),
-            "{found:?}"
-        );
-        design.hull.integrity.collapse_threshold = Some(1.5);
-        let found = errors(&design);
-        assert!(
-            found
-                .iter()
-                .any(|message| message.contains("outside 0..=1")),
             "{found:?}"
         );
     }

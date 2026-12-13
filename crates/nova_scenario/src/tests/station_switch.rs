@@ -62,9 +62,6 @@ fn station_design() -> StationDesign {
                 section("east", Vec3::X, turn(-half), "docking_port_section"),
                 section("west", Vec3::NEG_X, turn(half), "docking_port_section"),
             ],
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.5),
-            },
             ..default()
         },
         research: Vec::new(),

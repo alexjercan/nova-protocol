@@ -14,7 +14,7 @@ use nova_gameplay::prelude::{
     Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
     ShipInventoryStock, ShipRoleType,
 };
-use nova_scenario::prelude::{ShipDesign, HULL_SECTION_CARGO_G};
+use nova_scenario::prelude::ShipDesign;
 use nova_ship::prelude::{GameStyles, SectionKind};
 use nova_world::prelude::*;
 use rand::{RngExt, SeedableRng};
@@ -364,7 +364,7 @@ pub(crate) fn generated_cargo(
         })
         .count() as u64;
     let mass = stock.mass_g(items);
-    let capacity = hulls * u64::from(HULL_SECTION_CARGO_G);
+    let capacity = hulls * tables.constants.0.hull_section_cargo_g;
     if mass > capacity {
         return Err(refuse(format!(
             "table '{table_id}': {mass} g exceeds {capacity} g capacity"

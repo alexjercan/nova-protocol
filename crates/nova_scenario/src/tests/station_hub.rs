@@ -105,9 +105,6 @@ fn station_design() -> StationDesign {
     StationDesign {
         hull: ShipDesign {
             sections,
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.5),
-            },
             ..default()
         },
         research: Vec::new(),

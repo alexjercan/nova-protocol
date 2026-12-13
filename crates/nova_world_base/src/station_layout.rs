@@ -77,8 +77,8 @@ use nova_gameplay::prelude::{
     StationResearch,
 };
 use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
-    StationDesign, HULL_SECTION_CARGO_G, STATION_COLLAPSE_THRESHOLD,
+    SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig, StationDesign,
+    HULL_SECTION_CARGO_G,
 };
 use nova_ship::prelude::{
     blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
@@ -1353,9 +1353,6 @@ impl<'a> StationDraw<'a> {
         Ok(StationLayout {
             design: ShipDesign {
                 sections,
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(STATION_COLLAPSE_THRESHOLD),
-                },
                 // The base voice, as a generated ship wears it: an unset cue
                 // reads as a mute hull.
                 presentation: ShipPresentationConfig {

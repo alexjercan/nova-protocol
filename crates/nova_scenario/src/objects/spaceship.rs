@@ -1889,17 +1889,12 @@ fn remove_design_section(
     });
 }
 
-/// The components a ship root takes from its resolved design: its collapse
-/// share, skin, style, sounds and hull warning. The section spawn and a
-/// station hull buy insert them in the batch that spawns the sections.
+/// The components a ship root takes from its resolved design: its skin, style,
+/// sounds and hull warning. The section spawn and a station hull buy insert
+/// them in the batch that spawns the sections.
 pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
-    let collapse_threshold = match design.integrity.collapse_threshold {
-        Some(fraction) => StructuralCollapseThreshold::new(fraction),
-        None => StructuralCollapseThreshold::default(),
-    };
     let presentation = &design.presentation;
     (
-        collapse_threshold,
         ShipSkin(true),
         ShipStyle {
             style: presentation.style.clone(),
@@ -1927,6 +1922,7 @@ fn insert_spaceship_sections(
     add: On<Add<SpaceshipRootMarker>>,
     hull_repairs: Option<Res<nova_gameplay::prelude::GameHullRepairs>>,
     recipes: Option<Res<nova_gameplay::prelude::GameRecipes>>,
+    cargo_consts: Option<Res<nova_gameplay::prelude::GameCargoConsts>>,
     mut commands: Commands,
     game_sections: Res<GameSections>,
     game_designs: Res<GameShipDesigns>,
@@ -1983,14 +1979,21 @@ fn insert_spaceship_sections(
     // bundle because a Prototype design is not known until the catalog is
     // read; they land in the same command flush as the sections below, which
     // is the batch the skin derivation and the integrity graph both key off.
+    let per_hull_g = cargo_consts.as_deref().map_or(
+        crate::objects::ship_design::prelude::HULL_SECTION_CARGO_G,
+        |consts| consts.0.hull_section_cargo_g.min(u64::from(u32::MAX)) as u32,
+    );
     commands.entity(entity).insert((
         hull_components(&design),
         ShipInventory::new(
             &items,
-            design.cargo_capacity_g(),
+            design.cargo_capacity_g_with(per_hull_g),
             stock.stacks().map(|(item, count)| (item.clone(), count)),
         ),
     ));
+    commands
+        .entity(entity)
+        .try_insert_if_new(StructuralCollapseThreshold::default());
     commands.entity(entity).remove::<ShipInventoryStock>();
 
     // Order against the controller marker below does not matter: the
@@ -2350,9 +2353,7 @@ mod tests {
     use nova_gameplay::test_support::test_items;
 
     use super::*;
-    use crate::objects::ship_design::prelude::{
-        ShipDesign, ShipDesignPrototype, ShipIntegrityConfig,
-    };
+    use crate::objects::ship_design::prelude::{ShipDesign, ShipDesignPrototype};
 
     /// A save keeps the key of a section the ship has lost, so its rebuild
     /// binds the way it was; a live section's binding wins over the saved
@@ -3788,91 +3789,86 @@ mod tests {
         assert!(world.entity(none).get::<AIEngageGrace>().is_none());
     }
 
-    /// The collapse threshold reaches the ship root: authored as given,
-    /// unauthored as the engine default, out of range clamped.
+    /// A ship uses the engine default collapse threshold unless the spawner
+    /// inserted one first (such as a station), and sizes its hold from
+    /// [`GameCargoConsts::hull_section_cargo_g`].
     #[test]
-    fn the_collapse_threshold_is_authored_per_ship() {
+    fn ship_spawn_applies_default_collapse_threshold_and_cargo_consts() {
         let mut world = World::new();
         world.init_resource::<GameSections>();
         world.init_resource::<GameShipDesigns>();
         world.insert_resource(test_items());
+        world.insert_resource(nova_gameplay::prelude::GameCargoConsts(
+            nova_lang::ast::CargoConsts {
+                hull_section_cargo_g: 150_000,
+                ..default()
+            },
+        ));
         world.add_observer(insert_spaceship_sections);
-        let spawn = |world: &mut World, collapse_threshold| {
-            let entity = world
-                .spawn((
-                    Transform::default(),
-                    spaceship_scenario_object(SpaceshipConfig {
-                        design: ShipDesignSource::Inline(ShipDesign {
-                            integrity: ShipIntegrityConfig { collapse_threshold },
+
+        let hull_design = || {
+            ShipDesignSource::Inline(ShipDesign {
+                sections: vec![SpaceshipSectionConfig {
+                    id: "hull".to_string(),
+                    position: Vec3::ZERO,
+                    rotation: Quat::IDENTITY,
+                    source: SectionSource::Inline(SectionConfig {
+                        base: BaseSectionConfig {
+                            id: "hull".to_string(),
+                            health: 100.0,
                             ..default()
-                        }),
-                        ..default()
+                        },
+                        kind: SectionKind::Hull(HullSectionConfig::default()),
                     }),
-                ))
-                .id();
-            world.flush();
-            world
-                .entity(entity)
-                .get::<StructuralCollapseThreshold>()
-                .copied()
+                }],
+                ..default()
+            })
         };
 
+        let ship = world
+            .spawn((
+                Transform::default(),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: hull_design(),
+                    ..default()
+                }),
+            ))
+            .id();
+        let custom = world
+            .spawn((
+                Transform::default(),
+                StructuralCollapseThreshold::new(0.5),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: hull_design(),
+                    ..default()
+                }),
+            ))
+            .id();
+        world.flush();
+
         assert_eq!(
-            spawn(&mut world, None),
-            Some(StructuralCollapseThreshold(
+            world.entity(ship).get::<StructuralCollapseThreshold>(),
+            Some(&StructuralCollapseThreshold(
                 DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD
-            )),
-            "an unauthored ship collapses at the engine default"
+            ))
         );
         assert_eq!(
-            spawn(&mut world, Some(0.1)),
-            Some(StructuralCollapseThreshold(0.1)),
-            "a capital authored to be taken apart further keeps its number"
+            world.entity(custom).get::<StructuralCollapseThreshold>(),
+            Some(&StructuralCollapseThreshold(0.5))
         );
-        // A threshold below zero is unreachable even at zero health, which
-        // would restore the 0-HP ghost; the clamp is what makes it safe to
-        // author.
         assert_eq!(
-            spawn(&mut world, Some(-1.0)),
-            Some(StructuralCollapseThreshold(0.0))
-        );
-    }
-
-    /// The documented strict-RON syntax parses, omitted defaults to None, and
-    /// an unauthored design does not serialize the field at all.
-    #[cfg(feature = "serde")]
-    #[test]
-    fn collapse_threshold_ron_parses_defaults_and_stays_unserialized() {
-        let authored: SpaceshipConfig = ron::from_str(
-            r#"(controller: None, design: Inline((integrity: (collapse_threshold: Some(0.1)))), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))"#,
-        )
-        .expect("the documented syntax parses");
-        let ShipDesignSource::Inline(design) = &authored.design else {
-            panic!("an inline design");
-        };
-        assert_eq!(design.integrity.collapse_threshold, Some(0.1));
-
-        let omitted: SpaceshipConfig = ron::from_str(
-            r#"(controller: None, design: Inline(()), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))"#,
-        )
-        .expect("omitted field parses");
-        let ShipDesignSource::Inline(design) = &omitted.design else {
-            panic!("an inline design");
-        };
-        assert_eq!(design.integrity.collapse_threshold, None);
-
-        let written = ron::to_string(&omitted).expect("a config serializes");
-        assert!(
-            !written.contains("collapse_threshold"),
-            "an unauthored design must not gain the field on a round trip: {written}"
+            world
+                .entity(ship)
+                .get::<ShipInventory>()
+                .unwrap()
+                .capacity_g(),
+            150_000
         );
     }
 
     /// A ship referenced by id spawns the CATALOG design - its sections, its
-    /// skin, its collapse threshold - and the spawn's own patch lands on the
-    /// named section over the design's own. This is the whole point of the
-    /// split: eleven scenarios name one corvette and each still gets to harden
-    /// its own.
+    /// style - and the spawn's own patch lands on the named section over the
+    /// design's own.
     #[cfg(feature = "serde")]
     #[test]
     fn a_ship_referenced_by_id_spawns_the_catalog_design_with_spawn_patches() {
@@ -3895,10 +3891,10 @@ mod tests {
                         kind: SectionKind::Hull(HullSectionConfig::default()),
                     }),
                 }],
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.25),
+                presentation: crate::objects::ship_design::prelude::ShipPresentationConfig {
+                    style: Some("industrial".to_string()),
+                    ..default()
                 },
-                ..default()
             },
         }]));
         world.insert_resource(test_items());
@@ -3930,9 +3926,12 @@ mod tests {
         world.flush();
 
         assert_eq!(
-            world.entity(entity).get::<StructuralCollapseThreshold>(),
-            Some(&StructuralCollapseThreshold(0.25)),
-            "the catalog design's threshold reaches the spawned root"
+            world
+                .entity(entity)
+                .get::<ShipStyle>()
+                .and_then(|s| s.style.as_deref()),
+            Some("industrial"),
+            "the catalog design's style reaches the spawned root"
         );
         let children = world.entity(entity).get::<Children>().expect("sections");
         assert_eq!(

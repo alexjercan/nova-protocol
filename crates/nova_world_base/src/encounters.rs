@@ -48,10 +48,10 @@ use nova_gameplay::prelude::{
     Encounters, Fnv32, GameEncounters, GameItems, HailAnswerCommand, HailAnswerType, HailAnswered,
     HailRaised, Job, JobAccepted, JobDone, JobDropped, JobHandedIn, JobType, Jobs,
     NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, SeedStream, ShipCredits,
-    ShipInventory, ShipInventoryReports, ShipRoleType, ShipSizeType, SpaceshipRootMarker,
-    StationMarker, HAIL_OFFER_SECONDS,
+    ShipInventory, ShipInventoryReports, ShipInventoryStock, ShipRoleType, ShipSizeType,
+    SpaceshipRootMarker, StationMarker, HAIL_OFFER_SECONDS,
 };
-use nova_scenario::prelude::{NarrativeCueActionConfig, NovaEventWorld};
+use nova_scenario::prelude::{GameShipDesigns, NarrativeCueActionConfig, NovaEventWorld};
 use nova_ship::prelude::{AIBehaviorState, DockedShip, ShipRescueCall, ThreatContacts, WeaponsHot};
 use nova_world::prelude::{
     desired_sectors, live_sectors, CurrentSector, FrozenSectors, NovaWorldSystems,
@@ -359,6 +359,7 @@ pub(crate) fn drive_encounters(
     config: Res<WorldConfig<NovaLayeredWorld>>,
     designs: Res<GameEncounters>,
     items: Res<GameItems>,
+    ships: Option<Res<GameShipDesigns>>,
     clock: Res<WorldClock>,
     jobs: Res<Jobs>,
     mut record: ResMut<Encounters>,
@@ -420,9 +421,9 @@ pub(crate) fn drive_encounters(
         let cell = SectorCoord::containing(place, config.sector_edge);
         let root = live[&cell];
         let parts = config.generator.parts();
-        let role = match design.kind {
-            EncounterType::Hail { .. } | EncounterType::Derelict => ShipRoleType::Civilian,
-            EncounterType::Ambush => ShipRoleType::Scavenger,
+        let role = match &design.kind {
+            EncounterType::Hail { .. } | EncounterType::Derelict(_) => ShipRoleType::Civilian,
+            EncounterType::Ambush(_) => ShipRoleType::Scavenger,
         };
         // The strongest civilization at the place that builds the hull. The
         // lattice puts every place in reach of one, so a fault is a place
@@ -530,28 +531,62 @@ pub(crate) fn drive_encounters(
                 };
                 (name, vec![caller], Some(offer))
             }
-            EncounterType::Ambush => {
+            EncounterType::Ambush(overrides) => {
+                use bevy_rand::prelude::WyRand;
+                use rand::SeedableRng;
                 let (least, most) = escort_raider_counts(civilization.advancement);
                 let raiders =
                     least + SeedStream::new(key(b"raiders")).next_u32() % (most - least + 1);
                 let across = heading.any_orthonormal_vector();
                 let mut built = Vec::new();
                 for index in 0..raiders {
-                    match job_hull(
-                        parts,
-                        &items,
-                        &civilization,
-                        key(format!("raider_{index}").as_bytes()),
-                        role,
-                        // The budget an escort's raiders get at this
-                        // advancement.
-                        escort_raider_size(civilization.advancement),
-                        SectorShipConditionType::Intact,
-                        ShipSpareDriveType::Without,
-                    ) {
-                        Ok(hull) => built.push(hull),
-                        Err(fault) => return unstaffed(fault),
+                    let (mut hull, mut stock) = if let Some(ship_id) = &overrides.ship {
+                        let Some(prototype) = ships
+                            .as_deref()
+                            .and_then(|catalog| catalog.get_design(&ship_id.as_str().into()))
+                        else {
+                            return unstaffed(format!(
+                                "encounter '{}' names unknown ship '{ship_id}'",
+                                design.id
+                            ));
+                        };
+                        (prototype.design.clone(), ShipInventoryStock::default())
+                    } else {
+                        match job_hull(
+                            parts,
+                            &items,
+                            &civilization,
+                            key(format!("raider_{index}").as_bytes()),
+                            role,
+                            // The budget an escort's raiders get at this
+                            // advancement.
+                            escort_raider_size(civilization.advancement),
+                            SectorShipConditionType::Intact,
+                            ShipSpareDriveType::Without,
+                        ) {
+                            Ok(hull) => hull,
+                            Err(fault) => return unstaffed(fault),
+                        }
+                    };
+                    if let Some(style) = &overrides.style {
+                        hull.presentation.style = Some(style.clone());
                     }
+                    if let Some(cargo_id) = &overrides.cargo {
+                        let cargo = config.generator.cargo();
+                        let Some(table) = cargo.get(cargo_id) else {
+                            return unstaffed(format!(
+                                "encounter '{}' names unknown cargo '{cargo_id}'",
+                                design.id
+                            ));
+                        };
+                        let mut rng = WyRand::seed_from_u64(u64::from(key(format!(
+                            "raider_{index}_cargo"
+                        )
+                        .as_bytes())));
+                        (stock, _) =
+                            table.roll(&cargo.constants, civilization.advancement, &mut rng);
+                    }
+                    built.push((hull, stock));
                 }
                 let mut ids = Vec::new();
                 for (index, (hull, stock)) in built.into_iter().enumerate() {
@@ -573,12 +608,49 @@ pub(crate) fn drive_encounters(
                 }
                 (raider_name(&civilization), ids, None)
             }
-            EncounterType::Derelict => {
+            EncounterType::Derelict(overrides) => {
+                use bevy_rand::prelude::WyRand;
+                use rand::SeedableRng;
                 let wreck = body("wreck", 0);
-                let built = derelict_hull(parts, &items, &civilization, key(b"wreck"));
-                let (hull, stock) = match built {
-                    Ok(built) => built,
-                    Err(fault) => return unstaffed(fault),
+                let (mut hull, mut stock) = if let Some(ship_id) = &overrides.ship {
+                    let Some(prototype) = ships
+                        .as_deref()
+                        .and_then(|catalog| catalog.get_design(&ship_id.as_str().into()))
+                    else {
+                        return unstaffed(format!(
+                            "encounter '{}' names unknown ship '{ship_id}'",
+                            design.id
+                        ));
+                    };
+                    (prototype.design.clone(), ShipInventoryStock::default())
+                } else {
+                    match derelict_hull(parts, &items, &civilization, key(b"wreck")) {
+                        Ok(built) => built,
+                        Err(fault) => return unstaffed(fault),
+                    }
+                };
+                if let Some(style) = &overrides.style {
+                    hull.presentation.style = Some(style.clone());
+                }
+                let credits = if let Some(cargo_id) = &overrides.cargo {
+                    let cargo = config.generator.cargo();
+                    let Some(table) = cargo.get(cargo_id) else {
+                        return unstaffed(format!(
+                            "encounter '{}' names unknown cargo '{cargo_id}'",
+                            design.id
+                        ));
+                    };
+                    let mut rng = WyRand::seed_from_u64(u64::from(key(b"wreck_cargo")));
+                    let (rolled_stock, rolled_credits) =
+                        table.roll(&cargo.constants, civilization.advancement, &mut rng);
+                    stock = rolled_stock;
+                    rolled_credits
+                } else {
+                    ship_credits(
+                        civilization.advancement,
+                        SectorShipConditionType::Derelict,
+                        key(b"wreck_credits"),
+                    )
                 };
                 let name = derelict_name(&civilization);
                 commands.spawn(caller_bundle(
@@ -591,11 +663,7 @@ pub(crate) fn drive_encounters(
                     }),
                     hull,
                     stock,
-                    ship_credits(
-                        civilization.advancement,
-                        SectorShipConditionType::Derelict,
-                        key(b"wreck_credits"),
-                    ),
+                    credits,
                     root,
                 ));
                 (name, vec![wreck], None)
@@ -1240,7 +1308,7 @@ pub(crate) fn end_encounters(
                 (false, false) => Some("its job is no longer held"),
             }
         }
-        EncounterType::Ambush => {
+        EncounterType::Ambush(_) => {
             let fights = states.iter().any(|state| {
                 matches!(
                     state,
@@ -1250,7 +1318,7 @@ pub(crate) fn end_encounters(
             });
             (!fights && !thawing).then_some("no raider stands in reach")
         }
-        EncounterType::Derelict => match states[0] {
+        EncounterType::Derelict(_) => match states[0] {
             BodyStateType::Standing { distance, .. } => {
                 (distance <= DERELICT_FOUND.get()).then_some("the player found it")
             }
@@ -1305,8 +1373,8 @@ pub(crate) fn mark_encounter_bodies(
                 .as_ref()
                 .is_some_and(|offer| offer.job.id.poster == *id)
                 .then_some(HAIL_CHIP),
-            EncounterType::Derelict => live.bodies.contains(id).then_some(SIGNAL_CHIP),
-            EncounterType::Ambush => None,
+            EncounterType::Derelict(_) => live.bodies.contains(id).then_some(SIGNAL_CHIP),
+            EncounterType::Ambush(_) => None,
         }
     };
     for (entity, id, tag, thawed) in &bodies {
@@ -1333,7 +1401,7 @@ pub(crate) fn mark_encounter_bodies(
         }
         let waits = thawed.is_some_and(|thawed| thawed.play_seconds > 0.0)
             && added.contains(entity)
-            && matches!(kind, Some(EncounterType::Ambush))
+            && matches!(kind, Some(EncounterType::Ambush(_)))
             && record
                 .live
                 .as_ref()
@@ -1352,7 +1420,8 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            EncounterPlayerType, HailJobType, ItemDesignId, JobId, JobReward, SectionMarker,
+            EncounterPlayerType, EncounterSpawnOverrides, HailJobType, ItemDesignId, JobId,
+            JobReward, SectionMarker,
         },
         test_support::test_items,
     };
@@ -1392,12 +1461,12 @@ mod tests {
             design(
                 "test/ambush",
                 EncounterPlayerType::Armed,
-                EncounterType::Ambush,
+                EncounterType::Ambush(EncounterSpawnOverrides::default()),
             ),
             design(
                 "test/find",
                 EncounterPlayerType::Any,
-                EncounterType::Derelict,
+                EncounterType::Derelict(EncounterSpawnOverrides::default()),
             ),
         ])
     }
@@ -1628,7 +1697,7 @@ mod tests {
         let designs = GameEncounters::new([design(
             "test/ambush",
             EncounterPlayerType::Armed,
-            EncounterType::Ambush,
+            EncounterType::Ambush(EncounterSpawnOverrides::default()),
         )]);
         let mut record = Encounters::default();
         let step = step_travel(&mut record, 900.0, SEED, &designs, false);
