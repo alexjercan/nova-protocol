@@ -1529,20 +1529,28 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         ["Hull plate".to_string(), "x40".to_string()]
     );
     let hover = row_hover(world, &InventorySideType::Partner, &plate);
-    let blocks: Vec<(&str, Vec<&str>)> = hover
-        .blocks
+    assert!(
+        hover.blocks.is_empty(),
+        "a row hovers no Stack or price block"
+    );
+    let ask = test_items()
+        .design(&plate)
+        .reference_price()
+        .expect("a hull plate trades")
+        .ask_cr;
+    let price = hover
+        .item
+        .facts
         .iter()
-        .map(|block| {
-            let labels = block.rows.iter().map(|row| row.label.as_str()).collect();
-            (block.title.as_str(), labels)
-        })
-        .collect();
+        .find(|fact| fact.label == "Price")
+        .expect("the card reads its Price");
     assert_eq!(
-        blocks,
-        [
-            ("Stack", vec!["Units", "Weight"]),
-            ("Market price", vec!["Buy at"])
-        ]
+        (
+            price.value.as_str(),
+            price.unit.as_str(),
+            price.note.as_str()
+        ),
+        (ask.to_string().as_str(), "cr", "(reference)")
     );
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
@@ -1878,29 +1886,35 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
     );
 }
 
-/// The Ref price row reads one lot at the reference bid, the one figure for
-/// the item wherever it is held, a price of 0 as `0 cr`, and a craft-only
+/// With no trader quoting it, the Price reads one lot at the reference bid
+/// and says it is the reference, a price of 0 as `0 cr`, and a craft-only
 /// item as no price at all.
 #[test]
-fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
+fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
+    use crate::price::{price_fact, ItemPriceType};
+
     let items = test_items();
     let read = |design: &ItemDesign| {
-        let fact = ref_price_fact(design);
-        assert_eq!(fact.label, "Ref. price");
-        format!("{} {}", fact.value, fact.unit)
+        let fact = price_fact(design, &ItemPriceType::Reference);
+        assert_eq!(fact.label, "Price");
+        [fact.value, fact.unit, fact.note]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
     };
     let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
-    assert_eq!(read(rounds), "7 cr / 100");
+    assert_eq!(read(rounds), "7 cr / 100 (reference)");
     let mut plate = items
         .design(&ItemDesignId::from(ItemRoleType::HullPlate))
         .clone();
-    assert_eq!(read(&plate), "30 cr");
+    assert_eq!(read(&plate), "30 cr (reference)");
     plate.market = ItemMarketType::Traded {
         lot: 1,
         ask_cr: 40,
         bid_cr: 0,
     };
-    assert_eq!(read(&plate), "0 cr");
+    assert_eq!(read(&plate), "0 cr (reference)");
     let pack = items.design(&ItemDesignId::from("ResearchPack"));
     assert_eq!(read(pack), "None (craft only)");
 }

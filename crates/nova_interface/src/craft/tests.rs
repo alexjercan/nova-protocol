@@ -50,6 +50,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
     let site = |station: Option<CraftTierType>| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: aboard(&recipes),
@@ -1063,6 +1064,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
     let site = |hold: u32, storage: u32| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship, CraftSourceType::Storage],
         stocks: CraftStocks {
             ship: aboard(&recipes),
@@ -1216,6 +1218,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let site = CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: aboard(&recipes),
@@ -1277,8 +1280,12 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         [("21 × Iron plate", 126.0), ("23 × Hull plate", 92.0)]
     );
     assert_eq!(
-        live.totals.payments,
-        [("Buy 30 × Iron ore".to_string(), quote)]
+        live.totals
+            .payments
+            .iter()
+            .map(|payment| (payment.label.as_str(), payment.cr))
+            .collect::<Vec<_>>(),
+        [("Buy 30 × Iron ore", quote)]
     );
     assert_eq!(live.totals.cost_cr, quote);
     let [feeder] = live.steps.as_slice() else {
@@ -1326,6 +1333,7 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
     CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
+        prices: Default::default(),
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
             ship: aboard(recipes),
@@ -1380,17 +1388,20 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
         "",
         &InterfaceIcons::blank(),
     );
-    assert!(card.presentation.recipes[0].needs[0]
-        .card
-        .as_ref()
-        .unwrap()
-        .blocks
-        .is_empty());
+    // The bought ore's hover is its item card and the step's source split,
+    // with no market price block.
+    assert_eq!(
+        card.presentation.recipes[0].needs[0]
+            .card
+            .as_ref()
+            .unwrap()
+            .blocks,
+        [TooltipBlock {
+            figures: vec!["Buy 1".to_string()],
+            ..default()
+        }]
+    );
 
-    let blocked = |reason| CardPlanType::Blocked {
-        reason,
-        would_buy: vec![PlanItem::new(&items, &ore, 1)],
-    };
     let assert_blocked = |site: &CraftSite, pending_g, reason| {
         assert!(!craft_fits(&recipes, &rounds, &items, site, pending_g, 1));
         assert_eq!(
@@ -1401,7 +1412,7 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
                 site,
                 (pending_g, &InterfaceIcons::blank())
             ),
-            (blocked(reason), None)
+            (CardPlanType::Blocked(reason), None)
         );
     };
 
@@ -1444,13 +1455,7 @@ fn an_ingredient_hovers_the_same_authored_recipe_in_live_and_authored_rows() {
         .and_then(Option::as_ref)
         .unwrap();
     let items = test_items();
-    assert_eq!(
-        card.plan,
-        CardPlanType::Blocked {
-            reason: CraftBlockerType::Inputs,
-            would_buy: vec![],
-        }
-    );
+    assert_eq!(card.plan, CardPlanType::Blocked(CraftBlockerType::Inputs));
     let [requested] = card.presentation.recipes.as_slice() else {
         panic!("only the requested batch is shown");
     };
@@ -1483,7 +1488,10 @@ fn an_ingredient_hovers_the_same_authored_recipe_in_live_and_authored_rows() {
     assert_eq!(ore.name, "Iron ore");
     assert_eq!(ore.need, 2);
     assert_eq!(ore.tally, RecipeTallyType::Count);
-    assert!(ore.card.is_none());
+    assert_eq!(
+        ore.card.as_ref().map(|card| card.item.name.as_str()),
+        Some("Iron ore")
+    );
     assert!(
         matches!(&recipe.out, RecipePlanOutputType::Count(out) if out.name == "Iron plate" && out.need == 1)
     );

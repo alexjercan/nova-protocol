@@ -45,7 +45,7 @@ use nova_ship::prelude::*;
 use nova_ui::prelude::*;
 
 use super::{
-    catalogue::{assembly_payments, section_recipe},
+    catalogue::{assembly_payments, build_fee_sheet, section_card, section_recipe},
     panel::{full_width, CardPlanner},
     recovery::{RecoveryAskType, SectionRecoveryCommand},
     scene::{HullRuntime, HullViewType},
@@ -57,7 +57,9 @@ use crate::{
         PartsPlanView, PartsRefusalType, PlanTotals,
     },
     icons::{InterfaceIcons, SectionIconType},
+    inventory::catalog_item_card,
     pane::gated_verb,
+    price::ItemPriceType,
 };
 
 /// The Rebuild block's card and verb, with what they last drew.
@@ -86,6 +88,8 @@ pub(crate) struct RebuildCardView {
     gate: VerbGate,
     /// Rebuild's tooltip: the cause of a disabled gate, else empty.
     reason: String,
+    /// The section's hover, for the Assembly output.
+    card: TooltipCard,
 }
 
 /// A live section of the player ship, placed in ship-root space.
@@ -567,7 +571,7 @@ pub(crate) fn update_hull_rebuild_card(
     mut commands: Commands,
     mut runtime: ResMut<HullRuntime>,
     subject: Res<HullViewSubject>,
-    items: Option<Res<GameItems>>,
+    (items, recipes): (Option<Res<GameItems>>, Option<Res<GameRecipes>>),
     icons: Res<InterfaceIcons>,
     site: StationSite,
     rebuild: RebuildSite,
@@ -622,7 +626,10 @@ pub(crate) fn update_hull_rebuild_card(
                 spawn_rebuild_card(
                     block,
                     view,
-                    items.as_deref().expect("a drawn Rebuild has items"),
+                    (
+                        items.as_deref().expect("a drawn Rebuild has items"),
+                        recipes.as_deref(),
+                    ),
                     &icons,
                 )
             });
@@ -805,6 +812,7 @@ fn rebuild_card_view(
         short: short_cr,
         gate,
         reason,
+        card: section_card(&section.config, items, icons),
     })
 }
 
@@ -834,19 +842,32 @@ fn spawn_rebuild_verb(slot: &mut ChildSpawnerCommands, view: &RebuildCardView) {
 fn spawn_rebuild_card(
     block: &mut ChildSpawnerCommands,
     view: &RebuildCardView,
-    items: &GameItems,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) {
     block.spawn(section_heading("Assembly"));
+    // Rebuild buys a missing part from the docked station at the reference
+    // ask (`plan_section_rebuild`).
+    let price = ItemPriceType::AtReference(ItemTradeType::Buy);
     let needs = view
         .needs
         .iter()
         .map(|(item, need, tally)| {
-            recipe_ingredient(items.design(item), *need, *tally, icons, true)
+            let card = catalog_item_card(items.design(item), items, recipes, icons, &price);
+            recipe_ingredient(card, *need, *tally, true)
         })
         .collect();
-    let mut conversion = section_recipe(&view.code, view.family, needs, icons);
-    conversion.credit = recipe_credit(u64::from(view.credits), icons);
+    let mut conversion = section_recipe(
+        &view.code,
+        view.family,
+        needs,
+        (icons, Some(view.card.clone())),
+    );
+    conversion.credit = recipe_credit(
+        u64::from(view.credits),
+        build_fee_sheet("Rebuild fee", view.credits),
+        icons,
+    );
     block.spawn(recipe_plan(vec![conversion], RecipePlanColumns::PANEL));
     if let Some(totals) = &view.totals {
         spawn_plan_totals(

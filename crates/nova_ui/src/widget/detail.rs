@@ -100,7 +100,7 @@ pub fn detail_sub(value: impl Into<String>) -> impl Bundle {
     )
 }
 
-/// One fact of an item or a section head: `Weight`, `Ref. price`.
+/// One fact of an item or a section head: `Weight`, `Price`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ItemFact {
     /// What the figure is.
@@ -109,6 +109,9 @@ pub struct ItemFact {
     pub value: String,
     /// The unit after the figure; empty for the figure alone.
     pub unit: String,
+    /// The dim words after the unit, such as `(ref 93 cr, +12.6%)`; empty
+    /// for none.
+    pub note: String,
     /// A credit figure: figure and unit both read in the value ink.
     pub credit: bool,
     /// The value's ink in place of the value ink, such as a state word's
@@ -129,6 +132,7 @@ impl ItemFact {
             label: label.into(),
             value: value.into(),
             unit: unit.into(),
+            note: String::new(),
             credit: false,
             tone: None,
             tip: None,
@@ -139,6 +143,13 @@ impl ItemFact {
     #[must_use]
     pub fn tip(mut self, tip: TooltipSheet) -> Self {
         self.tip = Some(tip);
+        self
+    }
+
+    /// The fact with `note` dim after its unit.
+    #[must_use]
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
         self
     }
 
@@ -169,7 +180,7 @@ pub struct ItemHeadSpec {
     /// The item's category.
     pub category: String,
     /// The facts under the description, in Status, Type, Size, Weight,
-    /// Ref. price order, each only where it applies.
+    /// Price order, each only where it applies.
     pub facts: Vec<ItemFact>,
     /// The ship or the place that holds the item; empty in a hover.
     pub place: String,
@@ -357,27 +368,57 @@ pub fn spawn_fact<'a>(
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
             Pickable::IGNORE,
         ));
-        if fact.unit.is_empty() || fact.credit {
-            let value = if fact.unit.is_empty() {
-                fact.value.clone()
-            } else {
-                format!("{} {}", fact.value, fact.unit)
-            };
-            row.spawn((
-                text_toned(value, TextRole::Value, tone),
-                TextLayout::new(Justify::Right, LineBreak::NoWrap),
-                Pickable::IGNORE,
-                mark,
-            ));
+        if fact.note.is_empty() {
+            spawn_fact_value(row, fact, tone, mark);
         } else {
+            // A note reads after the value, dim: the two share the right end.
             row.spawn((
-                value_unit_toned(&fact.value, &fact.unit, tone),
+                Node {
+                    align_items: AlignItems::Center,
+                    column_gap: px(GAP_S),
+                    ..default()
+                },
                 Pickable::IGNORE,
-                mark,
-            ));
+            ))
+            .with_children(|end| {
+                spawn_fact_value(end, fact, tone, mark);
+                end.spawn((
+                    text_toned(&fact.note, TextRole::Label, UiColorType::TextSecondary),
+                    TextLayout::new(Justify::Right, LineBreak::NoWrap),
+                    Pickable::IGNORE,
+                ));
+            });
         }
     });
     row
+}
+
+/// A fact's figure in `tone`, with its unit; `mark` goes on its text.
+fn spawn_fact_value(
+    parent: &mut ChildSpawnerCommands,
+    fact: &ItemFact,
+    tone: UiColorType,
+    mark: impl Bundle,
+) {
+    if fact.unit.is_empty() || fact.credit {
+        let value = if fact.unit.is_empty() {
+            fact.value.clone()
+        } else {
+            format!("{} {}", fact.value, fact.unit)
+        };
+        parent.spawn((
+            text_toned(value, TextRole::Value, tone),
+            TextLayout::new(Justify::Right, LineBreak::NoWrap),
+            Pickable::IGNORE,
+            mark,
+        ));
+    } else {
+        parent.spawn((
+            value_unit_toned(&fact.value, &fact.unit, tone),
+            Pickable::IGNORE,
+            mark,
+        ));
+    }
 }
 
 /// The verb row at a detail panel's foot: it takes the room left above it,

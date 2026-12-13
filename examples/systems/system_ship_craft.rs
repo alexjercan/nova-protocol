@@ -352,6 +352,7 @@ mod walk {
             batches: 1,
             feeds: Default::default(),
             held: [(IRON.into(), 2), (STONE.into(), 1)].into(),
+            bought: Default::default(),
         }
     }
 

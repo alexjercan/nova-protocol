@@ -722,10 +722,9 @@ mod smoke {
             .into_iter()
             .filter(|text| !text.trim().is_empty())
             .collect();
-        assert_eq!(
-            plan,
-            ["Required materials cannot be obtained."],
-            "craft_sandbox: a blocked plan names its reason and lists no steps"
+        assert!(
+            plan.is_empty(),
+            "craft_sandbox: a blocked plan shows no CRAFTING PLAN: {plan:?}"
         );
         info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
@@ -782,7 +781,9 @@ mod smoke {
         assert_eq!(recipe.over, "8 s");
         assert!(recipe.credit.is_none());
         assert!(recipe.needs.iter().all(|need| !need.is_short()));
-        assert!(recipe.needs.iter().all(|need| need.card.is_none()));
+        // Each line carries its item card; inside this hover it is not
+        // interactive (`RecipePlanColumns::TOOLTIP`).
+        assert!(recipe.needs.iter().all(|need| need.card.is_some()));
         world.entity_mut(line.0).insert(Name::new(SILICON_HOVER));
     }
 

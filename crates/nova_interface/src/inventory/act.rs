@@ -20,6 +20,7 @@ use super::{
     CreditTakeCommand, InventoryActionCommand, InventoryActionType, InventoryDraft,
     InventoryRuntime, InventorySideType, InventoryStoreType, PartnerTerms, TakeAllCommand,
 };
+use crate::price::ItemPriceType;
 
 /// The player ship, the ship it is docked with, that partner's station storage
 /// and the player's cargo intake, as the Inventory pane reads and moves them. One resolver for the panel, the
@@ -261,6 +262,27 @@ impl InventoryShips<'_, '_> {
                 self.ship(partner).1.count(item),
             ),
             Err(_) => PriceQuote::reference(design),
+        }
+    }
+
+    /// What the docked partner deals `item` at for `trade`: its quote while
+    /// it trades by a market, the reference at a trader with none, and the
+    /// reference alone, as such, while it does not deal in the item.
+    pub(crate) fn item_price(
+        &self,
+        pair: InventoryPair,
+        item: &ItemDesignId,
+        trade: ItemTradeType,
+    ) -> ItemPriceType {
+        if !self.deals_in(pair, item) {
+            return ItemPriceType::Reference;
+        }
+        match self.quote(pair, item) {
+            Some(quote) if self.trader_market(pair).is_some() => {
+                ItemPriceType::Quoted(trade, quote)
+            }
+            Some(_) => ItemPriceType::AtReference(trade),
+            None => ItemPriceType::Reference,
         }
     }
 

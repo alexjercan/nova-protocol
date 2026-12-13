@@ -15,6 +15,7 @@ use crate::{
     icons::InterfaceIcons,
     inventory::catalog_item_card,
     pane::gated_verb,
+    price::ItemPriceType,
 };
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
@@ -184,7 +185,13 @@ fn spawn_recipe(
                         RecipeTallyType::Have(need.have)
                     };
                     RecipeNeed::carded(
-                        catalog_item_card(items.design(&need.item), items, Some(recipes), icons),
+                        catalog_item_card(
+                            items.design(&need.item),
+                            items,
+                            Some(recipes),
+                            icons,
+                            &ItemPriceType::Reference,
+                        ),
                         need.need,
                         tally,
                     )

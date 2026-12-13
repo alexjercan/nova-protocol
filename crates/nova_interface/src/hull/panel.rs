@@ -47,7 +47,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
 
 use super::{
-    catalogue::section_recipe,
+    catalogue::{section_card, section_recipe},
     delete::{lost_remove_cancel_refusal, lost_remove_reason, on_hull_delete_button},
     rebuild::{parts_refusal_reason, HullRebuildCard, StationSite, StationSiteType},
     scene::*,
@@ -61,8 +61,9 @@ use crate::{
         NO_MATERIALS,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::InventoryShips,
+    inventory::{catalog_item_card, item_need, InventoryShips},
     pane::gated_verb,
+    price::ItemPriceType,
     rename::{editing, rename_title, RenameEdits, RenamePlaceType},
 };
 
@@ -119,6 +120,9 @@ pub(crate) struct SectionHeadView {
     /// A lost section's authored parts while no Rebuild block shows them;
     /// empty otherwise.
     parts: Vec<(ItemDesignId, u32)>,
+    /// The section's hover, for the Assembly output; `None` for a live
+    /// section, whose head has no Assembly.
+    card: Option<TooltipCard>,
 }
 
 /// A section's Status word, its tone and its hover.
@@ -161,6 +165,9 @@ pub(crate) struct RefundView {
     code: String,
     family: SectionIconType,
     parts: BTreeMap<ItemDesignId, u32>,
+    /// The section's hover; `None` on a ship with no design to read it
+    /// from, where the section line hovers its code.
+    card: Option<TooltipCard>,
 }
 
 /// The Control row's family icon and keys, with what it last drew.
@@ -213,6 +220,8 @@ pub(crate) struct RepairCardView {
     covered: bool,
     /// The CRAFTING PLAN under Repair, while a plate is missing.
     craft: Option<PartsPlanView>,
+    /// The section's hover, as on [`RefundView::card`].
+    card: Option<TooltipCard>,
 }
 
 /// What the Repair and Rebuild cards plan their missing parts with: the
@@ -845,7 +854,7 @@ pub(crate) fn repair_card_need(
 pub(crate) fn spawn_section_head(
     parent: &mut ChildSpawnerCommands,
     view: &SectionHeadView,
-    items: Option<&GameItems>,
+    (items, recipes): (Option<&GameItems>, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) {
     parent
@@ -925,17 +934,19 @@ pub(crate) fn spawn_section_head(
             .parts
             .iter()
             .map(|(item, count)| {
-                recipe_ingredient(
-                    items.design(item),
-                    *count,
-                    RecipeTallyType::Count,
-                    icons,
-                    true,
-                )
+                let design = items.design(item);
+                let card =
+                    catalog_item_card(design, items, recipes, icons, &ItemPriceType::Reference);
+                recipe_ingredient(card, *count, RecipeTallyType::Count, true)
             })
             .collect();
         parent.spawn(recipe_plan(
-            vec![section_recipe(&view.code, view.family, needs, icons)],
+            vec![section_recipe(
+                &view.code,
+                view.family,
+                needs,
+                (icons, view.card.clone()),
+            )],
             RecipePlanColumns::PANEL,
         ));
     }
@@ -1003,12 +1014,18 @@ fn live_head(view: &HullSectionView, about: String, to: Option<f32>) -> SectionH
         extent: view.half_extents * 2.0,
         mass: view.mass,
         parts: Vec::new(),
+        card: None,
     }
 }
 
-/// The head of the lost design section `section`, under `code`. `rebuild`
-/// is whether the Rebuild block shows its recipe.
-pub(crate) fn lost_head(code: String, section: &DesignSection, rebuild: bool) -> SectionHeadView {
+/// The head of the lost design section `section`, under `code`, hovering
+/// `card`. `rebuild` is whether the Rebuild block shows its recipe.
+pub(crate) fn lost_head(
+    code: String,
+    section: &DesignSection,
+    rebuild: bool,
+    card: TooltipCard,
+) -> SectionHeadView {
     let collider = section.config.base.collider.unwrap_or_default();
     SectionHeadView {
         code,
@@ -1031,6 +1048,7 @@ pub(crate) fn lost_head(code: String, section: &DesignSection, rebuild: bool) ->
                 .map(|(item, count)| (item.clone(), *count))
                 .collect()
         },
+        card: Some(card),
     }
 }
 
@@ -1281,7 +1299,7 @@ pub(crate) fn update_hull_section_views(
     runtime: Res<HullRuntime>,
     sections: HullSections,
     site: StationSite,
-    items: Option<Res<GameItems>>,
+    (items, recipes): (Option<Res<GameItems>>, Option<Res<GameRecipes>>),
     icons: Res<InterfaceIcons>,
     mut holds: ParamSet<(
         Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
@@ -1298,20 +1316,31 @@ pub(crate) fn update_hull_section_views(
     let selected = runtime
         .selected
         .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
+    // A hand-built ship has no design to read the selected section's config
+    // from.
+    let config = selected.as_ref().and_then(|view| {
+        sections
+            .ship()
+            .and_then(|(ship, _)| q_designs.get(ship).ok())
+            .zip(q_ids.get(view.entity).ok())
+            .and_then(|(design, id)| design.get(&id.0))
+            .map(|section| &section.config)
+    });
+    let live_card = items
+        .as_deref()
+        .zip(config)
+        .map(|(items, config)| section_card(config, items, &icons));
     // `GameItems` is absent only before content loads, when there is no
     // plate to name and no removal to plan.
-    let card = items
-        .as_deref()
-        .and(selected.as_ref())
-        .map(|view| repair_card_view(view, &runtime, &mut holds, &icons));
+    let card = items.as_deref().and(selected.as_ref()).map(|view| {
+        let mut card = repair_card_view(view, &runtime, &mut holds, &icons);
+        card.card.clone_from(&live_card);
+        card
+    });
     let head = match (&selected, runtime.selected_lost.as_deref()) {
         (Some(view), _) => {
-            let about = sections
-                .ship()
-                .and_then(|(ship, _)| q_designs.get(ship).ok())
-                .zip(q_ids.get(view.entity).ok())
-                .and_then(|(design, id)| design.get(&id.0))
-                .map(|section| section.config.base.description.clone())
+            let about = config
+                .map(|config| config.base.description.clone())
                 .unwrap_or_default();
             let to = card
                 .as_ref()
@@ -1323,7 +1352,13 @@ pub(crate) fn update_hull_section_views(
             site.resolve(StationSiteType::Docked).and_then(|resolved| {
                 let section = resolved.design.get(lost)?;
                 let code = resolved.codes().get(lost)?.to_string();
-                Some(lost_head(code, section, site.gate(StationSiteType::Docked)))
+                let items = items.as_deref()?;
+                Some(lost_head(
+                    code,
+                    section,
+                    site.gate(StationSiteType::Docked),
+                    section_card(&section.config, items, &icons),
+                ))
             })
         }
         _ => None,
@@ -1334,9 +1369,9 @@ pub(crate) fn update_hull_section_views(
         }
         commands.entity(entity).despawn_children();
         if let Some(head) = &head {
-            commands
-                .entity(entity)
-                .with_children(|parent| spawn_section_head(parent, head, items.as_deref(), &icons));
+            commands.entity(entity).with_children(|parent| {
+                spawn_section_head(parent, head, (items.as_deref(), recipes.as_deref()), &icons)
+            });
         }
         shown.0.clone_from(&head);
     }
@@ -1353,6 +1388,7 @@ pub(crate) fn update_hull_section_views(
                 code: view.code.clone(),
                 family: SectionIconType::of(view.kind),
                 parts,
+                card: live_card.clone(),
             })
         });
     for (entity, mut shown) in &mut q_refund {
@@ -1361,9 +1397,9 @@ pub(crate) fn update_hull_section_views(
         }
         commands.entity(entity).despawn_children();
         if let (Some(refund), Some(items)) = (&refund, items.as_deref()) {
-            commands
-                .entity(entity)
-                .with_children(|area| spawn_refund(area, refund, items, &icons));
+            commands.entity(entity).with_children(|area| {
+                spawn_refund(area, refund, (items, recipes.as_deref()), &icons);
+            });
         }
         shown.0.clone_from(&refund);
     }
@@ -1382,7 +1418,12 @@ pub(crate) fn update_hull_section_views(
                 RepairPartType::Recipe => {
                     let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
                     area.spawn(recipe_plan(
-                        vec![repair_card_spec(card, plate, &icons)],
+                        vec![repair_card_spec(
+                            card,
+                            plate,
+                            (items, recipes.as_deref()),
+                            &icons,
+                        )],
                         RecipePlanColumns::PANEL,
                     ));
                 }
@@ -1414,17 +1455,19 @@ pub(crate) fn update_hull_section_views(
 fn spawn_refund(
     area: &mut ChildSpawnerCommands,
     refund: &RefundView,
-    items: &GameItems,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) {
     area.spawn(section_heading("Disassembly"));
+    let mut section = RecipeNeed::count(
+        &refund.code,
+        icons.section(refund.family),
+        refund.family.color(),
+        1,
+    );
+    section.card.clone_from(&refund.card);
     let step = RecipePlanStep {
-        needs: vec![RecipeNeed::count(
-            &refund.code,
-            icons.section(refund.family),
-            refund.family.color(),
-            1,
-        )],
+        needs: vec![section],
         credit: None,
         over: String::new(),
         time_tip: None,
@@ -1434,8 +1477,13 @@ fn spawn_refund(
                 .parts
                 .iter()
                 .map(|(item, &count)| {
-                    let design = items.design(item);
-                    icons.recipe_need(&design.name, design.category, count, RecipeTallyType::Count)
+                    item_need(
+                        items.design(item),
+                        (items, recipes),
+                        icons,
+                        &ItemPriceType::Reference,
+                        (count, RecipeTallyType::Count),
+                    )
                 })
                 .collect(),
         ),
@@ -1489,6 +1537,7 @@ fn repair_card_view(
         to,
         covered: need <= stock,
         craft: craft_rows,
+        card: None,
     }
 }
 
@@ -1613,11 +1662,13 @@ fn on_cancel_button(
 fn repair_card_spec(
     card: &RepairCardView,
     plate: &ItemDesign,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
     let per_plate = craft_time_text(f64::from(PLATE_REPAIR_SECS));
+    let plate_card = catalog_item_card(plate, items, recipes, icons, &ItemPriceType::Reference);
     RecipePlanStep {
-        needs: vec![recipe_ingredient(plate, card.need, card.tally, icons, true)],
+        needs: vec![recipe_ingredient(plate_card, card.need, card.tally, true)],
         credit: None,
         over: format!("{} s", card.secs),
         time_tip: Some(TooltipSheet {
@@ -1639,6 +1690,7 @@ fn repair_card_spec(
             tone: card.family.color(),
             line: Vec::new(),
             gain: None,
+            card: card.card.clone(),
         }),
     }
 }

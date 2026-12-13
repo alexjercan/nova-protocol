@@ -1953,6 +1953,7 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
             batches: 1,
             feeds: Default::default(),
             held: [(iron.clone(), 1)].into(),
+            bought: Default::default(),
         }],
         None,
     );

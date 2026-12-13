@@ -18,6 +18,7 @@ use crate::{
     hull::section_card,
     icons::InterfaceIcons,
     inventory::{catalog_item_card, item_card},
+    price::ItemPriceType,
     stations::StationsReads,
 };
 
@@ -529,6 +530,7 @@ impl ResearchContent<'_> {
                         output,
                         self.icons,
                         vec![authored_recipe(recipe, self.items, self.icons)],
+                        &ItemPriceType::Reference,
                     )),
                 }
             }
@@ -586,6 +588,7 @@ impl ResearchContent<'_> {
             self.items,
             Some(self.recipes),
             self.icons,
+            &ItemPriceType::Reference,
         )
     }
 }

@@ -47,6 +47,7 @@ pub mod inventory;
 pub mod jobs;
 pub mod map;
 pub mod pane;
+mod price;
 pub mod production;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;

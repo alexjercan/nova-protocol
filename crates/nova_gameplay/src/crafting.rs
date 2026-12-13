@@ -720,6 +720,9 @@ pub struct CraftPlanStep {
     /// Craft, by item. A sub-step's output joins the steps it feeds at run
     /// time.
     pub held: BTreeMap<ItemDesignId, u32>,
+    /// The units of [`held`](Self::held) the market sells to this step, by
+    /// item; the rest of `held` comes from the own stocks.
+    pub bought: BTreeMap<ItemDesignId, u32>,
 }
 
 /// Where the units of one item a chain takes come from.
@@ -826,6 +829,7 @@ struct SourcedStep {
     /// Units of the output the parent takes.
     feeds: u32,
     held: BTreeMap<ItemDesignId, u32>,
+    bought: BTreeMap<ItemDesignId, u32>,
 }
 
 /// The working state of one [`plan_craft`].
@@ -864,6 +868,7 @@ impl CraftPlanner<'_> {
         mut preview: Option<&mut Vec<CraftInputSource>>,
     ) -> Result<usize, CraftRefusalType> {
         let mut held = BTreeMap::new();
+        let mut bought = BTreeMap::new();
         let mut children = Vec::new();
         for (item, count) in &recipe.inputs {
             let need = count.saturating_mul(batches);
@@ -871,9 +876,12 @@ impl CraftPlanner<'_> {
                 inputs.push(CraftInputSource::default());
                 inputs.last_mut().expect("just added this input")
             });
-            let (direct, child) = self.source(&recipe.id, item, need, input)?;
+            let (direct, sold, child) = self.source(&recipe.id, item, need, input)?;
             if direct > 0 {
                 held.insert(item.clone(), direct);
+            }
+            if sold > 0 {
+                bought.insert(item.clone(), sold);
             }
             children.extend(child);
         }
@@ -887,6 +895,7 @@ impl CraftPlanner<'_> {
             parent: None,
             feeds: 0,
             held,
+            bought,
         });
         for child in children {
             self.steps[child].parent = Some(index);
@@ -918,8 +927,8 @@ impl CraftPlanner<'_> {
 
     /// Cover `need` of `item` for a step of `taker`: the own stocks in
     /// order, then a step of the recipe that makes it here, then the market.
-    /// Returns the units that leave the stocks and the market, and the
-    /// feeding step. A maker that `taker` already feeds is not crafted, so a
+    /// Returns the units that leave the stocks and the market, the part of
+    /// them the market sells, and the feeding step. A maker that `taker` already feeds is not crafted, so a
     /// recipe loop buys instead of recursing.
     fn source(
         &mut self,
@@ -927,7 +936,7 @@ impl CraftPlanner<'_> {
         item: &ItemDesignId,
         need: u32,
         mut preview: Option<&mut CraftInputSource>,
-    ) -> Result<(u32, Option<usize>), CraftRefusalType> {
+    ) -> Result<(u32, u32, Option<usize>), CraftRefusalType> {
         let columns = self.stocks.len();
         let mut left = need;
         let mut from = vec![0; columns];
@@ -956,7 +965,7 @@ impl CraftPlanner<'_> {
             input.on_hand = own;
         }
         if left == 0 {
-            return Ok((need, None));
+            return Ok((need, 0, None));
         }
         let maker = self.recipes.iter().find_map(|recipe| {
             let mode = recipe.mode_at(self.ship, self.station)?;
@@ -982,7 +991,7 @@ impl CraftPlanner<'_> {
                         if let Some(input) = preview {
                             input.crafted = if covered { left } else { 0 };
                         }
-                        return Ok((own, Some(child)));
+                        return Ok((own, 0, Some(child)));
                     }
                     *self = before;
                 }
@@ -1013,7 +1022,7 @@ impl CraftPlanner<'_> {
             take.bought += bought;
             take.short += left - bought;
         }
-        Ok((need, None))
+        Ok((need, bought, None))
     }
 }
 
@@ -1050,6 +1059,7 @@ fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
             batches: 0,
             feeds: BTreeMap::new(),
             held: BTreeMap::new(),
+            bought: BTreeMap::new(),
         })
         .collect();
     for (index, step) in sourced.iter().enumerate() {
@@ -1059,6 +1069,9 @@ fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
         into.batches = into.batches.saturating_add(step.batches);
         for (item, count) in &step.held {
             *into.held.entry(item.clone()).or_insert(0) += count;
+        }
+        for (item, count) in &step.bought {
+            *into.bought.entry(item.clone()).or_insert(0) += count;
         }
         if let Some(parent) = step.parent {
             *into.feeds.entry(group[parent]).or_insert(0) += step.feeds;

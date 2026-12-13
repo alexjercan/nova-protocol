@@ -279,11 +279,13 @@ pub(super) fn spawn_sheet_panel(add: On<Add<TooltipSheet>>, mut commands: Comman
 }
 
 /// The panel width a `sheet` needs, in logical px: its longest line and one
-/// spare char between [`SHEET_MIN_W`] and [`SHEET_MAX_W`]. A row is its
-/// label, its value and its unit [`GAP`] apart; the sentence wraps past
+/// spare char between [`SHEET_MIN_W`] and [`SHEET_MAX_W`]. The rows share
+/// one grid ([`card_rows`]), so their line is the widest label, the widest
+/// value with its unit and the widest note, each [`GAP`] apart; the total
+/// stands in a grid of its own. The sentence wraps past
 /// [`SHEET_ABOUT_CHARS`].
 fn sheet_width(sheet: &TooltipSheet) -> f32 {
-    let row = |row: &TooltipRow| {
+    let cells = |row: &TooltipRow| {
         let unit = if row.unit.is_empty() {
             0
         } else {
@@ -294,19 +296,30 @@ fn sheet_width(sheet: &TooltipSheet) -> f32 {
         } else {
             row.note.chars().count() + 2
         };
-        row.label.chars().count() + row.value.chars().count() + unit + note + 2
+        (
+            row.label.chars().count(),
+            row.value.chars().count() + unit,
+            note,
+        )
     };
-    let longest = sheet
-        .rows
-        .iter()
-        .chain(&sheet.total)
-        .map(row)
-        .chain([
-            sheet.title.chars().count(),
-            sheet.about.chars().count().min(SHEET_ABOUT_CHARS),
-        ])
-        .max()
-        .unwrap_or(0) as f32;
+    let grid = |rows: &[TooltipRow]| {
+        let (label, value, note) = rows.iter().map(cells).fold((0, 0, 0), |most, row| {
+            (most.0.max(row.0), most.1.max(row.1), most.2.max(row.2))
+        });
+        label + value + note + 2
+    };
+    let longest = [
+        grid(&sheet.rows),
+        sheet
+            .total
+            .as_ref()
+            .map_or(0, |total| grid(std::slice::from_ref(total))),
+        sheet.title.chars().count(),
+        sheet.about.chars().count().min(SHEET_ABOUT_CHARS),
+    ]
+    .into_iter()
+    .max()
+    .unwrap_or(0) as f32;
     ((longest + 1.0) * TOOLTIP_ADVANCE + TOOLTIP_CHROME_W).clamp(SHEET_MIN_W, SHEET_MAX_W)
 }
 

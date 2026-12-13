@@ -55,6 +55,7 @@ use crate::{
     icons::InterfaceIcons,
     inventory::item_card,
     pane::{interface_shown, InterfacePaneType},
+    price::ItemPriceType,
     ships::close_pane_popups,
     slot_buy::{spawn_add_slot_row, AddSlotRow, SlotBuyRuntime},
     stations::StationsReads,
@@ -351,6 +352,7 @@ pub(crate) fn update_production_view(
             items.design(recipe.output_item()),
             &icons,
             vec![authored_recipe(recipe, items, &icons)],
+            &ItemPriceType::Reference,
         ))
     };
     let armed_station = slot_buy.armed_in(InterfacePaneType::Production).cloned();

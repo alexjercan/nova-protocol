@@ -29,9 +29,9 @@
 //!    reads `1 / N`; Max, then Repair. The job shows under In progress;
 //! 4. close Tab: the job runs on the game clock and the plate heals;
 //! 5. Tab, Hull, click the plate again, then Catalogue in the switch: the
-//!    parts table with its type filter and its Preparation column; the Light
+//!    parts table with its type filter and its Status column; the Light
 //!    Hull Section reads Ready, a part the station sells reads Buy. Click a
-//!    row: the detail shows its name with the Preparation chip at the right,
+//!    row: the detail shows its name with the Status chip at the right,
 //!    its preview and facts, then Recipe with Place and a separate Craft
 //!    block when parts must be made. The Craft block shows real steps and
 //!    totals or a refusal. In progress under the detail shows only while
@@ -51,7 +51,7 @@
 //! Inventory tab does, presses Max and Repair and checks the job under In
 //! progress, closes the interface until the job ends and checks the plate
 //! healed, then selects the bow again and opens the Catalogue. It checks
-//! the detail card's layout in each Preparation state, and that no card shows
+//! the detail card's layout in each Status state, and that no card shows
 //! a Swap or an Against text: Ready on the Light Hull Section with the bow
 //! selected, Buy on the Basic Thruster Section,
 //! then Unavailable on the Mining Beam Section. It also checks the tagged
@@ -117,7 +117,7 @@ const PLAYER_NAME: &str = "Tender";
 const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
 /// The share of max integrity a hurt section keeps.
 const HURT_SHARE: f32 = 0.4;
-/// The part whose recipe the hold carries, so its Preparation reads Parts
+/// The part whose recipe the hold carries, so its Status reads Parts
 /// ready.
 const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
 /// The tender's fitted intake, which tests a multi-part refund.
@@ -747,19 +747,16 @@ mod smoke {
         )
     }
 
-    /// The detail's Status word for the Preparation chip `chip`.
-    fn status_word(chip: &str) -> &'static str {
+    /// The detail's Status word for the Status chip `chip`: the chip's own
+    /// word.
+    fn status_word(chip: &str) -> &str {
         match chip {
-            "Ready" => "Available",
-            "Buy" => "Purchasable",
-            "Queued" => "Queued",
-            "Craft" => "Craftable",
-            "Unavailable" => "Unavailable",
-            _ => panic!("hull_page_sandbox: no Preparation chip {chip}"),
+            "Ready" | "Buy" | "Queued" | "Craft" | "Unavailable" => chip,
+            _ => panic!("hull_page_sandbox: no Status chip {chip}"),
         }
     }
 
-    /// What the detail card shows in one Preparation state.
+    /// What the detail card shows in one Status state.
     #[derive(Clone)]
     struct Card {
         part: &'static str,
@@ -1200,8 +1197,11 @@ mod smoke {
         let button = found(world, area, "HullPlace").expect("Place is always shown");
         let header = text_node(world, &nodes, "ASSEMBLY").expect("the recipe has its heading");
         assert!(rect(world, header).max.y <= rect(world, button).min.y);
+        // Place's row spans the block; Place fills it, less a gate tag.
+        let line = world.get::<ChildOf>(button).unwrap().parent();
+        let spans = |at: Entity| (rect(world, at).width() - rect(world, area).width()).abs() <= 1.0;
         assert!(
-            (rect(world, button).width() - rect(world, area).width()).abs() <= 1.0,
+            spans(line) && (spans(button) || matches!(card.gate, VerbGate::Tagged(_))),
             "{state} {name}: Place spans the block"
         );
         assert_eq!(
@@ -1847,7 +1847,7 @@ mod smoke {
         let items = world.resource::<GameItems>();
         let refund: Vec<_> = pdc_recipe_strip(world)
             .into_iter()
-            .map(|(item, count)| format!("{count} x {}", items.design(&item).name))
+            .map(|(item, count)| format!("{count} × {}", items.design(&item).name))
             .collect();
         assert_eq!(shown, refund, "the refused Remove still previews its parts");
         info!("hull_page_sandbox: PASS Remove refuses the only gun with {LAST_WEAPON:?}: {said:?}");
@@ -2264,7 +2264,7 @@ mod smoke {
             "hull_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
         );
         let chips = assert_no_chip_hover(world);
-        info!("hull_page_sandbox: PASS the Preparation column: {held:?}, {bought:?}; {chips} chips with no hover");
+        info!("hull_page_sandbox: PASS the Status column: {held:?}, {bought:?}; {chips} chips with no hover");
     }
 
     /// With an empty craft queue no In progress shows under the picked held
@@ -2720,7 +2720,7 @@ mod smoke {
             .step("hull page sandbox: let the parts table fill")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("hull page sandbox: check the Preparation column")
+            .step("hull page sandbox: check the Status column")
             .on_enter(assert_the_preparation)
             .add()
             .click_named(

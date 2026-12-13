@@ -80,13 +80,18 @@ const PLAN_ARROW_H: f32 = 24.0;
 /// The narrowest a [`recipe_plan`] arrow stands, so its time stays whole.
 const PLAN_ARROW_MIN_W: f32 = 65.0;
 
-/// The column widths of a [`recipe_plan`] row, as the pane designs set them.
+/// The column widths of a [`recipe_plan`] row, as the pane designs set them,
+/// and whether its lines hover.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RecipePlanColumns {
     /// The width shares of the inputs, the arrow and the outputs.
     pub shares: [f32; 3],
     /// The narrowest the arrow stands, so its time stays whole.
     pub arrow_min: f32,
+    /// Each line, credit and timed arrow hovers its card or sheet. A plan
+    /// inside a hover has none: a hover panel takes no pointer, so a hover
+    /// in it could never show.
+    pub hovers: bool,
 }
 
 impl RecipePlanColumns {
@@ -94,12 +99,14 @@ impl RecipePlanColumns {
     pub const PANEL: Self = Self {
         shares: [1.3, 1.0, 1.0],
         arrow_min: PLAN_ARROW_MIN_W,
+        hovers: true,
     };
     /// A recipe in a hover card: the output takes the most width, so a made
     /// item keeps its name.
     pub const TOOLTIP: Self = Self {
         shares: [1.1, 0.8, 1.4],
         arrow_min: PLAN_ARROW_MIN_W,
+        hovers: false,
     };
 }
 /// The gap between a [`recipe_plan`] arrow's lines and its time.
@@ -257,6 +264,9 @@ pub struct RecipeOut {
     /// A repair's gain bar: the share the part has and the share the repair
     /// adds, both `0..=1`.
     pub gain: Option<(f32, f32)>,
+    /// The part's card, which a plan's repair line hovers; `None` hovers the
+    /// name.
+    pub card: Option<TooltipCard>,
 }
 
 impl RecipeOut {
@@ -268,6 +278,7 @@ impl RecipeOut {
             tone,
             line: vec![("x".to_string(), false), (count.to_string(), true)],
             gain: None,
+            card: None,
         }
     }
 }
@@ -310,6 +321,8 @@ pub struct RecipePlanCredit {
     pub icon: Handle<Image>,
     /// The formatted amount, without its unit.
     pub figure: String,
+    /// What the credits pay and how the amount comes about, on hover.
+    pub tip: TooltipSheet,
 }
 
 /// One row of a [`recipe_plan`]: one operation, in lines.
@@ -469,10 +482,13 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
 
 /// A compact recipe plan for a side panel, with no well. One row per step
 /// in the order given, a divider apart: the inputs, an inline arrow with the
-/// step's time on it, and the outputs, in `columns`. Every item reads `N × Name` on one line: the count stays
-/// whole and the name ends in an ellipsis when the column is too narrow. A
-/// line hovers its card, else the whole name. A short need reads red; a
-/// sourced shortage has an amber count; a credit line reads white.
+/// step's time on it, and the outputs, in `columns`. Every item reads
+/// `N × Name` on one line: the count stays whole and the name ends in an
+/// ellipsis when the column is too narrow. The outputs stand as one group
+/// at the row's right edge, their lines aligned on the left. Where
+/// `columns` hovers, a line hovers its card, else the whole name, and a
+/// credit line its sheet. A short need reads red; a sourced shortage has an
+/// amber count; a credit line reads white.
 pub fn recipe_plan(steps: Vec<RecipePlanStep>, columns: RecipePlanColumns) -> impl Bundle {
     (
         Node {
@@ -506,6 +522,7 @@ fn plan_row(step: RecipePlanStep, columns: RecipePlanColumns) -> impl Bundle {
     } = step;
     let [need_share, arrow_share, out_share] = columns.shares;
     let arrow_min = columns.arrow_min;
+    let hovers = columns.hovers;
     (
         Node {
             flex_direction: FlexDirection::Row,
@@ -520,10 +537,13 @@ fn plan_row(step: RecipePlanStep, columns: RecipePlanColumns) -> impl Bundle {
                 need_share,
                 SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
                     for need in needs {
-                        spawn_plan_line(lines, need, false);
+                        spawn_plan_line(lines, need, false, hovers);
                     }
                     if let Some(credit) = credit {
-                        lines.spawn(plan_credit(credit));
+                        let mut line = lines.spawn(plan_credit(&credit));
+                        if hovers {
+                            line.insert((credit.tip, tile_pick()));
+                        }
                     }
                 }),
             )),
@@ -536,20 +556,20 @@ fn plan_row(step: RecipePlanStep, columns: RecipePlanColumns) -> impl Bundle {
                 if progress.is_some() {
                     arrow.insert(RecipeArrow { progress });
                 }
-                if let Some(tip) = time_tip {
+                if let Some(tip) = time_tip.filter(|_| hovers) {
                     arrow.insert((tip, tile_pick()));
                 }
             }),
-            Spawn(plan_column(
+            Spawn(plan_out_column(
                 out_share,
                 SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| match out {
-                    RecipePlanOutputType::Count(out) => spawn_plan_line(lines, out, true),
+                    RecipePlanOutputType::Count(out) => spawn_plan_line(lines, out, true, hovers),
                     RecipePlanOutputType::Refund(parts) => {
                         for part in parts {
-                            spawn_plan_line(lines, part, true);
+                            spawn_plan_line(lines, part, true, hovers);
                         }
                     }
-                    RecipePlanOutputType::Repair(out) => spawn_plan_repair(lines, out),
+                    RecipePlanOutputType::Repair(out) => spawn_plan_repair(lines, out, hovers),
                 }),
             )),
         )),
@@ -576,8 +596,38 @@ fn plan_column(
     )
 }
 
+/// The outputs' column: `share` of the row's width, its lines one group at
+/// the right edge, aligned on the left, the group no wider than the column.
+fn plan_out_column(
+    share: f32,
+    lines: impl SpawnableList<ChildOf> + Send + Sync + 'static,
+) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::FlexEnd,
+            flex_grow: share,
+            flex_basis: px(0),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn(Spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(PLAN_LINE_GAP),
+                min_width: px(0),
+                max_width: percent(100),
+                ..default()
+            },
+            Pickable::IGNORE,
+            Children::spawn(lines),
+        ))),
+    )
+}
+
 /// A credit line: the credit icon and `N cr`, in the credit ink.
-fn plan_credit(credit: RecipePlanCredit) -> impl Bundle {
+fn plan_credit(credit: &RecipePlanCredit) -> impl Bundle {
     (
         Node {
             align_items: AlignItems::Center,
@@ -587,7 +637,7 @@ fn plan_credit(credit: RecipePlanCredit) -> impl Bundle {
         },
         Pickable::IGNORE,
         children![
-            plan_icon(credit.icon, UiColorType::Text),
+            plan_icon(credit.icon.clone(), UiColorType::Text),
             (
                 super::text_toned(
                     format!("{} cr", credit.figure),
@@ -611,16 +661,21 @@ pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn(SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
-            spawn_plan_line(lines, need, false);
+            spawn_plan_line(lines, need, false, true);
         })),
     )
 }
 
 /// Spawn one [`recipe_plan`] line: the item's icon, the count and ` × ` in
-/// the need's tone, then the name, cut with an ellipsis. It hovers the
-/// need's card or the whole name. The visible ratio is not repeated on
-/// hover.
-fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
+/// the need's tone, then the name, cut with an ellipsis. Where `hovers`, it
+/// hovers the need's card or the whole name. The visible ratio is not
+/// repeated on hover.
+fn spawn_plan_line(
+    lines: &mut RelatedSpawner<ChildOf>,
+    mut need: RecipeNeed,
+    output: bool,
+    hovers: bool,
+) {
     let pending = need.is_pending();
     let short = need.is_short() && !pending;
     let count_tone = if pending {
@@ -662,7 +717,7 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
             ..default()
         },
         RecipePlanLine { output },
-        tile_pick(),
+        Pickable::IGNORE,
         Children::spawn((
             Spawn(plan_icon(icon, tone)),
             // The count's ` × ` spaces it from the name, so no gap here.
@@ -699,10 +754,13 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
             )),
         )),
     ));
-    match card {
-        Some(card) => line.insert(card),
-        None => line.insert(Tooltip(tip)),
-    };
+    if hovers {
+        line.insert(tile_pick());
+        match card {
+            Some(card) => line.insert(card),
+            None => line.insert(Tooltip(tip)),
+        };
+    }
 }
 
 /// A plan line's name: one line in a cell that cuts it with an ellipsis.
@@ -752,14 +810,16 @@ fn plan_icon(icon: Handle<Image>, tone: UiColorType) -> impl Bundle {
 }
 
 /// A repair's output line: the part's icon, its name and any condition
-/// words on one cut line, and any gain bar under them.
-fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
+/// words on one cut line, and any gain bar under them. Where `hovers`, it
+/// hovers the part's card, else its whole name.
+fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut, hovers: bool) {
     let RecipeOut {
         name,
         icon,
         tone,
         line: words,
         gain,
+        card,
     } = out;
     let words = words
         .iter()
@@ -778,8 +838,7 @@ fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
             row_gap: px(2),
             ..default()
         },
-        Tooltip(label.clone()),
-        tile_pick(),
+        Pickable::IGNORE,
         Children::spawn(Spawn((
             Node {
                 align_items: AlignItems::Center,
@@ -790,10 +849,17 @@ fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
             Pickable::IGNORE,
             Children::spawn((
                 Spawn(plan_icon(icon, tone)),
-                Spawn(plan_name(label, UiColorType::TextBody)),
+                Spawn(plan_name(label.clone(), UiColorType::TextBody)),
             )),
         ))),
     ));
+    if hovers {
+        group.insert(tile_pick());
+        match card {
+            Some(card) => group.insert(card),
+            None => group.insert(Tooltip(label)),
+        };
+    }
     if let Some(gain) = gain {
         group.with_child(gain_bar(gain));
     }

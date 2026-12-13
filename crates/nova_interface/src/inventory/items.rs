@@ -6,9 +6,10 @@
 //! window.
 //!
 //! A row is dense: icon, name, `xN`. Its hover is the item's card
-//! ([`item_card`]), which reads the same in every list, then the units and
-//! mass held there and, only while a docked market prices the item, that
-//! price against the reference.
+//! ([`item_card`]). Its Price is what the trader deals the item at on that
+//! side: the bid on Your ship, the ask on the Target, with the reference
+//! and the trader's percent; the reference alone, said to be one, where no
+//! trader quotes the item ([`crate::price`]).
 //!
 //! The pane opens with nothing picked. A click picks a row; the pick lasts
 //! until its row leaves the shown rows (sold, moved, filtered out) or a
@@ -56,6 +57,7 @@ use crate::{
     },
     icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
+    price::{price_fact, unit_price_row, ItemPriceType},
     ships::{mass_pair, mass_text},
     stations::StationsReads,
     terminal::{NovaOsAppInput, NovaOsCloseTransition},
@@ -817,26 +819,12 @@ pub(crate) fn update_inventory_view(
         .filter(|(item, _)| shown(item))
         .map(|(item, count)| {
             let design = items.design(item);
-            let mut card = catalog_item_card(design, items, recipes.as_deref(), &icons);
-            add_stack_weight(&mut card, design, count);
-            if let Some(quote) = (market && ships.deals_in(pair, item))
-                .then(|| ships.quote(pair, item))
-                .flatten()
-            {
-                card.blocks.push(price_block(vec![
-                    TooltipRow {
-                        label: "Sell at".to_string(),
-                        value: lot_price(quote.price.bid_cr, quote.price.lot),
-                        note: reference_note(quote.price.bid_cr, design.traded_price().bid_cr),
-                        ..default()
-                    },
-                    TooltipRow {
-                        label: format!("Sell x{}", cr_digits(count.into())),
-                        value: format!("{} cr", cr_digits(quote.price.sell_cr(count))),
-                        ..default()
-                    },
-                ]));
-            }
+            let price = if market {
+                ships.item_price(pair, item, ItemTradeType::Sell)
+            } else {
+                ItemPriceType::Reference
+            };
+            let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
             RowView {
                 side: InventorySideType::Own,
                 item: item.clone(),
@@ -869,20 +857,12 @@ pub(crate) fn update_inventory_view(
             .filter(|(item, _)| shown(item))
             .map(|(item, count)| {
                 let design = items.design(item);
-                let quote = market
-                    .then(|| ships.deals_in(pair, item))
-                    .filter(|deals| *deals)
-                    .and_then(|_| ships.quote(pair, item));
-                let mut card = catalog_item_card(design, items, recipes.as_deref(), &icons);
-                add_stack_weight(&mut card, design, *count);
-                if let Some(quote) = quote {
-                    card.blocks.push(price_block(vec![TooltipRow {
-                        label: "Buy at".to_string(),
-                        value: lot_price(quote.price.ask_cr, quote.price.lot),
-                        note: reference_note(quote.price.ask_cr, design.traded_price().ask_cr),
-                        ..default()
-                    }]));
-                }
+                let price = if market {
+                    ships.item_price(pair, item, ItemTradeType::Buy)
+                } else {
+                    ItemPriceType::Reference
+                };
+                let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
                 RowView {
                     side: source.clone(),
                     item: item.clone(),
@@ -1174,29 +1154,6 @@ fn detail_view(
     }
 }
 
-/// The Ref. price row of `design`'s head: the credits of one lot at the
-/// reference bid. Every item detail shows this one figure, whoever holds the
-/// item; a trade's price is the trader's quote, not this. A craft-only item
-/// has no reference price and says so, so it never reads as a price of 0.
-pub(crate) fn ref_price_fact(design: &ItemDesign) -> ItemFact {
-    let tip = TooltipSheet::note(
-        "Reference price",
-        "Standard world price per unit. Actual trade prices may vary.",
-    );
-    match design.reference_price() {
-        Some(price) => {
-            let unit = if price.lot == 1 {
-                "cr".to_string()
-            } else {
-                format!("cr / {}", cr_digits(price.lot.into()))
-            };
-            ItemFact::new("Ref. price", cr_digits(price.bid_cr.into()), unit).credit()
-        }
-        None => ItemFact::new("Ref. price", "None", "(craft only)"),
-    }
-    .tip(tip)
-}
-
 /// Empty a section's head and table.
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 fn clear_section(
@@ -1457,9 +1414,9 @@ pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String 
     format!("InventoryRow{side:?}{item}")
 }
 
-/// What `design` is. The one place that reads the item, so every list, hover
-/// and detail shows the same facts of it.
-fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
+/// What `design` is, priced at `price`. The one place that reads the item,
+/// so every list, hover and detail shows the same facts of it.
+fn item_head(design: &ItemDesign, icons: &InterfaceIcons, price: &ItemPriceType) -> ItemHeadSpec {
     // `mass_text` drops the part of a kilogram, so a round would weigh 0 kg.
     let each = kg_text(design.mass_g.into());
     let each = each.trim_end_matches(" kg").to_string();
@@ -1473,32 +1430,36 @@ fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
                 "Weight",
                 "Weight per unit of this item.",
             )),
-            ref_price_fact(design),
+            price_fact(design, price),
         ],
         place: String::new(),
         about: design.about.clone(),
     }
 }
 
-/// Build the item presentation shared by details and hover cards.
+/// Build the item presentation shared by details and hover cards, priced
+/// at `price`.
 pub(crate) fn item_card(
     design: &ItemDesign,
     icons: &InterfaceIcons,
     recipes: Vec<RecipePlanStep>,
+    price: &ItemPriceType,
 ) -> TooltipCard {
     TooltipCard {
-        item: item_head(design, icons),
+        item: item_head(design, icons, price),
         recipes,
         blocks: Vec::new(),
     }
 }
 
-/// Present the item with each original batch that produces it.
+/// Present the item, priced at `price`, with each original batch that
+/// produces it.
 pub(crate) fn catalog_item_card(
     design: &ItemDesign,
     items: &GameItems,
     recipes: Option<&GameRecipes>,
     icons: &InterfaceIcons,
+    price: &ItemPriceType,
 ) -> TooltipCard {
     let batches = recipes
         .into_iter()
@@ -1506,46 +1467,24 @@ pub(crate) fn catalog_item_card(
         .filter(|recipe| recipe.output_item() == &design.id)
         .map(|recipe| authored_recipe(recipe, items, icons))
         .collect();
-    item_card(design, icons, batches)
+    item_card(design, icons, batches, price)
 }
 
-/// A row hover's block for the stack the row holds: its units and their
-/// weight. The detail drops it, as it drops every block.
-fn add_stack_weight(card: &mut TooltipCard, design: &ItemDesign, count: u32) {
-    card.blocks.push(TooltipBlock {
-        title: "Stack".to_string(),
-        rows: vec![
-            TooltipRow::new("Units", cr_digits(count.into())),
-            TooltipRow::new("Weight", kg_text(design.stack_mass_g(count))),
-        ],
-        ..default()
-    });
-}
-
-/// A hover's block for what a docked market deals an item at.
-fn price_block(rows: Vec<TooltipRow>) -> TooltipBlock {
-    TooltipBlock {
-        title: "Market price".to_string(),
-        rows,
-        ..default()
-    }
-}
-
-/// How far `price_cr` stands from `reference_cr`: `+4 % vs ref`.
-fn reference_note(price_cr: u32, reference_cr: u32) -> String {
-    let delta = delta_percent(price_cr, reference_cr);
-    let sign = if delta > 0 { "+" } else { "" };
-    format!("{sign}{delta} % vs ref")
-}
-
-/// A price per lot: `<cr> cr`, or `<cr> cr / <lot>` for a lot of more than
-/// one.
-fn lot_price(cr: u32, lot: u32) -> String {
-    if lot == 1 {
-        format!("{} cr", cr_digits(cr.into()))
-    } else {
-        format!("{} cr / {}", cr_digits(cr.into()), cr_digits(lot.into()))
-    }
+/// A plan line of `count` of `design` with `tally`, hovering the item's
+/// card priced at `price`, with its original batches where `recipes` is
+/// given.
+pub(crate) fn item_need(
+    design: &ItemDesign,
+    (items, recipes): (&GameItems, Option<&GameRecipes>),
+    icons: &InterfaceIcons,
+    price: &ItemPriceType,
+    (count, tally): (u32, RecipeTallyType),
+) -> RecipeNeed {
+    RecipeNeed::carded(
+        catalog_item_card(design, items, recipes, icons, price),
+        count,
+        tally,
+    )
 }
 
 /// One section's table: the head, then the dense rows.
@@ -1817,33 +1756,40 @@ fn weight_sheet(quantity: u32, grams_each: u64, grams: u64) -> TooltipSheet {
     }
 }
 
-/// The Total cost or Total income hover of `quantity` units at `lot_cr`
-/// a lot of `lot`. A lot past one rounds the share as the trade does: a
-/// Buy up, a Sell down.
+/// The Total cost or income hover: the quantity, the unit price as the
+/// Price fact reads it, and the formula the trade pays by, with the round
+/// of a lot share.
 fn price_sheet(
     title: &str,
     quantity: u32,
     (lot_cr, lot): (u32, u32),
     total_cr: u64,
-    buy: bool,
+    (trade, unit): (ItemTradeType, Option<TooltipRow>),
 ) -> TooltipSheet {
     let count = cr_digits(quantity.into());
     let price = format!("{} cr", cr_digits(lot_cr.into()));
     let (per, formula) = if lot == 1 {
         ("Price per unit".to_string(), format!("{count} × {price}"))
     } else {
-        let rounded = if buy { "rounded up" } else { "rounded down" };
+        let rounded = match trade {
+            ItemTradeType::Buy => "rounded up",
+            ItemTradeType::Sell => "rounded down",
+        };
         (
             format!("Price per {}", cr_digits(lot.into())),
             format!("{count} / {} × {price}, {rounded}", cr_digits(lot.into())),
         )
     };
+    let unit = unit.map_or_else(
+        || TooltipRow::new(&per, &price),
+        |row| TooltipRow {
+            label: per.clone(),
+            ..row
+        },
+    );
     TooltipSheet {
         title: title.to_string(),
-        rows: vec![
-            TooltipRow::new("Quantity", count),
-            TooltipRow::new(per, price),
-        ],
+        rows: vec![TooltipRow::new("Quantity", count), unit],
         total: Some(TooltipRow::new(
             formula,
             format!("{} cr", cr_digits(total_cr)),
@@ -1904,17 +1850,20 @@ pub(crate) fn sync_inventory_draft(
             DraftFigureType::Weight => {
                 weight_sheet(draft.quantity, u64::from(design.mass_g), grams)
             }
-            DraftFigureType::Price => match (check.lot_price, check.price_cr) {
-                (Some(lot_price), Some(total_cr)) => price_sheet(
-                    if draft.action.trade() == Some(ItemTradeType::Sell) {
-                        "Total income"
-                    } else {
-                        "Total cost"
+            DraftFigureType::Price => match (check.lot_price, check.price_cr, draft.action.trade())
+            {
+                (Some(lot_price), Some(total_cr), Some(trade)) => price_sheet(
+                    match trade {
+                        ItemTradeType::Sell => "Total income",
+                        ItemTradeType::Buy => "Total cost",
                     },
                     draft.quantity,
                     lot_price,
                     total_cr,
-                    draft.action.trade() == Some(ItemTradeType::Buy),
+                    (
+                        trade,
+                        unit_price_row("", design, &ships.item_price(pair, &draft.item, trade)),
+                    ),
                 ),
                 _ => TooltipSheet::default(),
             },

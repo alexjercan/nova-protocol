@@ -8,10 +8,10 @@
 //! takes. Then the fixture lands, once: [`ORE_COUNT`] iron ore goes into the
 //! hold and the Inventory tab opens.
 //!
-//! Try: hover Iron ore on your side. Its card's Market price block reads
-//! Sell at, what the station pays for one, with its percent against the
-//! reference bid; a station row of it reads Buy at. Pick it: the detail reads
-//! its Ref. price. Sell it, or Max and Sell, and the Sell pays that bid.
+//! Try: hover Iron ore on your side. Its card's Price reads what the station
+//! pays for one, with the reference bid and the market's percent after it,
+//! and hovers the factors; a station row of it reads the ask. Sell it, or
+//! Max and Sell, and the Sell pays that bid.
 //!
 //! [`MARKETS`] pins one world per cluster type: seed 1 stands an
 //! asteroid-rich station by the spawn and seed 7 a planet-heavy one. No

@@ -178,7 +178,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory details and hovers share item facts and original batches. Craft shows one live recipe, Quantity, totals and a CRAFTING PLAN. A refused move shows the room or balance in red.
-- Inventory: Total weight, Total cost or income and Craft's Total time and Total cost hover their calculation; Weight and Ref. price hover what they mean. Long names end in ... and hover whole.
+- Inventory: Total weight, Total cost or income and Craft's Total time and Total cost hover their calculation; Weight and Price hover what they mean. Long names end in ... and hover whole.
+- Price shows what an item is dealt at here, then the reference and the trader's change, as `93 cr (ref 89 cr, +4.5%)`, or `(reference)`; it hovers its factors. Total cost hovers use it.
+- Every recipe item, purchase, refund and section hovers its card. A unit the plan buys reads amber, `0/1`; a craft that cannot run shows red counts and no CRAFTING PLAN.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: Strip, Take all and Take credits share an action column beside equal-width meters. The Credits row stays in place when empty. Without the block, the available actions sit over the lists.
@@ -263,7 +265,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The target inset reads `ENEMY`, not `HOSTILE`, and `WRECK` for a neutralized or derelict hull, not `NEUTRALIZED`. Map enemies read `ENEMY-n`, not `HOST-n`.
 - Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
-- Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, count held, live prices and, in Craft, the recipe.
+- Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, Price and, in Craft, the recipe.
 - Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - Every tooltip wears one opaque framed panel that stays on screen, the editor's hints too.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, relations, SOS, crafting, stripping and docking.
@@ -273,7 +275,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
-- Inventory pane: a Research filter, with its own flask icon and colour. A research pack's Ref. price reads `None (craft only)`, and its cargo value `-`.
+- Inventory pane: a Research filter, with its own flask icon and colour. A research pack's Price reads `None (craft only)`, and its cargo value `-`.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, a `Hired` tag on a hire and its state. Switch ends the Info row. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
