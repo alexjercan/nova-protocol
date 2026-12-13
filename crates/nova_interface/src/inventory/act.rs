@@ -1017,6 +1017,9 @@ pub(crate) struct DraftCheck {
     /// What a Buy or Sell moves in credits, while the partner deals in the
     /// item.
     pub(crate) price_cr: Option<u64>,
+    /// The price `price_cr` comes from: the credits of one lot and the lot,
+    /// while the partner deals in the item at a market price.
+    pub(crate) lot_price: Option<(u32, u32)>,
     /// What keeps the verb from moving it, or `None` while it would move.
     pub(crate) block: Option<DraftBlockType>,
 }
@@ -1158,15 +1161,23 @@ impl InventoryShips<'_, '_> {
                 }
             }
         };
-        let price_cr = match draft.action.trade() {
-            Some(trade) if self.deals_in(pair, &draft.item) => self
-                .prices(pair, &draft.item)
-                .map(|prices| trade_price_cr(trade, prices, quantity)),
-            _ => None,
-        };
+        let prices = draft
+            .action
+            .trade()
+            .filter(|_| self.deals_in(pair, &draft.item))
+            .and_then(|trade| Some((trade, self.prices(pair, &draft.item)?)));
+        let price_cr = prices.map(|(trade, prices)| trade_price_cr(trade, prices, quantity));
+        let lot_price = prices.and_then(|(trade, prices)| match prices {
+            TradePriceType::Market(price) => Some(match trade {
+                ItemTradeType::Buy => (price.ask_cr, price.lot),
+                ItemTradeType::Sell => (price.bid_cr, price.lot),
+            }),
+            TradePriceType::Owned => None,
+        });
         DraftCheck {
             have,
             price_cr,
+            lot_price,
             block,
         }
     }

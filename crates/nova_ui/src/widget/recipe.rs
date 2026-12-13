@@ -20,7 +20,8 @@
 //! has, and what the repair adds.
 //!
 //! A [`recipe_plan`] is the compact form for a side panel: one row per
-//! step, each item a line `N x Name`, no tiles and no well.
+//! step, each item a line `N × Name` cut with an ellipsis, the time on an
+//! inline arrow, no tiles and no well.
 //!
 //! [`recipe_need_tiles`] lays need tiles out alone, in a row that wraps.
 //!
@@ -34,10 +35,13 @@ use bevy::{
 
 use super::{
     metrics::TEXT_LABEL, text, TextRole, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius,
-    ThemedRoleFill, ThemedSurface, ThemedText, Tooltip, TooltipCard, UiPaintType, UiSurfaceType,
-    UiText,
+    ThemedRoleFill, ThemedSurface, ThemedText, Tooltip, TooltipCard, TooltipSheet, UiPaintType,
+    UiSurfaceType, UiText,
 };
-use crate::theme::{UiColorType, BORDER_W};
+use crate::{
+    screen::EllipsisText,
+    theme::{UiColorType, BORDER_W},
+};
 
 /// The side of a tile's item icon.
 const TILE_ICON_PX: f32 = 22.0;
@@ -65,6 +69,41 @@ const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
 const PLAN_ICON_PX: f32 = super::TABLE_ICON_PX;
 /// The gap between a [`recipe_plan`]'s rows and the dividers between them.
 const PLAN_ROW_GAP: f32 = 6.0;
+/// The gap between a [`recipe_plan`] row's columns.
+const PLAN_COL_GAP: f32 = 8.0;
+/// The gap between the lines of a [`recipe_plan`] column.
+const PLAN_LINE_GAP: f32 = 6.0;
+/// The gap between a plan line's icon and its words.
+const PLAN_ICON_GAP: f32 = 5.0;
+/// The height of a [`recipe_plan`] arrow.
+const PLAN_ARROW_H: f32 = 24.0;
+/// The narrowest a [`recipe_plan`] arrow stands, so its time stays whole.
+const PLAN_ARROW_MIN_W: f32 = 65.0;
+
+/// The column widths of a [`recipe_plan`] row, as the pane designs set them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RecipePlanColumns {
+    /// The width shares of the inputs, the arrow and the outputs.
+    pub shares: [f32; 3],
+    /// The narrowest the arrow stands, so its time stays whole.
+    pub arrow_min: f32,
+}
+
+impl RecipePlanColumns {
+    /// A recipe in a side panel: the inputs take the most width.
+    pub const PANEL: Self = Self {
+        shares: [1.3, 1.0, 1.0],
+        arrow_min: PLAN_ARROW_MIN_W,
+    };
+    /// A recipe in a hover card: the output takes the most width, so a made
+    /// item keeps its name.
+    pub const TOOLTIP: Self = Self {
+        shares: [1.1, 0.8, 1.4],
+        arrow_min: PLAN_ARROW_MIN_W,
+    };
+}
+/// The gap between a [`recipe_plan`] arrow's lines and its time.
+const PLAN_ARROW_GAP: f32 = 4.0;
 /// The height of a repair tile's gain bar.
 const GAIN_H: f32 = 6.0;
 /// The alpha of a bought or pending need's amber frame.
@@ -279,12 +318,12 @@ pub struct RecipePlanStep {
     pub needs: Vec<RecipeNeed>,
     /// Credits paid by this operation, if any.
     pub credit: Option<RecipePlanCredit>,
-    /// The batch time over the arrow: `92 s`.
+    /// The batch time on the arrow: `92 s`; empty for an arrow with no
+    /// time, such as a purchase.
     pub over: String,
-    /// Explanation of a live operation's time, not an authored recipe fact.
-    pub time_tip: Option<String>,
-    /// Total batch time below the arrow when showing time left.
-    pub under: String,
+    /// The calculation of a live operation's time, not an authored recipe
+    /// fact.
+    pub time_tip: Option<TooltipSheet>,
     /// Live progress, if the batch runs.
     pub progress: Option<f32>,
     /// What the step produces.
@@ -299,7 +338,6 @@ impl RecipePlanStep {
             credit: None,
             over,
             time_tip: None,
-            under: String::new(),
             progress: None,
             out: RecipePlanOutputType::Count(out),
         }
@@ -330,9 +368,12 @@ pub struct RecipeArrowOver;
 #[derive(Component)]
 pub struct RecipeArrowUnder;
 
-/// Marks a recipe arrow's run fill.
+/// A recipe arrow's run fill on line `at` of the arrow's `of` lines.
 #[derive(Component)]
-pub(super) struct RecipeArrowFill;
+pub(super) struct RecipeArrowFill {
+    at: u8,
+    of: u8,
+}
 
 /// Marks a column of a recipe arrow's head.
 #[derive(Component)]
@@ -425,14 +466,13 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
     )
 }
 
-/// A compact recipe plan for a side panel,
-/// with no well. One row per step in the order given, a divider apart: each
-/// input on a line of its own, the step's time over its arrow, and the
-/// output aligns right and wraps long names. Refund outputs align right as a
-/// group with their icons on the same left edge. An input reads `N x Name`
-/// on one line and clips its name if needed. The tooltip keeps the whole
-/// name. A short need reads red; a sourced shortage has an amber count.
-pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
+/// A compact recipe plan for a side panel, with no well. One row per step
+/// in the order given, a divider apart: the inputs, an inline arrow with the
+/// step's time on it, and the outputs, in `columns`. Every item reads `N × Name` on one line: the count stays
+/// whole and the name ends in an ellipsis when the column is too narrow. A
+/// line hovers its card, else the whole name. A short need reads red; a
+/// sourced shortage has an amber count; a credit line reads white.
+pub fn recipe_plan(steps: Vec<RecipePlanStep>, columns: RecipePlanColumns) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -447,92 +487,116 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                 if at > 0 {
                     rows.spawn(super::divider());
                 }
-                let RecipePlanStep {
-                    needs,
-                    credit,
-                    over,
-                    time_tip,
-                    under,
-                    progress,
-                    out,
-                } = step;
-                rows.spawn((
-                    Node {
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(TILE_GAP),
-                        min_width: px(0),
-                        ..default()
-                    },
-                    Pickable::IGNORE,
-                    Children::spawn((
-                        Spawn(side(
-                            None,
-                            SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
-                                for need in needs {
-                                    spawn_plan_line(lines, need, false, false);
-                                }
-                                if let Some(credit) = credit {
-                                    lines.spawn((
-                                        Node {
-                                            align_items: AlignItems::Center,
-                                            column_gap: px(TILE_GAP),
-                                            ..default()
-                                        },
-                                        Pickable::IGNORE,
-                                        children![
-                                            plan_icon(credit.icon, UiColorType::Accent, false),
-                                            super::value_unit(credit.figure, "cr"),
-                                        ],
-                                    ));
-                                }
-                            }),
-                        )),
-                        SpawnWith(move |row: &mut RelatedSpawner<ChildOf>| {
-                            let mut arrow = if progress.is_some() {
-                                row.spawn((
-                                    RecipeArrow { progress },
-                                    arrow((RecipeArrowOver, RecipeArrowUnder), over, under, 0.0),
-                                ))
-                            } else {
-                                row.spawn(arrow(((), ()), over, under, 0.0))
-                            };
-                            if let Some(tip) = time_tip {
-                                arrow.insert((Tooltip(tip), tile_pick()));
-                            }
-                        }),
-                        Spawn(side(
-                            None,
-                            SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| match out {
-                                RecipePlanOutputType::Count(out) => {
-                                    spawn_plan_line(line, out, true, true)
-                                }
-                                RecipePlanOutputType::Refund(parts) => {
-                                    line.spawn((
-                                        Node {
-                                            flex_direction: FlexDirection::Column,
-                                            align_self: AlignSelf::FlexEnd,
-                                            row_gap: px(SIDE_GAP),
-                                            max_width: percent(100),
-                                            ..default()
-                                        },
-                                        Pickable::IGNORE,
-                                        Children::spawn(SpawnWith(
-                                            move |rows: &mut RelatedSpawner<ChildOf>| {
-                                                for part in parts {
-                                                    spawn_plan_line(rows, part, true, false);
-                                                }
-                                            },
-                                        )),
-                                    ));
-                                }
-                                RecipePlanOutputType::Repair(out) => spawn_plan_repair(line, out),
-                            }),
-                        )),
-                    )),
-                ));
+                rows.spawn(plan_row(step, columns));
             }
         })),
+    )
+}
+
+/// One [`recipe_plan`] row: inputs, arrow, outputs.
+fn plan_row(step: RecipePlanStep, columns: RecipePlanColumns) -> impl Bundle {
+    let RecipePlanStep {
+        needs,
+        credit,
+        over,
+        time_tip,
+        progress,
+        out,
+    } = step;
+    let [need_share, arrow_share, out_share] = columns.shares;
+    let arrow_min = columns.arrow_min;
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            column_gap: px(PLAN_COL_GAP),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn((
+            Spawn(plan_column(
+                need_share,
+                SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
+                    for need in needs {
+                        spawn_plan_line(lines, need, false);
+                    }
+                    if let Some(credit) = credit {
+                        lines.spawn(plan_credit(credit));
+                    }
+                }),
+            )),
+            SpawnWith(move |row: &mut RelatedSpawner<ChildOf>| {
+                let mut arrow = row.spawn(inline_arrow(
+                    over,
+                    progress.is_some(),
+                    (arrow_share, arrow_min),
+                ));
+                if progress.is_some() {
+                    arrow.insert(RecipeArrow { progress });
+                }
+                if let Some(tip) = time_tip {
+                    arrow.insert((tip, tile_pick()));
+                }
+            }),
+            Spawn(plan_column(
+                out_share,
+                SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| match out {
+                    RecipePlanOutputType::Count(out) => spawn_plan_line(lines, out, true),
+                    RecipePlanOutputType::Refund(parts) => {
+                        for part in parts {
+                            spawn_plan_line(lines, part, true);
+                        }
+                    }
+                    RecipePlanOutputType::Repair(out) => spawn_plan_repair(lines, out),
+                }),
+            )),
+        )),
+    )
+}
+
+/// A [`recipe_plan`] column: its lines one under the other, `share` of the
+/// row's width, cut rather than grown by a long name.
+fn plan_column(
+    share: f32,
+    lines: impl SpawnableList<ChildOf> + Send + Sync + 'static,
+) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(PLAN_LINE_GAP),
+            flex_grow: share,
+            flex_basis: px(0),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn(lines),
+    )
+}
+
+/// A credit line: the credit icon and `N cr`, in the credit ink.
+fn plan_credit(credit: RecipePlanCredit) -> impl Bundle {
+    (
+        Node {
+            align_items: AlignItems::Center,
+            column_gap: px(PLAN_ICON_GAP),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        children![
+            plan_icon(credit.icon, UiColorType::Text),
+            (
+                super::text_toned(
+                    format!("{} cr", credit.figure),
+                    TextRole::Label,
+                    UiColorType::Text
+                ),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Pickable::IGNORE,
+            ),
+        ],
     )
 }
 
@@ -546,20 +610,16 @@ pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn(SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
-            spawn_plan_line(lines, need, false, false);
+            spawn_plan_line(lines, need, false);
         })),
     )
 }
 
-/// Spawn one [`recipe_plan`] line: the item's icon, then
-/// `N x Name`, its count in the need's tone. It hovers the need's card
-/// or the whole name. The visible ratio is not repeated on hover.
-fn spawn_plan_line(
-    lines: &mut RelatedSpawner<ChildOf>,
-    mut need: RecipeNeed,
-    output: bool,
-    align_right: bool,
-) {
+/// Spawn one [`recipe_plan`] line: the item's icon, the count and ` × ` in
+/// the need's tone, then the name, cut with an ellipsis. It hovers the
+/// need's card or the whole name. The visible ratio is not repeated on
+/// hover.
+fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
     let pending = need.is_pending();
     let short = need.is_short() && !pending;
     let count_tone = if pending {
@@ -596,40 +656,44 @@ fn spawn_plan_line(
         Node {
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
-            column_gap: px(TILE_GAP),
+            column_gap: px(PLAN_ICON_GAP),
             min_width: px(0),
-            overflow: Overflow::clip(),
             ..default()
         },
         RecipePlanLine { output },
         tile_pick(),
         Children::spawn((
-            Spawn(plan_icon(icon, tone, align_right)),
+            Spawn(plan_icon(icon, tone)),
+            // The count's ` × ` spaces it from the name, so no gap here.
             Spawn((
-                UiText,
-                Text::new(""),
-                TextLayout::new(
-                    if align_right {
-                        Justify::Right
-                    } else {
-                        Justify::Left
-                    },
-                    if output {
-                        LineBreak::WordBoundary
-                    } else {
-                        LineBreak::NoWrap
-                    },
-                ),
-                TextFont {
-                    font_size: FontSize::Px(TextRole::Body.size()),
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    min_width: px(0),
                     ..default()
                 },
-                TextColor(Color::NONE),
                 Pickable::IGNORE,
                 Children::spawn((
-                    Spawn(plan_span(count_text, count_tone)),
-                    Spawn(plan_span(" x ".to_string(), separator_tone)),
-                    Spawn(plan_span(name, name_tone)),
+                    Spawn((
+                        UiText,
+                        Text::new(""),
+                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                        TextFont {
+                            font_size: FontSize::Px(TEXT_LABEL),
+                            ..default()
+                        },
+                        TextColor(Color::NONE),
+                        Node {
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                        Children::spawn((
+                            Spawn(plan_span(count_text, count_tone)),
+                            Spawn(plan_span(" × ".to_string(), separator_tone)),
+                        )),
+                    )),
+                    Spawn(plan_name(name, name_tone)),
                 )),
             )),
         )),
@@ -640,13 +704,31 @@ fn spawn_plan_line(
     };
 }
 
-/// One run of a [`spawn_plan_line`]'s text, at body size.
+/// A plan line's name: one line in a cell that cuts it with an ellipsis.
+fn plan_name(name: String, tone: UiColorType) -> impl Bundle {
+    (
+        Node {
+            min_width: px(0),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        Pickable::IGNORE,
+        children![(
+            super::text_toned(name.clone(), TextRole::Label, tone),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            EllipsisText(name),
+            Pickable::IGNORE,
+        )],
+    )
+}
+
+/// One run of a [`spawn_plan_line`]'s text, at label size as the designs set it.
 fn plan_span(run: String, tone: UiColorType) -> impl Bundle {
     (
         UiText,
         TextSpan::new(run),
         TextFont {
-            font_size: FontSize::Px(TextRole::Body.size()),
+            font_size: FontSize::Px(TEXT_LABEL),
             ..default()
         },
         TextColor(Color::NONE),
@@ -654,14 +736,13 @@ fn plan_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-fn plan_icon(icon: Handle<Image>, tone: UiColorType, align_right: bool) -> impl Bundle {
+fn plan_icon(icon: Handle<Image>, tone: UiColorType) -> impl Bundle {
     (
         ImageNode::new(icon),
         Node {
             width: px(PLAN_ICON_PX),
             height: px(PLAN_ICON_PX),
             flex_shrink: 0.0,
-            margin: UiRect::left(if align_right { Val::Auto } else { px(0) }),
             ..default()
         },
         ThemedImageTint::new(tone),
@@ -669,7 +750,9 @@ fn plan_icon(icon: Handle<Image>, tone: UiColorType, align_right: bool) -> impl 
     )
 }
 
-fn spawn_plan_repair(line: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
+/// A repair's output line: the part's icon, its name and its condition
+/// words on one cut line, and the gain bar under them.
+fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
     let RecipeOut {
         name,
         icon,
@@ -677,7 +760,12 @@ fn spawn_plan_repair(line: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
         line: words,
         gain,
     } = out;
-    let mut group = line.spawn((
+    let words = words
+        .iter()
+        .map(|(word, _)| word.as_str())
+        .collect::<String>();
+    let label = format!("{name} {words}");
+    let mut group = lines.spawn((
         RecipePlanLine { output: true },
         Node {
             flex_direction: FlexDirection::Column,
@@ -685,37 +773,87 @@ fn spawn_plan_repair(line: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
             row_gap: px(2),
             ..default()
         },
-        Pickable::IGNORE,
+        Tooltip(label.clone()),
+        tile_pick(),
         Children::spawn(Spawn((
             Node {
                 align_items: AlignItems::Center,
-                column_gap: px(TILE_GAP),
-                overflow: Overflow::clip(),
+                column_gap: px(PLAN_ICON_GAP),
+                min_width: px(0),
                 ..default()
             },
             Pickable::IGNORE,
             Children::spawn((
-                Spawn(plan_icon(icon, tone, true)),
-                Spawn((
-                    text(
-                        format!(
-                            "{name} {}",
-                            words
-                                .iter()
-                                .map(|(word, _)| word.as_str())
-                                .collect::<String>()
-                        ),
-                        TextRole::Body,
-                    ),
-                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                    Pickable::IGNORE,
-                )),
+                Spawn(plan_icon(icon, tone)),
+                Spawn(plan_name(label, UiColorType::TextBody)),
             )),
         ))),
     ));
     if let Some(gain) = gain {
         group.with_child(gain_bar(gain));
     }
+}
+
+/// A plan row's arrow, one line high: a line, the time, and a line ending
+/// in the head; a line and its head alone with no time. `share` of the row's
+/// width, never under its minimum. A `live` arrow marks its time
+/// [`RecipeArrowOver`] for the caller to write; its fill runs across both
+/// lines in turn.
+fn inline_arrow(over: String, live: bool, (share, min): (f32, f32)) -> impl Bundle {
+    let timed = !over.is_empty();
+    let lines = if timed { 2 } else { 1 };
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            column_gap: px(PLAN_ARROW_GAP),
+            height: px(PLAN_ARROW_H),
+            flex_grow: share,
+            flex_basis: px(0),
+            min_width: px(min),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn(SpawnWith(move |parts: &mut RelatedSpawner<ChildOf>| {
+            if timed {
+                parts.spawn(arrow_line(0, lines));
+                let mut time = parts.spawn((
+                    UiText,
+                    Text::new(over),
+                    TextLayout::new(Justify::Center, LineBreak::NoWrap),
+                    TextFont {
+                        font_size: FontSize::Px(TEXT_LABEL),
+                        ..default()
+                    },
+                    TextColor(Color::NONE),
+                    ThemedText::new(UiColorType::Accent),
+                    Node {
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+                if live {
+                    time.insert(RecipeArrowOver);
+                }
+            }
+            parts.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    flex_basis: px(0),
+                    height: px(ARROW_HEAD[0]),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                Pickable::IGNORE,
+                Children::spawn((
+                    Spawn(arrow_line(lines - 1, lines)),
+                    SpawnIter(ARROW_HEAD.into_iter().map(arrow_head)),
+                )),
+            ));
+        })),
+    )
 }
 
 /// A card side: its dim label, if any, then its tiles, [`SIDE_GAP`] apart.
@@ -1082,45 +1220,56 @@ fn arrow(
                     ..default()
                 },
                 Children::spawn((
-                    Spawn((
-                        Node {
-                            flex_grow: 1.0,
-                            height: px(ARROW_LINE_H),
-                            ..default()
-                        },
-                        BackgroundColor(Color::NONE),
-                        ThemedRoleFill(UiPaintType::RecipeArrow),
-                        children![(
-                            RecipeArrowFill,
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(0),
-                                top: px(-1),
-                                bottom: px(-1),
-                                width: percent(0),
-                                ..default()
-                            },
-                            BackgroundColor(Color::NONE),
-                            ThemedRoleFill(UiPaintType::RecipeArrowRun),
-                        )],
-                    )),
-                    SpawnIter(ARROW_HEAD.into_iter().map(|h| {
-                        (
-                            RecipeArrowHead,
-                            Node {
-                                width: px(1),
-                                height: px(h),
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                            BackgroundColor(Color::NONE),
-                            ThemedRoleFill(UiPaintType::RecipeArrowHead),
-                        )
-                    })),
+                    Spawn(arrow_line(0, 1)),
+                    SpawnIter(ARROW_HEAD.into_iter().map(arrow_head)),
                 )),
             )),
             Spawn(under_line(under_mark, under)),
         )),
+    )
+}
+
+/// One line of an arrow, `at` of `of` lines the run fill crosses in turn.
+fn arrow_line(at: u8, of: u8) -> impl Bundle {
+    (
+        Node {
+            flex_grow: 1.0,
+            height: px(ARROW_LINE_H),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        ThemedRoleFill(UiPaintType::RecipeArrow),
+        Pickable::IGNORE,
+        children![(
+            RecipeArrowFill { at, of },
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                top: px(-1),
+                bottom: px(-1),
+                width: percent(0),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            ThemedRoleFill(UiPaintType::RecipeArrowRun),
+            Pickable::IGNORE,
+        )],
+    )
+}
+
+/// One px column of an arrow's head, `height` px high.
+fn arrow_head(height: f32) -> impl Bundle {
+    (
+        RecipeArrowHead,
+        Node {
+            width: px(1),
+            height: px(height),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        ThemedRoleFill(UiPaintType::RecipeArrowHead),
+        Pickable::IGNORE,
     )
 }
 
@@ -1166,9 +1315,11 @@ fn under_line(mark: impl Bundle, under: String) -> impl Bundle {
     )
 }
 
-/// The width of a run fill for `progress`.
-fn fill_width(progress: Option<f32>) -> Val {
-    percent(progress.map_or(0.0, |p| p.clamp(0.0, 1.0)) * 100.0)
+/// The width of a run fill for `progress`: line `at` of `of` fills while
+/// the run crosses its share, after the lines before it.
+fn fill_width(progress: Option<f32>, fill: &RecipeArrowFill) -> Val {
+    let p = progress.map_or(0.0, |p| p.clamp(0.0, 1.0));
+    percent((p * f32::from(fill.of) - f32::from(fill.at)).clamp(0.0, 1.0) * 100.0)
 }
 
 /// Move each arrow whose run moved: the fill's width, and the head lit
@@ -1179,7 +1330,7 @@ pub(super) fn sync_recipe_arrows(
     mut commands: Commands,
     q_arrow: Query<(Entity, Ref<RecipeArrow>)>,
     q_children: Query<&Children>,
-    mut q_fill: Query<&mut Node, With<RecipeArrowFill>>,
+    mut q_fill: Query<(&mut Node, &RecipeArrowFill)>,
     mut q_head: Query<&mut ThemedRoleFill, With<RecipeArrowHead>>,
     q_glow: Query<Entity, With<RecipeArrowFill>>,
     added_glow: Query<(), Added<RecipeArrowFill>>,
@@ -1200,8 +1351,8 @@ pub(super) fn sync_recipe_arrows(
             UiPaintType::RecipeArrowHead
         });
         for node in q_children.iter_descendants(entity) {
-            if let Ok(mut fill) = q_fill.get_mut(node) {
-                fill.width = fill_width(arrow.progress);
+            if let Ok((mut fill, line)) = q_fill.get_mut(node) {
+                fill.width = fill_width(arrow.progress, line);
             }
             if let Ok(mut fill) = q_head.get_mut(node) {
                 fill.set_if_neq(head);
@@ -1219,11 +1370,14 @@ mod tests {
     #[test]
     fn a_hover_recipe_has_no_arrow_a_running_card_writes() {
         let mut world = World::new();
-        world.spawn(recipe_plan(vec![RecipePlanStep::counted(
-            Vec::new(),
-            "12 s".to_string(),
-            RecipeNeed::count("Research pack", Handle::default(), UiColorType::Text, 1),
-        )]));
+        world.spawn(recipe_plan(
+            vec![RecipePlanStep::counted(
+                Vec::new(),
+                "12 s".to_string(),
+                RecipeNeed::count("Research pack", Handle::default(), UiColorType::Text, 1),
+            )],
+            RecipePlanColumns::TOOLTIP,
+        ));
         assert!(world
             .query::<&Text>()
             .iter(&world)

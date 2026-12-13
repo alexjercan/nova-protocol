@@ -1,7 +1,9 @@
-//! The hover hints: a node that carries a [`Tooltip`] shows its text, and a
-//! node that carries a [`TooltipCard`] shows an item's facts, in a panel
+//! The hover hints: a node that carries a [`Tooltip`] shows its text, a node
+//! that carries a [`TooltipCard`] shows an item's facts, and a node that
+//! carries a [`TooltipSheet`] shows a titled note or calculation, in a panel
 //! while the pointer is over it. Every hint wears the [`tooltip_frame`], an
-//! editor hint panel included.
+//! editor hint panel included. An [`EllipsisTooltip`] text gives its cell the
+//! whole text as a hint while the text is cut.
 //!
 //! A panel hangs under its node, a text from the node's left edge and a card
 //! at its right end. Where that side leaves the screen it takes the other
@@ -22,12 +24,15 @@ use bevy::{
 };
 
 use super::{
+    divider,
     metrics::{GAP, GAP_S},
-    recipe_plan, spawn_item_head, text, text_toned, value_unit_toned, ItemHeadSpec, RecipePlanStep,
-    TextRole, ThemedRadius, ThemedRoleBorder, UiPaintType, TABLE_ICON_PX,
+    recipe_plan, section_heading, spawn_item_head, text, text_toned, value_unit_toned,
+    ItemHeadSpec, RecipePlanColumns, RecipePlanStep, TextRole, ThemedRadius, ThemedRoleBorder,
+    UiPaintType, TABLE_ICON_PX,
 };
 use crate::{
     layer::TOOLTIP_Z,
+    screen::EllipsisText,
     theme::{ActiveUiTheme, UiColorType, BORDER_W},
 };
 
@@ -62,7 +67,42 @@ pub struct TooltipBlock {
     pub rows: Vec<TooltipRow>,
 }
 
-/// One row of a [`TooltipBlock`]: a label, its value and a note.
+/// A titled hover over a label or a figure: what it means and, for a
+/// computed figure, the rows it comes from and the result under a rule. An
+/// empty title shows no panel, so a caller keeps the component.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+#[require(Hovered)]
+pub struct TooltipSheet {
+    /// The heading, such as `Total time`.
+    pub title: String,
+    /// The sentence under the heading; empty for none.
+    pub about: String,
+    /// The inputs of the figure, in the order they apply.
+    pub rows: Vec<TooltipRow>,
+    /// The result under a rule: the formula as the label, the figure as the
+    /// value.
+    pub total: Option<TooltipRow>,
+}
+
+impl TooltipSheet {
+    /// A heading and its sentence, with no figures.
+    pub fn note(title: impl Into<String>, about: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            about: about.into(),
+            ..default()
+        }
+    }
+}
+
+/// Marks an [`EllipsisText`] whose parent cell hovers the whole text while
+/// the text is cut. Give the cell a [`Tooltip`]; [`sync_ellipsis_tooltips`]
+/// writes it, empty while the whole text shows.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct EllipsisTooltip;
+
+/// One row of a [`TooltipBlock`] or a [`TooltipSheet`]: a label, its value
+/// and a note.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TooltipRow {
     /// What the value is.
@@ -73,11 +113,32 @@ pub struct TooltipRow {
     pub unit: String,
     /// The small note after the value, such as `+4 % vs ref`; empty for none.
     pub note: String,
-    /// The player cannot cover the value: it reads red.
-    pub short: bool,
+    /// The value's ink in place of the value ink: [`UiColorType::Danger`]
+    /// for a figure the player cannot cover, [`UiColorType::Nominal`] for a
+    /// bonus. `None` for the value ink.
+    pub tone: Option<UiColorType>,
 }
 
-/// The panel a [`Tooltip`] or a [`TooltipCard`] node spawns as its child.
+impl TooltipRow {
+    /// A label and its value, in the value ink.
+    pub fn new(label: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+            ..default()
+        }
+    }
+
+    /// The row with its value in `tone`.
+    #[must_use]
+    pub fn toned(mut self, tone: UiColorType) -> Self {
+        self.tone = Some(tone);
+        self
+    }
+}
+
+/// The panel a [`Tooltip`], a [`TooltipCard`] or a [`TooltipSheet`] node
+/// spawns as its child.
 #[derive(Component)]
 pub struct TooltipPanel;
 
@@ -150,8 +211,16 @@ const TOOLTIP_W: f32 = 240.0;
 /// A card with a recipe: the recipe's well is as wide as in a detail panel.
 const TOOLTIP_RECIPE_W: f32 = 352.0;
 
-/// The panel's padding, each side.
-const TOOLTIP_PAD: Vec2 = Vec2::new(8.0, 5.0);
+/// The narrowest and the widest [`TooltipSheet`]. Between them a sheet takes
+/// its longest line ([`sheet_width`]).
+const SHEET_MIN_W: f32 = 190.0;
+const SHEET_MAX_W: f32 = 352.0;
+
+/// The longest sentence line of a sheet, in chars: a longer `about` wraps.
+const SHEET_ABOUT_CHARS: usize = 40;
+
+/// The panel's padding, each side: one spacing for every hint.
+const TOOLTIP_PAD: Vec2 = Vec2::new(8.0, 6.0);
 
 /// Horizontal padding plus border of the panel, both sides, in logical px.
 const TOOLTIP_CHROME_W: f32 = 2.0 * (TOOLTIP_PAD.x + BORDER_W);
@@ -199,6 +268,46 @@ pub(super) fn spawn_card_panel(add: On<Add<TooltipCard>>, mut commands: Commands
     commands
         .entity(add.entity)
         .with_child(tooltip_panel(TooltipEdgeType::Right, TOOLTIP_W));
+}
+
+/// Give a new [`TooltipSheet`] node its hidden panel. The sheet's parts
+/// spawn when it shows.
+pub(super) fn spawn_sheet_panel(add: On<Add<TooltipSheet>>, mut commands: Commands) {
+    commands
+        .entity(add.entity)
+        .with_child(tooltip_panel(TooltipEdgeType::Left, SHEET_MIN_W));
+}
+
+/// The panel width a `sheet` needs, in logical px: its longest line and one
+/// spare char between [`SHEET_MIN_W`] and [`SHEET_MAX_W`]. A row is its
+/// label, its value and its unit [`GAP`] apart; the sentence wraps past
+/// [`SHEET_ABOUT_CHARS`].
+fn sheet_width(sheet: &TooltipSheet) -> f32 {
+    let row = |row: &TooltipRow| {
+        let unit = if row.unit.is_empty() {
+            0
+        } else {
+            row.unit.chars().count() + 1
+        };
+        let note = if row.note.is_empty() {
+            0
+        } else {
+            row.note.chars().count() + 2
+        };
+        row.label.chars().count() + row.value.chars().count() + unit + note + 2
+    };
+    let longest = sheet
+        .rows
+        .iter()
+        .chain(&sheet.total)
+        .map(row)
+        .chain([
+            sheet.title.chars().count(),
+            sheet.about.chars().count().min(SHEET_ABOUT_CHARS),
+        ])
+        .max()
+        .unwrap_or(0) as f32;
+    ((longest + 1.0) * TOOLTIP_ADVANCE + TOOLTIP_CHROME_W).clamp(SHEET_MIN_W, SHEET_MAX_W)
 }
 
 /// The panel width a `text` needs, in logical px: its longest line and one
@@ -284,27 +393,151 @@ pub(super) fn sync_tooltip_cards(
     }
 }
 
-/// Draw the same item presentation in a detail or in a hover. The optional
-/// `recipe_name` identifies the recipe node for callers that address it.
+/// Show each sheet while its node is hovered and its title is not empty:
+/// spawn its parts when it shows and when the sheet changes, and drop them
+/// when the pointer leaves.
+pub(super) fn sync_tooltip_sheets(
+    mut commands: Commands,
+    q_owner: Query<(Ref<TooltipSheet>, &Hovered, &Children)>,
+    mut q_panel: Query<&mut Node, With<TooltipPanel>>,
+) {
+    for (sheet, hovered, children) in &q_owner {
+        let Some(panel) = children.iter().find(|child| q_panel.contains(*child)) else {
+            continue;
+        };
+        let Ok(mut node) = q_panel.get_mut(panel) else {
+            continue;
+        };
+        let shown = node.display == Display::Flex;
+        if hovered.get() && !sheet.title.is_empty() {
+            if shown && !sheet.is_changed() {
+                continue;
+            }
+            node.display = Display::Flex;
+            node.width = Val::Px(sheet_width(&sheet));
+            commands
+                .entity(panel)
+                .despawn_children()
+                .with_children(|parts| spawn_sheet(parts, &sheet))
+                .insert_recursive::<Children>(Pickable::IGNORE);
+        } else if shown {
+            node.display = Display::None;
+            commands.entity(panel).despawn_children();
+        }
+    }
+}
+
+/// Spawn a sheet: its title, its sentence, its rows and its total under a
+/// rule.
+fn spawn_sheet(panel: &mut ChildSpawnerCommands, sheet: &TooltipSheet) {
+    panel
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(GAP_S),
+            ..default()
+        })
+        .with_children(|parts| {
+            parts.spawn((
+                text(&sheet.title, TextRole::Value),
+                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+            ));
+            if !sheet.about.is_empty() {
+                parts.spawn((
+                    text(&sheet.about, TextRole::Label),
+                    TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+                ));
+            }
+            if !sheet.rows.is_empty() {
+                parts.spawn(card_rows()).with_children(|grid| {
+                    for row in &sheet.rows {
+                        spawn_card_row(grid, row);
+                    }
+                });
+            }
+            if let Some(total) = &sheet.total {
+                parts.spawn(divider());
+                parts.spawn(card_rows()).with_children(|grid| {
+                    spawn_card_row(grid, total);
+                });
+            }
+        });
+}
+
+/// The grid of label, value and note rows a card block and a sheet share.
+fn card_rows() -> Node {
+    Node {
+        display: Display::Grid,
+        grid_template_columns: vec![GridTrack::flex(1.0), GridTrack::auto(), GridTrack::auto()],
+        align_items: AlignItems::Center,
+        row_gap: px(2),
+        ..default()
+    }
+}
+
+/// Keep the hint of each [`EllipsisTooltip`] text's cell on the whole text
+/// while the text is cut, and empty while it shows whole.
+pub(super) fn sync_ellipsis_tooltips(
+    q_text: Query<(&EllipsisText, &Text, &ChildOf), With<EllipsisTooltip>>,
+    mut q_cell: Query<&mut Tooltip>,
+) {
+    for (full, shown, child_of) in &q_text {
+        let Ok(mut tip) = q_cell.get_mut(child_of.parent()) else {
+            continue;
+        };
+        let wanted = if shown.0 == full.0 {
+            ""
+        } else {
+            full.0.as_str()
+        };
+        if tip.0 != wanted {
+            tip.0 = wanted.to_string();
+        }
+    }
+}
+
+/// Draw the same item presentation in a detail or in a hover, its recipe in
+/// `columns`. The optional `recipe_name` identifies the recipe node for
+/// callers that address it.
 pub fn spawn_item_presentation(
     panel: &mut ChildSpawnerCommands,
     card: &TooltipCard,
-    role: TextRole,
-    icon_px: f32,
+    (role, icon_px): (TextRole, f32),
+    columns: RecipePlanColumns,
     recipe_name: Option<&'static str>,
 ) {
     spawn_item_head(panel, &card.item, role, icon_px);
     if !card.recipes.is_empty() {
-        let mut recipe = panel.spawn(recipe_plan(card.recipes.clone()));
-        if let Some(name) = recipe_name {
-            recipe.insert(Name::new(name));
-        }
+        let recipes = card.recipes.clone();
+        panel
+            .spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(GAP_S),
+                    margin: UiRect::top(px(GAP_S)),
+                    min_width: px(0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_children(|section| {
+                section.spawn(section_heading("Recipe"));
+                let mut recipe = section.spawn(recipe_plan(recipes, columns));
+                if let Some(name) = recipe_name {
+                    recipe.insert(Name::new(name));
+                }
+            });
     }
 }
 
 /// Spawn a card's item presentation and any contextual blocks.
 fn spawn_card(panel: &mut ChildSpawnerCommands, card: &TooltipCard) {
-    spawn_item_presentation(panel, card, TextRole::Value, TABLE_ICON_PX, None);
+    spawn_item_presentation(
+        panel,
+        card,
+        (TextRole::Value, TABLE_ICON_PX),
+        RecipePlanColumns::TOOLTIP,
+        None,
+    );
     for block in &card.blocks {
         spawn_card_block(panel, block);
     }
@@ -344,22 +577,11 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
                     }
                 });
             if !block.rows.is_empty() {
-                parts
-                    .spawn(Node {
-                        display: Display::Grid,
-                        grid_template_columns: vec![
-                            GridTrack::flex(1.0),
-                            GridTrack::auto(),
-                            GridTrack::auto(),
-                        ],
-                        align_items: AlignItems::Center,
-                        ..default()
-                    })
-                    .with_children(|grid| {
-                        for row in &block.rows {
-                            spawn_card_row(grid, row);
-                        }
-                    });
+                parts.spawn(card_rows()).with_children(|grid| {
+                    for row in &block.rows {
+                        spawn_card_row(grid, row);
+                    }
+                });
             }
         });
 }
@@ -367,11 +589,7 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
 /// Spawn the three cells of a card row into its block's grid.
 fn spawn_card_row(grid: &mut ChildSpawnerCommands, row: &TooltipRow) {
     grid.spawn(text(&row.label, TextRole::Label));
-    let tone = if row.short {
-        UiColorType::Danger
-    } else {
-        TextRole::Value.tone()
-    };
+    let tone = row.tone.unwrap_or(TextRole::Value.tone());
     let mut value = if row.unit.is_empty() {
         grid.spawn((
             text_toned(&row.value, TextRole::Value, tone),

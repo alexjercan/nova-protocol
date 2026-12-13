@@ -198,11 +198,10 @@ fn spawn_recipe(
             ),
         );
         row.progress = run.left_secs.map(|_| run.progress);
-        row.time_tip = Some(craft_time_tip(run.timing));
-        if row.progress.is_some() {
-            row.under = format!("of {}", craft_time_text(run.timing.seconds()));
-        }
-        block.spawn((card, recipe_plan(vec![row])));
+        let ammo =
+            items.design(recipes.design(recipe).output_item()).category == ItemCategoryType::Ammo;
+        row.time_tip = Some(craft_time_tip(run.timing, ammo));
+        block.spawn((card, recipe_plan(vec![row], RecipePlanColumns::PANEL)));
     });
 }
 

@@ -54,7 +54,7 @@ use super::{
 use crate::{
     craft::{
         craft_amount, parts_build, player_site, queue_output_units, queue_pending_g,
-        recipe_ingredient, spawn_parts_plan, take_craft_inputs, CraftSite, PartsPlanView,
+        recipe_ingredient, spawn_parts_plan, take_craft_inputs, CraftSite, LivePlan, PartsPlanView,
         PartsRefusalType, PlayerCraftQuery,
     },
     icons::{InterfaceIcons, SectionIconType},
@@ -223,7 +223,7 @@ pub(super) fn card_craft(
         })
         .collect();
     let plan = plan.map(|plan| match plan {
-        Ok(plan) => PartsPlanView::ready(&plan, recipes, items, &site, icons),
+        Ok(plan) => PartsPlanView::Ready(LivePlan::of(&plan, recipes, items, &site, icons)),
         Err(refusal) => PartsPlanView::Refused(parts_refusal_reason(&refusal, items)),
     });
     (cover, plan)
@@ -277,7 +277,13 @@ impl CardPlanner<'_, '_> {
             *output = output.saturating_add(given);
         }
         (
-            PartsPlanView::ready(plan, &self.recipes, self.ships.items(), site, icons),
+            PartsPlanView::Ready(LivePlan::of(
+                plan,
+                &self.recipes,
+                self.ships.items(),
+                site,
+                icons,
+            )),
             units,
         )
     }
@@ -749,7 +755,6 @@ pub(crate) fn spawn_section_head(
             credit: None,
             over: "+".to_string(),
             time_tip: None,
-            under: String::new(),
             progress: None,
             out: RecipePlanOutputType::Refund(
                 view.refund
@@ -766,7 +771,10 @@ pub(crate) fn spawn_section_head(
                     .collect(),
             ),
         };
-        parent.spawn((Name::new("HullSectionRefund"), recipe_plan(vec![step])));
+        parent.spawn((
+            Name::new("HullSectionRefund"),
+            recipe_plan(vec![step], RecipePlanColumns::PANEL),
+        ));
     }
 }
 
@@ -1189,7 +1197,10 @@ pub(crate) fn update_hull_section_views(
         if let Some(card) = &card {
             commands.entity(entity).with_children(|area| {
                 let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
-                area.spawn(recipe_plan(vec![repair_card_spec(card, plate, &icons)]));
+                area.spawn(recipe_plan(
+                    vec![repair_card_spec(card, plate, &icons)],
+                    RecipePlanColumns::PANEL,
+                ));
                 if let Some(rows) = &card.craft {
                     spawn_card_craft(area, rows);
                 }
@@ -1312,7 +1323,6 @@ fn repair_card_spec(
         credit: None,
         over: format!("{} s", card.secs),
         time_tip: None,
-        under: String::new(),
         progress: None,
         out: RecipePlanOutputType::Repair(RecipeOut {
             name: card.code.clone(),

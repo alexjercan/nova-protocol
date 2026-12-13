@@ -2130,7 +2130,7 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
     disabled_remove(&app);
     let card = texts_under::<panel::HullSectionHead>(&mut app);
     assert!(
-        ["+", " x ", "1", "HULL-1", "2", "Hull plate"]
+        ["+", " × ", "1", "HULL-1", "2", "Hull plate"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
         "the card takes the section in and gives the parts out: {card:?}"

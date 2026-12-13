@@ -166,7 +166,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
 - Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
-- Recipe hovers show authored batches. Live Craft, Hull prerequisite and Production time hovers show base time x duration scale = effective time.
+- Recipe hovers show authored batches. A live step's time hovers Crafting time: its base time, the craft-time modifier and the result.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
 - The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.
@@ -177,7 +177,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Craft completion and sector entry no longer post HUD notices or play their beeps.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory details and hovers share item facts and original batches. Craft shows a separate final-first live plan with shortage ratios and totals. A refused move shows the room or balance in red.
+- Inventory details and hovers share item facts and original batches. Craft shows one live recipe, Quantity, totals and a CRAFTING PLAN. A refused move shows the room or balance in red.
+- Inventory: Total weight, Total cost or income and Craft's Total time and Total cost hover their calculation; Weight and Ref. price hover what they mean. Long names end in ... and hover whole.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: Strip, Take all and Take credits share an action column beside equal-width meters. The Credits row stays in place when empty. Without the block, the available actions sit over the lists.
@@ -272,7 +273,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
-- Inventory pane: a Research filter, with its own flask icon and colour. A research pack's Ref price reads `None (craft only)`, and its cargo value `-`.
+- Inventory pane: a Research filter, with its own flask icon and colour. A research pack's Ref. price reads `None (craft only)`, and its cargo value `-`.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, a `Hired` tag on a hire and its state. Switch ends the Info row. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.

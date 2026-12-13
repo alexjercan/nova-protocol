@@ -183,6 +183,7 @@ mod smoke {
     };
     use nova_ui::{
         prelude::{Select, Selected, TableHead, TooltipPanel, VerbGate},
+        screen::EllipsisText,
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -271,7 +272,8 @@ mod smoke {
     }
 
     /// The drawn texts under `name`, in tree order, without hidden nodes or
-    /// tooltips that repeat an item's name.
+    /// tooltips that repeat an item's name. A name the layout cuts with an
+    /// ellipsis reads whole, so a check names the item, not the panel width.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root =
             node(world, name).unwrap_or_else(|| panic!("inventory_sandbox: a node named {name}"));
@@ -285,7 +287,9 @@ mod smoke {
             {
                 continue;
             }
-            if let Some(text) = world.get::<Text>(entity) {
+            if let Some(full) = world.get::<EllipsisText>(entity) {
+                out.push(full.0.clone());
+            } else if let Some(text) = world.get::<Text>(entity) {
                 out.push(text.0.clone());
             }
             if let Some(span) = world.get::<TextSpan>(entity) {
@@ -421,7 +425,7 @@ mod smoke {
     }
 
     /// At SHOP: the Target list, the Sell verb, and the quote as the Sell's
-    /// You get, with no quote row in the identity box.
+    /// Total income, with no quote row in the identity box.
     fn assert_the_trader(world: &mut World) {
         assert_eq!(
             targets(world),
@@ -430,9 +434,9 @@ mod smoke {
         );
         let detail = texts_under(world, INVENTORY_DETAIL);
         assert!(
-            detail.iter().any(|text| text == "You get")
+            detail.iter().any(|text| text == "Total income")
                 && !detail.iter().any(|text| text == "SHOP pays"),
-            "inventory_sandbox: the Sell reads SHOP's bid as You get: {detail:?}"
+            "inventory_sandbox: the Sell reads SHOP's bid as Total income: {detail:?}"
         );
         assert_eq!(
             verb(world).map(|(word, _)| word),
@@ -601,7 +605,7 @@ mod smoke {
                     "inventory_sandbox: an own row gives to a Storage"
                 );
                 let detail = texts_under(world, INVENTORY_DETAIL);
-                for word in ["Store", "Sell", "You get"] {
+                for word in ["Store", "Sell", "Total income"] {
                     assert!(
                         !detail.iter().any(|text| text == word),
                         "inventory_sandbox: no {word} toward Storage: {detail:?}"
@@ -676,7 +680,8 @@ mod smoke {
                 assert_eq!(world.resource::<CraftRuntime>().batches(), 1);
                 assert_chain(
                     world,
-                    &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
+                    &["Iron plate", "Hull plate"],
+                    &["Iron ore", "Iron plate"],
                 );
                 assert_chain_output(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
@@ -686,9 +691,9 @@ mod smoke {
                         "inventory_sandbox: no {gone} in the Craft panel: {card:?}"
                     );
                 }
-                // RECIPE heads the recipe as authored, one batch; the
-                // chain the batches scale stays in the Craft box.
-                for kept in ["RECIPE", "Total time", "Total cost"] {
+                // RECIPE heads the asked step for the asked batches; the
+                // steps that feed it stay under CRAFTING PLAN.
+                for kept in ["RECIPE", "Total time", "Total cost", "CRAFTING PLAN"] {
                     assert!(
                         card.iter().any(|text| text == kept),
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
@@ -728,9 +733,12 @@ mod smoke {
                     "inventory_sandbox: Max {batches} Hull plate fits {free_g} g free and \
                      {ore_g} g of ore"
                 );
+                // At Max the hold's ore runs short: the plan's last line
+                // buys the rest of the ore.
                 assert_chain(
                     world,
-                    &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
+                    &["Iron plate", "Hull plate"],
+                    &["Iron ore", "Iron plate", "Iron ore"],
                 );
                 assert_chain_output(world, batches);
                 info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
@@ -878,7 +886,7 @@ mod smoke {
                 assert!(
                     !detail
                         .iter()
-                        .any(|text| text == "Sell" || text == "You get"),
+                        .any(|text| text == "Sell" || text == "Total income"),
                     "inventory_sandbox: no Sell at a station you own: {detail:?}"
                 );
                 let targets = targets(world);
@@ -1331,34 +1339,37 @@ mod smoke {
         shots(script, "inventory-items-empty")
     }
 
-    /// The step chain's item names, top row first, each row's inputs then
-    /// its output, are `names`.
-    fn assert_chain(world: &mut World, names: &[&str]) {
-        let chain = drawn_texts_under(world, CRAFT_CHAIN);
-        let items: Vec<&str> = chain
-            .iter()
-            .map(String::as_str)
-            .filter(|text| names.contains(text))
-            .collect();
-        assert_eq!(items, names, "inventory_sandbox: the step chain: {chain:?}");
-        assert!(
-            !chain
+    /// The item names of the Craft panel's one recipe and of its CRAFTING
+    /// PLAN, top row first, each row's inputs then its output.
+    fn assert_chain(world: &mut World, recipe: &[&str], plan: &[&str]) {
+        for (name, names) in [(CRAFT_RECIPE, recipe), (CRAFT_CHAIN, plan)] {
+            let drawn = drawn_texts_under(world, name);
+            let items: Vec<&str> = drawn
                 .iter()
-                .any(|text| text.contains("have") || text.contains("need")),
-            "inventory_sandbox: the chain reads counts only: {chain:?}"
-        );
+                .map(String::as_str)
+                .filter(|text| names.contains(text))
+                .collect();
+            assert_eq!(items, names, "inventory_sandbox: {name}: {drawn:?}");
+            assert!(
+                !drawn
+                    .iter()
+                    .any(|text| text.contains("have") || text.contains("need")),
+                "inventory_sandbox: {name} reads counts only: {drawn:?}"
+            );
+        }
     }
 
-    /// The last plan step makes the requested number of Hull plates.
+    /// The Craft panel's one recipe makes the requested number of Hull
+    /// plates.
     fn assert_chain_output(world: &mut World, batches: u32) {
-        let chain = drawn_texts_under(world, CRAFT_CHAIN);
+        let recipe = drawn_texts_under(world, CRAFT_RECIPE);
         assert!(
-            chain.ends_with(&[
+            recipe.ends_with(&[
                 batches.to_string(),
-                " x ".to_string(),
+                " × ".to_string(),
                 "Hull plate".to_string()
             ]),
-            "inventory_sandbox: the plan makes {batches} Hull plate last: {chain:?}"
+            "inventory_sandbox: the recipe makes {batches} Hull plate: {recipe:?}"
         );
     }
 

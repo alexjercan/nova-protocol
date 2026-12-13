@@ -10,10 +10,14 @@ use bevy::prelude::*;
 
 use super::{
     cell_icon,
-    metrics::{CONTROL_H, GAP, GAP_L, GAP_S, GAP_XL, SIDE_PANEL_W, TEXT, TEXT_TITLE},
-    panel, spawn_kv, tag, text, text_toned, TextRole, ThemedRadius, ThemedText, UiText,
+    metrics::{CONTROL_H, GAP, GAP_L, GAP_S, GAP_XL, ROW_H, SIDE_PANEL_W, TEXT, TEXT_TITLE},
+    panel, tag, text, text_toned, EllipsisTooltip, TextRole, ThemedRadius, ThemedText, Tooltip,
+    TooltipSheet, UiText,
 };
-use crate::theme::{UiColorType, BORDER_W};
+use crate::{
+    screen::EllipsisText,
+    theme::{UiColorType, BORDER_W},
+};
 
 /// Marks a [`detail_head`]'s name.
 #[derive(Component)]
@@ -96,6 +100,63 @@ pub fn detail_sub(value: impl Into<String>) -> impl Bundle {
     )
 }
 
+/// One fact of an item or a section head: `Weight`, `Ref. price`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemFact {
+    /// What the figure is.
+    pub label: String,
+    /// The figure.
+    pub value: String,
+    /// The unit after the figure; empty for the figure alone.
+    pub unit: String,
+    /// A credit figure: figure and unit both read in the value ink.
+    pub credit: bool,
+    /// The value's ink in place of the value ink, such as a state word's
+    /// tone; `None` for the value ink.
+    pub tone: Option<UiColorType>,
+    /// What the label means, on its hover; `None` for no hover.
+    pub tip: Option<TooltipSheet>,
+}
+
+impl ItemFact {
+    /// A plain fact with no hover.
+    pub fn new(
+        label: impl Into<String>,
+        value: impl Into<String>,
+        unit: impl Into<String>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+            unit: unit.into(),
+            credit: false,
+            tone: None,
+            tip: None,
+        }
+    }
+
+    /// The fact with `tip` on its label.
+    #[must_use]
+    pub fn tip(mut self, tip: TooltipSheet) -> Self {
+        self.tip = Some(tip);
+        self
+    }
+
+    /// The fact as a credit figure.
+    #[must_use]
+    pub fn credit(mut self) -> Self {
+        self.credit = true;
+        self
+    }
+
+    /// The fact with its value in `tone`.
+    #[must_use]
+    pub fn toned(mut self, tone: UiColorType) -> Self {
+        self.tone = Some(tone);
+        self
+    }
+}
+
 /// What an item is, as its detail and its hover card both show it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ItemHeadSpec {
@@ -103,31 +164,78 @@ pub struct ItemHeadSpec {
     pub icon: Handle<Image>,
     /// The tint of the icon and the category tag (the category colour).
     pub tone: UiColorType,
-    /// The item's whole name; it wraps.
+    /// The item's whole name.
     pub name: String,
     /// The item's category.
     pub category: String,
-    /// Label, figure and unit rows; an empty unit shows the figure alone.
-    pub facts: Vec<(String, String, String)>,
+    /// The facts under the description, in Status, Type, Size, Weight,
+    /// Ref. price order, each only where it applies.
+    pub facts: Vec<ItemFact>,
     /// The ship or the place that holds the item; empty in a hover.
     pub place: String,
     /// The item's description; empty for none.
     pub about: String,
 }
 
+/// The widest share of the head line a place takes before it is cut.
+const PLACE_MAX_SHARE: f32 = 30.0;
+
+/// A label hover takes the pointer and lets it through to the scroll under
+/// it.
+fn hint_pick() -> Pickable {
+    Pickable {
+        should_block_lower: false,
+        is_hoverable: true,
+    }
+}
+
+/// A section's heading inside a detail or a hover, such as `RECIPE` or
+/// `CRAFTING PLAN`: the block-title size and case in the secondary ink, so it
+/// sorts the panel without competing with the accent block titles.
+pub fn section_heading(title: impl Into<String>) -> impl Bundle {
+    (
+        text_toned(title, TextRole::Heading, UiColorType::TextSecondary),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        Pickable::IGNORE,
+    )
+}
+
+/// A one-line text in a cell that cuts it with an ellipsis and hovers the
+/// whole text while it is cut. `node` lays the cell out in its row.
+pub fn ellipsis_cell(value: &str, role: TextRole, node: Node) -> impl Bundle {
+    let value = value.to_string();
+    (
+        Node {
+            min_width: px(0),
+            overflow: Overflow::clip(),
+            ..node
+        },
+        Tooltip::default(),
+        hint_pick(),
+        children![(
+            text(value.clone(), role),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            EllipsisText(value),
+            EllipsisTooltip,
+            Pickable::IGNORE,
+        )],
+    )
+}
+
 /// Spawn an item's head: the icon at `icon_px`, the name in `name_role`, the
-/// place and, at the right end, the category tag; then the facts and the
-/// description. A detail takes [`DETAIL_ICON`](super::metrics::DETAIL_ICON)
-/// and a hover card [`TABLE_ICON_PX`](super::TABLE_ICON_PX). The caller owns
-/// the surface it stands on.
+/// place after a `|` and, at the right end, the category tag; then the
+/// description and the facts. A detail takes [`TextRole::Title`] and
+/// [`DETAIL_ICON`](super::metrics::DETAIL_ICON): its name and place stay on
+/// one line, cut with an ellipsis, and hover their whole text while cut. A
+/// hover card takes [`TABLE_ICON_PX`](super::TABLE_ICON_PX) and its name
+/// wraps. The caller owns the surface it stands on.
 pub fn spawn_item_head(
     parent: &mut ChildSpawnerCommands,
     spec: &ItemHeadSpec,
     name_role: TextRole,
     icon_px: f32,
 ) {
-    // Centres the icon on the name's first line, which is 1.2 times as high
-    // as its font.
+    let one_line = name_role == TextRole::Title;
     let icon_drop = (name_role.size() * 1.2 - icon_px).max(0.0) / 2.0;
     parent
         .spawn(Node {
@@ -138,8 +246,14 @@ pub fn spawn_item_head(
         })
         .with_children(|head| {
             head.spawn(Node {
-                align_items: AlignItems::FlexStart,
-                column_gap: px(GAP),
+                align_items: if one_line {
+                    AlignItems::Center
+                } else {
+                    AlignItems::FlexStart
+                },
+                column_gap: px(GAP_S + 2.0),
+                min_height: px(CONTROL_H),
+                margin: UiRect::bottom(px(GAP_S)),
                 ..default()
             })
             .with_children(|line| {
@@ -148,54 +262,122 @@ pub fn spawn_item_head(
                     .and_modify(move |mut node| {
                         node.width = px(icon_px);
                         node.height = px(icon_px);
-                        node.margin = UiRect::top(px(icon_drop));
+                        node.flex_shrink = 0.0;
+                        node.margin = if one_line {
+                            UiRect::ZERO
+                        } else {
+                            UiRect::top(px(icon_drop))
+                        };
                     });
-                line.spawn(Node {
-                    flex_wrap: FlexWrap::Wrap,
-                    align_items: AlignItems::Center,
-                    column_gap: px(GAP),
-                    // Grows from a zero basis: a text that only shrinks wraps
-                    // at its narrowest.
-                    flex_basis: px(0),
-                    flex_grow: 1.0,
-                    min_width: px(0),
-                    ..default()
-                })
-                .with_children(|title| {
-                    title.spawn((
+                if one_line {
+                    line.spawn(ellipsis_cell(&spec.name, name_role, Node::default()));
+                    if !spec.place.is_empty() {
+                        line.spawn((
+                            text_toned("|", TextRole::Body, UiColorType::TextMuted),
+                            Node {
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                        ));
+                        line.spawn(ellipsis_cell(
+                            &spec.place,
+                            TextRole::Label,
+                            Node {
+                                flex_shrink: 0.0,
+                                max_width: percent(PLACE_MAX_SHARE),
+                                ..default()
+                            },
+                        ));
+                    }
+                } else {
+                    line.spawn((
                         text(&spec.name, name_role),
                         TextLayout::new(Justify::Left, LineBreak::WordOrCharacter),
                         Node {
-                            max_width: percent(100),
+                            flex_basis: px(0),
+                            flex_grow: 1.0,
+                            min_width: px(0),
                             ..default()
                         },
                     ));
-                    if !spec.place.is_empty() {
-                        title.spawn(detail_sub(&spec.place));
-                    }
-                });
-                line.spawn(tag(&spec.category, spec.tone));
-            });
-            head.spawn(Node {
-                flex_direction: FlexDirection::Column,
-                ..default()
-            })
-            .with_children(|facts| {
-                for (label, value, unit) in &spec.facts {
-                    if unit.is_empty() {
-                        spawn_kv(facts, label, text(value, TextRole::Value));
-                    } else {
-                        spawn_kv(facts, label, value_unit(value, unit));
-                    }
                 }
+                line.spawn(tag(&spec.category, spec.tone))
+                    .entry::<Node>()
+                    .and_modify(|mut node| node.margin = UiRect::left(Val::Auto));
             });
             if !spec.about.is_empty() {
                 head.spawn((
                     text(&spec.about, TextRole::Label),
                     TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+                    Node {
+                        margin: UiRect::bottom(px(GAP_S)),
+                        ..default()
+                    },
                 ));
             }
+            head.spawn(Node {
+                flex_direction: FlexDirection::Column,
+                ..default()
+            })
+            .with_children(|facts| {
+                for fact in &spec.facts {
+                    spawn_fact(facts, fact, ());
+                }
+            });
         });
+}
+
+/// One fact row: the label at the left and the figure at the right end. The
+/// whole row hovers the fact's tip. `mark` goes on the figure's text, for a
+/// caller that names or writes it. Returns the row, for a caller that
+/// writes its tip in place.
+pub fn spawn_fact<'a>(
+    parent: &'a mut ChildSpawnerCommands,
+    fact: &ItemFact,
+    mark: impl Bundle,
+) -> EntityCommands<'a> {
+    let mut row = parent.spawn((
+        Node {
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: px(GAP_L),
+            min_height: px(ROW_H),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        Pickable::IGNORE,
+    ));
+    if let Some(tip) = &fact.tip {
+        row.insert((tip.clone(), hint_pick()));
+    }
+    let tone = fact.tone.unwrap_or(UiColorType::Text);
+    row.with_children(|row| {
+        row.spawn((
+            text(&fact.label, TextRole::Label),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            Pickable::IGNORE,
+        ));
+        if fact.unit.is_empty() || fact.credit {
+            let value = if fact.unit.is_empty() {
+                fact.value.clone()
+            } else {
+                format!("{} {}", fact.value, fact.unit)
+            };
+            row.spawn((
+                text_toned(value, TextRole::Value, tone),
+                TextLayout::new(Justify::Right, LineBreak::NoWrap),
+                Pickable::IGNORE,
+                mark,
+            ));
+        } else {
+            row.spawn((
+                value_unit_toned(&fact.value, &fact.unit, tone),
+                Pickable::IGNORE,
+                mark,
+            ));
+        }
+    });
+    row
 }
 
 /// The verb row at a detail panel's foot: it takes the room left above it,

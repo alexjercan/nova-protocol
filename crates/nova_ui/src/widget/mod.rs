@@ -35,44 +35,45 @@ pub mod prelude {
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
         card, cascade_item, cell, cell_icon, cell_text, cell_title, checkbox, checkbox_glyph, chip,
         chip_bar, close_popups, control_row, data_table, detail_head, detail_panel, detail_sub,
-        detail_verbs, dim_line, divider, group_stack, head_label, icon_button, icon_image_button,
-        icon_verb, image_well, key_chip, list_add, list_count, list_editor, list_entry_row,
-        list_picker, list_remove, list_row, list_row_colors, list_row_figures, list_row_lines,
-        list_row_title, metrics, page_panel, page_split, panel, panel_head, panel_head_fixed,
-        panel_head_tag, panel_header, panel_node, panel_paint, panel_radius, pay_line, pay_verbs,
-        popup_icon_row, popup_row, preview_frame, recipe_card, recipe_need_tiles, recipe_plan,
-        recipe_plan_need, ring_clip_margin, search_cascade, segmented, segmented_container,
-        segmented_container_wrapping, segmented_option, segmented_option_fit, select, select_icons,
-        select_row, separator, slider_meter_color, slider_track, spawn_block, spawn_block_header,
-        spawn_cascade, spawn_item_head, spawn_item_presentation, spawn_kv, spawn_kv_slot,
-        spawn_popup, stat, stat_row, state_chip, swatch, tab, tab_padding, tab_strip, table_cell,
-        table_row, table_rows, tag, text, text_field, text_toned, time_bar, time_bar_slim,
-        time_left_text, toggle, tool_list_row, tooltip_frame, tree_keep, tree_row, unit_span,
-        value_unit, value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm,
-        AmountDetentCrossed, AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop, Bar,
-        BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel,
-        ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeHeightType,
-        CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch,
-        CellInkType, ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub,
-        DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph, IconButtonImage, IconButtonType,
-        ImageWellIcon, ImageWellPicture, ImageWellType, ItemHeadSpec, KeyChip, KeyChipLabel,
-        ListChoice, ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked,
-        ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag, PanelHeadTitle, PanelHeadType,
-        PopupPanel, PopupRoot, PopupRow, RecipeArrow, RecipeArrowOver, RecipeArrowUnder,
-        RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile, RecipePlanCredit, RecipePlanLine,
-        RecipePlanOutputType, RecipePlanStep, RecipeSpec, RecipeTallyType, RowAlign, SegmentedSkin,
-        Select, SelectChanged, SelectDimmed, SelectIcon, SelectIcons, SelectLabel, SelectLabelIcon,
-        Selected, Short, SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel,
-        StateChipType, TabLabel, TableColumn, TableHead, TableHeadCell, TableRow, TableSort,
-        TableSortChanged, TextField, TextFieldError, TextFieldFocused, TextFieldSpec,
-        TextFieldSubmitted, TextFieldSystems, TextFieldValue, TextRole, ThemedBorder, ThemedButton,
-        ThemedCheckbox, ThemedFill, ThemedImageTint, ThemedMeterTrack, ThemedPanel,
-        ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill, ThemedSeparator,
-        ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle,
-        TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard, TooltipPanel, TooltipRow,
-        TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText, VerbGate, BACK_GLYPH,
-        CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W, POPUP_ICON_PX,
-        TABLE_ICON_PX,
+        detail_verbs, dim_line, divider, ellipsis_cell, group_stack, head_label, icon_button,
+        icon_image_button, icon_verb, image_well, key_chip, list_add, list_count, list_editor,
+        list_entry_row, list_picker, list_remove, list_row, list_row_colors, list_row_figures,
+        list_row_lines, list_row_title, metrics, page_panel, page_split, panel, panel_head,
+        panel_head_fixed, panel_head_tag, panel_header, panel_node, panel_paint, panel_radius,
+        pay_line, pay_verbs, popup_icon_row, popup_row, preview_frame, recipe_card,
+        recipe_need_tiles, recipe_plan, recipe_plan_need, ring_clip_margin, search_cascade,
+        section_heading, segmented, segmented_container, segmented_container_wrapping,
+        segmented_option, segmented_option_fit, select, select_icons, select_row, separator,
+        slider_meter_color, slider_track, spawn_block, spawn_block_header, spawn_cascade,
+        spawn_fact, spawn_item_head, spawn_item_presentation, spawn_kv, spawn_kv_slot, spawn_popup,
+        stat, stat_row, state_chip, swatch, tab, tab_padding, tab_strip, table_cell, table_row,
+        table_rows, tag, text, text_field, text_toned, time_bar, time_bar_slim, time_left_text,
+        toggle, tool_list_row, tooltip_frame, tree_keep, tree_row, unit_span, value_unit,
+        value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm, AmountDetentCrossed,
+        AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockCount,
+        BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSizeType,
+        ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeHeightType, CascadeItem,
+        CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType,
+        ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub, DoubleClick,
+        EllipsisTooltip, GateTagOf, IconButtonArmed, IconButtonGlyph, IconButtonImage,
+        IconButtonType, ImageWellIcon, ImageWellPicture, ImageWellType, ItemFact, ItemHeadSpec,
+        KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded, ListEntryCounted,
+        ListEntryPicked, ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag, PanelHeadTitle,
+        PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow, RecipeArrowOver,
+        RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile, RecipePlanColumns,
+        RecipePlanCredit, RecipePlanLine, RecipePlanOutputType, RecipePlanStep, RecipeSpec,
+        RecipeTallyType, RowAlign, SegmentedSkin, Select, SelectChanged, SelectDimmed, SelectIcon,
+        SelectIcons, SelectLabel, SelectLabelIcon, Selected, Short, SliderBlock, SliderFill,
+        SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel, TableColumn, TableHead,
+        TableHeadCell, TableRow, TableSort, TableSortChanged, TextField, TextFieldError,
+        TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems, TextFieldValue,
+        TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint,
+        ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder,
+        ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText,
+        ThemedTextShadow, ThemedToggle, TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard,
+        TooltipPanel, TooltipRow, TooltipSheet, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType,
+        UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
+        LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -168,8 +169,9 @@ use self::{
     },
     time_bar::sync_time_bars,
     tooltip::{
-        place_tooltips, reconcile_tooltip_frames, spawn_card_panel, spawn_tooltip_panel,
-        sync_tooltip_cards, sync_tooltips,
+        place_tooltips, reconcile_tooltip_frames, spawn_card_panel, spawn_sheet_panel,
+        spawn_tooltip_panel, sync_ellipsis_tooltips, sync_tooltip_cards, sync_tooltip_sheets,
+        sync_tooltips,
     },
 };
 use crate::{font::UiFont, theme::UiThemeSystems};
@@ -224,6 +226,7 @@ pub(crate) fn build(app: &mut App) {
         .add_observer(text_field_on_pointer)
         .add_observer(spawn_tooltip_panel)
         .add_observer(spawn_card_panel)
+        .add_observer(spawn_sheet_panel)
         .add_observer(close_popup_on_row)
         .add_observer(close_popup_on_press)
         .add_observer(open_cascade_row)
@@ -333,6 +336,7 @@ pub(crate) fn build(app: &mut App) {
             reconcile_role_paint,
             reconcile_tooltip_frames,
             paint_selects,
+            sync_ellipsis_tooltips,
         )
             .after(UiThemeSystems),
     );
@@ -340,7 +344,7 @@ pub(crate) fn build(app: &mut App) {
     // its first frame.
     app.add_systems(
         Update,
-        sync_tooltip_cards
+        (sync_tooltip_cards, sync_tooltip_sheets)
             .after(UiThemeSystems)
             .before(WidgetSystems)
             .before(reconcile_themed_images)

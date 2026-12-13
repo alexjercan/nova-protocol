@@ -11,7 +11,7 @@
 //! Try: hover Iron ore on your side. Its card's Market price block reads
 //! Sell at, what the station pays for one, with its percent against the
 //! reference bid; a station row of it reads Buy at. Pick it: the detail reads
-//! its Ref price. Sell it, or Max and Sell, and the Sell pays that bid.
+//! its Ref. price. Sell it, or Max and Sell, and the Sell pays that bid.
 //!
 //! [`MARKETS`] pins one world per cluster type: seed 1 stands an
 //! asteroid-rich station by the spawn and seed 7 a planet-heavy one. No

@@ -400,6 +400,10 @@ pub(crate) struct InventoryDraftAmount;
 #[derive(Component)]
 pub(crate) struct InventoryDraftConfirm;
 
+/// A draft total's row, whose calculation hover is written in place.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct DraftSheet(DraftFigureType);
+
 /// A draft figure written in place.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum DraftFigureType {
@@ -1156,8 +1160,8 @@ fn detail_view(
             action: draft.action,
             word: action_word(draft.action),
             price: draft.action.trade().map(|trade| match trade {
-                ItemTradeType::Sell => "You get",
-                ItemTradeType::Buy => "You pay",
+                ItemTradeType::Sell => "Total income",
+                ItemTradeType::Buy => "Total cost",
             }),
         });
     ItemDetailView {
@@ -1170,23 +1174,27 @@ fn detail_view(
     }
 }
 
-/// The Ref price row of `design`'s head: the credits of one lot at the
+/// The Ref. price row of `design`'s head: the credits of one lot at the
 /// reference bid. Every item detail shows this one figure, whoever holds the
 /// item; a trade's price is the trader's quote, not this. A craft-only item
 /// has no reference price and says so, so it never reads as a price of 0.
-pub(crate) fn ref_price_fact(design: &ItemDesign) -> (String, String, String) {
-    let (figure, unit) = match design.reference_price() {
+pub(crate) fn ref_price_fact(design: &ItemDesign) -> ItemFact {
+    let tip = TooltipSheet::note(
+        "Reference price",
+        "Standard world price per unit. Actual trade prices may vary.",
+    );
+    match design.reference_price() {
         Some(price) => {
             let unit = if price.lot == 1 {
                 "cr".to_string()
             } else {
                 format!("cr / {}", cr_digits(price.lot.into()))
             };
-            (cr_digits(price.bid_cr.into()), unit)
+            ItemFact::new("Ref. price", cr_digits(price.bid_cr.into()), unit).credit()
         }
-        None => ("None".to_string(), "(craft only)".to_string()),
-    };
-    ("Ref price".to_string(), figure, unit)
+        None => ItemFact::new("Ref. price", "None", "(craft only)"),
+    }
+    .tip(tip)
 }
 
 /// Empty a section's head and table.
@@ -1461,7 +1469,10 @@ fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
         name: design.name.clone(),
         category: category_label(design.category).to_string(),
         facts: vec![
-            ("Weight each".to_string(), each, "kg".to_string()),
+            ItemFact::new("Weight", each, "kg").tip(TooltipSheet::note(
+                "Weight",
+                "Weight per unit of this item.",
+            )),
             ref_price_fact(design),
         ],
         place: String::new(),
@@ -1498,12 +1509,17 @@ pub(crate) fn catalog_item_card(
     item_card(design, icons, batches)
 }
 
+/// A row hover's block for the stack the row holds: its units and their
+/// weight. The detail drops it, as it drops every block.
 fn add_stack_weight(card: &mut TooltipCard, design: &ItemDesign, count: u32) {
-    card.item.facts.push((
-        "Stack weight".to_string(),
-        kg_text(design.stack_mass_g(count)),
-        String::new(),
-    ));
+    card.blocks.push(TooltipBlock {
+        title: "Stack".to_string(),
+        rows: vec![
+            TooltipRow::new("Units", cr_digits(count.into())),
+            TooltipRow::new("Weight", kg_text(design.stack_mass_g(count))),
+        ],
+        ..default()
+    });
 }
 
 /// A hover's block for what a docked market deals an item at.
@@ -1657,8 +1673,8 @@ fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: 
     spawn_item_presentation(
         panel,
         &view.presentation,
-        TextRole::Title,
-        metrics::DETAIL_ICON,
+        (TextRole::Title, metrics::DETAIL_ICON),
+        RecipePlanColumns::PANEL,
         None,
     );
     if view.draft.is_none() && !view.usable {
@@ -1728,39 +1744,27 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
     });
 }
 
-/// The move section: title and action on the same row, then the amount and
-/// its price and weight. A refusal by room or by credits adds the limit to
-/// the figure it tones ([`sync_inventory_draft`]).
+/// The move section: the Quantity label over the amount, Total weight and,
+/// for a trade, Total cost or Total income, each hovering its calculation,
+/// then the verb across the panel. A refusal by room or by credits adds the
+/// limit to the figure it tones ([`sync_inventory_draft`]).
 fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amount) {
-    spawn_block_header(block, draft.word, "", |slot| {
-        gated_verb(
-            slot,
-            INVENTORY_DRAFT_CONFIRM.to_string(),
-            ButtonSpec::control(draft.word).primary(),
-            VerbGate::Disabled,
-        )
-        .insert(InventoryDraftConfirm)
-        .observe(confirm_inventory_draft);
-    });
     block
         .spawn(Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: px(metrics::GAP),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(metrics::GAP_S),
             flex_shrink: 0.0,
             ..default()
         })
         .with_children(|line| {
+            line.spawn(text("Quantity", TextRole::Label));
             line.spawn((
                 InventoryDraftAmount,
                 amount_row(AmountSpec::new(DRAFT).start(start)),
             ))
             .observe(on_inventory_draft_amount)
             .entry::<Node>()
-            .and_modify(|mut node| {
-                node.flex_grow = 1.0;
-                node.min_width = px(0);
-            });
+            .and_modify(|mut node| node.min_width = px(0));
         });
     block
         .spawn(Node {
@@ -1769,27 +1773,83 @@ fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amou
             ..default()
         })
         .with_children(|kv| {
-            if let Some(price) = draft.price {
-                spawn_kv(
-                    kv,
-                    price,
-                    (
-                        Name::new(INVENTORY_DRAFT_PRICE),
-                        DraftFigureType::Price,
-                        value_unit("0", "cr"),
-                    ),
-                );
-            }
-            spawn_kv(
+            spawn_fact(
                 kv,
-                "Weight",
-                (
-                    Name::new(INVENTORY_TOTAL_WEIGHT),
-                    DraftFigureType::Weight,
-                    value_unit("0", "kg"),
-                ),
-            );
+                &ItemFact::new("Total weight", "0", "kg").tip(TooltipSheet::default()),
+                (Name::new(INVENTORY_TOTAL_WEIGHT), DraftFigureType::Weight),
+            )
+            .insert(DraftSheet(DraftFigureType::Weight));
+            if let Some(price) = draft.price {
+                spawn_fact(
+                    kv,
+                    &ItemFact::new(price, "0", "cr").tip(TooltipSheet::default()),
+                    (Name::new(INVENTORY_DRAFT_PRICE), DraftFigureType::Price),
+                )
+                .insert(DraftSheet(DraftFigureType::Price));
+            }
         });
+    gated_verb(
+        block,
+        INVENTORY_DRAFT_CONFIRM.to_string(),
+        ButtonSpec::control(draft.word).primary(),
+        VerbGate::Disabled,
+    )
+    .insert(InventoryDraftConfirm)
+    .observe(confirm_inventory_draft)
+    .entry::<Node>()
+    .and_modify(|mut node| node.width = percent(100));
+}
+
+/// The Total weight hover of `quantity` units of `grams_each`.
+fn weight_sheet(quantity: u32, grams_each: u64, grams: u64) -> TooltipSheet {
+    let each = kg_text(grams_each);
+    TooltipSheet {
+        title: "Total weight".to_string(),
+        rows: vec![
+            TooltipRow::new("Quantity", cr_digits(quantity.into())),
+            TooltipRow::new("Weight per unit", each.clone()),
+        ],
+        total: Some(TooltipRow::new(
+            format!("{} × {each}", cr_digits(quantity.into())),
+            kg_text(grams),
+        )),
+        ..default()
+    }
+}
+
+/// The Total cost or Total income hover of `quantity` units at `lot_cr`
+/// a lot of `lot`. A lot past one rounds the share as the trade does: a
+/// Buy up, a Sell down.
+fn price_sheet(
+    title: &str,
+    quantity: u32,
+    (lot_cr, lot): (u32, u32),
+    total_cr: u64,
+    buy: bool,
+) -> TooltipSheet {
+    let count = cr_digits(quantity.into());
+    let price = format!("{} cr", cr_digits(lot_cr.into()));
+    let (per, formula) = if lot == 1 {
+        ("Price per unit".to_string(), format!("{count} × {price}"))
+    } else {
+        let rounded = if buy { "rounded up" } else { "rounded down" };
+        (
+            format!("Price per {}", cr_digits(lot.into())),
+            format!("{count} / {} × {price}, {rounded}", cr_digits(lot.into())),
+        )
+    };
+    TooltipSheet {
+        title: title.to_string(),
+        rows: vec![
+            TooltipRow::new("Quantity", count),
+            TooltipRow::new(per, price),
+        ],
+        total: Some(TooltipRow::new(
+            formula,
+            format!("{} cr", cr_digits(total_cr)),
+        )),
+        ..default()
+    }
 }
 
 /// Write the open draft's amount, Weight, price and verb gate in place: the
@@ -1805,7 +1865,8 @@ pub(crate) fn sync_inventory_draft(
     q_top: Query<Option<&Short>, With<AmountTop>>,
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
     mut q_figure: Query<(&DraftFigureType, &mut Text, &Children, &mut ThemedText)>,
-    mut q_unit: Query<&mut TextSpan>,
+    mut q_unit: Query<(&mut TextSpan, &mut ThemedText), Without<DraftFigureType>>,
+    mut q_sheet: Query<(&DraftSheet, &mut TooltipSheet)>,
     mut q_confirm: Query<&mut VerbGate, With<InventoryDraftConfirm>>,
 ) {
     if q_amount.is_empty() && q_confirm.is_empty() {
@@ -1836,10 +1897,30 @@ pub(crate) fn sync_inventory_draft(
             }
         }
     }
-    let grams = ships
-        .items()
-        .design(&draft.item)
-        .stack_mass_g(draft.quantity);
+    let design = ships.items().design(&draft.item);
+    let grams = design.stack_mass_g(draft.quantity);
+    for (DraftSheet(figure), mut sheet) in &mut q_sheet {
+        let wanted = match figure {
+            DraftFigureType::Weight => {
+                weight_sheet(draft.quantity, u64::from(design.mass_g), grams)
+            }
+            DraftFigureType::Price => match (check.lot_price, check.price_cr) {
+                (Some(lot_price), Some(total_cr)) => price_sheet(
+                    if draft.action.trade() == Some(ItemTradeType::Sell) {
+                        "Total income"
+                    } else {
+                        "Total cost"
+                    },
+                    draft.quantity,
+                    lot_price,
+                    total_cr,
+                    draft.action.trade() == Some(ItemTradeType::Buy),
+                ),
+                _ => TooltipSheet::default(),
+            },
+        };
+        sheet.set_if_neq(wanted);
+    }
     for (figure, mut text, children, mut themed) in &mut q_figure {
         // The move head names no balance, so a refusal by room or by
         // credits shows its limit after the figure it tones.
@@ -1880,11 +1961,20 @@ pub(crate) fn sync_inventory_draft(
         if themed.color != tone {
             themed.color = tone;
         }
+        // Credits read as one figure in the value ink; a weight's unit
+        // stays dim.
+        let unit_tone = match figure {
+            DraftFigureType::Price => tone,
+            DraftFigureType::Weight => UiColorType::TextSecondary,
+        };
         for child in children {
-            if let Ok(mut span) = q_unit.get_mut(*child) {
+            if let Ok((mut span, mut span_tone)) = q_unit.get_mut(*child) {
                 let wanted = format!(" {unit}");
                 if span.0 != wanted {
                     span.0 = wanted;
+                }
+                if span_tone.color != unit_tone {
+                    span_tone.color = unit_tone;
                 }
             }
         }

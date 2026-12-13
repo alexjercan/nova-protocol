@@ -1529,11 +1529,6 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         ["Hull plate".to_string(), "x40".to_string()]
     );
     let hover = row_hover(world, &InventorySideType::Partner, &plate);
-    assert!(hover
-        .item
-        .facts
-        .iter()
-        .any(|(label, ..)| label == "Stack weight"));
     let blocks: Vec<(&str, Vec<&str>)> = hover
         .blocks
         .iter()
@@ -1542,7 +1537,13 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
             (block.title.as_str(), labels)
         })
         .collect();
-    assert_eq!(blocks, [("Market price", vec!["Buy at"])]);
+    assert_eq!(
+        blocks,
+        [
+            ("Stack", vec!["Units", "Weight"]),
+            ("Market price", vec!["Buy at"])
+        ]
+    );
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
     let world = rig.app.world_mut();
@@ -1602,7 +1603,14 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     let world = rig.app.world_mut();
     let texts = detail_texts(world);
     assert_eq!(verb(world).map(|(word, _)| word), Some("Give".to_string()));
-    for word in ["Sell", "Buy", "Store", "Withdraw", "You get", "You pay"] {
+    for word in [
+        "Sell",
+        "Buy",
+        "Store",
+        "Withdraw",
+        "Total income",
+        "Total cost",
+    ] {
         assert!(
             !texts.iter().any(|text| text == word),
             "{word} in {texts:?}"
@@ -1877,9 +1885,9 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
 fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
     let items = test_items();
     let read = |design: &ItemDesign| {
-        let (label, figure, unit) = ref_price_fact(design);
-        assert_eq!(label, "Ref price");
-        format!("{figure} {unit}")
+        let fact = ref_price_fact(design);
+        assert_eq!(fact.label, "Ref. price");
+        format!("{} {}", fact.value, fact.unit)
     };
     let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
     assert_eq!(read(rounds), "7 cr / 100");

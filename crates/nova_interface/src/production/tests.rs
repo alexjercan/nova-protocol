@@ -335,10 +335,15 @@ fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
     let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree))
         .expect("a configured slot has a run");
     assert_eq!(run.left_secs, Some(65));
+    let tip = crate::craft::craft_time_tip(run.timing, true);
     assert_eq!(
-        crate::craft::craft_time_tip(run.timing),
-        "90 s x 0.72 = 64.8 s"
+        tip.rows,
+        [
+            TooltipRow::new("Base time", "90 s"),
+            TooltipRow::new("Ammo craft time", "−28%").toned(UiColorType::Nominal),
+        ]
     );
+    assert_eq!(tip.total, Some(TooltipRow::new("72% × 90 s", "64.8 s")));
 }
 
 /// Owner report 2026-11-27: the Production selects made no sound when they

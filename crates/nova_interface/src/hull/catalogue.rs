@@ -88,8 +88,9 @@ use crate::{
     craft::{
         over_job_panel, parts_build, player_site, queue_output_units, queue_pending_g, queue_view,
         recipe_ingredient, section_parts_build, side_column, side_panel, spawn_job_head,
-        spawn_job_panel, spawn_plan_time, spawn_steps, CraftAskType, CraftSite, CraftStartCommand,
-        PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery, QueueView, CRAFT_CHAIN,
+        spawn_job_panel, spawn_plan_totals, spawn_steps, CraftAskType, CraftSite,
+        CraftStartCommand, LivePlan, PartsPlanKey, PartsPlanView, PartsRefusalType,
+        PlayerCraftQuery, QueueView, CRAFT_CHAIN,
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::{catalog_item_card, InventoryShips},
@@ -348,8 +349,7 @@ pub(crate) fn section_card(
     let base = &section.base;
     let family = SectionIconType::of(section.kind.class());
     let collider = base.collider.unwrap_or_default();
-    let fact =
-        |label: &str, figure: String, unit: &str| (label.to_string(), figure, unit.to_string());
+    let fact = |label: &str, figure: String, unit: &str| ItemFact::new(label, figure, unit);
     TooltipCard {
         item: ItemHeadSpec {
             icon: icons.section(family),
@@ -993,7 +993,7 @@ fn build_view(
         .collect();
     let build = plan.map(|plan| match plan {
         Ok(plan) => BuildView {
-            plan: PartsPlanView::ready(&plan, recipes, items, site, icons),
+            plan: PartsPlanView::Ready(LivePlan::of(&plan, recipes, items, site, icons)),
             gate: VerbGate::Ready,
         },
         Err(refusal) => {
@@ -1246,37 +1246,37 @@ fn spawn_part_plan(
     spawn_block_header(area, "Place", "", |slot| {
         spawn_place(slot, row, detail.build.as_ref());
     });
-    let (cost, short) = match detail.build.as_ref().map(|build| &build.plan) {
-        Some(PartsPlanView::Ready { timing, cost, .. }) => {
-            spawn_plan_time(area, Some(*timing), TextRole::Value.tone());
-            (Some(*cost), false)
+    match detail.build.as_ref().map(|build| &build.plan) {
+        Some(PartsPlanView::Ready(plan)) => {
+            spawn_plan_totals(area, Ok(&plan.totals), Name::new(HULL_PART_PRICE));
         }
-        Some(PartsPlanView::Refused(_)) => {
-            spawn_plan_time(area, None, TextRole::Value.tone());
-            (None, false)
+        Some(PartsPlanView::Refused(reason)) => {
+            spawn_plan_totals(area, Err(reason), Name::new(HULL_PART_PRICE));
         }
         None => {
             let time = if row.ready() { "0 s" } else { "-" };
             spawn_kv(area, "Total time", text(time, TextRole::Value));
-            (row.price_cr, row.short)
+            spawn_kv(
+                area,
+                "Total cost",
+                (
+                    Name::new(HULL_PART_PRICE),
+                    text_toned(
+                        row.price_cr.map_or_else(
+                            || "-".to_string(),
+                            |cost| format!("{} cr", cr_digits(cost)),
+                        ),
+                        TextRole::Value,
+                        if row.short {
+                            UiColorType::Danger
+                        } else {
+                            UiColorType::Text
+                        },
+                    ),
+                ),
+            );
         }
-    };
-    spawn_kv(
-        area,
-        "Total cost",
-        (
-            Name::new(HULL_PART_PRICE),
-            text_toned(
-                cost.map_or_else(|| "-".to_string(), |cost| format!("{} cr", cr_digits(cost))),
-                TextRole::Value,
-                if short {
-                    UiColorType::Danger
-                } else {
-                    UiColorType::TextBody
-                },
-            ),
-        ),
-    );
+    }
     let needs = row
         .needs
         .iter()
@@ -1329,14 +1329,14 @@ fn spawn_part_plan(
         })
         .collect();
     let final_step = section_recipe(&row.name, row.family, needs, icons);
-    area.spawn(recipe_plan(vec![final_step]));
+    area.spawn(recipe_plan(vec![final_step], RecipePlanColumns::PANEL));
     if let Some(BuildView {
         plan:
-            PartsPlanView::Ready {
+            PartsPlanView::Ready(LivePlan {
                 steps: prerequisites,
                 purchases,
                 ..
-            },
+            }),
         gate: VerbGate::Ready,
     }) = &detail.build
     {
@@ -1354,7 +1354,7 @@ fn spawn_part_plan(
         .with_children(|chain| {
             for mut step in prerequisites.iter().rev().cloned() {
                 step.credit = None;
-                chain.spawn(recipe_plan(vec![step]));
+                chain.spawn(recipe_plan(vec![step], RecipePlanColumns::PANEL));
             }
             for purchase in purchases {
                 let RecipePlanOutputType::Count(output) = &purchase.out else {

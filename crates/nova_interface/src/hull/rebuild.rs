@@ -829,7 +829,7 @@ fn spawn_rebuild_card(
         .collect();
     let mut conversion = section_recipe(&view.code, view.family, needs, icons);
     conversion.credit = recipe_credit(u64::from(view.credits), icons);
-    block.spawn(recipe_plan(vec![conversion]));
+    block.spawn(recipe_plan(vec![conversion], RecipePlanColumns::PANEL));
     if let Some(price) = view.price_cr {
         spawn_kv(
             block,

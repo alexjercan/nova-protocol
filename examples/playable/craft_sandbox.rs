@@ -167,6 +167,8 @@ fn draw_the_craft(
     mut panel: ResMut<DiagnosticsPanel>,
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
+    tree: Res<GameResearchTree>,
+    research: Option<Res<PlayerResearch>>,
     pause: Option<Res<State<PauseStates>>>,
     q_player: Query<
         (
@@ -186,6 +188,7 @@ fn draw_the_craft(
         .map(|(item, count)| format!("{count} {}", items.design(item).name))
         .collect();
     panel.line(format!("Hold: {}; {} cr", held.join(", "), credits.0));
+    let speed = research.map_or_else(Default::default, |research| research.craft_speed(&tree));
     match queue.and_then(|queue| queue.steps.first().map(|front| (queue, front))) {
         Some((queue, front)) => {
             let recipe = recipes.design(&front.recipe);
@@ -196,7 +199,7 @@ fn draw_the_craft(
                 front.done + 1,
                 front.queued,
                 front.progress(recipe) * 100.0,
-                queue.remaining_secs(&recipes)
+                queue.remaining_secs(&recipes, speed, &items)
             ));
         }
         None => panel.line("Queue: none".to_string()),
@@ -229,6 +232,7 @@ mod smoke {
     };
     use nova_ui::{
         prelude::{Amount, TooltipCard, TooltipPanel, VerbGate},
+        screen::EllipsisText,
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -531,17 +535,6 @@ mod smoke {
         (!shown.is_empty()).then_some(shown)
     }
 
-    /// Every text under the UI node named `name`, depth first.
-    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
-        let root = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, each)| each.as_str() == name)
-            .map(|(entity, _)| entity)
-            .unwrap_or_else(|| panic!("craft_sandbox: a node named {name}"));
-        texts_of(world, root)
-    }
-
     /// Every text under `root`, depth first.
     fn texts_of(world: &World, root: Entity) -> Vec<String> {
         let mut texts = Vec::new();
@@ -562,7 +555,9 @@ mod smoke {
 
     /// The drawn texts under the node named `name`, depth first: a tile's
     /// hidden tooltip panel and a dense row's hidden copy of its name repeat
-    /// the name, so the walk skips each [`TooltipPanel`] and hidden node.
+    /// the name, so the walk skips each [`TooltipPanel`] and hidden node. A
+    /// name the layout cuts with an ellipsis reads whole, so a check names
+    /// the item, not the panel width.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root = world
             .query::<(Entity, &Name)>()
@@ -578,7 +573,9 @@ mod smoke {
             {
                 continue;
             }
-            if let Some(text) = world.get::<Text>(entity) {
+            if let Some(full) = world.get::<EllipsisText>(entity) {
+                texts.push(full.0.clone());
+            } else if let Some(text) = world.get::<Text>(entity) {
                 texts.push(text.0.clone());
             }
             if let Some(span) = world.get::<TextSpan>(entity) {
@@ -727,19 +724,8 @@ mod smoke {
             .collect();
         assert_eq!(
             plan,
-            [
-                "0/1",
-                " x ",
-                "Silicon",
-                "1",
-                " x ",
-                "Iron plate",
-                "10 s",
-                "1",
-                " x ",
-                "Circuit"
-            ],
-            "the requested batch has only its own time and inputs"
+            ["Required materials cannot be obtained."],
+            "craft_sandbox: a blocked plan names its reason and lists no steps"
         );
         info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
@@ -749,20 +735,20 @@ mod smoke {
         assert_eq!(
             recipe,
             [
-                "1",
-                " x ",
+                "0/1",
+                " × ",
                 "Silicon",
                 "1",
-                " x ",
+                " × ",
                 "Iron plate",
                 "10 s",
                 "1",
-                " x ",
+                " × ",
                 "Circuit"
             ],
-            "craft_sandbox: the Recipe row shows one authored Circuit batch"
+            "craft_sandbox: the one Recipe row is the asked batch, Silicon short"
         );
-        info!("craft_sandbox: PASS the Recipe row reads one circuit batch: {recipe:?}");
+        info!("craft_sandbox: PASS the Recipe row reads the asked circuit batch: {recipe:?}");
     }
 
     const SILICON_HOVER: &str = "CraftSandboxSilicon";
@@ -899,13 +885,16 @@ mod smoke {
             (BATCHES, 4),
             "craft_sandbox: two of four batches"
         );
-        let card = texts_under(world, "CraftCardPanel");
-        for line in ["PDC round x150", "16 s"] {
-            assert!(
-                card.contains(&line.to_string()),
-                "craft_sandbox: the card reads {line:?}: {card:?}"
-            );
-        }
+        let card = drawn_texts_under(world, "CraftCardPanel");
+        assert!(
+            card.windows(3)
+                .any(|run| run == ["300", " × ", "PDC round"]),
+            "craft_sandbox: the recipe makes 300 PDC rounds in two batches: {card:?}"
+        );
+        assert!(
+            card.contains(&"16 s".to_string()),
+            "craft_sandbox: the card reads 16 s: {card:?}"
+        );
         let make = world
             .query::<(&Name, &VerbGate)>()
             .iter(world)
@@ -931,41 +920,51 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The hull plate card makes one hull plate from an iron plate.
+    /// The hull plate card makes one hull plate from an iron plate, in its
+    /// one recipe row, with no step to feed it.
     fn assert_the_hull_plate(world: &mut World) {
-        let chain: Vec<_> = drawn_texts_under(world, CRAFT_CHAIN)
+        let recipe: Vec<_> = drawn_texts_under(world, CRAFT_RECIPE)
             .into_iter()
             .filter(|text| !text.trim().is_empty())
             .collect();
         assert_eq!(
-            chain,
-            ["1", " x ", "Iron plate", "4 s", "1", " x ", "Hull plate"]
+            recipe,
+            ["1", " × ", "Iron plate", "4 s", "1", " × ", "Hull plate"]
         );
-        info!("craft_sandbox: PASS the hull plate plan: {chain:?}");
+        let chain: Vec<_> = drawn_texts_under(world, CRAFT_CHAIN)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        assert!(
+            chain.is_empty(),
+            "craft_sandbox: no feeding step: {chain:?}"
+        );
+        info!("craft_sandbox: PASS the hull plate plan: {recipe:?}");
     }
 
-    /// The plate step runs first, then the panel step, then the kit step.
+    /// The kit step is the one recipe row; the panel and plate steps feed it
+    /// under CRAFTING PLAN.
     fn assert_the_plan(world: &mut World) {
         let names = ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"];
-        let chain: Vec<String> = drawn_texts_under(world, CRAFT_CHAIN)
-            .into_iter()
-            .filter(|text| names.contains(&text.as_str()))
-            .collect();
+        let read = |world: &mut World, name: &str| -> Vec<String> {
+            drawn_texts_under(world, name)
+                .into_iter()
+                .filter(|text| names.contains(&text.as_str()))
+                .collect()
+        };
+        let recipe = read(world, CRAFT_RECIPE);
+        assert_eq!(
+            recipe,
+            ["Hull plate", "Panel", "Repair kit"],
+            "craft_sandbox: the one recipe row is the kit step"
+        );
+        let chain = read(world, CRAFT_CHAIN);
         assert_eq!(
             chain,
-            [
-                "Iron plate",
-                "Hull plate",
-                "Iron plate",
-                "Ceramic",
-                "Panel",
-                "Hull plate",
-                "Panel",
-                "Repair kit",
-            ],
-            "craft_sandbox: the step chain runs in craft order, the kit step last"
+            ["Iron plate", "Ceramic", "Panel", "Iron plate", "Hull plate",],
+            "craft_sandbox: the plan lists the feeding steps, nearest to the kit first"
         );
-        info!("craft_sandbox: PASS the repair kit's step chain runs in craft order: {chain:?}");
+        info!("craft_sandbox: PASS the repair kit's plan: {recipe:?} from {chain:?}");
     }
 
     /// One Craft queued the repair kit's hull plates and panel before it,
