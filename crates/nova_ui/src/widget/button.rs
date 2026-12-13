@@ -569,6 +569,11 @@ impl ButtonSpec {
         self
     }
 
+    /// Reserve this button's space without drawing or adding a control.
+    pub fn footprint(self) -> impl Bundle {
+        (button_layout(self), Visibility::Hidden, Pickable::IGNORE)
+    }
+
     /// An icon before the label. With an empty label the button is a
     /// [`CONTROL_H`] square.
     pub fn icon(mut self, icon: Handle<Image>) -> Self {
@@ -592,15 +597,29 @@ const LABEL_GAP: f32 = 6.0;
 /// An EMPTY `text` spawns no label span at all, which is how a caller that
 /// spawns its own content (an icon) gets a button with nothing else in it.
 pub fn button(spec: ButtonSpec) -> impl Bundle {
+    let variant = spec.variant;
+    (
+        button_layout(spec),
+        ThemedButton,
+        variant,
+        Button,
+        Hovered::default(),
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+    )
+}
+
+/// The same intrinsic size for a button and its passive footprint.
+fn button_layout(spec: ButtonSpec) -> impl Bundle {
     let ButtonSpec {
         text,
-        variant,
         block,
         key,
         fill,
         size,
         icon,
         square,
+        ..
     } = spec;
     let (height, font_size) = size.height_and_font();
     let (pad_x, min_w) = size.pad_and_min_width();
@@ -643,12 +662,6 @@ pub fn button(spec: ButtonSpec) -> impl Bundle {
             flex_shrink: if fill { 1.0 } else { 0.0 },
             ..default()
         },
-        ThemedButton,
-        variant,
-        Button,
-        Hovered::default(),
-        BorderColor::all(Color::NONE),
-        BackgroundColor(Color::NONE),
         Children::spawn(SpawnWith(move |parent: &mut RelatedSpawner<ChildOf>| {
             if block {
                 parent.spawn((

@@ -8,8 +8,9 @@
 //! whole strip and its time, the running section, the sections taken, under
 //! them one tile per part that names what the strip recovered so far over
 //! what it plans to give, Take all beside the Cargo meter, and Take credits
-//! beside the wreck's balance ([`place_loot_row`]). The Cargo meter stacks
-//! the player's hold, the wreck's cargo and the parts still to come in hold
+//! beside the wreck's balance ([`place_loot_row`]). An empty Credits row
+//! keeps its space without a control. The Cargo meter stacks the player's
+//! hold, the wreck's cargo and the parts still to come in hold
 //! order up to the capacity, and outlines past a capacity mark the mass
 //! that would not fit ([`cargo_meter`]). Its legend stands in the figure
 //! column while the lists stand side by side, else in a row under the bar. Every meter's bar shares one grid track, so the
@@ -84,8 +85,8 @@ use nova_ui::{
 };
 
 use super::{
-    loot_text, take_loot, InventoryLayoutType, InventoryListType, InventoryRuntime, InventoryShips,
-    LootPart, LootPartType, LootRow,
+    items::TAKE_CREDITS_LABEL, loot_text, take_loot, InventoryLayoutType, InventoryListType,
+    InventoryRuntime, InventoryShips, LootPart, LootPartType, LootRow,
 };
 use crate::{
     hull::design_section_code,
@@ -269,10 +270,12 @@ pub(crate) struct StripStepRow;
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct StripLootSlot(pub(crate) LootPartType);
 
-/// A cell of the Credits row, shown while the block holds a shown Take
-/// credits.
+/// Layout nodes that keep the Credits row in place at zero balance.
 #[derive(Component)]
-pub(crate) struct StripCreditsRow;
+pub(crate) enum StripCreditsCell {
+    Footprint,
+    Label,
+}
 
 /// The widest a meter's bar gets, in logical px. The bar track shrinks from
 /// it, down to [`STRIP_BAR_MIN_W`], before a figure leaves the block.
@@ -714,22 +717,28 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &Interf
             ));
             block.spawn((StripLootSlot(LootPartType::TakeAll), action_slot()));
             spawn_cargo_cells(block, icons);
+            block
+                .spawn((
+                    StripLootSlot(LootPartType::TakeCredits),
+                    action_slot(),
+                    Pickable::IGNORE,
+                ))
+                .with_child((
+                    StripCreditsCell::Footprint,
+                    ButtonSpec::row(TAKE_CREDITS_LABEL).footprint(),
+                ));
             block.spawn((
-                StripLootSlot(LootPartType::TakeCredits),
-                StripCreditsRow,
-                action_slot(),
-            ));
-            block.spawn((
-                StripCreditsRow,
+                StripCreditsCell::Label,
                 text("Credits", TextRole::Label),
                 TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                Visibility::Hidden,
             ));
             block.spawn((
                 StripLootSlot(LootPartType::Balance),
-                StripCreditsRow,
                 Node {
                     grid_column: GridPlacement::span(2),
-                    justify_content: JustifyContent::FlexEnd,
+                    align_self: AlignSelf::Stretch,
+                    align_items: AlignItems::Center,
                     ..default()
                 },
             ));
@@ -1426,9 +1435,9 @@ impl StripCargoNodes<'_, '_> {
 }
 
 /// Keep each [`LootPart`] where the strip block's display puts it: in its
-/// [`StripLootSlot`] while the block shows, with the Credits row shown while
-/// Take credits is; else in the [`LootRow`] under the block, in
-/// [`LootPartType`] order, so Take all and Take credits stay in reach where
+/// [`StripLootSlot`] while the block shows, with a passive footprint in
+/// place of Take credits at zero balance; else in the [`LootRow`] under the
+/// block, in [`LootPartType`] order, so the actions stay in reach where
 /// the block is hidden (a lootable living station, or the Ship or Craft list
 /// while one list shows). The row shows while it holds the parts. Runs after
 /// [`update_strip_block`], which sets that display.
@@ -1436,22 +1445,36 @@ pub(crate) fn place_loot_row(
     mut commands: Commands,
     q_block: Query<&Node, With<StripBlock>>,
     q_slots: Query<(Entity, &StripLootSlot)>,
-    q_parts: Query<(Entity, &LootPart, &ChildOf, Option<&VerbGate>)>,
+    q_parts: Query<(Entity, &LootPart, &ChildOf)>,
     q_children: Query<&Children>,
     mut q_row: Query<(Entity, &mut Node), (With<LootRow>, Without<StripBlock>)>,
-    mut q_credits: Query<&mut Node, (With<StripCreditsRow>, Without<StripBlock>, Without<LootRow>)>,
+    mut q_credits: Query<
+        (&StripCreditsCell, &mut Node, &mut Visibility),
+        (Without<StripBlock>, Without<LootRow>),
+    >,
 ) {
     let (Ok(block), Ok((row, mut row_node))) = (q_block.single(), q_row.single_mut()) else {
         return;
     };
     let in_block = block.display != Display::None;
-    let mut parts: Vec<(LootPartType, Entity)> = q_parts
-        .iter()
-        .map(|(entity, part, _, _)| (part.0, entity))
-        .collect();
-    parts.sort_unstable();
-    if in_block {
-        for (entity, part, parent, _) in &q_parts {
+    let mut parts = Vec::new();
+    for (entity, part, parent) in &q_parts {
+        parts.push((part.0, entity));
+        let was_in_block = parent.parent() != row;
+        if part.0 == LootPartType::Balance && in_block != was_in_block {
+            // Its digits must not size the Strip grid tracks or the Credits row.
+            commands
+                .entity(entity)
+                .entry::<Node>()
+                .and_modify(move |mut node| {
+                    (node.position_type, node.right) = if in_block {
+                        (PositionType::Absolute, Val::Px(0.0))
+                    } else {
+                        (PositionType::Relative, Val::Auto)
+                    };
+                });
+        }
+        if in_block {
             let slot = q_slots
                 .iter()
                 .find(|(_, slot)| slot.0 == part.0)
@@ -1461,7 +1484,9 @@ pub(crate) fn place_loot_row(
                 commands.entity(slot).add_child(entity);
             }
         }
-    } else {
+    }
+    if !in_block {
+        parts.sort_unstable();
         let order: Vec<Entity> = parts.iter().map(|(_, entity)| *entity).collect();
         let held = q_children
             .get(row)
@@ -1479,18 +1504,28 @@ pub(crate) fn place_loot_row(
         row_node.display = row_display;
     }
     let credits_shown = in_block
-        && q_parts.iter().any(|(_, part, _, gate)| {
-            part.0 == LootPartType::TakeCredits
-                && gate.is_some_and(|gate| *gate != VerbGate::Hidden)
-        });
-    let credits_display = if credits_shown {
-        Display::Flex
-    } else {
-        Display::None
-    };
-    for mut node in &mut q_credits {
-        if node.display != credits_display {
-            node.display = credits_display;
+        && parts
+            .iter()
+            .any(|(part, _)| *part == LootPartType::TakeCredits);
+    for (cell, mut node, mut visibility) in &mut q_credits {
+        match cell {
+            StripCreditsCell::Footprint => {
+                let display = if credits_shown {
+                    Display::None
+                } else {
+                    Display::Flex
+                };
+                if node.display != display {
+                    node.display = display;
+                }
+            }
+            StripCreditsCell::Label => {
+                visibility.set_if_neq(if credits_shown {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+            }
         }
     }
 }

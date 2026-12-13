@@ -177,7 +177,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory details and hovers share item facts and original batches. Craft shows a separate final-first live plan with shortage ratios and totals. A refused move shows the room or balance in red.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
-- Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
+- Inventory: Strip, Take all and Take credits share an action column beside equal-width meters. The Credits row stays in place when empty. Without the block, the available actions sit over the lists.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.

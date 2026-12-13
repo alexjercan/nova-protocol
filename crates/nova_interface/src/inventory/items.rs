@@ -76,6 +76,7 @@ pub const INVENTORY_TARGET: &str = "InventoryTarget";
 pub const INVENTORY_TAKE_ALL: &str = "InventoryTakeAll";
 /// The name of the loot row's Take credits verb.
 pub const INVENTORY_TAKE_CREDITS: &str = "InventoryTakeCredits";
+pub(super) const TAKE_CREDITS_LABEL: &str = "Take credits";
 /// The name of the draft's Weight figure.
 pub const INVENTORY_TOTAL_WEIGHT: &str = "InventoryTotalWeight";
 /// The name of the draft's price figure: what a trade pays or earns.
@@ -1269,38 +1270,32 @@ fn rebuild_section(
         (&view.loot, view.credits, q_parts.p4().single())
     {
         commands.entity(row).with_children(|row| {
-            row.spawn((
-                LootPart(LootPartType::Balance),
-                Node {
-                    display: if *take_credits == VerbGate::Hidden {
-                        Display::None
-                    } else {
-                        Display::Flex
+            if *take_credits != VerbGate::Hidden {
+                row.spawn((
+                    LootPart(LootPartType::Balance),
+                    value_unit_toned(
+                        cr_digits(u64::from(balance)),
+                        "cr",
+                        UiColorType::TextSecondary,
+                    ),
+                ));
+                gated_verb(
+                    row,
+                    INVENTORY_TAKE_CREDITS.to_string(),
+                    ButtonSpec::row(TAKE_CREDITS_LABEL),
+                    take_credits.clone(),
+                )
+                .insert(LootPart(LootPartType::TakeCredits))
+                .observe(
+                    |activate: On<Activate>,
+                     q_gate: Query<&VerbGate>,
+                     mut actions: MessageWriter<CreditTakeCommand>| {
+                        if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
+                            actions.write(CreditTakeCommand);
+                        }
                     },
-                    ..default()
-                },
-                value_unit_toned(
-                    cr_digits(u64::from(balance)),
-                    "cr",
-                    UiColorType::TextSecondary,
-                ),
-            ));
-            gated_verb(
-                row,
-                INVENTORY_TAKE_CREDITS.to_string(),
-                ButtonSpec::row("Take credits"),
-                take_credits.clone(),
-            )
-            .insert(LootPart(LootPartType::TakeCredits))
-            .observe(
-                |activate: On<Activate>,
-                 q_gate: Query<&VerbGate>,
-                 mut actions: MessageWriter<CreditTakeCommand>| {
-                    if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
-                        actions.write(CreditTakeCommand);
-                    }
-                },
-            );
+                );
+            }
             gated_verb(
                 row,
                 INVENTORY_TAKE_ALL.to_string(),
@@ -1396,11 +1391,33 @@ fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
                 slot.spawn(state_chip("Refused", StateChipType::Fault));
             }
             if let Some(credits) = view.credits {
-                slot.spawn(value_unit_toned(
-                    cr_digits(u64::from(credits)),
-                    "cr",
-                    UiColorType::TextSecondary,
-                ));
+                let balance = |credits| {
+                    value_unit_toned(
+                        cr_digits(u64::from(credits)),
+                        "cr",
+                        UiColorType::TextSecondary,
+                    )
+                };
+                if view.loot.is_some() {
+                    // A change in the balance must not move the Target meter
+                    // to a different line when the wreck is looted.
+                    let cell = || Node {
+                        grid_row: GridPlacement::start(1),
+                        grid_column: GridPlacement::start(1),
+                        ..default()
+                    };
+                    slot.spawn(Node {
+                        display: Display::Grid,
+                        justify_items: JustifyItems::End,
+                        ..default()
+                    })
+                    .with_children(|digits| {
+                        digits.spawn((cell(), balance(credits)));
+                        digits.spawn((cell(), balance(u32::MAX), Visibility::Hidden));
+                    });
+                } else {
+                    slot.spawn(balance(credits));
+                }
             }
             if let Some((fill, value, unit)) = &view.meter {
                 slot.spawn(Node {

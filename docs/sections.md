@@ -575,8 +575,10 @@ what is in cargo now. The block is a grid of action, label, bar and
 figure tracks; every bar shares one track, so the bars are one width. Take
 all stands in the action column of the Cargo row, and Take credits in a
 Credits row with the wreck's balance as its figure (`place_loot_row` moves
-each `LootPart` into its `StripLootSlot`); where the block is hidden, the same
-verbs stand in a row over the lists. Take all
+each `LootPart` into its `StripLootSlot`). At zero balance the row is blank,
+but a passive button footprint keeps the action track and row the same size.
+The balance is drawn without sizing the grid. Where the block is hidden, the
+available verbs stand in a row over the lists. Take all
 writes `TakeAllCommand`: `plan_loot_take` plans
 what fits of every cargo stack in id order, then of every stack in a dead
 station's `StationStorage` (`LootTake::taken_stored`, the player's own
