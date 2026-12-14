@@ -9,13 +9,34 @@
 use bevy::prelude::*;
 use nova_command::prelude::*;
 
-use crate::{cheats, inspect, lookup::answered, movement, settings};
+use crate::{
+    cheats, inspect,
+    lookup::{self, answered},
+    movement, settings,
+};
+
+/// The commands whose whole answer is scenario internals a player never sees
+/// in game: the variables, the encounter catalog, and an encounter fired by
+/// id. Refused under [`PlayerScopedCommands`].
+const SCENARIO_INTERNALS: [&str; 3] = ["variables", "encounters", "encounter start"];
 
 /// Run one command against the live world.
 ///
 /// The single execution point: the CRT prompt and the process channel both
 /// arrive here, so neither can grow a command the other does not have.
 pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResult {
+    // Checked here for the same reason as the cheat lock below: a command
+    // that forgot to ask would be a silent leak.
+    if lookup::scoped(world) && SCENARIO_INTERNALS.contains(&invocation.name) {
+        return CommandResult::refused(
+            invocation.name,
+            invocation.class,
+            format!(
+                "{}: not available in a channel session; it reads scenario internals",
+                invocation.name
+            ),
+        );
+    }
     // The launch lock and arming are checked once, here, rather than in each
     // cheat: a class is the permission model, and a cheat that forgot to ask
     // would be a silent hole. The lock comes first and covers the arming
@@ -273,6 +294,197 @@ mod tests {
                 CommandStatus::Refused,
                 "{} ran under the launch lock",
                 spec.name
+            );
+        }
+    }
+
+    /// Run one catalog command with its argument words.
+    fn run(world: &mut World, name: &str, args: &[&str]) -> CommandResult {
+        let spec = command_spec(name).expect("the command is in the catalog");
+        execute(
+            world,
+            &CommandInvocation {
+                name: spec.name,
+                class: spec.class,
+                args: args.iter().map(ToString::to_string).collect(),
+            },
+        )
+    }
+
+    /// One root with one damaged section.
+    fn hull(world: &mut World, id: &str, section: &str) -> Entity {
+        use nova_events::prelude::EntityId;
+        use nova_gameplay::prelude::{Health, SectionMarker, SpaceshipRootMarker};
+
+        let ship = world
+            .spawn((SpaceshipRootMarker, EntityId(id.to_string())))
+            .id();
+        world.spawn((
+            SectionMarker,
+            EntityId(section.to_string()),
+            ChildOf(ship),
+            Health {
+                current: 50.0,
+                max: 100.0,
+            },
+        ));
+        ship
+    }
+
+    /// A channel session on an armed run: the hull the player controls,
+    /// `tug`, and a raider it does not own.
+    fn scoped_world() -> (World, Entity, Entity) {
+        let mut world = bare_world();
+        world.insert_resource(PlayerScopedCommands);
+        world
+            .resource_mut::<nova_gameplay::prelude::RunCheats>()
+            .arm();
+        let tug = hull(&mut world, "tug", "drive");
+        world
+            .entity_mut(tug)
+            .insert(nova_gameplay::prelude::PlayerSpaceshipMarker);
+        let raider = hull(&mut world, "raider", "raider_gun");
+        (world, tug, raider)
+    }
+
+    /// Under the scope a hull the player does not own and an id no hull has
+    /// give the same reply, read or cheat, so no reply confirms the hull.
+    #[test]
+    fn a_scoped_session_answers_an_unowned_hull_as_an_id_no_hull_has() {
+        let (mut world, _, raider) = scoped_world();
+        let lines: [(&str, &[&str]); 4] = [
+            ("ship", &["raider"]),
+            ("sections", &["raider"]),
+            ("section", &["raider", "raider_gun"]),
+            ("repair", &["raider"]),
+        ];
+        let present: Vec<CommandResult> = lines
+            .iter()
+            .map(|(name, args)| run(&mut world, name, args))
+            .collect();
+        world.despawn(raider);
+        let absent: Vec<CommandResult> = lines
+            .iter()
+            .map(|(name, args)| run(&mut world, name, args))
+            .collect();
+
+        assert_eq!(present, absent);
+        for result in &present {
+            assert_eq!(result.status, CommandStatus::Error, "{}", result.command);
+            assert_eq!(
+                result.detail, "no ship named 'raider' (owned: tug)",
+                "{}",
+                result.command
+            );
+        }
+    }
+
+    /// `@lock` on a hull the player does not own reads as a lock on a rock.
+    #[test]
+    fn a_scoped_lock_on_an_unowned_hull_reads_as_a_lock_on_no_hull() {
+        use nova_events::prelude::EntityId;
+        use nova_ship::prelude::TravelLock;
+
+        let (mut world, tug, raider) = scoped_world();
+        let rock = world.spawn(EntityId("rock".to_string())).id();
+        let mut replies = |target| {
+            world.entity_mut(tug).insert(TravelLock(Some(target)));
+            [
+                run(&mut world, "ship", &["@lock"]),
+                run(&mut world, "repair", &["@lock"]),
+            ]
+        };
+        let on_raider = replies(raider);
+        let on_rock = replies(rock);
+
+        assert_eq!(on_raider, on_rock);
+        assert_eq!(
+            on_raider[0].detail,
+            "'@lock': your travel lock is not on an owned hull"
+        );
+    }
+
+    /// `ships`, `stations` and `status` cover every live hull outside a channel
+    /// session and only the owned ones in it.
+    #[test]
+    fn a_scoped_session_lists_and_counts_only_owned_hulls() {
+        use nova_gameplay::prelude::{
+            OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, StationMarker,
+        };
+
+        let (mut world, _, _) = scoped_world();
+        world.remove_resource::<PlayerScopedCommands>();
+        let escort = hull(&mut world, "escort", "escort_drive");
+        world.entity_mut(escort).insert(PlayerFleetMarker);
+        let parked = hull(&mut world, "parked", "parked_drive");
+        world.entity_mut(parked).insert(OwnedShipMarker);
+        let yard = hull(&mut world, "yard", "yard_bay");
+        world
+            .entity_mut(yard)
+            .insert((StationMarker, OwnedStationMarker));
+        let depot = hull(&mut world, "depot", "depot_bay");
+        world.entity_mut(depot).insert(StationMarker);
+        let listed = |world: &mut World| {
+            ["ships", "stations", "status"].map(|name| {
+                let result = run(world, name, &[]);
+                let rows: Vec<String> = result.rows.into_iter().map(|row| row.text).collect();
+                (result.detail, rows.join("\n"))
+            })
+        };
+
+        let [ships, stations, status] = listed(&mut world);
+        assert_eq!(ships.0, "6 live");
+        assert!(ships.1.contains("raider") && ships.1.contains("depot"));
+        assert_eq!(stations.0, "2 live");
+        assert!(status.1.contains("SHIPS ........ 6 live"), "{}", status.1);
+
+        world.insert_resource(PlayerScopedCommands);
+        let [ships, stations, status] = listed(&mut world);
+        assert_eq!(ships.0, "4 owned");
+        assert_eq!(stations.0, "1 owned");
+        for (_, rows) in [&ships, &stations] {
+            assert!(
+                !rows.contains("raider") && !rows.contains("depot"),
+                "{rows}"
+            );
+        }
+        assert!(status.1.contains("SHIPS ........ 4 owned"), "{}", status.1);
+    }
+
+    /// Outside a channel session a command still names any live hull.
+    #[test]
+    fn without_the_scope_a_command_names_a_hull_the_player_does_not_own() {
+        let (mut world, _, _) = scoped_world();
+        world.remove_resource::<PlayerScopedCommands>();
+        let ship = run(&mut world, "ship", &["raider"]);
+        assert_eq!(ship.status, CommandStatus::Ok, "{}", ship.detail);
+        let repair = run(&mut world, "repair", &["raider"]);
+        assert_eq!(repair.status, CommandStatus::Ok, "{}", repair.detail);
+    }
+
+    /// The scenario's variables and encounters are no player's to read, so a
+    /// channel session refuses every command that names them.
+    #[test]
+    fn a_scoped_session_refuses_variables_and_encounters() {
+        use nova_scenario::prelude::{NovaEventWorld, VariableLiteral};
+
+        let (mut world, _, _) = scoped_world();
+        let mut events = NovaEventWorld::default();
+        events.insert_variable("raider_alive".to_string(), VariableLiteral::Boolean(true));
+        world.insert_resource(events);
+        world.init_resource::<nova_gameplay::prelude::GameEncounters>();
+        let lines: [(&str, &[&str]); 4] = [
+            ("variables", &[]),
+            ("variables", &["raider_alive"]),
+            ("encounters", &[]),
+            ("encounter start", &["ambush"]),
+        ];
+        for (name, args) in lines {
+            let result = run(&mut world, name, args);
+            assert_eq!(result.status, CommandStatus::Refused, "{name}");
+            assert_eq!(
+                result.detail,
+                format!("{name}: not available in a channel session; it reads scenario internals")
             );
         }
     }

@@ -283,8 +283,12 @@ The monitor sounds like it looks, when SND is up: a key tick per character, a he
 
 <!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs.
      Launch lock: crates/nova_gameplay/src/cheats.rs CheatsLockedAtLaunch,
-     checked in crates/nova_console/src/dispatch.rs execute. -->
+     checked in crates/nova_console/src/dispatch.rs execute.
+     Command scope: crates/nova_command/src/scope.rs PlayerScopedCommands,
+     applied in crates/nova_console/src/lookup.rs, dispatch.rs, completion.rs. -->
 
 The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting` or `cheat`) and its result. The first three classes are the normal group. There is no separate wire vocabulary to learn or to drift. The line may start with `;`, the key that opens the prompt: `{"tick":120,"command":";graphics low"}` is the same line.
 
 A channel session refuses every cheat, `cheats enable` included, unless the game was launched with `--cheats`. The refusal holds for lines typed into the prompt and for an armed save you load. `--cheats` arms nothing by itself: `cheats enable` still arms and marks the run.
+
+A channel session's commands answer only about what you own: the hull you control, your fleet, your other ships and your stations. Any other hull reads as an id no hull has, `ships` and `status` list and count only yours, <kbd>Tab</kbd> offers only their ids, and `variables`, `encounters` and `encounter start` are refused.

@@ -9,9 +9,13 @@
 //! travel lock is on. An alias is no id: every saved, docked or worker record
 //! names a hull by its real id, and an answer echoes that id. A bare `player`
 //! or `lock` is an ordinary id.
+//!
+//! Under [`PlayerScopedCommands`] every hull lookup here sees only the hulls
+//! the player owns ([`OwnedHull`]). A hull the player does not own then reads
+//! exactly as an id no hull has, so no answer confirms that it exists.
 
-use bevy::prelude::*;
-use nova_command::prelude::{CommandClass, CommandResult};
+use bevy::{ecs::query::QueryFilter, prelude::*};
+use nova_command::prelude::{CommandClass, CommandResult, PlayerScopedCommands};
 use nova_events::prelude::{EntityId, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::live_ship_sections;
@@ -50,10 +54,45 @@ impl Found {
     }
 }
 
-/// Every live ship, as `(entity, id)`, sorted by id so two listings of an
-/// unchanged world read the same.
+/// A hull the player owns: the one it controls, a fleet escort, an owned
+/// ship it does not fly, or an owned station. The set a scoped command may
+/// name.
+pub(crate) type OwnedHull = Or<(
+    With<PlayerSpaceshipMarker>,
+    With<PlayerFleetMarker>,
+    With<OwnedShipMarker>,
+    With<OwnedStationMarker>,
+)>;
+
+/// Whether commands answer only about what the player owns.
+pub(crate) fn scoped(world: &World) -> bool {
+    world.contains_resource::<PlayerScopedCommands>()
+}
+
+/// What a hull listing holds, as a miss and a count name it: `live`, or
+/// `owned` under [`PlayerScopedCommands`].
+pub fn hull_scope(world: &World) -> &'static str {
+    if scoped(world) {
+        "owned"
+    } else {
+        "live"
+    }
+}
+
+/// Every live ship a command may name, as `(entity, id)`, sorted by id so
+/// two listings of an unchanged world read the same. Only owned hulls under
+/// [`PlayerScopedCommands`].
 pub fn ships(world: &mut World) -> Vec<(Entity, String)> {
-    let mut query = world.query_filtered::<(Entity, &EntityId), With<SpaceshipRootMarker>>();
+    if scoped(world) {
+        roots::<(With<SpaceshipRootMarker>, OwnedHull)>(world)
+    } else {
+        roots::<With<SpaceshipRootMarker>>(world)
+    }
+}
+
+/// Every root `F` matches, as `(entity, id)`, sorted by id.
+fn roots<F: QueryFilter>(world: &mut World) -> Vec<(Entity, String)> {
+    let mut query = world.query_filtered::<(Entity, &EntityId), F>();
     let mut found: Vec<(Entity, String)> = query
         .iter(world)
         .map(|(entity, id)| (entity, id.0.clone()))
@@ -76,7 +115,10 @@ pub fn ship(world: &mut World, id: &str) -> Found {
             Found::One(hull) => locked(world, hull),
             none => none,
         },
-        _ => resolve(ships(world), id, "ship", "live"),
+        _ => {
+            let scope = hull_scope(world);
+            resolve(ships(world), id, "ship", scope)
+        }
     }
 }
 
@@ -96,8 +138,9 @@ fn controlled(world: &mut World) -> Found {
     }
 }
 
-/// The live hull the travel lock of `hull` is on. A lock may also hold a
-/// rock, a planet or a beacon, and those are no hull.
+/// The hull a command may name that the travel lock of `hull` is on. A lock
+/// may also hold a rock, a planet or a beacon, and those are no hull; under
+/// [`PlayerScopedCommands`] a hull the player does not own reads the same.
 fn locked(world: &mut World, hull: Entity) -> Found {
     let Some(target) = world.get::<TravelLock>(hull).and_then(|lock| lock.0) else {
         return Found::Missing(format!("'{LOCK_ALIAS}': you have no travel lock"));
@@ -105,13 +148,16 @@ fn locked(world: &mut World, hull: Entity) -> Found {
     if ships(world).iter().any(|(ship, _)| *ship == target) {
         Found::One(target)
     } else {
-        Found::Missing(format!(
-            "'{LOCK_ALIAS}': your travel lock is not on a live hull"
-        ))
+        let hull = if scoped(world) {
+            "an owned hull"
+        } else {
+            "a live hull"
+        };
+        Found::Missing(format!("'{LOCK_ALIAS}': your travel lock is not on {hull}"))
     }
 }
 
-/// Every live station, as `(entity, id)`, sorted by id.
+/// Every live station a command may name, as `(entity, id)`, sorted by id.
 pub fn stations(world: &mut World) -> Vec<(Entity, String)> {
     let mut found = ships(world);
     found.retain(|(entity, _)| world.entity(*entity).contains::<StationMarker>());
@@ -129,7 +175,8 @@ pub fn station(world: &mut World, id: &str) -> Found {
             found => found,
         };
     }
-    resolve(stations(world), id, "station", "live")
+    let scope = hull_scope(world);
+    resolve(stations(world), id, "station", scope)
 }
 
 /// The live ship a command with an optional target acts on: the hull the

@@ -26,13 +26,14 @@ pub fn status(world: &mut World) -> CommandResult {
         .copied()
         .unwrap_or_default();
     let ships = lookup::ships(world).len();
+    let scope = lookup::hull_scope(world);
     let objectives = world
         .get_resource::<GameObjectives>()
         .map_or(0, |objectives| objectives.objectives.len());
     let line = world_line(world);
     CommandResult::ok("status", CLASS, line.clone()).with_rows(vec![
         TerminalRow::info(format!("WORLD ........ {line}")),
-        TerminalRow::output(format!("SHIPS ........ {ships} live")),
+        TerminalRow::output(format!("SHIPS ........ {ships} {scope}")),
         TerminalRow::output(format!("OBJECTIVES ... {objectives} open")),
         TerminalRow::output(format!("CHEATS ....... {}", cheats.banner())),
     ])
@@ -63,12 +64,13 @@ pub fn scenario(world: &mut World) -> CommandResult {
     ])
 }
 
-/// `ships`: every live hull, stations included, by id.
+/// `ships`: every live hull a command may name, stations included, by id.
 pub fn ships(world: &mut World) -> CommandResult {
     let ships = lookup::ships(world);
+    let scope = lookup::hull_scope(world);
     if ships.is_empty() {
-        return CommandResult::ok("ships", CLASS, "no ships are live")
-            .with_rows(vec![TerminalRow::warn("No ships are live.")]);
+        return CommandResult::ok("ships", CLASS, format!("no ships are {scope}"))
+            .with_rows(vec![TerminalRow::warn(format!("No ships are {scope}."))]);
     }
     let rows = ships
         .iter()
@@ -97,16 +99,17 @@ pub fn ships(world: &mut World) -> CommandResult {
             ]
         })
         .collect();
-    CommandResult::ok("ships", CLASS, format!("{} live", ships.len()))
+    CommandResult::ok("ships", CLASS, format!("{} {scope}", ships.len()))
         .with_rows(table(&["ID", "KIND", "SIDE", "INTEGRITY", "CONTROL"], rows))
 }
 
-/// `stations`: every live station by id.
+/// `stations`: every live station a command may name, by id.
 pub fn stations(world: &mut World) -> CommandResult {
     let stations = lookup::stations(world);
+    let scope = lookup::hull_scope(world);
     if stations.is_empty() {
-        return CommandResult::ok("stations", CLASS, "no stations are live")
-            .with_rows(vec![TerminalRow::warn("No stations are live.")]);
+        return CommandResult::ok("stations", CLASS, format!("no stations are {scope}"))
+            .with_rows(vec![TerminalRow::warn(format!("No stations are {scope}."))]);
     }
     let rows = stations
         .iter()
@@ -121,7 +124,7 @@ pub fn stations(world: &mut World) -> CommandResult {
             ]
         })
         .collect();
-    CommandResult::ok("stations", CLASS, format!("{} live", stations.len()))
+    CommandResult::ok("stations", CLASS, format!("{} {scope}", stations.len()))
         .with_rows(table(&["ID", "SIDE", "INTEGRITY", "TIER", "STATE"], rows))
 }
 

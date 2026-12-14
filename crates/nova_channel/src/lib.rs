@@ -37,6 +37,14 @@
 //! dispatcher checks before arming, for the `command` lane and the CRT prompt
 //! the `text`/`key` lanes can type into alike. `--cheats` arms nothing and
 //! marks nothing; `cheats enable` still does both.
+//!
+//! ## Command scope
+//!
+//! Every channel session, `--cheats` or not, inserts
+//! [`PlayerScopedCommands`]: a command answers only about what the player
+//! owns. A ship or station argument resolves only an owned hull, a miss lists
+//! only owned ids, and `variables`, `encounters` and `encounter start` are
+//! refused. Tab completion publishes the same owned set.
 #![warn(missing_docs)]
 
 pub mod apply;
@@ -49,6 +57,7 @@ use bevy::{
     time::TimeUpdateStrategy, window::PrimaryWindow,
 };
 use bevy_enhanced_input::prelude::EnhancedInputSystems;
+use nova_command::prelude::PlayerScopedCommands;
 use nova_gameplay::prelude::CheatsLockedAtLaunch;
 
 use crate::{
@@ -102,6 +111,7 @@ impl Plugin for NovaChannelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ChannelFrame>();
         app.init_resource::<ChannelAck>();
+        app.insert_resource(PlayerScopedCommands);
         if !self.cheats {
             app.insert_resource(CheatsLockedAtLaunch);
         }

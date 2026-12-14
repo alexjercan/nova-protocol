@@ -82,10 +82,18 @@ fn blocked(world: &mut World, hull: &Traveller, pose: &HullPose) -> Option<Strin
             Err(SectorSpotFaultType::Unloaded(coord)) => {
                 return Some(format!("{} is not loaded", coord.slug()));
             }
+            // Under the scope no body the player does not own is named: its
+            // id would confirm that it is there.
+            Err(SectorSpotFaultType::Held(_)) if lookup::scoped(world) => {
+                return Some("another body is to stand there".to_string());
+            }
             Err(SectorSpotFaultType::Held(id)) => return Some(format!("{id} is to stand there")),
         }
     }
     let body = body_in_the_way(world, hull.ship, pose.position, pose.rotation)?;
+    if lookup::scoped(world) && !lookup::ships(world).iter().any(|(ship, _)| *ship == body) {
+        return Some("another body is in the way".to_string());
+    }
     Some(format!("{} is in the way", lookup::ship_id(world, body)))
 }
 

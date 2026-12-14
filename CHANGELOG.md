@@ -354,6 +354,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Internals & Tooling
 
 - A `--channel` session refuses every cheat, `cheats enable` and typed prompt lines included, unless launched with `--cheats`. A `command` line may start with `;`. Agent Bench opts in.
+- A `--channel` session's commands answer only about hulls you own: any other id reads as unknown, Tab offers owned ids only, and `variables`, `encounters` and `encounter start` are refused.
 
 ## [0.18.0] - 2026-11-15
 

@@ -7,6 +7,9 @@
 //! command completes the moment it declares what its argument is. A ship
 //! argument also completes the [`PLAYER_ALIAS`] keyword, and [`LOCK_ALIAS`]
 //! while the travel lock is on a hull; the sections after one are its hull's.
+//!
+//! Under [`PlayerScopedCommands`] it publishes what the lookups resolve: the
+//! owned hulls and their sections and ports, and no variable or encounter.
 
 use bevy::prelude::*;
 use nova_command::prelude::*;
@@ -17,7 +20,10 @@ use nova_scenario::prelude::*;
 use nova_ship::prelude::{DockingSectionMarker, TravelLock};
 use nova_world::prelude::{loaded_sectors, FrozenSectors, SectorRoot};
 
-use crate::{cheats::UNLOCK_BANDS, lookup::Controlled};
+use crate::{
+    cheats::UNLOCK_BANDS,
+    lookup::{Controlled, OwnedHull},
+};
 
 /// Publish every live set the command catalog can complete against.
 ///
@@ -27,9 +33,11 @@ use crate::{cheats::UNLOCK_BANDS, lookup::Controlled};
 pub(crate) fn publish_live_values(
     mut terminal: ResMut<CommandTerminal>,
     mut published_ships: Local<Vec<String>>,
+    scope: Option<Res<PlayerScopedCommands>>,
     q_ships: Query<(Entity, &EntityId), With<SpaceshipRootMarker>>,
+    q_owned: Query<(), OwnedHull>,
     q_controlled: Query<(Entity, Option<&TravelLock>), Controlled>,
-    q_stations: Query<&EntityId, (With<SpaceshipRootMarker>, With<StationMarker>)>,
+    q_stations: Query<(Entity, &EntityId), (With<SpaceshipRootMarker>, With<StationMarker>)>,
     q_sections: Query<(&ChildOf, &EntityId, Has<DockingSectionMarker>), With<SectionMarker>>,
     q_sectors: Query<(Entity, &SectorRoot)>,
     frozen: Option<Res<FrozenSectors>>,
@@ -40,8 +48,10 @@ pub(crate) fn publish_live_values(
     events: Option<Res<NovaEventWorld>>,
     bindings: Option<Res<InputBindings>>,
 ) {
+    let scoped = scope.is_some();
     let mut ships: Vec<(Entity, String)> = q_ships
         .iter()
+        .filter(|(entity, _)| !scoped || q_owned.contains(*entity))
         .map(|(entity, id)| (entity, id.0.clone()))
         .collect();
     ships.sort_by(|left, right| left.1.cmp(&right.1));
@@ -78,7 +88,11 @@ pub(crate) fn publish_live_values(
         entries.push((format!("{}:{id}", live::SECTION), sections_of(*entity)));
         entries.push((format!("{}:{id}", live::PORT), ports_of(*entity)));
     }
-    let mut stations: Vec<String> = q_stations.iter().map(|id| id.0.clone()).collect();
+    let mut stations: Vec<String> = q_stations
+        .iter()
+        .filter(|(entity, _)| !scoped || q_owned.contains(*entity))
+        .map(|(_, id)| id.0.clone())
+        .collect();
     stations.sort_unstable();
     // A keyword is no hull of its own: it offers the sections of the hull it
     // names, and none while it names no hull.
@@ -127,7 +141,8 @@ pub(crate) fn publish_live_values(
             .collect();
         entries.push((live::ITEM.to_string(), ids));
     }
-    if let Some(encounters) = encounters {
+    // Scenario internals: the scope refuses the commands that take them.
+    if let Some(encounters) = encounters.filter(|_| !scoped) {
         let ids: Vec<String> = encounters.0.keys().map(ToString::to_string).collect();
         entries.push((live::ENCOUNTER.to_string(), ids));
     }
@@ -140,7 +155,7 @@ pub(crate) fn publish_live_values(
         ));
         entries.push((live::NODE.to_string(), nodes));
     }
-    if let Some(events) = events {
+    if let Some(events) = events.filter(|_| !scoped) {
         let mut names: Vec<String> = events.variables().map(|(key, _)| key.clone()).collect();
         names.sort_unstable();
         entries.push((live::VARIABLE.to_string(), names));
@@ -242,6 +257,56 @@ mod tests {
         for typed in ["repair @l", "repair @lock ", "station @"] {
             assert_eq!(completes(&mut app, typed), None, "{typed}");
         }
+    }
+
+    /// Under the scope Tab offers only what the lookups resolve: the owned
+    /// hulls and their sections, no other hull's id or section, and no
+    /// variable or encounter.
+    #[test]
+    fn a_scoped_session_completes_only_owned_hulls_and_no_scenario_internals() {
+        let mut app = App::new();
+        app.insert_resource(CommandTerminal::default());
+        app.insert_resource(PlayerScopedCommands);
+        let mut events = NovaEventWorld::default();
+        events.insert_variable("raider_alive".to_string(), VariableLiteral::Boolean(true));
+        app.insert_resource(events);
+        app.init_resource::<GameEncounters>();
+        app.add_systems(Update, publish_live_values);
+        let hull = |app: &mut App, id: &str, section: &str| {
+            let ship = app
+                .world_mut()
+                .spawn((SpaceshipRootMarker, EntityId(id.to_string())))
+                .id();
+            app.world_mut().spawn((
+                ChildOf(ship),
+                SectionMarker,
+                DockingSectionMarker,
+                EntityId(section.to_string()),
+            ));
+            ship
+        };
+        let tug = hull(&mut app, "tug", "nose");
+        let raider = hull(&mut app, "raider", "raider_gun");
+        let outpost = hull(&mut app, "outpost", "outpost_bay");
+        app.world_mut().entity_mut(outpost).insert(StationMarker);
+        app.world_mut()
+            .entity_mut(tug)
+            .insert((PlayerSpaceshipMarker, TravelLock(Some(raider))));
+        app.update();
+
+        let terminal = app.world().resource::<CommandTerminal>();
+        let values = terminal.live_values();
+        assert_eq!(values[live::SHIP], ["tug", PLAYER_ALIAS]);
+        assert!(values[live::STATION].is_empty());
+        assert_eq!(values[&format!("{}:tug", live::PORT)], ["nose"]);
+        for (token, offered) in values {
+            for hidden in ["raider", "raider_gun", "outpost", "outpost_bay"] {
+                assert!(!token.contains(hidden), "{token}");
+                assert!(!offered.iter().any(|value| value == hidden), "{token}");
+            }
+        }
+        assert!(!values.contains_key(live::VARIABLE));
+        assert!(!values.contains_key(live::ENCOUNTER));
     }
 
     #[test]
