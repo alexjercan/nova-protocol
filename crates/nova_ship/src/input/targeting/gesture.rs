@@ -180,6 +180,8 @@ pub(super) fn on_lock_clear_tap(
 mod tests {
     use std::time::Duration;
 
+    use nova_events::prelude::Meters;
+
     use super::*;
     use crate::input::player::test_support::spawn_flight_rig;
 
@@ -1142,6 +1144,97 @@ mod tests {
             combat_of(&app, ship),
             Some(enemy),
             "the completed dwell commits the combat lock"
+        );
+    }
+
+    /// A drifting cargo canister `meters` dead ahead of the player camera.
+    fn spawn_canister(app: &mut App, meters: f32) -> Entity {
+        use nova_gameplay::{asset_ref::AssetRef, test_support::test_items};
+
+        app.world_mut()
+            .spawn((
+                cargo_canister(
+                    CargoCanister::new(&test_items(), &ItemRoleType::HullPlate.into(), 1),
+                    Transform::from_xyz(0.0, 0.0, -Meters(meters).to_engine()),
+                    Vec3::ZERO,
+                    AssetRef::from("canister.glb#Scene0"),
+                ),
+                CargoCanisterRuntimeId(0),
+            ))
+            .id()
+    }
+
+    fn move_ahead(app: &mut App, body: Entity, meters: f32) {
+        app.world_mut().entity_mut(body).insert(Transform::from_xyz(
+            0.0,
+            0.0,
+            -Meters(meters).to_engine(),
+        ));
+    }
+
+    fn sees(app: &App, ship: Entity, body: Entity) -> bool {
+        app.world()
+            .get::<SensorContacts>(ship)
+            .unwrap()
+            .get(body)
+            .is_some()
+    }
+
+    /// A lowered Ctrl hold travel-locks a cargo canister out to its 2 km
+    /// fresh-lock range and not past it; the held lock keeps the shared
+    /// range hysteresis, and a raised hold still never combat-locks it.
+    #[test]
+    fn a_travel_sweep_locks_a_canister_inside_two_km_but_not_past_it() {
+        let (mut app, ship) = gesture_app();
+        let canister = spawn_canister(&mut app, 2_010.0);
+
+        press_ctrl(&mut app);
+        for _ in 0..10 {
+            app.update();
+        }
+        assert_eq!(radar_of(&app, ship).engaged, Some(RadarSlot::Travel));
+        assert!(
+            !sees(&app, ship, canister),
+            "2,010 m is past the fresh gate"
+        );
+        assert_eq!(travel_of(&app, ship), None, "so the sweep locks nothing");
+        release_ctrl(&mut app);
+        app.update();
+
+        move_ahead(&mut app, canister, 1_990.0);
+        press_ctrl(&mut app);
+        for _ in 0..10 {
+            app.update();
+        }
+        assert_eq!(
+            travel_of(&app, ship),
+            Some(canister),
+            "1,990 m is inside the fresh gate: the sweep travel-locks it"
+        );
+        release_ctrl(&mut app);
+        app.update();
+        assert_eq!(travel_of(&app, ship), Some(canister), "the lock sticks");
+
+        // Held: the shared 1.15x hysteresis keeps it out to 2,300 m.
+        move_ahead(&mut app, canister, 2_200.0);
+        app.update();
+        assert!(sees(&app, ship, canister), "a held canister stays in range");
+        move_ahead(&mut app, canister, 2_400.0);
+        app.update();
+        assert!(!sees(&app, ship, canister), "and leaves it past 2,300 m");
+
+        // A raised hold on a canister inside the gate writes no combat lock.
+        move_ahead(&mut app, canister, 1_990.0);
+        press_rmb(&mut app);
+        press_ctrl(&mut app);
+        for _ in 0..10 {
+            app.update();
+        }
+        assert_eq!(radar_of(&app, ship).engaged, Some(RadarSlot::Combat));
+        assert_eq!(
+            combat_of(&app, ship),
+            None,
+            "a canister is never combat-locked"
         );
     }
 

@@ -76,6 +76,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Military starts with its Serpent torpedo bay. A new bay needs your Torpedo bays research, then a T2 Refit or one at a station you own.
 - T3 Rail focus cuts railgun recoil 25% and Rail battery cuts railgun reload time 15%, only on the hull you pilot. Leaving the helm mid-reload keeps the share done.
 - GOTO, AI legs, DOCK approaches and escorts now route round ships, stations and wrecks with the 200 m margin; head-on ships pass on their right. Before, only rocks and planets were avoided.
+- A cargo canister can now be travel-locked from 2 km, up from about 100 m. It still never takes the combat lock.
 
 ### Combat & Weapons
 

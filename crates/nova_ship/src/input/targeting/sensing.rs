@@ -20,6 +20,7 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use nova_events::prelude::Meters;
 use nova_gameplay::prelude::*;
 
 use super::occlusion::RadarScan;
@@ -36,6 +37,12 @@ pub const PLAYER_SENSOR_RANGE: f32 = 20_000.0;
 /// The reach an AI ship gets when its controller authors none, world units:
 /// 20 km. A pilot only needs to find things worth fighting.
 pub const AI_SENSOR_RANGE: f32 = 2_000.0;
+
+/// How far a cargo canister is seen, under the observer's own
+/// [`SensorRange`]. A fixed range, not a [`LockSignature`]: a 9.4 m canister
+/// would return about 100 m, too short to travel-lock one to fly to. Not
+/// tied to a weapon's reach, and [`class_range`] converts it to world units.
+const CARGO_CANISTER_LOCK_RANGE: Meters = Meters(2_000.0);
 
 /// How far one observing ship can see, world units.
 ///
@@ -201,6 +208,7 @@ type CandidateQuery<'w, 's> = Query<
         Option<&'static Allegiance>,
         Option<&'static ProjectileOwner>,
         Has<NeutralizedMarker>,
+        Has<CargoCanister>,
     ),
     Without<TurretBulletProjectileMarker>,
 >;
@@ -232,14 +240,24 @@ type ObserverQuery<'w, 's> = Query<
 /// How far `observer` can see this body, world units.
 ///
 /// The observer's cap and the target's own RETURN, whichever gives up first.
-/// There are no classes left in this rule: a ship, a rock, a planet, a beacon
-/// and a committed torpedo each publish a [`LockSignature`] computed from what
-/// they are, and this turns that signature into a distance. Only unsigned
-/// wreckage has no return of its own, and it stays point-blank.
-fn class_range(settings: &TargetingSettings, cap: f32, signature: Option<f32>) -> f32 {
-    let returned = signature.map_or(settings.unsigned_lock_range, |signature| {
-        (settings.signature_range_per_unit * signature).max(settings.unsigned_lock_range)
-    });
+/// A ship, a rock, a planet, a beacon and a committed torpedo each publish a
+/// [`LockSignature`] computed from what they are, and this turns that
+/// signature into a distance. A cargo canister is the one class: it returns
+/// [`CARGO_CANISTER_LOCK_RANGE`]. Unsigned wreckage has no return of its own,
+/// and it stays point-blank.
+fn class_range(
+    settings: &TargetingSettings,
+    cap: f32,
+    canister: bool,
+    signature: Option<f32>,
+) -> f32 {
+    let returned = if canister {
+        CARGO_CANISTER_LOCK_RANGE.to_engine()
+    } else {
+        signature.map_or(settings.unsigned_lock_range, |signature| {
+            (settings.signature_range_per_unit * signature).max(settings.unsigned_lock_range)
+        })
+    };
     cap.min(returned)
 }
 
@@ -333,6 +351,7 @@ pub(crate) fn update_sensor_contacts(
                 allegiance,
                 owner,
                 neutralized,
+                canister,
             )| {
                 if entity == observer {
                     return None;
@@ -347,7 +366,12 @@ pub(crate) fn update_sensor_contacts(
                 if is_torpedo && committed.is_none() {
                     return None;
                 }
-                let fresh = class_range(&settings, **range, signature.map(|signature| **signature));
+                let fresh = class_range(
+                    &settings,
+                    **range,
+                    canister,
+                    signature.map(|signature| **signature),
+                );
                 let max_range = if incumbents.contains(&Some(entity)) {
                     let floor = match floors.iter_mut().find(|(held, _)| *held == entity) {
                         Some((_, floor)) => *floor,
@@ -422,7 +446,7 @@ mod tests {
     fn a_loud_target_is_still_capped_by_the_observers_own_reach() {
         let settings = settings();
         assert_eq!(
-            class_range(&settings, 2_000.0, Some(1_000.0)),
+            class_range(&settings, 2_000.0, false, Some(1_000.0)),
             2_000.0,
             "a picket sees a planet as far as its own sensor reaches and no further"
         );
@@ -432,7 +456,7 @@ mod tests {
     fn a_body_with_no_return_of_its_own_stays_point_blank() {
         let settings = settings();
         assert_eq!(
-            class_range(&settings, 20_000.0, None),
+            class_range(&settings, 20_000.0, false, None),
             settings.unsigned_lock_range,
             "unsigned wreckage is lockable point-blank whatever is looking at it"
         );
@@ -444,7 +468,7 @@ mod tests {
         let cap = 10.0;
         for signature in [None, Some(1.0), Some(1_000.0)] {
             assert!(
-                class_range(&settings, cap, signature) <= cap,
+                class_range(&settings, cap, false, signature) <= cap,
                 "nothing returns past the observer's own reach"
             );
         }
@@ -455,8 +479,8 @@ mod tests {
     #[test]
     fn a_bigger_signature_is_seen_from_further_away() {
         let settings = settings();
-        let near = class_range(&settings, 20_000.0, Some(72.0));
-        let far = class_range(&settings, 20_000.0, Some(195.0));
+        let near = class_range(&settings, 20_000.0, false, Some(72.0));
+        let far = class_range(&settings, 20_000.0, false, Some(195.0));
         assert!(
             far > near,
             "a carrier has to be visible from further than a skiff: {far} against {near}"

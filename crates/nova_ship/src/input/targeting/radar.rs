@@ -622,7 +622,7 @@ mod tests {
     fn canister_is_travel_lockable_past_unsigned_range_but_excluded_from_combat() {
         let (mut world, player) = radar_world();
         // 90 m dead ahead: past the 50 m unsigned range, inside the canister's
-        // own return.
+        // fixed range.
         let at = Transform::from_xyz(0.0, 0.0, -9.0);
         assert!(at.translation.length() > TargetingSettings::default().unsigned_lock_range);
         let canister = world
