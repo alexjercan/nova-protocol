@@ -635,6 +635,18 @@ counts). A RON bare id such as `HullPlate` is not `base/HullPlate`. These fail
 - `foreign_namespace`: `X` is neither your mod nor a dependency.
 - `mod_header_mismatch`: the header names another mod.
 
+One id in RON and in `.nova` resolves in dependency order. A `.nova`
+declaration replaces the RON declaration of a mod that yours depends on, and
+the game uses the `.nova` one everywhere, generated ship parts included. Only
+`.nova` may override `.nova`. These pairs also fail `content lint` and refuse
+the whole `.nova` world at load:
+
+- `cross_format_duplicate`: one mod declares the id in RON and in `.nova`.
+- `ron_overrides_nova`: a RON declaration in a mod that depends on yours
+  replaces your `.nova` one.
+- `id_collision`: the other mod is not your dependency and does not depend on
+  yours.
+
 `content lint` is stricter than the game here. The game checks only the mods
 you enable together. Lint checks every mod in the repository at once, so two
 repository mods that share an item id fail lint even when no one enables

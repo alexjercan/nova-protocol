@@ -27,8 +27,6 @@ pub use merge::nova::{
     project as project_nova_content, ProjectedContent, Projection, ProjectionError,
 };
 #[doc(inline)]
-pub use merge::nova_ron_section_clash;
-#[doc(inline)]
 pub use merge::overrides::{cross_format_faults, CrossFormatFault, NovaOverlay, OverridePack};
 mod mod_set;
 mod plugin;

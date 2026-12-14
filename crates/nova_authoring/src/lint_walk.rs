@@ -238,15 +238,6 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             (walked.id.clone(), declarations)
         })
         .collect();
-    let ron_sections: Vec<(String, String)> = all
-        .iter()
-        .flat_map(|walked| {
-            walked.content.iter().filter_map(|(_, item)| match item {
-                Content::Section(config) => Some((config.base.id.clone(), walked.id.clone())),
-                _ => None,
-            })
-        })
-        .collect();
     let ron_len: Vec<usize> = all.iter().map(|walked| walked.content.len()).collect();
     // Each bundle's own effective `.nova` items, located, for the cross-format
     // rule below: (bundle index, file, span, item).
@@ -309,17 +300,6 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                         for entry in projected.content {
                             if entry.source.package != bundle.id {
                                 continue;
-                            }
-                            if let Content::Section(config) = &entry.content {
-                                let id = config.base.id.as_str();
-                                if let Some(clash) = nova_assets::nova_ron_section_clash(
-                                    [(id, bundle.id.as_str())],
-                                    ron_sections
-                                        .iter()
-                                        .map(|(id, ron_mod)| (id.as_str(), ron_mod.as_str())),
-                                ) {
-                                    errors.push(diagnostic(entry.source, clash));
-                                }
                             }
                             overlays.push((
                                 index,
@@ -1989,7 +1969,9 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 #[cfg(test)]
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
-    use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
+    use nova_gameplay::prelude::{
+        AssetRef, GameRecipes, GameResearchTree, ItemCategoryType, ItemDesign, ItemDesignId,
+    };
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
@@ -1997,12 +1979,12 @@ mod tests {
         ScenarioBoundsConfig, ScenarioConfig, ScenarioWorldType,
     };
     use nova_world_base::prelude::{
-        ShipPartFamilyType, ShipPartFault, OPEN_WORLD_BOUNDS_RADIUS_MAX,
+        ShipPartFamilyType, ShipPartFault, ShipPartSnapshot, OPEN_WORLD_BOUNDS_RADIUS_MAX,
     };
 
     use super::{
-        build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
-        WalkedBundle,
+        build_report, effective_bundles, extent_issues, lint_bundle, scenario_input_overlaps,
+        ship_part_packs, ReportSeverity, WalkedBundle,
     };
     use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
 
@@ -2275,20 +2257,6 @@ section base/plate {
         }
     }
 
-    /// A RON-only base with the hull section `base/plate`, and `refit`, which
-    /// overrides it in `.nova`.
-    fn ron_base_and_nova_plate_override() -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
-        walk_plates(&[
-            base_plate(),
-            Plate {
-                id: "refit",
-                deps: &["base"],
-                ron: None,
-                nova: Some("Refit Plate"),
-            },
-        ])
-    }
-
     #[test]
     fn nova_lint_refuses_a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve() {
         for (mods, code, reported) in [
@@ -2358,17 +2326,96 @@ section base/plate {
     }
 
     #[test]
-    fn nova_lint_refuses_a_nova_override_of_a_ron_section_like_the_load() {
-        let (_dirs, bundles) = ron_base_and_nova_plate_override();
-        let errors: Vec<&str> = bundles[1]
-            .nova_errors
-            .iter()
-            .map(|(_, _, message)| message.as_str())
-            .collect();
-        assert_eq!(
-            errors,
-            ["refit/plate.nova:3:1: section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
-        );
+    fn nova_lint_resolves_a_nova_section_override_of_a_ron_dependency_like_the_load() {
+        for (mods, winner) in [
+            (
+                vec![Plate {
+                    id: "refit",
+                    deps: &[],
+                    ron: None,
+                    nova: Some("Refit Plate"),
+                }],
+                ("refit", "Refit Plate"),
+            ),
+            (
+                vec![
+                    Plate {
+                        id: "relay",
+                        deps: &[],
+                        ron: Some("Relay Plate"),
+                        nova: None,
+                    },
+                    Plate {
+                        id: "refit",
+                        deps: &["relay"],
+                        ron: None,
+                        nova: Some("Refit Plate"),
+                    },
+                ],
+                ("refit", "Refit Plate"),
+            ),
+            (
+                vec![
+                    Plate {
+                        id: "mid",
+                        deps: &[],
+                        ron: None,
+                        nova: Some("Mid Plate"),
+                    },
+                    Plate {
+                        id: "top",
+                        deps: &["mid"],
+                        ron: None,
+                        nova: Some("Top Plate"),
+                    },
+                ],
+                ("top", "Top Plate"),
+            ),
+        ] {
+            let all: Vec<Plate<'_>> = std::iter::once(base_plate()).chain(mods).collect();
+            let (_dirs, bundles) = walk_plates(&all);
+            for bundle in &bundles {
+                assert!(
+                    bundle.nova_errors.is_empty(),
+                    "{}: {:?}",
+                    bundle.id,
+                    bundle.nova_errors
+                );
+            }
+            let top = bundles.last().expect("a chain has a top mod");
+            let visible = KnownSections::from_configs(
+                effective_bundles(top, &bundles)
+                    .into_iter()
+                    .flat_map(|bundle| bundle.sections.iter()),
+            );
+            assert_eq!(
+                visible
+                    .get("base/plate")
+                    .map(|section| section.base.name.as_str()),
+                Some(winner.1)
+            );
+            // The fixture is too small to build a whole snapshot (no
+            // families, no palettes); the real-base proof is
+            // `crates/nova_world_base/tests/nova_cross_format_world.rs`. Here the
+            // snapshot must only resolve the shared id without a duplicate fault.
+            let faults = ShipPartSnapshot::build(
+                &ship_part_packs(top, &bundles),
+                &[],
+                &GameResearchTree::default(),
+                &GameRecipes::default(),
+            )
+            .err()
+            .unwrap_or_default();
+            assert!(
+                !faults.iter().any(|fault| matches!(
+                    fault,
+                    ShipPartFault::UnorderedDuplicate { .. }
+                        | ShipPartFault::DuplicateInPack { .. }
+                )),
+                "{}: {faults:?}",
+                top.id
+            );
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ use bevy::prelude::App;
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameNovaWorld;
 use nova_scenario::prelude::ContentIssues;
+use nova_ship::prelude::GameSections;
 use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
@@ -43,47 +44,6 @@ section base/plate {
   kind = hull()
 }
 "#;
-
-#[test]
-fn a_nova_override_of_a_ron_base_section_refuses_the_open_world_loudly() {
-    let tmp = TempDir::new().expect("create temp asset dir");
-    let root = tmp.path();
-    write_asset(
-        root,
-        "base/base.bundle.ron",
-        r#"(content: ["sections.content.ron"], meta: (name: "Base Game", version: "0.1.0"))"#,
-    );
-    write_asset(root, "base/sections.content.ron", BASE_PLATE_RON);
-    write_asset(
-        root,
-        "mods/refit/refit.bundle.ron",
-        r#"(content: ["refit.nova"], meta: (name: "Refit", version: "0.1.0"))"#,
-    );
-    write_asset(root, "mods/refit/refit.nova", REFIT_PLATE_NOVA);
-    write_asset(
-        root,
-        "mods.catalog.ron",
-        r#"(mods: [
-            (id: "base", bundle: "base/base.bundle.ron", base: true),
-            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
-        ])"#,
-    );
-
-    let app = load_catalog_and_merge(root, &["base", "refit"]);
-    let world = app.world();
-    assert!(world.contains_resource::<GameNovaWorld>());
-    assert!(!world.contains_resource::<LoadedSectionPacks>());
-    let errors: Vec<&str> = world
-        .resource::<ContentIssues>()
-        .errors(NOVA_WORLD_ISSUES_KEY)
-        .iter()
-        .map(|issue| issue.message.as_str())
-        .collect();
-    assert_eq!(
-        errors,
-        ["section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
-    );
-}
 
 /// One fixture mod: its id, dependencies, and the name of the `base/plate`
 /// it declares in RON and in `.nova`, if any.
@@ -223,5 +183,100 @@ fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the
             matches!(errors.as_slice(), [error] if error.starts_with(code)),
             "{code}: {errors:?}"
         );
+    }
+}
+
+/// The `base/plate` sections in each pack, as `(pack, name)`.
+fn plate_packs(app: &App) -> Vec<(String, String)> {
+    app.world()
+        .resource::<LoadedSectionPacks>()
+        .packs
+        .iter()
+        .flat_map(|pack| {
+            pack.sections
+                .iter()
+                .filter(|section| section.base.id == "base/plate")
+                .map(|section| (pack.id.clone(), section.base.name.clone()))
+        })
+        .collect()
+}
+
+#[test]
+fn a_nova_section_override_of_a_ron_dependency_wins_the_registry_in_dependency_order() {
+    let base = Plate {
+        id: "base",
+        deps: &[],
+        ron: Some("Plate"),
+        nova: None,
+    };
+    for (mods, packs) in [
+        (
+            vec![Plate {
+                id: "refit",
+                deps: &[],
+                ron: None,
+                nova: Some("Refit Plate"),
+            }],
+            vec![("base", "Plate"), ("refit", "Refit Plate")],
+        ),
+        (
+            vec![
+                Plate {
+                    id: "relay",
+                    deps: &[],
+                    ron: Some("Relay Plate"),
+                    nova: None,
+                },
+                Plate {
+                    id: "refit",
+                    deps: &["relay"],
+                    ron: None,
+                    nova: Some("Refit Plate"),
+                },
+            ],
+            vec![
+                ("base", "Plate"),
+                ("relay", "Relay Plate"),
+                ("refit", "Refit Plate"),
+            ],
+        ),
+        (
+            vec![
+                Plate {
+                    id: "mid",
+                    deps: &[],
+                    ron: None,
+                    nova: Some("Mid Plate"),
+                },
+                Plate {
+                    id: "top",
+                    deps: &["mid"],
+                    ron: None,
+                    nova: Some("Top Plate"),
+                },
+            ],
+            vec![("base", "Plate"), ("top", "Top Plate")],
+        ),
+    ] {
+        let tmp = TempDir::new().expect("create temp asset dir");
+        let all: Vec<Plate<'_>> = std::iter::once(base).chain(mods).collect();
+        let app = load_plates(tmp.path(), &all);
+        let winner = packs.last().expect("a chain has a winner").1;
+        assert_eq!(nova_world_errors(&app), Vec::<String>::new(), "{winner}");
+        assert!(app.world().contains_resource::<GameNovaWorld>(), "{winner}");
+        let registered: Vec<(&str, f32)> = app
+            .world()
+            .resource::<GameSections>()
+            .0
+            .iter()
+            .filter(|section| section.base.id == "base/plate")
+            .map(|section| (section.base.name.as_str(), section.base.health))
+            .collect();
+        assert_eq!(registered, [(winner, 140.0)]);
+        let expected: Vec<(String, String)> = packs
+            .iter()
+            .map(|(pack, name)| ((*pack).to_owned(), (*name).to_owned()))
+            .collect();
+        assert_eq!(plate_packs(&app), expected, "{winner}");
     }
 }
