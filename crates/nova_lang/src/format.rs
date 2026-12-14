@@ -228,6 +228,205 @@ fn write_call_expr(out: &mut String, call: &CallExpr) {
     out.push(')');
 }
 
+/// One `name = value` argument per line, each line indented by `indent`.
+fn write_kind_args(out: &mut String, name: &str, args: &[(&str, String)], indent: &str) {
+    if args.is_empty() {
+        let _ = writeln!(out, "{name}()");
+        return;
+    }
+    let _ = writeln!(out, "{name}(");
+    for (key, value) in args {
+        let _ = writeln!(out, "{indent}  {key} = {value},");
+    }
+    let _ = writeln!(out, "{indent})");
+}
+
+fn fmt_magazine(magazine: &Magazine) -> String {
+    match magazine {
+        Magazine::Unlimited => "unlimited".to_string(),
+        Magazine::Limited { capacity, reload } => {
+            let reload = match reload {
+                None => "none".to_string(),
+                Some(BatchReload { delay_secs, amount }) => format!(
+                    "batch(delay = {}, amount = {amount})",
+                    fmt_duration(*delay_secs)
+                ),
+            };
+            format!("limited(capacity = {capacity}, reload = {reload})")
+        }
+    }
+}
+
+fn write_section_kind(out: &mut String, kind: &SectionKind) {
+    let num = |v: &f64| fmt_num(*v);
+    let args: Vec<(&str, String)> = match kind {
+        SectionKind::Hull => Vec::new(),
+        SectionKind::Thruster { magnitude } => vec![("magnitude", num(magnitude))],
+        SectionKind::Controller {
+            torque,
+            steering_lag_secs,
+        } => vec![
+            ("torque", num(torque)),
+            ("steering_lag", fmt_duration(*steering_lag_secs)),
+        ],
+        SectionKind::Turret {
+            ammo,
+            muzzle_speed_mps,
+            range_m,
+            damage,
+            damage_type,
+            magazine,
+            pivots,
+            muzzles,
+        } => {
+            let pivots = pivots
+                .iter()
+                .map(|pivot| {
+                    let mut call = format!(
+                        "pivot(role = {}, speed_deg_s = {}",
+                        quote_str(&pivot.role),
+                        num(&pivot.speed_deg_s)
+                    );
+                    if let Some(min) = pivot.min_deg {
+                        let _ = write!(call, ", min_deg = {}", num(&min));
+                    }
+                    if let Some(max) = pivot.max_deg {
+                        let _ = write!(call, ", max_deg = {}", num(&max));
+                    }
+                    call.push(')');
+                    call
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            let muzzles = muzzles
+                .iter()
+                .map(|muzzle| {
+                    format!(
+                        "muzzle(id = {}, rpm = {})",
+                        quote_str(&muzzle.id),
+                        num(&muzzle.rpm)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            vec![
+                ("ammo", ammo.to_string()),
+                ("muzzle_speed_mps", num(muzzle_speed_mps)),
+                ("range_m", num(range_m)),
+                ("damage", num(damage)),
+                (
+                    "damage_type",
+                    match damage_type {
+                        BulletDamageType::Kinetic => "kinetic",
+                        BulletDamageType::Pierce => "pierce",
+                    }
+                    .to_string(),
+                ),
+                ("magazine", fmt_magazine(magazine)),
+                ("pivots", format!("[{pivots}]")),
+                ("muzzles", format!("[{muzzles}]")),
+            ]
+        }
+        SectionKind::Torpedo {
+            ammo,
+            rpm,
+            launch_speed_mps,
+            range_m,
+            max_speed_mps,
+            arm_secs,
+            arm_distance_m,
+            ignition_delay_secs,
+            nav_constant,
+            linear_damping,
+            blast_radius_m,
+            blast_damage,
+            health,
+            weave_angle_deg,
+            weave_rate_deg_s,
+            magazine,
+        } => vec![
+            ("ammo", ammo.to_string()),
+            ("rpm", num(rpm)),
+            ("launch_speed_mps", num(launch_speed_mps)),
+            ("range_m", num(range_m)),
+            ("max_speed_mps", num(max_speed_mps)),
+            ("arm_time", fmt_duration(*arm_secs)),
+            ("arm_distance_m", num(arm_distance_m)),
+            ("ignition_delay", fmt_duration(*ignition_delay_secs)),
+            ("nav_constant", num(nav_constant)),
+            ("linear_damping", num(linear_damping)),
+            ("blast_radius_m", num(blast_radius_m)),
+            ("blast_damage", num(blast_damage)),
+            ("health", num(health)),
+            ("weave_angle_deg", num(weave_angle_deg)),
+            ("weave_rate_deg_s", num(weave_rate_deg_s)),
+            ("magazine", fmt_magazine(magazine)),
+        ],
+        SectionKind::Railgun {
+            ammo,
+            charge_secs,
+            speed_mps,
+            range_m,
+            damage,
+            power,
+            rake_radius_m,
+            recoil,
+            magazine,
+        } => {
+            let mut args = vec![
+                ("ammo", ammo.to_string()),
+                ("charge", fmt_duration(*charge_secs)),
+                ("speed_mps", num(speed_mps)),
+                ("range_m", num(range_m)),
+                ("damage", num(damage)),
+                ("power", num(power)),
+            ];
+            if let Some(rake) = rake_radius_m {
+                args.push(("rake_radius_m", num(rake)));
+            }
+            args.push(("recoil", num(recoil)));
+            args.push(("magazine", fmt_magazine(magazine)));
+            args
+        }
+        SectionKind::Docking {
+            capture_radius_m,
+            capture_angle_deg,
+            max_speed_mps,
+            max_angular_speed_deg_s,
+        } => vec![
+            ("capture_radius_m", num(capture_radius_m)),
+            ("capture_angle_deg", num(capture_angle_deg)),
+            ("max_speed_mps", num(max_speed_mps)),
+            ("max_angular_speed_deg_s", num(max_angular_speed_deg_s)),
+        ],
+        SectionKind::CargoIntake {
+            reach_m,
+            pull_speed_mps,
+            capture_gap_m,
+            aperture_width_m,
+            aperture_height_m,
+            eject_speed_mps,
+        } => vec![
+            ("reach_m", num(reach_m)),
+            ("pull_speed_mps", num(pull_speed_mps)),
+            ("capture_gap_m", num(capture_gap_m)),
+            ("aperture_width_m", num(aperture_width_m)),
+            ("aperture_height_m", num(aperture_height_m)),
+            ("eject_speed_mps", num(eject_speed_mps)),
+        ],
+        SectionKind::Mining {
+            range_m,
+            pulse_interval_secs,
+            carve_radius_cells,
+        } => vec![
+            ("range_m", num(range_m)),
+            ("pulse_interval", fmt_duration(*pulse_interval_secs)),
+            ("carve_radius_cells", num(carve_radius_cells)),
+        ],
+    };
+    write_kind_args(out, kind.keyword(), &args, "  ");
+}
+
 fn write_slash_id_list(out: &mut String, ids: &[SlashId]) {
     out.push('[');
     for (idx, id) in ids.iter().enumerate() {
@@ -435,12 +634,6 @@ fn write_decl(out: &mut String, decl: &Decl) {
                     out.push_str("  ]\n");
                 }
             }
-            if let Some(mesh) = &sec.render_mesh {
-                let _ = writeln!(out, "  render_mesh = {}", quote_str(mesh));
-            }
-            if let Some(snd) = &sec.destroy_sound {
-                let _ = writeln!(out, "  destroy_sound = {}", quote_str(snd));
-            }
             if let Some(y) = sec.strip_yield {
                 let _ = writeln!(out, "  strip_yield = {}", fmt_num(y));
             }
@@ -448,49 +641,7 @@ fn write_decl(out: &mut String, decl: &Decl) {
                 let _ = writeln!(out, "  strip_keep = {keep}");
             }
             out.push_str("  kind = ");
-            match &sec.kind {
-                SectionKind::Hull => out.push_str("hull()\n"),
-                SectionKind::Thruster { magnitude } => {
-                    let _ = writeln!(out, "thruster(magnitude = {})", fmt_num(*magnitude));
-                }
-                SectionKind::Controller { torque } => {
-                    let _ = writeln!(out, "controller(torque = {})", fmt_num(*torque));
-                }
-                SectionKind::Turret { ammo, rpm, range_m } => {
-                    let _ = writeln!(
-                        out,
-                        "turret(ammo = {ammo}, rpm = {rpm}, range_m = {})",
-                        fmt_num(*range_m)
-                    );
-                }
-                SectionKind::Torpedo { ammo, range_m } => {
-                    let _ = writeln!(
-                        out,
-                        "torpedo(ammo = {ammo}, range_m = {})",
-                        fmt_num(*range_m)
-                    );
-                }
-                SectionKind::Railgun { ammo, speed_mps } => {
-                    let _ = writeln!(
-                        out,
-                        "railgun(ammo = {ammo}, speed_mps = {})",
-                        fmt_num(*speed_mps)
-                    );
-                }
-                SectionKind::Docking { capture_radius_m } => {
-                    let _ = writeln!(
-                        out,
-                        "docking(capture_radius_m = {})",
-                        fmt_num(*capture_radius_m)
-                    );
-                }
-                SectionKind::CargoIntake { reach_m } => {
-                    let _ = writeln!(out, "cargo_intake(reach_m = {})", fmt_num(*reach_m));
-                }
-                SectionKind::Mining { range_m } => {
-                    let _ = writeln!(out, "mining(range_m = {})", fmt_num(*range_m));
-                }
-            }
+            write_section_kind(out, &sec.kind);
             out.push_str("}\n");
         }
         Decl::Recipe(recipe) => {

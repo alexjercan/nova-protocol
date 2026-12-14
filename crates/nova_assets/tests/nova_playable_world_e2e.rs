@@ -36,6 +36,7 @@ section base/miner {
   description = "Cuts solid rock."
   health = 70
   density = 1
+  collider = cuboid(1, 1, 1)
   link_points = [
     socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
     socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
@@ -43,7 +44,7 @@ section base/miner {
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
     socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
-  kind = mining(range_m = 180)
+  kind = mining(range_m = 180, pulse_interval = 0.5s, carve_radius_cells = 1.5)
 }
 asteroid base/metal_asteroid {
   kind = metal
@@ -175,6 +176,7 @@ fn load(resumed: Option<SavedScenario>) -> (tempfile::TempDir, App) {
     let root = dir.path();
     fixture::write_base_and_frontier(root);
     replace(root, "base/world.nova", |s| s + BASE);
+    fixture::add_base_section_art(root, &fixture::mining_art("base/miner"));
     replace(root, "base/research.nova", |s| {
         s.replace(
             "unlock_recipe(base/steel),",

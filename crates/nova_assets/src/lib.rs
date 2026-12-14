@@ -27,7 +27,10 @@ pub use merge::nova::{
     project as project_nova_content, ProjectedContent, Projection, ProjectionError,
 };
 #[doc(inline)]
-pub use merge::overrides::{cross_format_faults, CrossFormatFault, NovaOverlay, OverridePack};
+pub use merge::overrides::{
+    cross_format_faults, section_presentations, CrossFormatFault, NovaOverlay, OverridePack,
+    PresentationFault,
+};
 mod mod_set;
 mod plugin;
 mod reload;

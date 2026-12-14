@@ -25,7 +25,7 @@ use nova_gameplay::prelude::{
     ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
-use nova_ship::prelude::{section_default_bindings, SectionKind, MINING_KEYS};
+use nova_ship::prelude::{section_default_bindings, MINING_KEYS};
 
 use crate::objects::{
     ship_design::prelude::{ResolvedShipDesign, ShipDesignId},
@@ -168,11 +168,11 @@ pub fn start_role_bindings(hull: &ResolvedShipDesign) -> BTreeMap<SectionId, Vec
     section_start_bindings(
         hull.sections
             .iter()
-            .map(|section| (section.id.as_str(), &section.config.kind)),
+            .map(|section| (section.id.as_str(), section.config.kind.class())),
     )
 }
 
-/// [`start_role_bindings`] over `(section id, kind)` pairs in design order:
+/// [`start_role_bindings`] over `(section id, class)` pairs in design order:
 /// the bindings a hull takes when the player takes control of it by a
 /// Switch, read off its placed sections.
 ///
@@ -180,13 +180,12 @@ pub fn start_role_bindings(hull: &ResolvedShipDesign) -> BTreeMap<SectionId, Vec
 ///
 /// As [`start_role_bindings`].
 pub fn section_start_bindings<'a>(
-    sections: impl IntoIterator<Item = (&'a str, &'a SectionKind)>,
+    sections: impl IntoIterator<Item = (&'a str, SectionClass)>,
 ) -> BTreeMap<SectionId, Vec<InputSource>> {
     let mut mining_taken = Vec::new();
     sections
         .into_iter()
-        .filter_map(|(id, kind)| {
-            let class = kind.class();
+        .filter_map(|(id, class)| {
             match class {
                 SectionClass::Turret
                 | SectionClass::Torpedo

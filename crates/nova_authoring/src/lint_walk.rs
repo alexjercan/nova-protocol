@@ -202,6 +202,8 @@ impl WalkedBundle {
         match &item {
             Content::Item(design) => self.items.push(design.clone()),
             Content::Section(section) => self.sections.push(section.as_ref().clone()),
+            // Composed into its `.nova` section by the projection.
+            Content::SectionPresentation(_) => {}
             Content::Ship(ship) => self.ships.push(ship.clone()),
             Content::Station(station) => self.stations.push(station.clone()),
             Content::StartRole(role) => self.start_roles.push(role.clone()),
@@ -242,9 +244,22 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
     // Each bundle's own effective `.nova` items, located, for the cross-format
     // rule below: (bundle index, file, span, item).
     let mut overlays: Vec<(usize, String, String, Content)> = Vec::new();
+    let ron_len_of: BTreeMap<String, usize> = all
+        .iter()
+        .zip(&ron_len)
+        .map(|(walked, len)| (walked.id.clone(), *len))
+        .collect();
+    let dresses = |walked: &WalkedBundle| {
+        walked
+            .content
+            .iter()
+            .any(|(_, item)| matches!(item, Content::SectionPresentation(_)))
+    };
     for index in 0..all.len() {
         let bundle = &all[index];
-        if bundle.nova.is_empty() {
+        // A bundle that only dresses sections still resolves its presentations
+        // against the `.nova` world it sees, or each one is an orphan.
+        if bundle.nova.is_empty() && !dresses(bundle) {
             continue;
         }
         let mut errors = Vec::new();
@@ -292,29 +307,70 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 format!("{owner}/{file}:{span}: {message}"),
             )
         };
+        let effective = effective_bundles(bundle, all);
+        let packs: Vec<nova_assets::OverridePack<'_>> = effective
+            .iter()
+            .map(|walked| nova_assets::OverridePack {
+                id: &walked.id,
+                dependencies: &walked.manifest.meta.dependencies,
+                ron: walked.content[..ron_len_of[&walked.id]]
+                    .iter()
+                    .map(|(_, item)| item)
+                    .collect(),
+            })
+            .collect();
+        // A presentation fault, at the content file that declares the
+        // presentation.
+        let presentation_fault = |fault: nova_assets::PresentationFault| {
+            let file = effective
+                .iter()
+                .find(|walked| walked.id == fault.pack)
+                .and_then(|walked| {
+                    walked.content.iter().find(|(_, item)| {
+                        matches!(item, Content::SectionPresentation(presentation)
+                            if presentation.id == fault.id)
+                    })
+                })
+                .map_or_else(String::new, |(file, _)| file.clone());
+            (
+                fault.pack.clone(),
+                file.clone(),
+                format!("{}/{file}: {}", fault.pack, fault.message),
+            )
+        };
         let mut content = Vec::new();
         if errors.is_empty() {
-            match compile_world(&packages) {
-                Ok(world) => match nova_assets::project_nova_content(&world) {
-                    Ok(projected) => {
-                        for entry in projected.content {
-                            if entry.source.package != bundle.id {
-                                continue;
+            let projected = compile_world(&packages).map(|world| {
+                let nova_ids = world.sections.keys().map(|id| id.as_str()).collect();
+                let presentations = nova_assets::section_presentations(&packs, &nova_ids);
+                (world, presentations)
+            });
+            match projected {
+                Ok((_, Err(faults))) => {
+                    errors.extend(faults.into_iter().map(presentation_fault));
+                }
+                Ok((world, Ok(presentations))) => {
+                    match nova_assets::project_nova_content(&world, &presentations) {
+                        Ok(projected) => {
+                            for entry in projected.content {
+                                if entry.source.package != bundle.id {
+                                    continue;
+                                }
+                                overlays.push((
+                                    index,
+                                    path(entry.source).to_owned(),
+                                    entry.source.span.to_string(),
+                                    entry.content.clone(),
+                                ));
+                                content.push((path(entry.source).to_owned(), entry.content));
                             }
-                            overlays.push((
-                                index,
-                                path(entry.source).to_owned(),
-                                entry.source.span.to_string(),
-                                entry.content.clone(),
-                            ));
-                            content.push((path(entry.source).to_owned(), entry.content));
                         }
+                        Err(error) => errors.push(diagnostic(
+                            error.source,
+                            format!("ERR[nova_projection]: {}", error.message),
+                        )),
                     }
-                    Err(error) => errors.push(diagnostic(
-                        error.source,
-                        format!("ERR[nova_projection]: {}", error.message),
-                    )),
-                },
+                }
                 Err(diagnostics) => errors.extend(
                     diagnostics
                         .into_iter()
@@ -2208,6 +2264,10 @@ section base/plate {
 }
 "#;
 
+    /// The presentation a `.nova` `base/plate` needs.
+    const PLATE_PRESENTATION_RON: &str =
+        r#"[SectionPresentation((id: "base/plate", kind: Hull(())))]"#;
+
     /// One fixture mod: its id, dependencies, and the name of the
     /// `base/plate` it declares in RON and in `.nova`, if any. The same shape
     /// as the AssetServer fixture in
@@ -2239,6 +2299,7 @@ section base/plate {
             }
             if let Some(nova) = &nova {
                 files.push(("plate.nova", nova.as_str()));
+                files.push(("plate_art.content.ron", PLATE_PRESENTATION_RON));
             }
             let (dir, bundle) = nova_bundle(plate.id, plate.deps, &files);
             dirs.push(dir);
@@ -2246,6 +2307,46 @@ section base/plate {
         }
         super::project_nova_bundles(&mut bundles);
         (dirs, bundles)
+    }
+
+    #[test]
+    fn nova_lint_refuses_a_missing_or_orphan_section_presentation_like_the_load() {
+        let plate = PLATE_NOVA.replace("mod \"refit\"", "mod \"base\"");
+        let (_base_dir, base) = nova_bundle("base", &[], &[("plate.nova", plate.as_str())]);
+        let (_art_dir, art) = nova_bundle(
+            "art",
+            &[],
+            &[(
+                "art.content.ron",
+                r#"[SectionPresentation((id: "art/ghost", kind: Hull(())))]"#,
+            )],
+        );
+        let mut bundles = vec![base, art];
+        super::project_nova_bundles(&mut bundles);
+        let errors = |id: &str| {
+            bundles
+                .iter()
+                .find(|bundle| bundle.id == id)
+                .map(|bundle| bundle.nova_errors.clone())
+                .unwrap_or_default()
+        };
+        assert!(
+            matches!(errors("base").as_slice(), [(_, file, message)]
+                if file == "plate.nova"
+                    && message.contains("ERR[missing_section_presentation]: section 'base/plate'")),
+            "{:?}",
+            errors("base")
+        );
+        assert_eq!(
+            errors("art"),
+            [(
+                "art".to_owned(),
+                "art.content.ron".to_owned(),
+                "art/art.content.ron: ERR[orphan_section_presentation]: mod `art` dresses section \
+                 `art/ghost`, which no .nova section declares"
+                    .to_owned()
+            )]
+        );
     }
 
     fn base_plate() -> Plate<'static> {
@@ -2424,7 +2525,7 @@ section base/plate {
         let target = tempfile::tempdir().unwrap();
         let write_mod = |dir: &std::path::Path, deps: Vec<String>, source: &str| {
             let manifest = BundleManifest {
-                content: vec!["content.nova".into()],
+                content: vec!["content.nova".into(), "art.content.ron".into()],
                 resources: vec![],
                 meta: ModMeta {
                     dependencies: deps,
@@ -2438,13 +2539,19 @@ section base/plate {
             )
             .unwrap();
             std::fs::write(dir.join("content.nova"), source).unwrap();
+            let art = if source.contains("section ore/drive") {
+                r#"[SectionPresentation((id: "ore/drive", kind: Thruster((mesh: ()))))]"#
+            } else {
+                "[]"
+            };
+            std::fs::write(dir.join("art.content.ron"), art).unwrap();
         };
         write_mod(
             dep.path(),
             vec![],
             r#"
 item ore/raw { name = "Ore", description = "Raw ore", mass_g = 100, target_price_cr = 10 }
-section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, kind = thruster(magnitude = 20) }
+section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
 "#,
         );
         let valid = r#"

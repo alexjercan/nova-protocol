@@ -28,7 +28,7 @@ section base/cargo_scoop {
   density = 0.9
   collider = cuboid(1, 1, 1)
   link_points = [socket(pos = (0, -0.5, 0), normal = (0, -1, 0))]
-  kind = cargo_intake(reach_m = 90)
+  kind = cargo_intake(reach_m = 90, pull_speed_mps = 30, capture_gap_m = 2, aperture_width_m = 8, aperture_height_m = 6, eject_speed_mps = 15)
 }
 
 asteroid base/iron_rock {
@@ -146,6 +146,7 @@ fn write_sample_world(root: &Path) {
     }
     source.push_str("\n  }\n}\n");
     fixture::write_asset(root, "base/world.nova", &source);
+    fixture::add_base_section_art(root, &fixture::intake_art("base/cargo_scoop"));
     let research = fs::read_to_string(root.join("base/research.nova")).unwrap().replace(
         "research base/metallurgy {",
         "research base/foundation { name = \"Foundation\", description = \"Starting knowledge.\" }\nresearch base/metallurgy {\n  needs = [base/foundation]",

@@ -34,7 +34,7 @@ pub struct MuzzleConfig {
 
 /// Default hinge speed (rad/s) when a joint's `speed` is not authored: 180
 /// deg/s, matching the old yaw/pitch defaults.
-pub(super) fn default_joint_speed() -> f32 {
+pub fn default_joint_speed() -> f32 {
     std::f32::consts::PI
 }
 

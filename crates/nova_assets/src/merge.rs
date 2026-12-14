@@ -633,6 +633,14 @@ pub fn register_bundles(
             Ok(None)
         };
     let mut nova_sections = Vec::new();
+    let packs: Vec<overrides::OverridePack<'_>> = bundle_items
+        .iter()
+        .map(|(id, bundle, items)| overrides::OverridePack {
+            id,
+            dependencies: &bundle.meta.dependencies,
+            ron: items.iter().collect(),
+        })
+        .collect();
     if has_nova_files && !missing_nova_file {
         let projected = nova_lang::compile::compile_world(&nova_packages)
             .map_err(|errors| {
@@ -643,15 +651,16 @@ pub fn register_bundles(
             })
             .and_then(|compiled| {
                 let mut sections = Vec::new();
-                let projection = nova::project(&compiled).map_err(|error| vec![error.message])?;
-                let packs: Vec<overrides::OverridePack<'_>> = bundle_items
-                    .iter()
-                    .map(|(id, bundle, items)| overrides::OverridePack {
-                        id,
-                        dependencies: &bundle.meta.dependencies,
-                        ron: items.iter().collect(),
-                    })
-                    .collect();
+                let nova_ids = compiled.sections.keys().map(|id| id.as_str()).collect();
+                let presentations =
+                    overrides::section_presentations(&packs, &nova_ids).map_err(|faults| {
+                        faults
+                            .into_iter()
+                            .map(|fault| fault.message)
+                            .collect::<Vec<_>>()
+                    })?;
+                let projection = nova::project(&compiled, &presentations)
+                    .map_err(|error| vec![error.message])?;
                 let overlays: Vec<overrides::NovaOverlay<'_>> = projection
                     .content
                     .iter()
@@ -736,6 +745,26 @@ pub fn register_bundles(
             }
         }
     } else {
+        // With no `.nova` section, every RON section presentation is an orphan.
+        if !missing_nova_file {
+            if let Err(faults) =
+                overrides::section_presentations(&packs, &std::collections::BTreeSet::new())
+            {
+                nova_gameplay = Err("a section presentation has no .nova section".to_string());
+                for message in faults.into_iter().map(|fault| fault.message) {
+                    error!("register_bundles: .nova world error: {message}");
+                    content_issues
+                        .0
+                        .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+                        .or_default()
+                        .push(nova_scenario::prelude::LintIssue {
+                            severity: nova_scenario::prelude::LintSeverity::Error,
+                            scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                            message,
+                        });
+                }
+            }
+        }
         commands.remove_resource::<GameNovaWorld>();
         commands.remove_resource::<GlobalEventHandlers>();
     }
@@ -1598,6 +1627,8 @@ fn compiled_catalog(
 /// item.
 fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
     match item {
+        // Read by the `.nova` projection, which composes it into its section.
+        Content::SectionPresentation(_) => {}
         Content::Section(cfg) => {
             match into.sections.iter_mut().find(|s| s.base.id == cfg.base.id) {
                 Some(existing) => *existing = cfg.as_ref().clone(),

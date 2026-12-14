@@ -45,6 +45,9 @@ section base/plate {
 }
 "#;
 
+/// The presentation a `.nova` `base/plate` needs.
+const PLATE_ART_RON: &str = r#"[SectionPresentation((id: "base/plate", kind: Hull(())))]"#;
+
 /// One fixture mod: its id, dependencies, and the name of the `base/plate`
 /// it declares in RON and in `.nova`, if any.
 #[derive(Clone, Copy)]
@@ -86,6 +89,8 @@ fn load_plates(root: &Path, mods: &[Plate<'_>]) -> App {
                 &nova_plate(plate.id, name),
             );
             files.push("\"plate.nova\"".to_owned());
+            write_asset(root, &format!("{dir}/plate_art.content.ron"), PLATE_ART_RON);
+            files.push("\"plate_art.content.ron\"".to_owned());
         }
         let deps: Vec<String> = plate.deps.iter().map(|dep| format!("\"{dep}\"")).collect();
         write_asset(
@@ -279,4 +284,39 @@ fn a_nova_section_override_of_a_ron_dependency_wins_the_registry_in_dependency_o
             .collect();
         assert_eq!(plate_packs(&app), expected, "{winner}");
     }
+}
+
+#[test]
+fn a_section_presentation_in_a_world_without_nova_sections_refuses_the_load() {
+    let tmp = TempDir::new().expect("create temp asset dir");
+    let root = tmp.path();
+    write_asset(root, "base/plate.content.ron", &ron_plate("Plate"));
+    write_asset(
+        root,
+        "base/base.bundle.ron",
+        r#"(content: ["plate.content.ron"], meta: (name: "base", version: "0.1.0"))"#,
+    );
+    write_asset(root, "mods/refit/plate_art.content.ron", PLATE_ART_RON);
+    write_asset(
+        root,
+        "mods/refit/refit.bundle.ron",
+        r#"(content: ["plate_art.content.ron"], meta: (name: "refit", version: "0.1.0"))"#,
+    );
+    write_asset(
+        root,
+        "mods.catalog.ron",
+        r#"(mods: [
+            (id: "base", bundle: "base/base.bundle.ron", base: true),
+            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
+        ])"#,
+    );
+    let app = load_catalog_and_merge(root, &["base", "refit"]);
+    assert_eq!(
+        nova_world_errors(&app),
+        [
+            "ERR[orphan_section_presentation]: mod `refit` dresses section `base/plate`, which no \
+          .nova section declares"
+        ]
+    );
+    assert!(!app.world().contains_resource::<LoadedSectionPacks>());
 }

@@ -66,8 +66,6 @@ section base/hull {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
-  render_mesh = "models/hull.glb"
-  destroy_sound = "audio/hull_break.ogg"
   kind = hull()
 }
 "#;

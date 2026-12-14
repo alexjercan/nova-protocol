@@ -101,8 +101,6 @@ section base/hull {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
-  render_mesh = "models/hull.glb"
-  destroy_sound = "audio/hull_break.ogg"
   kind = hull()
 }
 
@@ -113,7 +111,7 @@ section base/controller {
   density = 1.1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
-  kind = controller(torque = 18)
+  kind = controller(torque = 18, steering_lag = 0.5s)
 }
 
 section base/thruster {
@@ -139,7 +137,12 @@ section base/docking {
   link_points = [
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
-  kind = docking(capture_radius_m = 45)
+  kind = docking(
+    capture_radius_m = 45,
+    capture_angle_deg = 30,
+    max_speed_mps = 5,
+    max_angular_speed_deg_s = 20,
+  )
 }
 
 section base/mining_laser {
@@ -151,7 +154,7 @@ section base/mining_laser {
   link_points = [
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
-  kind = mining(range_m = 180)
+  kind = mining(range_m = 180, pulse_interval = 0.5s, carve_radius_cells = 1.5)
 }
 
 section base/cargo_scoop {
@@ -163,7 +166,14 @@ section base/cargo_scoop {
   link_points = [
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
-  kind = cargo_intake(reach_m = 90)
+  kind = cargo_intake(
+    reach_m = 90,
+    pull_speed_mps = 30,
+    capture_gap_m = 2,
+    aperture_width_m = 8,
+    aperture_height_m = 6,
+    eject_speed_mps = 15,
+  )
 }
 
 section base/turret {
@@ -175,7 +185,19 @@ section base/turret {
   link_points = [
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
-  kind = turret(ammo = base/ammo_slug, rpm = 240, range_m = 600)
+  kind = turret(
+    ammo = base/ammo_slug,
+    muzzle_speed_mps = 1000,
+    range_m = 600,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [
+      pivot(role = "yaw", speed_deg_s = 180),
+      pivot(role = "pitch", speed_deg_s = 180, min_deg = -10, max_deg = 90),
+    ],
+    muzzles = [muzzle(id = "main", rpm = 240)],
+  )
 }
 "#;
 
@@ -1166,14 +1188,18 @@ section base/core {
   description = "Core"
   health = 100
   density = 1.0
-  kind = controller(torque = 10)
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = controller(torque = 10, steering_lag = 0.5s)
 }
 section base/port {
   name = "Port"
   description = "Port"
   health = 100
   density = 1.0
-  kind = docking(capture_radius_m = 40)
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = docking(capture_radius_m = 40, capture_angle_deg = 30, max_speed_mps = 5, max_angular_speed_deg_s = 20)
 }
 station base/st {
   name = "Station"
@@ -1220,6 +1246,8 @@ section base/hull {
   description = "Hull"
   health = 100
   density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
   kind = hull()
 }
 recipe base/assemble_hull {
@@ -1250,6 +1278,8 @@ section base/hull {
   description = "Hull"
   health = 100
   density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
   kind = hull()
 }
 section base/thruster {
@@ -1257,6 +1287,8 @@ section base/thruster {
   description = "Thruster"
   health = 80
   density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
   kind = thruster(magnitude = 20)
 }
 station base/bad_station {
@@ -1298,6 +1330,8 @@ section base/hull {
   description = "Hull"
   health = 100
   density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
   kind = hull()
 }
 section base/core {
@@ -1305,7 +1339,9 @@ section base/core {
   description = "Core"
   health = 100
   density = 1.0
-  kind = controller(torque = 10)
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = controller(torque = 10, steering_lag = 0.5s)
 }
 ship base/tiny {
   name = "Tiny"
@@ -1766,6 +1802,30 @@ fn parser_rejects_removed_legacy_fields() {
             r##"style base/s { name = "S", palette { top = ("#aaaaaa", 0.5, 0.5), wall = ("#444444", 0.7, 0.2) } }"##,
         ),
         (
+            "render_mesh on section",
+            r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), render_mesh = "m.glb", kind = hull() }"#,
+        ),
+        (
+            "destroy_sound on section",
+            r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), destroy_sound = "s.ogg", kind = hull() }"#,
+        ),
+        (
+            "section without collider",
+            r#"section base/h { name = "H", description = "D", health = 1, density = 1, link_points = all_six_faces(), kind = hull() }"#,
+        ),
+        (
+            "turret shorthand without arcs, damage or magazine",
+            r#"section base/t { name = "T", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = turret(ammo = base/a, rpm = 240, range_m = 600) }"#,
+        ),
+        (
+            "controller without steering_lag",
+            r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10) }"#,
+        ),
+        (
+            "unknown kind argument",
+            r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1, beam = "b") }"#,
+        ),
+        (
             "style on ship",
             r#"ship base/s { name = "S", style = base/ind, sections = [] }"#,
         ),
@@ -1775,6 +1835,14 @@ fn parser_rejects_removed_legacy_fields() {
         ),
     ];
 
+    // The section cases differ from these by one field or argument.
+    for valid in [
+        r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = hull() }"#,
+        r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10, steering_lag = 0.5s) }"#,
+        r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1) }"#,
+    ] {
+        parse_nova(valid).unwrap_or_else(|error| panic!("{valid}: {error}"));
+    }
     for (label, src) in legacy_cases {
         assert!(
             parse_nova(src).is_err(),

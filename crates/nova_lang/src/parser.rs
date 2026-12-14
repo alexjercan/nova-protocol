@@ -491,10 +491,8 @@ impl Parser {
         let mut description = None;
         let mut health = None;
         let mut density = None;
-        let mut collider = ColliderShape::Cuboid([1.0, 1.0, 1.0]);
-        let mut link_points = LinkPointsSpec::Sockets(Vec::new());
-        let mut render_mesh = None;
-        let mut destroy_sound = None;
+        let mut collider = None;
+        let mut link_points = None;
         let mut strip_yield = None;
         let mut strip_keep = None;
         let mut kind = None;
@@ -507,10 +505,8 @@ impl Parser {
                 "description" => description = Some(self.expect_str()?),
                 "health" => health = Some(self.expect_f64()?),
                 "density" => density = Some(self.expect_f64()?),
-                "collider" => collider = self.parse_collider()?,
-                "link_points" => link_points = self.parse_link_points()?,
-                "render_mesh" => render_mesh = Some(self.expect_str()?),
-                "destroy_sound" => destroy_sound = Some(self.expect_str()?),
+                "collider" => collider = Some(self.parse_collider()?),
+                "link_points" => link_points = Some(self.parse_link_points()?),
                 "strip_yield" => strip_yield = Some(self.expect_f64()?),
                 "strip_keep" => strip_keep = Some(self.expect_slash_id()?),
                 "kind" => kind = Some(self.parse_section_kind()?),
@@ -543,10 +539,14 @@ impl Parser {
                 span,
                 message: "`section` requires `density`".to_string(),
             })?,
-            collider,
-            link_points,
-            render_mesh,
-            destroy_sound,
+            collider: collider.ok_or_else(|| ParseError {
+                span,
+                message: "`section` requires `collider`".to_string(),
+            })?,
+            link_points: link_points.ok_or_else(|| ParseError {
+                span,
+                message: "`section` requires `link_points`".to_string(),
+            })?,
             strip_yield,
             strip_keep,
             kind: kind.ok_or_else(|| ParseError {
@@ -616,41 +616,121 @@ impl Parser {
 
     fn parse_section_kind(&mut self) -> Result<SectionKind, ParseError> {
         let call = self.parse_call_expr()?;
-        match call.name.as_str() {
-            "hull" => Ok(SectionKind::Hull),
-            "thruster" => Ok(SectionKind::Thruster {
-                magnitude: call_f64(&call, "magnitude", 0)?,
-            }),
-            "controller" => Ok(SectionKind::Controller {
-                torque: call_f64(&call, "torque", 0)?,
-            }),
-            "turret" => Ok(SectionKind::Turret {
-                ammo: call_slash_id(&call, "ammo", 0)?,
-                rpm: call_u32(&call, "rpm", 1)?,
-                range_m: call_f64(&call, "range_m", 2)?,
-            }),
-            "torpedo" => Ok(SectionKind::Torpedo {
-                ammo: call_slash_id(&call, "ammo", 0)?,
-                range_m: call_f64(&call, "range_m", 1)?,
-            }),
-            "railgun" => Ok(SectionKind::Railgun {
-                ammo: call_slash_id(&call, "ammo", 0)?,
-                speed_mps: call_f64(&call, "speed_mps", 1)?,
-            }),
-            "docking" => Ok(SectionKind::Docking {
-                capture_radius_m: call_f64(&call, "capture_radius_m", 0)?,
-            }),
-            "cargo_intake" => Ok(SectionKind::CargoIntake {
-                reach_m: call_f64(&call, "reach_m", 0)?,
-            }),
-            "mining" => Ok(SectionKind::Mining {
-                range_m: call_f64(&call, "range_m", 0)?,
-            }),
-            other => Err(ParseError {
-                span: call.span,
-                message: format!("unknown section kind `{other}`"),
-            }),
-        }
+        let mut args = KindArgs::new(&call)?;
+        let kind = match call.name.as_str() {
+            "hull" => SectionKind::Hull,
+            "thruster" => SectionKind::Thruster {
+                magnitude: args.f64("magnitude")?,
+            },
+            "controller" => SectionKind::Controller {
+                torque: args.f64("torque")?,
+                steering_lag_secs: args.secs("steering_lag")?,
+            },
+            "turret" => SectionKind::Turret {
+                ammo: args.slash_id("ammo")?,
+                muzzle_speed_mps: args.f64("muzzle_speed_mps")?,
+                range_m: args.f64("range_m")?,
+                damage: args.f64("damage")?,
+                damage_type: match args.ident("damage_type")?.as_str() {
+                    "kinetic" => BulletDamageType::Kinetic,
+                    "pierce" => BulletDamageType::Pierce,
+                    other => {
+                        return Err(ParseError {
+                            span: call.span,
+                            message: format!(
+                                "`turret` `damage_type` must be `kinetic` or `pierce`, got \
+                                 `{other}`"
+                            ),
+                        })
+                    }
+                },
+                magazine: args.magazine()?,
+                pivots: args
+                    .calls("pivots", "pivot")?
+                    .into_iter()
+                    .map(|pivot| {
+                        let mut pivot = KindArgs::new(pivot)?;
+                        let decl = TurretPivotDecl {
+                            role: pivot.str("role")?,
+                            speed_deg_s: pivot.f64("speed_deg_s")?,
+                            min_deg: pivot.optional_f64("min_deg")?,
+                            max_deg: pivot.optional_f64("max_deg")?,
+                        };
+                        pivot.finish()?;
+                        Ok(decl)
+                    })
+                    .collect::<Result<_, ParseError>>()?,
+                muzzles: args
+                    .calls("muzzles", "muzzle")?
+                    .into_iter()
+                    .map(|muzzle| {
+                        let mut muzzle = KindArgs::new(muzzle)?;
+                        let decl = TurretMuzzleDecl {
+                            id: muzzle.str("id")?,
+                            rpm: muzzle.f64("rpm")?,
+                        };
+                        muzzle.finish()?;
+                        Ok(decl)
+                    })
+                    .collect::<Result<_, ParseError>>()?,
+            },
+            "torpedo" => SectionKind::Torpedo {
+                ammo: args.slash_id("ammo")?,
+                rpm: args.f64("rpm")?,
+                launch_speed_mps: args.f64("launch_speed_mps")?,
+                range_m: args.f64("range_m")?,
+                max_speed_mps: args.f64("max_speed_mps")?,
+                arm_secs: args.secs("arm_time")?,
+                arm_distance_m: args.f64("arm_distance_m")?,
+                ignition_delay_secs: args.secs("ignition_delay")?,
+                nav_constant: args.f64("nav_constant")?,
+                linear_damping: args.f64("linear_damping")?,
+                blast_radius_m: args.f64("blast_radius_m")?,
+                blast_damage: args.f64("blast_damage")?,
+                health: args.f64("health")?,
+                weave_angle_deg: args.f64("weave_angle_deg")?,
+                weave_rate_deg_s: args.f64("weave_rate_deg_s")?,
+                magazine: args.magazine()?,
+            },
+            "railgun" => SectionKind::Railgun {
+                ammo: args.slash_id("ammo")?,
+                charge_secs: args.secs("charge")?,
+                speed_mps: args.f64("speed_mps")?,
+                range_m: args.f64("range_m")?,
+                damage: args.f64("damage")?,
+                power: args.f64("power")?,
+                rake_radius_m: args.optional_f64("rake_radius_m")?,
+                recoil: args.f64("recoil")?,
+                magazine: args.magazine()?,
+            },
+            "docking" => SectionKind::Docking {
+                capture_radius_m: args.f64("capture_radius_m")?,
+                capture_angle_deg: args.f64("capture_angle_deg")?,
+                max_speed_mps: args.f64("max_speed_mps")?,
+                max_angular_speed_deg_s: args.f64("max_angular_speed_deg_s")?,
+            },
+            "cargo_intake" => SectionKind::CargoIntake {
+                reach_m: args.f64("reach_m")?,
+                pull_speed_mps: args.f64("pull_speed_mps")?,
+                capture_gap_m: args.f64("capture_gap_m")?,
+                aperture_width_m: args.f64("aperture_width_m")?,
+                aperture_height_m: args.f64("aperture_height_m")?,
+                eject_speed_mps: args.f64("eject_speed_mps")?,
+            },
+            "mining" => SectionKind::Mining {
+                range_m: args.f64("range_m")?,
+                pulse_interval_secs: args.secs("pulse_interval")?,
+                carve_radius_cells: args.f64("carve_radius_cells")?,
+            },
+            other => {
+                return Err(ParseError {
+                    span: call.span,
+                    message: format!("unknown section kind `{other}`"),
+                })
+            }
+        };
+        args.finish()?;
+        Ok(kind)
     }
 
     fn parse_recipe(&mut self, span: Span) -> Result<RecipeDecl, ParseError> {
@@ -1890,6 +1970,154 @@ impl Parser {
     }
 }
 
+/// The named arguments of a section kind call or one of its nested calls.
+/// Each must be named, read once, and known: `finish` refuses the rest.
+struct KindArgs<'a> {
+    call: &'a CallExpr,
+    unread: BTreeMap<&'a str, &'a CallArgValue>,
+}
+
+impl<'a> KindArgs<'a> {
+    fn new(call: &'a CallExpr) -> Result<Self, ParseError> {
+        let mut unread = BTreeMap::new();
+        for arg in &call.args {
+            let Some(name) = arg.name.as_deref() else {
+                return Err(ParseError {
+                    span: call.span,
+                    message: format!("`{}` takes named arguments only", call.name),
+                });
+            };
+            if unread.insert(name, &arg.value).is_some() {
+                return Err(ParseError {
+                    span: call.span,
+                    message: format!("`{}` repeats argument `{name}`", call.name),
+                });
+            }
+        }
+        Ok(Self { call, unread })
+    }
+
+    fn error(&self, message: String) -> ParseError {
+        ParseError {
+            span: self.call.span,
+            message: format!("`{}` {message}", self.call.name),
+        }
+    }
+
+    fn take(&mut self, key: &str) -> Result<&'a CallArgValue, ParseError> {
+        self.unread
+            .remove(key)
+            .ok_or_else(|| self.error(format!("requires `{key}`")))
+    }
+
+    fn f64(&mut self, key: &str) -> Result<f64, ParseError> {
+        match self.take(key)? {
+            CallArgValue::Float(v) => Ok(*v),
+            CallArgValue::Int(v) => Ok(*v as f64),
+            _ => Err(self.error(format!("expects a number for `{key}`"))),
+        }
+    }
+
+    fn optional_f64(&mut self, key: &str) -> Result<Option<f64>, ParseError> {
+        if self.unread.contains_key(key) {
+            self.f64(key).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn secs(&mut self, key: &str) -> Result<f64, ParseError> {
+        match self.take(key)? {
+            CallArgValue::DurationSecs(v) => Ok(*v),
+            _ => Err(self.error(format!("expects a duration such as `1.5s` for `{key}`"))),
+        }
+    }
+
+    fn u32(&mut self, key: &str) -> Result<u32, ParseError> {
+        match self.take(key)? {
+            CallArgValue::Int(v) => {
+                u32::try_from(*v).map_err(|_| self.error(format!("`{key}` is out of range")))
+            }
+            _ => Err(self.error(format!("expects an integer for `{key}`"))),
+        }
+    }
+
+    fn slash_id(&mut self, key: &str) -> Result<SlashId, ParseError> {
+        match self.take(key)? {
+            CallArgValue::SlashId(id) => Ok(id.clone()),
+            _ => Err(self.error(format!("expects a slash id for `{key}`"))),
+        }
+    }
+
+    fn str(&mut self, key: &str) -> Result<String, ParseError> {
+        match self.take(key)? {
+            CallArgValue::Str(value) => Ok(value.clone()),
+            _ => Err(self.error(format!("expects a string for `{key}`"))),
+        }
+    }
+
+    fn ident(&mut self, key: &str) -> Result<String, ParseError> {
+        match self.take(key)? {
+            CallArgValue::Ident(value) => Ok(value.clone()),
+            _ => Err(self.error(format!("expects a name for `{key}`"))),
+        }
+    }
+
+    /// A list of `name(...)` calls.
+    fn calls(&mut self, key: &str, name: &str) -> Result<Vec<&'a CallExpr>, ParseError> {
+        let CallArgValue::List(items) = self.take(key)? else {
+            return Err(self.error(format!("expects a list of `{name}(...)` for `{key}`")));
+        };
+        items
+            .iter()
+            .map(|item| match item {
+                CallArgValue::Call(call) if call.name == name => Ok(call),
+                _ => Err(self.error(format!("expects a list of `{name}(...)` for `{key}`"))),
+            })
+            .collect()
+    }
+
+    /// `magazine = unlimited` or
+    /// `magazine = limited(capacity = N, reload = none | batch(delay = .., amount = ..))`.
+    fn magazine(&mut self) -> Result<Magazine, ParseError> {
+        match self.take("magazine")? {
+            CallArgValue::Ident(value) if value == "unlimited" => Ok(Magazine::Unlimited),
+            CallArgValue::Call(limited) if limited.name == "limited" => {
+                let mut limited = KindArgs::new(limited)?;
+                let capacity = limited.u32("capacity")?;
+                let reload = match limited.take("reload")? {
+                    CallArgValue::Ident(value) if value == "none" => None,
+                    CallArgValue::Call(batch) if batch.name == "batch" => {
+                        let mut batch = KindArgs::new(batch)?;
+                        let reload = BatchReload {
+                            delay_secs: batch.secs("delay")?,
+                            amount: batch.u32("amount")?,
+                        };
+                        batch.finish()?;
+                        Some(reload)
+                    }
+                    _ => {
+                        return Err(limited
+                            .error("expects `none` or `batch(...)` for `reload`".to_string()))
+                    }
+                };
+                limited.finish()?;
+                Ok(Magazine::Limited { capacity, reload })
+            }
+            _ => {
+                Err(self.error("expects `unlimited` or `limited(...)` for `magazine`".to_string()))
+            }
+        }
+    }
+
+    fn finish(self) -> Result<(), ParseError> {
+        match self.unread.keys().next() {
+            Some(key) => Err(self.error(format!("has unknown argument `{key}`"))),
+            None => Ok(()),
+        }
+    }
+}
+
 fn call_f64(call: &CallExpr, key: &str, idx: usize) -> Result<f64, ParseError> {
     match call.arg(key, idx) {
         Some(CallArgValue::Float(v)) => Ok(*v),
@@ -1897,29 +2125,6 @@ fn call_f64(call: &CallExpr, key: &str, idx: usize) -> Result<f64, ParseError> {
         _ => Err(ParseError {
             span: call.span,
             message: format!("`{}` expects numeric argument `{key}`", call.name),
-        }),
-    }
-}
-
-fn call_u32(call: &CallExpr, key: &str, idx: usize) -> Result<u32, ParseError> {
-    match call.arg(key, idx) {
-        Some(CallArgValue::Int(v)) if *v >= 0 => u32::try_from(*v).map_err(|_| ParseError {
-            span: call.span,
-            message: format!("`{}` argument `{key}` overflows u32", call.name),
-        }),
-        _ => Err(ParseError {
-            span: call.span,
-            message: format!("`{}` expects integer argument `{key}`", call.name),
-        }),
-    }
-}
-
-fn call_slash_id(call: &CallExpr, key: &str, idx: usize) -> Result<SlashId, ParseError> {
-    match call.arg(key, idx) {
-        Some(CallArgValue::SlashId(id)) => Ok(id.clone()),
-        _ => Err(ParseError {
-            span: call.span,
-            message: format!("`{}` expects slash id argument `{key}`", call.name),
         }),
     }
 }

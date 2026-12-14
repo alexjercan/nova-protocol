@@ -29,7 +29,7 @@ use aim::{
 pub use arc::TurretSectionArc;
 use bevy::prelude::*;
 use bevy_hanabi::prelude::EffectAsset;
-pub use config::{MuzzleConfig, TurretJoint, TurretSectionConfig};
+pub use config::{default_joint_speed, MuzzleConfig, TurretJoint, TurretSectionConfig};
 use firing::shoot_spawn_projectile;
 pub use firing::RoundFired;
 use nova_gameplay::prelude::*;
@@ -52,15 +52,15 @@ use crate::prelude::*;
 /// inputs, the loaded bullet and `TurretSectionPlugin`.
 pub mod prelude {
     pub use super::{
-        muzzle_aim_error, muzzle_on_target, on_target_cone, preview_turret_section, turret_section,
-        FrozenTurretHinges, FrozenTurretMuzzles, LoadedBullet, MuzzleConfig, RoundFired,
-        TurretEngineFigures, TurretJoint, TurretSectionAimPoint, TurretSectionAimSystems,
-        TurretSectionArc, TurretSectionBarrelMuzzleMarker, TurretSectionConfig,
-        TurretSectionConfigHelper, TurretSectionInput, TurretSectionMuzzleEntity,
-        TurretSectionPlugin, TurretSectionSystems, TurretSectionTargetEntity,
-        TurretSectionTargetInput, TurretSectionTargetRadius, TurretSectionTargetTrack,
-        TurretSectionTargetVelocity, TurretStow, TurretStowDoorsMoved, TurretStowPhase,
-        CLOSE_ENGAGEMENT_RANGE, POINT_AIM_ON_TARGET_RAD, POINT_AIM_RADIUS,
+        default_joint_speed, muzzle_aim_error, muzzle_on_target, on_target_cone,
+        preview_turret_section, turret_section, FrozenTurretHinges, FrozenTurretMuzzles,
+        LoadedBullet, MuzzleConfig, RoundFired, TurretEngineFigures, TurretJoint,
+        TurretSectionAimPoint, TurretSectionAimSystems, TurretSectionArc,
+        TurretSectionBarrelMuzzleMarker, TurretSectionConfig, TurretSectionConfigHelper,
+        TurretSectionInput, TurretSectionMuzzleEntity, TurretSectionPlugin, TurretSectionSystems,
+        TurretSectionTargetEntity, TurretSectionTargetInput, TurretSectionTargetRadius,
+        TurretSectionTargetTrack, TurretSectionTargetVelocity, TurretStow, TurretStowDoorsMoved,
+        TurretStowPhase, CLOSE_ENGAGEMENT_RANGE, POINT_AIM_ON_TARGET_RAD, POINT_AIM_RADIUS,
     };
 }
 

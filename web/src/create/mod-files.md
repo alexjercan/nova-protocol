@@ -640,6 +640,11 @@ Styles are RON only: `.nova` has no `style` declaration. A style id that a
 be a loaded RON style such as `base/industrial`, else it fails as
 `unknown_style`.
 
+A `.nova` section declares gameplay only. Its meshes, sounds, effects and
+turret rig come from a RON `SectionPresentation` with the same id, which
+resolves in dependency order. [Sections](../sections/#nova-sections) lists
+the fields and the faults that refuse the `.nova` world.
+
 One id in RON and in `.nova` resolves in dependency order. A `.nova`
 declaration replaces the RON declaration of a mod that yours depends on, and
 the game uses the `.nova` one everywhere, generated ship parts included. Only

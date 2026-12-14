@@ -469,7 +469,10 @@ pub enum LinkPointsSpec {
     AllSixFaces,
 }
 
-/// Closed set of Nova's nine section functional kinds.
+/// Closed set of Nova's nine section functional kinds and their gameplay.
+///
+/// Every field is required. A section's art, sounds and turret rig are RON
+/// `SectionPresentation` content of the same id.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SectionKind {
@@ -477,55 +480,205 @@ pub enum SectionKind {
     Hull,
     /// Main-drive thruster.
     Thruster {
-        /// Thrust magnitude scale.
+        /// Thrust force, in the engine's force units.
         magnitude: f64,
     },
     /// Flight computer & reaction wheel.
     Controller {
-        /// Attitude torque scale.
+        /// Attitude torque, in the engine's torque units.
         torque: f64,
+        /// Seconds the hull trails a moving steering command.
+        steering_lag_secs: f64,
     },
     /// Autocannon / point-defense turret.
     Turret {
         /// Ammo item ID.
         ammo: SlashId,
-        /// Rounds per minute.
-        rpm: u32,
-        /// Effective range in meters.
+        /// Round speed in m/s.
+        muzzle_speed_mps: f64,
+        /// Round range in meters; the round lives `range_m / muzzle_speed_mps`.
         range_m: f64,
+        /// Damage per round.
+        damage: f64,
+        /// How a round deals its damage.
+        damage_type: BulletDamageType,
+        /// Rounds the turret holds and how it reloads.
+        magazine: Magazine,
+        /// Speed and arc of each rotating rig joint, by presentation role.
+        pivots: Vec<TurretPivotDecl>,
+        /// Cadence of each fire point, by presentation muzzle id.
+        muzzles: Vec<TurretMuzzleDecl>,
     },
     /// Torpedo launch bay.
     Torpedo {
         /// Torpedo ammo item ID.
         ammo: SlashId,
-        /// Launch range in meters.
+        /// Launches per minute.
+        rpm: f64,
+        /// Speed a torpedo leaves the bay at, in m/s.
+        launch_speed_mps: f64,
+        /// Range in meters; a torpedo lives `range_m / max_speed_mps`.
         range_m: f64,
+        /// Motor speed cap in m/s.
+        max_speed_mps: f64,
+        /// Seconds before the warhead arms.
+        arm_secs: f64,
+        /// Distance from the bay before the warhead arms, in meters.
+        arm_distance_m: f64,
+        /// Seconds before the motor lights.
+        ignition_delay_secs: f64,
+        /// Proportional-navigation constant.
+        nav_constant: f64,
+        /// Linear damping of the torpedo body.
+        linear_damping: f64,
+        /// Blast radius in meters.
+        blast_radius_m: f64,
+        /// Blast damage.
+        blast_damage: f64,
+        /// Torpedo hit points.
+        health: f64,
+        /// Weave half-angle in degrees. `0` flies straight.
+        weave_angle_deg: f64,
+        /// Weave turn rate in degrees per second.
+        weave_rate_deg_s: f64,
+        /// Torpedoes the bay holds and how it reloads.
+        magazine: Magazine,
     },
     /// Spinal railgun.
     Railgun {
         /// Slug ammo item ID.
         ammo: SlashId,
-        /// Muzzle speed in m/s.
+        /// Seconds of charge before the shot.
+        charge_secs: f64,
+        /// Slug speed in m/s.
         speed_mps: f64,
+        /// Slug range in meters; a slug lives `range_m / speed_mps`.
+        range_m: f64,
+        /// Damage per slug.
+        damage: f64,
+        /// Pierce budget, in layer max health.
+        power: f64,
+        /// Rake radius in meters. `None` rakes nothing beside the line.
+        rake_radius_m: Option<f64>,
+        /// Recoil impulse, in the engine's impulse units.
+        recoil: f64,
+        /// Slugs the railgun holds and how it reloads.
+        magazine: Magazine,
     },
     /// Ship/station clamping docking collar.
     Docking {
-        /// Capture envelope radius in meters.
+        /// Capture distance in meters.
         capture_radius_m: f64,
+        /// Capture angle off opposed, in degrees.
+        capture_angle_deg: f64,
+        /// Fastest relative speed that captures, in m/s.
+        max_speed_mps: f64,
+        /// Fastest relative spin that captures, in degrees per second.
+        max_angular_speed_deg_s: f64,
     },
     /// Canister scoop and jettison bay.
     CargoIntake {
-        /// Intake reach in meters.
+        /// Pull range in meters.
         reach_m: f64,
+        /// Pull speed in m/s.
+        pull_speed_mps: f64,
+        /// Gap at which a canister is taken in, in meters.
+        capture_gap_m: f64,
+        /// Aperture width in meters.
+        aperture_width_m: f64,
+        /// Aperture height in meters.
+        aperture_height_m: f64,
+        /// Jettison speed in m/s.
+        eject_speed_mps: f64,
     },
     /// Asteroid mining beam.
     Mining {
         /// Beam range in meters.
         range_m: f64,
+        /// Seconds between pulses.
+        pulse_interval_secs: f64,
+        /// Carve sphere radius, in cells of the rock's field.
+        carve_radius_cells: f64,
     },
 }
 
-/// 3D ship/station section module definition.
+impl SectionKind {
+    /// The `.nova` keyword of this kind.
+    pub fn keyword(&self) -> &'static str {
+        match self {
+            Self::Hull => "hull",
+            Self::Thruster { .. } => "thruster",
+            Self::Controller { .. } => "controller",
+            Self::Turret { .. } => "turret",
+            Self::Torpedo { .. } => "torpedo",
+            Self::Railgun { .. } => "railgun",
+            Self::Docking { .. } => "docking",
+            Self::CargoIntake { .. } => "cargo_intake",
+            Self::Mining { .. } => "mining",
+        }
+    }
+}
+
+/// How a turret round deals its damage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum BulletDamageType {
+    /// `kinetic`: high per hit, ends in what it cannot kill.
+    Kinetic,
+    /// `pierce`: lower per hit, dealt to every layer crossed.
+    Pierce,
+}
+
+/// A weapon magazine (`unlimited` or `limited(capacity = N, reload = ...)`).
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum Magazine {
+    /// Fires without limit and never reloads.
+    Unlimited,
+    /// Holds `capacity` rounds.
+    Limited {
+        /// Rounds held.
+        capacity: u32,
+        /// The batch reload. `None` (`reload = none`) never reloads.
+        reload: Option<BatchReload>,
+    },
+}
+
+/// A batch reload (`batch(delay = 4s, amount = 50)`).
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct BatchReload {
+    /// Seconds per batch.
+    pub delay_secs: f64,
+    /// Rounds per batch.
+    pub amount: u32,
+}
+
+/// A rotating turret joint's tuning (`pivot(role = "yaw", speed_deg_s = 180)`).
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct TurretPivotDecl {
+    /// The presentation rig role this tunes.
+    pub role: String,
+    /// Turn speed in degrees per second.
+    pub speed_deg_s: f64,
+    /// Lower arc limit in degrees. `None` turns freely below.
+    pub min_deg: Option<f64>,
+    /// Upper arc limit in degrees. `None` turns freely above.
+    pub max_deg: Option<f64>,
+}
+
+/// A turret fire point's cadence (`muzzle(id = "main", rpm = 600)`).
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct TurretMuzzleDecl {
+    /// The presentation muzzle id this tunes.
+    pub id: String,
+    /// Rounds per minute.
+    pub rpm: f64,
+}
+
+/// A 3D section (`section <id> { ... }`): gameplay only.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SectionDecl {
@@ -539,14 +692,10 @@ pub struct SectionDecl {
     pub health: f64,
     /// Mass density in tonnes per cubic build cell.
     pub density: f64,
-    /// Physics collider (defaults to unit cuboid `1x1x1`).
+    /// Physics collider.
     pub collider: ColliderShape,
     /// Structural mounting sockets.
     pub link_points: LinkPointsSpec,
-    /// Optional GLB render mesh asset reference.
-    pub render_mesh: Option<String>,
-    /// Optional destruction sound asset reference.
-    pub destroy_sound: Option<String>,
     /// Optional override for salvage strip yield (`0..=1`).
     pub strip_yield: Option<f64>,
     /// Optional recipe input item guaranteed at least 1 unit on full-health strip.

@@ -192,15 +192,105 @@ carry no socket on that face. A cargo intake's door face is its `-Z` face, and
 it must carry no socket either. Content lint rejects a part that breaks either
 rule, and the editor's Generate refuses a plan that names it.
 
+### `.nova` sections
+
 A `.nova` `section` joins this catalog as part of the mod whose declaration
 wins its id. A `.nova` section may replace a RON section of a mod it depends
 on; [Mod files](../mod-files/) lists the RON and `.nova` pairs that refuse the
-`.nova` world. A `.nova` section with a socket on the face it fires, opens
-or docks through refuses the whole `.nova` world at load, and the error names
-the section. That face is `+Y` for a turret, `+Z` for a thruster, and `-Z` for
-a railgun, docking port, cargo intake or mining beam. So do not give these
-kinds `link_points = all_six_faces()`; list their sockets and leave that face
-out.
+`.nova` world.
+
+A `.nova` section holds gameplay only: `name`, `description`, `health`,
+`density`, `collider`, `link_points`, the optional `strip_yield` and
+`strip_keep`, and `kind`. Every `kind` argument is required unless marked
+optional, and named once:
+
+```
+kind = hull()
+kind = thruster(magnitude = 25)
+kind = controller(torque = 9760, steering_lag = 0.5s)
+kind = turret(
+  ammo = base/PdcRound,
+  muzzle_speed_mps = 1000,
+  range_m = 2000,
+  damage = 4,
+  damage_type = kinetic,  // or pierce
+  magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+  pivots = [
+    pivot(role = "yaw", speed_deg_s = 180),
+    pivot(role = "pitch", speed_deg_s = 180, min_deg = -10, max_deg = 90),
+  ],
+  muzzles = [muzzle(id = "main", rpm = 6000)],
+)
+kind = torpedo(ammo, rpm, launch_speed_mps, range_m, max_speed_mps, arm_time,
+  arm_distance_m, ignition_delay, nav_constant, linear_damping,
+  blast_radius_m, blast_damage, health, weave_angle_deg, weave_rate_deg_s,
+  magazine)
+kind = railgun(ammo, charge, speed_mps, range_m, damage, power,
+  rake_radius_m (optional), recoil, magazine)
+kind = docking(capture_radius_m, capture_angle_deg, max_speed_mps,
+  max_angular_speed_deg_s)
+kind = cargo_intake(reach_m, pull_speed_mps, capture_gap_m, aperture_width_m,
+  aperture_height_m, eject_speed_mps)
+kind = mining(range_m, pulse_interval, carve_radius_cells)
+```
+
+`arm_time`, `ignition_delay`, `charge` and `pulse_interval` are durations
+(`0.5s`). `magazine` is `unlimited`, or `limited(capacity = N, reload = none)`,
+or `limited(capacity = N, reload = batch(delay = 3s, amount = N))`. A
+projectile's lifetime is `range_m` over its speed: `muzzle_speed_mps` for a
+turret, `max_speed_mps` for a torpedo, `speed_mps` for a railgun.
+
+The look comes from a RON `SectionPresentation` with the same id: the meshes,
+sounds, effects, `destroy_sound`, `damage_effects`, `animations` and, for a
+turret, the joint `rig`. Its `kind` payload must be the `.nova` kind. A rig
+joint that turns names a pivot `role` and its `axis`; a muzzle joint names its
+muzzle `id`. Each `.nova` `pivot` and `muzzle` must meet exactly one rig joint
+with that role or id, and each rig role and id must meet one `.nova` entry:
+
+```ron
+SectionPresentation((
+    id: "my_mod/turret",
+    kind: Turret((
+        rig: (
+            offset: (0.0, -0.5, 0.0),
+            render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
+            children: [(
+                offset: (0.0, 0.1, 0.0),
+                pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))),
+                children: [(
+                    offset: (0.0, 0.2, 0.0),
+                    pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))),
+                    children: [(offset: (0.1, 0.2, -0.5), muzzle: Some((id: "main")))],
+                )],
+            )],
+        ),
+        fire_sound: Some("dep://base/sounds/turret_fire.wav"),
+    )),
+)),
+```
+
+A presentation resolves like a RON section: of the mods that dress one id, the
+one that depends on all the others wins. Every section rule on this page
+applies to the composed section. These fail `content lint` and refuse the
+whole `.nova` world at load:
+
+- `missing_section_presentation`: a `.nova` section has no presentation.
+- `orphan_section_presentation`: no `.nova` section has the presentation's id.
+- `duplicate_section_presentation`: one mod dresses an id twice.
+- `foreign_section_presentation`: a mod dresses an id in a namespace that is
+  neither its own nor a dependency's.
+- `section_presentation_collision`: no mod that dresses the id depends on all
+  the others.
+- A presentation of another kind, or a rig role or muzzle id with no `.nova`
+  match, in either direction.
+
+A `.nova` socket list names its sockets `socket_0`, `socket_1` and so on, in
+order; `all_six_faces()` names the six faces. A `.nova` section with a socket
+on the face it fires, opens or docks through refuses the whole `.nova` world
+at load, and the error names the section. That face is `+Y` for a turret, `+Z`
+for a thruster, and `-Z` for a railgun, docking port, cargo intake or mining
+beam. So do not give these kinds `link_points = all_six_faces()`; list their
+sockets and leave that face out.
 
 ### Damage effects
 

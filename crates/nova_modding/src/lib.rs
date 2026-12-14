@@ -65,7 +65,9 @@ use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
     StationDesignPrototype,
 };
-use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
+use nova_ship::prelude::{
+    FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
+};
 use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 use serde::{Deserialize, Serialize};
@@ -96,6 +98,15 @@ pub enum Content {
     /// largest payload (`Box<T>` serializes exactly like `T`, so the RON
     /// wire shape is unchanged - the content parity tests pin that).
     Section(Box<SectionConfig>),
+    /// A [`SectionPresentation`]: the meshes, sounds, effects and turret rig
+    /// of one `.nova` section, keyed by the section id. `.nova` authors only
+    /// the gameplay; the load composes the two into the section config.
+    ///
+    /// Every `.nova` section needs one. A presentation for an id no `.nova`
+    /// section declares, two in one mod, one in a namespace its mod does not
+    /// depend on, and two unrelated mods that dress one id fail at lint and
+    /// at load. Boxed for the same reason [`Content::Section`] is.
+    SectionPresentation(Box<SectionPresentation>),
     /// A [`ScenarioConfig`] - registers into `GameScenarios` keyed by its id.
     Scenario(ScenarioConfig),
     /// A [`CampaignConfig`] - registers into `GameCampaigns` keyed by its id.
@@ -245,6 +256,7 @@ impl Content {
     pub fn kind(&self) -> &'static str {
         match self {
             Content::Section(_) => "section",
+            Content::SectionPresentation(_) => "section presentation",
             Content::Scenario(_) => "scenario",
             Content::Campaign(_) => "campaign",
             Content::Style(_) => "style",
@@ -271,6 +283,7 @@ impl Content {
     pub fn id(&self) -> &str {
         match self {
             Content::Section(cfg) => &cfg.base.id,
+            Content::SectionPresentation(presentation) => &presentation.id,
             Content::Scenario(cfg) => &cfg.id,
             Content::Campaign(cfg) => &cfg.id,
             Content::Style(cfg) => &cfg.id,
@@ -317,7 +330,8 @@ impl Content {
             Content::Recipe(_) => DeclarationType::Recipe,
             Content::ResearchNode(_) => DeclarationType::Research,
             Content::Encounter(_) => DeclarationType::Encounter,
-            Content::Campaign(_)
+            Content::SectionPresentation(_)
+            | Content::Campaign(_)
             | Content::Lesson(_)
             | Content::UiTheme(_)
             | Content::HullRepair(_)

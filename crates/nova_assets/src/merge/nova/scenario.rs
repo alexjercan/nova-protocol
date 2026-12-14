@@ -240,13 +240,13 @@ fn action(
                         .map(|placed| {
                             (
                                 placed.id.as_str(),
-                                section(&world.sections[&placed.section]).kind,
+                                section_class(&world.sections[&placed.section].kind),
                             )
                         })
                         .collect::<Vec<_>>();
                     if sections
                         .iter()
-                        .filter(|(_, kind)| matches!(kind, SectionKind::Mining(_)))
+                        .filter(|(_, class)| *class == SectionClass::Mining)
                         .count()
                         > nova_ship::input::prelude::MINING_KEYS.len()
                     {
@@ -255,9 +255,7 @@ fn action(
                         ));
                     }
                     SpaceshipController::Player(PlayerControllerConfig {
-                        input_mapping: section_start_bindings(
-                            sections.iter().map(|(id, kind)| (*id, kind)),
-                        ),
+                        input_mapping: section_start_bindings(sections.iter().copied()),
                         ..default()
                     })
                 }

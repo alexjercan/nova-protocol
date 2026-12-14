@@ -12,7 +12,7 @@ use nova_gameplay::prelude::{
     GameCargoTables, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
 };
 use nova_scenario::prelude::ContentIssues;
-use nova_ship::prelude::{GameSections, GameStyles};
+use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 use nova_world_base::prelude::{starting_station, NovaLayeredWorld};
 
 #[path = "../../nova_assets/tests/support/nova.rs"]
@@ -34,6 +34,13 @@ section base/light_hull_section {
 }
 "#;
 
+/// The presentation the `.nova` override needs: it dresses the base hull
+/// with the base hull's own shipped mesh.
+const REFIT_ART_RON: &str = r#"[SectionPresentation((
+    id: "base/light_hull_section",
+    kind: Hull((render_mesh: Some("dep://base/gltf/hull_personnel.glb#Scene0"))),
+))]"#;
+
 /// The seed the save continuity test starts its New Game on.
 const SEED: u32 = 42;
 
@@ -51,9 +58,10 @@ fn a_nova_override_of_a_shipped_ron_base_section_reaches_the_generator_and_a_sta
     fixture::write_asset(
         root,
         "mods/refit/refit.bundle.ron",
-        r#"(content: ["refit.nova"], meta: (name: "Refit", version: "0.1.0"))"#,
+        r#"(content: ["refit.nova", "refit_art.content.ron"], meta: (name: "Refit", version: "0.1.0"))"#,
     );
     fixture::write_asset(root, "mods/refit/refit.nova", REFIT_NOVA);
+    fixture::write_asset(root, "mods/refit/refit_art.content.ron", REFIT_ART_RON);
     fixture::write_asset(
         root,
         "mods.catalog.ron",
@@ -79,6 +87,20 @@ fn a_nova_override_of_a_shipped_ron_base_section_reaches_the_generator_and_a_sta
         .map(|section| (section.base.name.as_str(), section.base.health))
         .collect();
     assert_eq!(registered, [("Refit Hull Section", 260.0)]);
+    let mesh = world
+        .resource::<GameSections>()
+        .0
+        .iter()
+        .find(|section| section.base.id == SECTION)
+        .and_then(|section| match &section.kind {
+            SectionKind::Hull(hull) => hull.render_mesh.as_ref()?.path().map(str::to_owned),
+            _ => None,
+        });
+    assert_eq!(
+        mesh.as_deref(),
+        Some("base/gltf/hull_personnel.glb#Scene0"),
+        "the RON presentation dresses the .nova section"
+    );
 
     let loaded = world.resource::<LoadedSectionPacks>();
     let generator = NovaLayeredWorld::from_loaded(

@@ -109,8 +109,6 @@ section base/hull {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
-  render_mesh = "models/hull.glb"
-  destroy_sound = "audio/hull_break.ogg"
   kind = hull()
 }
 
@@ -121,7 +119,7 @@ section base/controller {
   density = 1.1
   collider = cuboid(1, 1, 1)
   link_points = all_six_faces()
-  kind = controller(torque = 18)
+  kind = controller(torque = 18, steering_lag = 0.5s)
 }
 
 section base/thruster {
@@ -147,6 +145,7 @@ section base/turret {
   description = "An autocannon mount."
   health = 75
   density = 1.0
+  collider = cuboid(1, 1, 1)
   link_points = [
     socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
     socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
@@ -154,7 +153,19 @@ section base/turret {
     socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
     socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
   ]
-  kind = turret(ammo = base/ammo_slug, rpm = 240, range_m = 600)
+  kind = turret(
+    ammo = base/ammo_slug,
+    muzzle_speed_mps = 1000,
+    range_m = 600,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = unlimited,
+    pivots = [
+      pivot(role = "yaw", speed_deg_s = 180),
+      pivot(role = "pitch", speed_deg_s = 180, min_deg = -10, max_deg = 90),
+    ],
+    muzzles = [muzzle(id = "main", rpm = 240)],
+  )
 }
 
 section base/docking {
@@ -162,6 +173,7 @@ section base/docking {
   description = "An outpost port."
   health = 50
   density = 1.0
+  collider = cuboid(1, 1, 1)
   link_points = [
     socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
     socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
@@ -169,7 +181,7 @@ section base/docking {
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
     socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
-  kind = docking(capture_radius_m = 40)
+  kind = docking(capture_radius_m = 40, capture_angle_deg = 30, max_speed_mps = 5, max_angular_speed_deg_s = 20)
 }
 
 section base/intake {
@@ -177,6 +189,7 @@ section base/intake {
   description = "The courier's cargo intake."
   health = 50
   density = 1.0
+  collider = cuboid(1, 1, 1)
   link_points = [
     socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
     socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
@@ -184,7 +197,7 @@ section base/intake {
     socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
     socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
-  kind = cargo_intake(reach_m = 20)
+  kind = cargo_intake(reach_m = 20, pull_speed_mps = 30, capture_gap_m = 2, aperture_width_m = 8, aperture_height_m = 6, eject_speed_mps = 15)
 }
 
 ship base/courier {
@@ -460,6 +473,116 @@ hull_repair frontier/ion_thruster {
 }
 "#;
 
+/// The RON presentation of every base fixture `.nova` section.
+pub(super) const BASE_SECTION_ART_RON: &str = r#"[
+    SectionPresentation((
+        id: "base/hull",
+        destroy_sound: Some("self://sounds/hull_break.ogg"),
+        kind: Hull((render_mesh: Some("self://gltf/hull.glb"))),
+    )),
+    SectionPresentation((id: "base/controller", kind: Controller(()))),
+    SectionPresentation((id: "base/thruster", kind: Thruster((mesh: ())))),
+    SectionPresentation((
+        id: "base/turret",
+        kind: Turret((
+            rig: (
+                offset: (0.0, -0.5, 0.0),
+                children: [(
+                    offset: (0.0, 0.1, 0.0),
+                    pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))),
+                    children: [(
+                        offset: (0.0, 0.2, 0.0),
+                        pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))),
+                        children: [(
+                            offset: (0.1, 0.2, -0.5),
+                            muzzle: Some((id: "main")),
+                        )],
+                    )],
+                )],
+            ),
+        )),
+    )),
+    SectionPresentation((id: "base/docking", kind: Docking((mesh: ())))),
+]"#;
+
+/// The resources [`BASE_SECTION_ART_RON`], [`intake_art`] and [`mining_art`]
+/// name.
+const BASE_RESOURCES: &str = r#"[
+    "sounds/hull_break.ogg",
+    "gltf/hull.glb",
+    "gltf/intake.glb",
+    "gltf/canister.glb",
+    "sounds/intake_door.wav",
+    "sounds/intake_eject.wav",
+    "sounds/intake_take.wav",
+]"#;
+
+/// A cargo intake presentation for `.nova` section `id`, with the door track
+/// the intake lint requires.
+pub(super) fn intake_art(id: &str) -> String {
+    format!(
+        r#"SectionPresentation((
+        id: "{id}",
+        animations: [(
+            cue: IntakeDoor,
+            node_prefix: "intake_slat_",
+            motion: Fold(degrees: 80.0, slat_width: 0.2292, slat_thickness: 0.02),
+            open_seconds: 1.2,
+            close_seconds: 1.2,
+        )],
+        kind: CargoIntake((
+            render_mesh: "self://gltf/intake.glb",
+            canister_mesh: "self://gltf/canister.glb",
+            door_sound: "self://sounds/intake_door.wav",
+            eject_sound: "self://sounds/intake_eject.wav",
+            take_sound: "self://sounds/intake_take.wav",
+        )),
+    )),"#
+    )
+}
+
+/// A mining presentation for `.nova` section `id`, with the stow tracks the
+/// mining lint requires.
+pub(super) fn mining_art(id: &str) -> String {
+    format!(
+        r#"SectionPresentation((
+        id: "{id}",
+        animations: [
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(offset: (-0.22, 0.0, 0.0)),
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+            (
+                cue: StowLift,
+                node_prefix: "beam_tip",
+                motion: Translate(offset: (0.0, 0.0, 0.16)),
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+        ],
+        kind: Mining((
+            render_mesh: "self://gltf/hull.glb",
+            pulse_sound: "self://sounds/intake_take.wav",
+            refusal_sound: "self://sounds/intake_take.wav",
+            door_open_sound: "self://sounds/intake_door.wav",
+            door_close_sound: "self://sounds/intake_door.wav",
+        )),
+    )),"#
+    )
+}
+
+/// Adds presentation `items` (comma-terminated RON) to the base fixture's
+/// section art, for a `.nova` section a test adds to the base.
+pub(super) fn add_base_section_art(root: &Path, items: &str) {
+    let path = root.join("base/section_art.content.ron");
+    let art = fs::read_to_string(&path).expect("read the base section art");
+    let body = art.trim_end().strip_suffix(']').expect("a RON list");
+    fs::write(path, format!("{body}{items}\n]")).expect("write the base section art");
+}
+
 pub(super) fn write_asset(root: &Path, rel: &str, body: &str) {
     let full = root.join(rel);
     if let Some(parent) = full.parent() {
@@ -472,7 +595,7 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
     write_asset(
         root,
         "base/base.bundle.ron",
-        r#"(
+        &r#"(
             content: [
                 "consts.nova",
                 "items.nova",
@@ -482,12 +605,15 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
                 "events.nova",
                 "world.nova",
                 "styles.content.ron",
+                "section_art.content.ron",
             ],
+            resources: RESOURCES,
             meta: (
                 name: "Base Game",
                 version: "0.1.0",
             ),
-        )"#,
+        )"#
+        .replace("RESOURCES", BASE_RESOURCES),
     );
     write_asset(root, "base/consts.nova", BASE_CONSTS_NOVA);
     write_asset(root, "base/items.nova", BASE_ITEMS_NOVA);
@@ -497,6 +623,8 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
     write_asset(root, "base/events.nova", BASE_EVENTS_NOVA);
     write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
     write_asset(root, "base/styles.content.ron", BASE_STYLES_RON);
+    write_asset(root, "base/section_art.content.ron", BASE_SECTION_ART_RON);
+    add_base_section_art(root, &intake_art("base/intake"));
 }
 
 fn headless_app_for_dir(root: &Path) -> App {
@@ -607,7 +735,7 @@ pub(super) fn write_base_and_frontier(root: &Path) {
         root,
         "mods/frontier/frontier.bundle.ron",
         r#"(
-            content: ["frontier.nova"],
+            content: ["frontier.nova", "section_art.content.ron"],
             meta: (
                 name: "Frontier Drives",
                 version: "1.0.0",
@@ -615,6 +743,11 @@ pub(super) fn write_base_and_frontier(root: &Path) {
         )"#,
     );
     write_asset(root, "mods/frontier/frontier.nova", FRONTIER_MOD_NOVA);
+    write_asset(
+        root,
+        "mods/frontier/section_art.content.ron",
+        r#"[SectionPresentation((id: "frontier/ion_thruster", kind: Thruster((mesh: ()))))]"#,
+    );
     write_asset(
         root,
         "mods.catalog.ron",

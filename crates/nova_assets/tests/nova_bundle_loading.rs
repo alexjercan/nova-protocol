@@ -542,7 +542,9 @@ section broken/port {
   description = "Docking port."
   health = 100
   density = 1.0
-  kind = docking(capture_radius_m = 40)
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = docking(capture_radius_m = 40, capture_angle_deg = 30, max_speed_mps = 5, max_angular_speed_deg_s = 20)
 }
 
 station broken/outpost {

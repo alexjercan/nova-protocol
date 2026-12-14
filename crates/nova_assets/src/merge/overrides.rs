@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_ship::prelude::SectionPresentation;
 
 /// One mod as the cross-format rule sees it.
 pub struct OverridePack<'a> {
@@ -54,23 +55,7 @@ pub fn cross_format_faults(
     packs: &[OverridePack<'_>],
     nova: &[NovaOverlay<'_>],
 ) -> Vec<CrossFormatFault> {
-    let graph: DepGraph = packs
-        .iter()
-        .map(|pack| (pack.id.to_owned(), pack.dependencies.to_vec()))
-        .collect();
-    let ancestors: BTreeMap<&str, BTreeSet<String>> = packs
-        .iter()
-        .map(|pack| {
-            let mut deps: BTreeSet<String> = transitive_deps(&graph, pack.id)
-                .unwrap_or_default()
-                .into_iter()
-                .collect();
-            if pack.id != BASE_MOD_ID {
-                deps.insert(BASE_MOD_ID.to_owned());
-            }
-            (pack.id, deps)
-        })
-        .collect();
+    let ancestors = ancestors(packs);
     let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
 
     let mut ron: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
@@ -114,4 +99,158 @@ pub fn cross_format_faults(
         }
     }
     faults
+}
+
+/// Every pack's transitive dependencies. Every mod but the base game also
+/// depends on it.
+fn ancestors<'a>(packs: &[OverridePack<'a>]) -> BTreeMap<&'a str, BTreeSet<String>> {
+    let graph: DepGraph = packs
+        .iter()
+        .map(|pack| (pack.id.to_owned(), pack.dependencies.to_vec()))
+        .collect();
+    packs
+        .iter()
+        .map(|pack| {
+            let mut deps: BTreeSet<String> = transitive_deps(&graph, pack.id)
+                .unwrap_or_default()
+                .into_iter()
+                .collect();
+            if pack.id != BASE_MOD_ID {
+                deps.insert(BASE_MOD_ID.to_owned());
+            }
+            (pack.id, deps)
+        })
+        .collect()
+}
+
+/// A RON section presentation the resolution refuses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PresentationFault {
+    /// The mod that declares the refused presentation. Of colliding mods,
+    /// the first in load order.
+    pub pack: String,
+    /// The section id it dresses.
+    pub id: String,
+    /// `ERR[<code>]: <message>`.
+    pub message: String,
+}
+
+/// The effective RON presentation of each `.nova` section, keyed by section
+/// id.
+///
+/// A presentation resolves in dependency order like any RON item: of the
+/// mods that dress one id, the one that depends on all the others wins.
+///
+/// # Errors
+/// Every presentation fault:
+/// - One mod dresses an id twice: `duplicate_section_presentation`.
+/// - A mod dresses an id in a namespace it neither owns nor depends on:
+///   `foreign_section_presentation`.
+/// - No mod that dresses an id depends on all the others:
+///   `section_presentation_collision`.
+/// - No `.nova` section has the id: `orphan_section_presentation`.
+pub fn section_presentations<'a>(
+    packs: &[OverridePack<'a>],
+    nova_sections: &BTreeSet<&str>,
+) -> Result<BTreeMap<&'a str, &'a SectionPresentation>, Vec<PresentationFault>> {
+    let ancestors = ancestors(packs);
+    let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
+    let mut faults = Vec::new();
+    let mut fault = |pack: &str, id: &str, message: String| {
+        faults.push(PresentationFault {
+            pack: pack.to_owned(),
+            id: id.to_owned(),
+            message,
+        });
+    };
+    let mut declared: BTreeMap<&'a str, Vec<(&'a str, &'a SectionPresentation)>> = BTreeMap::new();
+    for pack in packs {
+        let mut own = BTreeSet::new();
+        for item in &pack.ron {
+            let Content::SectionPresentation(presentation) = item else {
+                continue;
+            };
+            let id = presentation.id.as_str();
+            if !own.insert(id) {
+                fault(
+                    pack.id,
+                    id,
+                    format!(
+                        "ERR[duplicate_section_presentation]: mod `{}` dresses section `{id}` \
+                         twice",
+                        pack.id
+                    ),
+                );
+                continue;
+            }
+            if let Some((namespace, _)) = id.split_once('/') {
+                if namespace != pack.id && !depends(pack.id, namespace) {
+                    fault(
+                        pack.id,
+                        id,
+                        format!(
+                            "ERR[foreign_section_presentation]: mod `{}` dresses section `{id}` \
+                             of namespace `{namespace}` but does not depend on mod `{namespace}`",
+                            pack.id
+                        ),
+                    );
+                    continue;
+                }
+            }
+            if !nova_sections.contains(id) {
+                fault(
+                    pack.id,
+                    id,
+                    format!(
+                        "ERR[orphan_section_presentation]: mod `{}` dresses section `{id}`, which \
+                         no .nova section declares",
+                        pack.id
+                    ),
+                );
+                continue;
+            }
+            declared
+                .entry(id)
+                .or_default()
+                .push((pack.id, presentation));
+        }
+    }
+    let mut resolved = BTreeMap::new();
+    for (id, declarers) in declared {
+        let winner = declarers.iter().find(|(pack, _)| {
+            declarers
+                .iter()
+                .all(|(other, _)| other == pack || depends(pack, other))
+        });
+        match winner {
+            Some((_, presentation)) => {
+                resolved.insert(id, *presentation);
+            }
+            None => fault(
+                declarers[0].0,
+                id,
+                format!(
+                    "ERR[section_presentation_collision]: section `{id}` is dressed by unrelated \
+                     mods {} (add a dependency to override)",
+                    // The mods no other declarer depends on: the ones a
+                    // dependency would have to order.
+                    declarers
+                        .iter()
+                        .filter(|(pack, _)| {
+                            !declarers
+                                .iter()
+                                .any(|(other, _)| other != pack && depends(other, pack))
+                        })
+                        .map(|(pack, _)| format!("`{pack}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ),
+        }
+    }
+    if faults.is_empty() {
+        Ok(resolved)
+    } else {
+        Err(faults)
+    }
 }

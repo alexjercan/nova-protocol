@@ -182,8 +182,6 @@ fn section(decl: &SectionDecl) -> SectionDecl {
         density: _,
         collider: _,
         link_points: _,
-        render_mesh: _,
-        destroy_sound: _,
         strip_yield: _,
         strip_keep: _,
         kind: _,
