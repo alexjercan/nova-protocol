@@ -237,7 +237,7 @@ fn a_damage_handler_breaks_the_hull_and_destroyed_controls_its_cargo() {
         let mut source = String::from(
             r#"
 on OnDamage once {
-  filter entity(type = ship), expr(hp_fraction < 0.5)
+  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
   destroy_ship(id = "raider")
 }
 "#,

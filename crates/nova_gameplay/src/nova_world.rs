@@ -327,7 +327,7 @@ on OnDestroyed {
   spawn_canister(cargo = entity.cargo)
 }
 on OnDamage once {
-  filter entity(type = ship), expr(hp_fraction < 0.5)
+  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
   destroy_ship(id = "raider")
 }
 "#,

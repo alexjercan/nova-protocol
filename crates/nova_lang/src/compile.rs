@@ -1598,6 +1598,10 @@ fn global_handler_errors(
             }
         }
         "OnDamage" => {
+            // The collapse reads `destroy_ship`'s target as the damaged ship,
+            // so the handler names that ship once, in its one `entity` filter.
+            // A type-only or other-ship filter would compile and never fire.
+            let mut ships = Vec::new();
             for filter in &handler.filters {
                 if filter.name == "expr" {
                     if let Err(why) = on_damage_expr_signature(filter) {
@@ -1606,11 +1610,28 @@ fn global_handler_errors(
                 } else if !entity_filter_signature(filter) {
                     found.push(unsupported_filter(
                         filter,
-                        "expects `entity(type = ship)`, `entity(id = \"<ship>\")` or \
-                         `expr(<predicate on hp_fraction>)`",
+                        "expects `entity(id = \"<ship>\")`, optionally with `type = ship`, \
+                         or `expr(<predicate on hp_fraction>)`",
                     ));
+                } else {
+                    ships.push(match filter.arg("id", usize::MAX) {
+                        Some(CallArgValue::Str(id)) => Some(id.as_str()),
+                        _ => None,
+                    });
                 }
             }
+            let ship = match ships.as_slice() {
+                [Some(ship)] => Some(*ship),
+                _ => {
+                    found.push((
+                        "unsupported_global_filter",
+                        "the `destroy_ship` collapse needs exactly one \
+                         `entity(id = \"<ship>\")` filter naming the damaged ship it collapses"
+                            .to_string(),
+                    ));
+                    None
+                }
+            };
             match handler.actions.as_slice() {
                 [action]
                     if action.name == "destroy_ship"
@@ -1618,7 +1639,22 @@ fn global_handler_errors(
                             action.args.as_slice(),
                             [CallArg { name: Some(name), value: CallArgValue::Str(_) }]
                                 if name == "id"
-                        ) => {}
+                        ) =>
+                {
+                    if let (Some(ship), Some(CallArgValue::Str(target))) =
+                        (ship, action.arg("id", 0))
+                    {
+                        if target != ship {
+                            found.push(unsupported_action(
+                                action,
+                                &format!(
+                                    "`destroy_ship` collapses the damaged ship, so its target \
+                                     `{target}` must be the filtered ship `{ship}`"
+                                ),
+                            ));
+                        }
+                    }
+                }
                 [action] => found.push(unsupported_action(
                     action,
                     "the runtime runs only `destroy_ship(id = \"<ship>\")` for `OnDamage`",

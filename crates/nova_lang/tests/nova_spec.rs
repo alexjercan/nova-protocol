@@ -1379,9 +1379,19 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "only `spawn_canister(cargo = entity.cargo)`",
         ),
         (
-            "on OnDamage {\n  filter expr(shield < 0.5)\n  destroy_ship(id = \"raider\")\n}",
+            "on OnDamage {\n  filter entity(id = \"raider\"), expr(shield < 0.5)\n  destroy_ship(id = \"raider\")\n}",
             "unsupported_global_filter",
             "reads `shield`",
+        ),
+        (
+            "on OnDamage {\n  filter entity(id = \"flagship\"), expr(hp_fraction < 0.5)\n  destroy_ship(id = \"escort\")\n}",
+            "unsupported_global_action",
+            "target `escort` must be the filtered ship `flagship`",
+        ),
+        (
+            "on OnDamage {\n  filter entity(type = ship), expr(hp_fraction < 0.5)\n  destroy_ship(id = \"raider\")\n}",
+            "unsupported_global_filter",
+            "exactly one `entity(id = \"<ship>\")` filter",
         ),
         (
             "on OnDamage {\n  filter entity(type = ship)\n  retreat(id = \"raider\")\n}",
