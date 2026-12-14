@@ -1363,9 +1363,11 @@ research base/self_locked {
     );
 }
 
-/// Until the runtime lowers general global handlers, the compiler refuses
-/// every global event, filter, action or signature it would not run, and
-/// charges each refusal to the handler's own declaration.
+/// The compiler refuses every global event, filter, action or signature the
+/// runtime does not run, and charges each refusal to the handler's own
+/// declaration. `spawn_ship`, `spawn_station` and `spawn_asteroid` stay
+/// refused in every global handler: one that fires twice would put one
+/// scenario id on two objects.
 #[test]
 fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
     let cases = [
@@ -1381,6 +1383,16 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         ),
         (
             "on OnDestroyed {\n  filter entity(type = ship)\n  spawn_ship(id = \"wreck\", ship = base/courier, style = base/industrial, controller = player, pos = (0, 0, 0))\n}",
+            "unsupported_global_action",
+            "a dispatched global handler runs only",
+        ),
+        (
+            "on OnDestroyed {\n  filter entity(type = ship)\n  spawn_station(id = \"depot\", station = base/outpost, style = base/industrial, pos = (0, 0, 0))\n}",
+            "unsupported_global_action",
+            "a dispatched global handler runs only",
+        ),
+        (
+            "on OnNeutralized {\n  filter entity(type = ship)\n  spawn_asteroid(id = \"rock\", asteroid = base/iron_rock, radius_m = 30, pos = (0, 0, 0))\n}",
             "unsupported_global_action",
             "a dispatched global handler runs only",
         ),
