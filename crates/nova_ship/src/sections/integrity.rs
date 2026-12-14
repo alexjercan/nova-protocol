@@ -396,7 +396,6 @@ impl Plugin for ShipIntegrityPlugin {
         app.register_type::<ShipWreckFragmentMarker>();
         app.init_resource::<PendingSeverRoots>();
         app.init_resource::<PendingNovaHullDamage>();
-        app.init_resource::<SpentGlobalHandlers>();
         app.add_observer(note_nova_hull_damage);
         app.init_resource::<PendingSeverMotion>();
         app.register_type::<PendingSeverRoots>();
@@ -1097,7 +1096,6 @@ fn aggregate_ship_health(
     >,
     q_section_health: Query<&Health, (With<SectionMarker>, Without<IntegrityRoot>)>,
     nova: Option<Res<GameNovaWorld>>,
-    mut spent: ResMut<SpentGlobalHandlers>,
     pending: Option<ResMut<PendingNovaHullDamage>>,
 ) {
     let damaged = pending.map(|mut pending| std::mem::take(&mut pending.0));
@@ -1166,25 +1164,11 @@ fn aggregate_ship_health(
                 hp_fraction: current / max,
             });
         }
-        let scripted = damage_pulse
-            && nova.as_ref().is_some_and(|world| {
-                let mut destroy = false;
-                for (index, once) in world
-                    .ship_destruction_handlers_on_damage(id.map(|id| id.0.as_str()), current / max)
-                {
-                    // A spent `once` collapse stays spent for the run and
-                    // across its Save and Load (`SpentGlobalHandlers`).
-                    if !once || spent.0.insert(index) {
-                        destroy = true;
-                    }
-                }
-                destroy
-            });
         if nova.is_some() && previous.is_none_or(|hp| hp.0 != current) {
             commands.entity(root).try_insert(AggregateHullHp(current));
         }
         let fraction = threshold.copied().unwrap_or_default().0;
-        if pinned_max > 0.0 && (scripted || current <= max * fraction) {
+        if pinned_max > 0.0 && current <= max * fraction {
             if standing == 0 {
                 if !already_zero {
                     debug!(

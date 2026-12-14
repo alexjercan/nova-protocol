@@ -1385,8 +1385,7 @@ const ON_DAMAGE_VARS: [&str; 1] = ["hp_fraction"];
 pub enum GlobalHandlerRunnerType {
     /// An engine system reads the handler's shape directly: `nova_assets`
     /// `repair_consumable` (`OnItemUsed`) and
-    /// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy,
-    /// ship_destruction_handlers_on_damage}`.
+    /// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy}`.
     Engine,
     /// `nova_assets` lowers the handler into a scenario event handler, and the
     /// scenario dispatcher runs it in every scenario.
@@ -1395,12 +1394,11 @@ pub enum GlobalHandlerRunnerType {
 
 /// Which runtime runs `handler`. An `OnItemUsed` or `OnAsteroidMined`
 /// handler runs in the engine unless it has actions and every one is a
-/// dispatch action; an `OnDestroyed` handler with a `spawn_canister` and an
-/// `OnDamage` handler with a `destroy_ship` run in the engine; every other
-/// global handler runs in the scenario dispatcher. The engine forms repair,
-/// drop cargo, collapse a ship and eject its hold inside their systems, so
-/// the dispatcher's `destroy_ship` is not the same action there, and a
-/// dispatched handler never decides what a use or a pulse yields.
+/// dispatch action; an `OnDestroyed` handler with a `spawn_canister` runs in
+/// the engine; every other global handler, `OnDamage` with `destroy_ship`
+/// included, runs in the scenario dispatcher. The engine forms repair, drop
+/// cargo and eject a hold inside their systems, so a dispatched handler never
+/// decides what a use, a pulse or a wreck yields.
 pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType {
     let has = |name: &str| handler.actions.iter().any(|action| action.name == name);
     let dispatches_only = !handler.actions.is_empty()
@@ -1411,7 +1409,6 @@ pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType 
     match handler.event.as_str() {
         "OnItemUsed" | "OnAsteroidMined" if !dispatches_only => GlobalHandlerRunnerType::Engine,
         "OnDestroyed" if has("spawn_canister") => GlobalHandlerRunnerType::Engine,
-        "OnDamage" if has("destroy_ship") => GlobalHandlerRunnerType::Engine,
         _ => GlobalHandlerRunnerType::Dispatcher,
     }
 }
@@ -1447,11 +1444,10 @@ fn global_handler_errors(
         return errors;
     }
     let runner = global_handler_runner(handler);
-    if handler.once && runner == GlobalHandlerRunnerType::Engine && event != "OnDamage" {
+    if handler.once && runner == GlobalHandlerRunnerType::Engine {
         refuse(
             "unsupported_global_once",
-            "`once` is only run for dispatched global handlers and the `OnDamage` collapse"
-                .to_string(),
+            "`once` is only run for dispatched global handlers".to_string(),
         );
     }
     let unsupported_filter = |filter: &CallExpr, why: &str| {
@@ -1530,6 +1526,9 @@ fn global_handler_errors(
                     found.push(unsupported_filter(filter, &why));
                 }
             }
+        }
+        if event == "OnDamage" {
+            found.extend(damaged_ship_targets(handler));
         }
         for action in &handler.actions {
             if !GLOBAL_DISPATCH_ACTIONS.contains(&action.name.as_str()) {
@@ -1709,78 +1708,6 @@ fn global_handler_errors(
                 )),
             }
         }
-        "OnDamage" => {
-            // The collapse reads `destroy_ship`'s target as the damaged ship,
-            // so the handler names that ship once, in its one `entity` filter.
-            // A type-only or other-ship filter would compile and never fire.
-            let mut ships = Vec::new();
-            for filter in &handler.filters {
-                if filter.name == "expr" {
-                    if let Err(why) = on_damage_expr_signature(filter) {
-                        found.push(unsupported_filter(filter, &why));
-                    }
-                } else if !entity_filter_signature(filter) {
-                    found.push(unsupported_filter(
-                        filter,
-                        "expects `entity(id = \"<ship>\")`, optionally with `type = ship`, \
-                         or `expr(<predicate on hp_fraction>)`",
-                    ));
-                } else {
-                    ships.push(match filter.arg("id", usize::MAX) {
-                        Some(CallArgValue::Str(id)) => Some(id.as_str()),
-                        _ => None,
-                    });
-                }
-            }
-            let ship = match ships.as_slice() {
-                [Some(ship)] => Some(*ship),
-                _ => {
-                    found.push((
-                        "unsupported_global_filter",
-                        "the `destroy_ship` collapse needs exactly one \
-                         `entity(id = \"<ship>\")` filter naming the damaged ship it collapses"
-                            .to_string(),
-                    ));
-                    None
-                }
-            };
-            match handler.actions.as_slice() {
-                [action]
-                    if action.name == "destroy_ship"
-                        && matches!(
-                            action.args.as_slice(),
-                            [CallArg { name: Some(name), value: CallArgValue::Str(_) }]
-                                if name == "id"
-                        ) =>
-                {
-                    if let (Some(ship), Some(CallArgValue::Str(target))) =
-                        (ship, action.arg("id", 0))
-                    {
-                        if target != ship {
-                            found.push(unsupported_action(
-                                action,
-                                &format!(
-                                    "`destroy_ship` collapses the damaged ship, so its target \
-                                     `{target}` must be the filtered ship `{ship}`"
-                                ),
-                            ));
-                        }
-                    }
-                }
-                [action] => found.push(unsupported_action(
-                    action,
-                    "the runtime runs only `destroy_ship(id = \"<ship>\")` for `OnDamage`",
-                )),
-                actions => found.push((
-                    "unsupported_global_action",
-                    format!(
-                        "needs exactly one `destroy_ship(id = \"<ship>\")`, found {} actions; \
-                         put other actions in their own handler",
-                        actions.len()
-                    ),
-                )),
-            }
-        }
         _ => unreachable!("only the matched events have engine-run forms"),
     }
     for (code, message) in found {
@@ -1804,8 +1731,8 @@ fn entity_filter_signature(filter: &CallExpr) -> bool {
             })
 }
 
-/// Checks an `OnDamage` `expr(...)` filter: one predicate that reads only
-/// [`ON_DAMAGE_VARS`] and evaluates to a boolean.
+/// Checks an `OnDamage` `expr(...)` filter: one positional
+/// [`hp_fraction_comparison`].
 fn on_damage_expr_signature(filter: &CallExpr) -> Result<(), String> {
     let [CallArg {
         name: None,
@@ -1814,6 +1741,18 @@ fn on_damage_expr_signature(filter: &CallExpr) -> Result<(), String> {
     else {
         return Err("expects one predicate expression".to_string());
     };
+    hp_fraction_comparison(expr).map(|_| ())
+}
+
+/// The comparison an `OnDamage` `expr(...)` filter holds: `hp_fraction`, a
+/// comparison operator and a number in `0..=1`, in that order. The scenario
+/// lowering in `nova_assets` turns only this shape into a payload filter, so
+/// the compiler and the lowering refuse the same predicates.
+///
+/// # Errors
+/// Returns why `expr` reads a variable other than `hp_fraction` or is not
+/// that comparison.
+pub fn hp_fraction_comparison(expr: &Expr) -> Result<(BinaryOp, f64), String> {
     let mut vars = BTreeSet::new();
     expr_vars(expr, &mut vars);
     if let Some(var) = vars.iter().find(|var| !ON_DAMAGE_VARS.contains(var)) {
@@ -1821,10 +1760,92 @@ fn on_damage_expr_signature(filter: &CallExpr) -> Result<(), String> {
             "reads `{var}`; the runtime binds only `hp_fraction` for `OnDamage`"
         ));
     }
-    let bound = BTreeMap::from([("hp_fraction", crate::expr::ExprValue::Number(0.5))]);
-    crate::expr::eval_predicate(expr, &bound)
-        .map(|_| ())
-        .map_err(|error| format!("does not evaluate to a boolean: {error}"))
+    match expr {
+        Expr::Binary { lhs, op, rhs }
+            if matches!(lhs.as_ref(), Expr::Var(var) if var == "hp_fraction")
+                && matches!(
+                    op,
+                    BinaryOp::Lt
+                        | BinaryOp::Le
+                        | BinaryOp::Gt
+                        | BinaryOp::Ge
+                        | BinaryOp::Eq
+                        | BinaryOp::Ne
+                ) =>
+        {
+            match rhs.as_ref() {
+                Expr::Number(limit) if (0.0..=1.0).contains(limit) => Ok((*op, *limit)),
+                _ => Err(
+                    "compares `hp_fraction` with something other than a number in 0..=1"
+                        .to_string(),
+                ),
+            }
+        }
+        _ => Err(
+            "expects `hp_fraction <op> <number in 0..=1>` with `<`, `<=`, `>`, `>=`, `==` or `!=`"
+                .to_string(),
+        ),
+    }
+}
+
+/// Refusals for the `destroy_ship` actions of a dispatched global `OnDamage`
+/// handler. A global handler has no scenario to resolve a ship id in, so the
+/// only target known to exist when it fires is the damaged ship: the handler
+/// names that ship once, in one `entity(id = ...)` or `id(...)` filter, and
+/// every `destroy_ship` targets it. A handler without `destroy_ship` is free.
+fn damaged_ship_targets(handler: &EventHandler) -> Vec<(&'static str, String)> {
+    let destroys: Vec<&CallExpr> = handler
+        .actions
+        .iter()
+        .filter(|action| action.name == "destroy_ship")
+        .collect();
+    if destroys.is_empty() {
+        return Vec::new();
+    }
+    let ships: Vec<Option<&str>> = handler
+        .filters
+        .iter()
+        .filter_map(|filter| {
+            let id = match filter.name.as_str() {
+                "entity" => filter.arg("id", usize::MAX),
+                "id" => filter.arg("id", 0),
+                _ => return None,
+            };
+            Some(match id {
+                Some(CallArgValue::Str(id)) => Some(id.as_str()),
+                _ => None,
+            })
+        })
+        .collect();
+    let [Some(ship)] = ships.as_slice() else {
+        return vec![(
+            "unsupported_global_filter",
+            "`destroy_ship` in a global `OnDamage` needs exactly one \
+             `entity(id = \"<ship>\")` filter naming the damaged ship it destroys"
+                .to_string(),
+        )];
+    };
+    destroys
+        .into_iter()
+        .filter_map(|action| match action.arg("id", 0) {
+            Some(CallArgValue::Str(target)) if target == ship => None,
+            Some(CallArgValue::Str(target)) => Some((
+                "unsupported_global_action",
+                format!(
+                    "action `destroy_ship` at {}: a global handler can destroy only the \
+                     damaged ship, so its target `{target}` must be the filtered ship `{ship}`",
+                    action.span
+                ),
+            )),
+            _ => Some((
+                "unsupported_global_action",
+                format!(
+                    "action `destroy_ship` at {}: expects `destroy_ship(id = \"<ship>\")`",
+                    action.span
+                ),
+            )),
+        })
+        .collect()
 }
 
 /// Every variable `expr` reads.

@@ -7,7 +7,10 @@ use nova_events::units::prelude::{Meters, Meters3, MetersPerSecond};
 use nova_gameplay::{asset_ref::AssetRef, prelude::*};
 use nova_lang::{
     ast,
-    compile::{global_handler_runner, CompiledWorld, DeclarationSource, GlobalHandlerRunnerType},
+    compile::{
+        global_handler_runner, hp_fraction_comparison, CompiledWorld, DeclarationSource,
+        GlobalHandlerRunnerType,
+    },
 };
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;

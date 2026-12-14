@@ -2752,8 +2752,7 @@ mod tests {
     /// A global `once` handler is spent for one scenario run, keyed by its
     /// index in the compiled global handler list. Two identical `once`
     /// handlers spend apart, a handler without `once` never spends, a save
-    /// keeps what was spent (an engine-run index too) and a fresh run spends
-    /// nothing.
+    /// keeps what was spent and a fresh run spends nothing.
     ///
     /// Fail-first: a loader that rebuilt every global on a Load would count
     /// `first` twice; one that kept the spent set into a fresh run would
@@ -2871,19 +2870,14 @@ mod tests {
         let mut app = rig(&globals);
         open(&mut app, &scenario, None);
         assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
-        // The synchronous engine collapse (index 0) spends into the same set.
-        app.world_mut()
-            .resource_mut::<SpentGlobalHandlers>()
-            .0
-            .insert(0);
         let before_firing = SavedScenario::capture(&scenario, app.world());
-        assert_eq!(before_firing.spent_global_handlers, vec![0]);
+        assert!(before_firing.spent_global_handlers.is_empty());
 
         destroy(&mut app);
         assert_eq!(counts(&app), [Some(1.0), Some(1.0), Some(1.0)]);
         assert_eq!(
             spent(&app),
-            BTreeSet::from([0, 1, 3]),
+            BTreeSet::from([1, 3]),
             "each identical once handler spends under its own index; the non-once one never"
         );
         destroy(&mut app);
@@ -2893,21 +2887,21 @@ mod tests {
             "a spent handler is gone for the run; the non-once one fires again"
         );
         let after_firing = SavedScenario::capture(&scenario, app.world());
-        assert_eq!(after_firing.spent_global_handlers, vec![0, 1, 3]);
+        assert_eq!(after_firing.spent_global_handlers, vec![1, 3]);
 
         // A Load of the save taken before firing builds both once handlers.
         let mut app = rig(&globals);
         open(&mut app, &scenario, Some(before_firing));
-        assert_eq!(spent(&app), BTreeSet::from([0]));
+        assert!(spent(&app).is_empty());
         assert_eq!(built(&mut app), BTreeSet::from([1, 3, 4]));
         destroy(&mut app);
         assert_eq!(counts(&app), [Some(1.0), Some(1.0), Some(1.0)]);
-        assert_eq!(spent(&app), BTreeSet::from([0, 1, 3]));
+        assert_eq!(spent(&app), BTreeSet::from([1, 3]));
 
         // A Load of the save taken after firing builds only the non-once one.
         let mut app = rig(&globals);
         open(&mut app, &scenario, Some(after_firing));
-        assert_eq!(spent(&app), BTreeSet::from([0, 1, 3]));
+        assert_eq!(spent(&app), BTreeSet::from([1, 3]));
         assert_eq!(built(&mut app), BTreeSet::from([4]));
         destroy(&mut app);
         assert_eq!(
@@ -2917,7 +2911,7 @@ mod tests {
         );
         assert_eq!(
             SavedScenario::capture(&scenario, app.world()).spent_global_handlers,
-            vec![0, 1, 3]
+            vec![1, 3]
         );
 
         // A fresh run of the same app spends nothing, whatever the last run

@@ -1,18 +1,28 @@
 //! A pure `.nova` chapter played against live, headless ECS entities.
 
-use std::{collections::BTreeMap, fs, path::Path, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+    time::Duration,
+};
 
 use avian3d::prelude::{Gravity, PhysicsPlugins};
 use bevy::{prelude::*, time::TimeUpdateStrategy};
 use bevy_rand::prelude::{EntropyPlugin, WyRand};
 use nova_assets::prelude::NOVA_WORLD_ISSUES_KEY;
-use nova_events::prelude::{EntityId, GameEventsPlugin, GeneratedBodyId};
+use nova_events::{
+    prelude::{CommandsGameEventExt, EntityId, GameEventsPlugin, GeneratedBodyId},
+    OnHullDamageEvent, OnHullDamageEventInfo,
+};
 use nova_gameplay::{
     integrity::NovaIntegrityPlugin, prelude::*, transform::prelude::SmoothLookRotationPlugin,
 };
 use nova_scenario::{
     prelude::*,
-    test_support::{open_scenario_run, register_bridged_events, settle_spawns},
+    test_support::{
+        open_scenario_run, record_spent_handlers, register_bridged_events, settle_spawns,
+    },
 };
 use nova_ship::{flight::prelude::*, prelude::*};
 
@@ -82,7 +92,9 @@ job base/raid {
 }
 on OnDamage once {
   filter entity(id = "raider"), expr(hp_fraction < 0.5)
+  narrative_cue(text = "Raider hull failing.")
   destroy_ship(id = "raider")
+  narrative_cue(text = "Raider breaking up.")
 }
 on OnDestroyed {
   filter entity(type = ship)
@@ -91,10 +103,6 @@ on OnDestroyed {
 on OnNeutralized {
   filter entity(id = "raider")
   objective(id = "board_raider", text = "Board the disarmed raider.")
-}
-on OnDamage {
-  filter entity(id = "raider"), expr(hp_fraction < 0.5)
-  narrative_cue(text = "Raider hull failing.")
 }
 on OnDestroyed {
   filter entity(id = "raider")
@@ -161,7 +169,8 @@ fn replace(root: &Path, path: &str, change: impl FnOnce(String) -> String) {
     fixture::write_asset(root, path, &change(source));
 }
 
-fn load() -> (tempfile::TempDir, App) {
+/// Load the chapter and open its run: fresh, or resumed from `resumed`.
+fn load(resumed: Option<SavedScenario>) -> (tempfile::TempDir, App) {
     let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let root = dir.path();
     fixture::write_base_and_frontier(root);
@@ -214,8 +223,8 @@ research base/lab_speed {
             .map(|global| global.config.name)
             .collect::<Vec<_>>(),
         [
-            EventConfig::OnNeutralized,
             EventConfig::OnDamage,
+            EventConfig::OnNeutralized,
             EventConfig::OnDestroyed,
             EventConfig::OnItemUsed,
             EventConfig::OnItemUsed,
@@ -223,6 +232,20 @@ research base/lab_speed {
             EventConfig::OnMined,
         ],
         "only the dispatched global handlers reach the scenario dispatcher"
+    );
+    let damage = &globals[0].config;
+    assert!(damage.once);
+    assert!(
+        matches!(
+            damage.actions.as_slice(),
+            [
+                EventActionConfig::NarrativeCue(NarrativeCueActionConfig { text: failing, .. }),
+                EventActionConfig::DestroyShip(DestroyShipActionConfig { id }),
+                EventActionConfig::NarrativeCue(NarrativeCueActionConfig { text: breaking, .. }),
+            ] if failing == "Raider hull failing." && id == "raider" && breaking == "Raider breaking up."
+        ),
+        "the dispatched OnDamage keeps its authored action order: {:?}",
+        damage.actions
     );
     let scenario = world.resource::<GameScenarios>().0[SCENARIO].clone();
     app.add_plugins((
@@ -249,6 +272,8 @@ research base/lab_speed {
     app.init_resource::<CargoCanisterIdAllocator>();
     app.init_resource::<GameObjectives>();
     app.init_resource::<PlayerResearch>();
+    app.init_resource::<GeneratedMarks>();
+    record_spent_handlers(&mut app);
     register_bridged_events(&mut app);
     app.insert_resource(Gravity(Vec3::ZERO));
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -256,7 +281,7 @@ research base/lab_speed {
     )));
     app.finish();
     app.cleanup();
-    open_scenario_run(&mut app, &scenario, None);
+    open_scenario_run(&mut app, &scenario, resumed);
     settle_spawns(&mut app);
     (dir, app)
 }
@@ -311,7 +336,7 @@ fn tick_until(app: &mut App, label: &str, mut reached: impl FnMut(&mut World) ->
 
 #[test]
 fn a_pure_nova_chapter_plays_on_live_entities() {
-    let (_assets, mut app) = load();
+    let (_assets, mut app) = load(None);
     let world = app.world_mut();
     let player = entity(world, "player");
     let raider = entity(world, "raider");
@@ -411,6 +436,27 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
             damage(app.world_mut(), child, hit, Some(player));
         }
     }
+    // The dispatcher runs the handler in the frame of the damage pulse: the
+    // cues post in authored order and the collapse starts at 49% of the hull,
+    // far above the 10% the engine collapses a ship at on its own.
+    let story_before = cues(app.world(), "Raider hull failing.");
+    app.update();
+    assert!(
+        app.world()
+            .get::<StructuralCollapseMarker>(raider)
+            .is_some(),
+        "the dispatched destroy_ship did not start the collapse in the pulse frame"
+    );
+    let story: Vec<&str> = app
+        .world()
+        .resource::<NovaEventWorld>()
+        .story_messages()
+        .iter()
+        .map(|cue| cue.text.as_str())
+        .filter(|text| text.starts_with("Raider"))
+        .collect();
+    assert_eq!(story_before, 0);
+    assert_eq!(story, ["Raider hull failing.", "Raider breaking up."]);
     tick_until(
         &mut app,
         "destroy_ship did not remove the raider",
@@ -433,11 +479,62 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         "global OnDestroyed did not complete the objective",
         |world| objective_ids(world).is_empty(),
     );
-    let story = app.world().resource::<NovaEventWorld>().story_messages();
-    assert!(
-        story.iter().any(|cue| cue.text == "Raider hull failing."),
-        "global OnDamage did not post its comms line: {story:?}"
+    assert_eq!(
+        cues(app.world(), "Raider hull failing."),
+        1,
+        "the once OnDamage handler fired again on the collapse"
     );
+    let damage_index = damage_handler_index(app.world());
+    let scenario = app.world().resource::<GameScenarios>().0[SCENARIO].clone();
+    let saved = SavedScenario::capture(&scenario, app.world());
+    assert!(
+        saved.spent_global_handlers.contains(&damage_index),
+        "the fired once OnDamage handler is not spent: {:?}",
+        saved.spent_global_handlers
+    );
+    drop(app);
+
+    // A Load of that save does not build the spent handler: a hull pulse on
+    // a ship it matches posts no cue.
+    let (_assets, mut app) = load(Some(saved));
+    let built: BTreeSet<usize> = {
+        let world = app.world_mut();
+        world
+            .query::<&GlobalHandlerIndex>()
+            .iter(world)
+            .map(|index| index.0)
+            .collect()
+    };
+    assert!(!built.contains(&damage_index), "{built:?}");
+    let failing = cues(app.world(), "Raider hull failing.");
+    app.world_mut()
+        .commands()
+        .fire::<OnHullDamageEvent>(OnHullDamageEventInfo {
+            id: "raider".to_string(),
+            type_name: "spaceship".to_string(),
+            hp_fraction: 0.2,
+        });
+    app.update();
+    app.update();
+    assert_eq!(
+        cues(app.world(), "Raider hull failing."),
+        failing,
+        "the spent once OnDamage handler ran after the Load"
+    );
+}
+
+/// The index of the one global `OnDamage` handler in the compiled list.
+fn damage_handler_index(world: &World) -> usize {
+    let globals = &world.resource::<GameNovaWorld>().global_events;
+    let [index] = globals
+        .iter()
+        .enumerate()
+        .filter_map(|(index, handler)| (handler.event == "OnDamage").then_some(index))
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one global OnDamage handler");
+    };
+    index
 }
 
 /// Mining pulses of the player's beam that flipped corners.

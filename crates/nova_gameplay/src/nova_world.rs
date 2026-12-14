@@ -21,7 +21,7 @@ use nova_lang::{
         global_handler_runner, CompiledWorld, GlobalHandlerRunnerType, PriceQuote, ResearchBand,
         UnlockerSource,
     },
-    expr::{eval_expr, eval_predicate, EvalError, ExprValue},
+    expr::{eval_expr, EvalError},
 };
 
 use crate::inventory::ItemDesignId;
@@ -46,9 +46,9 @@ pub struct GameNovaWorld(pub CompiledWorld);
 /// The global `once` handlers that fired in the current scenario run, by
 /// index into [`CompiledWorld::global_events`].
 ///
-/// One set for both runtimes: the engine `OnDamage` collapse in `nova_ship`
-/// and the scenario dispatcher in `nova_scenario` insert into it, and the
-/// dispatcher skips a spent handler when it builds a run. The scenario loader
+/// Only the scenario dispatcher in `nova_scenario` runs a global `once`
+/// handler: it inserts into this set when one fires and skips a spent handler
+/// when it builds a run. The scenario loader
 /// owns its lifetime: it is emptied when a run opens fresh and at teardown,
 /// and set from the save when a run resumes. The catalog digest pins the
 /// ordered handler list, so a saved index names the same handler on Load.
@@ -163,34 +163,6 @@ impl GameNovaWorld {
                     action.name == "spawn_canister"
                         && matches!(action.arg("cargo", 0), Some(CallArgValue::Ident(value)) if value == "entity.cargo")
                 })
-        })
-    }
-
-    /// Finds matching global hull damage handlers that destroy the damaged ship.
-    pub fn ship_destruction_handlers_on_damage(
-        &self,
-        id: Option<&str>,
-        hp_fraction: f32,
-    ) -> impl Iterator<Item = (usize, bool)> + '_ {
-        let vars = BTreeMap::from([("hp_fraction", ExprValue::Number(f64::from(hp_fraction)))]);
-        let id = id.map(str::to_owned);
-        self.global_events.iter().enumerate().filter_map(move |(index, handler)| {
-            (handler.event == "OnDamage"
-                && handler.filters.iter().all(|filter| {
-                    if filter.name == "expr" {
-                        matches!(filter.arg("expr", 0), Some(CallArgValue::Expr(expr))
-                            if eval_predicate(expr, &vars).unwrap_or_else(|error| {
-                                error!("OnDamage filter at {}: {error}", filter.span);
-                                false
-                            }))
-                    } else {
-                        ship_filter(filter, id.as_deref())
-                    }
-                })
-                && handler.actions.iter().any(|action| {
-                    action.name == "destroy_ship"
-                        && matches!(action.arg("id", 0), Some(CallArgValue::Str(target)) if Some(target.as_str()) == id.as_deref())
-                })).then_some((index, handler.once))
         })
     }
 
@@ -328,7 +300,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn global_handlers_match_mined_asteroids_destroyed_ships_and_damaged_hulls() {
+    fn global_handlers_match_mined_asteroids_and_destroyed_ships() {
         let file = parse_nova(
             r#"
 item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
@@ -345,10 +317,6 @@ on OnAsteroidMined {
 on OnDestroyed {
   filter entity(type = ship, id = "raider")
   spawn_canister(cargo = entity.cargo)
-}
-on OnDamage once {
-  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
-  destroy_ship(id = "raider")
 }
 "#,
         )
@@ -377,23 +345,5 @@ on OnDamage once {
         assert!(world.asteroid_mined_tables("demo/other").is_none());
         assert!(world.ejects_ship_cargo_on_destroy(Some("raider")));
         assert!(!world.ejects_ship_cargo_on_destroy(Some("merchant")));
-        assert_eq!(
-            world
-                .ship_destruction_handlers_on_damage(Some("raider"), 0.5)
-                .count(),
-            0
-        );
-        assert_eq!(
-            world
-                .ship_destruction_handlers_on_damage(Some("merchant"), 0.25)
-                .count(),
-            0
-        );
-        assert_eq!(
-            world
-                .ship_destruction_handlers_on_damage(Some("raider"), 0.25)
-                .collect::<Vec<_>>(),
-            [(2, true)]
-        );
     }
 }

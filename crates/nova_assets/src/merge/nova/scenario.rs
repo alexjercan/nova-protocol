@@ -143,42 +143,35 @@ fn payload_filter(call: &ast::CallExpr, field: &str) -> Result<EventFilterConfig
 }
 
 fn damage_filter(call: &ast::CallExpr) -> Result<EventFilterConfig, String> {
-    use ast::{BinaryOp, Expr};
+    use ast::BinaryOp;
     let args = Args::new(call, &["condition"])?;
-    let bad = || {
-        args.bad(
+    let Some(CallArgValue::Expr(expr)) = args.get("condition") else {
+        return Err(args.bad(
             "condition",
             "a comparison between hp_fraction and a number in 0..=1",
-        )
+        ));
     };
-    let Some(CallArgValue::Expr(Expr::Binary { lhs, op, rhs })) = args.get("condition") else {
-        return Err(bad());
-    };
-    let (Expr::Var(field), Expr::Number(limit)) = (lhs.as_ref(), rhs.as_ref()) else {
-        return Err(bad());
-    };
-    if field != "hp_fraction" || !(0.0..=1.0).contains(limit) {
-        return Err(bad());
-    }
+    let (op, limit) = hp_fraction_comparison(expr)
+        .map_err(|why| format!("{} at {}: {why}", call.name, call.span))?;
     let term = |factor| VariableExpressionNode::new_term(VariableTermNode::new_factor(factor));
-    let lhs = term(VariableFactorNode::new_event_field(field));
+    let lhs = term(VariableFactorNode::new_event_field("hp_fraction"));
     let rhs = term(VariableFactorNode::new_literal(VariableLiteral::Number(
-        *limit,
+        limit,
     )));
     let (condition, negate) = match op {
         BinaryOp::Lt | BinaryOp::Ge => (
             VariableConditionNode::new_less_than(lhs, rhs),
-            *op == BinaryOp::Ge,
+            op == BinaryOp::Ge,
         ),
         BinaryOp::Gt | BinaryOp::Le => (
             VariableConditionNode::new_greater_than(lhs, rhs),
-            *op == BinaryOp::Le,
+            op == BinaryOp::Le,
         ),
         BinaryOp::Eq | BinaryOp::Ne => (
             VariableConditionNode::new_equals(lhs, rhs),
-            *op == BinaryOp::Ne,
+            op == BinaryOp::Ne,
         ),
-        _ => return Err(bad()),
+        _ => unreachable!("hp_fraction_comparison returns only comparison operators"),
     };
     let filter = EventFilterConfig::Expression(ExpressionFilterConfig(condition));
     Ok(if negate {

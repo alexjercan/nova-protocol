@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use avian3d::prelude::*;
 use bevy_rand::prelude::*;
 use nova_gameplay::test_support::{settle, test_items, unfinished_integrity_physics_app};
@@ -228,8 +226,13 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
     assert_eq!(app.world().resource::<Drops>().0.len(), 1, "no second drop");
 }
 
+/// A global `OnDamage` `destroy_ship` handler runs only in the scenario
+/// dispatcher, which this rig does not have: the engine leaves a ship it
+/// matches whole above the collapse threshold. A global `OnDestroyed`
+/// `spawn_canister(cargo = entity.cargo)` alone decides whether the ship's
+/// hold leaves in a canister once it dies.
 #[test]
-fn a_damage_handler_breaks_the_hull_and_destroyed_controls_its_cargo() {
+fn the_engine_runs_no_damage_handler_and_destroyed_controls_the_cargo() {
     use nova_lang::{
         compile::{compile_world, ModPackage},
         parser::parse_nova,
@@ -267,11 +270,18 @@ on OnDestroyed {
             .entity_mut(root)
             .insert(EntityId("raider".into()));
         for &section in &sections {
-            hit(&mut app, section, 50.0);
+            hit(&mut app, section, 51.0);
         }
-        app.update();
-        assert!(app.world().get::<StructuralCollapseMarker>(root).is_none());
-        hit(&mut app, sections[0], 1.0);
+        for _ in 0..10 {
+            app.update();
+        }
+        assert!(
+            app.world().get::<StructuralCollapseMarker>(root).is_none(),
+            "the engine collapsed a ship at 49% for an OnDamage handler"
+        );
+        for &section in &sections {
+            hit(&mut app, section, 45.0);
+        }
         for _ in 0..60 {
             if app.world().get_entity(root).is_err() {
                 break;
@@ -280,7 +290,7 @@ on OnDestroyed {
         }
         assert!(
             app.world().get_entity(root).is_err(),
-            "the matched handler did not break the hull"
+            "the ship below its collapse threshold did not die"
         );
         let drops = &app.world().resource::<Drops>().0;
         assert_eq!(drops.len(), usize::from(ejects));
@@ -292,85 +302,6 @@ on OnDestroyed {
                 .any(|(id, qty)| id == "IronOre" && *qty == 7));
         }
     }
-}
-
-/// The engine `OnDamage` collapse spends a `once` handler in the run's
-/// [`SpentGlobalHandlers`], by its global handler index: a second ship it
-/// matches is not collapsed while that index is spent, and is once the set is
-/// emptied as a fresh run empties it. A handler without `once` collapses
-/// every ship it matches and never spends.
-#[test]
-fn a_once_damage_collapse_spends_its_global_index_for_the_run() {
-    use nova_lang::{
-        compile::{compile_world, ModPackage},
-        parser::parse_nova,
-    };
-    let source = r#"
-on OnDamage once {
-  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
-  destroy_ship(id = "raider")
-}
-on OnDamage {
-  filter entity(type = ship, id = "escort"), expr(hp_fraction < 0.5)
-  destroy_ship(id = "escort")
-}
-"#;
-    let mut app = wreck_app();
-    app.insert_resource(GameNovaWorld(
-        compile_world(&[ModPackage {
-            id: "demo".into(),
-            dependencies: vec![],
-            files: vec![parse_nova(source).unwrap()],
-        }])
-        .unwrap(),
-    ));
-    // Damage a fresh two-section ship `id` past half its hull and report
-    // whether the collapse broke it.
-    let breaks = |app: &mut App, id: &str| {
-        let (_, root, sections) = spawn_ship(app, 2, &[]);
-        app.world_mut().entity_mut(root).insert(EntityId(id.into()));
-        for &section in &sections {
-            hit(app, section, 51.0);
-        }
-        for _ in 0..60 {
-            if app.world().get_entity(root).is_err() {
-                return true;
-            }
-            app.update();
-        }
-        false
-    };
-    let spent = |app: &App| app.world().resource::<SpentGlobalHandlers>().0.clone();
-
-    assert!(
-        breaks(&mut app, "raider"),
-        "the once collapse breaks the first raider"
-    );
-    assert_eq!(spent(&app), BTreeSet::from([0]));
-    assert!(
-        !breaks(&mut app, "raider"),
-        "a spent once collapse leaves a second raider whole"
-    );
-    assert!(breaks(&mut app, "escort"));
-    assert!(
-        breaks(&mut app, "escort"),
-        "a collapse without once breaks every match"
-    );
-    assert_eq!(
-        spent(&app),
-        BTreeSet::from([0]),
-        "a collapse without once never spends"
-    );
-
-    app.world_mut()
-        .resource_mut::<SpentGlobalHandlers>()
-        .0
-        .clear();
-    assert!(
-        breaks(&mut app, "raider"),
-        "an emptied set, as a fresh run has, arms the once collapse again"
-    );
-    assert_eq!(spent(&app), BTreeSet::from([0]));
 }
 
 /// A destroyed station drops the player's storage with its stock: the

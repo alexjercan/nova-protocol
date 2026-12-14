@@ -1390,9 +1390,14 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "filters on `entity(...)` or `id(...)`",
         ),
         (
-            "on OnDamage {\n  filter entity(id = \"raider\")\n  destroy_ship(id = \"raider\")\n  narrative_cue(text = \"Breaking up.\")\n}",
-            "unsupported_global_action",
-            "put other actions in their own handler",
+            "on OnDamage {\n  filter entity(id = \"raider\"), expr(hp_fraction * 2 < 1)\n  narrative_cue(text = \"Breaking up.\")\n}",
+            "unsupported_global_filter",
+            "expects `hp_fraction <op> <number in 0..=1>`",
+        ),
+        (
+            "on OnDamage {\n  filter entity(id = \"raider\"), expr(hp_fraction < 1.5)\n  narrative_cue(text = \"Breaking up.\")\n}",
+            "unsupported_global_filter",
+            "other than a number in 0..=1",
         ),
         (
             "on OnItemUsed {\n  filter item(id = base/steel)\n  repair_section(target = most_damaged)\n}",
@@ -1422,7 +1427,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         (
             "on OnAsteroidMined once {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n}",
             "unsupported_global_once",
-            "only run for dispatched global handlers and the `OnDamage` collapse",
+            "`once` is only run for dispatched global handlers",
         ),
         (
             "on OnAsteroidMined {\n  filter asteroid(id = base/iron_rock)\n  unlock_recipe(base/steel)\n}",

@@ -186,8 +186,9 @@ to another scenario.
   objectives into `GameObjectives`, seeds `SpentHandlers` and `GeneratedMarks`,
   and fires `OnResume` instead of `OnStart`. Global `.nova` `once` handlers
   spend per run in `SpentGlobalHandlers`, by index in the compiled global
-  handler list: the dispatcher records a retired one, the engine `OnDamage`
-  collapse records its own. `spent_global_handlers` saves the set, a resume
+  handler list: only the dispatcher runs one, and it records a retired one.
+  A global `OnDamage` `destroy_ship` is dispatched too; the compiler requires
+  its target to be the filtered ship. `spent_global_handlers` saves the set, a resume
   seeds it before building the global handlers, and a fresh run and teardown
   empty it. Load refuses an index that is not a `once` global handler in the
   loaded `.nova` world (`WorldRefusal::Unreadable`). A resumed id that does not match
