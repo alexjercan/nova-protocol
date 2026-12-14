@@ -2,7 +2,7 @@
 //! Create, Cancel and Randomize each do to the menu, the session, the worlds
 //! folder and the state.
 
-use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
+use bevy::{a11y::AccessibilityNode, prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_interface::prelude::InterfaceIcons;
 use nova_scenario::prelude::{GameStartRoles, OpenWorldSession};
@@ -534,5 +534,59 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
         hulls.iter(app.world()).count(),
         0,
         "the fixture catalog has no design for the role's hull"
+    );
+}
+
+/// The owner-approved Difficulty column: each role row draws its rating as
+/// filled stars, then outlined slots up to three, and names the count for a
+/// screen reader, one star singular.
+#[test]
+fn each_role_row_rates_its_difficulty_in_stars_and_names_the_count() {
+    let mut app = menu();
+    press(&mut app, "New Game Button");
+    app.update();
+
+    let roles = app.world().resource::<GameStartRoles>().clone();
+    let (star, slot) = {
+        let icons = app.world().resource::<InterfaceIcons>();
+        (icons.rating_star(), icons.rating_slot())
+    };
+    let mut labels = Vec::new();
+    for role in roles.iter() {
+        let row = named(&mut app, &format!("Start Role Button: {}", role.id));
+        let cell = app
+            .world()
+            .get::<Children>(row)
+            .expect("a role row has children")[2];
+        assert_eq!(
+            app.world().get::<Name>(cell).map(Name::as_str),
+            Some("Start Role Difficulty"),
+            "role '{}' ends in its difficulty cell",
+            role.id
+        );
+        let masks: Vec<_> = app
+            .world()
+            .get::<Children>(cell)
+            .expect("a difficulty cell holds its stars")
+            .iter()
+            .map(|star| app.world().get::<ImageNode>(star).unwrap().image.clone())
+            .collect();
+        let filled = role.difficulty.stars() as usize;
+        assert_eq!(masks.len(), 3, "role '{}' draws three slots", role.id);
+        assert!(masks[..filled].iter().all(|mask| *mask == star));
+        assert!(masks[filled..].iter().all(|mask| *mask == slot));
+        labels.push(
+            app.world()
+                .get::<AccessibilityNode>(cell)
+                .and_then(|node| node.label().map(str::to_string))
+                .expect("the difficulty cell is labelled for a screen reader"),
+        );
+    }
+    assert_eq!(
+        labels,
+        vec![
+            "Difficulty: 1 star out of 3".to_string(),
+            "Difficulty: 3 stars out of 3".to_string(),
+        ]
     );
 }

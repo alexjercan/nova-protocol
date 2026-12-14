@@ -52,11 +52,15 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
     GameStartRoles(
         TEST_ROLE_IDS
             .iter()
-            .zip([RoleIconType::Drill, RoleIconType::Blades])
-            .map(|(id, icon)| StartRole {
+            .zip([
+                (RoleIconType::Drill, StartRoleDifficultyType::One),
+                (RoleIconType::Blades, StartRoleDifficultyType::Three),
+            ])
+            .map(|(id, (icon, difficulty))| StartRole {
                 id: (*id).into(),
                 name: id.to_string(),
                 icon,
+                difficulty,
                 about: format!("How {id} plays."),
                 hull: format!("{id}_hull").as_str().into(),
                 kit: StartKit {
@@ -227,6 +231,9 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // needs a real `AssetPlugin`, not just the `Image` asset store.
     app.add_plugins(AssetPlugin::default());
     app.init_asset::<Image>();
+    // `init_interface_icons` reads the shared item category masks;
+    // `AppBuilder` inits them before startup in production.
+    app.init_resource::<ItemCategoryIcons>();
     app.add_systems(Startup, nova_interface::prelude::init_interface_icons);
     // The interface and the command modal hold the clocks; `InterfacePlugin`
     // registers the hold in production.

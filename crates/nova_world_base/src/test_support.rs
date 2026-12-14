@@ -23,6 +23,7 @@ use nova_scenario::prelude::{
     InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
     OwnedHullIdAllocator, RoleGoal, RoleGoalStep, RoleGoalType, ScenarioConfig, ScenarioMusic,
     ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
+    StartRoleDifficultyType,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -53,6 +54,7 @@ pub fn fixture_roles() -> GameStartRoles {
         id: FIXTURE_ROLE_ID.into(),
         name: "Fixture Role".to_string(),
         icon: RoleIconType::Container,
+        difficulty: StartRoleDifficultyType::One,
         about: "A role the save fixtures name.".to_string(),
         hull: "fixture_hull".into(),
         kit: StartKit {

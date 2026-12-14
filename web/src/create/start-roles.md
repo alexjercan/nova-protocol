@@ -1,6 +1,7 @@
 # Start roles for mods
 
-A `StartRole` is one New Game start: the icon its row shows, the catalog
+A `StartRole` is one New Game start: the icon and difficulty its row
+shows, the catalog
 hull the player flies, the kit it starts with, a sum of credits and cargo,
 the job mix its station boards lean to, and its goal, a finite chain of
 steps that each pay a reward. Roles are content like ships and stations. Create a new id to
@@ -19,6 +20,7 @@ spelling rules, see
         id: "my_courier",
         name: "Courier",
         icon: Container,
+        difficulty: One,
         about: "A light freighter with no weapons. Carry cargo between stations.",
         hull: "light_freighter",
         kit: (
@@ -50,6 +52,7 @@ Every field is required.
 | `id` | string | the id the role is picked by. A mod reusing a base id REPLACES that role |
 | `name` | string | the name a picker shows |
 | `icon` | `Drill`, `Claw`, `Container`, `Star`, `Shield` or `Blades` | the shape drawn beside the name in the New Game role list and on the Load list. Lint refuses any other value |
+| `difficulty` | `One`, `Two` or `Three` | the stars the New Game role list shows for the role, out of three: how much experience its goal takes. Only the list reads it |
 | `about` | string | how the role plays, for a reader |
 | `hull` | string | the id of a [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
 | `kit` | kit | what the ship starts with, see below |
@@ -149,6 +152,10 @@ Overlay is last-wins by id, as for every content kind: a mod that defines a
 a replaced role keeps its place in the list and a new role comes after the
 base roles.
 
+A role without a `difficulty` does not parse: `content lint` stops with
+``Unexpected missing field named `difficulty` in `StartRole` ``, and the
+game disables the mod at load.
+
 `content lint` and the content check at load both report an error for a
 role that:
 
@@ -171,8 +178,11 @@ role that:
 ## In the game
 
 The second step of the New Game wizard lists the roles and selects the
-first. The details pane shows the selected role's `name`, `about`, the
-hull's design name, the kit, the goal's `title` as its milestone, and the
+first. Each row shows the role's `icon`, its `name` and its `difficulty`
+as filled stars out of three, in a fixed Difficulty column. A screen reader
+reads the stars as `Difficulty: 1 star out of 3`. The details pane shows
+the selected role's `name`, `about`, the hull's design name, the kit, the
+goal's `title` as its milestone, and the
 `lore`. In the game the Jobs pane lists every step of the goal under Goal, after
 the held jobs; the current step shows its Hand in once its line is met. **Create** starts
 the base `open_world` scenario, whose
@@ -199,14 +209,16 @@ carries 3 `RepairKit`, 360 cr at ask, and 1 `Frame` and 2 `Panel`, 268 cr
 at ask, so each start can rebuild one light hull section before it can craft
 a frame or a panel.
 
-| id | hull | kit |
-|---|---|---|
-| `industrial` | `mining_tug` | 2,200 cr, 15 `HullPlate`, 25 `Rations`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `scavenger` | `salvage_hauler` | 1,500 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `transport` | `light_freighter` | 2,200 cr, 50 `Rations`, 50 `WaterIce`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `bounty_hunter` | `interceptor` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `military` | `patrol_picket` | 1,800 cr, 2 `Torpedo`, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `pirate` | `raider` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+The base roles are listed in the order the wizard shows them.
+
+| id | difficulty | hull | kit |
+|---|---|---|---|
+| `industrial` | `One` | `mining_tug` | 2,200 cr, 15 `HullPlate`, 25 `Rations`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `transport` | `One` | `light_freighter` | 2,200 cr, 50 `Rations`, 50 `WaterIce`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `scavenger` | `One` | `salvage_hauler` | 1,500 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `bounty_hunter` | `Two` | `interceptor` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `military` | `Two` | `patrol_picket` | 1,800 cr, 2 `Torpedo`, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `pirate` | `Three` | `raider` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
 
 The roles are generated into `assets/base/roles/base.content.ron`.
 

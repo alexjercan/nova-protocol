@@ -9,6 +9,8 @@
 - `example_outpost` drops `services`: every living station now trades,
   stores, rebuilds, refits, crafts and posts jobs. Needs a base game whose
   `Station` design has no `services` field.
+- `example_surveyor` declares `difficulty: One`, the stars its New Game row
+  shows. Needs a base game whose `StartRole` requires `difficulty`.
 
 ## 1.9.0
 

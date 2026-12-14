@@ -61,7 +61,8 @@ binary assets it ships).
   all under `design`. A scenario
   spawns it with `kind: Station((design: Prototype("example_outpost"), ..))`.
 - **A start role** - `example_surveyor` is a `StartRole`: a row in the New
-  Game wizard that starts the player in the base `light_freighter` with a kit
+  Game wizard, rated one difficulty star, that starts the player in the base
+  `light_freighter` with a kit
   of credits, this mod's survey cores and rations, and whose `goal` is two
   survey runs: two Procure, Supply or Escort jobs handed in, then one owned
   station, shown in the Map's OBJECTIVES block. The wizard binds the

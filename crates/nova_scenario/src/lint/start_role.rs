@@ -280,6 +280,7 @@ mod tests {
             id: "military".into(),
             name: "Military".to_string(),
             icon: RoleIconType::Shield,
+            difficulty: StartRoleDifficultyType::Two,
             about: String::new(),
             hull: hull.into(),
             kit: StartKit {
@@ -377,6 +378,7 @@ mod tests {
             id: "industrial".into(),
             name: "Industrial".to_string(),
             icon: RoleIconType::Drill,
+            difficulty: StartRoleDifficultyType::One,
             about: String::new(),
             hull: "no_such_hull".into(),
             kit: StartKit {

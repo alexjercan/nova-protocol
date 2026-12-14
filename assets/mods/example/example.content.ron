@@ -1769,8 +1769,10 @@
     // boards lean to and its goal: a chain of steps, each a `kind` with its
     // count and the `reward_cr` its hand-in pays. Every field is required.
     // `icon` is one of `Drill`, `Claw`, `Container`, `Star`, `Shield` or
-    // `Blades`; a missing or unknown icon fails lint. `hull` must name a ship
-    // design a loaded bundle declares (here the base `light_freighter`),
+    // `Blades`; a missing or unknown icon fails lint. `difficulty` is `One`,
+    // `Two` or `Three`: the stars the New Game role list shows for the role.
+    // `hull` must name a ship design a loaded bundle declares (here the base
+    // `light_freighter`),
     // every kit item must be in the item catalog, the kit must fit the hull's
     // cargo, and a goal must list at least one step, each with a count and a
     // reward above zero: lint refuses each failure. `research_grants` lists
@@ -1786,6 +1788,7 @@
         id: "example_surveyor",
         name: "Surveyor (Example Mod)",
         icon: Container,
+        difficulty: One,
         about: "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need.",
         hull: "light_freighter",
         kit: (

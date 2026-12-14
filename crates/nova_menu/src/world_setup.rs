@@ -4,8 +4,9 @@
 //! New Game does not leave the menu. It opens this modal over it with a fresh
 //! seed drawn from the game's entropy. The modal has two steps in one panel:
 //! the world step (name and seed over the seed's chart preview, then Next)
-//! and the role step (the start roles, the selected role's details with its
-//! hull turning, its kit, its bonuses and its objectives, then Create). Both
+//! and the role step (the start roles with their difficulty stars, the
+//! selected role's details with its hull turning, its kit, its bonuses and
+//! its objectives, then Create). Both
 //! steps stay spawned and only one is shown, so Back keeps what was typed.
 //! Only Create starts the world. On the desktop build the name field opens
 //! on `New World`, and Create first makes the world's folder under
@@ -35,7 +36,8 @@ use nova_hud::prelude::{
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
-    RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
+    RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
+    StartRoleDifficultyType, StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
@@ -46,7 +48,7 @@ use nova_ui::{
     theme::UiColorType,
     widget::{
         action_row, button_stack, control_row, divider, group_stack, list_row,
-        metrics::{GAP_S, GAP_XL, PANEL_PAD_MENU},
+        metrics::{GAP_S, GAP_XL, PAD_X, PANEL_PAD_MENU},
         panel, panel_head, text_field, ButtonCueType, ButtonSpec, ButtonVariant, PanelHeadTag,
         PanelHeadTitle, PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue,
         ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface, ThemedText, Tooltip, UiText,
@@ -91,6 +93,16 @@ const ROLE_LIST_W: f32 = 240.0;
 
 /// The edge of a role icon on a role row and a Load row, in px.
 pub(crate) const ROLE_ICON_PX: f32 = 18.0;
+
+/// The width of the role list's Difficulty column: its head word at 13 px
+/// with room either side, so the stars line up under it on every row.
+const ROLE_DIFFICULTY_W: f32 = 72.0;
+
+/// The edge of one difficulty star, in px.
+const ROLE_STAR_PX: f32 = 13.0;
+
+/// The gap between two difficulty stars, in px.
+const ROLE_STAR_GAP: f32 = 1.0;
 
 /// The widest seed: `u32::MAX` is ten digits.
 const SEED_DIGITS: usize = 10;
@@ -586,18 +598,79 @@ fn spawn_world_step(seed: String, name: String) -> impl FnOnce(&mut ChildSpawner
     }
 }
 
-/// The role step: one row per role, its icon before its name, beside the
-/// selected role's details, then Back, Cancel and Create in fixed slots.
-/// Create is greyed when there is no role.
+/// What a screen reader reads for a role's difficulty cell, as the cell's
+/// stars show it.
+pub(crate) fn difficulty_label(difficulty: StartRoleDifficultyType) -> String {
+    let stars = difficulty.stars();
+    let noun = if stars == 1 { "star" } else { "stars" };
+    format!(
+        "Difficulty: {stars} {noun} out of {}",
+        StartRoleDifficultyType::MAX_STARS
+    )
+}
+
+/// A role row's difficulty cell: `difficulty`'s filled stars, then the
+/// outlined slots up to [`StartRoleDifficultyType::MAX_STARS`], centred in
+/// the fixed column.
+fn spawn_difficulty_cell(
+    row: &mut ChildSpawnerCommands,
+    difficulty: StartRoleDifficultyType,
+    star: &Handle<Image>,
+    slot: &Handle<Image>,
+) {
+    row.spawn((
+        Name::new("Start Role Difficulty"),
+        AccessibleLabel::new(difficulty_label(difficulty)),
+        Node {
+            width: px(ROLE_DIFFICULTY_W),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::Center,
+            column_gap: px(ROLE_STAR_GAP),
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
+    .with_children(|cell| {
+        for filled in (0..StartRoleDifficultyType::MAX_STARS).map(|k| k < difficulty.stars()) {
+            let (name, mask) = if filled {
+                ("Start Role Difficulty Star", star)
+            } else {
+                ("Start Role Difficulty Slot", slot)
+            };
+            cell.spawn((
+                Name::new(name),
+                icon_node(mask.clone(), UiColorType::TextBody, ROLE_STAR_PX),
+            ));
+        }
+    });
+}
+
+/// The role step: one row per role, its icon before its name and its
+/// difficulty stars in a fixed column, beside the selected role's details,
+/// then Back, Cancel and Create in fixed slots. Create is greyed when there
+/// is no role.
 fn spawn_role_step(
     roles: &GameStartRoles,
     icons: &InterfaceIcons,
     selected: Option<&StartRoleDesignId>,
 ) -> impl FnOnce(&mut ChildSpawnerCommands) {
-    let rows: Vec<(StartRoleDesignId, String, Handle<Image>)> = roles
+    let rows: Vec<(
+        StartRoleDesignId,
+        String,
+        Handle<Image>,
+        StartRoleDifficultyType,
+    )> = roles
         .iter()
-        .map(|role| (role.id.clone(), role.name.clone(), icons.role(role.icon)))
+        .map(|role| {
+            (
+                role.id.clone(),
+                role.name.clone(),
+                icons.role(role.icon),
+                role.difficulty,
+            )
+        })
         .collect();
+    let (star, slot) = (icons.rating_star(), icons.rating_slot());
     let selected = selected.cloned();
     move |parent| {
         parent
@@ -625,8 +698,29 @@ fn spawn_role_step(
                     },
                 ))
                 .with_children(|list| {
-                    list.spawn(label("Start Role Label", "Start role"));
-                    for (id, name, icon) in rows {
+                    // The head's right padding is a row's border and
+                    // padding, so Difficulty centres over the star column.
+                    list.spawn((
+                        Name::new("Start Role Head"),
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::SpaceBetween,
+                            padding: UiRect::right(px(PAD_X + theme::BORDER_W)),
+                            ..default()
+                        },
+                    ))
+                    .with_children(|head| {
+                        head.spawn(label("Start Role Label", "Start role"));
+                        head.spawn((
+                            label("Start Role Difficulty Label", "Difficulty"),
+                            TextLayout::new(Justify::Center, LineBreak::NoWrap),
+                            Node {
+                                width: px(ROLE_DIFFICULTY_W),
+                                ..default()
+                            },
+                        ));
+                    });
+                    for (id, name, icon, difficulty) in rows {
                         let mut row = list.spawn((
                             Name::new(format!("Start Role Button: {id}")),
                             StartRoleButton(id.clone()),
@@ -653,7 +747,13 @@ fn spawn_role_step(
                                 },
                                 TextColor(Color::NONE),
                                 ThemedText::new(UiColorType::TextBody),
+                                Node {
+                                    flex_grow: 1.0,
+                                    min_width: px(0),
+                                    ..default()
+                                },
                             ));
+                            spawn_difficulty_cell(row, difficulty, &star, &slot);
                         });
                     }
                 });

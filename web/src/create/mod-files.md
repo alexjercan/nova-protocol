@@ -221,14 +221,19 @@ nineteen item kinds:
         id: "my_courier",
         name: "Courier",
         icon: Container,
+        difficulty: One,
         about: "A light freighter with no weapons.",
         hull: "light_freighter",
         kit: (credits: 2000, stock: {"Rations": 50}),
         jobs: Trade,
         goal: (
             title: "Courier runs",
-            kind: CargoRuns(jobs: 3),
+            steps: [
+                (kind: CargoRuns(jobs: 3), reward_cr: 3000),
+            ],
         ),
+        research_grants: [],
+        fitted_section_perks: [],
         lore: "Couriers carry what stations cannot make.",
     )),
     Style((

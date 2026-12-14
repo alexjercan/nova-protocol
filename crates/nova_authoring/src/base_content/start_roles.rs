@@ -26,7 +26,9 @@
 use nova_gameplay::prelude::{
     ItemDesignId, ItemRoleType, JobMixType, ResearchNodeDesignId, RoleIconType, ShipInventoryStock,
 };
-use nova_scenario::prelude::{RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole};
+use nova_scenario::prelude::{
+    RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole, StartRoleDifficultyType,
+};
 use nova_ship::prelude::TORPEDO_SECTION_ID;
 
 use super::{
@@ -64,17 +66,19 @@ fn charter(title: &str, kind: RoleGoalType) -> RoleGoal {
     }
 }
 
-/// Every shipped start role, in the order a picker lists them. Industrial
-/// is granted Mining Beam, Scavenger Salvage Recovery I and Bounty Hunter
-/// Point Defence, each alone, without its needs. Transport's Storage I
-/// stays a candidate, not a grant; Military and Pirate grant nothing.
-/// Military's one fitted perk is its Serpent bay, above advancement 0.
+/// Every shipped start role, in the order a picker lists them: by
+/// difficulty, one star to three. Industrial is granted Mining Beam,
+/// Scavenger Salvage Recovery I and Bounty Hunter Point Defence, each alone,
+/// without its needs. Transport's Storage I stays a candidate, not a grant;
+/// Military and Pirate grant nothing. Military's one fitted perk is its
+/// Serpent bay, above advancement 0.
 pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     vec![
         role(
             "industrial",
             "Industrial",
             RoleIconType::Drill,
+            StartRoleDifficultyType::One,
             "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from \
              rocks and sell it. Use the fitted mining beam to supply ore for raw-material \
              Delivery jobs.",
@@ -98,6 +102,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "transport",
             "Transport",
             RoleIconType::Container,
+            StartRoleDifficultyType::One,
             "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at \
              one station and sell it at another. Hand in Delivery or Supply jobs if you want \
              to skip escorts.",
@@ -122,6 +127,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "scavenger",
             "Scavenger",
             RoleIconType::Claw,
+            StartRoleDifficultyType::One,
             "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
              beam and one point-defense mount. Pick wrecks clean and sell what you take. Hand \
              in three Salvage jobs; loose salvage sales do not count.",
@@ -144,6 +150,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "bounty_hunter",
             "Bounty Hunter",
             RoleIconType::Star,
+            StartRoleDifficultyType::Two,
             "An interceptor with two point-defense mounts. Hunt armed ships for the price \
              on them. Hand in bounties on three distinct ships.",
             INTERCEPTOR_SHIP_ID,
@@ -165,6 +172,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "military",
             "Military",
             RoleIconType::Shield,
+            StartRoleDifficultyType::Two,
             "A patrol picket with two point-defense mounts and a torpedo bay on light \
              plate. Answer distress calls and escort haulers past the raiders. Your starting kit \
              has just two torpedoes for the fitted bay.",
@@ -191,6 +199,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "pirate",
             "Pirate",
             RoleIconType::Blades,
+            StartRoleDifficultyType::Three,
             "A raider with two point-defense mounts. Attack cargo ships and take their \
              cargo. Neutralize three ships; taking cargo alone does not count.",
             RAIDER_SHIP_ID,
@@ -211,9 +220,10 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     ]
 }
 
-/// One role drawn as `icon`: `hull` with a kit of `credits` and `stock`,
-/// whose boards lean to `jobs`, with its charter `goal`, its research
-/// `grants` and the above-0 sections its hull fits as `perks`.
+/// One role drawn as `icon` and rated `difficulty`: `hull` with a kit of
+/// `credits` and `stock`, whose boards lean to `jobs`, with its charter
+/// `goal`, its research `grants` and the above-0 sections its hull fits as
+/// `perks`.
 #[expect(
     clippy::too_many_arguments,
     reason = "one row of the role table; every field is authored here"
@@ -222,6 +232,7 @@ fn role(
     id: &str,
     name: &str,
     icon: RoleIconType,
+    difficulty: StartRoleDifficultyType,
     about: &str,
     hull: &str,
     credits: u32,
@@ -236,6 +247,7 @@ fn role(
         id: id.into(),
         name: name.to_string(),
         icon,
+        difficulty,
         about: about.to_string(),
         hull: hull.into(),
         kit: StartKit {
