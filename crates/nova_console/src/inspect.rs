@@ -98,7 +98,7 @@ pub fn ships(world: &mut World) -> CommandResult {
         })
         .collect();
     CommandResult::ok("ships", CLASS, format!("{} live", ships.len()))
-        .with_rows(table(&["ID", "KIND", "SIDE", "HULL", "CONTROL"], rows))
+        .with_rows(table(&["ID", "KIND", "SIDE", "INTEGRITY", "CONTROL"], rows))
 }
 
 /// `stations`: every live station by id.
@@ -122,10 +122,10 @@ pub fn stations(world: &mut World) -> CommandResult {
         })
         .collect();
     CommandResult::ok("stations", CLASS, format!("{} live", stations.len()))
-        .with_rows(table(&["ID", "SIDE", "HULL", "TIER", "STATE"], rows))
+        .with_rows(table(&["ID", "SIDE", "INTEGRITY", "TIER", "STATE"], rows))
 }
 
-/// `station <station>`: one station's identity, hull, craft tier and state.
+/// `station <station>`: one station's identity, integrity, craft tier and state.
 pub fn station(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::station(world, id).or_error("station", CLASS)?;
     let id = &lookup::ship_id(world, entity);
@@ -138,7 +138,7 @@ pub fn station(world: &mut World, id: &str) -> Resolved {
             TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
             TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
             TerminalRow::output(format!(
-                "HULL ......... {}",
+                "INTEGRITY .... {}",
                 health_line(entity.get::<Health>())
             )),
             TerminalRow::output(format!("SECTIONS ..... {sections}")),
@@ -415,7 +415,7 @@ pub fn encounters(world: &mut World) -> CommandResult {
         .with_rows(table(&["ID", "KIND", "STATE"], rows))
 }
 
-/// `ship <ship>`: one hull's identity, allegiance, hull and magazines.
+/// `ship <ship>`: one hull's identity, allegiance, integrity and magazines.
 pub fn ship(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::ship(world, id).or_error("ship", CLASS)?;
     let id = &lookup::ship_id(world, entity);
@@ -428,7 +428,7 @@ pub fn ship(world: &mut World, id: &str) -> Resolved {
             TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
             TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
             TerminalRow::output(format!(
-                "HULL ......... {}",
+                "INTEGRITY .... {}",
                 health_line(entity.get::<Health>())
             )),
             TerminalRow::output(format!("SECTIONS ..... {sections}")),
@@ -811,7 +811,7 @@ mod tests {
     /// The `ships` columns come from the hull's own state: a Switch moves
     /// `@player` and nothing else, and a station is told from a ship.
     #[test]
-    fn ships_names_kind_side_hull_and_control_per_column() {
+    fn ships_names_kind_side_integrity_and_control_per_column() {
         let mut world = World::new();
         let player = world
             .spawn((
@@ -845,10 +845,10 @@ mod tests {
         assert_eq!(
             lines(&mut world),
             [
-                "  ID            KIND     SIDE    HULL     CONTROL",
-                "  owned_hull_0  ship     player  450/500  @player",
-                "  raider        ship     enemy   -        -",
-                "  yard          station  player  -        owned",
+                "  ID            KIND     SIDE    INTEGRITY  CONTROL",
+                "  owned_hull_0  ship     player  450/500    @player",
+                "  raider        ship     enemy   -          -",
+                "  yard          station  player  -          owned",
             ]
         );
 
@@ -860,10 +860,10 @@ mod tests {
         assert_eq!(
             lines(&mut world),
             [
-                "  ID            KIND     SIDE    HULL     CONTROL",
-                "  owned_hull_0  ship     player  450/500  owned",
-                "  raider        ship     enemy   -        -",
-                "  yard          station  player  -        @player",
+                "  ID            KIND     SIDE    INTEGRITY  CONTROL",
+                "  owned_hull_0  ship     player  450/500    owned",
+                "  raider        ship     enemy   -          -",
+                "  yard          station  player  -          @player",
             ]
         );
     }

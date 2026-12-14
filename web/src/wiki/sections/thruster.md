@@ -32,7 +32,7 @@ Because thrusters sit wherever you bolted them, an off-center burn would spin th
 
 ## What a hurt drive tells you
 
-A hurt drive **looks** hurt. Past about a third of its health gone it cracks and throws sparks, and its exhaust runs short and guttering instead of steady. It never guts all the way out, because a dead plume means a shut-down drive and this one is not shut down: a damaged thruster delivers exactly the push a fresh one does. The plume tells you what a chaser has already taken off it, not what it can still do.
+A hurt drive **looks** hurt. Past about a third of its integrity gone it cracks and throws sparks, and its exhaust runs short and guttering instead of steady. It never guts all the way out, because a dead plume means a shut-down drive and this one is not shut down: a damaged thruster delivers exactly the push a fresh one does. The plume tells you what a chaser has already taken off it, not what it can still do.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-thruster.webm (short gameplay loop) -->
@@ -59,7 +59,7 @@ Three drive grades ship, and they are priced by the space they take: the basic d
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-thruster.png</span></span></span><span class="catalog__title">Thruster - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Box</th><th>Thrust</th><th>Health</th></tr>
+<tr><th></th><th>Variant</th><th>Box</th><th>Thrust</th><th>Integrity</th></tr>
 </thead>
 <tbody>
 <tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-basic-thruster-section.png</span></span></span></td><td><span class="catalog__name">Basic Thruster Section</span><span class="catalog__id">basic_thruster_section</span></td><td class="catalog__num">1x1x1</td><td class="catalog__num">1.0</td><td class="catalog__num">70</td></tr>

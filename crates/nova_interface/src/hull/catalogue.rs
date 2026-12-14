@@ -5,7 +5,7 @@
 //!
 //! The list panel's head holds the view switch, the Parts title and the type
 //! filter. Each row is one part: its family icon and
-//! name, its type, size, mass, armor, price and Status. Status
+//! name, its type, size, mass, integrity, price and Status. Status
 //! says what stands between the player and Place ([`PartStatusType`]):
 //! Ready (owned cargo and Storage cover the recipe), Buy (Place buys the rest
 //! from a public station), Queued (the craft queue already makes every
@@ -23,7 +23,7 @@
 //! 1. its name and type;
 //! 2. its turning 3D preview and description;
 //! 3. Status (the chip's word, toned, hovering what it means), Size,
-//!    Weight, Armor and Sockets, each hovering what it means;
+//!    Weight, Integrity and Sockets, each hovering what it means;
 //! 4. ASSEMBLY: the recipe, Total time and Total cost hovering their
 //!    calculation, and a full-width Place;
 //! 5. when parts can be queued, the CRAFTING PLAN: each prerequisite and
@@ -146,7 +146,7 @@ const PART_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Mass", ColumnWidthType::Share(1.0))
         .end()
         .sortable(),
-    TableColumn::new("Armor", ColumnWidthType::Share(1.0))
+    TableColumn::new("Integrity", ColumnWidthType::Share(1.0))
         .end()
         .sortable(),
     TableColumn::new("Price", ColumnWidthType::Share(1.0))
@@ -266,7 +266,8 @@ pub(crate) struct PartRow {
     pub(crate) extent: Vec3,
     pub(crate) size: String,
     pub(crate) mass: f32,
-    pub(crate) armor: f32,
+    /// The part's integrity when new: its authored hit points.
+    pub(crate) integrity: f32,
     pub(crate) sockets: usize,
     /// The recipe's credits, which Place pays with the parts.
     pub(crate) fee_cr: u32,
@@ -347,7 +348,7 @@ pub(crate) fn part_row(
         extent: collider.aabb_half_extents() * 2.0,
         size: size_text(collider.aabb_half_extents() * 2.0),
         mass: section_mass(offered),
-        armor: offered.base.health,
+        integrity: offered.base.health,
         sockets: offered.base.link_points.len(),
         fee_cr: recipe.credits,
         price_cr,
@@ -400,7 +401,7 @@ pub(crate) fn section_card(
             facts: vec![
                 fact("Size", size_text(collider.aabb_half_extents() * 2.0), ""),
                 fact("Weight", mass_text(section_mass(section)), MASS_UNIT),
-                fact("Armor", format!("{:.0}", base.health), ""),
+                fact("Integrity", format!("{:.0}", base.health), ""),
                 fact("Sockets", base.link_points.len().to_string(), ""),
             ],
             place: String::new(),
@@ -494,7 +495,7 @@ fn sort_key(row: &PartRow, column: usize) -> (u64, String) {
         1 => (0, row.category.label().to_string()),
         2 => (0, row.size.clone()),
         3 => ((row.mass * 1000.0) as u64, String::new()),
-        4 => (row.armor as u64, String::new()),
+        4 => (row.integrity as u64, String::new()),
         // A part missing from the holds has no price: it sorts after every
         // priced part.
         5 => (row.price_cr.unwrap_or(u64::MAX), String::new()),
@@ -1248,9 +1249,10 @@ fn spawn_part_row(
             value_unit_toned(mass_text(row.mass), MASS_UNIT, UiColorType::TextBody),
             CellInkType::Body,
         ));
-        cells
-            .spawn(table_cell(&cols[4]))
-            .with_child(cell_text(format!("{:.0}", row.armor), CellInkType::Body));
+        cells.spawn(table_cell(&cols[4])).with_child(cell_text(
+            format!("{:.0}", row.integrity),
+            CellInkType::Body,
+        ));
         cells
             .spawn(table_cell(&cols[5]))
             .with_children(|cell| match row.price_cr {
@@ -1355,8 +1357,9 @@ fn spawn_part_detail(
             spawn_fact(facts, &weight_fact(row.mass), ());
             spawn_fact(
                 facts,
-                &ItemFact::new("Armor", format!("{:.0}", row.armor), "")
-                    .tip(TooltipSheet::note("Armor", "Armor rating of this section.")),
+                &ItemFact::new("Integrity", format!("{:.0}", row.integrity), "").tip(
+                    TooltipSheet::note("Integrity", "Hit points this section has when new."),
+                ),
                 (),
             );
             spawn_fact(

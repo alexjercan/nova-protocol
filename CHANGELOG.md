@@ -25,7 +25,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
 - **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every recipe up to its tier, from its advancement.
 - Your ship refines iron plate, graphite, water, ceramic and silicon from ore, anywhere, with no research or fee.
-- Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
+- Repair kit: Use in the Inventory pane restores 80 integrity over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
 - Refine is replaced by Craft: steel, carbon fibre, armor plate, composite, torpedoes and rail slugs need their node or a station's fee. Stations craft them and sell materials and parts they make.
 - A job reward is now a sum of base, goods, range and threat: 30 cr a km, 300 cr per weapon against you. Base and range pay up to three times as much at an advanced station.
@@ -91,7 +91,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Hull refit can remove the last weapon, flight computer, drive, or unused port without counting it as a combat defeat. Occupied ports and removals that split the hull are refused.
 - A whole light hull, basic thruster or mining beam gives back 1 panel, nozzle or capacitor when removed, stripped or shot off. Recipe field `strip_keep` names the part; without it, no minimum.
-- T3 Capital hulls research opens the Capital Bulkhead, a hull cell with 300 health and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
+- T3 Capital hulls research opens the Capital Bulkhead, a hull cell with 300 integrity and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
 - The Interceptor flies five drives, up from three: the fastest armed start. The Patrol Picket gains a third drive and six hull cells, and stays the lightest armed start.
 - New look for the six start hulls, each in its own style and colour: a pusher tug with a bow boom, a fork-bowed hauler, a necked freighter, a dart interceptor, a hammerhead raider and a tower picket.
 - The new start hull shapes reach further from their centre and turn slower. Sustained deg/s: hauler 71 to 59, freighter 75 to 67, interceptor 86 to 76, raider 82 to 73, picket 78 to 76, tug 64 to 63.
@@ -165,6 +165,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
+- Ship and section hit points read Integrity: Hull, Catalogue and Ships panes, editor readout and part card, terminal `ships`, `stations`, `ship`, `station`. Armor names plates and armored ships.
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
 - Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
 - Recipe hovers show authored batches. A live step's time hovers Crafting time: its base time, the craft-time modifier and the result.
@@ -192,7 +193,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.
 - Craft and Hull queues, SOS, Research and Production share one time-left bar: the bar with its time at its end, `45 s` or `6:15`, dim with `-` while it waits. A tree chip shows the bar alone.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
-- The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
+- The target inset's two lock lines hold the lock: name, status and a combat integrity bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - HUD notices stack under the objective stack, three at most, oldest on top, each held 4 s. A completed objective posts a struck-through line.
@@ -294,7 +295,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`. Unlock finishes missing prerequisites and adds one level to the named repeatable. Cheats wear `[CHEAT]`.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
-- Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full health. It rebuilds no lost section.
+- Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full integrity. It rebuilds no lost section.
 
 ### Audio & Visuals
 

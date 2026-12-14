@@ -110,10 +110,10 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `scenario` | the current scenario, its state and its outcome |
 | `scenario load <id>` | abandon this attempt and load a fresh scenario, at once |
 | `ships` | every live hull, stations included (see [the columns](#the-ships-columns)) |
-| `ship <ship>` | one hull: side, hull, sections, magazines |
+| `ship <ship>` | one hull: side, integrity, sections, magazines |
 | `stations` | every live station |
-| `station <station>` | one station: side, hull, sections, tier, state |
-| `sections [ship]` | a hull's sections, with health and ammunition |
+| `station <station>` | one station: side, integrity, sections, tier, state |
+| `sections [ship]` | a hull's sections, with integrity and ammunition |
 | `section <ship> <section>` | one section of one hull |
 | `inventory [target]` | a hull's items and how much of its hold they fill |
 | `credits [target]` | a hull's credits |
@@ -143,7 +143,7 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `ID` | the hull's permanent id, the one a command takes |
 | `KIND` | `ship` or `station` |
 | `SIDE` | the combat side: `player`, `enemy`, `neutral` or `unaligned`; a side, not an owner |
-| `HULL` | hit points left, over the full amount |
+| `INTEGRITY` | hit points left, over the full amount |
 | `CONTROL` | `@player` on the hull you control, `owned` on your other hulls, `-` on the rest |
 
 ### The flight log
@@ -178,7 +178,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo <ship> refill [section]` | top up every finite magazine on a hull, or one |
 | `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
 | `rcs <target> refill` | fill a hull's RCS budget |
-| `repair <target> [section]` | restore every surviving section of a hull to full health, or one, e.g. `repair @lock` |
+| `repair <target> [section]` | restore every surviving section of a hull to full integrity, or one, e.g. `repair @lock` |
 | `research unlock <node\|T2\|T3>` | finish one level of a node and its missing prerequisites |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |

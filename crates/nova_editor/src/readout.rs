@@ -30,7 +30,7 @@ pub(crate) struct ShipStats {
     pub(crate) mass: f32,
     /// Summed thruster magnitude.
     pub(crate) thrust: f32,
-    /// Summed section health.
+    /// Summed section integrity: the hit points the hull is built with.
     pub(crate) health: f32,
     /// How many sections are on the hull.
     pub(crate) parts: usize,
@@ -98,7 +98,7 @@ pub(crate) fn preview_stats(parts: &[(Vec3, Quat, SectionConfig)]) -> ShipStats 
 /// The label column, in characters. Wide enough for the longest label plus the
 /// space that separates it from its number, which is what lets the values line
 /// up in a rail whose type is monospace.
-const LABEL_W: usize = 7;
+const LABEL_W: usize = 10;
 
 /// The block of numbers, one per line, values aligned.
 ///
@@ -119,7 +119,7 @@ pub(crate) fn stat_block(stats: &ShipStats) -> String {
         ("Turn", turn),
         ("Mass", format!("{:.1} t", zeroed(stats.mass))),
         ("Thrust", format!("{:.0}", zeroed(stats.thrust))),
-        ("HP", format!("{:.0}", zeroed(stats.health))),
+        ("Integrity", format!("{:.0}", zeroed(stats.health))),
         ("Parts", format!("{}", stats.parts)),
     ]
     .map(|(label, value)| format!("{label:<LABEL_W$}{value}"))
@@ -272,7 +272,7 @@ mod tests {
         let stats = preview_stats(&build);
         assert_eq!(stats.envelope.unwrap().binds(), AttitudeLimit::Structure);
         assert!(
-            stat_block(&stats).starts_with("Turn   5.23 rad/s2"),
+            stat_block(&stats).starts_with("Turn      5.23 rad/s2"),
             "got {}",
             stat_block(&stats)
         );
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn a_computerless_hull_says_so() {
         let stats = preview_stats(&build(&[(-1.0, hull("aft")), (1.0, hull("nose"))]));
-        assert!(stat_block(&stats).starts_with("Turn   no computer"));
+        assert!(stat_block(&stats).starts_with("Turn      no computer"));
         assert_eq!(limit_note(&stats), "no computer - fit one to steer");
     }
 
@@ -314,7 +314,7 @@ mod tests {
     /// it and what it survives, so a number that moved is explained by the
     /// number that moved with it.
     #[test]
-    fn the_block_carries_mass_thrust_hp_and_a_part_count() {
+    fn the_block_carries_mass_thrust_integrity_and_a_part_count() {
         let stats = preview_stats(&build(&[
             (-1.0, thruster(120.0)),
             (0.0, computer(1501.0)),
@@ -326,7 +326,12 @@ mod tests {
         // Unit boxes at density 1: three of them weigh 3 t.
         assert!((stats.mass - 3.0).abs() < 0.01, "got {}", stats.mass);
         let block = stat_block(&stats);
-        for line in ["Mass   3.0 t", "Thrust 120", "HP     250", "Parts  3"] {
+        for line in [
+            "Mass      3.0 t",
+            "Thrust    120",
+            "Integrity 250",
+            "Parts     3",
+        ] {
             assert!(block.contains(line), "`{line}` is not in:\n{block}");
         }
     }
@@ -337,7 +342,7 @@ mod tests {
     fn a_hull_with_no_thrusters_reads_a_plain_zero() {
         let stats = preview_stats(&build(&[(0.0, computer(1501.0)), (1.0, hull("nose"))]));
         assert!(
-            stat_block(&stats).contains("Thrust 0\n"),
+            stat_block(&stats).contains("Thrust    0\n"),
             "got:\n{}",
             stat_block(&stats)
         );

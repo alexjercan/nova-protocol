@@ -3,7 +3,7 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists, under the same columns for every filter (Ship,
-//! Station, Job, State, Where, Cargo, Hull %, Fee):
+//! Station, Job, State, Where, Cargo, Integrity, Fee):
 //!
 //! - the ship the player controls, once, its State `PLAYER`: a ship on an
 //!   owned station's books keeps its worker row and verbs, any other gets
@@ -19,7 +19,7 @@
 //! station dim, `Fleet` for a fleet ship and `None` for a ship with no
 //! station; a job, `For hire` for an offer, and `None` for the controlled
 //! ship off the books or a parked hull. A hire's name carries a `Hired` tag.
-//! Cargo reads the load over the capacity in kilograms; Hull % a bar and
+//! Cargo reads the load over the capacity in kilograms; Integrity a bar and
 //! its percent; Fee credits per run of a station job or per shift of a hire
 //! or an offer, which the Fee head's hover says.
 //!
@@ -134,14 +134,14 @@ pub(crate) const SHIP_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Cargo", ColumnWidthType::Share(12.0))
         .end()
         .sortable(),
-    TableColumn::new("Hull %", ColumnWidthType::Share(12.0)).sortable(),
+    TableColumn::new("Integrity", ColumnWidthType::Share(12.0)).sortable(),
     TableColumn::new("Fee", ColumnWidthType::Share(8.0))
         .end()
         .sortable()
         .hint("Per run for a station job, per shift for a hire or an offer"),
 ];
 
-/// Hull health under this fraction paints its bar in the danger ink.
+/// Integrity under this fraction paints its bar in the danger ink.
 pub(crate) const HULL_SHORT: f32 = 0.5;
 
 /// The Ships pane's state that outlives its body.
@@ -670,11 +670,11 @@ fn job_tone(job: ShipJobType) -> UiColorType {
     }
 }
 
-/// The width of a Hull % cell's percent, `100%` whole, so every bar ends at
+/// The width of an Integrity cell's percent, `100%` whole, so every bar ends at
 /// one place.
 const CONDITION_FIGURE_W: f32 = 36.0;
 
-/// A Hull % cell's bar and its percent after it, both in `tone`.
+/// An Integrity cell's bar and its percent after it, both in `tone`.
 fn spawn_condition(cell: &mut ChildSpawnerCommands, condition: f32, tone: UiColorType) {
     cell.spawn((
         Node {

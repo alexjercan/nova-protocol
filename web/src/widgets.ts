@@ -1534,7 +1534,7 @@ function initRoundTravel(host: HTMLElement): void {
         host,
         "Round scope: one round vs a section stack",
         `${sections} light hull sections, ${hp} hp each (the catalog value), ` +
-            "at full health. Kinetic spends its damage and stops at the " +
+            "at full integrity. Kinetic spends its damage and stops at the " +
             "first section it cannot destroy; Pierce deals its full damage " +
             "to every section it crosses and spends a separate " +
             `${PIERCE_BASE_POWER}-point power budget on thickness` +
@@ -6505,9 +6505,9 @@ const ARMOUR_PARTS: ArmourPart[] = [
 function initHullArmour(host: HTMLElement): void {
     header(
         host,
-        "Armour, and what it costs to carry",
+        "Integrity, and what it costs to carry",
         "A section's mass is its box times its density, 1 for every " +
-            "part ranked here. So the health column is not the " +
+            "part ranked here. So the integrity column is not the " +
             "order you want when you are picking what to bolt on. Switch " +
             "the ranking and watch it turn over."
     );
@@ -6562,8 +6562,8 @@ function initHullArmour(host: HTMLElement): void {
               `drive is ${CAPITAL_ROW.mass.toFixed(2)} of mass against the ` +
               `mount's ${PDC_ROW.mass.toFixed(2)}, and every bit of that mass ` +
               "is acceleration you do not get."
-            : `Ranked by health alone the ${CAPITAL_ROW.name} (` +
-              `${CAPITAL_ROW.health}) looks like the best armour in the ` +
+            : `Ranked by integrity alone the ${CAPITAL_ROW.name} (` +
+              `${CAPITAL_ROW.health}) looks like the toughest part in the ` +
               `catalog and the ${PDC_ROW.name} (${PDC_ROW.health}) like the ` +
               "worst. It is six hundred times the box, so per unit of mass " +
               "that ranking is exactly backwards. This is the order the " +
@@ -6622,7 +6622,7 @@ function initDamageLevels(host: HTMLElement): void {
     header(
         host,
         "A section wears eight damage levels",
-        "Move missing health. The surface snaps to a shared level; pristine keeps the ordinary material."
+        "Move missing integrity. The surface snaps to a shared level; pristine keeps the ordinary material."
     );
 
     const cells = el("div", "widget__stack");
@@ -6665,7 +6665,7 @@ function initDamageLevels(host: HTMLElement): void {
                 : `This section shares level ${bucket} with every section using the same source material. Fleet size does not mint another copy.`;
     };
     const damageControl = control(
-        "Health missing",
+        "Integrity missing",
         0,
         100,
         1,
@@ -7315,7 +7315,7 @@ function initLanceCorridor(host: HTMLElement): void {
             "The tip cuts the bore column; the " +
             "sphere trailing it widens that cut into a corridor, and every " +
             `cell in the corridor takes the flat ${LANCE_SLUG_DAMAGE} and ` +
-            `pays a third of its max health out of the one ${LANCE_SLUG_POWER}` +
+            `pays a third of its max integrity out of the one ${LANCE_SLUG_POWER}` +
             "-point budget. Play the tape, then drag the radius: wider is " +
             "not more, it is elsewhere."
     );
@@ -7681,7 +7681,7 @@ function initLanceCorridor(host: HTMLElement): void {
         onParam
     );
     const hpControl = control(
-        "Cell health",
+        "Cell integrity",
         60,
         480,
         10,
@@ -11289,13 +11289,13 @@ export const V0130_COMMAND_ROWS: CommandRow[] = [
         name: "ship",
         usage: "ship <id>",
         cls: "ReadOnly",
-        what: "one ship: side, hull, sections, magazines",
+        what: "one ship: side, integrity, sections, magazines",
     },
     {
         name: "sections",
         usage: "sections <ship-id>",
         cls: "ReadOnly",
-        what: "that ship's sections, with health and ammunition",
+        what: "that ship's sections, with integrity and ammunition",
     },
     {
         name: "section",

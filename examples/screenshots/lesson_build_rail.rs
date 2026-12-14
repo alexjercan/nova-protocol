@@ -98,7 +98,7 @@ const STRUCTURE_NOTE: &str = "structure-limited - shorten the hull";
 /// The labels the readout lesson says are in the block, in the order it says
 /// they are in.
 #[cfg(feature = "debug")]
-const READOUT_LABELS: [&str; 5] = ["Turn", "Mass", "Thrust", "HP", "Parts"];
+const READOUT_LABELS: [&str; 5] = ["Turn", "Mass", "Thrust", "Integrity", "Parts"];
 
 /// The spine, before the second computer: a controller, three hulls and a
 /// thruster.

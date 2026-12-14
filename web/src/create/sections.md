@@ -62,7 +62,7 @@ shared `base` block and one kind-specific block:
 | `base.id` | string | required | Prototype key used by `source: Prototype(id: "<id>")`. A new id adds a part; a matching id replaces the earlier part. Prefix new ids with your mod id. |
 | `base.name` | string | required | Display name in the editor palette and ship UI. |
 | `base.description` | string | required | Editor and tooltip description. |
-| `base.health` | number | required | Hit points before the section is destroyed. Positive and finite. |
+| `base.health` | number | required | The section's integrity: hit points before it is destroyed. The game reads it as **Integrity**. Positive and finite. |
 | `base.density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1.0` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
 | `base.advancement` | number | required | Lowest civilization advancement, `0` to `1`, that builds this part in the open world. A civilization builds the part when its station research set holds the node that opens it (see [Research nodes](mod-files.md#research-nodes)); that node's threshold must be at least this value. A start hull carries parts at `0` only. Content lint rejects a non-finite value or one outside `0..=1`. |
 | `base.draw_weight` | number | required | How often a generator draws this part against the other known parts of its family: `1.0` is common, `0.1` is rare. Positive and finite. |
@@ -470,7 +470,7 @@ until it is back up.
 
 ## Hull
 
-`HullSectionConfig` - passive armor. One optional field:
+`HullSectionConfig` - passive structure. One optional field:
 
 ```ron
 Section((
@@ -592,7 +592,7 @@ kind: Controller((
 - `warn_hull_sound` (optional) - the hull-critical alarm
   (`dep://base/sounds/warn_hull.wav`). ONE alarm, on the falling edge through
   `warn_hull_fraction`; the gravest thing the computer says.
-- `warn_hull_fraction` (default `0.3`) - the fraction of the health the ship
+- `warn_hull_fraction` (default `0.3`) - the fraction of the integrity the ship
   was BUILT with below which `warn_hull_sound` goes off. The same quantity
   `collapse_threshold` is priced in (default `0.05`), so the alarm sits well
   clear of the wreckage floor - which is the point of having it. A cheap

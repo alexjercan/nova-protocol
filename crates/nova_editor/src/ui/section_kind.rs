@@ -55,7 +55,7 @@ const TILE_H: f32 = 58.0;
 /// [`section_kinds`] has one.
 pub(crate) fn section_kind_hint(kind: &str) -> Option<&'static str> {
     Some(match kind {
-        "Hull" => "Structure: bulk and armour the other parts mate to.",
+        "Hull" => "Structure the other parts mate to; adds integrity.",
         "Thruster" => "Pushes the ship along its nozzle.",
         "Controller" => "Turns the ship: attitude control.",
         "Turret" => "An aimed gun on a turning mount.",

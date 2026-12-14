@@ -582,7 +582,7 @@ say it simply says.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `health` | `Option` number | inherit | the section's starting health (current and max) |
+| `health` | `Option` number | inherit | the section's starting integrity (current and max) |
 | `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `Turret((..))`, `Torpedo((..))`, `Railgun((..))`, `Thruster((..))`, `Controller((..))`, `Hull(())`. A kind that argues with the prototype is a lint error |
 
 What each kind patch reaches:
@@ -594,7 +594,7 @@ What each kind patch reaches:
 | `Turret` | `muzzle_speed`, `projectile_lifetime`, `bullet_damage`, `bullet_kind`, `ammunition`, `reload`, `muzzles` (per-barrel `fire_rate`, keyed by muzzle id) |
 | `Torpedo` | `fire_rate`, `spawner_speed`, `projectile_lifetime`, `arm_time`, `arm_distance`, `nav_constant`, `blast_radius`, `blast_damage`, `ammunition`, `reload` |
 | `Railgun` | `charge_seconds`, `slug_speed`, `slug_damage`, `slug_power`, `rake_radius`, `slug_lifetime`, `recoil_impulse`, `ammunition`, `reload` |
-| `Hull` | nothing of its own - a hull's health is the common `health` above |
+| `Hull` | nothing of its own - a hull's integrity is the common `health` above |
 
 Art, colliders, sockets, link points, the turret joint tree, the section kind
 and the source itself stay the prototype's. A patch that could move them would

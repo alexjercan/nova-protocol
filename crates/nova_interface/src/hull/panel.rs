@@ -92,7 +92,8 @@ pub(crate) struct SummaryView {
     /// The head tag: Station for a station hull, else Ship.
     kind: &'static str,
     name: String,
-    hull_pct: u32,
+    /// The hull's integrity in whole percent, from [`hull_percent`].
+    integrity_pct: u32,
     /// The hull its title renames: the controlled hull while the
     /// player owns it; `None` for a hull shown read-only or a hire.
     rename: Option<HullRenameTargetType>,
@@ -652,7 +653,7 @@ pub(crate) fn update_hull_summary(
             "Ship"
         },
         name: name.unwrap_or_default(),
-        hull_pct: hull_percent(views.iter().filter_map(|view| view.health.as_ref())),
+        integrity_pct: hull_percent(views.iter().filter_map(|view| view.health.as_ref())),
         rename,
     };
     for (entity, mut shown) in &mut q_summary {
@@ -717,8 +718,8 @@ pub(crate) fn update_hull_summary(
             });
             spawn_kv(
                 summary,
-                "Hull",
-                text(format!("{}%", drawn.hull_pct), TextRole::Value),
+                "Integrity",
+                text(format!("{}%", drawn.integrity_pct), TextRole::Value),
             );
         });
         shown.0 = Some(view.clone());
@@ -975,7 +976,7 @@ fn integrity_fact(view: &IntegrityView) -> ItemFact {
         }
         None => TooltipSheet {
             title: "Integrity".to_string(),
-            about: "Current structural health of this section.".to_string(),
+            about: "Hit points this section has left.".to_string(),
             rows: vec![
                 TooltipRow::new("Current integrity", format!("{:.0}", view.current)),
                 TooltipRow::new("Maximum integrity", format!("{:.0}", view.max)),

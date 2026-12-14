@@ -532,7 +532,7 @@
         base: (
             id: "capital_bulkhead_section",
             name: "Capital Bulkhead",
-            description: "A reinforced hull section at half again the health and mass.",
+            description: "A reinforced hull section at half again the integrity and mass.",
             health: 300.0,
             density: 1.5,
             build: (

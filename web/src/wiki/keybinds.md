@@ -678,14 +678,14 @@ repainted as you place. Five lines, values aligned:
 | `Turn` | the attitude ceiling in `rad/s2`, or `no computer` on a hull that has none |
 | `Mass` | the hull's mass in tonnes: each part's volume times its density, summed. Most 1x1x1 cells weigh 1 t |
 | `Thrust` | every thruster's magnitude, summed |
-| `HP` | every section's health, summed |
+| `Integrity` | every section's integrity, summed |
 | `Parts` | how many sections are on the hull |
 
 A hull with nothing on it reads `no parts yet` rather than `-` down the column,
 because nothing has failed - nothing has been built. The numbers are measured
 off the parts as they are POSED, through the same arithmetic the flown ship
 spawns with, so the readout and the hull cannot disagree; a design that mounts its
-engine at half health is counted at half health here too.
+engine at half integrity is counted at half integrity here too.
 
 Under the block sits one line naming the limit that holds `Turn` down, and the
 one thing that raises it: **`torque-limited - fit another computer`** or

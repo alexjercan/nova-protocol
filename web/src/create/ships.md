@@ -61,7 +61,7 @@ can replace it for every scenario that names it.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `collapse_threshold` | `Option` number | `None` | structural collapse: the fraction of the health the ship was BUILT with below which whatever is left comes apart and the ship is destroyed. Strict RON `Some(0.1)`; omitted = the engine default `0.05`. Lower = the ship must be dismantled further (a capital), `Some(0.0)` = strip every last section. Clamped to `0..=1` |
+| `collapse_threshold` | `Option` number | `None` | structural collapse: the fraction of the integrity the ship was BUILT with below which whatever is left comes apart and the ship is destroyed. Strict RON `Some(0.1)`; omitted = the engine default `0.05`. Lower = the ship must be dismantled further (a capital), `Some(0.0)` = strip every last section. Clamped to `0..=1` |
 
 `presentation` fields:
 

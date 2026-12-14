@@ -235,7 +235,7 @@ holds the root, so any station rebuilds a start hull's parts.
 | parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
 | credits | the ship pays the recipe's `credits` plus the bought parts. The station receives all of it |
 | refusals | in this order: no `Rebuild` service, the station does not build the section, section not lost, no live section to attach to where the design places it, a part neither cargo nor stock can cover, too few credits |
-| the result | the section spawns where the design places it, at full health, with the key binding it had when it was lost |
+| the result | the section spawns where the design places it, at full integrity, with the key binding it had when it was lost |
 | events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
 
 A ship that is not docked to such a station cannot rebuild: the Hull pane
@@ -270,12 +270,12 @@ chosen point with a price or the reason it cannot be added.
 | the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
 | the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
 | refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a part above the tier (`NEEDS T2 REFIT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
-| the result | the part spawns at full health under the next code of its kind. The ship keeps it across a save |
+| the result | the part spawns at full integrity under the next code of its kind. The ship keeps it across a save |
 | events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
 
 The proof is `system_station_add`: an add at a taken socket is refused, a
 kinetic PDC is added to a base hull through the pane and to a generated hull,
-and each keeps its binding and its health across a freeze and thaw.
+and each keeps its binding and its integrity across a freeze and thaw.
 
 ## Switch
 

@@ -584,7 +584,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/capital_hulls",
             name: "Capital hulls",
-            about: "The Capital Bulkhead: reinforced plate at half again the health and mass.",
+            about: "The Capital Bulkhead: reinforced plate at half again the integrity and mass.",
             tier: T3,
             needs: &["base/capital_thrust"],
             units: 25,
