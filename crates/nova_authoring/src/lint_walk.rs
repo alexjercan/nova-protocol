@@ -202,8 +202,10 @@ impl WalkedBundle {
         match &item {
             Content::Item(design) => self.items.push(design.clone()),
             Content::Section(section) => self.sections.push(section.as_ref().clone()),
-            // Composed into its `.nova` section or asteroid by the projection.
-            Content::SectionPresentation(_) | Content::AsteroidPresentation(_) => {}
+            // Composed into its `.nova` declaration by the projection.
+            Content::SectionPresentation(_)
+            | Content::AsteroidPresentation(_)
+            | Content::ShipPresentation(_) => {}
             Content::Ship(ship) => self.ships.push(ship.clone()),
             Content::Station(station) => self.stations.push(station.clone()),
             Content::StartRole(role) => self.start_roles.push(role.clone()),
@@ -253,7 +255,9 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
         walked.content.iter().any(|(_, item)| {
             matches!(
                 item,
-                Content::SectionPresentation(_) | Content::AsteroidPresentation(_)
+                Content::SectionPresentation(_)
+                    | Content::AsteroidPresentation(_)
+                    | Content::ShipPresentation(_)
             )
         })
     };
@@ -2351,7 +2355,8 @@ section base/plate {
     }
 
     #[test]
-    fn nova_lint_refuses_a_missing_or_orphan_asteroid_presentation_like_the_load() {
+    fn nova_lint_refuses_a_missing_asteroid_and_orphan_asteroid_and_ship_presentations_like_the_load(
+    ) {
         let (_base_dir, base) = nova_bundle(
             "base",
             &[],
@@ -2365,7 +2370,10 @@ section base/plate {
             &[],
             &[(
                 "art.content.ron",
-                r#"[AsteroidPresentation((id: "art/ice", texture: "self://ice.png"))]"#,
+                r#"[
+                    AsteroidPresentation((id: "art/ice", texture: "self://ice.png")),
+                    ShipPresentation((id: "art/skiff", warn_hull_fraction: 0.3)),
+                ]"#,
             )],
         );
         let mut bundles = vec![base, art];
@@ -2386,13 +2394,22 @@ section base/plate {
         );
         assert_eq!(
             errors("art"),
-            [(
-                "art".to_owned(),
-                "art.content.ron".to_owned(),
-                "art/art.content.ron: ERR[orphan_asteroid_presentation]: mod `art` dresses \
-                 asteroid `art/ice`, which no .nova asteroid declares"
-                    .to_owned()
-            )]
+            [
+                (
+                    "art".to_owned(),
+                    "art.content.ron".to_owned(),
+                    "art/art.content.ron: ERR[orphan_asteroid_presentation]: mod `art` dresses \
+                     asteroid `art/ice`, which no .nova asteroid declares"
+                        .to_owned()
+                ),
+                (
+                    "art".to_owned(),
+                    "art.content.ron".to_owned(),
+                    "art/art.content.ron: ERR[orphan_ship_presentation]: mod `art` dresses ship \
+                     `art/skiff`, which no .nova ship or station declares"
+                        .to_owned()
+                )
+            ]
         );
     }
 

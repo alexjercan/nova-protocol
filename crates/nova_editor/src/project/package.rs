@@ -271,6 +271,7 @@ fn lint_judged(
             // judge it.
             Content::SectionPresentation(_)
             | Content::AsteroidPresentation(_)
+            | Content::ShipPresentation(_)
             | Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)

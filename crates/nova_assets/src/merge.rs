@@ -1627,7 +1627,9 @@ fn compiled_catalog(
 fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
     match item {
         // Read by the `.nova` projection, which composes it into its section.
-        Content::SectionPresentation(_) | Content::AsteroidPresentation(_) => {}
+        Content::SectionPresentation(_)
+        | Content::AsteroidPresentation(_)
+        | Content::ShipPresentation(_) => {}
         Content::Section(cfg) => {
             match into.sections.iter_mut().find(|s| s.base.id == cfg.base.id) {
                 Some(existing) => *existing = cfg.as_ref().clone(),

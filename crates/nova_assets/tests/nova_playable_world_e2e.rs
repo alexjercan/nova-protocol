@@ -205,6 +205,16 @@ research base/lab_speed {
             "item = base/steel\n  health",
         ) + FRONTIER
     });
+    replace(root, "mods/frontier/section_art.content.ron", |s| {
+        s.replacen(
+            "[",
+            &format!(
+                "[{}",
+                fixture::ship_art("frontier/mining_courier").replace("self://", "dep://base/")
+            ),
+            1,
+        )
+    });
     let mut app = fixture::load_catalog_and_merge(root, &["base", "frontier"]);
     let world = app.world();
     let issues = world.resource::<ContentIssues>();

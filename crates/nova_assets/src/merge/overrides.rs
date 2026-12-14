@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::{Content, BASE_MOD_ID};
-use nova_scenario::prelude::AsteroidPresentation;
+use nova_scenario::prelude::{AsteroidPresentation, ShipPresentation};
 use nova_ship::prelude::SectionPresentation;
 
 /// One mod as the cross-format rule sees it.
@@ -131,6 +131,8 @@ pub enum PresentationTargetType {
     Section,
     /// A `.nova` asteroid, dressed by an [`AsteroidPresentation`].
     Asteroid,
+    /// A `.nova` ship or station, dressed by a [`ShipPresentation`].
+    Ship,
 }
 
 impl PresentationTargetType {
@@ -139,6 +141,16 @@ impl PresentationTargetType {
         match self {
             Self::Section => "section",
             Self::Asteroid => "asteroid",
+            Self::Ship => "ship",
+        }
+    }
+
+    /// The `.nova` declarations this target type names, for the orphan fault.
+    fn declarations(self) -> &'static str {
+        match self {
+            Self::Section => "section",
+            Self::Asteroid => "asteroid",
+            Self::Ship => "ship or station",
         }
     }
 
@@ -147,6 +159,7 @@ impl PresentationTargetType {
         match (self, item) {
             (Self::Section, Content::SectionPresentation(presentation)) => Some(&presentation.id),
             (Self::Asteroid, Content::AsteroidPresentation(presentation)) => Some(&presentation.id),
+            (Self::Ship, Content::ShipPresentation(presentation)) => Some(&presentation.id),
             _ => None,
         }
     }
@@ -160,7 +173,7 @@ pub struct PresentationFault {
     pub pack: String,
     /// What the presentation dresses.
     pub target: PresentationTargetType,
-    /// The section or asteroid id it dresses.
+    /// The section, asteroid, ship or station id it dresses.
     pub id: String,
     /// `ERR[<code>]: <message>`.
     pub message: String,
@@ -173,19 +186,24 @@ pub struct NovaDressable<'w> {
     pub sections: BTreeSet<&'w str>,
     /// `.nova` asteroid ids.
     pub asteroids: BTreeSet<&'w str>,
+    /// `.nova` ship and station ids.
+    pub ships: BTreeSet<&'w str>,
 }
 
-/// The effective RON presentation of each `.nova` section and asteroid, keyed
-/// by its id.
+/// The effective RON presentation of each `.nova` section, asteroid, ship and
+/// station, keyed by its id.
 #[derive(Default)]
 pub struct Presentations<'a> {
     /// Section presentations by section id.
     pub sections: BTreeMap<&'a str, &'a SectionPresentation>,
     /// Asteroid presentations by asteroid id.
     pub asteroids: BTreeMap<&'a str, &'a AsteroidPresentation>,
+    /// Ship presentations by ship or station id.
+    pub ships: BTreeMap<&'a str, &'a ShipPresentation>,
 }
 
-/// Resolves the RON presentation of each `.nova` section and asteroid.
+/// Resolves the RON presentation of each `.nova` section, asteroid, ship and
+/// station.
 ///
 /// A presentation resolves in dependency order like any RON item: of the
 /// mods that dress one id, the one that depends on all the others wins.
@@ -193,7 +211,7 @@ pub struct Presentations<'a> {
 /// this one's.
 ///
 /// # Errors
-/// Every presentation fault, with `<target>` `section` or `asteroid`:
+/// Every presentation fault, with `<target>` `section`, `asteroid` or `ship`:
 /// - One mod dresses an id twice: `duplicate_<target>_presentation`.
 /// - A mod dresses an id in a namespace it neither owns nor depends on:
 ///   `foreign_<target>_presentation`.
@@ -228,10 +246,22 @@ pub fn presentations<'a>(
         },
         &mut faults,
     );
+    let ships = resolve(
+        packs,
+        &ancestors,
+        PresentationTargetType::Ship,
+        &nova.ships,
+        |item| match item {
+            Content::ShipPresentation(presentation) => Some(&**presentation),
+            _ => None,
+        },
+        &mut faults,
+    );
     if faults.is_empty() {
         Ok(Presentations {
             sections,
             asteroids,
+            ships,
         })
     } else {
         Err(faults)
@@ -248,6 +278,7 @@ fn resolve<'a, T>(
     faults: &mut Vec<PresentationFault>,
 ) -> BTreeMap<&'a str, &'a T> {
     let noun = target.noun();
+    let declarations = target.declarations();
     let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
     let mut fault = |pack: &str, id: &str, message: String| {
         faults.push(PresentationFault {
@@ -296,7 +327,7 @@ fn resolve<'a, T>(
                     id,
                     format!(
                         "ERR[orphan_{noun}_presentation]: mod `{}` dresses {noun} `{id}`, which \
-                         no .nova {noun} declares",
+                         no .nova {declarations} declares",
                         pack.id
                     ),
                 );

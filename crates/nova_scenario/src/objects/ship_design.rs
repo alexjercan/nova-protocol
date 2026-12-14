@@ -30,7 +30,7 @@ pub mod prelude {
     pub use super::{
         resolve_ship_design, section_id_errors, GameShipDesigns, ResolvedSection,
         ResolvedShipDesign, ShipDesign, ShipDesignError, ShipDesignId, ShipDesignPrototype,
-        ShipDesignSource, ShipPresentationConfig, HULL_SECTION_CARGO_G,
+        ShipDesignSource, ShipPresentation, ShipPresentationConfig, HULL_SECTION_CARGO_G,
     };
 }
 
@@ -243,6 +243,136 @@ impl ShipPresentationConfig {
             torpedo_closing_sound: Some(AssetRef::from("base/sounds/torpedo_closing.wav")),
             rcs_loop_sound: Some(AssetRef::from("base/sounds/rcs_loop.wav")),
             ..Self::default()
+        }
+    }
+}
+
+/// The RON voice of a `.nova` ship or station, keyed by its id: what the
+/// `.nova` hull blueprint leaves out. The projection composes it into the
+/// design's [`ShipPresentationConfig`].
+///
+/// It has no style or palette: the spawn, start role or faction profile names
+/// the style. An id that is both a `.nova` ship and a `.nova` station takes
+/// one presentation for both. Every sound is AUTHORED-OR-SILENT.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ShipPresentation {
+    /// The `.nova` ship or station id it dresses.
+    pub id: String,
+    /// The hull fraction the hull alarm fires at; see
+    /// [`ShipPresentationConfig::warn_hull_fraction`]. Required.
+    pub warn_hull_fraction: f32,
+    /// See [`ShipPresentationConfig::collapse_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub collapse_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::lock_on_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub lock_on_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::lock_off_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub lock_off_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::radar_deny_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub radar_deny_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::radar_retarget_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub radar_retarget_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::safety_on_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub safety_on_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::warn_lock_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub warn_lock_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::ammo_dry_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub ammo_dry_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::warn_hull_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub warn_hull_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::kill_confirm_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub kill_confirm_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::torpedo_closing_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub torpedo_closing_sound: Option<AssetRef<AudioSource>>,
+    /// See [`ShipPresentationConfig::rcs_loop_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub rcs_loop_sound: Option<AssetRef<AudioSource>>,
+}
+
+impl ShipPresentation {
+    /// The design presentation this voice gives: no style and no palette,
+    /// which the spawn sets.
+    pub fn config(&self) -> ShipPresentationConfig {
+        let Self {
+            id: _,
+            warn_hull_fraction,
+            collapse_sound,
+            lock_on_sound,
+            lock_off_sound,
+            radar_deny_sound,
+            radar_retarget_sound,
+            safety_on_sound,
+            warn_lock_sound,
+            ammo_dry_sound,
+            warn_hull_sound,
+            kill_confirm_sound,
+            torpedo_closing_sound,
+            rcs_loop_sound,
+        } = self.clone();
+        ShipPresentationConfig {
+            style: None,
+            palette: None,
+            warn_hull_fraction,
+            collapse_sound,
+            lock_on_sound,
+            lock_off_sound,
+            radar_deny_sound,
+            radar_retarget_sound,
+            safety_on_sound,
+            warn_lock_sound,
+            ammo_dry_sound,
+            warn_hull_sound,
+            kill_confirm_sound,
+            torpedo_closing_sound,
+            rcs_loop_sound,
         }
     }
 }

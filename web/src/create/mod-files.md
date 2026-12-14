@@ -645,7 +645,9 @@ turret rig come from a RON `SectionPresentation` with the same id, which
 resolves in dependency order. [Sections](../sections/#nova-sections) lists
 the fields and the faults that refuse the `.nova` world. A `.nova` asteroid
 takes its texture and sound from a RON `AsteroidPresentation` the same way;
-see [Asteroid](../objects/#asteroid).
+see [Asteroid](../objects/#asteroid). A `.nova` ship or station takes its
+sounds and hull alarm from a RON `ShipPresentation`; see
+[Ships](../ships/#nova-ships-and-stations).
 
 One id in RON and in `.nova` resolves in dependency order. A `.nova`
 declaration replaces the RON declaration of a mod that yours depends on, and

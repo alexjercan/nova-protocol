@@ -71,6 +71,29 @@ can replace it for every scenario that names it.
 The voice is the DESIGN's, not its flight computer's: a hull that loses every
 controller section still knows how to warn about its own structure.
 
+### `.nova` ships and stations
+
+A `.nova` `ship` or `station` declares only its name and sections. Its voice
+comes from a RON `ShipPresentation` with the same id. It has the sounds and
+`warn_hull_fraction` above, but no `style` or `palette`: the spawn, start role
+or faction profile names the style. `warn_hull_fraction` is required.
+
+```ron
+ShipPresentation((
+    id: "my_mod/courier",
+    warn_hull_fraction: 0.3,
+    collapse_sound: Some("dep://base/sounds/destroy_ship.wav"),
+)),
+```
+
+It resolves in dependency order like a
+[section presentation](../sections/#nova-sections). An id that is both a
+`.nova` ship and a `.nova` station takes one presentation for both. These
+faults refuse the whole `.nova` world at lint and at load:
+`missing_ship_presentation`, `orphan_ship_presentation`,
+`duplicate_ship_presentation`, `foreign_ship_presentation` and
+`ship_presentation_collision`.
+
 Section entries are the same records a design carried when it was inlined - see
 [section prototypes](../base-content/#section-prototypes) for the ids the base
 game ships.

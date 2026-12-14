@@ -518,6 +518,18 @@ const BASE_RESOURCES: &str = r#"[
     "textures/iron.png",
 ]"#;
 
+/// The presentation of `.nova` ship or station `id`: a collapse sound and
+/// the default hull alarm.
+pub(super) fn ship_art(id: &str) -> String {
+    format!(
+        r#"ShipPresentation((
+        id: "{id}",
+        warn_hull_fraction: 0.3,
+        collapse_sound: Some("self://sounds/hull_break.ogg"),
+    )),"#
+    )
+}
+
 /// The presentation of `.nova` asteroid `id`: the base iron texture.
 pub(super) fn asteroid_art(id: &str) -> String {
     format!(r#"AsteroidPresentation((id: "{id}", texture: "self://textures/iron.png")),"#)
@@ -631,7 +643,10 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
     write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
     write_asset(root, "base/styles.content.ron", BASE_STYLES_RON);
     write_asset(root, "base/section_art.content.ron", BASE_SECTION_ART_RON);
-    add_base_art(root, &intake_art("base/intake"));
+    add_base_art(
+        root,
+        &(intake_art("base/intake") + &ship_art("base/courier") + &ship_art("base/outpost")),
+    );
 }
 
 fn headless_app_for_dir(root: &Path) -> App {

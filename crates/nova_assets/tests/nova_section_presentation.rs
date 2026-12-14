@@ -1,14 +1,15 @@
-//! A `.nova` section or asteroid is gameplay only: the load dresses it with
-//! the RON `SectionPresentation` or `AsteroidPresentation` of its id, and
-//! refuses the `.nova` world when the two do not fit or the presentations do
-//! not resolve.
+//! A `.nova` section, asteroid, ship or station is gameplay only: the load
+//! dresses it with the RON `SectionPresentation`, `AsteroidPresentation` or
+//! `ShipPresentation` of its id, and refuses the `.nova` world when the two do
+//! not fit or the presentations do not resolve.
 
 use std::path::Path;
 
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameNovaWorld;
 use nova_scenario::prelude::{
-    ContentIssues, EventActionConfig, GameScenarios, ScenarioObjectConfig, ScenarioObjectKind,
+    ContentIssues, EventActionConfig, GameScenarios, GameShipDesigns, GameStationDesigns,
+    ScenarioObjectConfig, ScenarioObjectKind,
 };
 use nova_ship::prelude::{default_joint_speed, GameSections, SectionKind};
 use tempfile::TempDir;
@@ -16,7 +17,8 @@ use tempfile::TempDir;
 #[path = "support/nova.rs"]
 mod fixture;
 use fixture::{
-    add_base_art, asteroid_art, load_catalog_and_merge, write_asset, write_base_and_frontier,
+    add_base_art, asteroid_art, load_catalog_and_merge, ship_art, write_asset,
+    write_base_and_frontier,
 };
 
 const FRONTIER_ART: &str = "mods/frontier/section_art.content.ron";
@@ -224,6 +226,51 @@ fn a_nova_section_and_its_presentation_must_fit_or_the_load_refuses_the_nova_wor
             "ERR[foreign_asteroid_presentation]: mod `refit` dresses asteroid `frontier/ice` \
              of namespace `frontier` but does not depend on mod `frontier`",
         ),
+        (
+            "missing ship",
+            Box::new(|root| {
+                edit(root, "base/section_art.content.ron", |art| {
+                    art.replace(&ship_art("base/courier"), "")
+                });
+            }),
+            both,
+            "ERR[missing_ship_presentation]: ship 'base/courier' has no RON `ShipPresentation` \
+             with its id",
+        ),
+        (
+            "missing station",
+            Box::new(|root| {
+                edit(root, "base/section_art.content.ron", |art| {
+                    art.replace(&ship_art("base/outpost"), "")
+                });
+            }),
+            both,
+            "ERR[missing_ship_presentation]: station 'base/outpost' has no RON \
+             `ShipPresentation` with its id",
+        ),
+        (
+            "orphan ship",
+            Box::new(|root| {
+                edit(root, FRONTIER_ART, |art| {
+                    art.replacen("[", &format!("[{}", ship_art("frontier/ghost")), 1)
+                });
+            }),
+            both,
+            "ERR[orphan_ship_presentation]: mod `frontier` dresses ship `frontier/ghost`, which \
+             no .nova ship or station declares",
+        ),
+        (
+            "ship collision",
+            Box::new(|root| {
+                write_refit(root, &format!("[{}]", ship_art("base/courier")));
+                edit(root, FRONTIER_ART, |art| {
+                    art.replacen("[", &format!("[{}", ship_art("base/courier")), 1)
+                });
+            }),
+            all,
+            "ERR[ship_presentation_collision]: ship `base/courier` is dressed by unrelated mods \
+             `frontier`, `refit` (add a dependency to override)",
+        ),
     ];
     for (label, change, enabled, expected) in cases {
         let errors = refusal(change, enabled);
@@ -327,4 +374,61 @@ fn a_dependent_mod_redresses_a_base_nova_asteroid_and_the_spawn_wears_its_presen
         rock.destroy_sound.as_ref().and_then(|sound| sound.path()),
         Some("base/sounds/hull_break.ogg")
     );
+}
+
+#[test]
+fn a_dependent_mod_revoices_a_base_nova_ship_and_station_and_the_designs_carry_no_style() {
+    let tmp = TempDir::new().expect("create temp asset dir");
+    write_base_and_frontier(tmp.path());
+    edit(tmp.path(), FRONTIER_ART, |art| {
+        let voice = |id: &str| {
+            format!(
+                r#"ShipPresentation((
+                    id: "{id}",
+                    warn_hull_fraction: 0.5,
+                    lock_on_sound: Some("dep://base/sounds/intake_take.wav"),
+                )),"#
+            )
+        };
+        art.replacen(
+            "[",
+            &format!("[{}{}", voice("base/courier"), voice("base/outpost")),
+            1,
+        )
+    });
+    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    let errors = app
+        .world()
+        .resource::<ContentIssues>()
+        .errors(NOVA_WORLD_ISSUES_KEY);
+    assert!(errors.is_empty(), "{errors:?}");
+    let courier = &app
+        .world()
+        .resource::<GameShipDesigns>()
+        .get_design(&"base/courier".into())
+        .expect("base/courier is registered")
+        .design
+        .presentation;
+    let outpost = &app
+        .world()
+        .resource::<GameStationDesigns>()
+        .get_design(&"base/outpost".into())
+        .expect("base/outpost is registered")
+        .design
+        .hull
+        .presentation;
+    // The frontier voice wins over the base one, which has a collapse sound.
+    for presentation in [courier, outpost] {
+        assert_eq!(presentation.warn_hull_fraction, 0.5);
+        assert_eq!(
+            presentation
+                .lock_on_sound
+                .as_ref()
+                .and_then(|sound| sound.path()),
+            Some("base/sounds/intake_take.wav")
+        );
+        assert!(presentation.collapse_sound.is_none());
+        // The spawn, start role or faction names the style.
+        assert!(presentation.style.is_none() && presentation.palette.is_none());
+    }
 }

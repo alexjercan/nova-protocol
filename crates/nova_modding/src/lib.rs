@@ -7,8 +7,9 @@
 //!
 //! A [`Content`] item is one of:
 //! - [`Content::Section`] - a [`SectionConfig`] prototype,
-//! - [`Content::SectionPresentation`] / [`Content::AsteroidPresentation`] -
-//!   the RON look of a `.nova` section or asteroid,
+//! - [`Content::SectionPresentation`] / [`Content::AsteroidPresentation`] /
+//!   [`Content::ShipPresentation`] - the RON look of a `.nova` section,
+//!   asteroid, or ship or station,
 //! - [`Content::Scenario`] - a [`ScenarioConfig`],
 //! - [`Content::Campaign`] - a [`CampaignConfig`], the ordered scenario-id
 //!   mapping the Scenarios picker groups and launches by,
@@ -65,7 +66,7 @@ pub use nova_mod_format::{
 };
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
-    StartRole, StationDesignPrototype,
+    ShipPresentation, StartRole, StationDesignPrototype,
 };
 use nova_ship::prelude::{
     FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
@@ -113,6 +114,12 @@ pub enum Content {
     /// `.nova` asteroid, keyed by the asteroid id. Every `.nova` asteroid needs
     /// one; it resolves and fails like a [`Content::SectionPresentation`].
     AsteroidPresentation(AsteroidPresentation),
+    /// A [`ShipPresentation`]: the cockpit voice and hull-alarm threshold of
+    /// one `.nova` ship or station, keyed by its id. Every `.nova` ship and
+    /// station needs one; it resolves and fails like a
+    /// [`Content::SectionPresentation`]. Boxed for the same reason
+    /// [`Content::Section`] is.
+    ShipPresentation(Box<ShipPresentation>),
     /// A [`ScenarioConfig`] - registers into `GameScenarios` keyed by its id.
     Scenario(ScenarioConfig),
     /// A [`CampaignConfig`] - registers into `GameCampaigns` keyed by its id.
@@ -264,6 +271,7 @@ impl Content {
             Content::Section(_) => "section",
             Content::SectionPresentation(_) => "section presentation",
             Content::AsteroidPresentation(_) => "asteroid presentation",
+            Content::ShipPresentation(_) => "ship presentation",
             Content::Scenario(_) => "scenario",
             Content::Campaign(_) => "campaign",
             Content::Style(_) => "style",
@@ -292,6 +300,7 @@ impl Content {
             Content::Section(cfg) => &cfg.base.id,
             Content::SectionPresentation(presentation) => &presentation.id,
             Content::AsteroidPresentation(presentation) => &presentation.id,
+            Content::ShipPresentation(presentation) => &presentation.id,
             Content::Scenario(cfg) => &cfg.id,
             Content::Campaign(cfg) => &cfg.id,
             Content::Style(cfg) => &cfg.id,
@@ -340,6 +349,7 @@ impl Content {
             Content::Encounter(_) => DeclarationType::Encounter,
             Content::SectionPresentation(_)
             | Content::AsteroidPresentation(_)
+            | Content::ShipPresentation(_)
             | Content::Campaign(_)
             | Content::Lesson(_)
             | Content::UiTheme(_)

@@ -47,23 +47,31 @@ pub struct ProjectionError<'a> {
     pub message: String,
 }
 
-/// The `.nova` sections and asteroids of `world`, the ids a RON presentation
-/// may dress.
+/// The `.nova` sections, asteroids, ships and stations of `world`, the ids a
+/// RON presentation may dress.
 pub fn dressable(world: &CompiledWorld) -> NovaDressable<'_> {
     NovaDressable {
         sections: world.sections.keys().map(|id| id.as_str()).collect(),
         asteroids: world.asteroids.keys().map(|id| id.as_str()).collect(),
+        ships: world
+            .ships
+            .keys()
+            .chain(world.stations.keys())
+            .map(|id| id.as_str())
+            .collect(),
     }
 }
 
 /// Builds live registry content and dispatched global handlers from a
-/// compiled `.nova` world and the RON presentation of each of its sections
-/// and asteroids (see [`presentations`](super::overrides::presentations)).
+/// compiled `.nova` world and the RON presentation of each of its sections,
+/// asteroids, ships and stations (see
+/// [`presentations`](super::overrides::presentations)).
 ///
 /// # Errors
 /// Returns the first declaration that cannot be represented in a live registry
-/// or lowered for the scenario dispatcher. A section or asteroid with no
-/// presentation, or a section its presentation does not fit, is one.
+/// or lowered for the scenario dispatcher. A section, asteroid, ship or
+/// station with no presentation, or a section its presentation does not fit,
+/// is one.
 pub fn project<'w>(
     world: &'w CompiledWorld,
     presentations: &Presentations<'_>,
@@ -267,14 +275,16 @@ pub fn project<'w>(
     }
     for decl in world.ships.values() {
         let source = world.named_source("ship", decl.id.as_str());
-        content.push(ProjectedContent {
-            content: Content::Ship(ShipDesignPrototype {
-                id: decl.id.as_str().into(),
-                name: decl.name.clone(),
-                design: hull(decl),
-            }),
+        content.push(wrap(
             source,
-        });
+            hull(decl, "ship", &presentations.ships).map(|design| {
+                Content::Ship(ShipDesignPrototype {
+                    id: decl.id.as_str().into(),
+                    name: decl.name.clone(),
+                    design,
+                })
+            }),
+        )?);
     }
     let research = world
         .research
@@ -287,7 +297,7 @@ pub fn project<'w>(
         content.push(wrap(
             source,
             (|| {
-                let hull = hull(decl);
+                let hull = hull(decl, "station", &presentations.ships)?;
                 Ok(Content::Station(StationDesignPrototype {
                     id: decl.id.as_str().into(),
                     name: decl.name.clone(),
@@ -358,8 +368,7 @@ pub fn project<'w>(
         let source = world.named_source("scenario", decl.id.as_str());
         content.push(wrap(
             source,
-            scenario(world, &stations, &cargo, &presentations.asteroids, decl)
-                .map(Content::Scenario),
+            scenario(world, &stations, &cargo, presentations, decl).map(Content::Scenario),
         )?);
     }
     for decl in world.encounters.values() {
@@ -371,9 +380,8 @@ pub fn project<'w>(
     for (index, handler) in world.global_events.iter().enumerate() {
         let source = world.global_event_source(index);
         if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
-            let config =
-                scenario::global_event(world, &stations, &cargo, &presentations.asteroids, handler)
-                    .map_err(|message| ProjectionError { source, message })?;
+            let config = scenario::global_event(world, &stations, &cargo, presentations, handler)
+                .map_err(|message| ProjectionError { source, message })?;
             global_events.push(GlobalEventHandler { index, config });
             continue;
         }
@@ -574,7 +582,7 @@ fn scenario(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
-    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
+    presentations: &Presentations<'_>,
     decl: &ast::ScenarioDecl,
 ) -> Result<ScenarioConfig, String> {
     use ast::CallArgValue::{Ident, Int, List};
@@ -631,7 +639,7 @@ fn scenario(
         AssetRef::from(decl.cubemap.clone()),
         world_config,
     );
-    config.events = scenario::events(world, stations, cargo, asteroids, decl)?;
+    config.events = scenario::events(world, stations, cargo, presentations, decl)?;
     config.description.clone_from(&decl.description);
     config.role = match decl.role.as_str() {
         "chapter" => ScenarioRole::Chapter,
@@ -1184,8 +1192,21 @@ fn finish(id: &ast::SlashId, surface: &ast::SurfaceFinish) -> Result<SurfaceFini
     })
 }
 
-fn hull(decl: &ast::HullBlueprintDecl) -> ShipDesign {
-    ShipDesign {
+/// The design of a `.nova` ship or station (`kind`), voiced by the RON
+/// presentation of its id.
+fn hull(
+    decl: &ast::HullBlueprintDecl,
+    kind: &str,
+    presentations: &BTreeMap<&str, &ShipPresentation>,
+) -> Result<ShipDesign, String> {
+    let presentation = presentations.get(decl.id.as_str()).ok_or_else(|| {
+        format!(
+            "ERR[missing_ship_presentation]: {kind} '{}' has no RON `ShipPresentation` with its \
+             id",
+            decl.id
+        )
+    })?;
+    Ok(ShipDesign {
         sections: decl
             .sections
             .iter()
@@ -1199,8 +1220,8 @@ fn hull(decl: &ast::HullBlueprintDecl) -> ShipDesign {
                 }
             })
             .collect(),
-        ..default()
-    }
+        presentation: presentation.config(),
+    })
 }
 
 fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {
