@@ -42,7 +42,7 @@ use nova_ship::prelude::{
     GRID_EPSILON, MIN_FACTION_PALETTES,
 };
 
-use crate::station_layout::StationArchetypeType;
+use crate::{ship_layout::ShipMiningType, station_layout::StationArchetypeType};
 
 /// The version of the canonical form [`ShipPartSnapshot::content_hash`]
 /// reads. Change it with any change to what the hash covers or how it is
@@ -668,6 +668,60 @@ impl ShipPartSnapshot {
             }
         }
         sources
+    }
+
+    /// The advancement a ship of `role` at `advancement` reads its mining
+    /// beams at when its request asks for `mining`: the one mining policy
+    /// that a station's worker roster, a layout's beam draw and its
+    /// advancement check all read.
+    ///
+    /// [`ShipMiningType::Drawn`] reads `advancement`.
+    /// [`ShipMiningType::Required`], a station's miner, reads `advancement`
+    /// or the lowest advancement any mining part allowed on `role` has,
+    /// whichever is higher. A keeper whose research depth opens no beam yet
+    /// still fields a miner with the first beam the catalog opens, and never
+    /// a later one. With no such part it reads `advancement`, which opens no
+    /// beam either. The player's own fitting reads its research
+    /// ([`SectionFitting`]), not this.
+    ///
+    /// [`SectionFitting`]: nova_gameplay::prelude::SectionFitting
+    pub fn mining_advancement(
+        &self,
+        role: ShipRoleType,
+        mining: ShipMiningType,
+        advancement: f32,
+    ) -> f32 {
+        let family = ShipPartFamilyType::Mining;
+        match mining {
+            ShipMiningType::Drawn => advancement,
+            ShipMiningType::Required => self
+                .parts
+                .iter()
+                .filter(|part| part.family == family && family.allowed_on(role))
+                .map(|part| part.advancement)
+                .min_by(f32::total_cmp)
+                .map_or(advancement, |first| advancement.max(first)),
+        }
+    }
+
+    /// The mining beams a ship of `role` at `advancement` may carry when its
+    /// request asks for `mining`: [`eligible`](Self::eligible) at its
+    /// [`mining_advancement`](Self::mining_advancement), grouped by source.
+    ///
+    /// Empty when the catalog has no mining part allowed on `role`: a
+    /// station then fields no miner and a required request fails with
+    /// [`NoEligiblePart`](crate::ship_layout::ShipLayoutConstraintType::NoEligiblePart).
+    pub fn mining(
+        &self,
+        role: ShipRoleType,
+        mining: ShipMiningType,
+        advancement: f32,
+    ) -> BTreeMap<&str, Vec<&ShipPart>> {
+        self.eligible(
+            role,
+            ShipPartFamilyType::Mining,
+            self.mining_advancement(role, mining, advancement),
+        )
     }
 
     /// The parts of `family` a generated station of `civilization` at

@@ -55,7 +55,9 @@
 //! no eligible mining beam carries none. A drawn count that no attempt can
 //! mount with clear lanes fails the request; nothing mounts fewer. A request
 //! with [`ShipMiningType::Required`] always carries the count, every beam out
-//! of the bow, and fails when no beam is eligible.
+//! of the bow, from the first beam the catalog opens when its advancement
+//! opens none yet ([`ShipPartSnapshot::mining`]), and fails when the catalog
+//! has no beam its role may carry.
 //!
 //! WRECKS. [`generate_wreck`] ruins the intact ship of the same request: it
 //! keeps the role, style, source, advancement, fittings and cell bounds, and
@@ -253,9 +255,11 @@ pub enum ShipMiningType {
     /// The ship must carry beams, all of them firing out of the bow, so the
     /// ship cuts the rock its nose points at: one below
     /// [`MINING_PAIR_ADVANCEMENT`], a mirrored pair from it. A station's miner
-    /// asks for this. A request with no eligible mining beam fails with
-    /// [`ShipLayoutConstraintType::NoEligiblePart`], and a layout that cannot
-    /// mount the beams forward fails like any unplaced part.
+    /// asks for this. Below the first beam's advancement it carries that beam
+    /// ([`ShipPartSnapshot::mining`]). A catalog with no beam its role may
+    /// carry fails the request with [`ShipLayoutConstraintType::NoEligiblePart`],
+    /// and a layout that cannot mount the beams forward fails like any
+    /// unplaced part.
     Required,
 }
 
@@ -333,7 +337,8 @@ pub enum ShipLayoutConstraintType {
         /// The prototype id it names.
         prototype: String,
     },
-    /// A section's part needs more advancement than the request has.
+    /// A section's part needs more advancement than the request has: for a
+    /// mining beam, its [`ShipPartSnapshot::mining_advancement`].
     AboveAdvancement(String),
     /// Two sections fill one cell.
     Overlap {
@@ -579,11 +584,7 @@ pub fn generate_ship(
     let advancement = request.advancement.clamp(0.0, 1.0);
     let chance = MINING_CHANCE.0 + (MINING_CHANCE.1 - MINING_CHANCE.0) * advancement;
     let eligible = !snapshot
-        .eligible(
-            request.role,
-            ShipPartFamilyType::Mining,
-            request.advancement,
-        )
+        .mining(request.role, request.mining, request.advancement)
         .is_empty();
     if request.mining == ShipMiningType::Required && !eligible {
         return Err(fail(
@@ -1571,9 +1572,19 @@ impl<'a> Draw<'a> {
     ) -> Vec<&'a ShipPart> {
         let mut stream = self.stream(aspect);
         let coherent = self.request.role != ShipRoleType::Scavenger;
-        let sources: Vec<(&str, Vec<&ShipPart>)> = self
-            .snapshot
-            .eligible(self.request.role, family, self.request.advancement)
+        // A mining beam follows the request's mining policy; every other
+        // family the request's advancement.
+        let eligible = match family {
+            ShipPartFamilyType::Mining => self.snapshot.mining(
+                self.request.role,
+                self.request.mining,
+                self.request.advancement,
+            ),
+            _ => self
+                .snapshot
+                .eligible(self.request.role, family, self.request.advancement),
+        };
+        let sources: Vec<(&str, Vec<&ShipPart>)> = eligible
             .into_iter()
             .map(|(source, parts)| {
                 (
@@ -2825,7 +2836,13 @@ fn resolve_and_mate<'a>(
                 });
             }
         };
-        if part.advancement > request.advancement {
+        let ceiling = match part.family {
+            ShipPartFamilyType::Mining => {
+                snapshot.mining_advancement(request.role, request.mining, request.advancement)
+            }
+            _ => request.advancement,
+        };
+        if part.advancement > ceiling {
             return Err(Constraint::AboveAdvancement(section.id.clone()));
         }
         if !part.family.allowed_on(request.role) {
@@ -3585,6 +3602,78 @@ pub(crate) mod tests {
                 "{failure}"
             );
         }
+    }
+
+    /// The beams `request` mounts, by part id.
+    fn mounted_beams(snapshot: &ShipPartSnapshot, request: ShipLayoutRequest) -> Vec<String> {
+        let layout = generate_ship(snapshot, request).expect("the ship generates");
+        layout
+            .design
+            .sections
+            .iter()
+            .map(|section| prototype_of(section).expect("a prototype"))
+            .filter(|id| {
+                snapshot
+                    .parts()
+                    .iter()
+                    .any(|part| part.id() == *id && part.family == ShipPartFamilyType::Mining)
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// A station's miner at advancement 0 fields the first beam the catalog
+    /// opens (depth 1 of 2, advancement 0.5) and not the later one, while an
+    /// industrial hull that draws its beams at the same advancement carries
+    /// none.
+    #[test]
+    fn a_required_miner_below_the_first_beam_carries_that_beam_and_a_drawn_hull_none() {
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &progression(&[&[], &["mining_beam"], &["mod_mining_beam"]]),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
+        )
+        .expect("the packs build");
+        let civilization = knowing(&snapshot, &["mining_beam"]);
+        for seed in 0..8 {
+            let drawn = request_of(civilization, seed, ShipRoleType::Industrial, 0.0);
+            let required = ShipLayoutRequest {
+                mining: ShipMiningType::Required,
+                ..drawn
+            };
+            assert_eq!(
+                mounted_beams(&snapshot, required),
+                ["mining_beam"],
+                "seed {seed}"
+            );
+            assert!(mounted_beams(&snapshot, drawn).is_empty(), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_required_miner_fails_when_the_catalog_has_no_beam() {
+        let mut packs = packs();
+        for pack in &mut packs {
+            pack.sections
+                .retain(|section| !matches!(section.kind, SectionKind::Mining(_)));
+        }
+        let snapshot = ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
+        )
+        .expect("the packs build");
+        let request = ShipLayoutRequest {
+            mining: ShipMiningType::Required,
+            ..request(0, ShipRoleType::Industrial, 1.0)
+        };
+        let failure = generate_ship(&snapshot, request).expect_err("no beam to carry");
+        assert_eq!(
+            failure.constraint,
+            ShipLayoutConstraintType::NoEligiblePart(ShipPartFamilyType::Mining)
+        );
     }
 
     /// AUTHORED-OR-SILENT reads an unset voice as a mute hull, so a generated

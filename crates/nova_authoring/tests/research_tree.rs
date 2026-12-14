@@ -3,8 +3,14 @@
 use nova_authoring::generation::{
     build_palettes, build_recipes, build_research_nodes, build_section_catalog,
 };
-use nova_gameplay::prelude::{GameRecipes, GameResearchTree, PlayerResearch, SectionFitting};
-use nova_world_base::prelude::{ShipPartPack, ShipPartSnapshot};
+use nova_gameplay::prelude::{
+    CivilizationId, GameRecipes, GameResearchTree, PlayerResearch, SectionFitting, ShipRoleType,
+    ShipSizeType,
+};
+use nova_world_base::prelude::{
+    generate_ship, ShipLayoutRequest, ShipMiningType, ShipPartPack, ShipPartSnapshot,
+    ShipSpareDriveType,
+};
 
 #[test]
 fn a_generated_station_knows_point_defence_at_zero_but_the_player_must_research_it() {
@@ -35,6 +41,58 @@ fn a_generated_station_knows_point_defence_at_zero_but_the_player_must_research_
     player.unlock(&tree, &"base/pdc_ammo".into()).unwrap();
     assert!(SectionFitting::at(&tree, &recipes, &player)
         .allows(pdc)
+        .is_ok());
+}
+
+#[test]
+fn a_station_miner_at_zero_fits_the_first_beam_but_the_player_must_research_it() {
+    let recipes = GameRecipes::new(build_recipes());
+    let tree = GameResearchTree::new(build_research_nodes());
+    let beam = "mining_beam_section";
+    assert!(tree
+        .section_advancement(&recipes, beam)
+        .is_some_and(|at| at > 0.0));
+    let parts = ShipPartSnapshot::build(
+        &[ShipPartPack {
+            id: "base".to_owned(),
+            dependencies: vec![],
+            sections: build_section_catalog(),
+        }],
+        &build_palettes(),
+        &tree,
+        &recipes,
+    )
+    .expect("base meets the generator's zero-advancement requirements");
+    for seed in 0..4 {
+        let miner = ShipLayoutRequest {
+            seed,
+            civilization: CivilizationId {
+                world_seed: 42,
+                node: [0, 1, 1],
+            },
+            role: ShipRoleType::Industrial,
+            advancement: 0.0,
+            size: ShipSizeType::Advancement,
+            spare_drive: ShipSpareDriveType::Without,
+            mining: ShipMiningType::Required,
+        };
+        let layout = generate_ship(&parts, miner).expect("a station's miner generates at 0");
+        assert!(
+            layout
+                .design
+                .sections
+                .iter()
+                .any(|section| section.source.prototype_id() == beam),
+            "seed {seed}"
+        );
+    }
+    let mut player = PlayerResearch::new(&tree, &[]);
+    assert!(SectionFitting::at(&tree, &recipes, &player)
+        .allows(beam)
+        .is_err());
+    player.unlock(&tree, &"base/mining_beam".into()).unwrap();
+    assert!(SectionFitting::at(&tree, &recipes, &player)
+        .allows(beam)
         .is_ok());
 }
 

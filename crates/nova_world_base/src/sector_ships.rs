@@ -63,7 +63,7 @@ use crate::{
     ship_layout::{
         generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
     },
-    ship_parts::{ShipPartFamilyType, ShipPartSnapshot},
+    ship_parts::ShipPartSnapshot,
 };
 
 /// The chance that a cluster's hull after its first belongs to another
@@ -159,7 +159,8 @@ pub enum HullRoleType {
 
 /// Whether `civilization` can build the hull a station `worker` flies: its
 /// advancement builds the worker's role, and a miner's hull has a mining beam
-/// to carry.
+/// to carry under [`ShipMiningType::Required`] ([`ShipPartSnapshot::mining`]),
+/// the request [`plan_ship`] lays the miner out with.
 pub fn worker_buildable(
     parts: &ShipPartSnapshot,
     civilization: &Civilization,
@@ -171,7 +172,7 @@ pub fn worker_buildable(
         .contains(&role)
         && (worker != StationWorkerType::Miner
             || !parts
-                .eligible(role, ShipPartFamilyType::Mining, civilization.advancement)
+                .mining(role, ShipMiningType::Required, civilization.advancement)
                 .is_empty())
 }
 
