@@ -227,7 +227,7 @@ lifetime to run out, is what closes that.
 
 A section's glTF is resolved by the render observer that builds its mesh child,
 so the FIRST ship wearing a hull paid for that hull's art. A hull no `OnStart`
-event spawns is therefore cold when its beat arrives: both of `menu_duel`'s
+event spawns is therefore cold when its beat arrives: both of `base/menu_duel`'s
 corvettes appeared in placeholder art and dressed themselves a moment later.
 
 `preload::scenario_render_meshes` walks the loaded config for `SpawnScenarioObject`
@@ -800,7 +800,7 @@ early - or back through gate 1 again - matches no live handler and is inert. The
 this on a synthetic course: an out-of-order entry does not advance `gate`.
 
 Use it whenever stages must be visited in sequence (a gate run, a guided tour, a
-tutorial's step chain). The base `tutorial` range uses the same idiom with a
+tutorial's step chain). The base `base/tutorial` range uses the same idiom with a
 `beat` counter; see [Built-in scenarios](#built-in-scenarios).
 
 ### The act-gating pattern

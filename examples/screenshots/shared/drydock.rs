@@ -64,7 +64,7 @@ pub fn drydock_drift(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
         Quat::from_rotation_y(-0.55) * Quat::from_rotation_x(0.10) * Quat::from_rotation_z(0.18),
         SpaceshipController::None,
         None,
-        kit::catalog_ship(ships, "interceptor"),
+        kit::catalog_ship(ships, "base/interceptor"),
     );
 
     // The yard traffic: two working hulls flying slow loops around the hero,
@@ -82,7 +82,7 @@ pub fn drydock_drift(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             Meters3::new(-300.0, 40.0, 860.0),
         ]),
         Some(Allegiance::Neutral),
-        kit::catalog_ship(ships, "light_freighter"),
+        kit::catalog_ship(ships, "base/light_freighter"),
     );
     let hauler_b = ship(
         "drydock_hauler_b",
@@ -95,7 +95,7 @@ pub fn drydock_drift(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
             Meters3::new(580.0, -80.0, 600.0),
         ]),
         Some(Allegiance::Neutral),
-        kit::catalog_ship(ships, "salvage_hauler"),
+        kit::catalog_ship(ships, "base/salvage_hauler"),
     );
 
     let belt = kit::NearField {

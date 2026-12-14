@@ -92,7 +92,7 @@ const TARGET_START: Meters3 = Meters3::new(0.0, 0.0, -4_000.0);
 
 /// The player's mining emitter: its id on the hull and its catalog section.
 const EMITTER_ID: &str = "hints_emitter";
-const EMITTER_SECTION: &str = "mining_beam_section";
+const EMITTER_SECTION: &str = "base/mining_beam_section";
 /// The emitter's cell: under the bow, ahead of the keel, so its lane runs
 /// forward under the hull.
 const EMITTER_CELL: Vec3 = Vec3::new(0.0, -1.0, -2.0);
@@ -145,7 +145,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             .try_normalize()
             .expect("screenshot_key_hints: START and TARGET_START must differ"),
     );
-    let hull = with_an_emitter(design("line_warship"));
+    let hull = with_an_emitter(design("base/line_warship"));
     let player = ring::ship(
         PLAYER_ID,
         "Hints Player",
@@ -171,7 +171,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Neutral),
-            design: ShipDesignSource::Inline(design("light_freighter")),
+            design: ShipDesignSource::Inline(design("base/light_freighter")),
             initial_velocity: MetersPerSecond3::from_engine(Vec3::X * orbit_speed),
             ..default()
         }),
@@ -225,9 +225,9 @@ fn default_input_mapping(hull: &ShipDesign) -> BTreeMap<SectionId, Vec<InputSour
         .iter()
         .filter_map(|section| {
             let class = match section.source.prototype_id() {
-                "pdc_kinetic_turret_section" => SectionClass::Turret,
-                "torpedo_section" => SectionClass::Torpedo,
-                "railgun_lance_section" => SectionClass::Railgun,
+                "base/pdc_kinetic_turret_section" => SectionClass::Turret,
+                "base/torpedo_section" => SectionClass::Torpedo,
+                "base/railgun_lance_section" => SectionClass::Railgun,
                 EMITTER_SECTION => SectionClass::Mining,
                 _ => return None,
             };

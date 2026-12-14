@@ -1847,7 +1847,7 @@ mod tests {
                     stock.stacks().count() > 0
                         && stock
                             .stacks()
-                            .all(|(item, count)| item.as_str() == "IronOre"
+                            .all(|(item, count)| item.as_str() == "base/IronOre"
                                 && (1..=4).contains(&count)),
                     "{id}: {body} holds the table's items: {stock:?}"
                 );
@@ -2436,7 +2436,7 @@ mod tests {
             kind: JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Vell derelict".to_string(),
-                item: ItemDesignId::from("IronOre"),
+                item: ItemDesignId::from("base/IronOre"),
                 count: 2,
             },
             target: station,

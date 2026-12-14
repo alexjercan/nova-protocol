@@ -86,7 +86,7 @@ struct Cli;
 const SANDBOX_SEED: u32 = 115;
 /// The start role the player spawns as: the scavenger's salvage hauler, the
 /// start hull with the largest hold.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// How far from the wreck the player parks before the berth.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// The radius of a section's marker, engine units: about half a cell.
@@ -578,7 +578,10 @@ mod smoke {
         let wreck = the_wreck(world);
         let player = player(world);
         if inventory(world, wreck).is_empty() {
-            let plate = items.design(&ItemDesignId::from("HullPlate")).id.clone();
+            let plate = items
+                .design(&ItemDesignId::from("base/HullPlate"))
+                .id
+                .clone();
             world
                 .get_mut::<ShipInventory>(wreck)
                 .expect("recycle sandbox: the wreck has a hold")

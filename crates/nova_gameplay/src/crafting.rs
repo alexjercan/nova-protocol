@@ -1079,14 +1079,18 @@ mod tests {
     fn pdc() -> RecipeDesign {
         recipe(
             "base/pdc_round",
-            &[("IronPlate", 1), ("Graphite", 1)],
-            ("PdcRound", 40),
+            &[("base/IronPlate", 1), ("base/Graphite", 1)],
+            ("base/PdcRound", 40),
         )
     }
 
     /// The base iron plate: two iron ore and 2 cr at any station.
     fn iron_plate() -> RecipeDesign {
-        recipe("base/iron_plate", &[("IronOre", 2)], ("IronPlate", 1))
+        recipe(
+            "base/iron_plate",
+            &[("base/IronOre", 2)],
+            ("base/IronPlate", 1),
+        )
     }
 
     /// The base steel: two iron plates, one graphite and 8 cr, at a T2
@@ -1094,15 +1098,15 @@ mod tests {
     fn steel() -> RecipeDesign {
         recipe(
             "base/steel",
-            &[("IronPlate", 2), ("Graphite", 1)],
-            ("Steel", 1),
+            &[("base/IronPlate", 2), ("base/Graphite", 1)],
+            ("base/Steel", 1),
         )
     }
 
     /// The base rail slug: one steel and 20 cr to two slugs, at a T3
     /// station, the railgun lance's.
     fn slug() -> RecipeDesign {
-        recipe("base/rail_slug", &[("Steel", 1)], ("RailSlug", 2))
+        recipe("base/rail_slug", &[("base/Steel", 1)], ("base/RailSlug", 2))
     }
 
     /// A test tree over the recipes of this module: the spine marks T1, T2
@@ -1116,7 +1120,7 @@ mod tests {
             about: id.into(),
             needs: vec![],
             costs: vec![crate::research::ResearchCostLine {
-                item: "IronPlate".into(),
+                item: "base/IronPlate".into(),
                 count: 1,
                 duration_secs: 1.0,
             }],
@@ -1201,23 +1205,23 @@ mod tests {
         let mut bad = recipe(
             "",
             &[
-                ("Graphite", 0),
-                ("Graphite", 1),
+                ("base/Graphite", 0),
+                ("base/Graphite", 1),
                 ("Unobtainium", 1),
-                ("Rations", 1),
+                ("base/Rations", 1),
             ],
-            ("Rations", 0),
+            ("base/Rations", 0),
         );
         bad.duration_secs = Some(f32::NAN);
         assert_eq!(
             recipe_faults(&bad, &items),
             [
                 "a recipe has an empty id",
-                "the recipe '' takes 0 of 'Graphite'",
-                "the recipe '' lists the input 'Graphite' twice",
+                "the recipe '' takes 0 of 'base/Graphite'",
+                "the recipe '' lists the input 'base/Graphite' twice",
                 "the recipe '' takes 'Unobtainium', which is no item",
-                "the recipe '' takes its own output 'Rations'",
-                "the recipe '' makes 0 of 'Rations'",
+                "the recipe '' takes its own output 'base/Rations'",
+                "the recipe '' makes 0 of 'base/Rations'",
                 "the recipe '' runs NaN s a batch; it must be finite and above 0",
             ]
         );
@@ -1244,11 +1248,14 @@ mod tests {
     fn a_recipe_that_costs_less_than_its_output_sells_for_is_refused() {
         let items = test_items();
         let cheap = RecipeDesign {
-            inputs: vec![("Ceramic".into(), 2)],
+            inputs: vec![("base/Ceramic".into(), 2)],
             ..steel()
         };
-        let cost = items.design(&"Ceramic".into()).traded_price().buy_cr(2);
-        let earns = items.design(&"Steel".into()).traded_price().sell_cr(1);
+        let cost = items
+            .design(&"base/Ceramic".into())
+            .traded_price()
+            .buy_cr(2);
+        let earns = items.design(&"base/Steel".into()).traded_price().sell_cr(1);
         assert_eq!(
             recipe_faults(&cheap, &items),
             [format!(
@@ -1265,8 +1272,12 @@ mod tests {
     fn a_craft_only_output_passes_the_value_rule() {
         let pack = recipe(
             "base/research_pack",
-            &[("IronPlate", 1), ("Ceramic", 1), ("Silicon", 1)],
-            ("ResearchPack", 1),
+            &[
+                ("base/IronPlate", 1),
+                ("base/Ceramic", 1),
+                ("base/Silicon", 1),
+            ],
+            ("base/ResearchPack", 1),
         );
         assert_eq!(recipe_faults(&pack, &test_items()), Vec::<String>::new());
     }
@@ -1275,11 +1286,15 @@ mod tests {
     /// take one.
     #[test]
     fn a_recipe_that_takes_a_craft_only_item_is_refused() {
-        let spend = recipe("mod/spend_pack", &[("ResearchPack", 16)], ("IronPlate", 1));
+        let spend = recipe(
+            "mod/spend_pack",
+            &[("base/ResearchPack", 16)],
+            ("base/IronPlate", 1),
+        );
         assert_eq!(
             recipe_faults(&spend, &test_items()),
             [
-                "the recipe 'mod/spend_pack' takes 'ResearchPack', a craft-only item; a recipe \
+                "the recipe 'mod/spend_pack' takes 'base/ResearchPack', a craft-only item; a recipe \
                  must not take an item no market prices"
             ]
         );
@@ -1292,7 +1307,7 @@ mod tests {
     fn a_recipe_whose_output_outweighs_its_inputs_is_refused() {
         let items = test_items();
         let heavy = RecipeDesign {
-            output: RecipeOutput::Item("PdcRound".into(), 161),
+            output: RecipeOutput::Item("base/PdcRound".into(), 161),
             ..pdc()
         };
         assert!(recipe_faults(&heavy, &items).contains(
@@ -1304,10 +1319,13 @@ mod tests {
 
     #[test]
     fn the_max_batches_are_what_the_hold_covers() {
-        let stock = hold(&[("IronPlate", 7), ("Graphite", 5)]);
+        let stock = hold(&[("base/IronPlate", 7), ("base/Graphite", 5)]);
         assert_eq!(craft_batches_max(&pdc(), &stock), 5);
         assert_eq!(craft_batches_max(&steel(), &stock), 3);
-        assert_eq!(craft_batches_max(&pdc(), &hold(&[("IronPlate", 7)])), 0);
+        assert_eq!(
+            craft_batches_max(&pdc(), &hold(&[("base/IronPlate", 7)])),
+            0
+        );
     }
 
     /// The chain a repair kit makes from ore: iron plates at a station,
@@ -1315,16 +1333,20 @@ mod tests {
     fn chain() -> GameRecipes {
         GameRecipes::new([
             iron_plate(),
-            recipe("base/hull_plate", &[("IronPlate", 1)], ("HullPlate", 1)),
+            recipe(
+                "base/hull_plate",
+                &[("base/IronPlate", 1)],
+                ("base/HullPlate", 1),
+            ),
             recipe(
                 "base/panel",
-                &[("IronPlate", 1), ("Ceramic", 1)],
-                ("Panel", 1),
+                &[("base/IronPlate", 1), ("base/Ceramic", 1)],
+                ("base/Panel", 1),
             ),
             recipe(
                 "base/repair_kit",
-                &[("HullPlate", 2), ("Panel", 1)],
-                ("RepairKit", 1),
+                &[("base/HullPlate", 2), ("base/Panel", 1)],
+                ("base/RepairKit", 1),
             ),
             steel(),
             pdc(),
@@ -1367,7 +1389,7 @@ mod tests {
         let stocks = CraftStocks {
             ship: aboard(&recipes),
             station: Some(t1_station()),
-            stocks: vec![stock(&[("IronOre", 6), ("Ceramic", 1)])],
+            stocks: vec![stock(&[("base/IronOre", 6), ("base/Ceramic", 1)])],
             station_cr: Some(0),
             own_cr: 6,
             ..default()
@@ -1395,13 +1417,13 @@ mod tests {
                 ("base/repair_kit", 1, vec![]),
             ]
         );
-        assert_eq!(plan.steps[0].held, stock(&[("IronOre", 6)]));
+        assert_eq!(plan.steps[0].held, stock(&[("base/IronOre", 6)]));
         assert_eq!(plan.steps[1].held, BTreeMap::new());
-        assert_eq!(plan.steps[2].held, stock(&[("Ceramic", 1)]));
+        assert_eq!(plan.steps[2].held, stock(&[("base/Ceramic", 1)]));
         assert_eq!(plan.steps[3].held, BTreeMap::new());
-        assert_eq!(take(&plan, "IronOre").from, vec![6]);
-        assert_eq!(take(&plan, "IronPlate").made, 3);
-        assert_eq!(take(&plan, "HullPlate").made, 2);
+        assert_eq!(take(&plan, "base/IronOre").from, vec![6]);
+        assert_eq!(take(&plan, "base/IronPlate").made, 3);
+        assert_eq!(take(&plan, "base/HullPlate").made, 2);
         assert_eq!((plan.cost_cr(), plan.secs), (0, 56.0));
     }
 
@@ -1415,7 +1437,7 @@ mod tests {
         let stocks = CraftStocks {
             ship: aboard(&recipes),
             station: Some(station_holding(&["t1"], true)),
-            stocks: vec![stock(&[("IronOre", 10_000), ("Ceramic", 1_000)])],
+            stocks: vec![stock(&[("base/IronOre", 10_000), ("base/Ceramic", 1_000)])],
             station_cr: Some(0),
             ..default()
         };
@@ -1436,30 +1458,34 @@ mod tests {
         let mut stocks = CraftStocks {
             ship: aboard(&recipes),
             stocks: vec![
-                stock(&[("HullPlate", 1)]),
-                stock(&[("HullPlate", 1)]),
-                stock(&[("HullPlate", 1), ("IronPlate", 1), ("Ceramic", 1)]),
+                stock(&[("base/HullPlate", 1)]),
+                stock(&[("base/HullPlate", 1)]),
+                stock(&[
+                    ("base/HullPlate", 1),
+                    ("base/IronPlate", 1),
+                    ("base/Ceramic", 1),
+                ]),
             ],
-            market: BTreeMap::from([offer("IronPlate", 10)]),
+            market: BTreeMap::from([offer("base/IronPlate", 10)]),
             own_cr: 1_000,
             ..default()
         };
         let plan = plan_craft(&recipes, &[(kit, 1)], &stocks).unwrap();
-        assert_eq!(take(&plan, "HullPlate").from, vec![1, 1, 0]);
-        assert_eq!(take(&plan, "HullPlate").made, 0);
+        assert_eq!(take(&plan, "base/HullPlate").from, vec![1, 1, 0]);
+        assert_eq!(take(&plan, "base/HullPlate").made, 0);
         assert_eq!(plan.steps.len(), 2);
-        assert_eq!(take(&plan, "Panel").made, 1);
+        assert_eq!(take(&plan, "base/Panel").made, 1);
 
         stocks.stocks[0] = stock(&[]);
         stocks.stocks[1] = stock(&[]);
         let plan = plan_craft(&recipes, &[(kit, 1)], &stocks).unwrap();
-        let plate = take(&plan, "IronPlate");
+        let plate = take(&plan, "base/IronPlate");
         assert_eq!((plate.from.clone(), plate.bought), (vec![0, 0, 1], 1));
-        assert_eq!(take(&plan, "HullPlate").made, 1);
+        assert_eq!(take(&plan, "base/HullPlate").made, 1);
         assert_eq!(
             plan.buy_cr,
             test_items()
-                .design(&"IronPlate".into())
+                .design(&"base/IronPlate".into())
                 .traded_price()
                 .buy_cr(1)
         );
@@ -1474,8 +1500,8 @@ mod tests {
         let stocks = CraftStocks {
             ship: aboard(&recipes),
             station: Some(t2_station()),
-            stocks: vec![stock(&[("IronPlate", 2)])],
-            market: BTreeMap::from([offer("IronPlate", 3), offer("Graphite", 1)]),
+            stocks: vec![stock(&[("base/IronPlate", 2)])],
+            market: BTreeMap::from([offer("base/IronPlate", 3), offer("base/Graphite", 1)]),
             station_cr: Some(0),
             own_cr: 1_000,
         };
@@ -1485,7 +1511,7 @@ mod tests {
         assert_eq!(
             plan_craft(&recipes, &[(&steel(), 2)], &stocks),
             Err(CraftRefusalType::ShortInput {
-                item: ItemDesignId::from("Graphite"),
+                item: ItemDesignId::from("base/Graphite"),
                 need: 2,
                 have: 1,
             })
@@ -1522,7 +1548,11 @@ mod tests {
         let at = |held: &[&str]| CraftStocks {
             ship: aboard(&recipes),
             station: Some(station_holding(held, false)),
-            stocks: vec![stock(&[("Steel", 4), ("IronPlate", 1), ("Graphite", 1)])],
+            stocks: vec![stock(&[
+                ("base/Steel", 4),
+                ("base/IronPlate", 1),
+                ("base/Graphite", 1),
+            ])],
             station_cr: Some(0),
             own_cr: 100,
             ..default()
@@ -1575,7 +1605,7 @@ mod tests {
         let at = |ship| CraftStocks {
             ship,
             station: Some(t1_station()),
-            stocks: vec![stock(&[("IronPlate", 1), ("Graphite", 1)])],
+            stocks: vec![stock(&[("base/IronPlate", 1), ("base/Graphite", 1)])],
             station_cr: Some(0),
             own_cr: 2,
             ..default()
@@ -1604,7 +1634,7 @@ mod tests {
         let stocks = CraftStocks {
             ship: aboard(&recipes),
             station: Some(station_holding(&["steel"], true)),
-            stocks: vec![stock(&[("IronPlate", 6), ("Graphite", 3)])],
+            stocks: vec![stock(&[("base/IronPlate", 6), ("base/Graphite", 3)])],
             station_cr: Some(40),
             ..default()
         };
@@ -1621,21 +1651,25 @@ mod tests {
         let stocks = CraftStocks {
             ship: ship_recipes(&recipes, &tree(), &held),
             station: Some(t2_station()),
-            stocks: vec![stock(&[("IronPlate", 2)])],
-            market: BTreeMap::from([offer("IronPlate", 3), offer("Graphite", 1)]),
+            stocks: vec![stock(&[("base/IronPlate", 2)])],
+            market: BTreeMap::from([offer("base/IronPlate", 3), offer("base/Graphite", 1)]),
             station_cr: Some(0),
             own_cr: 1_000,
         };
         let plan = plan_craft(&recipes, &[(&steel(), 1)], &stocks).unwrap();
         assert_eq!(plan.steps[0].mode, CraftModeType::Ship);
-        assert_eq!(plan.buy_cr, take(&plan, "Graphite").bought_cr);
+        assert_eq!(plan.buy_cr, take(&plan, "base/Graphite").bought_cr);
     }
 
     /// Two recipes for one output are a fault on the later one: a craft
     /// picks its sub-craft by output.
     #[test]
     fn two_recipes_for_one_output_are_refused() {
-        let twin = recipe("mod/pdc_round", &[("IronPlate", 2)], ("PdcRound", 100));
+        let twin = recipe(
+            "mod/pdc_round",
+            &[("base/IronPlate", 2)],
+            ("base/PdcRound", 100),
+        );
         let faults = recipe_output_faults([&pdc(), &steel(), &twin]);
         assert_eq!(faults.len(), 1);
         assert_eq!(faults[0].0, RecipeDesignId::from("mod/pdc_round"));

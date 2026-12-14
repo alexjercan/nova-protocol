@@ -246,17 +246,21 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             )]),
         }),
         &[
-            SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "hull",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
             SectionSpec::new(
                 "main_drive",
-                "basic_thruster_section",
+                "base/basic_thruster_section",
                 Vec3::new(0.0, 0.0, 2.0),
             ),
             // The path is the subject, not the magazine.
             SectionSpec::new(
                 "guns",
-                "pdc_kinetic_turret_section",
+                "base/pdc_kinetic_turret_section",
                 Vec3::new(0.0, 0.75, 0.0),
             )
             .unlimited(),

@@ -98,8 +98,8 @@ const AMMO: &str = "base/ammo_time_1";
 /// The node your research holds past the root, which opens the single PDC.
 const POINT_DEFENCE: &str = "base/pdc_ammo";
 /// The parts the walk fits.
-const PDC: &str = "pdc_kinetic_turret_section";
-const TWIN_PDC: &str = "pdc_twin_kinetic_turret_section";
+const PDC: &str = "base/pdc_kinetic_turret_section";
+const TWIN_PDC: &str = "base/pdc_twin_kinetic_turret_section";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -173,8 +173,8 @@ fn stage_shop(world: &mut World, shop: Entity) {
     };
     let (pdc, twin) = (parts_of(world, PDC), parts_of(world, TWIN_PDC));
     if let Some(mut hold) = world.get_mut::<ShipInventory>(shop) {
-        hold.add(&items, &"ResearchPack".into(), PACKS);
-        hold.add(&items, &"PdcRound".into(), ROUNDS);
+        hold.add(&items, &"base/ResearchPack".into(), PACKS);
+        hold.add(&items, &"base/PdcRound".into(), ROUNDS);
         for (part, count) in &pdc {
             hold.add(&items, part, *count);
         }

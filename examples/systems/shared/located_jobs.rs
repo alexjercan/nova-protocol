@@ -134,11 +134,11 @@ impl LocatedKindType {
     /// hunter, whose kill list counts the hand-in; Distress plays it too.
     pub const fn role(self) -> &'static str {
         match self {
-            LocatedKindType::Recover => "scavenger",
-            LocatedKindType::Escort => "military",
-            LocatedKindType::Distress => "bounty_hunter",
-            LocatedKindType::Neutralize => "bounty_hunter",
-            LocatedKindType::Supply => "military",
+            LocatedKindType::Recover => "base/scavenger",
+            LocatedKindType::Escort => "base/military",
+            LocatedKindType::Distress => "base/bounty_hunter",
+            LocatedKindType::Neutralize => "base/bounty_hunter",
+            LocatedKindType::Supply => "base/military",
         }
     }
 
@@ -173,7 +173,7 @@ impl LocatedKindType {
             | (LocatedKindType::Distress, JobType::Distress { .. })
             | (LocatedKindType::Neutralize, JobType::Bounty { .. }) => true,
             (LocatedKindType::Supply, JobType::Supply { item, .. }) => {
-                *item == items.design(&ItemDesignId::from("Medkit")).id
+                *item == items.design(&ItemDesignId::from("base/Medkit")).id
             }
             _ => false,
         }

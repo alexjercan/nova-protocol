@@ -15,10 +15,10 @@ fn ship_rounds() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
         inputs: vec![
-            (ItemDesignId::from("IronOre"), 1),
-            (ItemDesignId::from("StoneOre"), 1),
+            (ItemDesignId::from("base/IronOre"), 1),
+            (ItemDesignId::from("base/StoneOre"), 1),
         ],
-        output: RecipeOutput::Item(ItemDesignId::from("PdcRound"), 100),
+        output: RecipeOutput::Item(ItemDesignId::from("base/PdcRound"), 100),
         duration_secs: Some(8.0),
     }
 }
@@ -29,8 +29,8 @@ fn ship_rounds() -> RecipeDesign {
 fn station_slug() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/rail_slug"),
-        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("RailSlug"), 1),
+        inputs: vec![(ItemDesignId::from("base/IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/RailSlug"), 1),
         duration_secs: Some(10.0),
     }
 }
@@ -87,8 +87,8 @@ fn spawn_player(world: &mut World) -> Entity {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from("IronOre"), 4),
-            (ItemDesignId::from("StoneOre"), 2),
+            (ItemDesignId::from("base/IronOre"), 4),
+            (ItemDesignId::from("base/StoneOre"), 2),
         ],
     );
     world
@@ -105,8 +105,8 @@ fn spawn_player(world: &mut World) -> Entity {
 fn ship_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate"),
-        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        inputs: vec![(ItemDesignId::from("base/IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/HullPlate"), 1),
         duration_secs: Some(8.0),
     }
 }
@@ -115,8 +115,8 @@ fn ship_plate() -> RecipeDesign {
 fn ship_panel() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/section_panel"),
-        inputs: vec![(ItemDesignId::from("HullPlate"), 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("Panel"), 1),
+        inputs: vec![(ItemDesignId::from("base/HullPlate"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/Panel"), 1),
         duration_secs: Some(6.0),
     }
 }
@@ -261,10 +261,10 @@ fn station_steel() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/steel"),
         inputs: vec![
-            (ItemDesignId::from("IronPlate"), 2),
-            (ItemDesignId::from("Graphite"), 1),
+            (ItemDesignId::from("base/IronPlate"), 2),
+            (ItemDesignId::from("base/Graphite"), 1),
         ],
-        output: RecipeOutput::Item(ItemDesignId::from("Steel"), 1),
+        output: RecipeOutput::Item(ItemDesignId::from("base/Steel"), 1),
         duration_secs: Some(12.0),
     }
 }
@@ -319,8 +319,8 @@ fn steel_is_listed_only_at_a_station_that_holds_its_unlocker() {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from("IronPlate"), 2),
-            (ItemDesignId::from("Graphite"), 1),
+            (ItemDesignId::from("base/IronPlate"), 2),
+            (ItemDesignId::from("base/Graphite"), 1),
         ],
     ));
     let station = dock_at_craft_station(world, ship, false);
@@ -382,7 +382,7 @@ fn craft_tree() -> GameResearchTree {
         about: format!("Opens {recipe} for tests."),
         needs: vec![ResearchNodeDesignId::from("base/t2")],
         costs: vec![ResearchCostLine {
-            item: "ResearchPack".into(),
+            item: "base/ResearchPack".into(),
             count: 1,
             duration_secs: 1.0,
         }],
@@ -407,8 +407,8 @@ fn a_held_opener_moves_a_free_station_craft_on_board() {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from("IronPlate"), 4),
-            (ItemDesignId::from("Graphite"), 2),
+            (ItemDesignId::from("base/IronPlate"), 4),
+            (ItemDesignId::from("base/Graphite"), 2),
         ],
     ));
     let station = dock_at_craft_station(app.world_mut(), ship, true);
@@ -492,10 +492,10 @@ fn craft_without_market_purchases_hides_cost_and_raw_credits() {
         &test_items(),
         400_000,
         [
-            (ItemDesignId::from("IronOre"), 4),
-            (ItemDesignId::from("StoneOre"), 2),
-            (ItemDesignId::from("IronPlate"), 2),
-            (ItemDesignId::from("Graphite"), 1),
+            (ItemDesignId::from("base/IronOre"), 4),
+            (ItemDesignId::from("base/StoneOre"), 2),
+            (ItemDesignId::from("base/IronPlate"), 2),
+            (ItemDesignId::from("base/Graphite"), 1),
         ],
     ));
     let shown = |app: &mut App, recipe: &RecipeDesign| {
@@ -532,7 +532,7 @@ fn craft_without_market_purchases_hides_cost_and_raw_credits() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from("IronPlate"), 2)],
+        [(ItemDesignId::from("base/IronPlate"), 2)],
     ));
     assert_eq!(
         shown(&mut app, &station_steel()),
@@ -600,7 +600,7 @@ fn craft_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() 
     });
     app.update();
     assert!(app.world().get::<ShipCraftQueue>(ship).is_none());
-    assert_eq!(count(app.world(), ship, "IronOre"), 4);
+    assert_eq!(count(app.world(), ship, "base/IronOre"), 4);
 
     app.world_mut().write_message(CraftStartCommand {
         ask: CraftAskType::Recipe {
@@ -615,11 +615,14 @@ fn craft_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() 
             ship_rounds().id,
             2,
             vec![],
-            vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
+            vec![
+                ("base/IronOre".to_string(), 2),
+                ("base/StoneOre".to_string(), 2)
+            ]
         )]
     );
-    assert_eq!(count(app.world(), ship, "IronOre"), 2);
-    assert_eq!(count(app.world(), ship, "StoneOre"), 0);
+    assert_eq!(count(app.world(), ship, "base/IronOre"), 2);
+    assert_eq!(count(app.world(), ship, "base/StoneOre"), 0);
 }
 
 /// One craft of a panel with only ore aboard queues the plates first, the
@@ -676,12 +679,12 @@ fn one_craft_queues_the_craftable_prerequisites_first() {
                 ship_plate().id,
                 2,
                 vec![(1, 2)],
-                vec![("IronOre".to_string(), 4)]
+                vec![("base/IronOre".to_string(), 4)]
             ),
             (ship_panel().id, 1, vec![], vec![]),
         ]
     );
-    assert_eq!(count(app.world(), ship, "IronOre"), 0);
+    assert_eq!(count(app.world(), ship, "base/IronOre"), 0);
     let plate_row = named(app.world_mut(), &craft_step_name(0));
     assert_eq!(
         texts_of(app.world_mut(), plate_row)[..2],
@@ -704,10 +707,10 @@ fn ship_kit() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/repair_kit"),
         inputs: vec![
-            (ItemDesignId::from("HullPlate"), 2),
-            (ItemDesignId::from("Panel"), 1),
+            (ItemDesignId::from("base/HullPlate"), 2),
+            (ItemDesignId::from("base/Panel"), 1),
         ],
-        output: RecipeOutput::Item(ItemDesignId::from("RepairKit"), 1),
+        output: RecipeOutput::Item(ItemDesignId::from("base/RepairKit"), 1),
         duration_secs: Some(12.0),
     }
 }
@@ -726,7 +729,7 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from("IronOre"), 8)],
+        [(ItemDesignId::from("base/IronOre"), 8)],
     ));
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(ship_kit().id));
@@ -803,7 +806,7 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
                 ship_plate().id,
                 4,
                 vec![(1, 2), (2, 2)],
-                vec![("IronOre".to_string(), 8)]
+                vec![("base/IronOre".to_string(), 8)]
             ),
             (ship_panel().id, 1, vec![(2, 1)], vec![]),
             (ship_kit().id, 1, vec![], vec![]),
@@ -822,7 +825,7 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
     world.entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from("StoneOre"), 2)],
+        [(ItemDesignId::from("base/StoneOre"), 2)],
     ));
     let trader = world
         .spawn((
@@ -834,7 +837,7 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
             ShipInventory::new(
                 &test_items(),
                 400_000,
-                [(ItemDesignId::from("IronOre"), 10)],
+                [(ItemDesignId::from("base/IronOre"), 10)],
             ),
             ShipCredits(0),
         ))
@@ -869,10 +872,13 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
             ship_rounds().id,
             2,
             vec![],
-            vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
+            vec![
+                ("base/IronOre".to_string(), 2),
+                ("base/StoneOre".to_string(), 2)
+            ]
         )]
     );
-    assert_eq!(count(world, trader, "IronOre"), 8);
+    assert_eq!(count(world, trader, "base/IronOre"), 8);
     // The authored trader uses the reference ask: round(14 * 1.04) = 15 cr per unit.
     assert_eq!(world.get::<ShipCredits>(ship), Some(&ShipCredits(70)));
     assert_eq!(world.get::<ShipCredits>(trader), Some(&ShipCredits(30)));
@@ -1002,13 +1008,16 @@ fn a_double_click_queues_one_batch_a_shift_click_the_most_and_x0_neither() {
 
     let before = (
         steps(app.world(), ship),
-        count(app.world(), ship, "IronOre"),
+        count(app.world(), ship, "base/IronOre"),
     );
     double_click(&mut app);
     shift_click(&mut app);
     let world = app.world();
     assert_eq!(world.resource::<Written>().0, 2, "x0 writes no command");
-    assert_eq!((steps(world, ship), count(world, ship, "IronOre")), before);
+    assert_eq!(
+        (steps(world, ship), count(world, ship, "base/IronOre")),
+        before
+    );
 }
 
 /// Owner report 2026-11-27: a recipe the player cannot make read 1 / 1 with
@@ -1056,7 +1065,7 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_craft_is_disabled()
 fn the_batch_maximum_stops_at_the_holds_free_weight() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_plate()]);
-    let ore = ItemDesignId::from("IronOre");
+    let ore = ItemDesignId::from("base/IronOre");
     let site = |hold: u32, storage: u32| CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
@@ -1101,11 +1110,11 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
     let recipe = RecipeDesign {
         id: RecipeDesignId::from("test/heavy_output"),
         inputs: vec![
-            (ItemDesignId::from("IronPlate"), 1),
-            (ItemDesignId::from("Ceramic"), 1),
-            (ItemDesignId::from("Silicon"), 1),
+            (ItemDesignId::from("base/IronPlate"), 1),
+            (ItemDesignId::from("base/Ceramic"), 1),
+            (ItemDesignId::from("base/Silicon"), 1),
         ],
-        output: RecipeOutput::Item(ItemDesignId::from("Steel"), 1),
+        output: RecipeOutput::Item(ItemDesignId::from("base/Steel"), 1),
         duration_secs: Some(12.0),
     };
     let mut app = craft_app();
@@ -1144,7 +1153,7 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
     app.update();
     app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
         &items,
-        &ItemDesignId::from("Rations"),
+        &ItemDesignId::from("base/Rations"),
         24,
     );
     app.update();
@@ -1193,18 +1202,18 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
     let iron = |id: &str, count| (ItemDesignId::from(id), count);
     let hull_plate = RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate"),
-        inputs: vec![iron("IronPlate", 1)],
-        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        inputs: vec![iron("base/IronPlate", 1)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/HullPlate"), 1),
         duration_secs: Some(4.0),
     };
     let iron_plate = RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
-        inputs: vec![iron("IronOre", 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("IronPlate"), 1),
+        inputs: vec![iron("base/IronOre", 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/IronPlate"), 1),
         duration_secs: Some(6.0),
     };
     let recipes = GameRecipes::new([hull_plate.clone(), iron_plate]);
-    let ore = ItemDesignId::from("IronOre");
+    let ore = ItemDesignId::from("base/IronOre");
     let site = CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
@@ -1217,7 +1226,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
                 false,
                 None,
             )),
-            stocks: vec![[iron("IronPlate", 2), iron("IronOre", 12)]
+            stocks: vec![[iron("base/IronPlate", 2), iron("base/IronOre", 12)]
                 .into_iter()
                 .collect()],
             market: [(
@@ -1289,8 +1298,8 @@ fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
 fn ship_hull_from_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/hull_plate_from_plate"),
-        inputs: vec![(ItemDesignId::from("IronPlate"), 1)],
-        output: RecipeOutput::Item(ItemDesignId::from("HullPlate"), 1),
+        inputs: vec![(ItemDesignId::from("base/IronPlate"), 1)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/HullPlate"), 1),
         duration_secs: Some(4.0),
     }
 }
@@ -1299,8 +1308,8 @@ fn ship_hull_from_plate() -> RecipeDesign {
 fn ship_iron_plate() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
-        inputs: vec![(ItemDesignId::from("IronOre"), 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("IronPlate"), 1),
+        inputs: vec![(ItemDesignId::from("base/IronOre"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/IronPlate"), 1),
         duration_secs: Some(6.0),
     }
 }
@@ -1346,8 +1355,8 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
         };
         rows.into_iter().map(|row| row.name).collect()
     };
-    let ore = ItemDesignId::from("IronOre");
-    let stone = ItemDesignId::from("StoneOre");
+    let ore = ItemDesignId::from("base/IronOre");
+    let stone = ItemDesignId::from("base/StoneOre");
     let recipes = GameRecipes::new([ship_hull_from_plate(), ship_iron_plate()]);
     assert_eq!(
         names(
@@ -1385,7 +1394,7 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from("IronOre"), 1)],
+        [(ItemDesignId::from("base/IronOre"), 1)],
     ));
     app.world_mut().resource_mut::<InventoryRuntime>().selected =
         Some(InventoryPickType::Recipe(ship_hull_from_plate().id));

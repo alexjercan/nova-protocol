@@ -1253,7 +1253,7 @@ mod tests {
         let items = world.resource::<GameItems>().clone();
         world.get_mut::<ShipInventory>(ship).unwrap().add(
             &items,
-            &ItemDesignId::from("IronOre"),
+            &ItemDesignId::from("base/IronOre"),
             3,
         );
         world.entity_mut(ship).insert(ShipCredits(555));

@@ -3013,7 +3013,7 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
         target_sections: 0,
         id: JobId::slot(poster.clone(), slot, 0),
         kind: JobType::Delivery {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count,
         },
         target: poster.clone(),
@@ -3023,7 +3023,7 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     };
     // The hold carries seven plates: the plate procurement alone is ready.
     let done = JobId::slot(station.clone(), 1, 0);
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     app.world_mut().spawn((
         SpaceshipRootMarker,
         PlayerSpaceshipMarker,
@@ -3060,14 +3060,14 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     settle(app);
     let texts = detail_texts(app.world_mut());
     for want in [
-        "JOB-1  Bring 4 IronOre",
+        "JOB-1  Bring 4 base/IronOre",
         "Assigned",
-        "JOB-2  Bring 7 HullPlate",
+        "JOB-2  Bring 7 base/HullPlate",
         "Done",
     ] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
-    for gone in ["146", "233", "Jobs here", "Bring 9 IronOre", "377"] {
+    for gone in ["146", "233", "Jobs here", "Bring 9 base/IronOre", "377"] {
         assert!(
             !texts.iter().any(|text| text == gone),
             "{gone} stays off the mark: {texts:?}"
@@ -3118,7 +3118,7 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
             JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Drifting spar".to_string(),
-                item: ItemDesignId::from("HullPlate"),
+                item: ItemDesignId::from("base/HullPlate"),
                 count: 3,
             },
         )
@@ -3126,7 +3126,7 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let bring = job(
         0,
         JobType::Delivery {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
         },
     );
@@ -3153,8 +3153,8 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
 
     // The ore and recovery 2's plates aboard: both are ready.
     let items = nova_gameplay::test_support::test_items();
-    hold.add(&items, &ItemDesignId::from("IronOre"), 4);
-    hold.add(&items, &ItemDesignId::from("HullPlate"), 3);
+    hold.add(&items, &ItemDesignId::from("base/IronOre"), 4);
+    hold.add(&items, &ItemDesignId::from("base/HullPlate"), 3);
     jobs.count_wreck_transfer(&recover(2).id, ItemTransferType::Take, 3);
     let ids = |jobs: &Jobs, body: &GeneratedBodyId| ids(jobs, &hold, body);
     assert_eq!(ids(&jobs, &wreck), vec![recover(1).id]);
@@ -3216,7 +3216,7 @@ fn a_job_marked_pick_heads_with_its_job() {
         kind: JobType::Salvage {
             wreck: wreck_id.clone(),
             wreck_name: "Drifting spar".to_string(),
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             count,
         },
         target: station_id.clone(),
@@ -3240,7 +3240,7 @@ fn a_job_marked_pick_heads_with_its_job() {
         ShipInventory::new(
             &nova_gameplay::test_support::test_items(),
             1_000_000,
-            [(ItemDesignId::from("HullPlate"), 5)],
+            [(ItemDesignId::from("base/HullPlate"), 5)],
         ),
     ));
     let wreck = app
@@ -3302,7 +3302,7 @@ fn a_job_marked_pick_heads_with_its_job() {
     let texts = detail_texts(app.world_mut());
     for want in [
         "JOB-1",
-        "Recover 3 HullPlate from Drifting spar",
+        "Recover 3 base/HullPlate from Drifting spar",
         "SALVAGE",
         "WRECK",
         "Assigned",

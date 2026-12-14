@@ -78,7 +78,7 @@ struct Cli {
 const WORLD_SEED: u32 = 23;
 
 /// The start role the walk flies.
-const ROLE: &str = "industrial";
+const ROLE: &str = "base/industrial";
 
 /// Workers for hire the station must offer: the hire takes the first, and
 /// the list only shows while one is left.

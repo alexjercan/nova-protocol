@@ -2612,7 +2612,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 Content::Section(section) => Some(Content::Recipe(
                     nova_gameplay::test_support::test_section_recipe(
                         &section.base.id,
-                        &[("Panel", 1)],
+                        &[("base/Panel", 1)],
                     ),
                 )),
                 _ => None,
@@ -2653,7 +2653,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     fn an_unlaned_exit_is_reported_once_against_its_authoring_bundle() {
         let bay = |id: &str| -> Content {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
+                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "base/Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
             );
             ron::from_str(&ron).expect("section parses")
         };
@@ -3205,13 +3205,13 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             .len()
         };
 
-        assert_eq!(overlaps("torpedo_section", "Gamepad(LeftTrigger)"), 0);
+        assert_eq!(overlaps("base/torpedo_section", "Gamepad(LeftTrigger)"), 0);
         assert_eq!(
-            overlaps("pdc_kinetic_turret_section", "Gamepad(LeftTrigger)"),
+            overlaps("base/pdc_kinetic_turret_section", "Gamepad(LeftTrigger)"),
             1
         );
         assert_eq!(
-            overlaps("torpedo_section", "Gamepad(LeftTrigger2)"),
+            overlaps("base/torpedo_section", "Gamepad(LeftTrigger2)"),
             1,
             "the left trigger raises the weapons, so a bay on it launches on the raise"
         );

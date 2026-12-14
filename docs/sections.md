@@ -967,7 +967,7 @@ merged into the resource by
 all: a ship's skin is DERIVED from the structure it wraps by `nova_ship`'s
 `shell_skin` ([below](#the-derived-skin)), so no id names a plate. Look a
 section up with
-`sections.get_section("basic_thruster_section")`.
+`sections.get_section("base/basic_thruster_section")`.
 
 ### The attitude envelope, and how controllers stack into it
 
@@ -1916,8 +1916,8 @@ they only fit the craft they were cut from.
 `box_link_points(size)` is the general face-socket helper
 (`unit_cube_link_points` is `box_link_points(Vec3::ONE)`). A part authored at its
 own size mates against a part of any other size, because the sockets meet face to
-face and the roll comes from the axis alone; `pdc_kinetic_turret_section` (and
-its `pdc_pierce_turret_section` twin, the same gun with a different round) is the
+face and the roll comes from the axis alone; `base/pdc_kinetic_turret_section` (and
+its `base/pdc_pierce_turret_section` twin, the same gun with a different round) is the
 shipped example - one compact mount that fits every hull, replacing ten per-craft
 copies of the same gun.
 

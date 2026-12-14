@@ -12,10 +12,10 @@ use nova_ship::prelude::*;
 use crate::base_content::assets::BaseContentAssets;
 
 /// The intake prototype id. Only the block fleet mounts it by name.
-pub(crate) const CARGO_INTAKE_SECTION_ID: &str = "cargo_intake_section";
+pub(crate) const CARGO_INTAKE_SECTION_ID: &str = "base/cargo_intake_section";
 
 /// The second-tier intake: the same box with a wider, longer trigger.
-const WIDE_INTAKE_SECTION_ID: &str = "wide_intake_section";
+const WIDE_INTAKE_SECTION_ID: &str = "base/wide_intake_section";
 
 /// Hold machinery behind a door, as soft as a docking port: shooting the door
 /// is a real way to stop a pickup.

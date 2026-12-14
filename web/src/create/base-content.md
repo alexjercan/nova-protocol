@@ -41,33 +41,33 @@ part serves every hull. Section kinds are `Hull`, `Thruster`, `Controller`,
 
 | id | kind | display name | health | notes |
 |---|---|---|---|---|
-| `reinforced_hull_section` | Hull | Reinforced Hull Section | 200 | the armor workhorse |
-| `basic_thruster_section` | Thruster | Basic Thruster Section | 70 | magnitude 1.0; authored 1x1 shell bell; one socket on the `-Z` mounting face; cone plume starts at `Z = 0.51` with radius 0.24 and exits `+Z` |
-| `vector_thruster_section` | Thruster | Vector Thruster Section | 480 | 3x3x2 collider and footprint; magnitude 9; nine `-Z` mounting sockets; one vectoring bell and plume |
-| `capital_thruster_section` | Thruster | Capital Thruster Section | 1250 | 5x5x3 collider and footprint; magnitude 75; 25 `-Z` mounting sockets; one capital bell and plume |
-| `basic_controller_section` | Controller | Basic Controller Section | 100 | steering lag 0.5 s, max torque 9760.0; the hull derives its own turn ceiling from that torque, its inertia and its length |
-| `armoured_controller_section` | Controller | Armoured Controller Section | 160 | the same core in an armoured cell at advancement 0.3: steering lag 0.7 s, max torque 11000.0; one ArmorPlate on the recipe |
-| `light_hull_section` | Hull | Light Hull Section | 60 | scavenger-grade hull |
-| `cargo_hull_section` | Hull | Cargo Hull Section | 200 | the reinforced cell's stats under caged freight; a visual choice until real hull types arrive |
-| `tank_hull_section` | Hull | Tank Hull Section | 200 | the reinforced cell's stats around a pressure vessel in open frame rails |
-| `truss_hull_section` | Hull | Truss Section | 120 | an open girder cell for station spokes and rings; it mates only at its two Z ends |
-| `capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | the reinforced art at advancement 0.6 and `density` 1.5, so 1.5 t; every other base section has `density` 1.0 |
-| `solar_panel_section` | Hull | Solar Panel Section | 40 | a 1 x 0.1 x 1 panel that mates only side to side along X, so panels chain into a wing |
-| `pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | the gatling every craft mounts, on a 0.5 mount box; fits any hull face. Kinetic 4.0/hit at 100 rps, ammo 500, +200 after 3 s idle |
-| `pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | the same 500-round, +200 after 3 s idle gatling loading penetrators: Pierce 2.0/hit, dealt to every section it rakes through |
-| `pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | the same slugs from the two-barrel mount: each tube at half the gatling's cadence, so two offset streams at the same total rate and magazine drain |
-| `pdc_twin_pierce_turret_section` | Turret | Twin PDC Turret (Pierce) | 130 | penetrators from the two-barrel mount - half per-hit damage through every layer, split across two offset streams |
-| `torpedo_section` | Torpedo | Torpedo Bay (Serpent) | 100 | blast 750 dmg over a radius of 300 m, ordnance 10 hp, ammo 6 restoring +1 after 10 s idle; loads the WEAVING Serpent - cruise 320 m/s, ~390 PDC rounds an intercept, killed ~400 m out |
-| `lance_torpedo_section` | Torpedo | Torpedo Bay (Lance) | 100 | the same six-round, +1 after 10 s idle bay and warhead loading the straight-running Lance: no weave, cruise 350 m/s, ~116 PDC rounds an intercept, killed ~1.14 km out |
-| `dart_torpedo_section` | Torpedo | Torpedo Bay (Dart) | 100 | the same bay and warhead at advancement 0.25 loading the straight-running Dart: no weave, cruise 450 m/s, ~110 PDC rounds an intercept, killed ~1.08 km out; one ArmorPlate on the recipe |
-| `railgun_lance_section` | Railgun | Railgun Lance | 180 | the spinal lance: no traverse, so the HULL aims it. A 1.5 s charge you can see walk the bore, then Pierce 300 to every layer it rakes until 1800 slug power runs out; a slug at 15,000 m/s for 1.2 s, rake radius 10 m, recoil 45 at the muzzle, one round reloading over 12 s |
-| `heavy_railgun_section` | Railgun | Heavy Lance | 180 | the same lance at advancement 0.6 with a 2 s charge: Pierce 450 to every layer until 2700 slug power runs out; same slug, rake, recoil and one-round 12 s reload |
-| `docking_port_section` | Docking | Docking Port Section | 90 | the sealed-hatch port: DOCK holds the hull to the ship it has locked, port face to port face, within 10 m of gap, 15 deg of opposed and 5 m/s of closing speed. Its sleeve reaches 5 m out once the dock holds and is art alone. Every crewed base hull carries one on the port flank, and the line warship a second on the starboard flank |
-| `wide_docking_port_section` | Docking | Wide-Gate Docking Port Section | 110 | the same hatch at advancement 0.3 with a wider gate: 15 m of gap, 25 deg of opposed, 8 m/s of closing speed and 8 deg/s of spin |
-| `cargo_intake_section` | Cargo intake | Cargo Intake Section | 90 | a 3x2x1 cargo mouth behind an accordion door on its -Z face: the intake pulls a canister within 120 m in front of it with at least one item that fits the cargo in at 8 m/s and opens the door for it, and takes every whole item that fits, at any speed, once the canister touches the 1 m deep trigger in front of the 22.2 x 15.3 m opening; the rest stays in the canister. One jettison may queue several canisters; each drops out at 3 m/s. The mining tug, the salvage hauler and the line warship carry one on the top deck |
-| `wide_intake_section` | Cargo intake | Wide Intake Section | 120 | the same 3x2x1 box and door at advancement 0.3 with a wider trigger: the door opens for a canister within 60 m, and the take reaches 1.5 m out over a 28 x 18 m opening |
-| `mining_beam_section` | Mining | Mining Beam Section | 90 | a 1x1x1 emitter behind sliding doors on its -Z face: while its own `input_mapping` key is held the doors part, the tip runs out, and once a second the beam cuts a 1.5-cell sphere from the nearest asteroid in its path within 100 m, without a travel lock. The mining tug carries one at the tip of its bow boom |
-| `long_mining_beam_section` | Mining | Long Mining Beam Section | 110 | the same 1x1x1 emitter at advancement 0.3 with a longer, faster beam: it cuts the same 1.5-cell sphere within 160 m, every 0.8 s |
+| `base/reinforced_hull_section` | Hull | Reinforced Hull Section | 200 | the armor workhorse |
+| `base/basic_thruster_section` | Thruster | Basic Thruster Section | 70 | magnitude 1.0; authored 1x1 shell bell; one socket on the `-Z` mounting face; cone plume starts at `Z = 0.51` with radius 0.24 and exits `+Z` |
+| `base/vector_thruster_section` | Thruster | Vector Thruster Section | 480 | 3x3x2 collider and footprint; magnitude 9; nine `-Z` mounting sockets; one vectoring bell and plume |
+| `base/capital_thruster_section` | Thruster | Capital Thruster Section | 1250 | 5x5x3 collider and footprint; magnitude 75; 25 `-Z` mounting sockets; one capital bell and plume |
+| `base/basic_controller_section` | Controller | Basic Controller Section | 100 | steering lag 0.5 s, max torque 9760.0; the hull derives its own turn ceiling from that torque, its inertia and its length |
+| `base/armoured_controller_section` | Controller | Armoured Controller Section | 160 | the same core in an armoured cell at advancement 0.3: steering lag 0.7 s, max torque 11000.0; one ArmorPlate on the recipe |
+| `base/light_hull_section` | Hull | Light Hull Section | 60 | scavenger-grade hull |
+| `base/cargo_hull_section` | Hull | Cargo Hull Section | 200 | the reinforced cell's stats under caged freight; a visual choice until real hull types arrive |
+| `base/tank_hull_section` | Hull | Tank Hull Section | 200 | the reinforced cell's stats around a pressure vessel in open frame rails |
+| `base/truss_hull_section` | Hull | Truss Section | 120 | an open girder cell for station spokes and rings; it mates only at its two Z ends |
+| `base/capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | the reinforced art at advancement 0.6 and `density` 1.5, so 1.5 t; every other base section has `density` 1.0 |
+| `base/solar_panel_section` | Hull | Solar Panel Section | 40 | a 1 x 0.1 x 1 panel that mates only side to side along X, so panels chain into a wing |
+| `base/pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | the gatling every craft mounts, on a 0.5 mount box; fits any hull face. Kinetic 4.0/hit at 100 rps, ammo 500, +200 after 3 s idle |
+| `base/pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | the same 500-round, +200 after 3 s idle gatling loading penetrators: Pierce 2.0/hit, dealt to every section it rakes through |
+| `base/pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | the same slugs from the two-barrel mount: each tube at half the gatling's cadence, so two offset streams at the same total rate and magazine drain |
+| `base/pdc_twin_pierce_turret_section` | Turret | Twin PDC Turret (Pierce) | 130 | penetrators from the two-barrel mount - half per-hit damage through every layer, split across two offset streams |
+| `base/torpedo_section` | Torpedo | Torpedo Bay (Serpent) | 100 | blast 750 dmg over a radius of 300 m, ordnance 10 hp, ammo 6 restoring +1 after 10 s idle; loads the WEAVING Serpent - cruise 320 m/s, ~390 PDC rounds an intercept, killed ~400 m out |
+| `base/lance_torpedo_section` | Torpedo | Torpedo Bay (Lance) | 100 | the same six-round, +1 after 10 s idle bay and warhead loading the straight-running Lance: no weave, cruise 350 m/s, ~116 PDC rounds an intercept, killed ~1.14 km out |
+| `base/dart_torpedo_section` | Torpedo | Torpedo Bay (Dart) | 100 | the same bay and warhead at advancement 0.25 loading the straight-running Dart: no weave, cruise 450 m/s, ~110 PDC rounds an intercept, killed ~1.08 km out; one ArmorPlate on the recipe |
+| `base/railgun_lance_section` | Railgun | Railgun Lance | 180 | the spinal lance: no traverse, so the HULL aims it. A 1.5 s charge you can see walk the bore, then Pierce 300 to every layer it rakes until 1800 slug power runs out; a slug at 15,000 m/s for 1.2 s, rake radius 10 m, recoil 45 at the muzzle, one round reloading over 12 s |
+| `base/heavy_railgun_section` | Railgun | Heavy Lance | 180 | the same lance at advancement 0.6 with a 2 s charge: Pierce 450 to every layer until 2700 slug power runs out; same slug, rake, recoil and one-round 12 s reload |
+| `base/docking_port_section` | Docking | Docking Port Section | 90 | the sealed-hatch port: DOCK holds the hull to the ship it has locked, port face to port face, within 10 m of gap, 15 deg of opposed and 5 m/s of closing speed. Its sleeve reaches 5 m out once the dock holds and is art alone. Every crewed base hull carries one on the port flank, and the line warship a second on the starboard flank |
+| `base/wide_docking_port_section` | Docking | Wide-Gate Docking Port Section | 110 | the same hatch at advancement 0.3 with a wider gate: 15 m of gap, 25 deg of opposed, 8 m/s of closing speed and 8 deg/s of spin |
+| `base/cargo_intake_section` | Cargo intake | Cargo Intake Section | 90 | a 3x2x1 cargo mouth behind an accordion door on its -Z face: the intake pulls a canister within 120 m in front of it with at least one item that fits the cargo in at 8 m/s and opens the door for it, and takes every whole item that fits, at any speed, once the canister touches the 1 m deep trigger in front of the 22.2 x 15.3 m opening; the rest stays in the canister. One jettison may queue several canisters; each drops out at 3 m/s. The mining tug, the salvage hauler and the line warship carry one on the top deck |
+| `base/wide_intake_section` | Cargo intake | Wide Intake Section | 120 | the same 3x2x1 box and door at advancement 0.3 with a wider trigger: the door opens for a canister within 60 m, and the take reaches 1.5 m out over a 28 x 18 m opening |
+| `base/mining_beam_section` | Mining | Mining Beam Section | 90 | a 1x1x1 emitter behind sliding doors on its -Z face: while its own `input_mapping` key is held the doors part, the tip runs out, and once a second the beam cuts a 1.5-cell sphere from the nearest asteroid in its path within 100 m, without a travel lock. The mining tug carries one at the tip of its bow boom |
+| `base/long_mining_beam_section` | Mining | Long Mining Beam Section | 110 | the same 1x1x1 emitter at advancement 0.3 with a longer, faster beam: it cuts the same 1.5-cell sphere within 160 m, every 0.8 s |
 
 Every shipped prototype authors its [damage
 effects](../sections/#damage-effects) by kind, and the whole catalog follows one
@@ -126,7 +126,7 @@ carries under its own `gltf/parts/`. Those ids resolve only where The Ledger is
 installed; nothing in base references them.
 
 Turret MOUNTS are not prototypes either, in base or in a mod. A hull names where
-a gun goes; the gun is `pdc_kinetic_turret_section`, seated on the face it stands
+a gun goes; the gun is `base/pdc_kinetic_turret_section`, seated on the face it stands
 on, and a scavenger-grade craft flies the SAME gun with a
 `patch: (health: Some(60.0))` on the mount.
 
@@ -139,17 +139,17 @@ still launchable by id.
 
 | id | display name | in the picker | what it is |
 |---|---|---|---|
-| `open_world` | Open World | no | the New Game start (`world: Generated((seed: None, bounds: None, extent: Unbounded))`): the picked [start role](../start-roles/)'s ship, spawned by `SpawnStartRole` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
-| `tutorial` | Basic Training | yes | the first-flight course: the Fleet gunnery range, a qualification card read over the radio |
-| `season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: thread a working lane on RCS, come about on a stranded ship, and dock to take three people off |
-| `menu_waystation` | Waystation Traffic | no | menu backdrop: hauler convoy; done after a 150 s rotation limit |
-| `menu_gauntlet` | Torpedo Gauntlet | no | menu backdrop: a doomed point-defense stand; done when the stand falls |
-| `menu_weave` | Asteroid Weave | no | menu backdrop: waypoint run through a dense rock band; done after a 150 s rotation limit |
-| `menu_duel` | Duel Cycle | no | menu backdrop: a duel ended by a siege torpedo; done when the victor is erased |
-| `drill_momentum` | Momentum Range | no | practice range: two marks and no flight computer |
-| `drill_stop` | STOP Range | no | practice range: one mark, and room to overshoot it |
-| `drill_autopilot` | Autopilot Range | no | practice range: a rock to fly out to, and a mark to come home to |
-| `drill_gunnery` | Gunnery Range | no | practice range: five hulks on the line, and none of them answer |
+| `base/open_world` | Open World | no | the New Game start (`world: Generated((seed: None, bounds: None, extent: Unbounded))`): the picked [start role](../start-roles/)'s ship, spawned by `SpawnStartRole` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
+| `base/tutorial` | Basic Training | yes | the first-flight course: the Fleet gunnery range, a qualification card read over the radio |
+| `base/season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: thread a working lane on RCS, come about on a stranded ship, and dock to take three people off |
+| `base/menu_waystation` | Waystation Traffic | no | menu backdrop: hauler convoy; done after a 150 s rotation limit |
+| `base/menu_gauntlet` | Torpedo Gauntlet | no | menu backdrop: a doomed point-defense stand; done when the stand falls |
+| `base/menu_weave` | Asteroid Weave | no | menu backdrop: waypoint run through a dense rock band; done after a 150 s rotation limit |
+| `base/menu_duel` | Duel Cycle | no | menu backdrop: a duel ended by a siege torpedo; done when the victor is erased |
+| `base/drill_momentum` | Momentum Range | no | practice range: two marks and no flight computer |
+| `base/drill_stop` | STOP Range | no | practice range: one mark, and room to overshoot it |
+| `base/drill_autopilot` | Autopilot Range | no | practice range: a rock to fly out to, and a mark to come home to |
+| `base/drill_gunnery` | Gunnery Range | no | practice range: five hulks on the line, and none of them answer |
 
 The four `drill_*` ranges belong to the handbook: each is reached from the
 Practice button of the [lessons](../lessons/) that name it, and from nowhere
@@ -160,7 +160,7 @@ The base bundle ships ONE campaign, in
 
 | id | header | chapters |
 |---|---|---|
-| `season_one` | Season 1 | `season_one_chapter_one` |
+| `season_one` | Season 1 | `base/season_one_chapter_one` |
 
 A campaign is a list, not a container: every chapter it names is also an
 ordinary picker row that can be launched on its own, and what the campaign adds
@@ -180,7 +180,7 @@ ship ids are tabled in [Ships](../ships/#base-ships), the start role ids in
 [Start roles](../start-roles/#base-start-roles), the style ids
 [above](#skin-styles), the theme ids [below](#ui-theme-ids).
 
-New Game is base-owned: `new_game_scenario: Some("open_world")` in
+New Game is base-owned: `new_game_scenario: Some("base/open_world")` in
 `assets/base/base.bundle.ron` is honored only from the base bundle; a mod
 declaring it is warned and ignored.
 

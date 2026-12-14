@@ -157,7 +157,7 @@ fn stage_the_research(world: &mut World) {
     world
         .get_mut::<ShipInventory>(tender)
         .expect("research_sandbox: the tender has a hold")
-        .add(&items, &"ResearchPack".into(), PACKS);
+        .add(&items, &"base/ResearchPack".into(), PACKS);
 }
 
 mod smoke {

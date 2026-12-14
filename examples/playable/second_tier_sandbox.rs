@@ -88,9 +88,9 @@ impl SandboxHullType {
     /// The catalog id of the hull.
     fn ship_id(self) -> &'static str {
         match self {
-            Self::Picket => "patrol_picket",
-            Self::Tug => "mining_tug",
-            Self::Warship => "line_warship",
+            Self::Picket => "base/patrol_picket",
+            Self::Tug => "base/mining_tug",
+            Self::Warship => "base/line_warship",
         }
     }
 }
@@ -112,22 +112,34 @@ struct Cli {
 /// Each first-tier part, the second-tier part that takes its socket and the
 /// Catalogue filter that lists it.
 const UPGRADES: [(&str, &str, &str); 6] = [
-    ("torpedo_section", "dart_torpedo_section", "Ordnance"),
-    ("railgun_lance_section", "heavy_railgun_section", "Weapons"),
     (
-        "mining_beam_section",
-        "long_mining_beam_section",
+        "base/torpedo_section",
+        "base/dart_torpedo_section",
+        "Ordnance",
+    ),
+    (
+        "base/railgun_lance_section",
+        "base/heavy_railgun_section",
+        "Weapons",
+    ),
+    (
+        "base/mining_beam_section",
+        "base/long_mining_beam_section",
         "Structure",
     ),
-    ("cargo_intake_section", "wide_intake_section", "Structure"),
     (
-        "docking_port_section",
-        "wide_docking_port_section",
+        "base/cargo_intake_section",
+        "base/wide_intake_section",
+        "Structure",
+    ),
+    (
+        "base/docking_port_section",
+        "base/wide_docking_port_section",
         "Docking",
     ),
     (
-        "basic_controller_section",
-        "armoured_controller_section",
+        "base/basic_controller_section",
+        "base/armoured_controller_section",
         "Control",
     ),
 ];
@@ -1167,7 +1179,7 @@ mod smoke {
         let script = picture(
             script,
             format!("{at}: shoot the removal"),
-            format!("second-tier-{second}-removed.png"),
+            format!("second-tier-{}-removed.png", local_name(second)),
         );
         let filter_button = format!("{HULL_PART_FILTER_PREFIX}{filter}");
         let row = format!("{HULL_PART_PREFIX}{second}");
@@ -1237,7 +1249,12 @@ mod smoke {
         picture(
             script,
             format!("{at}: shoot the part"),
-            format!("second-tier-{second}-placed.png"),
+            format!("second-tier-{}-placed.png", local_name(second)),
         )
     }
+}
+
+/// The id without its namespace, so a shot keeps one flat file name.
+fn local_name(id: &str) -> &str {
+    id.rsplit('/').next().unwrap_or(id)
 }

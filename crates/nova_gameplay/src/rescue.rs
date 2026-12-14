@@ -162,11 +162,11 @@ mod tests {
     use crate::test_support::test_items;
 
     fn port_recipe() -> [(ItemDesignId, u32); 2] {
-        [("Composite".into(), 1), ("Panel".into(), 2)]
+        [("base/Composite".into(), 1), ("base/Panel".into(), 2)]
     }
 
     fn drive_recipe() -> [(ItemDesignId, u32); 2] {
-        [("Nozzle".into(), 1), ("Panel".into(), 2)]
+        [("base/Nozzle".into(), 1), ("base/Panel".into(), 2)]
     }
 
     /// A ship that flies and docks is offered nothing, guns or not; each
@@ -220,8 +220,8 @@ mod tests {
             &items,
             1_000_000,
             [
-                (ItemDesignId::from("Panel"), 3),
-                (ItemDesignId::from("Composite"), 1),
+                (ItemDesignId::from("base/Panel"), 3),
+                (ItemDesignId::from("base/Composite"), 1),
             ],
         );
         let (port, drive) = (port_recipe(), drive_recipe());
@@ -229,8 +229,8 @@ mod tests {
         assert_eq!(
             bill.from_hold,
             [
-                (ItemDesignId::from("Composite"), 1),
-                (ItemDesignId::from("Panel"), 3),
+                (ItemDesignId::from("base/Composite"), 1),
+                (ItemDesignId::from("base/Panel"), 3),
             ]
             .into()
         );
@@ -241,12 +241,12 @@ mod tests {
                 .traded_price()
                 .buy_cr(count)
         };
-        let owed = u64::from(RESCUE_FEE_CR) + ask("Panel", 1) + ask("Nozzle", 1);
+        let owed = u64::from(RESCUE_FEE_CR) + ask("base/Panel", 1) + ask("base/Nozzle", 1);
         assert_eq!(bill.owed_cr, owed);
         assert_eq!(u64::from(bill.charged_cr), owed);
         assert_eq!(
             bill.sections.iter().map(|s| s.owed_cr).collect::<Vec<_>>(),
-            [0, ask("Panel", 1) + ask("Nozzle", 1)],
+            [0, ask("base/Panel", 1) + ask("base/Nozzle", 1)],
             "the port takes its parts from the hold; the drive buys the rest"
         );
         assert_eq!(

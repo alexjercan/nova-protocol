@@ -63,13 +63,13 @@ const TRAINING: &str = "Training";
 const PLAYER_SHIP: &str = "Your ship";
 
 /// Momentum practice: fly out, release the drive, and keep the speed.
-pub(crate) const DRILL_MOMENTUM_ID: &str = "drill_momentum";
+pub(crate) const DRILL_MOMENTUM_ID: &str = "base/drill_momentum";
 /// STOP practice: build speed, then hand the ship to the flight computer.
-pub(crate) const DRILL_STOP_ID: &str = "drill_stop";
+pub(crate) const DRILL_STOP_ID: &str = "base/drill_stop";
 /// Autopilot practice: a planetoid to fly out to, orbit, and fly back from.
-pub(crate) const DRILL_AUTOPILOT_ID: &str = "drill_autopilot";
+pub(crate) const DRILL_AUTOPILOT_ID: &str = "base/drill_autopilot";
 /// Turret practice: a line of unarmed targets and a gun.
-pub(crate) const DRILL_GUNNERY_ID: &str = "drill_gunnery";
+pub(crate) const DRILL_GUNNERY_ID: &str = "base/drill_gunnery";
 
 // --- the shape of a drill ----------------------------------------------------
 
@@ -220,7 +220,7 @@ fn range_floor(
     let mut ship = trainer_with(capabilities);
     ship.base.name = PLAYER_SHIP.to_string();
     let mut actions: Vec<EventActionConfig> = std::iter::once(ship)
-        .chain(lights(key))
+        .chain(lights(crate::base_content::base_local_name(key)))
         .map(EventActionConfig::SpawnScenarioObject)
         .collect();
     actions.extend(belts(asteroid_texture));

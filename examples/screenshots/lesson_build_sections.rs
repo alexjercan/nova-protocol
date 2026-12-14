@@ -252,12 +252,12 @@ fn build_sections_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         .add()
         // Built the way a player builds it: arm a part from the gallery, then
         // click the face it grows out of.
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
-        .arm("arm the thruster", "basic_thruster_section")
+        .arm("arm the thruster", "base/basic_thruster_section")
         .place("thruster on the tail", Vec3::new(2.0, 0.0, 0.0), Vec3::X)
         .step("the frame carries its parts")
         .on_enter(|world: &mut World| {
@@ -320,7 +320,7 @@ fn build_sections_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         // four of its faces and NO second thruster. That asymmetry is the
         // lesson - the drive did not change and the ship it has to move and
         // stop did - and the rail's readout carries the arithmetic beside it.
-        .arm("arm the hull again", "reinforced_hull_section")
+        .arm("arm the hull again", "base/reinforced_hull_section")
         .place(
             "hull to starboard amidships",
             Vec3::new(1.0, 0.0, 0.0),
@@ -366,10 +366,13 @@ fn build_sections_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         // thruster on the end of it. Nothing balances it, which is exactly the
         // ship the lesson describes - the one the flight computer has to fly
         // straight anyway.
-        .arm("arm the hull for the outrigger", "reinforced_hull_section")
+        .arm(
+            "arm the hull for the outrigger",
+            "base/reinforced_hull_section",
+        )
         .place("outrigger, first cell", Vec3::new(1.0, 0.0, 1.0), Vec3::Z)
         .place("outrigger, second cell", Vec3::new(1.0, 0.0, 2.0), Vec3::Z)
-        .arm("arm the outboard thruster", "basic_thruster_section")
+        .arm("arm the outboard thruster", "base/basic_thruster_section")
         .place(
             "thruster on the outrigger",
             Vec3::new(1.0, 0.0, 3.0),

@@ -544,7 +544,7 @@ fn role_hull(
     // is `thrust / (mass * tick)` in engine units.
     let tick = Time::<Fixed>::default().timestep().as_secs_f32();
     let accel = f64::from(Meters::from_engine(measure.thrust / (measure.mass * tick)).get());
-    let pdc: ItemDesignId = "PdcRound".into();
+    let pdc: ItemDesignId = "base/PdcRound".into();
     let mut hull = RoleHull {
         sections: design.sections.len(),
         mass: measure.mass,

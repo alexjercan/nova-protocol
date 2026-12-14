@@ -86,26 +86,26 @@ const WORLDS: [WorldSpec; 3] = [
     WorldSpec {
         name: "Ashfall Salvage",
         seed: 34,
-        role: "scavenger",
+        role: "base/scavenger",
         showcase: true,
     },
     WorldSpec {
         name: "Kestrel Ore Run",
         seed: 2,
-        role: "industrial",
+        role: "base/industrial",
         showcase: false,
     },
     WorldSpec {
         name: "Tollgate Hunt",
         seed: 115,
-        role: "bounty_hunter",
+        role: "base/bounty_hunter",
         showcase: false,
     },
 ];
 
 /// The backdrop behind the menu, pinned: menu entry draws one of the shipped
 /// backdrops at random.
-const BACKDROP: &str = "menu_gauntlet";
+const BACKDROP: &str = "base/menu_gauntlet";
 
 /// The still this producer writes.
 const SHOT: &str = "news-0160-load-screen.png";

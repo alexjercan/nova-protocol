@@ -2397,10 +2397,10 @@ mod tests {
                 test_section_recipe(
                     id,
                     match id {
-                        "cube" | "heavy_cube" => &[("Panel", 2)],
-                        "small_drive" => &[("Nozzle", 1)],
+                        "cube" | "heavy_cube" => &[("base/Panel", 2)],
+                        "small_drive" => &[("base/Nozzle", 1)],
                         "wide_drive" => &[("WideBell", 4)],
-                        _ => &[("Frame", 1)],
+                        _ => &[("base/Frame", 1)],
                     },
                 )
             }));
@@ -2418,7 +2418,7 @@ mod tests {
             goods
                 .into_iter()
                 .chain(
-                    ["Panel", "Nozzle", "WideBell", "Frame"]
+                    ["base/Panel", "base/Nozzle", "WideBell", "base/Frame"]
                         .into_iter()
                         .map(|id| (id, ItemCategoryType::Parts)),
                 )
@@ -2463,7 +2463,7 @@ mod tests {
         for (role, _) in goods {
             assert!(stocked.contains(role), "{role:?} is stocked: {stocked:?}");
         }
-        assert!(stocked.contains("Nozzle"), "{stocked:?}");
+        assert!(stocked.contains("base/Nozzle"), "{stocked:?}");
         assert!(!stocked.contains("WideBell"), "{stocked:?}");
     }
 
@@ -2487,9 +2487,9 @@ mod tests {
                 test_section_recipe(
                     id,
                     match id {
-                        "cube" | "heavy_cube" => &[("Panel", 2)],
-                        "small_drive" | "wide_drive" => &[("Nozzle", 3)],
-                        _ => &[("Frame", 1)],
+                        "cube" | "heavy_cube" => &[("base/Panel", 2)],
+                        "small_drive" | "wide_drive" => &[("base/Nozzle", 3)],
+                        _ => &[("base/Frame", 1)],
                     },
                 )
             }));
@@ -2510,9 +2510,9 @@ mod tests {
                 .into_iter()
                 .map(|(id, category)| (id, category, 1_000))
                 .chain([
-                    ("Panel", ItemCategoryType::Parts, 1_000),
-                    ("Frame", ItemCategoryType::Parts, 1_000),
-                    ("Nozzle", ItemCategoryType::Parts, 500_000),
+                    ("base/Panel", ItemCategoryType::Parts, 1_000),
+                    ("base/Frame", ItemCategoryType::Parts, 1_000),
+                    ("base/Nozzle", ItemCategoryType::Parts, 500_000),
                 ])
                 .map(|(id, category, mass_g)| ItemDesign {
                     id: id.into(),
@@ -2572,7 +2572,7 @@ mod tests {
             .map(|(item, count)| (item.as_str(), count))
             .collect();
         assert_eq!(
-            stock.get("Nozzle"),
+            stock.get("base/Nozzle"),
             Some(&3),
             "the share rounds to nothing, the floor is one drive: {stock:?}"
         );
@@ -2605,7 +2605,10 @@ mod tests {
 
         let packs = fixture::packs();
         let recipes = GameRecipes::new(packs[0].sections.iter().map(|section| {
-            test_section_recipe(&section.base.id, &[("Panel", 2), ("UnmarkedCores", 1)])
+            test_section_recipe(
+                &section.base.id,
+                &[("base/Panel", 2), ("base/UnmarkedCores", 1)],
+            )
         }));
         let parts = ShipPartSnapshot::build(
             &packs,
@@ -2618,8 +2621,8 @@ mod tests {
             TRADE_GOODS
                 .into_iter()
                 .chain([
-                    ("Panel", ItemCategoryType::Parts),
-                    ("UnmarkedCores", ItemCategoryType::Contraband),
+                    ("base/Panel", ItemCategoryType::Parts),
+                    ("base/UnmarkedCores", ItemCategoryType::Contraband),
                 ])
                 .map(|(id, category)| ItemDesign {
                     id: id.into(),
@@ -2658,7 +2661,7 @@ mod tests {
                     .find(|(stocked, _)| stocked.as_str() == item)
                     .map_or(0, |(_, count)| count)
             };
-            (count("Panel") > 0, count("UnmarkedCores") > 0)
+            (count("base/Panel") > 0, count("base/UnmarkedCores") > 0)
         };
 
         assert_eq!(stocked(true), (true, false));
@@ -2669,20 +2672,20 @@ mod tests {
     /// rounds to nothing, so a round heavier than the whole hold fails the
     /// station with the stock and the hold it overfills.
     const TRADE_GOODS: [(&str, ItemCategoryType); 4] = [
-        ("HullPlate", ItemCategoryType::Repair),
-        ("Medkit", ItemCategoryType::Medical),
-        ("Rations", ItemCategoryType::Food),
-        ("SalvagedParts", ItemCategoryType::Parts),
+        ("base/HullPlate", ItemCategoryType::Repair),
+        ("base/Medkit", ItemCategoryType::Medical),
+        ("base/Rations", ItemCategoryType::Food),
+        ("base/SalvagedParts", ItemCategoryType::Parts),
     ];
 
     const GOODS: [(&str, ItemCategoryType); 7] = [
-        ("PdcRound", ItemCategoryType::Ammo),
-        ("RailSlug", ItemCategoryType::Ammo),
-        ("Torpedo", ItemCategoryType::Ammo),
-        ("HullPlate", ItemCategoryType::Repair),
-        ("Medkit", ItemCategoryType::Medical),
-        ("Rations", ItemCategoryType::Food),
-        ("SalvagedParts", ItemCategoryType::Parts),
+        ("base/PdcRound", ItemCategoryType::Ammo),
+        ("base/RailSlug", ItemCategoryType::Ammo),
+        ("base/Torpedo", ItemCategoryType::Ammo),
+        ("base/HullPlate", ItemCategoryType::Repair),
+        ("base/Medkit", ItemCategoryType::Medical),
+        ("base/Rations", ItemCategoryType::Food),
+        ("base/SalvagedParts", ItemCategoryType::Parts),
     ];
 
     #[test]
@@ -2714,7 +2717,11 @@ mod tests {
             name: role.to_string(),
             about: String::new(),
             category,
-            mass_g: if role == "PdcRound" { u32::MAX } else { 1_000 },
+            mass_g: if role == "base/PdcRound" {
+                u32::MAX
+            } else {
+                1_000
+            },
             target_price_cr: Some(7),
         }));
         let request = request(1, StationArchetypeType::Ring, 0.0);
@@ -2783,7 +2790,11 @@ mod tests {
                 name: role.to_string(),
                 about: String::new(),
                 category,
-                mass_g: if role == "PdcRound" { round_g } else { 1_000 },
+                mass_g: if role == "base/PdcRound" {
+                    round_g
+                } else {
+                    1_000
+                },
                 target_price_cr: Some(7),
             }))
         };
@@ -2816,7 +2827,7 @@ mod tests {
                 .collect();
             (stacks, station.inventory.mass_g(&items))
         };
-        let round = "PdcRound";
+        let round = "base/PdcRound";
 
         let (heavy, heavy_g) = stock(1_000);
         let (light, _) = stock(1);
@@ -2885,19 +2896,19 @@ mod tests {
 
         let recipe = |id: &str, output: &str| RecipeDesign {
             id: id.into(),
-            inputs: vec![("IronOre".into(), 2)],
+            inputs: vec![("base/IronOre".into(), 2)],
             output: nova_gameplay::prelude::RecipeOutput::Item(output.into(), 1),
             duration_secs: Some(6.0),
         };
         let recipes = GameRecipes::new([
-            recipe("base/iron_plate", "IronPlate"),
-            recipe("base/steel", "Steel"),
+            recipe("base/iron_plate", "base/IronPlate"),
+            recipe("base/steel", "base/Steel"),
         ]);
         let extra = [
-            ("IronOre", ItemCategoryType::Raw),
-            ("IronPlate", ItemCategoryType::Material),
-            ("Steel", ItemCategoryType::Material),
-            ("Graphite", ItemCategoryType::Material),
+            ("base/IronOre", ItemCategoryType::Raw),
+            ("base/IronPlate", ItemCategoryType::Material),
+            ("base/Steel", ItemCategoryType::Material),
+            ("base/Graphite", ItemCategoryType::Material),
         ];
         let parts = snapshot();
         let stocked = |advancement: f32| {
@@ -2909,19 +2920,22 @@ mod tests {
         };
         let t1 = stocked(0.25 - 0.01);
         assert!(
-            t1.get("IronPlate").is_some_and(|count| *count >= 1),
+            t1.get("base/IronPlate").is_some_and(|count| *count >= 1),
             "{t1:?}"
         );
-        assert!(t1.contains_key("Steel"), "{t1:?}");
+        assert!(t1.contains_key("base/Steel"), "{t1:?}");
         let t2 = stocked(0.25);
         assert!(
-            t2.get("IronPlate").is_some_and(|count| *count >= 1),
+            t2.get("base/IronPlate").is_some_and(|count| *count >= 1),
             "{t2:?}"
         );
-        assert!(t2.get("Steel").is_some_and(|count| *count >= 1), "{t2:?}");
+        assert!(
+            t2.get("base/Steel").is_some_and(|count| *count >= 1),
+            "{t2:?}"
+        );
         for stock in [&t1, &t2] {
-            assert!(!stock.contains_key("Graphite"), "{stock:?}");
-            assert!(!stock.contains_key("IronOre"), "{stock:?}");
+            assert!(!stock.contains_key("base/Graphite"), "{stock:?}");
+            assert!(!stock.contains_key("base/IronOre"), "{stock:?}");
         }
     }
 

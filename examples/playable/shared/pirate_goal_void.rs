@@ -42,10 +42,10 @@ use bevy::prelude::*;
 use nova_protocol::prelude::*;
 
 /// The start role the player flies.
-pub const ROLE: &str = "pirate";
+pub const ROLE: &str = "base/pirate";
 
 /// The armed catalog hull every target flies.
-pub const TARGET_HULL: &str = "patrol_picket";
+pub const TARGET_HULL: &str = "base/patrol_picket";
 
 /// The scenario id of the player's ship.
 pub const PLAYER_ID: &str = "pirate_player";

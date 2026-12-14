@@ -24,7 +24,7 @@ use nova_scenario::prelude::*;
 const TUTORIAL_RON: &str = include_str!("../../../assets/base/scenarios/tutorial.content.ron");
 
 /// The scenario the range queues when the player loses the helm: itself.
-const TUTORIAL_ID: &str = "tutorial";
+const TUTORIAL_ID: &str = "base/tutorial";
 
 /// The beat the range's defeat gate sits below: the outro beat in the authored
 /// script. Spelled out here rather than imported, because the point of the

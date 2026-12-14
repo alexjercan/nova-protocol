@@ -224,7 +224,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
                 )]),
             }),
             allegiance: None,
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "mining_tug")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/mining_tug")),
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -779,7 +779,7 @@ fn mining_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
                 .map(|canister| {
                     canister
                         .stacks()
-                        .filter(|(item, _)| item.as_str() == "StoneOre")
+                        .filter(|(item, _)| item.as_str() == "base/StoneOre")
                         .map(|(_, count)| count)
                         .sum()
                 })
@@ -788,7 +788,7 @@ fn mining_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
             let hold = world
                 .get::<ShipInventory>(player)
                 .expect("the tug has a hold")
-                .count(&"StoneOre".into());
+                .count(&"base/StoneOre".into());
             let in_canisters: u32 = canisters.iter().sum();
             info!(
                 "mining_beam: {flipped} corner(s) flipped, the field lost {}, \

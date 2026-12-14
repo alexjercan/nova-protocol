@@ -91,7 +91,7 @@ fn spawn_intake_ship(
             SpaceshipRootMarker,
             RigidBody::Dynamic,
             transform,
-            ShipInventory::new(&items, 400_000, [("HullPlate".into(), stock)]),
+            ShipInventory::new(&items, 400_000, [("base/HullPlate".into(), stock)]),
         ))
         .id();
     app.world_mut().spawn((
@@ -149,7 +149,7 @@ fn drifting_canister(
     velocity: Vec3,
 ) -> Entity {
     let items = app.world().resource::<GameItems>().clone();
-    let contents = CargoCanister::new(&items, &"HullPlate".into(), count);
+    let contents = CargoCanister::new(&items, &"base/HullPlate".into(), count);
     drifting_contents(app, contents, at, rotation, velocity)
 }
 
@@ -223,7 +223,7 @@ fn plates(app: &App, ship: Entity) -> u32 {
     app.world()
         .get::<ShipInventory>(ship)
         .unwrap()
-        .count(&"HullPlate".into())
+        .count(&"base/HullPlate".into())
 }
 
 fn takes(app: &App) -> u32 {
@@ -556,14 +556,17 @@ fn a_canister_heavier_than_the_free_room_gives_up_the_whole_items_that_fit() {
     assert_eq!(
         app.world().resource::<Takes>().0[0],
         [TakenStack {
-            item: "HullPlate".into(),
+            item: "base/HullPlate".into(),
             count: 2,
             hold_total: 40
         }],
         "the take reports the count moved and the post-transfer hold count"
     );
-    assert_eq!(pickups(&app, ship), [(id, "HullPlate".to_string(), 2)]);
-    assert_eq!(contents(&app, canister), [("HullPlate".to_string(), 2)]);
+    assert_eq!(pickups(&app, ship), [(id, "base/HullPlate".to_string(), 2)]);
+    assert_eq!(
+        contents(&app, canister),
+        [("base/HullPlate".to_string(), 2)]
+    );
     assert_eq!(
         app.world().get::<CargoCanisterRuntimeId>(canister),
         Some(&id)
@@ -593,7 +596,7 @@ fn a_canister_heavier_than_the_free_room_gives_up_the_whole_items_that_fit() {
     app.world_mut()
         .get_mut::<ShipInventory>(ship)
         .unwrap()
-        .remove(&"HullPlate".into(), 2);
+        .remove(&"base/HullPlate".into(), 2);
     assert!(
         run_until_gone(&mut app, thawed, 120),
         "the rest was never taken"
@@ -603,8 +606,8 @@ fn a_canister_heavier_than_the_free_room_gives_up_the_whole_items_that_fit() {
     assert_eq!(
         pickups(&app, ship),
         [
-            (id, "HullPlate".to_string(), 2),
-            (id, "HullPlate".to_string(), 2)
+            (id, "base/HullPlate".to_string(), 2),
+            (id, "base/HullPlate".to_string(), 2)
         ]
     );
 }
@@ -633,7 +636,10 @@ fn a_full_hold_takes_nothing_and_keeps_the_door_shut() {
     assert_eq!(plates(&app, ship), 40);
     assert_eq!(takes(&app), 0);
     assert!(pickups(&app, ship).is_empty());
-    assert_eq!(contents(&app, canister), [("HullPlate".to_string(), 4)]);
+    assert_eq!(
+        contents(&app, canister),
+        [("base/HullPlate".to_string(), 4)]
+    );
 
     let id = *app.world().get::<CargoCanisterRuntimeId>(canister).unwrap();
     let frozen = freeze_canister(app.world(), canister).expect("a refused canister freezes");
@@ -649,7 +655,7 @@ fn a_full_hold_takes_nothing_and_keeps_the_door_shut() {
         app.update();
     }
     assert_eq!(app.world().get::<CargoCanisterRuntimeId>(thawed), Some(&id));
-    assert_eq!(contents(&app, thawed), [("HullPlate".to_string(), 4)]);
+    assert_eq!(contents(&app, thawed), [("base/HullPlate".to_string(), 4)]);
     assert_eq!(plates(&app, ship), 40);
     assert_eq!(takes(&app), 0);
     assert!(pickups(&app, ship).is_empty());
@@ -672,7 +678,7 @@ fn a_canister_the_hold_cannot_take_is_not_pulled_through_an_open_door() {
     let oversized_at = Vec3::new(-1.0, 0.0, -4.5);
     let oversized = drifting_contents(
         &mut app,
-        CargoCanister::new(&items, &"RailSlug".into(), 1),
+        CargoCanister::new(&items, &"base/RailSlug".into(), 1),
         oversized_at,
         Quat::IDENTITY,
         Vec3::ZERO,
@@ -826,8 +832,8 @@ fn a_canister_a_full_hold_cannot_take_is_not_pulled() {
 fn two_intakes_on_one_ship_share_its_holds_room() {
     let (mut app, ship, _) = intakes_app(38, &[-1.5, 1.5]);
     let items = app.world().resource::<GameItems>().clone();
-    let mut mixed = CargoCanister::new(&items, &"HullPlate".into(), 4);
-    mixed.add(&items, &"RailSlug".into(), 1);
+    let mut mixed = CargoCanister::new(&items, &"base/HullPlate".into(), 4);
+    mixed.add(&items, &"base/RailSlug".into(), 1);
     let canister = drifting_contents(
         &mut app,
         mixed,
@@ -842,10 +848,13 @@ fn two_intakes_on_one_ship_share_its_holds_room() {
     }
     assert_eq!(plates(&app, ship), 40);
     assert_eq!(takes(&app), 1);
-    assert_eq!(pickups(&app, ship), [(id, "HullPlate".to_string(), 2)]);
+    assert_eq!(pickups(&app, ship), [(id, "base/HullPlate".to_string(), 2)]);
     assert_eq!(
         contents(&app, canister),
-        [("HullPlate".to_string(), 2), ("RailSlug".to_string(), 1)]
+        [
+            ("base/HullPlate".to_string(), 2),
+            ("base/RailSlug".to_string(), 1)
+        ]
     );
 }
 
@@ -886,7 +895,7 @@ fn two_ships_touching_one_canister_split_it_without_taking_an_item_twice() {
     assert_eq!((plates(&app, first), plates(&app, second)), (40, 40));
     assert_eq!(takes(&app), 2);
     for ship in [first, second] {
-        assert_eq!(pickups(&app, ship), [(id, "HullPlate".to_string(), 2)]);
+        assert_eq!(pickups(&app, ship), [(id, "base/HullPlate".to_string(), 2)]);
     }
 }
 
@@ -897,11 +906,11 @@ fn an_ejected_canister_leaves_without_being_taken_back() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &"HullPlate".into(), 4),
+            CargoCanister::new(&items, &"base/HullPlate".into(), 4),
         ])));
 
     // The ejection waits for the door, then leaves across the face.
-    let hull_plate = "HullPlate".into();
+    let hull_plate = "base/HullPlate".into();
     let mut frames = 0;
     let (canister, birth) = loop {
         app.update();
@@ -966,7 +975,7 @@ fn speculative_ejection_contact_is_refused_until_actual_reentry() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &"HullPlate".into(), 4),
+            CargoCanister::new(&items, &"base/HullPlate".into(), 4),
         ])));
 
     let mut frames = 0;
@@ -1071,9 +1080,9 @@ fn queued_canisters_leave_in_order_through_an_open_door_once_each_birth_point_cl
     let (mut app, ship, intake) = intake_app(8);
     let items = app.world().resource::<GameItems>().clone();
     let queued = [
-        CargoCanister::new(&items, &"Torpedo".into(), 1),
-        CargoCanister::new(&items, &"RailSlug".into(), 10),
-        CargoCanister::new(&items, &"PdcRound".into(), 1_000),
+        CargoCanister::new(&items, &"base/Torpedo".into(), 1),
+        CargoCanister::new(&items, &"base/RailSlug".into(), 10),
+        CargoCanister::new(&items, &"base/PdcRound".into(), 1_000),
     ];
 
     // The interface pauses virtual time: a queue confirmed then waits.
@@ -1181,8 +1190,8 @@ fn a_despawned_intake_loses_its_waiting_canisters() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&items, &"HullPlate".into(), 4),
-            CargoCanister::new(&items, &"HullPlate".into(), 3),
+            CargoCanister::new(&items, &"base/HullPlate".into(), 4),
+            CargoCanister::new(&items, &"base/HullPlate".into(), 3),
         ])));
     let mut frames = 0;
     while canisters(&mut app).is_empty() {
@@ -1199,7 +1208,10 @@ fn a_despawned_intake_loses_its_waiting_canisters() {
         .into_iter()
         .map(|(_, canister, _)| canister)
         .collect();
-    assert_eq!(left, [CargoCanister::new(&items, &"HullPlate".into(), 4)]);
+    assert_eq!(
+        left,
+        [CargoCanister::new(&items, &"base/HullPlate".into(), 4)]
+    );
     assert!(app
         .world_mut()
         .query::<&CargoIntakeEjectionQueue>()

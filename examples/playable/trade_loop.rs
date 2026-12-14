@@ -76,12 +76,12 @@ const TENDER_HEADING: Quat = Quat::IDENTITY;
 const TRADER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 
 /// What the tender carries at spawn: plates to sell.
-const TENDER_STOCK: &[(&str, u32)] = &[("HullPlate", 4)];
+const TENDER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4)];
 /// The tender's credits at spawn: enough for Rations, short of two Salvaged
 /// parts after the plates sell.
 const TENDER_CREDITS: u32 = 100;
 /// What the trader carries at spawn.
-const TRADER_STOCK: &[(&str, u32)] = &[("Rations", 10), ("SalvagedParts", 2)];
+const TRADER_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/SalvagedParts", 2)];
 /// The trader's credits at spawn: enough to buy the plates.
 const TRADER_CREDITS: u32 = 1_000;
 
@@ -234,11 +234,11 @@ struct Ledger {
 #[cfg(feature = "debug")]
 const AFTER_BUY: (Ledger, Ledger) = (
     Ledger {
-        stacks: &[("HullPlate", 4), ("Rations", 1)],
+        stacks: &[("base/HullPlate", 4), ("base/Rations", 1)],
         credits: 92,
     },
     Ledger {
-        stacks: &[("Rations", 9), ("SalvagedParts", 2)],
+        stacks: &[("base/Rations", 9), ("base/SalvagedParts", 2)],
         credits: 1_008,
     },
 );
@@ -248,11 +248,15 @@ const AFTER_BUY: (Ledger, Ledger) = (
 #[cfg(feature = "debug")]
 const AFTER_SELL: (Ledger, Ledger) = (
     Ledger {
-        stacks: &[("Rations", 1)],
+        stacks: &[("base/Rations", 1)],
         credits: 212,
     },
     Ledger {
-        stacks: &[("HullPlate", 4), ("Rations", 9), ("SalvagedParts", 2)],
+        stacks: &[
+            ("base/HullPlate", 4),
+            ("base/Rations", 9),
+            ("base/SalvagedParts", 2),
+        ],
         credits: 888,
     },
 );

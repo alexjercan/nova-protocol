@@ -77,7 +77,7 @@ fn lance_charge_bolt() -> Vec<SectionAnimation> {
 }
 
 /// The second-tier lance: the same spine, a longer charge and a heavier slug.
-const HEAVY_RAILGUN_SECTION_ID: &str = "heavy_railgun_section";
+const HEAVY_RAILGUN_SECTION_ID: &str = "base/heavy_railgun_section";
 
 /// What one lance grade costs its target, and where it sits on the
 /// advancement curve. Everything else - the art, the bore, the recoil, the

@@ -310,7 +310,7 @@ fn roster_subjects() -> Vec<Subject> {
                 // The drive bolts by its forward end and exhausts +Z, so
                 // unrotated on the aft face its lane points into open space.
                 Fitting {
-                    prototype: "basic_thruster_section",
+                    prototype: "base/basic_thruster_section",
                     cell: IVec3::new(2, 0, 3),
                     rotation: Quat::IDENTITY,
                     offset: Vec3::ZERO,
@@ -326,7 +326,7 @@ fn roster_subjects() -> Vec<Subject> {
                 // A mount bolts down by -Y and traverses out of +Y: on the
                 // boom's roof as authored, a gun standing on thin structure.
                 Fitting {
-                    prototype: "pdc_kinetic_turret_section",
+                    prototype: "base/pdc_kinetic_turret_section",
                     cell: IVec3::new(1, 1, 3),
                     rotation: Quat::IDENTITY,
                     offset: Vec3::NEG_Y * PDC_SEAT,
@@ -355,7 +355,7 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
             id: format!("hull_{index}"),
             position: cell.as_vec3() - centre,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("reinforced_hull_section"),
+            source: SectionSource::prototype("base/reinforced_hull_section"),
         });
     }
     for (index, fitting) in subject.fittings.iter().enumerate() {
@@ -460,7 +460,7 @@ fn refuse_blocked(subject: &Subject, sections: &GameSections) {
             .get_section(id)
             .unwrap_or_else(|| panic!("block_bench: no section prototype '{id}'"))
     };
-    let hull = config_of("reinforced_hull_section");
+    let hull = config_of("base/reinforced_hull_section");
     let mut placed: Vec<PlacedPart> = subject
         .cells
         .iter()

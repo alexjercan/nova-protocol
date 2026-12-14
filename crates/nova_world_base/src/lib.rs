@@ -248,12 +248,12 @@ pub mod prelude {
 
 /// The id of the base bootstrap New Game launches: the player's start role
 /// ship, the lights and the sky, with every sector streamed in around them.
-pub const OPEN_WORLD_SCENARIO_ID: &str = "open_world";
+pub const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
 
 /// The id the block-built waystation is spawned by: an unarmed plated block
 /// with a bridge on top and a docking collar off its port flank, no drive.
 /// Scenarios place it; generated worlds generate their own stations.
-pub const BLOCK_WAYSTATION_STATION_ID: &str = "block_waystation";
+pub const BLOCK_WAYSTATION_STATION_ID: &str = "base/block_waystation";
 
 /// The id the industrial look is named by. Industrial world ships wear it.
 pub const INDUSTRIAL_STYLE_ID: &str = "industrial";

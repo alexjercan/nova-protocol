@@ -67,7 +67,7 @@ const STATION_ID: &str = "waystation";
 /// The player object id.
 const PLAYER_ID: &str = "player_spaceship";
 /// The base catalogue hull of the first round.
-const BASE_HULL: &str = "mining_tug";
+const BASE_HULL: &str = "base/mining_tug";
 /// The base hull's mining beam, which a player ship must bind, and its key.
 const BASE_MINING_SECTION: &str = "mining_beam";
 const MINING_KEY: InputSource = InputSource::Mouse(MouseButton::Right);
@@ -82,7 +82,7 @@ const TURRET_KEY: InputSource = InputSource::Mouse(MouseButton::Left);
 
 /// The player's balance and the kinetic PDC recipe's parts the hold carries.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
+const HOLD: [(&str, u32); 3] = [("base/Frame", 1), ("base/Mechanism", 2), ("base/Panel", 1)];
 /// The kinetic PDC recipe's work; the hold covers its parts.
 const PRICE: u32 = 100;
 
@@ -669,7 +669,7 @@ mod walk {
         let design = design(world, player);
         let offered = world
             .resource::<GameSections>()
-            .get_section("pdc_kinetic_turret_section")
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("station add probe: the catalogue has the kinetic PDC");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -763,7 +763,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.taken,
-            prototype: "pdc_kinetic_turret_section".to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -925,7 +925,7 @@ mod walk {
     }
 
     fn pdc_in_hand() -> Arc<Predicate> {
-        when(|world| world.resource::<HeldPart>().id() == Some("pdc_kinetic_turret_section"))
+        when(|world| world.resource::<HeldPart>().id() == Some("base/pdc_kinetic_turret_section"))
     }
 
     /// Point at the round's free sockets in turn, `AIM_FRAMES` frames each,
@@ -1000,7 +1000,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.point,
-            prototype: "pdc_kinetic_turret_section".to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -1052,7 +1052,7 @@ mod walk {
         let added = design
             .get(&target.id)
             .expect("station add probe: the design carries the PDC");
-        assert_eq!(added.config.base.id, "pdc_kinetic_turret_section");
+        assert_eq!(added.config.base.id, "base/pdc_kinetic_turret_section");
         assert!(
             added.position.abs_diff_eq(target.position, 1e-4)
                 && added.rotation.abs_diff_eq(target.rotation, 1e-4),
@@ -1098,7 +1098,7 @@ mod walk {
             .find(|section| section.id == target.id)
             .expect("station add probe: the owned design names the PDC");
         assert!(
-            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == "pdc_kinetic_turret_section"),
+            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == "base/pdc_kinetic_turret_section"),
             "station add probe: the owned design names the kinetic PDC: {:?}",
             authored.source
         );
@@ -1119,13 +1119,13 @@ mod walk {
         let event = added_events[0].clone();
         assert_eq!(event["id"], PLAYER_ID);
         assert_eq!(event["section"], target.new_code);
-        assert_eq!(event["part"], "pdc_kinetic_turret_section");
+        assert_eq!(event["part"], "base/pdc_kinetic_turret_section");
         assert_eq!(event["at"], target.code);
         assert_eq!(event["point"], target.point);
         assert_eq!(event["price_cr"], PRICE);
         assert_eq!(
             event["parts"],
-            serde_json::json!({ "Frame": 1, "Mechanism": 2, "Panel": 1 })
+            serde_json::json!({ "base/Frame": 1, "base/Mechanism": 2, "base/Panel": 1 })
         );
         let causes: Vec<String> = watch
             .named_since("oncreditschanged")
@@ -1212,7 +1212,7 @@ mod walk {
             design(world, player)
                 .get(&id)
                 .map(|section| section.config.base.id.as_str()),
-            Some("pdc_kinetic_turret_section"),
+            Some("base/pdc_kinetic_turret_section"),
             "station add probe: the thawed design carries the kinetic PDC"
         );
         assert!(
@@ -1369,7 +1369,7 @@ mod walk {
                 &pdc_row(),
                 when(|world| {
                     world.resource::<HullRuntime>().catalogue_picked()
-                        == Some("pdc_kinetic_turret_section")
+                        == Some("base/pdc_kinetic_turret_section")
                 }),
                 SESSION_SECS,
             )

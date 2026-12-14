@@ -426,8 +426,13 @@ pub fn content_files() -> Vec<(String, String)> {
         ),
     ];
     files.extend(build_scenario_contents().into_iter().map(|(id, content)| {
+        // `base/tutorial` is `scenarios/tutorial.content.ron`, the path
+        // `base.bundle.ron` lists.
         (
-            format!("base/scenarios/{id}.content.ron"),
+            format!(
+                "base/scenarios/{}.content.ron",
+                crate::base_content::base_local_name(&id)
+            ),
             serialize_content(&content),
         )
     }));

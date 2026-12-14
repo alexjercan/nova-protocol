@@ -211,7 +211,7 @@ fn hurt_the_turret(world: &mut World) {
         *inventory = ShipInventory::new(
             &items,
             inventory.capacity_g(),
-            [("HullPlate".into(), STOCKED_PLATES)],
+            [("base/HullPlate".into(), STOCKED_PLATES)],
         );
     }
 }
@@ -238,7 +238,7 @@ fn the_ship_spent_hull_plates() -> std::sync::Arc<nova_protocol::nova_debug::har
             .is_some_and(|mut ships| {
                 ships
                     .iter(world)
-                    .any(|inventory| inventory.count(&"HullPlate".into()) < STOCKED_PLATES)
+                    .any(|inventory| inventory.count(&"base/HullPlate".into()) < STOCKED_PLATES)
             })
     })
 }
@@ -257,7 +257,7 @@ fn the_job_waits_unspent() -> std::sync::Arc<nova_protocol::nova_debug::harness:
                             .0
                             .iter()
                             .all(|job| matches!(job.work, RepairWorkType::Plates { spent: 0, .. }))
-                        && inventory.count(&"HullPlate".into()) == STOCKED_PLATES
+                        && inventory.count(&"base/HullPlate".into()) == STOCKED_PLATES
                 })
             })
     })

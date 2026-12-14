@@ -60,7 +60,7 @@ fn charter(title: &str, job: &str) -> RoleGoal {
 pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     vec![
         role(
-            "industrial",
+            "base/industrial",
             "Industrial",
             RoleIconType::Drill,
             "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from \
@@ -80,7 +80,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              it pays.",
         ),
         role(
-            "scavenger",
+            "base/scavenger",
             "Scavenger",
             RoleIconType::Claw,
             "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
@@ -99,7 +99,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Every fight leaves wrecks behind. Scavengers take what still has a price.",
         ),
         role(
-            "transport",
+            "base/transport",
             "Transport",
             RoleIconType::Container,
             "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at \
@@ -120,7 +120,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              between stations.",
         ),
         role(
-            "bounty_hunter",
+            "base/bounty_hunter",
             "Bounty Hunter",
             RoleIconType::Star,
             "An interceptor with two point-defense mounts. Hunt armed ships for the price \
@@ -139,7 +139,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Some ships carry a price on their hull. Hunters collect it.",
         ),
         role(
-            "military",
+            "base/military",
             "Military",
             RoleIconType::Shield,
             "A patrol picket with two point-defense mounts and a torpedo bay on light \
@@ -159,7 +159,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Patrol crews start on small pickets and earn larger hulls. Few reach a warship.",
         ),
         role(
-            "pirate",
+            "base/pirate",
             "Pirate",
             RoleIconType::Blades,
             "A raider with two point-defense mounts. Attack cargo ships and take their \

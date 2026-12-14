@@ -53,7 +53,7 @@ fn hold(plates: u32) -> ShipInventory {
     ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from("HullPlate"), plates)],
+        [(ItemDesignId::from("base/HullPlate"), plates)],
     )
 }
 
@@ -156,7 +156,7 @@ fn plates(world: &World, ship: Entity) -> u32 {
     world
         .get::<ShipInventory>(ship)
         .expect("a ship root carries a ShipInventory")
-        .count(&ItemDesignId::from("HullPlate"))
+        .count(&ItemDesignId::from("base/HullPlate"))
 }
 
 #[test]
@@ -178,12 +178,12 @@ fn confirm_moves_items_between_docked_ships_and_a_refusal_changes_nothing() {
     let confirm = |app: &mut App, action, quantity: u32| {
         let command = InventoryActionCommand {
             action,
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         };
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.world_mut().write_message(command);
@@ -281,7 +281,7 @@ fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none
     app.world_mut()
         .entity_mut(partner)
         .insert(LootableShipMarker);
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let mut confirm = |action, quantity: u32| {
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
@@ -300,7 +300,7 @@ fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none
     let heard = |transfer, count| ItemsTransferred {
         partner,
         transfer,
-        item: ItemDesignId::from("HullPlate"),
+        item: ItemDesignId::from("base/HullPlate"),
         count,
     };
     assert_eq!(confirm(Take, 3), [heard(ItemTransferType::Take, 3)]);
@@ -339,12 +339,12 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     let confirm = |app: &mut App, action, quantity: u32| {
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.world_mut().write_message(InventoryActionCommand {
             action,
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.update();
@@ -373,7 +373,7 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
         .insert(ShipInventory::new(
             &test_items(),
             100_000,
-            [(ItemDesignId::from("HullPlate"), 9)],
+            [(ItemDesignId::from("base/HullPlate"), 9)],
         ));
     assert_eq!(confirm(&mut app, Sell, 2), refused());
 
@@ -413,7 +413,7 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
         StationBuilds(Vec::new()),
         StationStorage::new(100_000),
     ));
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let stored = |app: &App| {
         app.world()
             .get::<StationStorage>(station)
@@ -690,8 +690,8 @@ fn holds(app: &App, ship: Entity) -> (Vec<(ItemDesignId, u32)>, u32) {
 /// is never robbed, and an emptied one refuses a second press.
 #[test]
 fn take_all_moves_every_stack_and_the_credits_from_a_lootable_partner() {
-    let plate = ItemDesignId::from("HullPlate");
-    let rations = ItemDesignId::from("Rations");
+    let plate = ItemDesignId::from("base/HullPlate");
+    let rations = ItemDesignId::from("base/Rations");
     let (mut app, player, partner) =
         take_all_app(12, &[(plate.clone(), 8), (rations.clone(), 5)], 500);
 
@@ -713,7 +713,7 @@ fn take_all_moves_every_stack_and_the_credits_from_a_lootable_partner() {
 /// refuses and moves nothing.
 #[test]
 fn take_all_with_a_nearly_full_hold_takes_what_fits_and_names_what_stayed() {
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     // 380 of 400 kg: room for two 10 kg plates.
     let (mut app, player, partner) = take_all_app(38, &[(plate.clone(), 8)], 50);
     app.world_mut()
@@ -744,7 +744,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     let player = spawn_player(app.world_mut(), 12);
     let command = |quantity: u32| InventoryActionCommand {
         action: InventoryActionType::Jettison,
-        item: ItemDesignId::from("HullPlate"),
+        item: ItemDesignId::from("base/HullPlate"),
         quantity,
     };
     // Write confirmed commands with their draft open, and run them.
@@ -752,7 +752,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
         for &quantity in quantities {
             app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
                 action: InventoryActionType::Jettison,
-                item: ItemDesignId::from("HullPlate"),
+                item: ItemDesignId::from("base/HullPlate"),
                 quantity,
             });
             app.world_mut().write_message(command(quantity));
@@ -805,7 +805,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(&test_items(), &ItemDesignId::from("HullPlate"), 19),
+            CargoCanister::new(&test_items(), &ItemDesignId::from("base/HullPlate"), 19),
         ])));
     assert_eq!(confirm(&mut app, &[40]), refused());
     assert_eq!(plates(app.world(), player), 39);
@@ -853,7 +853,7 @@ fn the_inventory_pane_waits_for_the_merged_item_catalog() {
 
     rig.app.insert_resource(catalog);
     let jettison = InventoryActionType::Jettison;
-    let item = ItemDesignId::from("HullPlate");
+    let item = ItemDesignId::from("base/HullPlate");
     rig.app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
         action: jettison,
         item: item.clone(),
@@ -994,7 +994,7 @@ mod generated_wreck {
     use super::*;
 
     /// The open world's player hull and the collar it docks on, facing -X.
-    const WARSHIP: &str = "line_warship";
+    const WARSHIP: &str = "base/line_warship";
     const PLAYER_COLLAR: &str = "port_collar";
     /// Face-to-face gap at capture, cells: inside the one-cell capture
     /// distance.
@@ -1126,7 +1126,10 @@ mod generated_wreck {
             &styles.palettes,
             &research(),
             &GameRecipes::new(sections.iter().map(|section| {
-                nova_gameplay::test_support::test_section_recipe(&section.base.id, &[("Panel", 1)])
+                nova_gameplay::test_support::test_section_recipe(
+                    &section.base.id,
+                    &[("base/Panel", 1)],
+                )
             })),
         )
         .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
@@ -1272,7 +1275,7 @@ mod generated_wreck {
                     allegiance: None,
                     capabilities: default(),
                     inventory: ShipInventoryStock::new([(
-                        ItemDesignId::from("HullPlate"),
+                        ItemDesignId::from("base/HullPlate"),
                         PLAYER_PLATES,
                     )]),
                     lootable: false,
@@ -1495,8 +1498,8 @@ fn choose_target(rig: &mut PanePointerRig, label: &str) {
 #[test]
 fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
     let (mut rig, player) = inventory_rig();
-    let rations = ItemDesignId::from("Rations");
-    let plate = ItemDesignId::from("HullPlate");
+    let rations = ItemDesignId::from("base/Rations");
+    let plate = ItemDesignId::from("base/HullPlate");
     load(&mut rig.app, player, &rations, 5);
     settle(&mut rig.app);
 
@@ -1559,7 +1562,7 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     use InventorySideType::{Own, Partner};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     assert_eq!(
         target_options(rig.app.world_mut()),
@@ -1622,7 +1625,7 @@ fn the_verb_is_disabled_while_the_move_would_be_refused() {
     use InventorySideType::Partner;
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     rig.app.world_mut().entity_mut(station).insert(hold(30));
     settle(&mut rig.app);
@@ -1661,7 +1664,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
     use nova_world_base::prelude::{StationLedger, StationLedgers};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let home = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     let mut ledgers = StationLedgers::default();
     ledgers.open(home.clone(), StationLedger::open(0.0));
@@ -1705,7 +1708,7 @@ fn an_own_ship_docked_beside_the_player_gives_and_takes() {
     use InventorySideType::{Hold, Own};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     let mule = dock_own_ship_at(rig.app.world_mut(), station, "Mule-3", OwnedShipMarker, 4);
     settle(&mut rig.app);
@@ -1774,7 +1777,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
     let (mut rig, player) = inventory_rig();
     rig.app.init_resource::<DraftMeterFrames>();
     rig.app.add_systems(Last, record_draft_meter);
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     dock_station(&mut rig, player, 100_000);
     pick(&mut rig, Own, &plate);
     settle(&mut rig.app);
@@ -1834,12 +1837,12 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
         &items,
         2_400_000,
         [
-            (ItemDesignId::from("HullPlate"), 12),
-            (ItemDesignId::from("Rations"), 5),
-            (ItemDesignId::from("IronOre"), 60),
-            (ItemDesignId::from("CarbonOre"), 20),
-            (ItemDesignId::from("PdcRound"), 400),
-            (ItemDesignId::from("ResearchPack"), 2),
+            (ItemDesignId::from("base/HullPlate"), 12),
+            (ItemDesignId::from("base/Rations"), 5),
+            (ItemDesignId::from("base/IronOre"), 60),
+            (ItemDesignId::from("base/CarbonOre"), 20),
+            (ItemDesignId::from("base/PdcRound"), 400),
+            (ItemDesignId::from("base/ResearchPack"), 2),
         ],
     );
     let tally = hold_tally(&items, hold.stacks());
@@ -1874,13 +1877,13 @@ fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
         assert_eq!(label, "Ref price");
         format!("{figure} {unit}")
     };
-    let rounds = items.design(&ItemDesignId::from("PdcRound"));
+    let rounds = items.design(&ItemDesignId::from("base/PdcRound"));
     assert_eq!(read(rounds), "1 cr");
-    let mut plate = items.design(&ItemDesignId::from("HullPlate")).clone();
+    let mut plate = items.design(&ItemDesignId::from("base/HullPlate")).clone();
     assert_eq!(read(&plate), "27 cr");
     plate.target_price_cr = Some(0);
     assert_eq!(read(&plate), "0 cr");
-    let pack = items.design(&ItemDesignId::from("ResearchPack"));
+    let pack = items.design(&ItemDesignId::from("base/ResearchPack"));
     assert_eq!(read(pack), "None (craft only)");
 }
 
@@ -1892,7 +1895,7 @@ fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
 #[test]
 fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
     let (mut rig, _player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let summary = |world: &mut World| {
         let texts = detail_texts(world);
         texts.first().is_some_and(|text| text == "NOVA")
@@ -1976,7 +1979,7 @@ fn selected_lists(world: &mut World) -> Vec<String> {
 #[test]
 fn in_one_part_the_list_option_returns_from_the_detail_with_the_pick_and_draft_kept() {
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     // A one-line description wider than the pane, as the base items have.
     let items = GameItems::new(test_items().iter().cloned().map(|mut design| {
         if design.id == plate {

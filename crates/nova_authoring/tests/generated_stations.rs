@@ -230,7 +230,11 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
     }
     assert_eq!(
         stocked,
-        BTreeSet::from(["PdcRound".into(), "RailSlug".into(), "Torpedo".into()]),
+        BTreeSet::from([
+            "base/PdcRound".into(),
+            "base/RailSlug".into(),
+            "base/Torpedo".into()
+        ]),
         "the stations between them stock every kind"
     );
 }
@@ -374,14 +378,14 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
         "each id once: {ring0_builds:?}"
     );
     assert!(
-        !built.contains("railgun_lance_section"),
+        !built.contains("base/railgun_lance_section"),
         "a ring-0 station does not build the railgun lance: {built:?}"
     );
 
     let lance = parts
         .parts()
         .iter()
-        .find(|part| part.id() == "railgun_lance_section")
+        .find(|part| part.id() == "base/railgun_lance_section")
         .expect("the base snapshot holds the railgun lance")
         .advancement;
     assert!(lance > 0.0, "the railgun lance is not a ring-0 part");
@@ -390,7 +394,7 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
     let advanced_builds = builds(&parts, &advanced_station.design);
     let built: BTreeSet<&str> = advanced_builds.iter().map(String::as_str).collect();
     assert!(
-        built.contains("railgun_lance_section"),
+        built.contains("base/railgun_lance_section"),
         "{advanced} at {lance} builds the railgun lance it knows: {built:?}"
     );
 }
@@ -412,12 +416,18 @@ fn builds(parts: &ShipPartSnapshot, design: &StationDesign) -> Vec<String> {
 /// census below can land any variant but the heavy lance, which opens past
 /// 0.5.
 const SECOND_TIER: [(&str, &str); 6] = [
-    ("cargo_intake_section", "wide_intake_section"),
-    ("mining_beam_section", "long_mining_beam_section"),
-    ("basic_controller_section", "armoured_controller_section"),
-    ("docking_port_section", "wide_docking_port_section"),
-    ("railgun_lance_section", "heavy_railgun_section"),
-    ("torpedo_section", "dart_torpedo_section"),
+    ("base/cargo_intake_section", "base/wide_intake_section"),
+    ("base/mining_beam_section", "base/long_mining_beam_section"),
+    (
+        "base/basic_controller_section",
+        "base/armoured_controller_section",
+    ),
+    (
+        "base/docking_port_section",
+        "base/wide_docking_port_section",
+    ),
+    ("base/railgun_lance_section", "base/heavy_railgun_section"),
+    ("base/torpedo_section", "base/dart_torpedo_section"),
 ];
 
 /// Every second-tier variant fits the cell its base vacates, and over the

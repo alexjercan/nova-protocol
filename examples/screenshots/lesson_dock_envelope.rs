@@ -445,13 +445,13 @@ fn tender() -> ShipDesign {
     clad(vec![
         part(
             "dock_bow",
-            "docking_port_section",
+            "base/docking_port_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
-        part("bridge", "basic_controller_section", Vec3::ZERO),
-        part("shoulder_port", "light_hull_section", Vec3::NEG_X),
-        part("shoulder_starboard", "light_hull_section", Vec3::X),
-        part("drive", "basic_thruster_section", Vec3::Z),
+        part("bridge", "base/basic_controller_section", Vec3::ZERO),
+        part("shoulder_port", "base/light_hull_section", Vec3::NEG_X),
+        part("shoulder_starboard", "base/light_hull_section", Vec3::X),
+        part("drive", "base/basic_thruster_section", Vec3::Z),
     ])
 }
 
@@ -461,13 +461,13 @@ fn spar() -> ShipDesign {
     clad(vec![
         part(
             "dock_fore",
-            "docking_port_section",
+            "base/docking_port_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
-        part("midships", "reinforced_hull_section", Vec3::ZERO),
-        part("aft", "reinforced_hull_section", Vec3::Z),
-        part("mast_high", "light_hull_section", Vec3::Y),
-        part("mast_low", "light_hull_section", Vec3::NEG_Y),
+        part("midships", "base/reinforced_hull_section", Vec3::ZERO),
+        part("aft", "base/reinforced_hull_section", Vec3::Z),
+        part("mast_high", "base/light_hull_section", Vec3::Y),
+        part("mast_low", "base/light_hull_section", Vec3::NEG_Y),
     ])
 }
 

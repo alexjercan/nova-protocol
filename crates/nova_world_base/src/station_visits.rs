@@ -671,11 +671,11 @@ mod tests {
     const START_CR: u32 = 10_000;
 
     fn ore() -> ItemDesignId {
-        ItemDesignId::from("IronOre")
+        ItemDesignId::from("base/IronOre")
     }
 
     fn rations() -> ItemDesignId {
-        ItemDesignId::from("Rations")
+        ItemDesignId::from("base/Rations")
     }
 
     fn market(target: impl IntoIterator<Item = (ItemDesignId, u32)>) -> TraderMarket {
@@ -1069,7 +1069,7 @@ mod tests {
     #[test]
     fn lawful_station_does_not_buy_contraband_from_a_visitor() {
         let mut rig = Rig::new();
-        let cores = ItemDesignId::from("UnmarkedCores");
+        let cores = ItemDesignId::from("base/UnmarkedCores");
         let items = rig.app.world().resource::<GameItems>().clone();
         rig.app
             .world_mut()

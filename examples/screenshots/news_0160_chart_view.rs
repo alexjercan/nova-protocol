@@ -70,7 +70,7 @@ struct Cli;
 const WORLD_SEED: u32 = 10;
 
 /// The start role the walk flies.
-const ROLE: &str = "transport";
+const ROLE: &str = "base/transport";
 
 /// The station the walk docks at second: in a derelict field, in the
 /// origin's window on [`WORLD_SEED`].

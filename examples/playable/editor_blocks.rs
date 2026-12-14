@@ -54,7 +54,7 @@ fn install_the_demo_mod() {
     let content = std::fs::read_to_string(source)
         .expect("the tutorial ships in the repository")
         .replace("self://", "base/")
-        .replacen("id: \"tutorial\"", "id: \"blocks_tutorial\"", 1);
+        .replacen("id: \"base/tutorial\"", "id: \"blocks_tutorial\"", 1);
     let bundle = format!("{MOD_ID}.bundle.ron");
     let file = format!("{MOD_ID}.content.ron");
     let manifest = format!(

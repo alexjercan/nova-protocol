@@ -225,7 +225,7 @@ id or authored inline.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | design source | required | `Prototype(id: "interceptor")` names a [ship design](../ships/) by id, with this spawn's own `section_patches` over it; `Inline((..))` carries a one-off design (below) |
+| `design` | design source | required | `Prototype(id: "base/interceptor")` names a [ship design](../ships/) by id, with this spawn's own `section_patches` over it; `Inline((..))` carries a one-off design (below) |
 | `controller` | controller | required | who flies it (below) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a ship with no velocity inside a well's reach falls in like anything else |
 | `allegiance` | `Option` side | `None` | side override, strict RON `Some(Neutral)`. Omitted = the controller default: Player ships fight for the player, AI ships are hostile |
@@ -277,7 +277,7 @@ spawn only; it has no runtime action yet.
 ### Inventory
 
 What the ship carries at spawn: a map from item id to stack count, with
-quoted keys (`inventory: {"HullPlate": 8}`; a bare key fails to load). The
+quoted keys (`inventory: {"base/HullPlate": 8}`; a bare key fails to load). The
 field is required; write `inventory: {}` for no cargo. A count of `0` or
 the same item listed twice fails lint and load. An item id no loaded mod
 defines fails lint, then load. The design sets the cargo: 100 kg per
@@ -304,17 +304,17 @@ may replace the definitions. See [Content files](../mod-files/#content-files).
 
 | Item | Mass | Category | Lot | Ask | Bid |
 | --- | --- | --- | --- | --- | --- |
-| `HullPlate` | 10 kg | Repair | 1 | 40 | 30 |
-| `PdcRound` | 0.2 kg | Ammo | 100 | 10 | 7 |
-| `RailSlug` | 20 kg | Ammo | 1 | 40 | 30 |
-| `Torpedo` | 150 kg | Ammo | 1 | 400 | 300 |
-| `StoneOre` | 10 kg | Raw | 1 | 4 | 3 |
-| `IronOre` | 10 kg | Raw | 1 | 16 | 12 |
-| `WaterIce` | 10 kg | Raw | 1 | 12 | 9 |
-| `CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
-| `Rations` | 2 kg | Food | 1 | 8 | 6 |
-| `SalvagedParts` | 25 kg | Parts | 1 | 120 | 90 |
-| `Medkit` | 2 kg | Medical | 1 | 60 | 45 |
+| `base/HullPlate` | 10 kg | Repair | 1 | 40 | 30 |
+| `base/PdcRound` | 0.2 kg | Ammo | 100 | 10 | 7 |
+| `base/RailSlug` | 20 kg | Ammo | 1 | 40 | 30 |
+| `base/Torpedo` | 150 kg | Ammo | 1 | 400 | 300 |
+| `base/StoneOre` | 10 kg | Raw | 1 | 4 | 3 |
+| `base/IronOre` | 10 kg | Raw | 1 | 16 | 12 |
+| `base/WaterIce` | 10 kg | Raw | 1 | 12 | 9 |
+| `base/CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
+| `base/Rations` | 2 kg | Food | 1 | 8 | 6 |
+| `base/SalvagedParts` | 25 kg | Parts | 1 | 120 | 90 |
+| `base/Medkit` | 2 kg | Medical | 1 | 60 | 45 |
 
 Ask and Bid are credits for one lot of items, the same on every ship. A
 trade of a count that is not a whole lot pays its share, rounded up for a
@@ -333,21 +333,21 @@ see [Recipes](../mod-files/#recipes) for the format.
 
 | Item | Mass | Category | Ask | Bid | Made by |
 | --- | --- | --- | --- | --- | --- |
-| `IronPlate` | 16 kg | Material | 40 | 30 | 2 `IronOre`, T1 |
-| `Graphite` | 16 kg | Material | 20 | 15 | 2 `CarbonOre`, T1 |
-| `Water` | 10 kg | Material | 15 | 11 | 1 `WaterIce`, T1 |
-| `Ceramic` | 20 kg | Material | 28 | 21 | 2 `StoneOre`, 1 `Water`, T1 |
-| `Silicon` | 12 kg | Material | 35 | 26 | 2 `StoneOre`, 1 `Graphite`, T1 |
-| `Steel` | 40 kg | Material | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T2 |
-| `CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `Graphite`, T3 |
-| `Frame` | 30 kg | Parts | 100 | 75 | 2 `IronPlate`, T1 |
-| `Panel` | 30 kg | Parts | 84 | 63 | 1 `IronPlate`, 1 `Ceramic`, T1 |
-| `Mechanism` | 40 kg | Parts | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T1 |
-| `Circuit` | 10 kg | Parts | 94 | 70 | 1 `Silicon`, 1 `IronPlate`, T1 |
-| `Nozzle` | 50 kg | Parts | 95 | 71 | 2 `Ceramic`, 1 `Graphite`, T1 |
-| `Capacitor` | 40 kg | Parts | 84 | 63 | 2 `Graphite`, 1 `Ceramic`, T1 |
-| `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, T2 |
-| `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, T3 |
+| `base/IronPlate` | 16 kg | Material | 40 | 30 | 2 `base/IronOre`, T1 |
+| `base/Graphite` | 16 kg | Material | 20 | 15 | 2 `base/CarbonOre`, T1 |
+| `base/Water` | 10 kg | Material | 15 | 11 | 1 `base/WaterIce`, T1 |
+| `base/Ceramic` | 20 kg | Material | 28 | 21 | 2 `base/StoneOre`, 1 `base/Water`, T1 |
+| `base/Silicon` | 12 kg | Material | 35 | 26 | 2 `base/StoneOre`, 1 `base/Graphite`, T1 |
+| `base/Steel` | 40 kg | Material | 124 | 93 | 2 `base/IronPlate`, 1 `base/Graphite`, T2 |
+| `base/CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `base/Graphite`, T3 |
+| `base/Frame` | 30 kg | Parts | 100 | 75 | 2 `base/IronPlate`, T1 |
+| `base/Panel` | 30 kg | Parts | 84 | 63 | 1 `base/IronPlate`, 1 `base/Ceramic`, T1 |
+| `base/Mechanism` | 40 kg | Parts | 124 | 93 | 2 `base/IronPlate`, 1 `base/Graphite`, T1 |
+| `base/Circuit` | 10 kg | Parts | 94 | 70 | 1 `base/Silicon`, 1 `base/IronPlate`, T1 |
+| `base/Nozzle` | 50 kg | Parts | 95 | 71 | 2 `base/Ceramic`, 1 `base/Graphite`, T1 |
+| `base/Capacitor` | 40 kg | Parts | 84 | 63 | 2 `base/Graphite`, 1 `base/Ceramic`, T1 |
+| `base/ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `base/Steel`, 1 `base/Ceramic`, T2 |
+| `base/Composite` | 60 kg | Parts | 342 | 256 | 2 `base/CarbonFibre`, 1 `base/Steel`, T3 |
 
 A generated station stocks the `Material` and `Parts` items whose recipe
 its advancement reaches, see [Craft](../stations/#craft).
@@ -357,7 +357,7 @@ role id: a mod may replace it, or replace its consumable. It has a lot of 1.
 
 | Item | Mass | Category | Ask | Bid | Use |
 | --- | --- | --- | --- | --- | --- |
-| `RepairKit` | 20 kg | Repair | 120 | 90 | `Repair`, the Inventory **Use** button |
+| `base/RepairKit` | 20 kg | Repair | 120 | 90 | `Repair`, the Inventory **Use** button |
 
 Base ships one `Contraband` item. It is not a role id either: a mod may add
 its own `Contraband` items, and a lawful market refuses every one the same
@@ -365,7 +365,7 @@ way.
 
 | Item | Mass | Category | Ask | Bid |
 | --- | --- | --- | --- | --- |
-| `UnmarkedCores` | 10 kg | Contraband | 300 | 240 |
+| `base/UnmarkedCores` | 10 kg | Contraband | 300 | 240 |
 
 The market of a living generated station of a lawful civilization does not
 buy or sell a `Contraband` item; the station still docks the ship that
@@ -374,8 +374,8 @@ any other item. No station stocks one and no job board asks for one. The
 `base/salvage_broker` profile sells them, and an intact generated scavenger
 carries one unit in half of them.
 
-`PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
-round's damage type, not the item. `Torpedo` feeds every torpedo bay type,
+`base/PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
+round's damage type, not the item. `base/Torpedo` feeds every torpedo bay type,
 Serpent, Lance and Dart alike - the bay decides the flight.
 
 ```ron
@@ -383,7 +383,7 @@ Serpent, Lance and Dart alike - the bay decides the flight.
 controller: None,
 allegiance: Some(Neutral),
 inventory: {
-    "HullPlate": 8,
+    "base/HullPlate": 8,
 },
 lootable: true,
 credits: 0,
@@ -437,7 +437,7 @@ SpawnScenarioObject((
         // The shipped interceptor, by id, with this spawn's own flight
         // computer hardened; every other interceptor is untouched.
         design: Prototype(
-            id: "interceptor",
+            id: "base/interceptor",
             section_patches: {
                 "bridge": (config: (health: Some(500.0))),
             },
@@ -461,7 +461,7 @@ kind: Spaceship((
                 id: "bay",
                 position: (0.0, 0.0, 0.0),
                 rotation: (0.0, 0.0, 0.0, 1.0),
-                source: Prototype(id: "torpedo_section"),
+                source: Prototype(id: "base/torpedo_section"),
             ),
         ],
     )),
@@ -487,7 +487,7 @@ SpawnScenarioObject((
             engage_delay: Some(8.0),
         )),
         initial_velocity: (0.0, 0.0, 0.0),
-        design: Prototype(id: "patrol_picket"),
+        design: Prototype(id: "base/patrol_picket"),
         inventory: {},
         lootable: false,
         credits: 2000,
@@ -616,7 +616,7 @@ keyed by. An edit no patch can say falls back to an `Inline` copy.
 // A catalog mount that carries one dry magazine on this build.
 (id: "turret_port", position: (1.2, 0.7, 0.5), rotation: (0.0, 0.0, 0.0, 1.0),
  source: Prototype(
-     id: "pdc_kinetic_turret_section",
+     id: "base/pdc_kinetic_turret_section",
      patch: (
          health: Some(90.0),
          kind: Some(Turret((
@@ -660,9 +660,9 @@ are fixed by what a station is.
 SpawnScenarioObject((
     base: (id: "waystation", name: "WAYSTATION", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
     kind: Station((
-        design: Prototype("block_waystation"),
+        design: Prototype("base/block_waystation"),
         advancement: 0.25,
-        inventory: {"HullPlate": 8, "Rations": 20},
+        inventory: {"base/HullPlate": 8, "base/Rations": 20},
         credits: 5000,
         allegiance: Neutral,
         derelict: false,

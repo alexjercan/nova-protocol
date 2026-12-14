@@ -1,6 +1,6 @@
 [
     Station((
-        id: "block_waystation",
+        id: "base/block_waystation",
         name: "Waystation",
         about: "A plated two-deck block with a bridge set into the top deck, a second flight computer in the lower deck and a docking collar off the port flank. Ships dock to rebuild, refit, trade, craft and leave cargo in its store.",
         design: (
@@ -20,7 +20,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -37,7 +37,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -54,7 +54,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -71,7 +71,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -88,7 +88,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -105,7 +105,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -122,7 +122,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -139,7 +139,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -156,7 +156,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -173,7 +173,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -190,7 +190,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -207,7 +207,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -224,7 +224,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -241,7 +241,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -258,7 +258,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -275,7 +275,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "reinforced_hull_section",
+                            id: "base/reinforced_hull_section",
                         ),
                     ),
                     (
@@ -292,7 +292,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "basic_controller_section",
+                            id: "base/basic_controller_section",
                         ),
                     ),
                     (
@@ -309,7 +309,7 @@
                             1.0,
                         ),
                         source: Prototype(
-                            id: "basic_controller_section",
+                            id: "base/basic_controller_section",
                         ),
                     ),
                     (
@@ -326,7 +326,7 @@
                             0.70710677,
                         ),
                         source: Prototype(
-                            id: "docking_port_section",
+                            id: "base/docking_port_section",
                         ),
                     ),
                 ],

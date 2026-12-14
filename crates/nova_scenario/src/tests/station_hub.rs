@@ -82,7 +82,7 @@ fn station_design() -> StationDesign {
                     &format!("hull_{x}_{y}_{z}"),
                     Vec3::new(x as f32, y as f32, z as f32),
                     Quat::IDENTITY,
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                 ));
             }
         }
@@ -91,16 +91,16 @@ fn station_design() -> StationDesign {
         "bridge",
         Vec3::new(1.0, 3.0, 2.0),
         Quat::IDENTITY,
-        "basic_controller_section",
+        "base/basic_controller_section",
     ));
     sections.push(section(
         "gun",
         Vec3::new(3.0, 3.0, 2.0),
         Quat::IDENTITY,
-        "pdc_kinetic_turret_section",
+        "base/pdc_kinetic_turret_section",
     ));
     for (id, position, rotation) in collars() {
-        sections.push(section(id, position, rotation, "docking_port_section"));
+        sections.push(section(id, position, rotation, "base/docking_port_section"));
     }
     StationDesign {
         hull: ShipDesign {
@@ -117,14 +117,14 @@ fn tender_design() -> ShipDesignPrototype {
         "collar",
         Vec3::ZERO,
         Quat::IDENTITY,
-        "docking_port_section",
+        "base/docking_port_section",
     )];
     for z in 1..4 {
         sections.push(section(
             &format!("hull_{z}"),
             Vec3::new(0.0, 0.0, z as f32),
             Quat::IDENTITY,
-            "reinforced_hull_section",
+            "base/reinforced_hull_section",
         ));
     }
     ShipDesignPrototype {

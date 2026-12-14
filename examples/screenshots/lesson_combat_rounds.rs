@@ -214,14 +214,14 @@ fn the_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
             sections,
             "kinetic_rig",
             "Kinetic PDC",
-            "pdc_kinetic_turret_section",
+            "base/pdc_kinetic_turret_section",
             KINETIC_LANE_Y,
         ),
         shooter(
             sections,
             "pierce_rig",
             "Pierce PDC",
-            "pdc_pierce_turret_section",
+            "base/pdc_pierce_turret_section",
             PIERCE_LANE_Y,
         ),
     ];
@@ -269,10 +269,10 @@ fn shooter(
     lane_y: Meters,
 ) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("spine", "light_hull_section", Vec3::ZERO),
+        SectionSpec::new("spine", "base/light_hull_section", Vec3::ZERO),
         SectionSpec::new(
             "controller",
-            "basic_controller_section",
+            "base/basic_controller_section",
             Vec3::new(0.0, 0.0, 1.0),
         ),
         SectionSpec::new("mount", turret, Vec3::new(0.0, TURRET_MOUNT_Y, 0.0)),
@@ -314,7 +314,11 @@ fn plate(
         kind: ScenarioObjectKind::Spaceship(fixtures::ship(
             sections,
             SpaceshipController::None,
-            &[SectionSpec::new("plate", "light_hull_section", Vec3::ZERO)],
+            &[SectionSpec::new(
+                "plate",
+                "base/light_hull_section",
+                Vec3::ZERO,
+            )],
         )),
     }
 }

@@ -58,7 +58,7 @@ fn the_two_cell_bay_becomes_a_pair_of_tiles_joined_across_their_shared_face() {
             tiles[*index]
                 .part
                 .as_ref()
-                .is_some_and(|part| part.prototype == "torpedo_section")
+                .is_some_and(|part| part.prototype == "base/torpedo_section")
         })
         .collect();
     assert!(
@@ -67,7 +67,7 @@ fn the_two_cell_bay_becomes_a_pair_of_tiles_joined_across_their_shared_face() {
          generated hull of bays"
     );
 
-    let hull = upright_tile(tiles, "reinforced_hull_section").expect("the hull cube tiles");
+    let hull = upright_tile(tiles, "base/reinforced_hull_section").expect("the hull cube tiles");
     for &index in &bays {
         let tile = &tiles[index];
         let joints: Vec<usize> = (0..FACES.len())
@@ -113,7 +113,7 @@ fn generated_hulls_roll_two_cell_bays() {
     let (sections, tiles) = catalog_tiles();
     let carries_bay = |hull: &ShipDesign| {
         hull.sections.iter().any(|section| {
-            matches!(&section.source, SectionSource::Prototype { id, .. } if id == "torpedo_section")
+            matches!(&section.source, SectionSource::Prototype { id, .. } if id == "base/torpedo_section")
         })
     };
     let armed = (0..64)
@@ -167,7 +167,7 @@ fn a_plan_drawing_a_bay_that_fires_off_axis_is_refused_with_the_id_in_the_line()
     let mut catalog = nova_authoring::generation::build_section_catalog();
     let bay = catalog
         .iter()
-        .find(|section| section.base.id == "torpedo_section")
+        .find(|section| section.base.id == "base/torpedo_section")
         .expect("the shipped catalog has the two-cell bay")
         .clone();
     let oblique = |mut section: SectionConfig, id: &str| {
@@ -266,7 +266,7 @@ fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographe
 
 /// The lance the test above cuts in half: three cells long, so a zone boundary
 /// can fall inside it.
-const LANCE: &str = "railgun_lance_section";
+const LANCE: &str = "base/railgun_lance_section";
 
 /// Every hull the collapse hands out is one the game would ACCEPT. The check
 /// is the game's own lint, not a copy of it.
@@ -406,7 +406,7 @@ fn plan_driven_by(
     let aim = plan
         .parts
         .iter()
-        .find(|part| part.prototype == "basic_thruster_section")
+        .find(|part| part.prototype == "base/basic_thruster_section")
         .and_then(|part| part.aim);
     assert!(
         aim.is_some(),
@@ -436,8 +436,8 @@ fn plan_driven_by(
 fn a_drive_wider_than_one_cell_is_read_as_a_block_of_joined_cells() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     for (id, span) in [
-        ("vector_thruster_section", UVec3::new(3, 3, 2)),
-        ("capital_thruster_section", UVec3::new(5, 5, 3)),
+        ("base/vector_thruster_section", UVec3::new(3, 3, 2)),
+        ("base/capital_thruster_section", UVec3::new(5, 5, 3)),
     ] {
         let set = TileSet::build(&sections, &plan_driven_by(&sections, id, 7, 7, 15))
             .unwrap_or_else(|why| panic!("'{id}' reads against the catalog: {why}"));
@@ -499,8 +499,8 @@ fn a_drive_bigger_than_one_cell_reaches_the_transom_of_every_hull() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     for (id, half_width, height, length) in [
         // The 3x3x2 fits the grid the game already ships.
-        ("vector_thruster_section", 4, 5, 11),
-        ("capital_thruster_section", 6, 5, 13),
+        ("base/vector_thruster_section", 4, 5, 11),
+        ("base/capital_thruster_section", 6, 5, 13),
     ] {
         let plan = plan_driven_by(&sections, id, half_width, height, length);
         let set = TileSet::build(&sections, &plan).expect("the plan builds");
@@ -548,7 +548,7 @@ fn a_drive_bigger_than_one_cell_reaches_the_transom_of_every_hull() {
 fn a_bare_transom_leaves_the_seeded_drive_bolted_to_the_keel() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
-    plan.keel.bow_gun = Some("railgun_lance_section".to_string());
+    plan.keel.bow_gun = Some("base/railgun_lance_section".to_string());
     let set = TileSet::build(&sections, &plan).expect("the plan builds");
     let drive = plan.keel.stern_drive.clone();
     // The shipped drive is one cell, so `seed_stern` writes it to the column
@@ -580,9 +580,9 @@ fn a_grid_too_small_for_its_stern_drive_says_how_big_it_has_to_be() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     for (id, half_width, height, length, wanted) in [
         // 5 across needs a sixth column for the seam beside it.
-        ("capital_thruster_section", 4, 5, 11, "needs 6"),
-        ("capital_thruster_section", 6, 4, 11, "needs 5"),
-        ("capital_thruster_section", 6, 5, 3, "needs 4"),
+        ("base/capital_thruster_section", 4, 5, 11, "needs 6"),
+        ("base/capital_thruster_section", 6, 4, 11, "needs 5"),
+        ("base/capital_thruster_section", 6, 5, 3, "needs 4"),
     ] {
         let plan = plan_driven_by(&sections, id, half_width, height, length);
         let refused = TileSet::build(&sections, &plan)
@@ -608,7 +608,7 @@ fn a_grid_too_small_for_its_stern_drive_says_how_big_it_has_to_be() {
 fn a_seeded_bow_gun_stands_on_the_nose_of_every_hull() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
-    plan.keel.bow_gun = Some("railgun_lance_section".to_string());
+    plan.keel.bow_gun = Some("base/railgun_lance_section".to_string());
     let set = TileSet::build(&sections, &plan).expect("the plan builds");
 
     for seed in 0..8u64 {
@@ -619,7 +619,7 @@ fn a_seeded_bow_gun_stands_on_the_nose_of_every_hull() {
             .sections
             .iter()
             .filter(|section| {
-                matches!(&section.source, SectionSource::Prototype { id: p, .. } if p == "railgun_lance_section")
+                matches!(&section.source, SectionSource::Prototype { id: p, .. } if p == "base/railgun_lance_section")
             })
             .collect();
         assert_eq!(
@@ -658,7 +658,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
     ] {
         let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
         for part in &mut plan.parts {
-            if part.prototype.starts_with("pdc_") {
+            if part.prototype.starts_with("base/pdc_") {
                 part.zone = Some(zone);
             }
         }
@@ -672,7 +672,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
                 let SectionSource::Prototype { id, .. } = &section.source else {
                     continue;
                 };
-                if !id.starts_with("pdc_") {
+                if !id.starts_with("base/pdc_") {
                     continue;
                 }
                 seen += 1;
@@ -694,7 +694,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
 fn a_grid_whose_two_seeded_ends_meet_is_refused() {
     let sections = GameSections(nova_authoring::generation::build_section_catalog());
     let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
-    plan.keel.bow_gun = Some("railgun_lance_section".to_string());
+    plan.keel.bow_gun = Some("base/railgun_lance_section".to_string());
     plan.grid.length = 4;
     let Err(refusal) = TileSet::build(&sections, &plan) else {
         panic!("a grid 4 cells long holds no keel between the two seeded ends");
@@ -706,7 +706,7 @@ fn a_grid_whose_two_seeded_ends_meet_is_refused() {
 
     // A spinal gun stands in the keel COLUMN, so it cannot be a block.
     let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
-    plan.keel.bow_gun = Some("vector_thruster_section".to_string());
+    plan.keel.bow_gun = Some("base/vector_thruster_section".to_string());
     let Err(refusal) = TileSet::build(&sections, &plan) else {
         panic!("a 3x3x2 block cannot stand in the keel column as a spinal gun");
     };

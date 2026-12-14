@@ -106,8 +106,8 @@ mod tests {
     #[test]
     fn a_take_posts_one_pickup_line_per_stack_in_order_and_another_hulls_take_posts_nothing() {
         let (mut app, intake, other_intake) = tick_app();
-        let plate = ItemDesignId::from("HullPlate");
-        let ore = ItemDesignId::from("StoneOre");
+        let plate = ItemDesignId::from("base/HullPlate");
+        let ore = ItemDesignId::from("base/StoneOre");
         take(&mut app, intake, &[(&plate, 2, 6), (&ore, 30, 70)]);
         let posted_notices = posted(&mut app);
         let expected = [(&plate, 2, 6), (&ore, 30, 70)];

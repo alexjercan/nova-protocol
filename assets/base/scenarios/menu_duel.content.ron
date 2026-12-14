@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "menu_duel",
+        id: "base/menu_duel",
         name: "Duel Cycle",
         description: "An interceptor and a raider duel; a siege torpedo erases the winner; repeat.",
         cubemap: "self://textures/cubemap.png",
@@ -306,7 +306,7 @@
                                                 ],
                                             ),
                                             kind: Torpedo((
-                                                ammo: "Torpedo",
+                                                ammo: "base/Torpedo",
                                                 render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
                                                 spawn_offset: (
                                                     0.0,
@@ -498,7 +498,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "interceptor",
+                                id: "base/interceptor",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -552,7 +552,7 @@
                             ),
                             allegiance: Some(Player),
                             inventory: {
-                                "PdcRound": 2000,
+                                "base/PdcRound": 2000,
                             },
                             lootable: false,
                             credits: 2000,
@@ -576,7 +576,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "raider",
+                                id: "base/raider",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -627,7 +627,7 @@
                                 0.0,
                             ),
                             inventory: {
-                                "PdcRound": 2000,
+                                "base/PdcRound": 2000,
                             },
                             lootable: false,
                             credits: 2000,

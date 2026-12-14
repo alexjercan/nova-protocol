@@ -10,7 +10,7 @@ use super::*;
 use crate::icons::InterfaceIcons;
 
 fn pack() -> ItemDesignId {
-    ItemDesignId::from("ResearchPack")
+    ItemDesignId::from("base/ResearchPack")
 }
 
 fn node(
@@ -174,14 +174,14 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
 fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
     let recipe = |id: &str, output: &str| RecipeDesign {
         id: RecipeDesignId::from(id),
-        inputs: vec![(ItemDesignId::from("IronPlate"), 2)],
+        inputs: vec![(ItemDesignId::from("base/IronPlate"), 2)],
         output: RecipeOutput::Item(ItemDesignId::from(output), 1),
         duration_secs: Some(8.0),
     };
     let recipes = GameRecipes::new([
-        recipe("test/steel", "Steel"),
-        recipe("test/pack", "ResearchPack"),
-        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("Panel", 2)]),
+        recipe("test/steel", "base/Steel"),
+        recipe("test/pack", "base/ResearchPack"),
+        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("base/Panel", 2)]),
     ]);
     let sections = GameSections(vec![SectionConfig {
         base: BaseSectionConfig {

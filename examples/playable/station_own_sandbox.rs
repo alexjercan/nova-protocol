@@ -88,7 +88,7 @@ struct Cli;
 /// holds a living Neutral station outside the origin's cell.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as: the scavenger's salvage hauler.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// What the player holds above the station's price, to trade at it after.
 const SPARE_CREDITS: u32 = 50_000;
 /// How far from the station a ship gets a hostility line, engine units:

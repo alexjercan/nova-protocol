@@ -81,9 +81,9 @@ const MECHANISM_ASK: u32 = 124;
 const PRICE: u32 = RECIPE_CREDITS + FRAME_ASK + MECHANISM_ASK;
 
 /// Item ids the recipe names.
-const PANEL: &str = "Panel";
-const MECHANISM: &str = "Mechanism";
-const FRAME: &str = "Frame";
+const PANEL: &str = "base/Panel";
+const MECHANISM: &str = "base/Mechanism";
+const FRAME: &str = "base/Frame";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -204,21 +204,31 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", "docking_port_section", Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", "basic_thruster_section", Vec3::Z, Quat::IDENTITY),
+                section(
+                    "port",
+                    "base/docking_port_section",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                ),
+                section(
+                    "drive",
+                    "base/basic_thruster_section",
+                    Vec3::Z,
+                    Quat::IDENTITY,
+                ),
                 section(
                     LOST_PDC,
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                     Quat::IDENTITY,
                 ),
@@ -226,7 +236,7 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
                 // against the controller's starboard face.
                 section(
                     KEPT_PDC,
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.75, 0.0, 0.0),
                     Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
                 ),

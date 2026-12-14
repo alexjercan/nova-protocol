@@ -773,7 +773,7 @@
             ]),
         ),
         kind: Torpedo((
-            ammo: "Torpedo",
+            ammo: "base/Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_starboard.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -887,7 +887,7 @@
             ]),
         ),
         kind: Torpedo((
-            ammo: "Torpedo",
+            ammo: "base/Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_starboard.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1001,7 +1001,7 @@
             ]),
         ),
         kind: Torpedo((
-            ammo: "Torpedo",
+            ammo: "base/Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_port.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1115,7 +1115,7 @@
             ]),
         ),
         kind: Torpedo((
-            ammo: "Torpedo",
+            ammo: "base/Torpedo",
             render_mesh: Some("self://gltf/parts/cargob/pod_port.glb#Scene0"),
             render_mesh_transform: Some((
                 position: (
@@ -1889,7 +1889,7 @@
             ],
         ),
         kind: Turret((
-            ammo: "PdcRound",
+            ammo: "base/PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2076,7 +2076,7 @@
             ],
         ),
         kind: Turret((
-            ammo: "PdcRound",
+            ammo: "base/PdcRound",
             root: (
                 offset: (
                     0.0,
@@ -2204,7 +2204,7 @@
         name: "Racer frames",
         about: "The Racer's engines, wings, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
+        costs: [(item: "base/ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_racer_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_racer_engine_port"),
@@ -2221,7 +2221,7 @@
         name: "Cargo B frames",
         about: "The Cargo B engines, pods, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
+        costs: [(item: "base/ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_cargob_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_cargob_engine_port"),
@@ -2240,7 +2240,7 @@
         name: "Cargo A frames",
         about: "The Cargo A engines, pods, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
+        costs: [(item: "base/ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_cargoa_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_cargoa_engine_port"),
@@ -2257,7 +2257,7 @@
         name: "Ledger PDCs",
         about: "The campaign PDC mounts.",
         needs: ["base/t1_core"],
-        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
+        costs: [(item: "base/ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_ledger_pdc"),
             UnlockRecipe("the-ledger/assemble_ledger_pdc_patrol"),
@@ -2267,9 +2267,9 @@
     Recipe((
         id: "the-ledger/assemble_racer_engine_starboard",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("racer_engine_starboard"),
         duration_secs: None,
@@ -2277,9 +2277,9 @@
     Recipe((
         id: "the-ledger/assemble_racer_engine_port",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("racer_engine_port"),
         duration_secs: None,
@@ -2287,8 +2287,8 @@
     Recipe((
         id: "the-ledger/assemble_racer_wing_starboard",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("racer_wing_starboard"),
         duration_secs: None,
@@ -2296,8 +2296,8 @@
     Recipe((
         id: "the-ledger/assemble_racer_wing_port",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("racer_wing_port"),
         duration_secs: None,
@@ -2305,8 +2305,8 @@
     Recipe((
         id: "the-ledger/assemble_racer_nose",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("racer_nose"),
         duration_secs: None,
@@ -2314,8 +2314,8 @@
     Recipe((
         id: "the-ledger/assemble_racer_tail",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("racer_tail"),
         duration_secs: None,
@@ -2323,8 +2323,8 @@
     Recipe((
         id: "the-ledger/assemble_racer_fuselage",
         inputs: [
-            ("Circuit", 2),
-            ("Panel", 1),
+            ("base/Circuit", 2),
+            ("base/Panel", 1),
         ],
         output: Section("racer_fuselage"),
         duration_secs: None,
@@ -2332,9 +2332,9 @@
     Recipe((
         id: "the-ledger/assemble_cargob_engine_starboard",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("cargob_engine_starboard"),
         duration_secs: None,
@@ -2342,9 +2342,9 @@
     Recipe((
         id: "the-ledger/assemble_cargob_engine_port",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("cargob_engine_port"),
         duration_secs: None,
@@ -2352,10 +2352,10 @@
     Recipe((
         id: "the-ledger/assemble_cargob_pod_starboard",
         inputs: [
-            ("Circuit", 1),
-            ("Frame", 2),
-            ("Mechanism", 1),
-            ("Panel", 2),
+            ("base/Circuit", 1),
+            ("base/Frame", 2),
+            ("base/Mechanism", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_pod_starboard"),
         duration_secs: None,
@@ -2363,10 +2363,10 @@
     Recipe((
         id: "the-ledger/assemble_cargob_pod_starboard_lance",
         inputs: [
-            ("Circuit", 1),
-            ("Frame", 2),
-            ("Mechanism", 1),
-            ("Panel", 2),
+            ("base/Circuit", 1),
+            ("base/Frame", 2),
+            ("base/Mechanism", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_pod_starboard_lance"),
         duration_secs: None,
@@ -2374,10 +2374,10 @@
     Recipe((
         id: "the-ledger/assemble_cargob_pod_port",
         inputs: [
-            ("Circuit", 1),
-            ("Frame", 2),
-            ("Mechanism", 1),
-            ("Panel", 2),
+            ("base/Circuit", 1),
+            ("base/Frame", 2),
+            ("base/Mechanism", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_pod_port"),
         duration_secs: None,
@@ -2385,10 +2385,10 @@
     Recipe((
         id: "the-ledger/assemble_cargob_pod_port_lance",
         inputs: [
-            ("Circuit", 1),
-            ("Frame", 2),
-            ("Mechanism", 1),
-            ("Panel", 2),
+            ("base/Circuit", 1),
+            ("base/Frame", 2),
+            ("base/Mechanism", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_pod_port_lance"),
         duration_secs: None,
@@ -2396,8 +2396,8 @@
     Recipe((
         id: "the-ledger/assemble_cargob_nose",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_nose"),
         duration_secs: None,
@@ -2405,8 +2405,8 @@
     Recipe((
         id: "the-ledger/assemble_cargob_tail",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargob_tail"),
         duration_secs: None,
@@ -2414,8 +2414,8 @@
     Recipe((
         id: "the-ledger/assemble_cargob_fuselage",
         inputs: [
-            ("Circuit", 2),
-            ("Panel", 1),
+            ("base/Circuit", 2),
+            ("base/Panel", 1),
         ],
         output: Section("cargob_fuselage"),
         duration_secs: None,
@@ -2423,9 +2423,9 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_engine_starboard",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("cargoa_engine_starboard"),
         duration_secs: None,
@@ -2433,9 +2433,9 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_engine_port",
         inputs: [
-            ("Frame", 1),
-            ("Nozzle", 1),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Nozzle", 1),
+            ("base/Panel", 1),
         ],
         output: Section("cargoa_engine_port"),
         duration_secs: None,
@@ -2443,8 +2443,8 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_pod_starboard",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargoa_pod_starboard"),
         duration_secs: None,
@@ -2452,8 +2452,8 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_pod_port",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargoa_pod_port"),
         duration_secs: None,
@@ -2461,8 +2461,8 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_nose",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargoa_nose"),
         duration_secs: None,
@@ -2470,8 +2470,8 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_tail",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("cargoa_tail"),
         duration_secs: None,
@@ -2479,8 +2479,8 @@
     Recipe((
         id: "the-ledger/assemble_cargoa_fuselage",
         inputs: [
-            ("Circuit", 2),
-            ("Panel", 1),
+            ("base/Circuit", 2),
+            ("base/Panel", 1),
         ],
         output: Section("cargoa_fuselage"),
         duration_secs: None,
@@ -2488,9 +2488,9 @@
     Recipe((
         id: "the-ledger/assemble_ledger_pdc",
         inputs: [
-            ("Frame", 1),
-            ("Mechanism", 2),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Mechanism", 2),
+            ("base/Panel", 1),
         ],
         output: Section("ledger_pdc"),
         duration_secs: None,
@@ -2498,9 +2498,9 @@
     Recipe((
         id: "the-ledger/assemble_ledger_pdc_patrol",
         inputs: [
-            ("Frame", 1),
-            ("Mechanism", 2),
-            ("Panel", 1),
+            ("base/Frame", 1),
+            ("base/Mechanism", 2),
+            ("base/Panel", 1),
         ],
         output: Section("ledger_pdc_patrol"),
         duration_secs: None,

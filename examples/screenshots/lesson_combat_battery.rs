@@ -313,7 +313,7 @@ fn the_battery(
     sections: &GameSections,
     ships: &GameShipDesigns,
 ) -> ScenarioConfig {
-    let player_hull = kit::catalog_ship(ships, "interceptor");
+    let player_hull = kit::catalog_ship(ships, "base/interceptor");
     let player = hollow::ship(
         PLAYER_ID,
         "Player Ship",
@@ -333,7 +333,7 @@ fn the_battery(
         // gauge only exists for a section that carries a `SectionAmmo`, so a
         // rig with unlimited guns has nothing for this lesson to photograph.
         player_hull,
-        ShipInventoryStock::new([("PdcRound".into(), PDC_RESERVE)]),
+        ShipInventoryStock::new([("base/PdcRound".into(), PDC_RESERVE)]),
     );
 
     let boats: Vec<EventActionConfig> = BOAT_IDS
@@ -463,7 +463,7 @@ fn loaded_plus_reserve(world: &mut World) -> (u32, u32) {
     let reserve = world
         .get::<ShipInventory>(player)
         .expect("every ship root carries a ShipInventory")
-        .count(&"PdcRound".into());
+        .count(&"base/PdcRound".into());
     (loaded, reserve)
 }
 

@@ -88,14 +88,14 @@ fn layered_target(
         .map(|layer| {
             SectionSpec::new(
                 format!("layer_{layer}"),
-                "light_hull_section",
+                "base/light_hull_section",
                 Vec3::new(0.0, 0.0, -(layer as f32)),
             )
         })
         .collect();
     specs.push(SectionSpec::new(
         "controller",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::new(0.0, 0.0, -6.0),
     ));
     let ship = fixtures::ship(sections, SpaceshipController::None, &specs);

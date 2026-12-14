@@ -189,7 +189,7 @@ nineteen item kinds:
             description: "A custom armor block.",
             health: 150.0,
             density: 1.0,
-            strip_keep: Some("Panel"),
+            strip_keep: Some("base/Panel"),
         ),
         kind: Hull((
             render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
@@ -197,7 +197,7 @@ nineteen item kinds:
     )),
     Recipe((
         id: "my_mod/assemble_hull",
-        inputs: [("Frame", 1), ("Panel", 1)],
+        inputs: [("base/Frame", 1), ("base/Panel", 1)],
         output: Section("my_mod_hull"),
         duration_secs: None,
     )),
@@ -217,8 +217,8 @@ nineteen item kinds:
         name: "Courier",
         icon: Container,
         about: "A light freighter with no weapons.",
-        hull: "light_freighter",
-        kit: (credits: 2000, stock: {"Rations": 50}),
+        hull: "base/light_freighter",
+        kit: (credits: 2000, stock: {"base/Rations": 50}),
 
         goal: (
             title: "Courier runs",
@@ -256,12 +256,12 @@ nineteen item kinds:
     )),
     Recipe((
         id: "my_mod/survey_core",
-        inputs: [("SalvagedParts", 1)],
+        inputs: [("base/SalvagedParts", 1)],
         output: Item("my_mod/survey_core", 1),
         duration_secs: Some(12.0),
     )),
     Consumable((
-        item: "RepairKit",
+        item: "base/RepairKit",
         effect: Repair(
             health: 120.0,
             duration_secs: 12.0,
@@ -321,8 +321,8 @@ instant assembly costs to [Hull](../sections/#build-recipe). The base iron plate
 ```ron
 Recipe((
     id: "base/iron_plate",
-    inputs: [("IronOre", 2)],
-    output: Item("IronPlate", 1),
+    inputs: [("base/IronOre", 2)],
+    output: Item("base/IronPlate", 1),
     duration_secs: Some(6.0),
 )),
 ```
@@ -373,7 +373,7 @@ ResearchNode((
     needs: ["base/t1_core"],
     units: 15,
     unit_secs: 20.0,
-    packs: {"ResearchPack": 1},
+    packs: {"base/ResearchPack": 1},
     effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
     repeats: false,
 )),
@@ -414,8 +414,8 @@ is `item`. Every field is required.
 |---|---|---|
 | `Repair` | `health`, `duration_secs` | heals `health` over `duration_secs` on the game clock, each tick to the live, enabled section with the lowest health share. Never a lost section. Ends early when nothing is damaged, and the rest is lost |
 
-The base game makes `RepairKit` usable:
-`Consumable((item: "RepairKit", effect: Repair(health: 80.0, duration_secs: 10.0)))`.
+The base game makes `base/RepairKit` usable:
+`Consumable((item: "base/RepairKit", effect: Repair(health: 80.0, duration_secs: 10.0)))`.
 A consumable for an item another pack already made usable replaces it whole,
 as the example above does. A mod may make several items repair consumables;
 a ship runs one repair at a time.

@@ -55,7 +55,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 const WRECK_ID: &str = "tumbling_raider";
 const WRECK_NAME: &str = "RAIDER WRECK";
 /// The catalog hull of the wreck.
-const WRECK_HULL: &str = "raider";
+const WRECK_HULL: &str = "base/raider";
 /// The design id of the wreck's one flight computer.
 const WRECK_COMPUTER: &str = "bridge";
 /// Where the wreck drifts at start, meters.

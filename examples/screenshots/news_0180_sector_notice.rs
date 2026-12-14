@@ -52,7 +52,7 @@ struct Cli {
 const WORLD_SEED: u32 = 2;
 
 /// The start role the still flies.
-const ROLE: &str = "military";
+const ROLE: &str = "base/military";
 
 /// How far short of the cell face the walk puts the ship.
 const STANDOFF: Meters = Meters(200.0);

@@ -30,31 +30,31 @@ pub use block::{
 
 /// The industrial start hull: a work boat with a mining emitter on a bow
 /// boom, a cargo intake and a flank collar. Unarmed.
-pub const MINING_TUG_SHIP_ID: &str = "mining_tug";
+pub const MINING_TUG_SHIP_ID: &str = "base/mining_tug";
 /// The scavenger start hull: the biggest start hold, a cargo intake, one
 /// point-defense mount, a mining emitter and a flank collar.
-pub const SALVAGE_HAULER_SHIP_ID: &str = "salvage_hauler";
+pub const SALVAGE_HAULER_SHIP_ID: &str = "base/salvage_hauler";
 /// The transport start hull: a cab on a two-deck neck and a box hold of light
 /// plate on five bell drives, a cargo intake, a flank collar, unarmed.
-pub const LIGHT_FREIGHTER_SHIP_ID: &str = "light_freighter";
+pub const LIGHT_FREIGHTER_SHIP_ID: &str = "base/light_freighter";
 /// The bounty hunter start hull: two point-defense mounts and a cargo intake.
-pub const INTERCEPTOR_SHIP_ID: &str = "interceptor";
+pub const INTERCEPTOR_SHIP_ID: &str = "base/interceptor";
 /// The pirate start hull: two point-defense mounts and a cargo intake.
-pub const RAIDER_SHIP_ID: &str = "raider";
+pub const RAIDER_SHIP_ID: &str = "base/raider";
 /// The military start hull: two point-defense mounts, a torpedo bay, a cargo
 /// intake and two collars on light plate.
-pub const PATROL_PICKET_SHIP_ID: &str = "patrol_picket";
+pub const PATROL_PICKET_SHIP_ID: &str = "base/patrol_picket";
 /// The tutorial range's hull: one nose point-defense mount on light plate.
 /// Scenario-only, with no cargo intake.
-pub const TRAINING_PICKET_SHIP_ID: &str = "training_picket";
+pub const TRAINING_PICKET_SHIP_ID: &str = "base/training_picket";
 /// The Line Warship class, the military goal: six point-defense mounts, a
 /// railgun, two torpedo bays and two collars.
-pub const LINE_WARSHIP_SHIP_ID: &str = "line_warship";
+pub const LINE_WARSHIP_SHIP_ID: &str = "base/line_warship";
 /// A yard-fitted freighter with its stern and drive gone: a derelict to dock
 /// with.
-pub const FREIGHTER_DERELICT_SHIP_ID: &str = "freighter_derelict";
+pub const FREIGHTER_DERELICT_SHIP_ID: &str = "base/freighter_derelict";
 /// Loose debris plating: no computer, drive or gun.
-pub const DEBRIS_PLATE_SHIP_ID: &str = "debris_plate";
+pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 
 /// Every shipped ship, in stable generated-content order.
 pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {

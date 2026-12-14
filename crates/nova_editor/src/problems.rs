@@ -574,7 +574,7 @@ mod tests {
                 name: OnDocked,
                 once: true,
                 actions: [
-                    PostJob((station: "$id", key: "ore_run", item: "IronOre", count: 4, reward_cr: 250)),
+                    PostJob((station: "$id", key: "ore_run", item: "base/IronOre", count: 4, reward_cr: 250)),
                 ],
             ),
         ],

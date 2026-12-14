@@ -237,15 +237,19 @@ fn lance_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfi
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![
-                at(LANCE_ID, "railgun_lance_section", Vec3::new(0.0, 0.0, -1.0)),
+                at(
+                    LANCE_ID,
+                    "base/railgun_lance_section",
+                    Vec3::new(0.0, 0.0, -1.0),
+                ),
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],

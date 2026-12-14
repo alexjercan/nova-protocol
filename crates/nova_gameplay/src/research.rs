@@ -1769,7 +1769,7 @@ mod tests {
     use super::*;
 
     fn pack_id() -> ItemDesignId {
-        ItemDesignId::from("ResearchPack")
+        ItemDesignId::from("base/ResearchPack")
     }
 
     fn linear_repeat_scale(slope: f64) -> Expr {
@@ -1855,8 +1855,8 @@ mod tests {
 
     #[test]
     fn parallel_cost_lines_advance_independently_and_pause_only_unsupplied_lines() {
-        let pack_a = ItemDesignId::from("IronPlate");
-        let pack_b = ItemDesignId::from("Steel");
+        let pack_a = ItemDesignId::from("base/IronPlate");
+        let pack_b = ItemDesignId::from("base/Steel");
         let tree = GameResearchTree::new([
             ResearchNodeDesign {
                 needs: Vec::new(),

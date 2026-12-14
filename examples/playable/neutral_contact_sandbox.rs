@@ -67,10 +67,10 @@ const RAIDER_ID: &str = "neutral_contact_raider";
 /// Scenario id of the Neutral station.
 const STATION_ID: &str = "neutral_contact_station";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "bounty_hunter";
+const PLAYER_ROLE: &str = "base/bounty_hunter";
 /// The start role whose hull and kit the Neutral raider carries: armed, and
 /// with rounds to answer.
-const RAIDER_ROLE: &str = "pirate";
+const RAIDER_ROLE: &str = "base/pirate";
 /// Where the raider holds station: 150 m ahead of the player, a little left
 /// and up, so the chase camera sees it past the player's hull.
 const RAIDER_POSITION: Meters3 = Meters3::new(-50.0, 15.0, -150.0);

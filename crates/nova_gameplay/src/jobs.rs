@@ -3545,14 +3545,14 @@ mod tests {
 
     fn catalog() -> GameItems {
         GameItems::new([
-            item("IronOre", ItemCategoryType::Raw, 16),
-            item("StoneOre", ItemCategoryType::Raw, 4),
-            item("WaterIce", ItemCategoryType::Raw, 12),
-            item("Rations", ItemCategoryType::Food, 8),
-            item("Frame", ItemCategoryType::Parts, 60),
-            item("HullPlate", ItemCategoryType::Repair, 40),
-            item("Medkit", ItemCategoryType::Medical, 60),
-            item("PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/IronOre", ItemCategoryType::Raw, 16),
+            item("base/StoneOre", ItemCategoryType::Raw, 4),
+            item("base/WaterIce", ItemCategoryType::Raw, 12),
+            item("base/Rations", ItemCategoryType::Food, 8),
+            item("base/Frame", ItemCategoryType::Parts, 60),
+            item("base/HullPlate", ItemCategoryType::Repair, 40),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
         ])
     }
 
@@ -3571,13 +3571,13 @@ mod tests {
                 JobWreck {
                     id: body("cluster_1_0_0_hull", 2),
                     name: "Vell derelict".to_string(),
-                    stacks: vec![("Frame".into(), 3), ("Rations".into(), 5)],
+                    stacks: vec![("base/Frame".into(), 3), ("base/Rations".into(), 5)],
                     leg_m: 4_200,
                 },
                 JobWreck {
                     id: body("cluster_1_0_0_hull", 4),
                     name: "Harrow derelict".to_string(),
-                    stacks: vec![("HullPlate".into(), 2)],
+                    stacks: vec![("base/HullPlate".into(), 2)],
                     leg_m: 33_000,
                 },
             ],
@@ -3603,7 +3603,7 @@ mod tests {
     /// The hold of every own wreck in these tests: two items every test
     /// catalog a board draws over carries.
     fn own_hold(_: &JobId) -> Vec<(ItemDesignId, u32)> {
-        vec![("Medkit".into(), 4), ("PdcRound".into(), 6)]
+        vec![("base/Medkit".into(), 4), ("base/PdcRound".into(), 6)]
     }
 
     /// What a poster of these tests spawns for a job with no field target.
@@ -3862,7 +3862,7 @@ mod tests {
                 JobType::Escort { .. } | JobType::Distress { .. } | JobType::Supply { .. } => {}
             }
         }
-        assert!(seen.contains(&"IronOre".into()) && seen.contains(&"StoneOre".into()));
+        assert!(seen.contains(&"base/IronOre".into()) && seen.contains(&"base/StoneOre".into()));
         let derelicts = board(
             10,
             &station(1),
@@ -4297,13 +4297,13 @@ mod tests {
         let id = JobId::slot(station(1), 0, 0);
         [
             JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 5,
             },
             JobType::Salvage {
                 wreck: body("cluster_1_0_0_hull", 2),
                 wreck_name: "Vell derelict".to_string(),
-                item: "Frame".into(),
+                item: "base/Frame".into(),
                 count: 3,
             },
             JobType::Escort {
@@ -4316,7 +4316,7 @@ mod tests {
             },
             JobType::Supply {
                 caller: id.spawned_body("caller", 0),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 3,
             },
             JobType::Bounty {
@@ -4350,11 +4350,11 @@ mod tests {
         let items = catalog();
         let ask = |id: &str| items.design(&id.into()).traded_price().ask_cr;
         let goods = [
-            5 * ask("IronOre") * 3 / 2,
-            3 * ask("Frame") / 2,
+            5 * ask("base/IronOre") * 3 / 2,
+            3 * ask("base/Frame") / 2,
             1_001 / 4,
             0,
-            3 * ask("Medkit") * 3 / 2,
+            3 * ask("base/Medkit") * 3 / 2,
             0,
         ];
         for advancement in [0.0, 0.5, 1.0] {
@@ -4372,11 +4372,11 @@ mod tests {
     #[test]
     fn a_recovery_s_goods_term_stops_at_its_cap() {
         let items = catalog();
-        let ask = items.design(&"Frame".into()).traded_price().ask_cr;
+        let ask = items.design(&"base/Frame".into()).traded_price().ask_cr;
         let recover = |count| JobType::Salvage {
             wreck: body("cluster_1_0_0_hull", 2),
             wreck_name: "Vell derelict".to_string(),
-            item: "Frame".into(),
+            item: "base/Frame".into(),
             count,
         };
         let goods = |count| job_reward(&recover(count), 0, 0, 0.0, 50, &items).goods_cr;
@@ -4514,18 +4514,18 @@ mod tests {
     fn a_supply_job_is_framed_by_the_medkit_role_first_then_by_category() {
         let items = base_items();
         let framing = |id: &str| SupplyFramingType::of(items.design(&id.into()));
-        assert_eq!(framing("Medkit"), SupplyFramingType::Rescue);
+        assert_eq!(framing("base/Medkit"), SupplyFramingType::Rescue);
         assert_eq!(
-            framing("HullPlate"),
+            framing("base/HullPlate"),
             SupplyFramingType::Repair,
             "a hull plate files under Repair beside the medkit but is no rescue"
         );
-        assert_eq!(framing("Rations"), SupplyFramingType::Resupply);
-        for ammo in ["PdcRound", "RailSlug", "Torpedo"] {
+        assert_eq!(framing("base/Rations"), SupplyFramingType::Resupply);
+        for ammo in ["base/PdcRound", "base/RailSlug", "base/Torpedo"] {
             assert_eq!(framing(ammo), SupplyFramingType::Rearm);
         }
-        assert_eq!(framing("IronOre"), SupplyFramingType::SupplyRun);
-        assert_eq!(framing("Panel"), SupplyFramingType::SupplyRun);
+        assert_eq!(framing("base/IronOre"), SupplyFramingType::SupplyRun);
+        assert_eq!(framing("base/Panel"), SupplyFramingType::SupplyRun);
 
         let job = |item: &str, count| Job {
             job_id: None,
@@ -4544,7 +4544,7 @@ mod tests {
         };
         for (item, count, title, task, verb) in [
             (
-                "Medkit",
+                "base/Medkit",
                 3,
                 "Rescue a stranded crew with 3 Medkit",
                 "Dock with the stranded caller with 3 Medkit in your cargo for its injured \
@@ -4552,14 +4552,14 @@ mod tests {
                 "Rescue",
             ),
             (
-                "Rations",
+                "base/Rations",
                 6,
                 "Resupply a stranded ship with 6 Rations",
                 "Dock with the stranded caller with 6 Rations in your cargo to feed its crew.",
                 "Resupply",
             ),
             (
-                "PdcRound",
+                "base/PdcRound",
                 400,
                 "Rearm a stranded ship with 400 PDC round",
                 "Dock with the stranded caller with 400 PDC round in your cargo to refill its \
@@ -4567,7 +4567,7 @@ mod tests {
                 "Rearm",
             ),
             (
-                "HullPlate",
+                "base/HullPlate",
                 4,
                 "Repair a stranded ship with 4 Hull plate",
                 "Dock with the stranded caller with 4 Hull plate in your cargo to patch its \
@@ -4575,7 +4575,7 @@ mod tests {
                 "Repair",
             ),
             (
-                "WaterIce",
+                "base/WaterIce",
                 5,
                 "Supply a stranded ship with 5 Water ice",
                 "Dock with the stranded caller with 5 Water ice in your cargo to get it under \
@@ -4590,15 +4590,15 @@ mod tests {
             assert_eq!(job.verb(&items), verb);
         }
         assert_eq!(
-            job("Medkit", 3).verb(&GameItems::default()),
+            job("base/Medkit", 3).verb(&GameItems::default()),
             "Supply",
             "an item the catalog lacks reads as a plain run"
         );
-        assert!(job("Medkit", 0).validate().is_err(), "a zero count");
-        let mut stranger = job("Medkit", 3);
+        assert!(job("base/Medkit", 0).validate().is_err(), "a zero count");
+        let mut stranger = job("base/Medkit", 3);
         stranger.kind = JobType::Supply {
             caller: JobId::slot(station(1), 1, 0).spawned_body("caller", 0),
-            item: "Medkit".into(),
+            item: "base/Medkit".into(),
             count: 3,
         };
         assert!(
@@ -4613,16 +4613,21 @@ mod tests {
         let pool = supply_pool(&items);
         let ids: Vec<&str> = pool.iter().map(|design| design.id.as_str()).collect();
         for wanted in [
-            "Medkit",
-            "Rations",
-            "PdcRound",
-            "RailSlug",
-            "Torpedo",
-            "HullPlate",
+            "base/Medkit",
+            "base/Rations",
+            "base/PdcRound",
+            "base/RailSlug",
+            "base/Torpedo",
+            "base/HullPlate",
         ] {
             assert!(ids.contains(&wanted), "{wanted} is in the pool: {ids:?}");
         }
-        for unwanted in ["UnmarkedCores", "SalvagedParts", "Frame", "Composite"] {
+        for unwanted in [
+            "base/UnmarkedCores",
+            "base/SalvagedParts",
+            "base/Frame",
+            "base/Composite",
+        ] {
             assert!(
                 !ids.contains(&unwanted),
                 "{unwanted} is contraband or dear salvage: {ids:?}"
@@ -4640,10 +4645,10 @@ mod tests {
             }
         }
         let count = |id: &str, drawn| supply_count(items.design(&id.into()), drawn);
-        assert_eq!(count("PdcRound", 5), 5);
-        assert_eq!(count("Torpedo", 8), 1, "one torpedo weighs 150 kg");
-        assert_eq!(count("RailSlug", 8), 8);
-        assert_eq!(count("Medkit", 3), 3);
+        assert_eq!(count("base/PdcRound", 5), 5);
+        assert_eq!(count("base/Torpedo", 8), 1, "one torpedo weighs 150 kg");
+        assert_eq!(count("base/RailSlug", 8), 8);
+        assert_eq!(count("base/Medkit", 3), 3);
     }
 
     #[test]
@@ -4668,7 +4673,7 @@ mod tests {
                 target_sections: 0,
                 kind: JobType::Supply {
                     caller: id.spawned_body("caller", 0),
-                    item: "Medkit".into(),
+                    item: "base/Medkit".into(),
                     count: 3,
                 },
                 leg_m: 12_000,
@@ -4677,7 +4682,7 @@ mod tests {
             "pick 0 draws the first framing, a rescue: three medkits"
         );
         let medkit_ask = items
-            .design(&ItemDesignId::from("Medkit"))
+            .design(&ItemDesignId::from("base/Medkit"))
             .traded_price()
             .ask_cr;
         assert_eq!(
@@ -4702,7 +4707,7 @@ mod tests {
     #[test]
     fn a_supply_dock_takes_the_whole_stack_or_nothing() {
         let items = base_items();
-        let medkit = ItemDesignId::from("Medkit");
+        let medkit = ItemDesignId::from("base/Medkit");
         let hold = |stacks: &[(&str, u32)]| {
             ShipInventory::new(
                 &items,
@@ -4710,10 +4715,16 @@ mod tests {
                 stacks.iter().map(|(id, count)| ((*id).into(), *count)),
             )
         };
-        assert_eq!(plan_job_supply(&hold(&[("Medkit", 3)]), &medkit, 3), Ok(()));
-        assert_eq!(plan_job_supply(&hold(&[("Medkit", 5)]), &medkit, 3), Ok(()));
         assert_eq!(
-            plan_job_supply(&hold(&[("Medkit", 1)]), &medkit, 3),
+            plan_job_supply(&hold(&[("base/Medkit", 3)]), &medkit, 3),
+            Ok(())
+        );
+        assert_eq!(
+            plan_job_supply(&hold(&[("base/Medkit", 5)]), &medkit, 3),
+            Ok(())
+        );
+        assert_eq!(
+            plan_job_supply(&hold(&[("base/Medkit", 1)]), &medkit, 3),
             Err(SupplyRefusalType::ShortItems {
                 item: medkit.clone(),
                 need: 3,
@@ -4722,7 +4733,11 @@ mod tests {
             "a short hold delivers nothing"
         );
         assert_eq!(
-            plan_job_supply(&hold(&[("HullPlate", 4), ("Rations", 9)]), &medkit, 3),
+            plan_job_supply(
+                &hold(&[("base/HullPlate", 4), ("base/Rations", 9)]),
+                &medkit,
+                3
+            ),
             Err(SupplyRefusalType::ShortItems {
                 item: medkit,
                 need: 3,
@@ -4797,17 +4812,17 @@ mod tests {
     fn a_job_fallback_never_picks_a_research_pack() {
         let pack = ItemDesign {
             target_price_cr: None,
-            ..item("ResearchPack", ItemCategoryType::Material, 0)
+            ..item("base/ResearchPack", ItemCategoryType::Material, 0)
         };
         let items = GameItems::new([
             pack,
-            item("Rations", ItemCategoryType::Food, 8),
-            item("Medkit", ItemCategoryType::Medical, 60),
-            item("PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/Rations", ItemCategoryType::Food, 8),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
         ]);
         assert!(supply_pool(&items)
             .iter()
-            .all(|design| design.id.as_str() != "ResearchPack"));
+            .all(|design| design.id.as_str() != "base/ResearchPack"));
         // The two mixes that post procurements and supply jobs.
         for mix in [MINING, TRADE] {
             for seed in 0..50 {
@@ -4823,7 +4838,7 @@ mod tests {
                     posted
                         .iter()
                         .flat_map(Job::item_ids)
-                        .all(|item| item.as_str() != "ResearchPack"),
+                        .all(|item| item.as_str() != "base/ResearchPack"),
                     "a {mix:?} board on seed {seed} asks for a research pack"
                 );
             }
@@ -4832,8 +4847,8 @@ mod tests {
 
     #[test]
     fn a_small_pool_repeats_an_item_and_a_missing_delivery_pool_posts_nothing() {
-        let medkit = || item("Medkit", ItemCategoryType::Medical, 60);
-        let only_food = GameItems::new([item("Rations", ItemCategoryType::Food, 8), medkit()]);
+        let medkit = || item("base/Medkit", ItemCategoryType::Medical, 60);
+        let only_food = GameItems::new([item("base/Rations", ItemCategoryType::Food, 8), medkit()]);
         let posted = board(
             3,
             &station(1),
@@ -4844,10 +4859,11 @@ mod tests {
         );
         assert_eq!(posted.len(), JOBS_PER_BOARD as usize);
         assert!(posted.iter().all(|job| match &job.kind {
-            JobType::Delivery { item, .. } => item.as_str() == "Rations",
+            JobType::Delivery { item, .. } => item.as_str() == "base/Rations",
             _ => true,
         }));
-        let ammo_only = GameItems::new([item("PdcRound", ItemCategoryType::Ammo, 4), medkit()]);
+        let ammo_only =
+            GameItems::new([item("base/PdcRound", ItemCategoryType::Ammo, 4), medkit()]);
         let posted = board(
             3,
             &station(1),
@@ -4880,16 +4896,19 @@ mod tests {
     /// and never for a supply job, whatever the mix.
     #[test]
     fn a_board_never_procures_or_supplies_contraband() {
-        let contraband = item("UnmarkedCores", ItemCategoryType::Contraband, 300);
+        let contraband = item("base/UnmarkedCores", ItemCategoryType::Contraband, 300);
         let whole = GameItems::new(catalog().iter().cloned().chain([contraband.clone()]));
         // PdcRound and Medkit are not Raw, so a rock-only board falls back.
         let fallback = GameItems::new([
-            item("PdcRound", ItemCategoryType::Ammo, 4),
-            item("Medkit", ItemCategoryType::Medical, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
             contraband,
         ]);
-        let only_contraband =
-            GameItems::new([item("UnmarkedCores", ItemCategoryType::Contraband, 300)]);
+        let only_contraband = GameItems::new([item(
+            "base/UnmarkedCores",
+            ItemCategoryType::Contraband,
+            300,
+        )]);
         assert!(
             supply_pool(&only_contraband).is_empty(),
             "contraband never stands in a supply pool"
@@ -5852,7 +5871,7 @@ mod tests {
         let procure = job(
             0,
             JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 4,
             },
         );
@@ -5861,7 +5880,7 @@ mod tests {
             JobType::Salvage {
                 wreck: body("wreck", 0),
                 wreck_name: "Vell derelict".into(),
-                item: "Frame".into(),
+                item: "base/Frame".into(),
                 count: 2,
             },
         );
@@ -5890,7 +5909,7 @@ mod tests {
             2,
             JobType::Supply {
                 caller: id(2).spawned_body("caller", 0),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 4,
             },
         );
@@ -5999,7 +6018,7 @@ mod tests {
             target_sections: 0,
             id: id.clone(),
             kind: JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 4,
             },
             target: poster.clone(),
@@ -6008,14 +6027,14 @@ mod tests {
             reward: JobReward::flat(100),
         };
         let items = GameItems::new([ItemDesign {
-            id: "IronOre".into(),
+            id: "base/IronOre".into(),
             name: "Iron ore".into(),
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
         }]);
-        let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 6)]);
+        let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 6)]);
         let mut jobs = Jobs::default();
         assert_eq!(
             jobs.progress(&procure, Some(&hold)),
@@ -6054,7 +6073,7 @@ mod tests {
     #[test]
     fn a_procurement_is_ready_while_the_hold_carries_its_stack() {
         let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-        let ore: ItemDesignId = "IronOre".into();
+        let ore: ItemDesignId = "base/IronOre".into();
         let procure = Job {
             job_id: None,
             item_ask_cr: 0,
@@ -6107,7 +6126,7 @@ mod tests {
     fn a_recovery_counts_only_the_units_taken_off_its_wreck_and_still_aboard() {
         let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let id = JobId::slot(poster.clone(), 0, 0);
-        let plate: ItemDesignId = "HullPlate".into();
+        let plate: ItemDesignId = "base/HullPlate".into();
         let recover = Job {
             job_id: None,
             item_ask_cr: 0,
@@ -6212,7 +6231,7 @@ mod tests {
             target_sections: 0,
             id: JobId::scenario(station.clone(), key),
             kind: JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 2,
             },
             target: station.clone(),
@@ -6356,7 +6375,7 @@ mod tests {
         let mut job = hail_distress(serial);
         job.kind = JobType::Supply {
             caller: caller_hull(),
-            item: "Rations".into(),
+            item: "base/Rations".into(),
             count: 4,
         };
         job
@@ -6409,7 +6428,7 @@ mod tests {
 
         let mut procure = hail_distress(2);
         procure.kind = JobType::Delivery {
-            item: "IronOre".into(),
+            item: "base/IronOre".into(),
             count: 2,
         };
         let mut neutralize = hail_distress(3);
@@ -6427,7 +6446,7 @@ mod tests {
         recover.kind = JobType::Salvage {
             wreck: caller_hull(),
             wreck_name: "Vell derelict".to_string(),
-            item: "IronOre".into(),
+            item: "base/IronOre".into(),
             count: 2,
         };
         for job in [procure, neutralize, escort, recover] {
@@ -6453,7 +6472,7 @@ mod tests {
         let mut other_supply = hail_supply(8);
         other_supply.kind = JobType::Supply {
             caller: other,
-            item: "Rations".into(),
+            item: "base/Rations".into(),
             count: 4,
         };
         let refusal = other_supply.validate().unwrap_err();
@@ -6613,7 +6632,7 @@ mod tests {
     #[test]
     fn a_hail_job_is_handed_in_only_docked_with_its_caller_with_the_whole_stack_aboard() {
         let items = catalog();
-        let rations = ItemDesignId::from("Rations");
+        let rations = ItemDesignId::from("base/Rations");
         let short = ShipInventory::new(&items, 1_000_000, [(rations.clone(), 3)]);
         let full = ShipInventory::new(&items, 1_000_000, [(rations.clone(), 4)]);
         let caller = caller_hull();

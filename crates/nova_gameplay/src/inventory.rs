@@ -2434,7 +2434,7 @@ mod tests {
         use ItemStorageType::{Store, Withdraw};
 
         let items = crate::test_support::test_items();
-        let circuit = ItemDesignId::from("Circuit");
+        let circuit = ItemDesignId::from("base/Circuit");
         // 30 kg hold carrying three 10 kg circuits; a 25 kg store.
         let mut own = ShipInventory::new(&items, 30_000, [(circuit.clone(), 3)]);
         let mut storage = StationStorage::new(25_000);
@@ -2518,12 +2518,12 @@ mod tests {
         assert_eq!(kg_text(0), "0 kg");
         let items = crate::test_support::test_items();
         let mass_g = |id: &str| u64::from(items.design(&id.into()).mass_g);
-        assert_eq!(kg_text(mass_g("PdcRound")), "0.2 kg");
-        assert_eq!(kg_text(mass_g("HullPlate")), "10 kg");
+        assert_eq!(kg_text(mass_g("base/PdcRound")), "0.2 kg");
+        assert_eq!(kg_text(mass_g("base/HullPlate")), "10 kg");
         assert_eq!(kg_text(1_050), "1.05 kg");
         assert_eq!(kg_text(3_520_001), "3520.001 kg");
         // 6000 PDC rounds weigh exactly 1200 kg: no float drift in the sum.
-        let rounds = ShipInventory::new(&items, 1_200_000, [("PdcRound".into(), 6000)]);
+        let rounds = ShipInventory::new(&items, 1_200_000, [("base/PdcRound".into(), 6000)]);
         assert_eq!(rounds.used_g(&items), 1_200_000);
         assert_eq!(rounds.free_g(&items), 0);
     }
@@ -2565,7 +2565,7 @@ mod tests {
     #[test]
     fn a_canister_spawned_without_a_runtime_id_panics_at_the_spawn() {
         let items = crate::test_support::test_items();
-        let canister = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 1);
+        let canister = CargoCanister::new(&items, &ItemDesignId::from("base/HullPlate"), 1);
         let mut world = World::new();
         let mut allocator = CargoCanisterIdAllocator::default();
         world.spawn((canister.clone(), allocator.mint()));
@@ -2664,13 +2664,13 @@ mod transfer_tests {
         use ItemTransferType::*;
         // 400 kg holds 40 plates of 10 kg.
         let plates =
-            |count: u32| ShipInventory::new(&items, 400_000, [("HullPlate".into(), count)]);
+            |count: u32| ShipInventory::new(&items, 400_000, [("base/HullPlate".into(), count)]);
         let plan = |transfer, lootable, quantity, own: &ShipInventory, partner: &ShipInventory| {
             plan_item_transfer(
                 &items,
                 transfer,
                 lootable,
-                &ItemDesignId::from("HullPlate"),
+                &ItemDesignId::from("base/HullPlate"),
                 quantity,
                 own,
                 partner,
@@ -2717,9 +2717,9 @@ mod transfer_tests {
         // A planned move conserves the total and empties a drained stack.
         let (mut own, mut partner) = (own, partner);
         let moved = plan(Take, true, Some(8), &own, &partner).expect("planned");
-        partner.remove(&ItemDesignId::from("HullPlate"), moved);
-        own.add(&items, &ItemDesignId::from("HullPlate"), moved);
-        assert_eq!(own.count(&ItemDesignId::from("HullPlate")), 20);
+        partner.remove(&ItemDesignId::from("base/HullPlate"), moved);
+        own.add(&items, &ItemDesignId::from("base/HullPlate"), moved);
+        assert_eq!(own.count(&ItemDesignId::from("base/HullPlate")), 20);
         assert_eq!(own.used_g(&items), 200_000);
         assert_eq!(own.free_g(&items), 200_000);
         assert!(partner.is_empty());
@@ -2731,8 +2731,10 @@ mod transfer_tests {
     fn a_pdc_trade_pays_per_unit_and_an_owned_station_trades_for_nothing() {
         let items = crate::test_support::test_items();
         use ItemTradeType::*;
-        let round = ItemDesignId::from("PdcRound");
-        let price = items.design(&ItemDesignId::from("PdcRound")).traded_price();
+        let round = ItemDesignId::from("base/PdcRound");
+        let price = items
+            .design(&ItemDesignId::from("base/PdcRound"))
+            .traded_price();
         let rounds = |count| ShipInventory::new(&items, 1_000_000, [(round.clone(), count)]);
         let (own, partner) = (rounds(150), rounds(3_000));
         let plan = |trade, prices, quantity| {
@@ -2769,7 +2771,7 @@ mod transfer_tests {
     #[test]
     fn a_sale_that_earns_no_credit_is_refused() {
         let items = crate::test_support::test_items();
-        let round = ItemDesignId::from("PdcRound");
+        let round = ItemDesignId::from("base/PdcRound");
         let zero_bid = ItemPrice {
             ask_cr: 1,
             bid_cr: 0,
@@ -2821,8 +2823,11 @@ mod transfer_tests {
         use ItemTradeRefusalType::*;
         use ItemTradeType::*;
         // 400 kg of room; ore is 10 kg, ask 4 and bid 3 for stone.
-        let stone_price = items.design(&ItemDesignId::from("StoneOre")).traded_price();
-        let ore = |count: u32| ShipInventory::new(&items, 400_000, [("StoneOre".into(), count)]);
+        let stone_price = items
+            .design(&ItemDesignId::from("base/StoneOre"))
+            .traded_price();
+        let ore =
+            |count: u32| ShipInventory::new(&items, 400_000, [("base/StoneOre".into(), count)]);
         let plan = |trade,
                     trades: bool,
                     quantity,
@@ -2835,7 +2840,7 @@ mod transfer_tests {
                 trade,
                 trades.then_some(TradePriceType::Market(stone_price)),
                 false,
-                &ItemDesignId::from("StoneOre"),
+                &ItemDesignId::from("base/StoneOre"),
                 quantity,
                 own,
                 own_cr,
@@ -2869,7 +2874,7 @@ mod transfer_tests {
                 Buy,
                 Some(TradePriceType::Owned),
                 false,
-                &ItemDesignId::from("StoneOre"),
+                &ItemDesignId::from("base/StoneOre"),
                 Some(5),
                 &own,
                 0,
@@ -2908,14 +2913,14 @@ mod transfer_tests {
             plan(Buy, true, Some(5), &exact, buy5 - 1, &seller, 0),
             Err(NoCredits { credits: buy5 - 1 })
         );
-        seller.remove(&ItemDesignId::from("StoneOre"), 5);
-        exact.add(&items, &ItemDesignId::from("StoneOre"), 5);
+        seller.remove(&ItemDesignId::from("base/StoneOre"), 5);
+        exact.add(&items, &ItemDesignId::from("base/StoneOre"), 5);
         buyer_cr -= buy5;
         seller_cr += buy5;
         assert_eq!((buyer_cr, seller_cr, exact.free_g(&items)), (0, buy5, 0));
         assert_eq!(
-            exact.count(&ItemDesignId::from("StoneOre"))
-                + seller.count(&ItemDesignId::from("StoneOre")),
+            exact.count(&ItemDesignId::from("base/StoneOre"))
+                + seller.count(&ItemDesignId::from("base/StoneOre")),
             5
         );
         assert_eq!(
@@ -3000,13 +3005,13 @@ mod transfer_tests {
         let (mut own, mut partner) = (own, partner);
         let (mut own_cr, mut partner_cr) = (100u32, 7u32);
         let trade = plan(Buy, true, Some(5), &own, own_cr, &partner, partner_cr).expect("planned");
-        partner.remove(&ItemDesignId::from("StoneOre"), trade.count);
-        own.add(&items, &ItemDesignId::from("StoneOre"), trade.count);
+        partner.remove(&ItemDesignId::from("base/StoneOre"), trade.count);
+        own.add(&items, &ItemDesignId::from("base/StoneOre"), trade.count);
         own_cr -= trade.price_cr;
         partner_cr += trade.price_cr;
         assert_eq!(
-            own.count(&ItemDesignId::from("StoneOre"))
-                + partner.count(&ItemDesignId::from("StoneOre")),
+            own.count(&ItemDesignId::from("base/StoneOre"))
+                + partner.count(&ItemDesignId::from("base/StoneOre")),
             40
         );
         assert_eq!((own_cr, partner_cr), (100 - buy5, 7 + buy5));
@@ -3019,12 +3024,14 @@ mod transfer_tests {
     fn no_market_deals_in_a_research_pack() {
         let items = crate::test_support::test_items();
         use ItemTradeType::{Buy, Sell};
-        let pack = ItemDesignId::from("ResearchPack");
+        let pack = ItemDesignId::from("base/ResearchPack");
         let design = items.design(&pack);
         assert_eq!(design.reference_price(), None);
         let hold = || ShipInventory::new(&items, 400_000, [(pack.clone(), 2)]);
         let (own, partner) = (hold(), hold());
-        let any_price = items.design(&ItemDesignId::from("StoneOre")).traded_price();
+        let any_price = items
+            .design(&ItemDesignId::from("base/StoneOre"))
+            .traded_price();
         for lawful in [true, false] {
             assert!(!market_deals_in(design, lawful));
             for trade in [Buy, Sell] {
@@ -3056,8 +3063,8 @@ mod transfer_tests {
     fn a_lawful_market_refuses_contraband_and_a_market_that_is_not_lawful_deals_in_it() {
         let items = crate::test_support::test_items();
         use ItemTradeType::{Buy, Sell};
-        let cores = ItemDesignId::from("UnmarkedCores");
-        let stone = ItemDesignId::from("StoneOre");
+        let cores = ItemDesignId::from("base/UnmarkedCores");
+        let stone = ItemDesignId::from("base/StoneOre");
         let hold = |count: u32| {
             ShipInventory::new(
                 &items,
@@ -3170,15 +3177,15 @@ mod transfer_tests {
     fn item_jettison_plans_refuse_in_order() {
         let items = crate::test_support::test_items();
         use ItemJettisonRefusalType::*;
-        let own = ShipInventory::new(&items, 400_000, [("HullPlate".into(), 12)]);
-        let tail = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 9);
+        let own = ShipInventory::new(&items, 400_000, [("base/HullPlate".into(), 12)]);
+        let tail = CargoCanister::new(&items, &ItemDesignId::from("base/HullPlate"), 9);
         let plan = |docked, has_intake, tail: Option<&CargoCanister>, quantity| {
             plan_item_jettison(
                 &items,
                 docked,
                 has_intake,
                 tail,
-                &ItemDesignId::from("HullPlate"),
+                &ItemDesignId::from("base/HullPlate"),
                 quantity,
                 &own,
             )
@@ -3200,10 +3207,10 @@ mod transfer_tests {
             &items,
             10_000_000,
             [
-                ("HullPlate".into(), 12),
-                ("PdcRound".into(), 12_500),
-                ("RailSlug".into(), 125),
-                ("Torpedo".into(), 7),
+                ("base/HullPlate".into(), 12),
+                ("base/PdcRound".into(), 12_500),
+                ("base/RailSlug".into(), 125),
+                ("base/Torpedo".into(), 7),
             ],
         );
         let plan = |tail: Option<&CargoCanister>, item, quantity| {
@@ -3233,44 +3240,44 @@ mod transfer_tests {
 
         // Six 150 kg torpedoes fill a canister to 900 kg; 50 slugs and 5000
         // rounds fill one to 1000 kg.
-        let torpedoes = plan(None, "Torpedo", 7);
+        let torpedoes = plan(None, "base/Torpedo", 7);
         assert_eq!((torpedoes.count, torpedoes.merged), (7, 0));
         assert_eq!(
             split(&torpedoes),
             [
-                vec![("Torpedo".to_string(), 6)],
-                vec![("Torpedo".to_string(), 1)],
+                vec![("base/Torpedo".to_string(), 6)],
+                vec![("base/Torpedo".to_string(), 1)],
             ]
         );
-        let slugs = plan(None, "RailSlug", 125);
+        let slugs = plan(None, "base/RailSlug", 125);
         assert_eq!(
             split(&slugs),
             [
-                vec![("RailSlug".to_string(), 50)],
-                vec![("RailSlug".to_string(), 50)],
-                vec![("RailSlug".to_string(), 25)],
+                vec![("base/RailSlug".to_string(), 50)],
+                vec![("base/RailSlug".to_string(), 50)],
+                vec![("base/RailSlug".to_string(), 25)],
             ]
         );
-        let rounds = plan(None, "PdcRound", 12_500);
+        let rounds = plan(None, "base/PdcRound", 12_500);
         assert_eq!(
             split(&rounds),
             [
-                vec![("PdcRound".to_string(), 5_000)],
-                vec![("PdcRound".to_string(), 5_000)],
-                vec![("PdcRound".to_string(), 2_500)],
+                vec![("base/PdcRound".to_string(), 5_000)],
+                vec![("base/PdcRound".to_string(), 5_000)],
+                vec![("base/PdcRound".to_string(), 2_500)],
             ]
         );
 
         // A waiting 900 kg tail has 100 kg of room: 5 slugs merge ...
-        let tail = CargoCanister::new(&items, &ItemDesignId::from("HullPlate"), 90);
-        let into_tail = plan(Some(&tail), "RailSlug", 7);
+        let tail = CargoCanister::new(&items, &ItemDesignId::from("base/HullPlate"), 90);
+        let into_tail = plan(Some(&tail), "base/RailSlug", 7);
         assert_eq!((into_tail.count, into_tail.merged), (7, 5));
-        assert_eq!(split(&into_tail), [vec![("RailSlug".to_string(), 2)]]);
+        assert_eq!(split(&into_tail), [vec![("base/RailSlug".to_string(), 2)]]);
         // ... and no torpedo, which starts a new canister.
-        let past_tail = plan(Some(&tail), "Torpedo", 1);
+        let past_tail = plan(Some(&tail), "base/Torpedo", 1);
         assert_eq!(past_tail.merged, 0);
-        assert_eq!(split(&past_tail), [vec![("Torpedo".to_string(), 1)]]);
-        let fits = plan(Some(&tail), "HullPlate", 10);
+        assert_eq!(split(&past_tail), [vec![("base/Torpedo".to_string(), 1)]]);
+        let fits = plan(Some(&tail), "base/HullPlate", 10);
         assert_eq!((fits.merged, fits.canisters.len()), (10, 0));
 
         // Every planned count is conserved across the tail and the canisters.
@@ -3300,18 +3307,18 @@ mod transfer_tests {
         let packed = CargoCanister::pack(
             &items,
             &[
-                ("Ceramic".into(), 48),
-                ("Composite".into(), 1),
-                ("Water".into(), 5),
-                ("HullPlate".into(), 0),
+                ("base/Ceramic".into(), 48),
+                ("base/Composite".into(), 1),
+                ("base/Water".into(), 5),
+                ("base/HullPlate".into(), 0),
             ]
             .into(),
         );
         assert_eq!(
             packed.iter().map(canister_stacks).collect::<Vec<_>>(),
             [
-                vec![("Ceramic", 48), ("Water", 4)],
-                vec![("Composite", 1), ("Water", 1)],
+                vec![("base/Ceramic", 48), ("base/Water", 4)],
+                vec![("base/Composite", 1), ("base/Water", 1)],
             ]
         );
         assert_eq!(packed[0].total_mass_g(&items), CARGO_CANISTER_MAX_MASS_G);
@@ -3328,7 +3335,7 @@ mod transfer_tests {
         let three = SHIP_DROP_MAX_CANISTERS;
         // 1100 kg: two canisters, as `pack` makes them.
         let small: BTreeMap<ItemDesignId, u32> =
-            [("Frame".into(), 20), ("IronOre".into(), 50)].into();
+            [("base/Frame".into(), 20), ("base/IronOre".into(), 50)].into();
         assert_eq!(
             CargoCanister::pack_wreck(&items, &small, three),
             CargoCanister::pack(&items, &small)
@@ -3336,7 +3343,7 @@ mod transfer_tests {
         assert_eq!(CargoCanister::pack_wreck(&items, &small, three).len(), 2);
         // 9 t: `pack` makes nine, the wreck three of about 3 t, or one.
         let big: BTreeMap<ItemDesignId, u32> =
-            [("Nozzle".into(), 80), ("IronOre".into(), 500)].into();
+            [("base/Nozzle".into(), 80), ("base/IronOre".into(), 500)].into();
         assert_eq!(CargoCanister::pack(&items, &big).len(), 9);
         for (budget, floor_g) in [(three, 2_900_000), (1, 9_000_000)] {
             let packed = CargoCanister::pack_wreck(&items, &big, budget);
@@ -3373,24 +3380,24 @@ mod transfer_tests {
     #[test]
     fn taking_from_a_canister_moves_only_whole_items_that_fit_and_keeps_the_rest() {
         let items = crate::test_support::test_items();
-        let mut canister = CargoCanister::new(&items, &"Composite".into(), 1);
-        canister.add(&items, &"Circuit".into(), 3);
+        let mut canister = CargoCanister::new(&items, &"base/Composite".into(), 1);
+        canister.add(&items, &"base/Circuit".into(), 3);
 
         // 55 kg free: the 60 kg composite is skipped, the 10 kg circuits
         // still fit.
         assert!(canister.fits_any(&items, 55_000));
         assert_eq!(
             canister.take_fitting(&items, 55_000),
-            [("Circuit".into(), 3)].into()
+            [("base/Circuit".into(), 3)].into()
         );
-        assert_eq!(canister_stacks(&canister), [("Composite", 1)]);
+        assert_eq!(canister_stacks(&canister), [("base/Composite", 1)]);
         assert!(!canister.fits_any(&items, 55_000));
         assert!(canister.take_fitting(&items, 55_000).is_empty());
-        assert_eq!(canister_stacks(&canister), [("Composite", 1)]);
+        assert_eq!(canister_stacks(&canister), [("base/Composite", 1)]);
 
         assert_eq!(
             canister.take_fitting(&items, 80_000),
-            [("Composite".into(), 1)].into()
+            [("base/Composite".into(), 1)].into()
         );
         assert!(canister.is_empty());
     }
@@ -3404,9 +3411,9 @@ mod rebuild_tests {
     /// plus 100 cr of work.
     fn pdc_recipe() -> [(ItemDesignId, u32); 3] {
         [
-            ("Frame".into(), 1),
-            ("Mechanism".into(), 2),
-            ("Panel".into(), 1),
+            ("base/Frame".into(), 1),
+            ("base/Mechanism".into(), 2),
+            ("base/Panel".into(), 1),
         ]
     }
 
@@ -3426,8 +3433,8 @@ mod rebuild_tests {
     #[test]
     fn rebuild_spends_hold_parts_first_and_buys_the_rest_at_ask() {
         let items = crate::test_support::test_items();
-        let own = hold(&items, &[("Panel", 5)]);
-        let station = hold(&items, &[("Frame", 1), ("Mechanism", 3)]);
+        let own = hold(&items, &[("base/Panel", 5)]);
+        let station = hold(&items, &[("base/Frame", 1), ("base/Mechanism", 3)]);
         let built = vec!["pdc".to_string()];
         let partner = StationPartner {
             station_hull: false,
@@ -3441,13 +3448,13 @@ mod rebuild_tests {
             plan_section_rebuild(&items, "pdc", &pdc_recipe(), partner, 500, true, true, &own)
                 .expect("a docked, lost, anchored section with parts and credits rebuilds");
 
-        assert_eq!(rebuild.from_hold, [("Panel".into(), 1)].into());
+        assert_eq!(rebuild.from_hold, [("base/Panel".into(), 1)].into());
         assert_eq!(
             rebuild.bought,
-            [("Frame".into(), 1), ("Mechanism".into(), 2)].into()
+            [("base/Frame".into(), 1), ("base/Mechanism".into(), 2)].into()
         );
-        let frame_ask = items.design(&"Frame".into()).traded_price().ask_cr;
-        let mech_ask = items.design(&"Mechanism".into()).traded_price().ask_cr;
+        let frame_ask = items.design(&"base/Frame".into()).traded_price().ask_cr;
+        let mech_ask = items.design(&"base/Mechanism".into()).traded_price().ask_cr;
         assert_eq!(rebuild.price_cr, frame_ask + 2 * mech_ask);
     }
 
@@ -3459,7 +3466,10 @@ mod rebuild_tests {
         let items = crate::test_support::test_items();
         let recipe = pdc_recipe();
         let empty = hold(&items, &[]);
-        let stocked = hold(&items, &[("Frame", 1), ("Mechanism", 2), ("Panel", 1)]);
+        let stocked = hold(
+            &items,
+            &[("base/Frame", 1), ("base/Mechanism", 2), ("base/Panel", 1)],
+        );
         let built = vec!["pdc".to_string()];
         let other: Vec<String> = vec!["hull".to_string()];
         let station = |living, builds, stock, credits_cr| StationPartner {
@@ -3501,7 +3511,7 @@ mod rebuild_tests {
         assert_eq!(
             plan(station(true, &built, &empty, 0), true, true, 0),
             Err(Payment(RecipePaymentRefusalType::MissingParts {
-                item: "Frame".into(),
+                item: "base/Frame".into(),
                 short: 1,
             }))
         );
@@ -3533,12 +3543,12 @@ mod rebuild_tests {
         let bid = |id: &str| u64::from(items.design(&id.into()).traded_price().bid_cr);
         assert_eq!(
             section_parts_value_cr(&recipe, &items),
-            ask("Frame") + 2 * ask("Mechanism") + ask("Panel")
+            ask("base/Frame") + 2 * ask("base/Mechanism") + ask("base/Panel")
         );
         // Half of one is none; half of two mechanisms is one at bid.
         assert_eq!(
             section_strip_value_cr(&recipe, 0.5, None, &items),
-            bid("Mechanism")
+            bid("base/Mechanism")
         );
     }
 }
@@ -3549,7 +3559,7 @@ mod strip_tests {
 
     /// Six panels and two frames at half yield.
     fn recipe() -> [(ItemDesignId, u32); 2] {
-        [("Panel".into(), 6), ("Frame".into(), 2)]
+        [("base/Panel".into(), 6), ("base/Frame".into(), 2)]
     }
 
     fn hold(items: &GameItems, capacity_g: u32) -> ShipInventory {
@@ -3571,9 +3581,12 @@ mod strip_tests {
     fn a_strip_returns_the_recipe_times_yield_times_health_rounded_down() {
         let recipe = recipe();
         let at = |share: f32| target(&recipe, share).parts();
-        assert_eq!(at(1.0), [("Frame".into(), 1), ("Panel".into(), 3)].into());
+        assert_eq!(
+            at(1.0),
+            [("base/Frame".into(), 1), ("base/Panel".into(), 3)].into()
+        );
         // 6 * 0.5 * 0.7 = 2.1 panels, 2 * 0.5 * 0.7 = 0.7 frames.
-        assert_eq!(at(0.7), [("Panel".into(), 2)].into());
+        assert_eq!(at(0.7), [("base/Panel".into(), 2)].into());
         assert!(at(0.0).is_empty());
         for share in [0.0, 0.25, 0.5, 0.99, 1.0, 1.5] {
             for (item, count) in at(share) {
@@ -3588,12 +3601,12 @@ mod strip_tests {
     #[test]
     fn a_kept_part_is_one_unit_before_damage_and_changes_no_other_part() {
         let inputs = [
-            ("Circuit".into(), 4),
-            ("Frame".into(), 1),
-            ("Panel".into(), 1),
+            ("base/Circuit".into(), 4),
+            ("base/Frame".into(), 1),
+            ("base/Panel".into(), 1),
         ];
-        let panel = "Panel".into();
-        let circuit = "Circuit".into();
+        let panel = "base/Panel".into();
+        let circuit = "base/Circuit".into();
         let at = |strip_keep, share| {
             StripTarget {
                 strip_keep,
@@ -3601,10 +3614,10 @@ mod strip_tests {
             }
             .parts()
         };
-        assert_eq!(at(None, 1.0), [("Circuit".into(), 2)].into());
+        assert_eq!(at(None, 1.0), [("base/Circuit".into(), 2)].into());
         assert_eq!(
             at(Some(&panel), 1.0),
-            [("Circuit".into(), 2), ("Panel".into(), 1)].into()
+            [("base/Circuit".into(), 2), ("base/Panel".into(), 1)].into()
         );
         for share in [0.99, 0.5, 0.1, 0.0] {
             assert_eq!(at(Some(&panel), share), at(None, share), "at {share}");
@@ -3657,12 +3670,12 @@ mod strip_tests {
             plan_hull_strip(Some(&partner(false, true)), false).expect("a lootable wreck strips");
         assert_eq!(
             strip.parts,
-            [("Frame".into(), 1), ("Panel".into(), 3)].into()
+            [("base/Frame".into(), 1), ("base/Panel".into(), 3)].into()
         );
         assert_eq!(strip.duration_secs, 16.0);
         let mut pooled = ShipSalvage::default();
-        pooled.add(&"Frame".into(), 2);
-        pooled.add(&"Nozzle".into(), 1);
+        pooled.add(&"base/Frame".into(), 2);
+        pooled.add(&"base/Nozzle".into(), 1);
         let shot = HullStripPartner {
             salvage: &pooled,
             ..partner(false, true)
@@ -3670,9 +3683,9 @@ mod strip_tests {
         assert_eq!(
             shot.plan().parts,
             [
-                ("Nozzle".into(), 1),
-                ("Frame".into(), 3),
-                ("Panel".into(), 3)
+                ("base/Nozzle".into(), 1),
+                ("base/Frame".into(), 3),
+                ("base/Panel".into(), 3)
             ]
             .into(),
             "the plan counts the parts of the sections the hull lost before"
@@ -3686,7 +3699,7 @@ mod strip_tests {
         let items = crate::test_support::test_items();
         let recipe = recipe();
         let mut pool = ShipSalvage::default();
-        pool.add(&"Frame".into(), 2);
+        pool.add(&"base/Frame".into(), 2);
         let berth = || target(&recipe, 1.0);
         let none = StripRecovery::default();
         let step = plan_strip_step(
@@ -3699,7 +3712,7 @@ mod strip_tests {
         .expect("a roomy hold takes the berth and the pool");
         assert_eq!(
             step.parts,
-            [("Frame".into(), 3), ("Panel".into(), 3)].into()
+            [("base/Frame".into(), 3), ("base/Panel".into(), 3)].into()
         );
         // The pool is parts of sections the hull lost before: no loss of
         // this strip, so a full share recovers only the berth's own loss.
@@ -3714,7 +3727,7 @@ mod strip_tests {
         .expect("a roomy hold takes the berth, the pool and the recovery");
         assert_eq!(
             step.recovered,
-            [("Frame".into(), 1), ("Panel".into(), 3)].into()
+            [("base/Frame".into(), 1), ("base/Panel".into(), 3)].into()
         );
         assert_eq!(step.recovery.lost, step.recovered);
         // The berth alone is 120 kg; with the pool's 60 kg it needs 180 kg.
@@ -3732,9 +3745,9 @@ mod strip_tests {
     #[test]
     fn a_strip_refuses_while_a_take_all_would_leave_loot_behind() {
         let items = crate::test_support::test_items();
-        let plate = ItemDesignId::from("HullPlate");
-        let panel = ItemDesignId::from("Panel");
-        let frame = ItemDesignId::from("Frame");
+        let plate = ItemDesignId::from("base/HullPlate");
+        let panel = ItemDesignId::from("base/Panel");
+        let frame = ItemDesignId::from("base/Frame");
         // 30 kg of frame, 90 kg of panels, 60 kg of plates; 50 cr.
         let wreck = ShipInventory::new(
             &items,
@@ -3824,8 +3837,8 @@ mod strip_tests {
     fn a_section_whose_parts_do_not_fit_pauses_the_strip() {
         let items = crate::test_support::test_items();
         let recipe = recipe();
-        let need_g = 3 * items.design(&"Panel".into()).mass_g as u64
-            + items.design(&"Frame".into()).mass_g as u64;
+        let need_g = 3 * items.design(&"base/Panel".into()).mass_g as u64
+            + items.design(&"base/Frame".into()).mass_g as u64;
         assert_eq!(
             plan_section_yield(
                 &items,
@@ -3839,7 +3852,7 @@ mod strip_tests {
         );
         assert_eq!(
             plan_section_yield(&items, target(&recipe, 1.0), &hold(&items, need_g as u32)),
-            Ok([("Frame".into(), 1), ("Panel".into(), 3)].into())
+            Ok([("base/Frame".into(), 1), ("base/Panel".into(), 3)].into())
         );
         // Nothing to carry fits a full hold: the section comes off empty.
         assert_eq!(
@@ -3864,7 +3877,7 @@ mod strip_tests {
         let sections = vec![target(&recipe, 1.0); 6];
         assert_eq!(
             fresh.plan(&sections),
-            [("Frame".into(), 1), ("Panel".into(), 3)].into()
+            [("base/Frame".into(), 1), ("base/Panel".into(), 3)].into()
         );
         let mut recovery = fresh.clone();
         let mut paid = Vec::new();
@@ -3874,7 +3887,7 @@ mod strip_tests {
             recovery = step.recovery;
             paid.push(step.recovered);
         }
-        let panels = |count| BTreeMap::from([("Panel".into(), count)]);
+        let panels = |count| BTreeMap::from([("base/Panel".into(), count)]);
         assert_eq!(
             paid,
             vec![
@@ -3883,16 +3896,16 @@ mod strip_tests {
                 BTreeMap::new(),
                 panels(1),
                 BTreeMap::new(),
-                [("Frame".into(), 1), ("Panel".into(), 1)].into(),
+                [("base/Frame".into(), 1), ("base/Panel".into(), 1)].into(),
             ]
         );
         assert_eq!(
             recovery.lost,
-            [("Frame".into(), 6), ("Panel".into(), 18)].into()
+            [("base/Frame".into(), 6), ("base/Panel".into(), 18)].into()
         );
         assert_eq!(recovery.fault(), None);
         // The second section's 120 kg fit; its recovered panel does not.
-        let panel_g = items.design(&"Panel".into()).mass_g;
+        let panel_g = items.design(&"base/Panel".into()).mass_g;
         let after_one =
             plan_strip_step(&items, sections[0], None, &fresh, &hold(&items, 1_000_000))
                 .expect("a roomy hold takes the first section")
@@ -3928,16 +3941,16 @@ mod strip_tests {
     #[test]
     fn a_strip_recovery_that_paid_other_than_it_owes_is_refused() {
         let mut recovery = StripRecovery::new(0.19);
-        recovery.lost.insert("Panel".into(), 18);
-        recovery.paid.insert("Panel".into(), 3);
+        recovery.lost.insert("base/Panel".into(), 18);
+        recovery.paid.insert("base/Panel".into(), 3);
         assert_eq!(recovery.fault(), None);
-        recovery.paid.insert("Panel".into(), 4);
+        recovery.paid.insert("base/Panel".into(), 4);
         assert!(recovery.fault().is_some());
-        recovery.paid.insert("Panel".into(), 2);
+        recovery.paid.insert("base/Panel".into(), 2);
         assert!(recovery.fault().is_some());
-        recovery.paid.remove(&ItemDesignId::from("Panel"));
+        recovery.paid.remove(&ItemDesignId::from("base/Panel"));
         assert!(recovery.fault().is_some(), "18 lost owe 3, none paid");
-        recovery.paid.insert("Panel".into(), 0);
+        recovery.paid.insert("base/Panel".into(), 0);
         assert!(recovery.fault().is_some());
         recovery.paid.clear();
         for share in [f64::NAN, -0.1, 1.5] {
@@ -3949,7 +3962,7 @@ mod strip_tests {
     /// The time is one second per recipe part, with a floor for small parts.
     #[test]
     fn a_strip_takes_a_second_per_part_and_at_least_the_floor() {
-        let light = [("Panel".into(), 2)];
+        let light = [("base/Panel".into(), 2)];
         assert_eq!(strip_duration_secs(&light), STRIP_MIN_SECS);
         assert_eq!(strip_duration_secs(&recipe()), 8.0 * STRIP_SECS_PER_PART);
     }
@@ -3963,10 +3976,10 @@ mod serde_tests {
     fn authored_stock_rejects_a_zero_stack_and_a_repeated_item() {
         let items = crate::test_support::test_items();
         let ok: ShipInventoryStock =
-            ron::from_str(r#"{"example/plate": 12}"#).expect("valid stock parses");
+            ron::from_str(r#"{"base/HullPlate": 12}"#).expect("valid stock parses");
         assert_eq!(
             ok.stacks().collect::<Vec<_>>(),
-            [(&ItemDesignId::from("HullPlate"), 12)]
+            [(&ItemDesignId::from("base/HullPlate"), 12)]
         );
         assert_eq!(ok.mass_g(&items), 120_000);
         let round_trip: ShipInventoryStock =
@@ -3975,12 +3988,13 @@ mod serde_tests {
         let empty: ShipInventoryStock = ron::from_str(r#"{}"#).expect("empty stock parses");
         assert_eq!(empty.mass_g(&items), 0);
 
-        let zero = ron::from_str::<ShipInventoryStock>(r#"{"HullPlate": 0}"#)
+        let zero = ron::from_str::<ShipInventoryStock>(r#"{"base/HullPlate": 0}"#)
             .expect_err("a zero-quantity stack must fail");
         assert!(zero.to_string().contains("quantity 0"), "{zero}");
 
-        let dup = ron::from_str::<ShipInventoryStock>(r#"{"HullPlate": 1, "HullPlate": 2}"#)
-            .expect_err("a repeated item must fail");
+        let dup =
+            ron::from_str::<ShipInventoryStock>(r#"{"base/HullPlate": 1, "base/HullPlate": 2}"#)
+                .expect_err("a repeated item must fail");
         assert!(dup.to_string().contains("twice"), "{dup}");
 
         // Ids are strings: the unquoted spelling of the closed enum is gone.
@@ -3989,7 +4003,7 @@ mod serde_tests {
 
         // The largest count still weighs without overflow, for lint to refuse.
         let huge: ShipInventoryStock =
-            ron::from_str(r#"{"HullPlate": 4294967295}"#).expect("a huge count parses");
+            ron::from_str(r#"{"base/HullPlate": 4294967295}"#).expect("a huge count parses");
         assert_eq!(huge.mass_g(&items), 42_949_672_950_000);
     }
 }

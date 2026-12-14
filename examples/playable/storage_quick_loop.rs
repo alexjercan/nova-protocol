@@ -88,7 +88,7 @@ const HAULER_NAME: &str = "Hauler";
 
 /// The shipped station design the Depot trades and stores as: Trade and
 /// Storage among its services.
-const DEPOT_DESIGN: &str = "block_waystation";
+const DEPOT_DESIGN: &str = "base/block_waystation";
 /// The Depot's storage cap, grams.
 const STORAGE_CAP_G: u32 = 100_000;
 
@@ -100,11 +100,11 @@ const DEPOT_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 const HAULER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -110.0);
 
 /// What each hull carries at spawn, and its credits.
-const TENDER_STOCK: &[(&str, u32)] = &[("HullPlate", 6), ("Rations", 2)];
+const TENDER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 6), ("base/Rations", 2)];
 const TENDER_CREDITS: u32 = 500;
-const DEPOT_STOCK: &[(&str, u32)] = &[("Rations", 10), ("SalvagedParts", 2)];
+const DEPOT_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/SalvagedParts", 2)];
 const DEPOT_CREDITS: u32 = 5_000;
-const HAULER_STOCK: &[(&str, u32)] = &[("HullPlate", 4), ("SalvagedParts", 1)];
+const HAULER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4), ("base/SalvagedParts", 1)];
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -165,7 +165,7 @@ fn depot() -> ShipDesign {
         id: "dock_aft".to_string(),
         position: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        source: SectionSource::prototype("docking_port_section"),
+        source: SectionSource::prototype("base/docking_port_section"),
     });
     design
 }
@@ -636,7 +636,7 @@ mod smoke {
         world
             .get::<ShipInventory>(root)
             .unwrap_or_else(|| panic!("storage_quick_loop: {id} has no ShipInventory"))
-            .count(&ItemDesignId::from("HullPlate"))
+            .count(&ItemDesignId::from("base/HullPlate"))
     }
 
     /// Hull plates in the Depot's storage.
@@ -645,7 +645,7 @@ mod smoke {
         world
             .get::<StationStorage>(depot)
             .expect("storage_quick_loop: the Depot has storage")
-            .count(&ItemDesignId::from("HullPlate"))
+            .count(&ItemDesignId::from("base/HullPlate"))
     }
 
     /// Assert the plates in (Tender, Depot storage, Hauler), and that none
@@ -668,7 +668,7 @@ mod smoke {
         let hauler = ship(world, HAULER_ID);
         format!(
             "InventoryRowHold({hauler:?}){}",
-            ItemDesignId::from("HullPlate")
+            ItemDesignId::from("base/HullPlate")
         )
     }
 

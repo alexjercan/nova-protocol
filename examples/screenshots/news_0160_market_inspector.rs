@@ -66,7 +66,7 @@ struct Cli;
 const WORLD_SEED: u32 = 7;
 
 /// The start role the walk flies.
-const ROLE: &str = "industrial";
+const ROLE: &str = "base/industrial";
 
 /// The cluster type the docked station's market must price by.
 const CLUSTER: ClusterType = ClusterType::PlanetHeavy;
@@ -259,7 +259,7 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
 /// When the hold has no room for one.
 fn set_the_fixture(world: &mut World, player: Entity) {
     let items = world.resource::<GameItems>().clone();
-    let ore = ItemDesignId::from("IronOre");
+    let ore = ItemDesignId::from("base/IronOre");
     let mut hold = world
         .get_mut::<ShipInventory>(player)
         .expect("market inspector: the tug has a hold");
@@ -322,7 +322,7 @@ fn expect_the_quote(world: &mut World) {
         market.cluster, CLUSTER,
         "market inspector: the docked station's market"
     );
-    let ore = ItemDesignId::from("IronOre");
+    let ore = ItemDesignId::from("base/IronOre");
     let stock = world
         .get::<ShipInventory>(station)
         .expect("market inspector: the station has a hold")

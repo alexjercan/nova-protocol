@@ -66,10 +66,10 @@ const T2_NAME: &str = "WAYSTATION";
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold: ore for a Panel, a Frame and a Steel.
 const HOLD: [(&str, u32); 4] = [
-    ("IronOre", 12),
-    ("StoneOre", 4),
-    ("WaterIce", 2),
-    ("CarbonOre", 4),
+    ("base/IronOre", 12),
+    ("base/StoneOre", 4),
+    ("base/WaterIce", 2),
+    ("base/CarbonOre", 4),
 ];
 /// The fixture balance.
 const CREDITS: u32 = 400;
@@ -434,9 +434,9 @@ mod smoke {
         );
         assert_eq!(
             (
-                held(world, "IronOre"),
-                held(world, "StoneOre"),
-                held(world, "WaterIce")
+                held(world, "base/IronOre"),
+                held(world, "base/StoneOre"),
+                held(world, "base/WaterIce")
             ),
             (10, 2, 1),
             "crafting_tree: the ore leaves at Craft"
@@ -462,14 +462,18 @@ mod smoke {
     /// no refined good is left over.
     fn assert_the_parts(world: &mut World) {
         assert_eq!(
-            (held(world, "Panel"), held(world, "Frame")),
+            (held(world, "base/Panel"), held(world, "base/Frame")),
             (1, 1),
             "crafting_tree: the queue made a Panel and a Frame"
         );
-        for id in ["IronPlate", "Water", "Ceramic"] {
+        for id in ["base/IronPlate", "base/Water", "base/Ceramic"] {
             assert_eq!(held(world, id), 0, "crafting_tree: no {id} left over");
         }
-        assert_eq!(held(world, "IronOre"), 6, "crafting_tree: 6 iron ore left");
+        assert_eq!(
+            held(world, "base/IronOre"),
+            6,
+            "crafting_tree: 6 iron ore left"
+        );
         info!(
             "crafting_tree: PASS the queue made a Panel and a Frame, {} cr left",
             credits(world)
@@ -531,7 +535,7 @@ mod smoke {
             .expect("crafting_tree: the player carries its design");
         let offered = world
             .resource::<GameSections>()
-            .get_section("light_hull_section")
+            .get_section("base/light_hull_section")
             .expect("crafting_tree: the catalogue has the light hull");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -629,7 +633,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: "light_hull_section".to_string(),
+            prototype: "base/light_hull_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -646,7 +650,7 @@ mod smoke {
             "crafting_tree: one section added"
         );
         assert_eq!(
-            (held(world, "Frame"), held(world, "Panel")),
+            (held(world, "base/Frame"), held(world, "base/Panel")),
             (0, 0),
             "crafting_tree: the add took the crafted parts from the hold"
         );

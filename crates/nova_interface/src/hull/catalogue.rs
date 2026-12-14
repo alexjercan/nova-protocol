@@ -1672,9 +1672,9 @@ mod tests {
         missing: impl FnOnce() -> PartPreparationType,
     ) -> PartRow {
         let inputs = [
-            ("Composite".into(), 1),
-            ("Capacitor".into(), 1),
-            ("Panel".into(), 2),
+            ("base/Composite".into(), 1),
+            ("base/Capacitor".into(), 1),
+            ("base/Panel".into(), 2),
         ];
         super::part_row(items, section, &inputs, stock, own, missing)
     }
@@ -1699,7 +1699,14 @@ mod tests {
     #[test]
     fn a_part_the_hold_covers_is_ready() {
         let items = test_items();
-        let own = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
+        let own = hold(
+            &items,
+            &[
+                ("base/Composite", 1),
+                ("base/Capacitor", 1),
+                ("base/Panel", 2),
+            ],
+        );
         let stock = hold(&items, &[]);
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
@@ -1713,39 +1720,44 @@ mod tests {
     #[test]
     fn a_part_the_station_completes_reads_buy_and_lists_only_its_buys() {
         let items = test_items();
-        let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
-        let stock = hold(&items, &[("Composite", 3)]);
+        let own = hold(&items, &[("base/Panel", 2), ("base/Capacitor", 1)]);
+        let stock = hold(&items, &[("base/Composite", 3)]);
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(
             row.price_cr,
-            Some(items.design(&"Composite".into()).traded_price().buy_cr(1))
+            Some(
+                items
+                    .design(&"base/Composite".into())
+                    .traded_price()
+                    .buy_cr(1)
+            )
         );
         assert!(row.ready());
         let payment = row.payment.expect("a Buy row carries its payment");
-        assert_eq!(payment.bought, [("Composite".into(), 1)].into());
+        assert_eq!(payment.bought, [("base/Composite".into(), 1)].into());
         assert_eq!(
             row.needs,
             [
                 (
-                    "Composite".into(),
+                    "base/Composite".into(),
                     "Composite".to_string(),
-                    items.design(&"Composite".into()).category,
+                    items.design(&"base/Composite".into()).category,
                     1,
                     false
                 ),
                 (
-                    "Capacitor".into(),
+                    "base/Capacitor".into(),
                     "Capacitor".to_string(),
-                    items.design(&"Capacitor".into()).category,
+                    items.design(&"base/Capacitor".into()).category,
                     1,
                     false
                 ),
                 (
-                    "Panel".into(),
+                    "base/Panel".into(),
                     "Panel".to_string(),
-                    items.design(&"Panel".into()).category,
+                    items.design(&"base/Panel".into()).category,
                     2,
                     false
                 ),
@@ -1758,8 +1770,8 @@ mod tests {
     #[test]
     fn a_part_neither_hold_covers_takes_the_missing_preparation() {
         let items = test_items();
-        let own = hold(&items, &[("Panel", 1)]);
-        let stock = hold(&items, &[("Composite", 1), ("Capacitor", 1)]);
+        let own = hold(&items, &[("base/Panel", 1)]);
+        let stock = hold(&items, &[("base/Composite", 1), ("base/Capacitor", 1)]);
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), || {
             PartPreparationType::Queued
         });
@@ -1774,14 +1786,19 @@ mod tests {
     #[test]
     fn a_part_past_the_balance_shows_its_price_and_is_not_ready() {
         let items = test_items();
-        let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
-        let stock = hold(&items, &[("Composite", 1)]);
+        let own = hold(&items, &[("base/Panel", 2), ("base/Capacitor", 1)]);
+        let stock = hold(&items, &[("base/Composite", 1)]);
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 50), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(
             row.price_cr,
-            Some(items.design(&"Composite".into()).traded_price().buy_cr(1))
+            Some(
+                items
+                    .design(&"base/Composite".into())
+                    .traded_price()
+                    .buy_cr(1)
+            )
         );
         assert!(row.short);
         assert!(!row.ready());
@@ -1793,7 +1810,14 @@ mod tests {
     fn the_filter_only_filters_and_price_sorts_missing_parts_last() {
         let items = test_items();
         let stock = hold(&items, &[]);
-        let full = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
+        let full = hold(
+            &items,
+            &[
+                ("base/Composite", 1),
+                ("base/Capacitor", 1),
+                ("base/Panel", 2),
+            ],
+        );
         let mut hull = pdc();
         hull.base.id = "hull".to_string();
         hull.kind = SectionKind::Hull(default());

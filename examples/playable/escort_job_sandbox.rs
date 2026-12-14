@@ -130,7 +130,7 @@ struct Cli {
 /// around the start holds a living station that posts an escort for the
 /// armed military start.
 const SANDBOX_SEED: u32 = 37;
-const SANDBOX_ROLE: &str = "military";
+const SANDBOX_ROLE: &str = "base/military";
 /// How far from the poster the player parks while its window streams in.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// How many lattice nodes out from the origin, along x, the band's

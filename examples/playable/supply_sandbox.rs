@@ -69,10 +69,10 @@ impl SupplyItemType {
     /// The base item the goods are.
     fn role(self) -> &'static str {
         match self {
-            Self::Medkit => "Medkit",
-            Self::Rations => "Rations",
-            Self::Ammo => "PdcRound",
-            Self::Plates => "HullPlate",
+            Self::Medkit => "base/Medkit",
+            Self::Rations => "base/Rations",
+            Self::Ammo => "base/PdcRound",
+            Self::Plates => "base/HullPlate",
         }
     }
 
@@ -123,7 +123,7 @@ impl Cli {
 /// The world seed and the start role: `system_job_supply`'s, whose window
 /// around the start holds a living station that posts a supply job.
 const SANDBOX_SEED: u32 = 5;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// How far from the poster the player parks while its window streams in.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// How far off the caller the player starts, on the caller's poster side.

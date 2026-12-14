@@ -277,7 +277,7 @@ mod tests {
 
     use super::*;
 
-    const KIT: &str = "RepairKit";
+    const KIT: &str = "base/RepairKit";
 
     /// A ship with `kits` repair kits and one section at `health` of 100,
     /// its clock stepping one game second a frame after the warm-up frame.

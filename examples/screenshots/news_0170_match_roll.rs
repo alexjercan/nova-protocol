@@ -117,7 +117,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
             input_mapping: std::collections::BTreeMap::new(),
         }),
         None,
-        design("line_warship"),
+        design("base/line_warship"),
     );
     // Circular orbit speed: v = sqrt(mu / r), in engine units because mu is
     // authored in them, then converted at the scenario edge.
@@ -133,7 +133,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Neutral),
-            design: ShipDesignSource::Inline(design("light_freighter")),
+            design: ShipDesignSource::Inline(design("base/light_freighter")),
             initial_velocity: MetersPerSecond3::from_engine(Vec3::X * orbit_speed),
             ..default()
         }),

@@ -137,7 +137,9 @@ fn the_capital_drive_mounts_from_mid_advancement_only() {
                     .design
                     .sections
                     .iter()
-                    .filter(|section| section.source.prototype_id() == "capital_thruster_section")
+                    .filter(|section| {
+                        section.source.prototype_id() == "base/capital_thruster_section"
+                    })
                     .count();
             }
         }

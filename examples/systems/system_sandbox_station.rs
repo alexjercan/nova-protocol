@@ -204,12 +204,12 @@ fn station_script() -> Script {
         .add()
         .arm(
             "sandbox station: arm the flown ship's controller",
-            "basic_controller_section",
+            "base/basic_controller_section",
         )
         .found("sandbox station: found the flown ship")
         .arm(
             "sandbox station: arm the flown ship's port",
-            "docking_port_section",
+            "base/docking_port_section",
         )
         // The port has no socket on its hatch face, so none of its sockets
         // faces the hull and the natural mate is a side one, the hatch turned
@@ -242,12 +242,12 @@ fn station_script() -> Script {
         .add()
         .arm(
             "sandbox station: arm the hull's controller",
-            "basic_controller_section",
+            "base/basic_controller_section",
         )
         .found("sandbox station: found the hull")
         .arm(
             "sandbox station: arm the hull's thruster",
-            "basic_thruster_section",
+            "base/basic_thruster_section",
         )
         .place_on_the_face(
             "sandbox station: put the thruster on the hull",
@@ -357,7 +357,7 @@ fn station_script() -> Script {
         .add()
         .arm(
             "sandbox station: arm the hull's port",
-            "docking_port_section",
+            "base/docking_port_section",
         )
         // No F: the editor keeps the socket choice from the last placement,
         // so the port arms hatch out already.
@@ -677,7 +677,7 @@ fn hatch_axis(world: &World) -> Option<Vec3> {
         .resource::<EditorProbe>()
         .ship
         .iter()
-        .find(|section| section.prototype == "docking_port_section")
+        .find(|section| section.prototype == "base/docking_port_section")
         .map(|section| section.rotation * Vec3::NEG_Z)
 }
 
@@ -688,7 +688,7 @@ fn thruster_of(world: &World) -> Option<&EditorSection> {
         .resource::<EditorProbe>()
         .ship
         .iter()
-        .find(|section| section.prototype == "basic_thruster_section")
+        .find(|section| section.prototype == "base/basic_thruster_section")
 }
 
 /// The viewport aim for the centre of the thruster's +Z face, the face the

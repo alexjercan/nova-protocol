@@ -111,7 +111,7 @@ const MOUSE_LESSON: &str = "advanced_mouse";
 
 /// The backdrop the panel is shot against. See the module docs: pinned so the
 /// scene around the panel is the same one on every re-capture.
-const BACKDROP: &str = "menu_waystation";
+const BACKDROP: &str = "base/menu_waystation";
 
 /// The Controls group the lesson is about.
 #[cfg(feature = "debug")]

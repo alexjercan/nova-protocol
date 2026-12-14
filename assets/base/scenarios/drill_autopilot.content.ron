@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "drill_autopilot",
+        id: "base/drill_autopilot",
         name: "Autopilot practice",
         description: "Use GOTO and ORBIT to fly out to a planetoid and back.",
         cubemap: "self://textures/cubemap.png",
@@ -35,7 +35,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "training_picket",
+                                id: "base/training_picket",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -66,7 +66,7 @@
                                 stop_enabled: false,
                             ),
                             inventory: {
-                                "PdcRound": 2000,
+                                "base/PdcRound": 2000,
                             },
                             lootable: false,
                             credits: 2000,
@@ -595,7 +595,7 @@
                         message: Some("Your ship was destroyed. Starting again."),
                     )),
                     NextScenario((
-                        scenario_id: "drill_autopilot",
+                        scenario_id: "base/drill_autopilot",
                         linger: true,
                     )),
                 ],
@@ -618,7 +618,7 @@
                         message: Some("Your ship was destroyed. Starting again."),
                     )),
                     NextScenario((
-                        scenario_id: "drill_autopilot",
+                        scenario_id: "base/drill_autopilot",
                         linger: true,
                     )),
                 ],

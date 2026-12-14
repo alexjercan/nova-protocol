@@ -301,7 +301,7 @@ mod economics {
     }
 
     fn pdc_round() -> ItemDesignId {
-        "PdcRound".into()
+        "base/PdcRound".into()
     }
 
     /// Count a turret round the player fired while the ledger is armed.

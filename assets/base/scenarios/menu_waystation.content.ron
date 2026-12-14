@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "menu_waystation",
+        id: "base/menu_waystation",
         name: "Waystation Traffic",
         description: "A freight waystation going about its day.",
         cubemap: "self://textures/cubemap.png",
@@ -53,7 +53,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "light_freighter",
+                                id: "base/light_freighter",
                             ),
                             controller: AI((
                                 orbit: Some(Authored("menu_planetoid")),
@@ -86,7 +86,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "light_freighter",
+                                id: "base/light_freighter",
                             ),
                             controller: AI((
                                 orbit: Some(Authored("menu_planetoid")),

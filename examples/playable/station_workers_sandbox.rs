@@ -81,7 +81,7 @@ const WORKER_AT: [Meters3; 3] = [
 ];
 
 /// The catalog hull the workers fly.
-const WORKER_HULL: &str = "light_freighter";
+const WORKER_HULL: &str = "base/light_freighter";
 
 /// The player's balance.
 const PLAYER_CREDITS: u32 = 50_000_000;

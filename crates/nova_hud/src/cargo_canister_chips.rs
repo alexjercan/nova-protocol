@@ -772,7 +772,7 @@ mod tests {
         let canister = |app: &mut App| {
             app.world_mut()
                 .spawn((
-                    CargoCanister::new(&items, &"HullPlate".into(), 1),
+                    CargoCanister::new(&items, &"base/HullPlate".into(), 1),
                     CargoCanisterRuntimeId(0),
                     GlobalTransform::default(),
                 ))
@@ -877,8 +877,8 @@ mod tests {
     #[test]
     fn a_list_sums_each_item_and_caps_its_rows() {
         let items = nova_gameplay::test_support::test_items();
-        let plate: ItemDesignId = "HullPlate".into();
-        let ore: ItemDesignId = "IronOre".into();
+        let plate: ItemDesignId = "base/HullPlate".into();
+        let ore: ItemDesignId = "base/IronOre".into();
         let summed = [
             CargoCanister::new(&items, &plate, 2),
             CargoCanister::new(&items, &plate, 3),

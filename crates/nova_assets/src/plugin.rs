@@ -413,7 +413,7 @@ mod tests {
             about: format!("The {id} mod's sections."),
             needs: vec![ResearchNodeDesignId::from("base/t1_core")],
             costs: vec![nova_gameplay::prelude::ResearchCostLine {
-                item: ItemDesignId::from("ResearchPack"),
+                item: ItemDesignId::from("base/ResearchPack"),
                 count: 1,
                 duration_secs: 1.0,
             }],
@@ -518,7 +518,7 @@ mod tests {
             .chain(extra_sections.iter().map(|section| {
                 Content::Recipe(nova_gameplay::test_support::test_section_recipe(
                     section,
-                    &[("Panel", 1)],
+                    &[("base/Panel", 1)],
                 ))
             }))
             .collect();
@@ -528,7 +528,7 @@ mod tests {
             .chain(base_sections.iter().map(|section| {
                 Content::Recipe(nova_gameplay::test_support::test_section_recipe(
                     section,
-                    &[("Panel", 1)],
+                    &[("base/Panel", 1)],
                 ))
             }))
             .chain(test_items().iter().cloned().map(Content::Item))
@@ -898,7 +898,7 @@ mod tests {
                 section_opener("late", &["late_hull".to_string()]),
                 Content::Recipe(nova_gameplay::test_support::test_section_recipe(
                     "late_hull",
-                    &[("Panel", 1)],
+                    &[("base/Panel", 1)],
                 )),
             ]));
         let bundle = app

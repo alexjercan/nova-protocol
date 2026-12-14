@@ -216,7 +216,7 @@ pub fn section_start_bindings<'a>(
 ///
 /// A `DesignId`: an authored catalog identifier, resolved against
 /// [`GameStartRoles`]. Serialized as the bare id string, so authored RON
-/// writes `id: "industrial"`. An id no loaded role carries resolves to
+/// writes `id: "base/industrial"`. An id no loaded role carries resolves to
 /// nothing; nothing maps it to another role.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

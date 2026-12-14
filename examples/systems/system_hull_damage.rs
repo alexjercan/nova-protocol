@@ -369,17 +369,29 @@ fn hull_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
             sections: vec![
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                 ),
-                at("hull1", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
-                at("hull2", "reinforced_hull_section", Vec3::new(0.0, 0.0, 2.0)),
+                at(
+                    "hull1",
+                    "base/reinforced_hull_section",
+                    Vec3::new(0.0, 0.0, 1.0),
+                ),
+                at(
+                    "hull2",
+                    "base/reinforced_hull_section",
+                    Vec3::new(0.0, 0.0, 2.0),
+                ),
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 3.0),
                 ),
-                at("hull3", "reinforced_hull_section", Vec3::new(1.0, 0.0, 2.0)),
+                at(
+                    "hull3",
+                    "base/reinforced_hull_section",
+                    Vec3::new(1.0, 0.0, 2.0),
+                ),
             ],
             ..default()
         }),

@@ -466,8 +466,12 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
             input_mapping: BTreeMap::new(),
         }),
         &[
-            SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "hull",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
         ],
     )
 }

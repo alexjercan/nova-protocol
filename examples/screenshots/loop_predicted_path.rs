@@ -150,8 +150,8 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     // private `mod kit` inside `ring.rs`, unreachable from here - this is the
     // same lookup it performs, read straight off `GameShipDesigns`.
     let hull = ships
-        .get_design(&"line_warship".into())
-        .unwrap_or_else(|| panic!("loop_predicted_path: unknown ship 'line_warship'"))
+        .get_design(&"base/line_warship".into())
+        .unwrap_or_else(|| panic!("loop_predicted_path: unknown ship 'base/line_warship'"))
         .design
         .clone();
     let facing = Quat::from_rotation_arc(

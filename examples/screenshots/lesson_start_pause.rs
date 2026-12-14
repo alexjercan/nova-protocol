@@ -45,7 +45,7 @@ const PAUSE_SHOT: &str = "start_pause.png";
 
 /// The flight the overlay stands over.
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "tutorial";
+const SCENARIO: &str = "base/tutorial";
 
 /// The rows the lesson names, in the order the panel stacks them.
 ///

@@ -247,7 +247,7 @@ mod tests {
         let action = PostJobActionConfig {
             station: "$id".to_string(),
             key: key.to_string(),
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
             reward_cr: 90,
         };
@@ -275,7 +275,7 @@ mod tests {
                     target_sections: 0,
                     id: job_id(),
                     kind: JobType::Delivery {
-                        item: ItemDesignId::from("IronOre"),
+                        item: ItemDesignId::from("base/IronOre"),
                         count: 4,
                     },
                     target: station_id(),
@@ -375,7 +375,7 @@ mod tests {
         let action = PostJobActionConfig {
             station: "$other_id".to_string(),
             key: "walk".to_string(),
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
             reward_cr: 90,
         };

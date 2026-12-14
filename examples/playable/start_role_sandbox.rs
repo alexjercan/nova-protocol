@@ -4,9 +4,10 @@
 //! start role, as the Create World modal does after the role page, but
 //! without a save folder: nothing this run does is saved. The role comes from
 //! `NOVA_SANDBOX_ROLE=<start role id>`, as in `job_board_sandbox` and
-//! `encounter_sandbox`, else `industrial`; an id no loaded mod authors stops
-//! the run and names the known ones. The base roles are `industrial`,
-//! `scavenger`, `transport`, `bounty_hunter`, `military` and `pirate`.
+//! `encounter_sandbox`, else `base/industrial`; an id no loaded mod authors
+//! stops the run and names the known ones. The base roles are
+//! `base/industrial`, `base/scavenger`, `base/transport`,
+//! `base/bounty_hunter`, `base/military` and `base/pirate`.
 //!
 //! `--start-km <km>` (or `NOVA_START_KM`) jumps the player that far out
 //! along +X once the spawn's window is in, to fly where the advancement curve
@@ -33,7 +34,7 @@
 //!    canister: the box in front of the door is the pickup area.
 //!
 //! ```text
-//! env NOVA_SANDBOX_ROLE=pirate nix develop --command cargo run --example start_role_sandbox --features debug
+//! env NOVA_SANDBOX_ROLE=base/pirate nix develop --command cargo run --example start_role_sandbox --features debug
 //! ```
 //!
 //! The diagnostics panel (`F3`) shows the role, the hull, the live balance
@@ -52,7 +53,7 @@
 //! waits for the start to dock it at its starting station, lets go of the
 //! dock, jettisons one unit of the kit's last item as the Inventory pane's
 //! Jettison applies its plan, waits for the panel to log it, and shoots
-//! `start-role-<role>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
+//! `start-role-<name>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
 //! still docked, also prices a kinetic PDC against the station's stock as the
 //! Catalogue does, adds one at a free socket through the Hull pane's add
 //! command, and checks that the kit's frame and a panel left the hold and
@@ -108,7 +109,7 @@ struct Cli {
 /// `system_start_roles` use.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as when `NOVA_SANDBOX_ROLE` is unset.
-const SANDBOX_ROLE: &str = "industrial";
+const SANDBOX_ROLE: &str = "base/industrial";
 
 /// The start role this run plays: `NOVA_SANDBOX_ROLE`, else [`SANDBOX_ROLE`].
 fn sandbox_role() -> String {
@@ -125,7 +126,11 @@ fn main() -> bevy::app::AppExit {
         })
     });
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
-    let shot = format!("start-role-{role}.png");
+    // The capture keeps the role's local name: a `/` would name a directory.
+    let shot = format!(
+        "start-role-{}.png",
+        role.rsplit('/').next().unwrap_or(&role)
+    );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
     app.add_plugins(OpenWorldStartPlugin {
@@ -577,16 +582,16 @@ mod smoke {
     const UNDOCK_SECS: f32 = 120.0;
     /// The role whose walk buys a kinetic PDC at the start: its 1000 cr are
     /// the least of the six roles.
-    const REFIT_ROLE: &str = "military";
+    const REFIT_ROLE: &str = "base/military";
     /// The kinetic PDC's add price at the start: 100 cr of work and two
     /// 124 cr mechanisms bought from the station at ask; the frame and the
     /// panel come from the start kit.
     const KINETIC_PDC_PRICE_CR: u32 = 348;
     /// The parts the add takes from the hold: every start kit carries a
     /// frame and two panels.
-    const KINETIC_PDC_FROM_HOLD: [(&str, u32); 2] = [("Frame", 1), ("Panel", 1)];
+    const KINETIC_PDC_FROM_HOLD: [(&str, u32); 2] = [("base/Frame", 1), ("base/Panel", 1)];
     /// The parts the add buys from the station: what the kit lacks.
-    const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("Mechanism", 2)];
+    const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("base/Mechanism", 2)];
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
     /// The node that opens the Serpent and Lance bays.
@@ -713,7 +718,7 @@ mod smoke {
         }
         let data = event.info().data.clone().unwrap_or_default();
         info!("start role sandbox: onadded {data}");
-        if data["part"].as_str() == Some("torpedo_section") {
+        if data["part"].as_str() == Some("base/torpedo_section") {
             bays.added = Some(data);
         } else {
             log.added = Some(data);
@@ -734,7 +739,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .filter(|section| section.config.base.id == "pdc_kinetic_turret_section")
+            .filter(|section| section.config.base.id == "base/pdc_kinetic_turret_section")
             .count()
     }
 
@@ -817,7 +822,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: "pdc_kinetic_turret_section".to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -835,7 +840,7 @@ mod smoke {
         let station = the_start_station(world);
         let offered = world
             .resource::<GameSections>()
-            .get_section("pdc_kinetic_turret_section")
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("start role sandbox: the catalogue has the kinetic PDC")
             .clone();
         let stock = world
@@ -964,7 +969,7 @@ mod smoke {
             .expect("start role sandbox: the add reported");
         assert_eq!(
             added["part"].as_str(),
-            Some("pdc_kinetic_turret_section"),
+            Some("base/pdc_kinetic_turret_section"),
             "start role sandbox: the added part: {added}"
         );
         assert_eq!(
@@ -1044,7 +1049,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .filter(|section| section.config.base.id == "torpedo_section")
+            .filter(|section| section.config.base.id == "base/torpedo_section")
             .count()
     }
 
@@ -1052,7 +1057,7 @@ mod smoke {
     fn serpent_bay(world: &World) -> SectionConfig {
         world
             .resource::<GameSections>()
-            .get_section("torpedo_section")
+            .get_section("base/torpedo_section")
             .expect("start role sandbox: the catalogue has the Serpent bay")
             .clone()
     }
@@ -1144,7 +1149,7 @@ mod smoke {
             "start role sandbox: the start station holds {TORPEDO_BAYS_NODE}"
         );
         assert!(
-            !builds.iter().any(|built| built == "torpedo_section"),
+            !builds.iter().any(|built| built == "base/torpedo_section"),
             "start role sandbox: the start station builds the Serpent bay"
         );
         assert!(
@@ -1161,7 +1166,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .find(|section| section.config.base.id == "torpedo_section")
+            .find(|section| section.config.base.id == "base/torpedo_section")
             .map(|section| section.id.clone())
             .expect("start role sandbox: the design has the bay");
         let live = world
@@ -1263,7 +1268,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: "torpedo_section".to_string(),
+            prototype: "base/torpedo_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -1371,7 +1376,7 @@ mod smoke {
             .is_some_and(|mut builds| {
                 builds
                     .iter(world)
-                    .any(|builds| builds.0.iter().any(|built| built == "torpedo_section"))
+                    .any(|builds| builds.0.iter().any(|built| built == "base/torpedo_section"))
             })
     }
 

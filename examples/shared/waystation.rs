@@ -25,15 +25,15 @@ pub const CREDITS: u32 = 5_000;
 pub fn stock() -> ShipInventoryStock {
     ShipInventoryStock::new(
         [
-            ("HullPlate", 8),
-            ("Medkit", 4),
-            ("Rations", 20),
-            ("SalvagedParts", 10),
-            ("Panel", 6),
-            ("Frame", 5),
-            ("Mechanism", 2),
-            ("Nozzle", 1),
-            ("Circuit", 2),
+            ("base/HullPlate", 8),
+            ("base/Medkit", 4),
+            ("base/Rations", 20),
+            ("base/SalvagedParts", 10),
+            ("base/Panel", 6),
+            ("base/Frame", 5),
+            ("base/Mechanism", 2),
+            ("base/Nozzle", 1),
+            ("base/Circuit", 2),
         ]
         .map(|(item, count)| (ItemDesignId::from(item), count)),
     )

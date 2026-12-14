@@ -120,18 +120,22 @@ const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
 const HURT_SHARE: f32 = 0.4;
 /// The part whose recipe the hold carries, so its Preparation reads Parts
 /// ready.
-const HELD_PART: &str = "light_hull_section";
+const HELD_PART: &str = "base/light_hull_section";
 /// The part the walk crafts parts for: its Capacitor is neither aboard
 /// nor sold, and the ship makes one from Graphite and Ceramic.
-const CRAFTED_PART: &str = "mining_beam_section";
+const CRAFTED_PART: &str = "base/mining_beam_section";
 /// What the walk puts in the hold for one Capacitor.
-const CAPACITOR_INPUTS: [(&str, u32); 2] = [("Graphite", 2), ("Ceramic", 1)];
+const CAPACITOR_INPUTS: [(&str, u32); 2] = [("base/Graphite", 2), ("base/Ceramic", 1)];
 /// The ores of the whole chain of one Capacitor, whose steps charge fees.
-const CAPACITOR_ORES: [(&str, u32); 3] = [("CarbonOre", 4), ("WaterIce", 1), ("StoneOre", 2)];
+const CAPACITOR_ORES: [(&str, u32); 3] = [
+    ("base/CarbonOre", 4),
+    ("base/WaterIce", 1),
+    ("base/StoneOre", 2),
+];
 /// What fills the hold: no recipe of the Capacitor chain takes it.
-const FILLER: &str = "Rations";
+const FILLER: &str = "base/Rations";
 /// A part whose Unavailable card is taller than the detail's share.
-const TALL_PART: &str = "pdc_twin_kinetic_turret_section";
+const TALL_PART: &str = "base/pdc_twin_kinetic_turret_section";
 /// The fixture balance.
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
@@ -289,7 +293,7 @@ fn draw_the_ship(
         );
         return;
     }
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     panel.line(format!("Hold: {} hull plates", hold.count(&plate)));
     let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
     if jobs.is_empty() {
@@ -463,7 +467,7 @@ mod smoke {
         let plates = world
             .get::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .count(&ItemDesignId::from("HullPlate"));
+            .count(&ItemDesignId::from("base/HullPlate"));
         assert_eq!(plates, 0, "hull_page_sandbox: no plates aboard");
         assert!(
             jobs(world).is_empty(),
@@ -542,7 +546,7 @@ mod smoke {
         world
             .get_mut::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .add(&items, &"HullPlate".into(), PLATES);
+            .add(&items, &"base/HullPlate".into(), PLATES);
     }
 
     /// One plate job on the bow, listed under In progress.
@@ -899,7 +903,7 @@ mod smoke {
         let each = items.design(&FILLER.into()).mass_g;
         let count = hold.free_g(items) / each;
         let free = hold.free_g(items) - count * each;
-        let made = items.design(&"Capacitor".into()).mass_g;
+        let made = items.design(&"base/Capacitor".into()).mass_g;
         assert!(
             count > 0 && free < made,
             "hull_page_sandbox: {count} {FILLER} leave {free} g, under {made} g"
@@ -1665,7 +1669,7 @@ mod smoke {
 
     /// Read the books, the shown price and the free sockets before Place.
     fn note_the_place(world: &mut World) {
-        let part = "pdc_kinetic_turret_section";
+        let part = "base/pdc_kinetic_turret_section";
         let payment = payment_of(world, part);
         let station = station_void::station_root(world, STATION_ID)
             .expect("hull_page_sandbox: the waystation is up");
@@ -1744,7 +1748,7 @@ mod smoke {
     /// Buy on the kinetic PDC, then Place: add it at a free socket, check the
     /// charge and put the part away.
     fn place_a_bought_part(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = "pdc_kinetic_turret_section";
+        let part = "base/pdc_kinetic_turret_section";
         let script = check_card(
             pick(script, "All", part),
             Card {
@@ -1778,7 +1782,7 @@ mod smoke {
                 &format!("hull page sandbox: press Place {beat}"),
                 "HullPlace",
                 when(|world| {
-                    world.resource::<HeldPart>().id() == Some("pdc_kinetic_turret_section")
+                    world.resource::<HeldPart>().id() == Some("base/pdc_kinetic_turret_section")
                 }),
                 BEAT_SECS,
             )
@@ -1897,7 +1901,7 @@ mod smoke {
             .filter(|&child| {
                 world.get::<EntityId>(child).is_some_and(|id| {
                     design.get(&id.0).is_some_and(|section| {
-                        section.config.base.id == "pdc_kinetic_turret_section"
+                        section.config.base.id == "base/pdc_kinetic_turret_section"
                     })
                 })
             })
@@ -1936,7 +1940,7 @@ mod smoke {
     fn pdc_recipe(world: &World) -> Vec<(ItemDesignId, u32)> {
         world
             .resource::<GameRecipes>()
-            .section_recipe("pdc_kinetic_turret_section")
+            .section_recipe("base/pdc_kinetic_turret_section")
             .expect("hull_page_sandbox: the kinetic PDC has an assembly recipe")
             .inputs
             .clone()
@@ -2041,7 +2045,7 @@ mod smoke {
     fn pdc_recipe_strip(world: &World) -> Vec<(ItemDesignId, u32)> {
         let base = &world
             .resource::<GameSections>()
-            .get_section("pdc_kinetic_turret_section")
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("hull_page_sandbox: the catalog has the kinetic PDC")
             .base;
         let yield_ = base
@@ -2061,7 +2065,7 @@ mod smoke {
     /// The only gun stays: place a second, Remove it, then Place another from
     /// the Catalogue on the socket it left.
     fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = "pdc_kinetic_turret_section";
+        let part = "base/pdc_kinetic_turret_section";
         let script = script
             .step("hull page sandbox: note the first PDC")
             .on_enter(|world: &mut World| {
@@ -2767,9 +2771,9 @@ mod smoke {
             "hull-catalogue",
         );
         let script = check_card(
-            pick(script, "All", "basic_thruster_section"),
+            pick(script, "All", "base/basic_thruster_section"),
             Card {
-                part: "basic_thruster_section",
+                part: "base/basic_thruster_section",
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,

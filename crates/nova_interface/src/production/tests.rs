@@ -14,15 +14,15 @@ fn body(name: &str) -> GeneratedBodyId {
 }
 
 fn iron() -> ItemDesignId {
-    "IronOre".into()
+    "base/IronOre".into()
 }
 
 fn stone() -> ItemDesignId {
-    "StoneOre".into()
+    "base/StoneOre".into()
 }
 
 fn rounds() -> ItemDesignId {
-    "PdcRound".into()
+    "base/PdcRound".into()
 }
 
 /// One iron ore and one stone ore make 100 PDC rounds in 90 s.

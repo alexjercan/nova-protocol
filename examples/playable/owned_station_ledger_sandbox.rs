@@ -80,15 +80,15 @@ const TRADER_AT: Meters3 = Meters3::new(0.0, 0.0, 400.0);
 const PLAYER_AT: Meters3 = Meters3::new(600.0, 0.0, 0.0);
 
 /// The catalog hull the trader flies.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item HOME trades: it holds [`HOME_STOCK`] and keeps [`HOME_KEEPS`].
-const TRADE_ITEM: &str = "SalvagedParts";
+const TRADE_ITEM: &str = "base/SalvagedParts";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;
 /// The item HOME keeps and holds none of; MARKET sells it.
-const KEPT_ITEM: &str = "Rations";
+const KEPT_ITEM: &str = "base/Rations";
 const KEPT_COUNT: u32 = 5;
 const MARKET_RATIONS: u32 = 20;
 

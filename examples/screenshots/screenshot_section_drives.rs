@@ -150,7 +150,7 @@ fn drive_rig(
                     at("drive", drive_id, Vec3::ZERO),
                     at(
                         "mount",
-                        "reinforced_hull_section",
+                        "base/reinforced_hull_section",
                         Vec3::new(0.0, 0.0, bow_face - 0.5),
                     ),
                 ],
@@ -167,21 +167,21 @@ fn drive_bench(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
         drive_rig(
             sections,
             "basic_drive",
-            "basic_thruster_section",
+            "base/basic_thruster_section",
             1.0,
             BASIC_X,
         ),
         drive_rig(
             sections,
             "vector_drive",
-            "vector_thruster_section",
+            "base/vector_thruster_section",
             2.0,
             VECTOR_X,
         ),
         drive_rig(
             sections,
             "capital_drive",
-            "capital_thruster_section",
+            "base/capital_thruster_section",
             3.0,
             CAPITAL_X,
         ),

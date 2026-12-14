@@ -106,7 +106,7 @@ const WORLD_NEXT_BUTTON: &str = "World Next Button";
 #[cfg(feature = "debug")]
 const START_ROLE_BUTTON: &str = "Start Role Button: pirate";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "pirate";
+const START_ROLE: &str = "base/pirate";
 /// The pause overlay's two ways on.
 #[cfg(feature = "debug")]
 const RETRY_BUTTON: &str = "Pause Retry Button";

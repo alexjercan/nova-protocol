@@ -82,11 +82,11 @@ const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, 0.0);
 
 /// The catalog hull the trader flies: unarmed, with a port-side collar and
 /// a cargo intake.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item the trade moves, the trader's load of it and what the market
 /// keeps: its demand (three times what it keeps) takes the whole load.
-const TRADE_ITEM: &str = "SalvagedParts";
+const TRADE_ITEM: &str = "base/SalvagedParts";
 const CARGO: u32 = 6;
 const MARKET_KEEPS: u32 = 4;
 

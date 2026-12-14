@@ -1464,15 +1464,18 @@ mod tests {
     }
 
     fn rations_id() -> ItemDesignId {
-        ItemDesignId::from("Rations")
+        ItemDesignId::from("base/Rations")
     }
 
     /// An app that runs only the run driver, with fixed prices.
     fn driver_app(items: &GameItems) -> App {
         let mut app = App::new();
-        let ask = items.design(&"Rations".into()).traded_price().ask_cr;
+        let ask = items.design(&"base/Rations".into()).traded_price().ask_cr;
         app.insert_resource(GameRecipes::new([
-            nova_gameplay::test_support::test_section_recipe("plate", &[("Rations", 5_000 / ask)]),
+            nova_gameplay::test_support::test_section_recipe(
+                "plate",
+                &[("base/Rations", 5_000 / ask)],
+            ),
         ]));
         app.insert_resource(WorldClock::default())
             .insert_resource(items.clone())
@@ -1938,7 +1941,7 @@ mod tests {
     struct Delivered(Vec<StationDelivered>);
 
     fn ore() -> ItemDesignId {
-        ItemDesignId::from("StoneOre")
+        ItemDesignId::from("base/StoneOre")
     }
 
     impl Rig {
@@ -2112,7 +2115,7 @@ mod tests {
     ) {
         let items = nova_gameplay::test_support::test_items();
         let rations = rations_id();
-        let iron = ItemDesignId::from("IronOre");
+        let iron = ItemDesignId::from("base/IronOre");
         let unit_g = items
             .design(&rations)
             .mass_g

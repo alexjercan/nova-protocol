@@ -97,7 +97,7 @@ struct Cli {
 /// The world seed and the start role: `system_job_distress`'s, whose
 /// starting station posts a board.
 const SANDBOX_SEED: u32 = 16;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// The scenario New Game plays: the open world plus this sandbox's handlers.
 const FIXTURE_SCENARIO_ID: &str = "scenario_vocabulary_sandbox";
 /// The player's ship, by the id the open world spawns it under.
@@ -106,7 +106,7 @@ const PLAYER_ID: &str = "player";
 const POST_KEY: &str = "sandbox";
 /// The goods the posted job asks for, how many, and how many `GiveItems`
 /// puts aboard.
-const GOODS: &str = "Rations";
+const GOODS: &str = "base/Rations";
 const GOODS_ASKED: u32 = 3;
 /// What the posted job pays, in credits.
 const POST_REWARD_CR: u32 = 40;

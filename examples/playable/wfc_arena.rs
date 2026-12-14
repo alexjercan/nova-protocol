@@ -351,13 +351,13 @@ const PLANETOID_SEED: u32 = 20_260_816;
 /// The prototypes the arena reads by name: the two bays it swaps between, and
 /// the two mounts the collapse draws. Every one of them is shipped content -
 /// the arena names them, it does not author them.
-const SERPENT_BAY: &str = "torpedo_section";
-const LANCE_BAY: &str = "lance_torpedo_section";
-const KINETIC_MOUNT: &str = "pdc_kinetic_turret_section";
-const PIERCE_MOUNT: &str = "pdc_pierce_turret_section";
+const SERPENT_BAY: &str = "base/torpedo_section";
+const LANCE_BAY: &str = "base/lance_torpedo_section";
+const KINETIC_MOUNT: &str = "base/pdc_kinetic_turret_section";
+const PIERCE_MOUNT: &str = "base/pdc_pierce_turret_section";
 /// The bow gun every arena hull is seeded with. Aliased rather than
 /// spelled out: the stamp and the keybind have to name the same section.
-const SPINAL_LANCE: &str = "railgun_lance_section";
+const SPINAL_LANCE: &str = "base/railgun_lance_section";
 
 /// The scenario id prefix every combatant spawns under, so the follow cameras
 /// can find a roster SLOT in the live world.
@@ -1355,13 +1355,13 @@ fn fragment_hull(seed: u64, style: StyleId) -> ShipDesign {
         .map(|(index, cell)| {
             let (prototype, rotation) = match nozzle {
                 Some((leaf, toward)) if leaf == index => (
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     // The drive bolts by its forward face: map that socket
                     // onto the leaf's one neighbour and the exhaust faces
                     // away from the chunk on its own.
                     Quat::from_rotation_arc(Vec3::NEG_Z, toward),
                 ),
-                _ => ("reinforced_hull_section", Quat::IDENTITY),
+                _ => ("base/reinforced_hull_section", Quat::IDENTITY),
             };
             SpaceshipSectionConfig {
                 id: format!("junk_{index}"),
@@ -3425,7 +3425,11 @@ mod reserve_tests {
                 "seed {seed}: {} g of stock in a {capacity_g} g hold",
                 stock.mass_g(&items)
             );
-            for (item, share) in [("PdcRound", 50), ("Torpedo", 40), ("RailSlug", 10)] {
+            for (item, share) in [
+                ("base/PdcRound", 50),
+                ("base/Torpedo", 40),
+                ("base/RailSlug", 10),
+            ] {
                 let spare = u64::from(2 * mounted_rounds(&resolved, item));
                 let room = capacity_g * share / 100 / u64::from(items.design(&item.into()).mass_g);
                 let carried = stock
@@ -3529,15 +3533,18 @@ mod reserve_tests {
         let items = GameItems::new(nova_authoring::generation::build_items());
         let hull = small_hull(&sections, 3);
         assert_eq!(hull.cargo_capacity_g(), 300_000);
-        assert!(mounted_rounds(&hull, "Torpedo") > 0, "the bays are mounted");
+        assert!(
+            mounted_rounds(&hull, "base/Torpedo") > 0,
+            "the bays are mounted"
+        );
 
-        let pdc = 750.min(2 * mounted_rounds(&hull, "PdcRound"));
+        let pdc = 750.min(2 * mounted_rounds(&hull, "base/PdcRound"));
         assert_eq!(
             spare_ammo(&hull, &items)
                 .stacks()
                 .map(|(item, count)| (item.as_str(), count))
                 .collect::<Vec<_>>(),
-            [("PdcRound", pdc), ("RailSlug", 1)],
+            [("base/PdcRound", pdc), ("base/RailSlug", 1)],
         );
     }
 
@@ -3555,7 +3562,7 @@ mod reserve_tests {
                 .stacks()
                 .map(|(item, count)| (item.clone(), count)),
         );
-        let pdc_round = ItemDesignId::from("PdcRound");
+        let pdc_round = ItemDesignId::from("base/PdcRound");
         let reserve = inventory.count(&pdc_round);
         let (capacity, batch) = hull
             .sections

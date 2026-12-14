@@ -122,7 +122,7 @@ fn rcs_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfi
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Player),
-            design: ShipDesignSource::Inline(kit::catalog_ship(ships, "interceptor")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(ships, "base/interceptor")),
             ..default()
         }),
     });

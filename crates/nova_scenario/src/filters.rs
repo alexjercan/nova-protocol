@@ -603,7 +603,7 @@ mod tests {
         };
 
         let mut by_item = EventHandler::<NovaEventWorld>::from(EventConfig::OnTraded);
-        by_item.add_filter(condition("event.item == \"StoneOre\""));
+        by_item.add_filter(condition("event.item == \"base/StoneOre\""));
         by_item.add_action(count("ore_sales"));
         by_item.add_action(set_action(
             "last_price",
@@ -616,16 +616,16 @@ mod tests {
         by_price.add_action(count("big_sales"));
         app.world_mut().spawn(by_price);
 
-        trade(&mut app, "IronOre", 40);
+        trade(&mut app, "base/IronOre", 40);
         assert_eq!(number(&app, "ore_sales"), Some(0.0), "another item");
         assert_eq!(number(&app, "big_sales"), Some(0.0), "a small price");
 
-        trade(&mut app, "StoneOre", 40);
+        trade(&mut app, "base/StoneOre", 40);
         assert_eq!(number(&app, "ore_sales"), Some(1.0));
         assert_eq!(number(&app, "last_price"), Some(40.0));
         assert_eq!(number(&app, "big_sales"), Some(0.0));
 
-        trade(&mut app, "IronOre", 250);
+        trade(&mut app, "base/IronOre", 250);
         assert_eq!(number(&app, "ore_sales"), Some(1.0));
         assert_eq!(number(&app, "big_sales"), Some(1.0));
     }
@@ -756,10 +756,10 @@ mod tests {
                 asteroid: asteroid.map(str::to_string),
             })
         };
-        let ron = pulse(Some("StoneOre"), None);
+        let ron = pulse(Some("base/StoneOre"), None);
         let nova = pulse(None, Some("demo/rock"));
 
-        let item = field_equals(ITEM_FIELD_NAME, "StoneOre");
+        let item = field_equals(ITEM_FIELD_NAME, "base/StoneOre");
         assert!(item.filter(&world, &ron));
         assert!(!item.filter(&world, &nova));
         let asteroid = field_equals("asteroid", "demo/rock");

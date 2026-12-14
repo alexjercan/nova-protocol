@@ -17,7 +17,7 @@
 //!
 //! ```text
 //! nix develop --command cargo run --example greeble_solve --features debug
-//! nix develop --command cargo run --example greeble_solve --features debug -- --ship raider
+//! nix develop --command cargo run --example greeble_solve --features debug -- --ship base/raider
 //! ```
 //!
 //! The diagnostics (`F3`) draw every cell of the solve: a green sphere where
@@ -53,21 +53,21 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 )]
 struct Cli {
     /// The catalog ship to start on.
-    #[arg(long, default_value = "light_freighter")]
+    #[arg(long, default_value = "base/light_freighter")]
     ship: String,
 }
 
 /// The base fleet `N` steps through, in catalog order.
 const FLEET: [&str; 9] = [
-    "mining_tug",
-    "salvage_hauler",
-    "light_freighter",
-    "interceptor",
-    "raider",
-    "patrol_picket",
-    "line_warship",
-    "freighter_derelict",
-    "debris_plate",
+    "base/mining_tug",
+    "base/salvage_hauler",
+    "base/light_freighter",
+    "base/interceptor",
+    "base/raider",
+    "base/patrol_picket",
+    "base/line_warship",
+    "base/freighter_derelict",
+    "base/debris_plate",
 ];
 
 /// The eye's offset from the hull: above the port bow, as in
@@ -260,8 +260,8 @@ fn frame_new_camera(
     >,
 ) {
     let scale = match FLEET[focus.0] {
-        "line_warship" => 2.0,
-        "debris_plate" => 0.6,
+        "base/line_warship" => 2.0,
+        "base/debris_plate" => 0.6,
         _ => 1.0,
     };
     for (camera, mut transform, rig) in &mut q_camera {

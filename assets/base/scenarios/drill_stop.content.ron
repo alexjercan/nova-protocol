@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "drill_stop",
+        id: "base/drill_stop",
         name: "STOP practice",
         description: "Stop on a mark, then move sideways onto a second one.",
         cubemap: "self://textures/cubemap.png",
@@ -35,7 +35,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "training_picket",
+                                id: "base/training_picket",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -68,7 +68,7 @@
                                 lock_enabled: false,
                             ),
                             inventory: {
-                                "PdcRound": 2000,
+                                "base/PdcRound": 2000,
                             },
                             lootable: false,
                             credits: 2000,
@@ -560,7 +560,7 @@
                         message: Some("Your ship was destroyed. Starting again."),
                     )),
                     NextScenario((
-                        scenario_id: "drill_stop",
+                        scenario_id: "base/drill_stop",
                         linger: true,
                     )),
                 ],
@@ -583,7 +583,7 @@
                         message: Some("Your ship was destroyed. Starting again."),
                     )),
                     NextScenario((
-                        scenario_id: "drill_stop",
+                        scenario_id: "base/drill_stop",
                         linger: true,
                     )),
                 ],

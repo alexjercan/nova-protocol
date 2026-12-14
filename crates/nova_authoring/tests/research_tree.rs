@@ -16,7 +16,7 @@ use nova_world_base::prelude::{
 fn a_generated_station_knows_point_defence_at_zero_but_the_player_must_research_it() {
     let recipes = GameRecipes::new(build_recipes());
     let tree = GameResearchTree::new(build_research_nodes());
-    let pdc = "pdc_kinetic_turret_section";
+    let pdc = "base/pdc_kinetic_turret_section";
     assert_eq!(tree.section_advancement(&recipes, pdc), Some(0.0));
     let parts = ShipPartSnapshot::build(
         &[ShipPartPack {
@@ -48,7 +48,7 @@ fn a_generated_station_knows_point_defence_at_zero_but_the_player_must_research_
 fn a_station_miner_at_zero_fits_the_first_beam_but_the_player_must_research_it() {
     let recipes = GameRecipes::new(build_recipes());
     let tree = GameResearchTree::new(build_research_nodes());
-    let beam = "mining_beam_section";
+    let beam = "base/mining_beam_section";
     assert!(tree
         .section_advancement(&recipes, beam)
         .is_some_and(|at| at > 0.0));
@@ -102,7 +102,7 @@ fn twin_pierce_research_requires_both_mounts_in_either_order() {
     let tree = GameResearchTree::new(build_research_nodes());
     let id = "base/twin_pierce_pdc".into();
     let recipe = &recipes
-        .section_recipe("pdc_twin_pierce_turret_section")
+        .section_recipe("base/pdc_twin_pierce_turret_section")
         .unwrap()
         .id;
     for needs in [

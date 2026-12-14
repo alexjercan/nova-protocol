@@ -2991,7 +2991,7 @@ pub(crate) mod fixture {
                 id: format!("fixture/assemble_{}", config.base.id)
                     .as_str()
                     .into(),
-                inputs: vec![("Panel".into(), 1)],
+                inputs: vec![("base/Panel".into(), 1)],
                 output: RecipeOutput::Section(config.base.id.clone()),
                 duration_secs: None,
             }
@@ -3011,7 +3011,7 @@ pub(crate) mod fixture {
                     .into_iter()
                     .collect(),
                 costs: vec![nova_gameplay::prelude::ResearchCostLine {
-                    item: "ResearchPack".into(),
+                    item: "base/ResearchPack".into(),
                     count: 1,
                     duration_secs: 1.0,
                 }],
@@ -3114,7 +3114,7 @@ pub(crate) mod fixture {
 
     pub(crate) fn turret(id: &str, fire_rate: f32, advancement: f32) -> SectionConfig {
         let mut turret = TurretSectionConfig {
-            ammo: "PdcRound".into(),
+            ammo: "base/PdcRound".into(),
             bullet_damage: 10.0,
             ..default()
         };

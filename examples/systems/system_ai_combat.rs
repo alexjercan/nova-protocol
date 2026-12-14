@@ -66,7 +66,7 @@ use nova_protocol::prelude::*;
 struct Cli;
 
 /// The escort fight's mover: the cleanup group's armed picket, one nose gun.
-const PICKET: &str = "patrol_picket";
+const PICKET: &str = "base/patrol_picket";
 
 /// The escort fight's target: the unarmed salvage needle fixture.
 #[cfg(feature = "debug")]

@@ -1045,7 +1045,7 @@ mod tests {
 
         let (designs, mut record) = offered();
         record.offer.as_mut().unwrap().job.kind = JobType::Delivery {
-            item: "IronOre".into(),
+            item: "base/IronOre".into(),
             count: 2,
         };
         let refusal = record.validate(&designs, 1_000.0).unwrap_err();

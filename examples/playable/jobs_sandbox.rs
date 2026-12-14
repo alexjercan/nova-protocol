@@ -154,7 +154,7 @@ fn wreck() -> ScenarioObjectConfig {
             controller: SpaceshipController::None,
             design: ShipDesignSource::Inline(docking_pair::spar()),
             allegiance: Some(Allegiance::Neutral),
-            inventory: station_void::stock(&[("HullPlate", RECOVER_COUNT)]),
+            inventory: station_void::stock(&[("base/HullPlate", RECOVER_COUNT)]),
             lootable: true,
             ..default()
         }),
@@ -210,7 +210,7 @@ fn stage_the_jobs(world: &mut World) {
     world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let now = world.resource::<WorldClock>().play_seconds;
     let items = world.resource::<GameItems>().clone();
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
 
     if !world.contains_resource::<Chart>() {
         world.init_resource::<Chart>();
@@ -254,7 +254,7 @@ fn stage_the_jobs(world: &mut World) {
         0,
         1,
         JobType::Delivery {
-            item: "Rations".into(),
+            item: "base/Rations".into(),
             count: 20,
         },
         reward(150, 120),
@@ -854,7 +854,7 @@ mod smoke {
         world
             .try_query_filtered::<&ShipInventory, With<PlayerSpaceshipMarker>>()
             .and_then(|mut holds| holds.iter(world).next().cloned())
-            .map_or(0, |hold| hold.count(&"HullPlate".into()))
+            .map_or(0, |hold| hold.count(&"base/HullPlate".into()))
     }
 
     /// SHOP's recovery: slot 2's first posting.

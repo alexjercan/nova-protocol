@@ -307,13 +307,13 @@ fn turret_range(game_assets: &GameAssets, sections: &GameSections, id: &str) -> 
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("basic_controller_section")),
+                    source: SectionSource::Inline(section("base/basic_controller_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "hull".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("reinforced_hull_section")),
+                    source: SectionSource::Inline(section("base/reinforced_hull_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "turret".to_string(),
@@ -324,7 +324,7 @@ fn turret_range(game_assets: &GameAssets, sections: &GameSections, id: &str) -> 
                     rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
                     // Dev/tuning harness: fire freely.
                     source: SectionSource::Inline(
-                        section("pdc_kinetic_turret_section").without_magazine(),
+                        section("base/pdc_kinetic_turret_section").without_magazine(),
                     ),
                 },
             ],
@@ -1695,11 +1695,11 @@ struct KnobLabel(Knob);
 /// The turret config the range spawns its ship with; the sliders start from these values.
 fn range_turret_config(sections: &GameSections) -> TurretSectionConfig {
     let section = sections
-        .get_section("pdc_kinetic_turret_section")
-        .expect("section 'pdc_kinetic_turret_section' not found");
+        .get_section("base/pdc_kinetic_turret_section")
+        .expect("section 'base/pdc_kinetic_turret_section' not found");
     match &section.kind {
         SectionKind::Turret(config) => config.clone(),
-        _ => panic!("section 'pdc_kinetic_turret_section' is not a turret"),
+        _ => panic!("section 'base/pdc_kinetic_turret_section' is not a turret"),
     }
 }
 

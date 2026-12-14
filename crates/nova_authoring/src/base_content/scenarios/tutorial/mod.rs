@@ -313,7 +313,9 @@ pub(crate) fn tutorial(
             .iter()
             .map(|(id, name, position)| drone(id, name, *position)),
     );
-    spawns.extend(lights(TUTORIAL_SCENARIO_ID));
+    spawns.extend(lights(crate::base_content::base_local_name(
+        TUTORIAL_SCENARIO_ID,
+    )));
 
     let mut start = spawns
         .into_iter()

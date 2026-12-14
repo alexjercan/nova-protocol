@@ -568,10 +568,14 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
             sections: vec![
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                 ),
-                at("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+                at(
+                    "hull",
+                    "base/reinforced_hull_section",
+                    Vec3::new(0.0, 0.0, 1.0),
+                ),
                 SpaceshipSectionConfig {
                     id: "turret".to_string(),
                     // Seated on the controller's +X face, not a whole cell out
@@ -588,11 +592,11 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
                     // sockets and has to place the turret to meet them.
                     position: Vec3::new(0.75, 0.0, 0.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
                 },
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],

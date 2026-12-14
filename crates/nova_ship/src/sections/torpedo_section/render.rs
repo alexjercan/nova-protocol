@@ -1247,7 +1247,7 @@ mod tests {
                 TorpedoSectionMarker,
                 Transform::default(),
                 TorpedoSectionConfigHelper(TorpedoSectionConfig {
-                    ammo: "Torpedo".into(),
+                    ammo: "base/Torpedo".into(),
                     render_mesh: Some(AssetRef::from("gltf/torpedo-bay-01.glb#Scene0".to_string())),
                     render_mesh_transform: xf,
                     ..Default::default()

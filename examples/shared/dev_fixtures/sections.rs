@@ -62,7 +62,7 @@ pub fn siege_railgun_lance() -> SectionConfig {
             animations: lance_charge_bolt(),
         },
         kind: SectionKind::Railgun(RailgunSectionConfig {
-            ammo: "RailSlug".into(),
+            ammo: "base/RailSlug".into(),
             render_mesh: Some(art("railgun_lance.glb#Scene0")),
             render_mesh_transform: None,
             // ON the brake face: the recoil is applied at this point, so a
@@ -119,7 +119,7 @@ pub fn siege_torpedo_bay() -> SectionConfig {
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
-            ammo: "Torpedo".into(),
+            ammo: "base/Torpedo".into(),
             render_mesh: Some(art("bay_tube.glb#Scene0")),
             render_mesh_transform: None,
             projectile_render_mesh: None,

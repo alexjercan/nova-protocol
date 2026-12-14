@@ -47,7 +47,7 @@ struct Cli;
 /// Scenario id of the player ship.
 const PLAYER_ID: &str = "canister_chip_player";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "industrial";
+const PLAYER_ROLE: &str = "base/industrial";
 
 /// One canister: where it stands off the intake door, which item kind it
 /// holds (an index into the sandbox's kinds) and how many.

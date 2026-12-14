@@ -63,7 +63,7 @@ const WORLD_SEED: u32 = 41;
 
 /// The start role the lead flies: an armed hull, so the starter board lists
 /// the Escort.
-const ROLE: &str = "military";
+const ROLE: &str = "base/military";
 
 /// The loop this producer writes.
 const LOOP_NAME: &str = "news-0160-release-lead";

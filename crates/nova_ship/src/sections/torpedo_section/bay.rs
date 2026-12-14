@@ -910,7 +910,7 @@ mod tests {
             let section = app
                 .world_mut()
                 .spawn(preview_torpedo_section(TorpedoSectionConfig {
-                    ammo: "Torpedo".into(),
+                    ammo: "base/Torpedo".into(),
                     fire_rate: rate,
                     ..default()
                 }))
@@ -1114,7 +1114,7 @@ mod tests {
         // would starve the timer). The bay still launches at most one torpedo
         // per tick, so ammo is what caps the total.
         let config = TorpedoSectionConfig {
-            ammo: "Torpedo".into(),
+            ammo: "base/Torpedo".into(),
             fire_rate: 100.0,
             ..TorpedoSectionConfig::default()
         };
@@ -1435,13 +1435,13 @@ mod tests {
                     delay: 0.2,
                     amount: 1,
                 },
-                "Torpedo".into(),
+                "base/Torpedo".into(),
             ));
         let ship = app.world().get::<ChildOf>(section).unwrap().parent();
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
             &test_items(),
             10_000_000,
-            [("Torpedo".into(), 10)],
+            [("base/Torpedo".into(), 10)],
         ));
 
         for _ in 0..12 {
@@ -1833,7 +1833,7 @@ mod tests {
             ChildOf(ship),
             Transform::default(),
             TorpedoSectionConfigHelper(TorpedoSectionConfig {
-                ammo: "Torpedo".into(),
+                ammo: "base/Torpedo".into(),
                 spawn_rotation: Quat::from_euler(EulerRot::XYZ, 0.4, -0.9, 0.2),
                 spawner_speed: MetersPerSecond(120.0),
                 ..default()

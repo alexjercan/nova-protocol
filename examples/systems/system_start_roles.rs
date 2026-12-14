@@ -137,12 +137,12 @@ mod walk {
     /// asserts the loaded catalogue holds exactly these, so a new role needs
     /// a line here.
     const ROLES: [&str; 6] = [
-        "industrial",
-        "scavenger",
-        "transport",
-        "bounty_hunter",
-        "military",
-        "pirate",
+        "base/industrial",
+        "base/scavenger",
+        "base/transport",
+        "base/bounty_hunter",
+        "base/military",
+        "base/pirate",
     ];
 
     /// The seed every role's world plays: its start docks every role at the

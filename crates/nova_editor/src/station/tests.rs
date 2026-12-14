@@ -49,9 +49,9 @@ fn items() -> GameItems {
         target_price_cr: Some(1),
     };
     GameItems::new([
-        item("HullPlate", ItemCategoryType::Repair, 10_000),
-        item("Rations", ItemCategoryType::Food, 2_000),
-        item("SalvagedParts", ItemCategoryType::Parts, 25_000),
+        item("base/HullPlate", ItemCategoryType::Repair, 10_000),
+        item("base/Rations", ItemCategoryType::Food, 2_000),
+        item("base/SalvagedParts", ItemCategoryType::Parts, 25_000),
     ])
 }
 
@@ -111,9 +111,9 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     assert_eq!(
         stock,
         [
-            ("HullPlate".to_string(), 8),
-            ("Rations".to_string(), 20),
-            ("SalvagedParts".to_string(), 3),
+            ("base/HullPlate".to_string(), 8),
+            ("base/Rations".to_string(), 20),
+            ("base/SalvagedParts".to_string(), 3),
         ]
     );
     assert!(

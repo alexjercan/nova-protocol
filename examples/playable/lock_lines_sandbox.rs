@@ -49,7 +49,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 /// The hostile's park, meters: dead ahead, inside a combat lock's reach.
 const RAIDER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -1_500.0);
 /// The hostile's scenario id and name.
-const RAIDER_ID: &str = "raider";
+const RAIDER_ID: &str = "base/raider";
 const RAIDER_NAME: &str = "RAIDER";
 /// The share of max integrity each hostile section keeps.
 const RAIDER_HULL_SHARE: f32 = 0.6;

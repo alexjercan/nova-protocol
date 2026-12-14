@@ -47,7 +47,7 @@ struct Cli {
 const WORLD_SEED: u32 = 2;
 
 /// The start role the still flies.
-const ROLE: &str = "military";
+const ROLE: &str = "base/military";
 
 /// The objective a fresh open world posts and holds.
 const TAKE_A_JOB: &str = "take_a_job";

@@ -747,7 +747,7 @@ fn modelled_critical_sections_and_campaign_guns_have_a_reaction_margin() {
             for section in &ship.design.sections {
                 if let SectionSource::Prototype { id, .. } = &section.source {
                     assert_ne!(
-                        id, "pdc_kinetic_turret_section",
+                        id, "base/pdc_kinetic_turret_section",
                         "{} owns its gun balance",
                         ship.id
                     );

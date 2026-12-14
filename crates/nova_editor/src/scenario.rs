@@ -2335,12 +2335,12 @@ mod tests {
             };
 
             assert!(
-                mounts("pdc_kinetic_turret_section"),
+                mounts("base/pdc_kinetic_turret_section"),
                 "'{}' keeps its PDC whatever else it carries",
                 picket.id
             );
             assert_eq!(
-                mounts("railgun_lance_section"),
+                mounts("base/railgun_lance_section"),
                 picket.spinal,
                 "'{}' carries a lance exactly when it is spinal",
                 picket.id
@@ -2511,7 +2511,7 @@ mod tests {
             id: "hull_1".to_string(),
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
         };
         let fleet = LoweredFleet {
             player: LoweredShip::default(),
@@ -2596,7 +2596,7 @@ mod tests {
             id: "hull_1".to_string(),
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
         };
         let heading = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let listing = Quat::from_rotation_z(std::f32::consts::FRAC_PI_4);

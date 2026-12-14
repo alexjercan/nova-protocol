@@ -16,7 +16,7 @@ pub(super) const CONTROLLER_BASE_HEALTH: f32 = 100.0;
 
 /// The second-tier core: the same cell, armoured, slower to steer and
 /// stronger in torque.
-const ARMOURED_CONTROLLER_SECTION_ID: &str = "armoured_controller_section";
+const ARMOURED_CONTROLLER_SECTION_ID: &str = "base/armoured_controller_section";
 
 /// What one controller grade is: its tier and its attitude hardware.
 /// Everything else - the cell, the sockets, the art - is the CONTROLLER,

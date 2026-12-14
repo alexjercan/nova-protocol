@@ -828,13 +828,13 @@ fn firing_ship() -> ScenarioObjectConfig {
             id: "controller".to_string(),
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("basic_controller_section"),
+            source: SectionSource::prototype("base/basic_controller_section"),
         },
         SpaceshipSectionConfig {
             id: "hull".to_string(),
             position: Vec3::Z,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("reinforced_hull_section"),
+            source: SectionSource::prototype("base/reinforced_hull_section"),
         },
         SpaceshipSectionConfig {
             id: "pdc".to_string(),
@@ -849,7 +849,7 @@ fn firing_ship() -> ScenarioObjectConfig {
             // turret to meet them.
             position: Vec3::Y * 0.75,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("pdc_kinetic_turret_section"),
+            source: SectionSource::prototype("base/pdc_kinetic_turret_section"),
         },
     ];
     ScenarioObjectConfig {

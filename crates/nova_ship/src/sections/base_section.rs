@@ -815,19 +815,19 @@ mod tests {
         };
         let armed = [
             SectionKind::Turret(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 ammunition: AmmoCapacity::Limited(12),
                 reload: reload(),
                 ..default()
             }),
             SectionKind::Torpedo(TorpedoSectionConfig {
-                ammo: "Torpedo".into(),
+                ammo: "base/Torpedo".into(),
                 ammunition: AmmoCapacity::Limited(4),
                 reload: reload(),
                 ..default()
             }),
             SectionKind::Railgun(RailgunSectionConfig {
-                ammo: "RailSlug".into(),
+                ammo: "base/RailSlug".into(),
                 ammunition: AmmoCapacity::Limited(1),
                 reload: reload(),
                 ..default()

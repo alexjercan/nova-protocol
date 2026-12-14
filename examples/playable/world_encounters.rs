@@ -148,7 +148,7 @@ const HULK_POSITION: Vec3 = Vec3::new(-1_400.0, 0.0, 1_200.0);
 /// What the hulk carries and holds at spawn, stated here rather than drawn by
 /// `ship_stock` so beat 14 asserts exact counts. The player spawns with an
 /// empty hold and no credits, so after the Takes it holds exactly this.
-const HULK_STOCK: &[(&str, u32)] = &[("Rations", 5), ("SalvagedParts", 2)];
+const HULK_STOCK: &[(&str, u32)] = &[("base/Rations", 5), ("base/SalvagedParts", 2)];
 const HULK_CREDITS: u32 = 340;
 #[cfg(feature = "debug")]
 const HULK_OUTSIDE_LEASH: Vec3 = Vec3::new(-800.0, 0.0, 2_500.0);

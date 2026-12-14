@@ -85,7 +85,7 @@ struct Cli;
 /// The world seed: `station_fleet_sandbox`'s.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as: the scavenger's salvage hauler.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// The units the fixture puts over what the station keeps of the item.
 const SURPLUS_UNITS: u32 = 20;
 /// How far off a station's hull the trader jumps onto each leg.

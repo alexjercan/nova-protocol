@@ -86,7 +86,7 @@ struct Cli;
 /// the fixture.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player flies.
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// The player's balance once docked: past two hires.
 const PLAYER_CREDITS: u32 = 1_000_000;
 /// How many escorts the fixture hires: one per fleet slot.

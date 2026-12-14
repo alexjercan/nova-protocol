@@ -923,7 +923,11 @@ mod tests {
     const PLATE_REPAIR_SECS: f32 = 4.0;
 
     fn fixture_rule() -> (ItemDesignId, f32, f32) {
-        ("HullPlate".into(), HULL_PLATE_HEALTH, PLATE_REPAIR_SECS)
+        (
+            "base/HullPlate".into(),
+            HULL_PLATE_HEALTH,
+            PLATE_REPAIR_SECS,
+        )
     }
 
     /// A ship with one hull section at `current` of 100 HP and `plates` in
@@ -950,7 +954,7 @@ mod tests {
                 ShipInventory::new(
                     &items,
                     1_000_000,
-                    [(ItemDesignId::from("HullPlate"), plates)],
+                    [(ItemDesignId::from("base/HullPlate"), plates)],
                 ),
             ))
             .id();
@@ -977,7 +981,7 @@ mod tests {
         app.world()
             .get::<ShipInventory>(ship)
             .unwrap()
-            .count(&ItemDesignId::from("HullPlate"))
+            .count(&ItemDesignId::from("base/HullPlate"))
     }
 
     fn ends(app: &mut App) -> Vec<RepairJobEndType> {
@@ -1023,7 +1027,7 @@ mod tests {
 
         let (mut app, ship, section) = plate_app(30.0, 1);
         let mut design = test_items()
-            .design(&ItemDesignId::from("HullPlate"))
+            .design(&ItemDesignId::from("base/HullPlate"))
             .clone();
         let legacy = design.clone();
         design.id = patch.clone();
@@ -1223,8 +1227,8 @@ mod tests {
             &items,
             1_000_000,
             [
-                (ItemDesignId::from("HullPlate"), 4),
-                (ItemDesignId::from("Panel"), 3),
+                (ItemDesignId::from("base/HullPlate"), 4),
+                (ItemDesignId::from("base/Panel"), 3),
             ],
         );
         let mut plate_job = RepairJob::plates(
@@ -1239,7 +1243,7 @@ mod tests {
         };
         *spent = 1;
         let free = ShipRepairJobs(vec![plate_job]).free_hold(&own);
-        assert_eq!(free.count(&ItemDesignId::from("HullPlate")), 2);
-        assert_eq!(free.count(&ItemDesignId::from("Panel")), 3);
+        assert_eq!(free.count(&ItemDesignId::from("base/HullPlate")), 2);
+        assert_eq!(free.count(&ItemDesignId::from("base/Panel")), 3);
     }
 }

@@ -91,7 +91,7 @@ const LESSON: &str = "combat_radar";
 
 /// The range that lesson's Practice button launches.
 #[cfg(feature = "debug")]
-const RANGE: &str = "drill_gunnery";
+const RANGE: &str = "base/drill_gunnery";
 
 /// The scenario object whose death wins that range. Authored in
 /// `base_content/scenarios/tutorial/range.rs` as `target_id(1)`, which is

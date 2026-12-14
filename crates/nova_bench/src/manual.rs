@@ -111,11 +111,11 @@ mod tests {
             assert!(MANUAL.contains(word), "manual lacks {word}");
         }
         let text = opening(
-            &PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            &PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
             "Win.",
             &serde_json::json!({ "tick": 1 }),
         );
-        assert!(text.contains("Scenario: tutorial"));
+        assert!(text.contains("Scenario: base/tutorial"));
         assert!(text.contains("Goal: Win."));
         assert!(text.contains("\"tick\": 1"));
         let new_game = opening(

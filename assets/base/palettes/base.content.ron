@@ -1,6 +1,6 @@
 [
     Palette((
-        id: "maroon",
+        id: "base/maroon",
         name: "Maroon",
         roles: (
             civilian: (
@@ -123,7 +123,7 @@
         ),
     )),
     Palette((
-        id: "rust",
+        id: "base/rust",
         name: "Rust",
         roles: (
             civilian: (
@@ -246,7 +246,7 @@
         ),
     )),
     Palette((
-        id: "ochre",
+        id: "base/ochre",
         name: "Ochre",
         roles: (
             civilian: (
@@ -369,7 +369,7 @@
         ),
     )),
     Palette((
-        id: "bone",
+        id: "base/bone",
         name: "Bone",
         roles: (
             civilian: (
@@ -492,7 +492,7 @@
         ),
     )),
     Palette((
-        id: "olive",
+        id: "base/olive",
         name: "Olive",
         roles: (
             civilian: (
@@ -615,7 +615,7 @@
         ),
     )),
     Palette((
-        id: "moss",
+        id: "base/moss",
         name: "Moss",
         roles: (
             civilian: (
@@ -738,7 +738,7 @@
         ),
     )),
     Palette((
-        id: "emerald",
+        id: "base/emerald",
         name: "Emerald",
         roles: (
             civilian: (
@@ -861,7 +861,7 @@
         ),
     )),
     Palette((
-        id: "teal",
+        id: "base/teal",
         name: "Teal",
         roles: (
             civilian: (
@@ -984,7 +984,7 @@
         ),
     )),
     Palette((
-        id: "sky",
+        id: "base/sky",
         name: "Sky",
         roles: (
             civilian: (
@@ -1107,7 +1107,7 @@
         ),
     )),
     Palette((
-        id: "steel",
+        id: "base/steel",
         name: "Steel Blue",
         roles: (
             civilian: (
@@ -1230,7 +1230,7 @@
         ),
     )),
     Palette((
-        id: "cobalt",
+        id: "base/cobalt",
         name: "Cobalt",
         roles: (
             civilian: (
@@ -1353,7 +1353,7 @@
         ),
     )),
     Palette((
-        id: "indigo",
+        id: "base/indigo",
         name: "Indigo",
         roles: (
             civilian: (
@@ -1476,7 +1476,7 @@
         ),
     )),
     Palette((
-        id: "plum",
+        id: "base/plum",
         name: "Plum",
         roles: (
             civilian: (
@@ -1599,7 +1599,7 @@
         ),
     )),
     Palette((
-        id: "crimson",
+        id: "base/crimson",
         name: "Crimson",
         roles: (
             civilian: (
@@ -1722,7 +1722,7 @@
         ),
     )),
     Palette((
-        id: "slate",
+        id: "base/slate",
         name: "Slate",
         roles: (
             civilian: (

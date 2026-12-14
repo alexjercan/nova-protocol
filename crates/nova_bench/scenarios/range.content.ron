@@ -54,7 +54,7 @@
                         ),
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
-                            design: Prototype(id: "line_warship"),
+                            design: Prototype(id: "base/line_warship"),
                             controller: Player((
                                 input_mapping: {
                                     "pdc_forward_port": [Keyboard(KeyU)],
@@ -65,7 +65,7 @@
                                     "pdc_ventral_starboard": [Keyboard(KeyM)],
                                 },
                             )),
-                            inventory: {"PdcRound": 2000},
+                            inventory: {"base/PdcRound": 2000},
                             lootable: false,
                             credits: 2_000,
                         )),
@@ -137,7 +137,7 @@
                         ),
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
-                            design: Prototype(id: "light_freighter"),
+                            design: Prototype(id: "base/light_freighter"),
                             controller: r#None,
                             allegiance: Some(Enemy),
                             inventory: {},

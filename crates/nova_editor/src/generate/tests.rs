@@ -347,7 +347,7 @@ fn a_roll_that_cannot_be_made_says_so_and_leaves_the_ship_alone() {
     let mut catalog = app.world().resource::<GameSections>().clone();
     let lopsided = "lopsided_section";
     let mut config = catalog
-        .get_section("reinforced_hull_section")
+        .get_section("base/reinforced_hull_section")
         .expect("the hull cube ships")
         .clone();
     config.base.id = lopsided.to_string();
@@ -411,8 +411,8 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
     let plan = drawn_plan(
         &sections,
         &[
-            drawn("reinforced_hull_section"),
-            drawn("railgun_lance_section"),
+            drawn("base/reinforced_hull_section"),
+            drawn("base/railgun_lance_section"),
         ],
     )
     .expect("the standard plan is there to subset");
@@ -420,7 +420,7 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
     let priced = plan
         .parts
         .iter()
-        .find(|part| part.prototype == "reinforced_hull_section")
+        .find(|part| part.prototype == "base/reinforced_hull_section")
         .expect("the hull cube is ticked");
     assert!(
         priced.weight > UNAUTHORED_WEIGHT,
@@ -430,7 +430,7 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
     let joined = plan
         .parts
         .iter()
-        .find(|part| part.prototype == "railgun_lance_section")
+        .find(|part| part.prototype == "base/railgun_lance_section")
         .expect("the lance is ticked");
     assert_eq!(joined.weight, UNAUTHORED_WEIGHT);
     assert!(
@@ -440,7 +440,10 @@ fn a_section_the_plan_does_not_price_joins_the_draw_at_the_stated_weight() {
     // The ticks decide what is ROLLED, and nothing else does: a role the
     // builder did not tick is seeded, never drawn, so it stays off the draw
     // list entirely. `nova_wfc` gives every role the plan NAMES its tiles.
-    for seeded in ["basic_controller_section", "basic_thruster_section"] {
+    for seeded in [
+        "base/basic_controller_section",
+        "base/basic_thruster_section",
+    ] {
         assert!(
             !plan.parts.iter().any(|part| part.prototype == seeded),
             "'{seeded}' was not ticked, so the roll must never draw one"
@@ -469,15 +472,15 @@ fn ticking_a_capital_drive_builds_the_ship_around_it() {
     let plan = drawn_plan(
         &sections,
         &[
-            drawn("reinforced_hull_section"),
-            drawn("basic_thruster_section"),
-            drawn("capital_thruster_section"),
+            drawn("base/reinforced_hull_section"),
+            drawn("base/basic_thruster_section"),
+            drawn("base/capital_thruster_section"),
         ],
     )
     .expect("the standard plan is there to subset");
 
     assert_eq!(
-        plan.keel.stern_drive, "capital_thruster_section",
+        plan.keel.stern_drive, "base/capital_thruster_section",
         "the biggest drive ticked is the one the ship is built around"
     );
     // 5 cells across, standing one column off the seam.
@@ -502,7 +505,7 @@ fn ticking_a_capital_drive_builds_the_ship_around_it() {
             .filter(|section| matches!(
                 &section.source,
                 nova_scenario::prelude::SectionSource::Prototype { id, .. }
-                    if id == "capital_thruster_section"
+                    if id == "base/capital_thruster_section"
             ))
             .count(),
         2,
@@ -519,16 +522,16 @@ fn ticking_a_spinal_gun_seats_it_on_the_bow() {
     let plan = drawn_plan(
         &sections,
         &[
-            drawn("reinforced_hull_section"),
-            drawn("basic_thruster_section"),
-            drawn("railgun_lance_section"),
+            drawn("base/reinforced_hull_section"),
+            drawn("base/basic_thruster_section"),
+            drawn("base/railgun_lance_section"),
         ],
     )
     .expect("the standard plan is there to subset");
 
     assert_eq!(
         plan.keel.bow_gun.as_deref(),
-        Some("railgun_lance_section"),
+        Some("base/railgun_lance_section"),
         "the biggest spinal gun ticked is the one the nose is built around"
     );
     let tiles = TileSet::build(&sections, &plan)
@@ -545,7 +548,7 @@ fn ticking_a_spinal_gun_seats_it_on_the_bow() {
             matches!(
                 &section.source,
                 nova_scenario::prelude::SectionSource::Prototype { id, .. }
-                    if id == "railgun_lance_section"
+                    if id == "base/railgun_lance_section"
             ) && (section.position.z - 1.5 - tiles.bow_face()).abs() < GRID_EPSILON
         })
         .count();
@@ -558,8 +561,8 @@ fn ticking_a_spinal_gun_seats_it_on_the_bow() {
     let plain = drawn_plan(
         &sections,
         &[
-            drawn("reinforced_hull_section"),
-            drawn("basic_thruster_section"),
+            drawn("base/reinforced_hull_section"),
+            drawn("base/basic_thruster_section"),
         ],
     )
     .expect("the standard plan is there to subset");
@@ -577,10 +580,10 @@ fn a_zoned_row_carries_its_zone_into_the_plan() {
     let plan = drawn_plan(
         &sections,
         &[
-            drawn("reinforced_hull_section"),
-            drawn("basic_thruster_section"),
+            drawn("base/reinforced_hull_section"),
+            drawn("base/basic_thruster_section"),
             Drawn {
-                prototype: "pdc_kinetic_turret_section".to_string(),
+                prototype: "base/pdc_kinetic_turret_section".to_string(),
                 zone: Some(WfcZone::Dorsal),
             },
         ],
@@ -589,7 +592,7 @@ fn a_zoned_row_carries_its_zone_into_the_plan() {
     let turret = plan
         .parts
         .iter()
-        .find(|part| part.prototype == "pdc_kinetic_turret_section")
+        .find(|part| part.prototype == "base/pdc_kinetic_turret_section")
         .expect("the turret is ticked");
     assert_eq!(turret.zone, Some(WfcZone::Dorsal));
     let hull = TileSet::build(&sections, &plan)
@@ -601,7 +604,7 @@ fn a_zoned_row_carries_its_zone_into_the_plan() {
             continue;
         };
         assert!(
-            !id.starts_with("pdc_") || section.position.y > 0.0,
+            !id.starts_with("base/pdc_") || section.position.y > 0.0,
             "'{id}' is zoned dorsal and stands at y {}",
             section.position.y
         );

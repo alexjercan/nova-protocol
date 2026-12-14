@@ -685,7 +685,11 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 EntityId("player_spaceship".to_string()),
-                ShipInventory::new(&items, 400_000, [(ItemDesignId::from("HullPlate"), 12)]),
+                ShipInventory::new(
+                    &items,
+                    400_000,
+                    [(ItemDesignId::from("base/HullPlate"), 12)],
+                ),
             ))
             .id();
         world.insert_resource(items);
@@ -712,7 +716,7 @@ mod tests {
         let (mut world, ship) = world_with_hold(true);
         let hold = |world: &World| world.get::<ShipInventory>(ship).expect("hold").clone();
 
-        let result = give(&mut world, ["player_spaceship", "HullPlate", "5"]);
+        let result = give(&mut world, ["player_spaceship", "base/HullPlate", "5"]);
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         assert_eq!(result.detail, "player_spaceship: +5 Hull plate, 17 held");
         assert_eq!(
@@ -720,7 +724,11 @@ mod tests {
             "player_spaceship: 5 Hull plate added; 17 held, 170 kg / 400 kg."
         );
         // 170 kg + 150 kg torpedo + 20 kg slug leaves 60 kg: 300 rounds of 0.2 kg.
-        for (id, count) in [("Torpedo", "1"), ("RailSlug", "1"), ("PdcRound", "300")] {
+        for (id, count) in [
+            ("base/Torpedo", "1"),
+            ("base/RailSlug", "1"),
+            ("base/PdcRound", "300"),
+        ] {
             let result = give(&mut world, ["player_spaceship", id, count]);
             assert_eq!(result.status, CommandStatus::Ok, "{id}: {}", result.detail);
         }
@@ -729,10 +737,10 @@ mod tests {
         assert_eq!(
             hold.stacks().collect::<Vec<_>>(),
             [
-                (&ItemDesignId::from("HullPlate"), 17),
-                (&ItemDesignId::from("PdcRound"), 300),
-                (&ItemDesignId::from("RailSlug"), 1),
-                (&ItemDesignId::from("Torpedo"), 1),
+                (&ItemDesignId::from("base/HullPlate"), 17),
+                (&ItemDesignId::from("base/PdcRound"), 300),
+                (&ItemDesignId::from("base/RailSlug"), 1),
+                (&ItemDesignId::from("base/Torpedo"), 1),
             ]
         );
         assert_eq!(hold.used_g(&items), 400_000);
@@ -750,12 +758,12 @@ mod tests {
 
         for (args, status, says) in [
             (
-                ["nobody", "HullPlate", "1"],
+                ["nobody", "base/HullPlate", "1"],
                 CommandStatus::Error,
                 "no ship named 'nobody'",
             ),
             (
-                ["twin", "HullPlate", "1"],
+                ["twin", "base/HullPlate", "1"],
                 CommandStatus::Error,
                 "names 2 ships",
             ),
@@ -765,29 +773,29 @@ mod tests {
                 "no item named 'hullplate' (",
             ),
             (
-                ["player_spaceship", "HullPlate", "0"],
+                ["player_spaceship", "base/HullPlate", "0"],
                 CommandStatus::Error,
                 "'0' is not",
             ),
             (
-                ["player_spaceship", "HullPlate", "-1"],
+                ["player_spaceship", "base/HullPlate", "-1"],
                 CommandStatus::Error,
                 "'-1' is not",
             ),
             (
-                ["player_spaceship", "HullPlate", "1.5"],
+                ["player_spaceship", "base/HullPlate", "1.5"],
                 CommandStatus::Error,
                 "'1.5' is not",
             ),
             // 280 kg free: 29 plates weigh 290 kg and are refused whole.
             (
-                ["player_spaceship", "HullPlate", "29"],
+                ["player_spaceship", "base/HullPlate", "29"],
                 CommandStatus::Refused,
                 "has room for 280 kg more; 29 Hull plate weigh 290 kg",
             ),
             // The largest count weighs without overflow and is refused.
             (
-                ["player_spaceship", "Torpedo", "4294967295"],
+                ["player_spaceship", "base/Torpedo", "4294967295"],
                 CommandStatus::Refused,
                 "has room for 280 kg more",
             ),
@@ -803,14 +811,14 @@ mod tests {
             .and_then(|(_, rest)| rest.strip_suffix(')'))
             .unwrap_or_default();
         assert!(
-            listed.split(", ").any(|id| id == "HullPlate"),
+            listed.split(", ").any(|id| id == "base/HullPlate"),
             "an unknown id lists the catalogue ids: {}",
             unknown.detail
         );
         assert_eq!(world.get::<ShipInventory>(ship), Some(&before));
 
         let (mut unarmed, ship) = world_with_hold(false);
-        let result = give(&mut unarmed, ["player_spaceship", "HullPlate", "1"]);
+        let result = give(&mut unarmed, ["player_spaceship", "base/HullPlate", "1"]);
         assert_eq!(result.status, CommandStatus::Refused);
         assert_eq!(unarmed.get::<ShipInventory>(ship), Some(&before));
     }
@@ -822,17 +830,17 @@ mod tests {
         let (mut world, ship) = world_with_hold(true);
         let plates = |world: &World| {
             let hold = world.get::<ShipInventory>(ship).expect("hold");
-            hold.count(&ItemDesignId::from("HullPlate"))
+            hold.count(&ItemDesignId::from("base/HullPlate"))
         };
         assert_eq!(
-            run(&mut world, "give player_spaceship HullPlate").status,
+            run(&mut world, "give player_spaceship base/HullPlate").status,
             CommandStatus::Ok
         );
         assert_eq!(plates(&world), 13);
-        let result = run(&mut world, "take player_spaceship HullPlate");
+        let result = run(&mut world, "take player_spaceship base/HullPlate");
         assert_eq!(result.detail, "player_spaceship: -1 Hull plate, 12 held");
 
-        let refused = run(&mut world, "take player_spaceship HullPlate 13");
+        let refused = run(&mut world, "take player_spaceship base/HullPlate 13");
         assert_eq!(refused.status, CommandStatus::Refused);
         assert_eq!(
             refused.detail,
@@ -840,7 +848,7 @@ mod tests {
         );
         assert_eq!(plates(&world), 12);
 
-        let result = run(&mut world, "take player_spaceship HullPlate 12");
+        let result = run(&mut world, "take player_spaceship base/HullPlate 12");
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         assert_eq!(plates(&world), 0);
     }
@@ -1001,7 +1009,7 @@ mod tests {
                     Vec::new()
                 } else {
                     vec![ResearchCostLine {
-                        item: "ResearchPack".into(),
+                        item: "base/ResearchPack".into(),
                         count: 5,
                         duration_secs: 1.0,
                     }]
@@ -1068,7 +1076,7 @@ mod tests {
                 if node.id == repeat {
                     node.repeats = true;
                     node.costs = vec![ResearchCostLine {
-                        item: "ResearchPack".into(),
+                        item: "base/ResearchPack".into(),
                         count: u32::MAX / 2,
                         duration_secs: 1.0,
                     }];
@@ -1133,8 +1141,8 @@ mod tests {
         };
         let before = state(&world);
         for line in [
-            "give player_spaceship HullPlate",
-            "take player_spaceship HullPlate",
+            "give player_spaceship base/HullPlate",
+            "take player_spaceship base/HullPlate",
             "credits player_spaceship add 5",
             "credits player_spaceship set 5",
             "ammo player_spaceship refill",

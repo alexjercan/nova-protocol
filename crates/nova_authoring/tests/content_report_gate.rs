@@ -53,8 +53,8 @@ fn broken_mod() -> (tempfile::TempDir, &'static str) {
                             )),
                             design: Inline((
                                 sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
+                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
+                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
                                     (id: "bad", position: (0.0, 0.0, 1.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "imaginary_hull")),
                                 ],
                             )),
@@ -70,8 +70,8 @@ fn broken_mod() -> (tempfile::TempDir, &'static str) {
                             controller: AI(()),
                             design: Inline((
                                 sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
+                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
+                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
                                 ],
                             )),
                             inventory: {},

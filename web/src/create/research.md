@@ -15,7 +15,7 @@ ResearchNode((
     needs: [],
     units: 15,
     unit_secs: 20.0,
-    packs: {"ResearchPack": 1},
+    packs: {"base/ResearchPack": 1},
     effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
     repeats: false,
 ))

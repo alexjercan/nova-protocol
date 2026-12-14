@@ -39,13 +39,13 @@ capability set) off it.
                         id: "collar",
                         position: (-1.0, 0.0, 0.0),
                         rotation: (0.0, 0.70710677, 0.0, 0.70710677),
-                        source: Prototype(id: "docking_port_section"),
+                        source: Prototype(id: "base/docking_port_section"),
                     ),
                     (
                         id: "bridge",
                         position: (0.0, 1.0, 0.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "basic_controller_section"),
+                        source: Prototype(id: "base/basic_controller_section"),
                     ),
                     // ... hull plates ...
                 ],
@@ -99,7 +99,7 @@ stays, and a docked player tows it freely.
 | damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below half the pool it was built with (the engine's station threshold, 0.5; a ship's is 0.10) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
 | turning dead | a living station whose last turret or last `Controller` section is lost (an unarmed station: its last `Controller`) turns into a dead station on the spot: services stop, it goes Neutral and lootable, its sections other than structure and docking ports switch off, and a docked player gets the helm. Cargo and storage stay. See [Dead stations](#dead-stations) |
 | the guns | a living station is AI-driven. Its turrets aim, its point defense covers it, and it answers fire; with no thruster the AI never moves it. An `Enemy` or `Player` station fires on hostile sides; a `Neutral` one only answers a ship that has dealt it 30 hit points in quick succession, so a scrape or a stray round does not provoke it. Primary fire holds while a ship is docked, and point defense never fires through the docked hull |
-| the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
+| the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `base/PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
 | severed pieces | a piece cut off a station leaves at the separation speed while the station keeps its own velocity, so a cut never puts a station on a new orbit |
 | orbit | a station spawned in a planet's well rides a circular orbit: its `initial_velocity` is `sqrt(mass / r)` on the tangent of its radial with +Y (with +X when the radial is near +Y), in engine units, the speed the gravity pull integrates. The generator sets it. Its post is that orbit - the well's centre, the radius and the plane - and the station holds the ring against the kick and against the integrator (the pull is held constant over each physics step, so an unheld orbit widens a little every step) |
 | the post rule | the post is the one a station's authored motion defines, or the scenario fails at lint and the spawn panics: in the well that pulls on it hardest (the rule the force layer applies to a body with no well yet) the velocity is the circular speed on the tangent within `STATION_POST_CIRCULAR_TOLERANCE` (5 percent) in magnitude and radial component; out of every well it is `(0.0, 0.0, 0.0)`. A station at rest in a well would fall, and a station drifting in flat space would never stand anywhere |
@@ -368,7 +368,7 @@ SpawnScenarioObject((
     kind: Station((
         design: Prototype("my_outpost"),
         advancement: 0.0,
-        inventory: {"HullPlate": 4},
+        inventory: {"base/HullPlate": 4},
         credits: 1000,
         allegiance: Neutral,
         derelict: false,
@@ -480,7 +480,7 @@ one of those recipes asks, so it can sell the parts of each of those
 sections from its own stock. Each of those made items has at least one unit. Its goods are hull
 plates, medkits, rations, salvaged parts and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
-(`PdcRound`, `RailSlug`, `Torpedo`): at least 4,000 `PdcRound` when one of
+(`base/PdcRound`, `base/RailSlug`, `base/Torpedo`): at least 4,000 `base/PdcRound` when one of
 those weapons reloads from it, and at least one unit of each other such
 item. It draws the parts its civilization knows at its advancement, by draw
 weight, those within 0.25 below its advancement first, and carries
@@ -498,7 +498,7 @@ is open at advancement 0. A station that no layout fits fails its sector
 with the seed, civilization, archetype, advancement and failed constraint.
 A station whose opening stock, PDC floor included, weighs more than its
 hull holds fails its sector with a `station_stock` fault.
-`block_waystation` is for scenarios; the generator never places it. A
+`base/block_waystation` is for scenarios; the generator never places it. A
 mod's `Station` items are for its scenarios too.
 
 A generated station spawns with a typed generated id and no scenario
@@ -527,7 +527,7 @@ read the side alone.
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
 | arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |
-| the charter | the base `pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
+| the charter | the base `base/pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
 | sectors and saves | the relations live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
 | events | a Ceasefire fires one `OnCreditsChanged` on your ship with `cause: Ceasefire`, see [Hold events](../events/#hold-events) |
 
@@ -716,7 +716,7 @@ board is seeded from.
 
 | id | what it is |
 |---|---|
-| `block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, salvaged parts and a few of each hull, drive, controller and PDC part |
+| `base/block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, salvaged parts and a few of each hull, drive, controller and PDC part |
 
 The waystation collapses at half its hull pool, as every generated station
 does.

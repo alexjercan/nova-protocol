@@ -1016,7 +1016,7 @@ mod tests {
         let mut snapshot = snapshot();
         let cargo = json!({
             "capacity_g": 400_000, "used_g": 75_000, "free_g": 325_000,
-            "credits": 42, "items": [{ "item": "StoneOre", "count": 3 }]
+            "credits": 42, "items": [{ "item": "base/StoneOre", "count": 3 }]
         });
         snapshot["ships"][0]["cargo"] = cargo.clone();
         assert_eq!(
@@ -1028,8 +1028,8 @@ mod tests {
     #[test]
     fn canisters_keep_identity_contents_and_current_frame_measurements() {
         let stacks = json!([
-            { "item": "HullPlate", "count": 2 },
-            { "item": "RailSlug", "count": 4 }
+            { "item": "base/HullPlate", "count": 2 },
+            { "item": "base/RailSlug", "count": 4 }
         ]);
         let mut snapshot = snapshot();
         snapshot["canisters"] = json!([

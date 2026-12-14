@@ -86,13 +86,13 @@ struct Cli;
 /// two-step chain. Twelve Iron ore cover the walk's three Hull plate
 /// batches and the Give.
 const HOLD: [(&str, u32); 7] = [
-    ("IronOre", 12),
-    ("WaterIce", 3),
-    ("HullPlate", 2),
-    ("Medkit", 3),
-    ("Circuit", 2),
-    ("PdcRound", 100),
-    ("ResearchPack", 1),
+    ("base/IronOre", 12),
+    ("base/WaterIce", 3),
+    ("base/HullPlate", 2),
+    ("base/Medkit", 3),
+    ("base/Circuit", 2),
+    ("base/PdcRound", 100),
+    ("base/ResearchPack", 1),
 ];
 
 /// Whether [`HOLD`] is aboard, and whether it waits: the smoke walk holds
@@ -420,7 +420,7 @@ mod smoke {
     fn target_ore(world: &mut World) -> Option<String> {
         names_with(world, "InventoryRow")
             .into_iter()
-            .find(|rest| !rest.starts_with("Own") && rest.ends_with("IronOre"))
+            .find(|rest| !rest.starts_with("Own") && rest.ends_with("base/IronOre"))
             .map(|rest| format!("InventoryRow{rest}"))
     }
 
@@ -561,12 +561,16 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 let own = names_with(world, "InventoryRowOwn");
                 assert!(
-                    own.iter()
-                        .all(|item| ["IronOre", "CarbonOre", "WaterIce", "StoneOre"]
-                            .contains(&item.as_str())),
+                    own.iter().all(|item| [
+                        "base/IronOre",
+                        "base/CarbonOre",
+                        "base/WaterIce",
+                        "base/StoneOre"
+                    ]
+                    .contains(&item.as_str())),
                     "inventory_sandbox: Raw shows raw rows only: {own:?}"
                 );
-                assert!(own.contains(&"IronOre".to_string()));
+                assert!(own.contains(&"base/IronOre".to_string()));
                 let before = world.resource::<Heads>().0.clone();
                 assert_eq!(heads(world), before, "inventory_sandbox: the columns stay");
                 info!("inventory_sandbox: PASS a filter changes the rows only");
@@ -720,10 +724,10 @@ mod smoke {
                     .expect("inventory_sandbox: the tender's hold");
                 let free_g = u64::from(hold.free_g(&items));
                 let ore_g = items
-                    .design(&ItemDesignId::from("IronOre"))
-                    .stack_mass_g(hold.count(&ItemDesignId::from("IronOre")));
+                    .design(&ItemDesignId::from("base/IronOre"))
+                    .stack_mass_g(hold.count(&ItemDesignId::from("base/IronOre")));
                 let plate_g = items
-                    .design(&ItemDesignId::from("HullPlate"))
+                    .design(&ItemDesignId::from("base/HullPlate"))
                     .stack_mass_g(1);
                 // The hold's own ore leaves for the chain; each Hull plate
                 // lands in the hold.
@@ -895,8 +899,8 @@ mod smoke {
                 let player = player(world);
                 let home = staged(world, HOME_ID).expect("inventory_sandbox: HOME stands");
                 let before = (
-                    held(world, player, "IronOre"),
-                    held(world, home, "IronOre"),
+                    held(world, player, "base/IronOre"),
+                    held(world, home, "base/IronOre"),
                     credits(world, player),
                     credits(world, home),
                 );
@@ -920,7 +924,7 @@ mod smoke {
                     let count = |entity: Entity| {
                         world
                             .get::<ShipInventory>(entity)
-                            .map_or(0, |hold| hold.count(&ItemDesignId::from("IronOre")))
+                            .map_or(0, |hold| hold.count(&ItemDesignId::from("base/IronOre")))
                     };
                     count(player) + 1 == ore && count(home) == home_ore + 1
                 }),
@@ -1262,7 +1266,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 assert_the_aim(world, 3);
                 let player = player(world);
-                let ore = held(world, player, "IronOre");
+                let ore = held(world, player, "base/IronOre");
                 world.insert_resource(OreBefore(ore));
             })
             .until(frames(1))
@@ -1284,7 +1288,7 @@ mod smoke {
                 let player = player(world);
                 let (before, ore) = (
                     world.resource::<OreBefore>().0,
-                    held(world, player, "IronOre"),
+                    held(world, player, "base/IronOre"),
                 );
                 assert!(
                     ore > before,

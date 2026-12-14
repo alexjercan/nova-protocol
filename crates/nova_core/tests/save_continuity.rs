@@ -98,7 +98,7 @@ const STEP: Duration = Duration::from_micros(15_625);
 
 /// The world seed and the role the New Game starts.
 const SEED: u32 = 42;
-const ROLE: &str = "bounty_hunter";
+const ROLE: &str = "base/bounty_hunter";
 
 /// Fixed frames played after the save before the two branches are compared.
 const PLAY_AFTER: u32 = 240;
@@ -423,7 +423,7 @@ fn stage_interface(app: &mut App) {
         .expect("the start board's job is held")
         .id
         .clone();
-    let plate: ItemDesignId = "HullPlate".into();
+    let plate: ItemDesignId = "base/HullPlate".into();
     let met = app
         .world()
         .resource::<CivilizationRelations>()
@@ -1598,7 +1598,7 @@ fn research_command(app: &mut App, command: ResearchCommand) {
 /// keep a whole unit across the Cancel and bank part of the next; the first
 /// save lands at about 31 s ([`STATION_SAVES`]).
 fn queue_research(app: &mut App, start: Entity) {
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
     let held = research_books(app).held();
     let tree = app.world().resource::<GameResearchTree>();
     let ready: Vec<(ResearchNodeDesignId, f32)> = tree
@@ -2313,7 +2313,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     set_env(root.path());
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
     new_game(&mut a, &worlds);
@@ -2426,7 +2426,7 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     let root = tempfile::tempdir().unwrap();
     set_env(root.path());
     let worlds = root.path().join("worlds");
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
     new_game(&mut a, &worlds);

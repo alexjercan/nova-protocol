@@ -13076,16 +13076,16 @@ export const PRICE_SCARCITY = {
 
 /** A selection of priced base items and their per-unit catalog anchors. */
 export const PRICE_ITEMS = [
-    { id: "HullPlate", name: "Hull plate", anchorCr: 28 },
-    { id: "PdcRound", name: "PDC round", anchorCr: 1 },
-    { id: "RailSlug", name: "Rail slug", anchorCr: 35 },
-    { id: "Torpedo", name: "Torpedo", anchorCr: 304 },
-    { id: "StoneOre", name: "Stone ore", anchorCr: 3 },
-    { id: "IronOre", name: "Iron ore", anchorCr: 14 },
-    { id: "WaterIce", name: "Water ice", anchorCr: 10 },
-    { id: "CarbonOre", name: "Carbon ore", anchorCr: 7 },
-    { id: "Rations", name: "Rations", anchorCr: 7 },
-    { id: "SalvagedParts", name: "Salvaged parts", anchorCr: 105 },
+    { id: "base/HullPlate", name: "Hull plate", anchorCr: 28 },
+    { id: "base/PdcRound", name: "PDC round", anchorCr: 1 },
+    { id: "base/RailSlug", name: "Rail slug", anchorCr: 35 },
+    { id: "base/Torpedo", name: "Torpedo", anchorCr: 304 },
+    { id: "base/StoneOre", name: "Stone ore", anchorCr: 3 },
+    { id: "base/IronOre", name: "Iron ore", anchorCr: 14 },
+    { id: "base/WaterIce", name: "Water ice", anchorCr: 10 },
+    { id: "base/CarbonOre", name: "Carbon ore", anchorCr: 7 },
+    { id: "base/Rations", name: "Rations", anchorCr: 7 },
+    { id: "base/SalvagedParts", name: "Salvaged parts", anchorCr: 105 },
 ];
 
 /** Quote one unit at a station holding `stock` units against its `target`. */
@@ -13113,7 +13113,7 @@ function initPriceFactors(host: HTMLElement): void {
         "Market scope: current scarcity pricing",
         "Move the stock to see the current per-unit quote. A station charges the ask and pays the bid."
     );
-    let itemIndex = PRICE_ITEMS.findIndex((item) => item.id === "IronOre");
+    let itemIndex = PRICE_ITEMS.findIndex((item) => item.id === "base/IronOre");
     let unkept = false;
     const itemKeys = keyRow(
         PRICE_ITEMS.map((item) => item.name.toUpperCase()),
@@ -14756,225 +14756,225 @@ export interface CraftRecipe {
 export const CRAFT_RECIPES: CraftRecipe[] = [
     {
         id: "base/iron_plate",
-        inputs: [["IronOre", 2]],
-        output: ["IronPlate", 1],
+        inputs: [["base/IronOre", 2]],
+        output: ["base/IronPlate", 1],
         secs: 6,
         gated: false,
     },
     {
         id: "base/graphite",
-        inputs: [["CarbonOre", 2]],
-        output: ["Graphite", 1],
+        inputs: [["base/CarbonOre", 2]],
+        output: ["base/Graphite", 1],
         secs: 6,
         gated: false,
     },
     {
         id: "base/water",
-        inputs: [["WaterIce", 1]],
-        output: ["Water", 1],
+        inputs: [["base/WaterIce", 1]],
+        output: ["base/Water", 1],
         secs: 4,
         gated: false,
     },
     {
         id: "base/ceramic",
         inputs: [
-            ["StoneOre", 2],
-            ["Water", 1],
+            ["base/StoneOre", 2],
+            ["base/Water", 1],
         ],
-        output: ["Ceramic", 1],
+        output: ["base/Ceramic", 1],
         secs: 8,
         gated: false,
     },
     {
         id: "base/silicon",
         inputs: [
-            ["StoneOre", 2],
-            ["Graphite", 1],
+            ["base/StoneOre", 2],
+            ["base/Graphite", 1],
         ],
-        output: ["Silicon", 1],
+        output: ["base/Silicon", 1],
         secs: 8,
         gated: false,
     },
     {
         id: "base/steel",
         inputs: [
-            ["IronPlate", 2],
-            ["Graphite", 1],
+            ["base/IronPlate", 2],
+            ["base/Graphite", 1],
         ],
-        output: ["Steel", 1],
+        output: ["base/Steel", 1],
         secs: 12,
         gated: true,
     },
     {
         id: "base/carbon_fibre",
-        inputs: [["Graphite", 3]],
-        output: ["CarbonFibre", 1],
+        inputs: [["base/Graphite", 3]],
+        output: ["base/CarbonFibre", 1],
         secs: 16,
         gated: true,
     },
     {
         id: "base/frame",
-        inputs: [["IronPlate", 2]],
-        output: ["Frame", 1],
+        inputs: [["base/IronPlate", 2]],
+        output: ["base/Frame", 1],
         secs: 8,
         gated: true,
     },
     {
         id: "base/panel",
         inputs: [
-            ["IronPlate", 1],
-            ["Ceramic", 1],
+            ["base/IronPlate", 1],
+            ["base/Ceramic", 1],
         ],
-        output: ["Panel", 1],
+        output: ["base/Panel", 1],
         secs: 8,
         gated: true,
     },
     {
         id: "base/mechanism",
         inputs: [
-            ["IronPlate", 2],
-            ["Graphite", 1],
+            ["base/IronPlate", 2],
+            ["base/Graphite", 1],
         ],
-        output: ["Mechanism", 1],
+        output: ["base/Mechanism", 1],
         secs: 10,
         gated: true,
     },
     {
         id: "base/circuit",
         inputs: [
-            ["Silicon", 1],
-            ["IronPlate", 1],
+            ["base/Silicon", 1],
+            ["base/IronPlate", 1],
         ],
-        output: ["Circuit", 1],
+        output: ["base/Circuit", 1],
         secs: 10,
         gated: true,
     },
     {
         id: "base/nozzle",
         inputs: [
-            ["Ceramic", 2],
-            ["Graphite", 1],
+            ["base/Ceramic", 2],
+            ["base/Graphite", 1],
         ],
-        output: ["Nozzle", 1],
+        output: ["base/Nozzle", 1],
         secs: 10,
         gated: true,
     },
     {
         id: "base/capacitor",
         inputs: [
-            ["Graphite", 2],
-            ["Ceramic", 1],
+            ["base/Graphite", 2],
+            ["base/Ceramic", 1],
         ],
-        output: ["Capacitor", 1],
+        output: ["base/Capacitor", 1],
         secs: 10,
         gated: true,
     },
     {
         id: "base/armor_plate",
         inputs: [
-            ["Steel", 1],
-            ["Ceramic", 1],
+            ["base/Steel", 1],
+            ["base/Ceramic", 1],
         ],
-        output: ["ArmorPlate", 1],
+        output: ["base/ArmorPlate", 1],
         secs: 15,
         gated: true,
     },
     {
         id: "base/composite",
         inputs: [
-            ["CarbonFibre", 2],
-            ["Steel", 1],
+            ["base/CarbonFibre", 2],
+            ["base/Steel", 1],
         ],
-        output: ["Composite", 1],
+        output: ["base/Composite", 1],
         secs: 20,
         gated: true,
     },
     {
         id: "base/hull_plate",
-        inputs: [["IronPlate", 1]],
-        output: ["HullPlate", 1],
+        inputs: [["base/IronPlate", 1]],
+        output: ["base/HullPlate", 1],
         secs: 4,
         gated: true,
     },
     {
         id: "base/pdc_round",
         inputs: [
-            ["IronPlate", 1],
-            ["Graphite", 1],
+            ["base/IronPlate", 1],
+            ["base/Graphite", 1],
         ],
-        output: ["PdcRound", 40],
+        output: ["base/PdcRound", 40],
         secs: 8,
         gated: true,
     },
     {
         id: "base/repair_kit",
         inputs: [
-            ["HullPlate", 2],
-            ["Panel", 1],
+            ["base/HullPlate", 2],
+            ["base/Panel", 1],
         ],
-        output: ["RepairKit", 1],
+        output: ["base/RepairKit", 1],
         secs: 12,
         gated: true,
     },
     {
         id: "base/medkit",
         inputs: [
-            ["Water", 2],
-            ["Graphite", 1],
+            ["base/Water", 2],
+            ["base/Graphite", 1],
         ],
-        output: ["Medkit", 1],
+        output: ["base/Medkit", 1],
         secs: 8,
         gated: false,
     },
     {
         id: "base/torpedo",
         inputs: [
-            ["Steel", 2],
-            ["Nozzle", 1],
-            ["Circuit", 1],
-            ["Mechanism", 1],
+            ["base/Steel", 2],
+            ["base/Nozzle", 1],
+            ["base/Circuit", 1],
+            ["base/Mechanism", 1],
         ],
-        output: ["Torpedo", 1],
+        output: ["base/Torpedo", 1],
         secs: 30,
         gated: true,
     },
     {
         id: "base/rail_slug",
-        inputs: [["Steel", 1]],
-        output: ["RailSlug", 2],
+        inputs: [["base/Steel", 1]],
+        output: ["base/RailSlug", 2],
         secs: 10,
         gated: true,
     },
     {
         id: "base/research_pack",
         inputs: [
-            ["IronPlate", 1],
-            ["Ceramic", 1],
-            ["Silicon", 1],
+            ["base/IronPlate", 1],
+            ["base/Ceramic", 1],
+            ["base/Silicon", 1],
         ],
-        output: ["ResearchPack", 1],
+        output: ["base/ResearchPack", 1],
         secs: 12,
         gated: false,
     },
     {
         id: "base/advanced_research_pack",
         inputs: [
-            ["Steel", 1],
-            ["Circuit", 1],
-            ["Panel", 1],
+            ["base/Steel", 1],
+            ["base/Circuit", 1],
+            ["base/Panel", 1],
         ],
-        output: ["AdvancedResearchPack", 1],
+        output: ["base/AdvancedResearchPack", 1],
         secs: 20,
         gated: true,
     },
     {
         id: "base/expert_research_pack",
         inputs: [
-            ["Composite", 1],
-            ["Circuit", 1],
-            ["Capacitor", 1],
+            ["base/Composite", 1],
+            ["base/Circuit", 1],
+            ["base/Capacitor", 1],
         ],
-        output: ["ExpertResearchPack", 1],
+        output: ["base/ExpertResearchPack", 1],
         secs: 30,
         gated: true,
     },
@@ -14982,37 +14982,40 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
 
 /** The name and category of every item a base recipe names. */
 export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
-    IronOre: { name: "Iron ore", category: "Raw" },
-    CarbonOre: { name: "Carbon ore", category: "Raw" },
-    StoneOre: { name: "Stone ore", category: "Raw" },
-    WaterIce: { name: "Water ice", category: "Raw" },
-    IronPlate: { name: "Iron plate", category: "Material" },
-    Graphite: { name: "Graphite", category: "Material" },
-    Water: { name: "Water", category: "Material" },
-    Ceramic: { name: "Ceramic", category: "Material" },
-    Silicon: { name: "Silicon", category: "Material" },
-    Steel: { name: "Steel", category: "Material" },
-    CarbonFibre: { name: "Carbon fibre", category: "Material" },
-    Frame: { name: "Frame", category: "Parts" },
-    Panel: { name: "Panel", category: "Parts" },
-    Mechanism: { name: "Mechanism", category: "Parts" },
-    Circuit: { name: "Circuit", category: "Parts" },
-    Nozzle: { name: "Nozzle", category: "Parts" },
-    Capacitor: { name: "Capacitor", category: "Parts" },
-    ArmorPlate: { name: "Armor plate", category: "Parts" },
-    Composite: { name: "Composite", category: "Parts" },
-    HullPlate: { name: "Hull plate", category: "Repair" },
-    PdcRound: { name: "PDC round", category: "Ammo" },
-    Medkit: { name: "Medkit", category: "Medical" },
-    RepairKit: { name: "Repair kit", category: "Repair" },
-    Torpedo: { name: "Torpedo", category: "Ammo" },
-    RailSlug: { name: "Rail slug", category: "Ammo" },
-    ResearchPack: { name: "Research pack", category: "Material" },
-    AdvancedResearchPack: {
+    "base/IronOre": { name: "Iron ore", category: "Raw" },
+    "base/CarbonOre": { name: "Carbon ore", category: "Raw" },
+    "base/StoneOre": { name: "Stone ore", category: "Raw" },
+    "base/WaterIce": { name: "Water ice", category: "Raw" },
+    "base/IronPlate": { name: "Iron plate", category: "Material" },
+    "base/Graphite": { name: "Graphite", category: "Material" },
+    "base/Water": { name: "Water", category: "Material" },
+    "base/Ceramic": { name: "Ceramic", category: "Material" },
+    "base/Silicon": { name: "Silicon", category: "Material" },
+    "base/Steel": { name: "Steel", category: "Material" },
+    "base/CarbonFibre": { name: "Carbon fibre", category: "Material" },
+    "base/Frame": { name: "Frame", category: "Parts" },
+    "base/Panel": { name: "Panel", category: "Parts" },
+    "base/Mechanism": { name: "Mechanism", category: "Parts" },
+    "base/Circuit": { name: "Circuit", category: "Parts" },
+    "base/Nozzle": { name: "Nozzle", category: "Parts" },
+    "base/Capacitor": { name: "Capacitor", category: "Parts" },
+    "base/ArmorPlate": { name: "Armor plate", category: "Parts" },
+    "base/Composite": { name: "Composite", category: "Parts" },
+    "base/HullPlate": { name: "Hull plate", category: "Repair" },
+    "base/PdcRound": { name: "PDC round", category: "Ammo" },
+    "base/Medkit": { name: "Medkit", category: "Medical" },
+    "base/RepairKit": { name: "Repair kit", category: "Repair" },
+    "base/Torpedo": { name: "Torpedo", category: "Ammo" },
+    "base/RailSlug": { name: "Rail slug", category: "Ammo" },
+    "base/ResearchPack": { name: "Research pack", category: "Material" },
+    "base/AdvancedResearchPack": {
         name: "Advanced research pack",
         category: "Material",
     },
-    ExpertResearchPack: { name: "Expert research pack", category: "Material" },
+    "base/ExpertResearchPack": {
+        name: "Expert research pack",
+        category: "Material",
+    },
 };
 
 /** Whether the ship is docked, and whether that station holds every unlocker. */
@@ -15143,7 +15146,7 @@ function initCraftingTree(host: HTMLElement): void {
     let held = false;
     let category: string | null = null;
     let picked =
-        CRAFT_RECIPES.find((recipe) => recipe.output[0] === "Torpedo") ??
+        CRAFT_RECIPES.find((recipe) => recipe.output[0] === "base/Torpedo") ??
         CRAFT_RECIPES[0];
     let batches = 1;
 
@@ -15219,7 +15222,13 @@ function initCraftingTree(host: HTMLElement): void {
             )
         );
         row.appendChild(el("span", undefined, `${recipe.secs} s`));
-        row.appendChild(el("span", "widget__recipe-tier", recipe.gated ? "Required" : "None"));
+        row.appendChild(
+            el(
+                "span",
+                "widget__recipe-tier",
+                recipe.gated ? "Required" : "None"
+            )
+        );
         const cost = el("span");
         costs.push(cost);
         row.appendChild(cost);
@@ -15249,8 +15258,7 @@ function initCraftingTree(host: HTMLElement): void {
             const row = rows[at];
             const mode = craftModeAt(recipe, site, held);
             const runs = mode !== null;
-            costs[at].textContent =
-                mode?.toUpperCase() ?? "LOCKED";
+            costs[at].textContent = mode?.toUpperCase() ?? "LOCKED";
             row.hidden =
                 category !== null &&
                 CRAFT_ITEMS[recipe.output[0]]?.category !== category;

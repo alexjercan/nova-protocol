@@ -26,13 +26,13 @@
 //! the jobs held and completed, and the balance.
 //!
 //! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose starting hull
-//! the boards lean to: the default `industrial` posts procurements and
-//! supply runs, `scavenger` recoveries, `bounty_hunter` neutralizations.
-//! The Goal section lists the role goal's steps; the current one shows its
-//! claim once its line is met. On the pinned seed the
-//! `scavenger` and the `bounty_hunter` boards post a recovery and a
-//! neutralize that name their own target and the `pirate` board a recovery
-//! and two neutralizes at two legs: Accept puts the wreck or the raider in
+//! the boards lean to: the default `base/industrial` posts procurements and
+//! supply runs, `base/scavenger` recoveries, `base/bounty_hunter`
+//! neutralizations. The Goal section lists the role goal's steps; the current
+//! one shows its claim once its line is met. On the pinned seed the
+//! `base/scavenger` and the `base/bounty_hunter` boards post a recovery and a
+//! neutralize that name their own target and the `base/pirate` board a
+//! recovery and two neutralizes at two legs: Accept puts the wreck or the raider in
 //! the world 6 to 16 km out, the row's Map opens the chart on its cell, and
 //! undocked the HUD chip `JOB-n` points at it.
 //!
@@ -93,7 +93,7 @@ const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as when `NOVA_SANDBOX_ROLE` is unset:
 /// the industrial start's board on [`SANDBOX_SEED`] posts a procurement,
 /// which the smoke walk needs.
-const SANDBOX_ROLE: &str = "industrial";
+const SANDBOX_ROLE: &str = "base/industrial";
 
 /// The start role this run plays: `NOVA_SANDBOX_ROLE`, else [`SANDBOX_ROLE`].
 fn sandbox_role() -> String {

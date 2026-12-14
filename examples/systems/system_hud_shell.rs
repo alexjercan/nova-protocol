@@ -77,7 +77,7 @@ const CARRIER: &str = "fixture_carrier";
 /// The consort hull the world-anchored chips are measured against: a mid-size
 /// ship, so its silhouette is wide enough at the range it is parked at that a
 /// chip floating at a fixed pixel offset would land on its plating.
-const CONSORT: &str = "mining_tug";
+const CONSORT: &str = "base/mining_tug";
 
 /// The consort's scenario id.
 const CONSORT_ID: &str = "hud_shell_consort";

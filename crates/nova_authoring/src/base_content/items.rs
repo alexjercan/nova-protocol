@@ -24,61 +24,61 @@
 //! The three research packs are craft-only: no market buys or sells them and
 //! no station stocks them. Recipes make them.
 
-pub(crate) const HULL_PLATE: &str = "HullPlate";
-pub(crate) const PDC_ROUND: &str = "PdcRound";
-pub(crate) const RAIL_SLUG: &str = "RailSlug";
-pub(crate) const TORPEDO: &str = "Torpedo";
-pub(crate) const STONE_ORE: &str = "StoneOre";
-pub(crate) const IRON_ORE: &str = "IronOre";
-pub(crate) const WATER_ICE: &str = "WaterIce";
-pub(crate) const CARBON_ORE: &str = "CarbonOre";
-pub(crate) const RATIONS: &str = "Rations";
-pub(crate) const SALVAGED_PARTS: &str = "SalvagedParts";
-pub(crate) const MEDKIT: &str = "Medkit";
+pub(crate) const HULL_PLATE: &str = "base/HullPlate";
+pub(crate) const PDC_ROUND: &str = "base/PdcRound";
+pub(crate) const RAIL_SLUG: &str = "base/RailSlug";
+pub(crate) const TORPEDO: &str = "base/Torpedo";
+pub(crate) const STONE_ORE: &str = "base/StoneOre";
+pub(crate) const IRON_ORE: &str = "base/IronOre";
+pub(crate) const WATER_ICE: &str = "base/WaterIce";
+pub(crate) const CARBON_ORE: &str = "base/CarbonOre";
+pub(crate) const RATIONS: &str = "base/Rations";
+pub(crate) const SALVAGED_PARTS: &str = "base/SalvagedParts";
+pub(crate) const MEDKIT: &str = "base/Medkit";
 
 use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign};
 
 /// Iron ore refined on a ship or at a station: the base of frames, plates
 /// and steel.
-pub(crate) const IRON_PLATE: &str = "IronPlate";
+pub(crate) const IRON_PLATE: &str = "base/IronPlate";
 /// Carbon ore refined on a ship or at a station.
-pub(crate) const GRAPHITE: &str = "Graphite";
+pub(crate) const GRAPHITE: &str = "base/Graphite";
 /// Water ice melted on a ship or at a station.
-pub(crate) const WATER: &str = "Water";
+pub(crate) const WATER: &str = "base/Water";
 /// Stone ore fired with water on a ship or at a station.
-pub(crate) const CERAMIC: &str = "Ceramic";
+pub(crate) const CERAMIC: &str = "base/Ceramic";
 /// Stone ore reduced with graphite on a ship or at a station.
-pub(crate) const SILICON: &str = "Silicon";
+pub(crate) const SILICON: &str = "base/Silicon";
 /// Iron plate alloyed with graphite at a T2 station.
-pub(crate) const STEEL: &str = "Steel";
+pub(crate) const STEEL: &str = "base/Steel";
 /// Graphite spun at a T3 station.
-pub(crate) const CARBON_FIBRE: &str = "CarbonFibre";
+pub(crate) const CARBON_FIBRE: &str = "base/CarbonFibre";
 /// Structure: every large section spends some.
-pub(crate) const FRAME: &str = "Frame";
+pub(crate) const FRAME: &str = "base/Frame";
 /// Skin: nearly every section and the repair kit spend some.
-pub(crate) const PANEL: &str = "Panel";
+pub(crate) const PANEL: &str = "base/Panel";
 /// Moving parts: turrets, bays, ports, intakes, beams and torpedoes.
-pub(crate) const MECHANISM: &str = "Mechanism";
+pub(crate) const MECHANISM: &str = "base/Mechanism";
 /// Control electronics: controllers, bays, solar panels and torpedoes.
-pub(crate) const CIRCUIT: &str = "Circuit";
+pub(crate) const CIRCUIT: &str = "base/Circuit";
 /// Thrust chambers: thrusters and torpedoes.
-pub(crate) const NOZZLE: &str = "Nozzle";
+pub(crate) const NOZZLE: &str = "base/Nozzle";
 /// Energy store: mining beams and railguns.
-pub(crate) const CAPACITOR: &str = "Capacitor";
+pub(crate) const CAPACITOR: &str = "base/Capacitor";
 /// The T2 mark: every second-tier section spends one.
-pub(crate) const ARMOR_PLATE: &str = "ArmorPlate";
+pub(crate) const ARMOR_PLATE: &str = "base/ArmorPlate";
 /// The T3 mark: every third-tier section spends some.
-pub(crate) const COMPOSITE: &str = "Composite";
+pub(crate) const COMPOSITE: &str = "base/Composite";
 /// Flight cores with no registry marks: the base game's one contraband item.
-pub(crate) const UNMARKED_CORES: &str = "UnmarkedCores";
+pub(crate) const UNMARKED_CORES: &str = "base/UnmarkedCores";
 /// The repair consumable (`super::consumables`).
-pub(crate) const REPAIR_KIT: &str = "RepairKit";
+pub(crate) const REPAIR_KIT: &str = "base/RepairKit";
 /// The T1 research pack, crafted on any ship.
-pub(crate) const RESEARCH_PACK: &str = "ResearchPack";
+pub(crate) const RESEARCH_PACK: &str = "base/ResearchPack";
 /// The T2 research pack, crafted at a T2 station.
-pub(crate) const ADVANCED_RESEARCH_PACK: &str = "AdvancedResearchPack";
+pub(crate) const ADVANCED_RESEARCH_PACK: &str = "base/AdvancedResearchPack";
 /// The T3 research pack, crafted at a T3 station.
-pub(crate) const EXPERT_RESEARCH_PACK: &str = "ExpertResearchPack";
+pub(crate) const EXPERT_RESEARCH_PACK: &str = "base/ExpertResearchPack";
 
 /// A material or a part with no role, as the catalog authors it: id, name,
 /// about, category and mass in grams. Its price comes from its recipe

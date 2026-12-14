@@ -1347,7 +1347,7 @@ fn intact_and_derelict(input: SectorGenerationInput) -> SectorManifest {
     derelict.market = None;
     derelict.spawn.controller = SpaceshipController::None;
     derelict.spawn.lootable = true;
-    derelict.spawn.inventory = ShipInventoryStock::new([("HullPlate".into(), 5)]);
+    derelict.spawn.inventory = ShipInventoryStock::new([("base/HullPlate".into(), 5)]);
     derelict.spawn.credits = 15;
     manifest.ships.push(derelict);
     manifest
@@ -1409,7 +1409,7 @@ fn a_materialized_derelict_is_lootable_and_unflown_and_an_intact_ship_is_flown_b
                 "Solmar derelict, former civilian".to_string(),
                 true,
                 true,
-                vec![("HullPlate".into(), 5)],
+                vec![("base/HullPlate".into(), 5)],
                 15
             ),
         ]

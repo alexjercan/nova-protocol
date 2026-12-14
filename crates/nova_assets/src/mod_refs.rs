@@ -739,7 +739,7 @@ mod tests {
             r#"Section((
                 base: (id: "mod_turret", name: "Mod Turret", description: "", health: 100.0, density: 1.0),
                 kind: Turret((
-                    ammo: "PdcRound",
+                    ammo: "base/PdcRound",
                     root: (
                         offset: (0.0, 0.0, 0.0),
                         muzzle: Some((id: "main", fire_rate: 10.0)),

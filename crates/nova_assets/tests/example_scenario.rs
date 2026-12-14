@@ -478,13 +478,15 @@ fn catalog_loads_and_base_only_merges_by_default() {
     let (sections, scenarios) = merge_with_enabled(&["base"]);
 
     assert!(
-        sections.get_section("basic_controller_section").is_some(),
+        sections
+            .get_section("base/basic_controller_section")
+            .is_some(),
         "the base section catalog loaded into GameSections"
     );
     // Base hull is the base's 200, NOT the example mod's 400 override (example disabled).
     assert_eq!(
         sections
-            .get_section("reinforced_hull_section")
+            .get_section("base/reinforced_hull_section")
             .expect("base hull present")
             .base
             .health,
@@ -495,11 +497,11 @@ fn catalog_loads_and_base_only_merges_by_default() {
     // The four menu backdrops plus the training range. Mirrors
     // `base_content::scenarios::catalog`.
     for built_in in [
-        "tutorial",
-        "menu_duel",
-        "menu_gauntlet",
-        "menu_waystation",
-        "menu_weave",
+        "base/tutorial",
+        "base/menu_duel",
+        "base/menu_gauntlet",
+        "base/menu_waystation",
+        "base/menu_weave",
     ] {
         assert!(
             scenarios.contains_key(built_in),
@@ -644,7 +646,7 @@ fn enabling_example_overrides_a_section_and_adds_a_scenario() {
     let (sections, scenarios) = merge_with_enabled(&["base", "example"]);
 
     let hull = sections
-        .get_section("reinforced_hull_section")
+        .get_section("base/reinforced_hull_section")
         .expect("the overridden base section is present");
     assert_eq!(
         hull.base.health, 400.0,
@@ -661,7 +663,7 @@ fn enabling_example_overrides_a_section_and_adds_a_scenario() {
         "the enabled example mod's scenario must be registered"
     );
     assert!(
-        scenarios.contains_key("tutorial"),
+        scenarios.contains_key("base/tutorial"),
         "base scenarios remain after the overlay"
     );
 }
@@ -717,7 +719,7 @@ fn toggling_enabled_mods_remerges_live() {
     assert_eq!(
         app.world()
             .resource::<GameSections>()
-            .get_section("reinforced_hull_section")
+            .get_section("base/reinforced_hull_section")
             .unwrap()
             .base
             .health,
@@ -792,7 +794,7 @@ fn merge_bundles_overlays_example_over_base() {
     let hull = outcome
         .sections
         .iter()
-        .find(|s| s.base.id == "reinforced_hull_section")
+        .find(|s| s.base.id == "base/reinforced_hull_section")
         .expect("the overridden section is present");
     assert_eq!(
         hull.base.health, 400.0,
@@ -803,7 +805,7 @@ fn merge_bundles_overlays_example_over_base() {
         "the mod's new scenario is added"
     );
     assert!(
-        outcome.scenarios.contains_key("tutorial"),
+        outcome.scenarios.contains_key("base/tutorial"),
         "a base scenario remains after overlay"
     );
 }
@@ -832,7 +834,7 @@ fn base_bundle_declares_the_new_game_start() {
 
     assert_eq!(
         app.world().resource::<NewGameStart>(),
-        &NewGameStart(Some("open_world".to_string())),
+        &NewGameStart(Some("base/open_world".to_string())),
         "the merge writes the base bundle's declared start"
     );
 }
@@ -1236,7 +1238,7 @@ fn two_unrelated_mods_defining_one_item_are_both_refused_with_their_dependents()
         );
 
         let items = app.world().resource::<GameItems>();
-        assert!(items.get(&ItemDesignId::from("HullPlate")).is_some());
+        assert!(items.get(&ItemDesignId::from("base/HullPlate")).is_some());
         assert!(items.get(&ItemDesignId::from("shared_core")).is_none());
         assert!(items.get(&ItemDesignId::from("plus_core")).is_none());
     }

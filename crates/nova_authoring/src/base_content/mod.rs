@@ -39,6 +39,16 @@ pub(crate) mod styles;
 
 use assets::BaseContentAssets;
 
+/// The name of the base id `id` without its `base/` namespace.
+///
+/// Base content files and scenario object ids derived from a base id keep
+/// this local name, so the namespace does not reach them. Panics on an id
+/// outside the base namespace: the base builders author every base id.
+pub(crate) fn base_local_name(id: &str) -> &str {
+    id.strip_prefix("base/")
+        .unwrap_or_else(|| panic!("base id '{id}' is outside the base namespace"))
+}
+
 /// Complete built-in content before it is wrapped and serialized as mod items.
 pub(crate) struct BaseContent {
     pub(crate) items: Vec<ItemDesign>,

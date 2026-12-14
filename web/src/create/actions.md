@@ -122,11 +122,11 @@ one its travel lock is on.
 SpawnScenarioObject((
     base: (id: "wreck_1", name: "Gutted Freighter", position: (400.0, 0.0, -900.0), rotation: (0.0, 0.0, 0.0, 1.0)),
     kind: Spaceship((
-        design: Prototype(id: "freighter_derelict"),
+        design: Prototype(id: "base/freighter_derelict"),
         controller: None,
         initial_velocity: (0.0, 0.0, 0.0),
         allegiance: Some(Neutral),
-        inventory: {"HullPlate": 4, "SalvagedParts": 2},
+        inventory: {"base/HullPlate": 4, "base/SalvagedParts": 2},
         lootable: true,
         credits: 250,
     )),
@@ -1590,7 +1590,7 @@ binding fail lint.
 Put items into the cargo of one ship or station.
 
 ```ron
-GiveItems((ship: "player", item: "IronOre", count: 4)),
+GiveItems((ship: "player", item: "base/IronOre", count: 4)),
 ```
 
 <details class="explain">
@@ -1625,7 +1625,7 @@ Take items out of the cargo of one ship or station. The items are gone;
 nothing drops into the world.
 
 ```ron
-TakeItems((ship: "player", item: "IronOre", count: 4)),
+TakeItems((ship: "player", item: "base/IronOre", count: 4)),
 ```
 
 <details class="explain">
@@ -1659,7 +1659,7 @@ Post one procurement on the job board of a station of a generated world.
 (
     name: OnDocked,
     once: true,
-    actions: [PostJob((station: "$id", key: "ore_run", item: "IronOre", count: 4, reward_cr: 250))],
+    actions: [PostJob((station: "$id", key: "ore_run", item: "base/IronOre", count: 4, reward_cr: 250))],
 ),
 ```
 

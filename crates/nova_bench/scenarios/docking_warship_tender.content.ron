@@ -57,11 +57,11 @@
                         ),
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
-                            design: Prototype(id: "line_warship"),
+                            design: Prototype(id: "base/line_warship"),
                             controller: Player((
                                 input_mapping: {},
                             )),
-                            inventory: {"PdcRound": 6000, "RailSlug": 20, "Torpedo": 12},
+                            inventory: {"base/PdcRound": 6000, "base/RailSlug": 20, "base/Torpedo": 12},
                             lootable: false,
                             credits: 2_000,
                         )),
@@ -75,7 +75,7 @@
                         ),
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
-                            design: Prototype(id: "freighter_derelict"),
+                            design: Prototype(id: "base/freighter_derelict"),
                             controller: r#None,
                             allegiance: Some(Neutral),
                             inventory: {},

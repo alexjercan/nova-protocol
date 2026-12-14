@@ -20,19 +20,19 @@ use crate::base_content::{
 };
 
 /// The freight cube: reinforced plate stats in caged-freight art.
-pub(crate) const CARGO_HULL_SECTION_ID: &str = "cargo_hull_section";
+pub(crate) const CARGO_HULL_SECTION_ID: &str = "base/cargo_hull_section";
 
 /// The tank cube: reinforced plate stats around a pressure vessel.
-pub(crate) const TANK_HULL_SECTION_ID: &str = "tank_hull_section";
+pub(crate) const TANK_HULL_SECTION_ID: &str = "base/tank_hull_section";
 
 /// The open station truss: a girder cell whose two sockets face +-Z.
-pub(crate) const TRUSS_HULL_SECTION_ID: &str = "truss_hull_section";
+pub(crate) const TRUSS_HULL_SECTION_ID: &str = "base/truss_hull_section";
 
 /// The station solar panel: a thin cell whose two sockets face +-X.
-pub(crate) const SOLAR_PANEL_SECTION_ID: &str = "solar_panel_section";
+pub(crate) const SOLAR_PANEL_SECTION_ID: &str = "base/solar_panel_section";
 
 /// The capital bulkhead: reinforced plate at half again its health and mass.
-pub(crate) const CAPITAL_BULKHEAD_SECTION_ID: &str = "capital_bulkhead_section";
+pub(crate) const CAPITAL_BULKHEAD_SECTION_ID: &str = "base/capital_bulkhead_section";
 
 /// How thick the solar panel's collider is, as a share of a cell.
 const SOLAR_PANEL_THICKNESS: f32 = 0.1;
@@ -84,7 +84,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 density: 1.0,
 
                 strip_yield: None,
-                strip_keep: Some("Panel".into()),
+                strip_keep: Some("base/Panel".into()),
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 link_points: unit_cube_link_points(),

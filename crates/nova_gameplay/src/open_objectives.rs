@@ -121,7 +121,7 @@ mod tests {
         let procure = job(
             0,
             JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 4,
             },
         );
@@ -140,14 +140,14 @@ mod tests {
         jobs.accept(distress.clone());
         jobs.mark_done(&distress.id);
         let items = GameItems::new([ItemDesign {
-            id: "IronOre".into(),
+            id: "base/IronOre".into(),
             name: "Iron ore".into(),
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
         }]);
-        let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 3)]);
+        let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 3)]);
         let progress = GoalProgress {
             role: "Hauler".to_string(),
             title: "Cargo runs".to_string(),

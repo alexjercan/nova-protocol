@@ -85,7 +85,7 @@ struct Cli {
 const WORLD_SEED: u32 = 23;
 
 /// The start role the walk flies.
-const ROLE: &str = "industrial";
+const ROLE: &str = "base/industrial";
 
 /// The loop this producer writes.
 const LOOP_NAME: &str = "news-0160-refit-catalogue";
@@ -240,7 +240,7 @@ fn station(world: &World) -> Entity {
 fn pdc(world: &World) -> &SectionConfig {
     world
         .resource::<GameSections>()
-        .get_section("pdc_kinetic_turret_section")
+        .get_section("base/pdc_kinetic_turret_section")
         .expect("refit catalogue: the catalogue lists the kinetic PDC")
 }
 
@@ -378,8 +378,11 @@ fn assert_the_station(world: &mut World) {
         .get::<StationBuilds>(station)
         .unwrap_or_else(|| panic!("refit catalogue: '{name}' lists no builds"));
     assert!(
-        builds.0.iter().any(|id| id == "pdc_kinetic_turret_section"),
-        "refit catalogue: '{name}' does not build 'pdc_kinetic_turret_section': {:?}",
+        builds
+            .0
+            .iter()
+            .any(|id| id == "base/pdc_kinetic_turret_section"),
+        "refit catalogue: '{name}' does not build 'base/pdc_kinetic_turret_section': {:?}",
         builds.0
     );
     let ship = the_ship(world);
@@ -476,7 +479,7 @@ fn list_the_dorsal_sockets(world: &mut World) {
 
 fn pdc_in_hand() -> Arc<Predicate> {
     when(|world| {
-        world.resource::<HeldPart>().id() == Some("pdc_kinetic_turret_section")
+        world.resource::<HeldPart>().id() == Some("base/pdc_kinetic_turret_section")
             && world.resource::<HullRuntime>().view() == HullViewType::Sections
     })
 }
@@ -838,7 +841,8 @@ fn script() -> AutopilotPlugin<GameStates> {
         .step("refit catalogue: let the kinetic PDC's row up")
         .on_enter(release_mouse(MouseButton::Left))
         .until(when(|world| {
-            world.resource::<HullRuntime>().catalogue_picked() == Some("pdc_kinetic_turret_section")
+            world.resource::<HullRuntime>().catalogue_picked()
+                == Some("base/pdc_kinetic_turret_section")
         }))
         .deadline(BEAT_SECS)
         .add()

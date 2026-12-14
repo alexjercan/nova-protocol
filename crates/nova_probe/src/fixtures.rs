@@ -28,7 +28,7 @@ use nova_scenario::prelude::KIND_ROCK;
 
 /// One section slot on a ship built by [`ship`].
 ///
-/// `asset` is a [`GameSections`] content id (e.g. `"basic_controller_section"`),
+/// `asset` is a [`GameSections`] content id (e.g. `"base/basic_controller_section"`),
 /// `id` the per-ship instance id the input mapping and the integrity graph bind
 /// to. Rotation is not a field: every caller places sections axis-aligned, so
 /// the builder pins [`Quat::IDENTITY`] rather than carrying a knob nobody turns.

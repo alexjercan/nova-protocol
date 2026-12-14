@@ -181,7 +181,7 @@ A hand-made [ship](../ships/) may name a palette in its presentation:
 ```ron
 presentation: (
     style: Some("civilian"),
-    palette: Some((id: "teal", role: Civilian)),
+    palette: Some((id: "base/teal", role: Civilian)),
 ),
 ```
 

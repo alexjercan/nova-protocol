@@ -477,11 +477,11 @@ mod tests {
         };
 
         let items = nova_gameplay::test_support::test_items();
-        let panel = ItemDesignId::from("Panel");
+        let panel = ItemDesignId::from("base/Panel");
         let mut world = World::new();
         world.insert_resource(items.clone());
         world.insert_resource(GameRecipes::new([
-            nova_gameplay::test_support::test_section_recipe("plate", &[("Panel", 2)]),
+            nova_gameplay::test_support::test_section_recipe("plate", &[("base/Panel", 2)]),
         ]));
         world.init_resource::<CivilizationRelations>();
         world.init_resource::<WorldClock>();

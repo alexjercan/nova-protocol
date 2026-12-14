@@ -223,7 +223,7 @@ mod tests {
 
     fn kit(health: f32, duration_secs: f32) -> ConsumableDesign {
         ConsumableDesign {
-            item: ItemDesignId::from("RepairKit"),
+            item: ItemDesignId::from("base/RepairKit"),
             effect: ConsumableType::Repair {
                 health,
                 duration_secs,

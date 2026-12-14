@@ -691,22 +691,32 @@ mod tests {
         GameRecipes::new([
             recipe(
                 "base/pdc_round",
-                &[("IronOre", 1), ("StoneOre", 1)],
-                ("PdcRound", 100),
+                &[("base/IronOre", 1), ("base/StoneOre", 1)],
+                ("base/PdcRound", 100),
                 8.0,
             ),
-            recipe("base/hull_plate", &[("IronOre", 2)], ("HullPlate", 1), 8.0),
-            recipe("base/panel", &[("HullPlate", 2)], ("Panel", 1), 8.0),
+            recipe(
+                "base/hull_plate",
+                &[("base/IronOre", 2)],
+                ("base/HullPlate", 1),
+                8.0,
+            ),
+            recipe(
+                "base/panel",
+                &[("base/HullPlate", 2)],
+                ("base/Panel", 1),
+                8.0,
+            ),
             recipe(
                 "base/repair_kit",
-                &[("HullPlate", 1), ("Panel", 1)],
-                ("RepairKit", 1),
+                &[("base/HullPlate", 1), ("base/Panel", 1)],
+                ("base/RepairKit", 1),
                 8.0,
             ),
             recipe(
                 "base/armor_plate",
-                &[("IronOre", 2), ("CarbonOre", 1)],
-                ("ArmorPlate", 1),
+                &[("base/IronOre", 2), ("base/CarbonOre", 1)],
+                ("base/ArmorPlate", 1),
                 10.0,
             ),
         ])
@@ -816,12 +826,13 @@ mod tests {
     /// queue leaves the ship once its last step is done.
     #[test]
     fn a_step_turns_its_held_inputs_into_output_per_batch_on_the_game_clock() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 5), ("StoneOre", 5)]);
+        let (mut app, ship) =
+            craft_app(8.0, 1_000_000, &[("base/IronOre", 5), ("base/StoneOre", 5)]);
         make(&mut app, ship, "base/pdc_round", 3);
-        assert_eq!(count(&app, ship, "IronOre"), 2);
+        assert_eq!(count(&app, ship, "base/IronOre"), 2);
         for batch in 1..=3u32 {
             app.update();
-            assert_eq!(count(&app, ship, "PdcRound"), 100 * batch);
+            assert_eq!(count(&app, ship, "base/PdcRound"), 100 * batch);
         }
         assert!(queue(&app, ship).is_none());
         assert_eq!(
@@ -838,38 +849,39 @@ mod tests {
     /// holds while they do.
     #[test]
     fn a_craft_step_does_not_progress_while_the_clock_is_frozen() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 5), ("StoneOre", 5)]);
+        let (mut app, ship) =
+            craft_app(8.0, 1_000_000, &[("base/IronOre", 5), ("base/StoneOre", 5)]);
         make(&mut app, ship, "base/pdc_round", 2);
         app.world_mut().resource_mut::<Time<Virtual>>().pause();
         for _ in 0..5 {
             app.update();
         }
-        assert_eq!(count(&app, ship, "PdcRound"), 0);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 0);
         assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 0.0);
         app.world_mut().resource_mut::<Time<Virtual>>().unpause();
         app.update();
-        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 100);
     }
 
     /// A panel made from ore runs the plates first and feeds them to the
     /// panel step, not the hold; only the asked step writes an end.
     #[test]
     fn a_chain_feeds_each_parent_and_ends_once_for_the_asked_step() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 4)]);
         make(&mut app, ship, "base/panel", 1);
-        assert_eq!(count(&app, ship, "IronOre"), 0);
+        assert_eq!(count(&app, ship, "base/IronOre"), 0);
         app.update();
         app.update();
         let steps = &queue(&app, ship).unwrap().steps;
         assert_eq!(steps.len(), 1);
         assert_eq!(
             steps[0].held,
-            BTreeMap::from([(ItemDesignId::from("HullPlate"), 2)])
+            BTreeMap::from([(ItemDesignId::from("base/HullPlate"), 2)])
         );
-        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        assert_eq!(count(&app, ship, "base/HullPlate"), 0);
         assert!(ends(&mut app).is_empty());
         app.update();
-        assert_eq!(count(&app, ship, "Panel"), 1);
+        assert_eq!(count(&app, ship, "base/Panel"), 1);
         assert!(queue(&app, ship).is_none());
         assert_eq!(
             ends(&mut app),
@@ -882,7 +894,7 @@ mod tests {
     /// the kit one, and no plate reaches the hold.
     #[test]
     fn a_merged_step_feeds_each_step_it_owes_in_queue_order() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 6)]);
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 6)]);
         make(&mut app, ship, "base/repair_kit", 1);
         let feeds = |app: &App| -> Vec<(String, Vec<(u32, u32)>)> {
             queue(app, ship).map_or_else(Vec::new, |queue| {
@@ -912,19 +924,22 @@ mod tests {
             (steps[0].recipe.as_str(), &steps[0].held),
             (
                 "base/panel",
-                &BTreeMap::from([(ItemDesignId::from("HullPlate"), 2)])
+                &BTreeMap::from([(ItemDesignId::from("base/HullPlate"), 2)])
             )
         );
         assert_eq!(
             steps[1].held,
-            BTreeMap::from([(ItemDesignId::from("HullPlate"), 1)])
+            BTreeMap::from([(ItemDesignId::from("base/HullPlate"), 1)])
         );
-        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        assert_eq!(count(&app, ship, "base/HullPlate"), 0);
         app.update();
         app.update();
-        assert_eq!(count(&app, ship, "RepairKit"), 1);
+        assert_eq!(count(&app, ship, "base/RepairKit"), 1);
         assert_eq!(
-            (count(&app, ship, "HullPlate"), count(&app, ship, "Panel")),
+            (
+                count(&app, ship, "base/HullPlate"),
+                count(&app, ship, "base/Panel")
+            ),
             (0, 0)
         );
         assert!(queue(&app, ship).is_none());
@@ -936,11 +951,12 @@ mod tests {
     /// feeding step does nothing.
     #[test]
     fn a_cancel_refunds_the_items_its_chain_holds_and_keeps_finished_batches() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 8), ("StoneOre", 2)]);
+        let (mut app, ship) =
+            craft_app(8.0, 1_000_000, &[("base/IronOre", 8), ("base/StoneOre", 2)]);
         make(&mut app, ship, "base/pdc_round", 2);
         make(&mut app, ship, "base/panel", 1);
         app.update();
-        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 100);
         let ids: Vec<u32> = queue(&app, ship)
             .unwrap()
             .steps
@@ -961,9 +977,9 @@ mod tests {
             step: 0,
         });
         assert_eq!(queue(&app, ship).unwrap().steps.len(), 2);
-        assert_eq!(count(&app, ship, "IronOre"), 3);
-        assert_eq!(count(&app, ship, "StoneOre"), 1);
-        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        assert_eq!(count(&app, ship, "base/IronOre"), 3);
+        assert_eq!(count(&app, ship, "base/StoneOre"), 1);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 100);
         assert_eq!(
             ends(&mut app),
             vec![CraftJobEndType::Cancelled { batches: 1 }]
@@ -976,8 +992,8 @@ mod tests {
         });
         app.world_mut().flush();
         assert_eq!(queue(&app, ship), None);
-        assert_eq!(count(&app, ship, "HullPlate"), 2);
-        assert_eq!(count(&app, ship, "Panel"), 0);
+        assert_eq!(count(&app, ship, "base/HullPlate"), 2);
+        assert_eq!(count(&app, ship, "base/Panel"), 0);
         assert_eq!(
             app.world().get::<ShipCredits>(ship),
             Some(&ShipCredits(100))
@@ -1035,8 +1051,8 @@ mod tests {
             }),
         ));
         let held = BTreeMap::from([
-            (ItemDesignId::from("IronOre"), 2),
-            (ItemDesignId::from("CarbonOre"), 1),
+            (ItemDesignId::from("base/IronOre"), 2),
+            (ItemDesignId::from("base/CarbonOre"), 1),
         ]);
         app.world_mut().entity_mut(ship).insert(ShipCraftQueue {
             steps: vec![CraftQueueStep {
@@ -1070,7 +1086,7 @@ mod tests {
             .entity_mut(station)
             .remove::<DerelictShipMarker>();
         app.update();
-        assert_eq!(count(&app, ship, "ArmorPlate"), 1);
+        assert_eq!(count(&app, ship, "base/ArmorPlate"), 1);
         assert_eq!(
             app.world().get::<ShipCredits>(station),
             Some(&ShipCredits(1_000))
@@ -1107,8 +1123,8 @@ mod tests {
                 elapsed_secs: 0.0,
                 feeds: BTreeMap::new(),
                 held: BTreeMap::from([
-                    (ItemDesignId::from("IronOre"), 1),
-                    (ItemDesignId::from("StoneOre"), 1),
+                    (ItemDesignId::from("base/IronOre"), 1),
+                    (ItemDesignId::from("base/StoneOre"), 1),
                 ]),
                 job: None,
             }],
@@ -1122,7 +1138,7 @@ mod tests {
             .insert("point_defence".into());
         app.update();
         app.update();
-        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        assert_eq!(count(&app, ship, "base/PdcRound"), 100);
         assert!(queue(&app, ship).is_none());
     }
 
@@ -1187,24 +1203,24 @@ mod tests {
     /// finishes once room frees.
     #[test]
     fn a_batch_that_does_not_fit_the_hold_waits_at_its_end() {
-        let (mut app, ship) = craft_app(8.0, 20_000, &[("IronOre", 2)]);
+        let (mut app, ship) = craft_app(8.0, 20_000, &[("base/IronOre", 2)]);
         make(&mut app, ship, "base/hull_plate", 1);
         let items = test_items();
         app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
             &items,
-            &ItemDesignId::from("StoneOre"),
+            &ItemDesignId::from("base/StoneOre"),
             2,
         );
         app.update();
         app.update();
-        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        assert_eq!(count(&app, ship, "base/HullPlate"), 0);
         assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 8.0);
         app.world_mut()
             .get_mut::<ShipInventory>(ship)
             .unwrap()
-            .remove(&ItemDesignId::from("StoneOre"), 1);
+            .remove(&ItemDesignId::from("base/StoneOre"), 1);
         app.update();
-        assert_eq!(count(&app, ship, "HullPlate"), 1);
+        assert_eq!(count(&app, ship, "base/HullPlate"), 1);
         assert!(queue(&app, ship).is_none());
     }
 
@@ -1213,7 +1229,7 @@ mod tests {
     /// the queue runs every one to its panel.
     #[test]
     fn a_craft_queue_holds_more_than_twelve_steps() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 28)]);
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 28)]);
         for _ in 0..7 {
             make(&mut app, ship, "base/panel", 1);
         }
@@ -1224,7 +1240,7 @@ mod tests {
             app.update();
         }
         assert!(queue(&app, ship).is_none());
-        assert_eq!(count(&app, ship, "Panel"), 7);
+        assert_eq!(count(&app, ship, "base/Panel"), 7);
     }
 
     /// The save check's rules: a queue a craft pushed passes; one whose step
@@ -1233,7 +1249,7 @@ mod tests {
     /// board.
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {
-        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("base/IronOre", 4)]);
         make(&mut app, ship, "base/panel", 1);
         let recipes = recipes();
         let good = queue(&app, ship).unwrap().clone();

@@ -369,7 +369,7 @@ mod tests {
         let config = GameConfig {
             exe: PathBuf::from("/bin/game"),
             root: PathBuf::from("/repo"),
-            target: PlayTarget::Scenario(ScenarioTarget::parse("tutorial")),
+            target: PlayTarget::Scenario(ScenarioTarget::parse("base/tutorial")),
             seed: Some(7),
             record: Some(PathBuf::from("/frames")),
             profile_dir: PathBuf::from("/run/profile"),
@@ -387,7 +387,7 @@ mod tests {
                 "--channel",
                 "step",
                 "--scenario",
-                "tutorial",
+                "base/tutorial",
                 "--record",
                 "/frames"
             ]

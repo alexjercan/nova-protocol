@@ -110,7 +110,7 @@ const REBIND_ITEM: &str = "Rebind Key Item";
 /// The part the walk founds its ship with. A thruster because Bind needs a
 /// BINDABLE section: a hull takes no key, and Rebind Key stays greyed on one.
 #[cfg(feature = "debug")]
-const FOUNDING_PART: &str = "basic_thruster_section";
+const FOUNDING_PART: &str = "base/basic_thruster_section";
 
 /// The inspector row a bindable section shows and nothing else does - the ack
 /// that the stage click marked the part rather than missing it.

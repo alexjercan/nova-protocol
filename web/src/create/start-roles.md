@@ -20,12 +20,12 @@ spelling rules, see
         name: "Courier",
         icon: Container,
         about: "A light freighter with no weapons. Carry cargo between stations.",
-        hull: "light_freighter",
+        hull: "base/light_freighter",
         kit: (
             credits: 2000,
             stock: {
-                "Rations": 50,
-                "WaterIce": 50,
+                "base/Rations": 50,
+                "base/WaterIce": 50,
             },
         ),
 
@@ -133,7 +133,7 @@ perks. A perk lets the first fit of the hull carry that section. It grants
 no research and no build access: a new one is placed only at a station that
 builds it, as for every other role. Such a station holds the research that
 opens the section, or the player owns it and holds that research. Military,
-the one base role with a perk, starts with a `torpedo_section` Serpent
+the one base role with a perk, starts with a `base/torpedo_section` Serpent
 bay. The other base roles list none.
 
 ## Overlay and lint
@@ -169,7 +169,7 @@ first. The details pane shows the selected role's `name`, `about`, the
 hull's design name, the kit, the goal's `title` as its milestone, and the
 `lore`. In the game the Jobs pane lists every step of the goal under Goal, after
 the held jobs; the current step shows its Hand in once its line is met. **Create** starts
-the base `open_world` scenario, whose
+the base `base/open_world` scenario, whose
 [`SpawnStartRole`](../actions/#spawnstartrole) action spawns the role's hull
 with its kit and binds its weapons, docked at the starting station: the
 nearest station of a civilization that begins as the player's Ally.
@@ -187,20 +187,20 @@ first, so a role that a mod change removed shows `content changed`.
 A kit's worth at ask is its credits plus its items at their `ask_cr` per
 `lot`. An unarmed role starts with 2,200 cr, an armed one with
 1,800 cr and the scavenger, whose hull is the dearest, with 1,500 cr. A
-PDC-armed hull also carries 3,000 `PdcRound` in its shared cargo, not per
+PDC-armed hull also carries 3,000 `base/PdcRound` in its shared cargo, not per
 mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also
-carries 3 `RepairKit`, 360 cr at ask, and 1 `Frame` and 2 `Panel`, 268 cr
+carries 3 `base/RepairKit`, 360 cr at ask, and 1 `base/Frame` and 2 `base/Panel`, 268 cr
 at ask, so each start can rebuild one light hull section before it can craft
 a frame or a panel.
 
 | id | hull | kit |
 |---|---|---|
-| `industrial` | `mining_tug` | 2,200 cr, 15 `HullPlate`, 25 `Rations`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `scavenger` | `salvage_hauler` | 1,500 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `transport` | `light_freighter` | 2,200 cr, 50 `Rations`, 50 `WaterIce`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `bounty_hunter` | `interceptor` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `military` | `patrol_picket` | 1,800 cr, 2 `Torpedo`, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
-| `pirate` | `raider` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `base/industrial` | `base/mining_tug` | 2,200 cr, 15 `base/HullPlate`, 25 `base/Rations`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
+| `base/scavenger` | `base/salvage_hauler` | 1,500 cr, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
+| `base/transport` | `base/light_freighter` | 2,200 cr, 50 `base/Rations`, 50 `base/WaterIce`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
+| `base/bounty_hunter` | `base/interceptor` | 1,800 cr, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
+| `base/military` | `base/patrol_picket` | 1,800 cr, 2 `base/Torpedo`, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
+| `base/pirate` | `base/raider` | 1,800 cr, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
 
 The roles are generated into `assets/base/roles/base.content.ron`.
 
@@ -208,7 +208,7 @@ The proof is `system_start_roles`: for each base role, New Game spawns the
 role's hull with its kit and its weapons bound, the hull passes the post-build
 checks, docks at a generated station and jettisons an item through its cargo
 intake and takes it back in, and Load last save brings the role,
-the hull and the kit back from disk. The `military` walk of `start_role_sandbox`
+the hull and the kit back from disk. The `base/military` walk of `start_role_sandbox`
 (`NOVA_AUTOPILOT=1`) proves the fitted perk: its start station, at T1,
 refuses a second Serpent bay at every free socket with no blueprint, still
 refuses it once the station holds Torpedo bays, and once the player holds

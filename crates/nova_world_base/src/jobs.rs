@@ -2278,7 +2278,7 @@ mod tests {
             slot,
             JobType::Supply {
                 caller: spawned(&id, "caller", 0),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 3,
             },
         )
@@ -3143,7 +3143,7 @@ mod tests {
     /// The player's hull under the id `docked_with` names as the docker,
     /// carrying `medkits` medkits.
     fn rescuer(app: &mut App, medkits: u32) -> Entity {
-        let stock = (medkits > 0).then(|| (ItemDesignId::from("Medkit"), medkits));
+        let stock = (medkits > 0).then(|| (ItemDesignId::from("base/Medkit"), medkits));
         app.world_mut()
             .spawn((
                 EntityId::new("player"),
@@ -3157,7 +3157,7 @@ mod tests {
         app.world()
             .get::<ShipInventory>(hull)
             .expect("the rescuer has a hold")
-            .count(&ItemDesignId::from("Medkit"))
+            .count(&ItemDesignId::from("base/Medkit"))
     }
 
     /// The caller of a distress call or a supply job.
@@ -3234,7 +3234,7 @@ mod tests {
             vec![(
                 delivery.id.clone(),
                 SupplyRefusalType::ShortItems {
-                    item: "Medkit".into(),
+                    item: "base/Medkit".into(),
                     need: 3,
                     have: 1
                 }
@@ -3253,7 +3253,7 @@ mod tests {
         app.world_mut()
             .get_mut::<ShipInventory>(player)
             .unwrap()
-            .add(&items, &"Medkit".into(), 2);
+            .add(&items, &"base/Medkit".into(), 2);
         fire(&mut app, docked_with(caller(&delivery)));
         assert!(
             jobs(&app).is_done(&delivery.id),
@@ -3293,8 +3293,8 @@ mod tests {
 
     #[test]
     fn a_supply_caller_spawns_without_the_item_it_asks_for() {
-        let medkit = ItemDesignId::from("Medkit");
-        let rations = ItemDesignId::from("Rations");
+        let medkit = ItemDesignId::from("base/Medkit");
+        let rations = ItemDesignId::from("base/Rations");
         let drawn = || ShipInventoryStock::new([(medkit.clone(), 2), (rations.clone(), 5)]);
         let stripped = caller_stock(&supply(0).kind, drawn());
         assert_eq!(stripped.stacks().collect::<Vec<_>>(), vec![(&rations, 5)]);

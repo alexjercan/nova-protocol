@@ -3963,7 +3963,7 @@ mod tests {
         assert!(
             listed
                 .iter()
-                .any(|(id, _, drawn, _)| id == "railgun_lance_section" && !drawn),
+                .any(|(id, _, drawn, _)| id == "base/railgun_lance_section" && !drawn),
             "the lance is on the list and starts untouched, which is the row a \
              builder came for"
         );

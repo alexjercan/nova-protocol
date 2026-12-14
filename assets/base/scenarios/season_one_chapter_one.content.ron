@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "season_one_chapter_one",
+        id: "base/season_one_chapter_one",
         name: "A Useful Job",
         description: "Season 1, chapter one. Kaveri is running home to Baikal with a replacement pump assembly when a stranded ship calls for help. Thread the working lane, come about, and bring three people off Gantry. No weapons.",
         cubemap: "self://textures/cubemap.png",
@@ -35,7 +35,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "mining_tug",
+                                id: "base/mining_tug",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -85,7 +85,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "freighter_derelict",
+                                id: "base/freighter_derelict",
                                 section_patches: {
                                     "port_collar": (
                                         config: (
@@ -124,7 +124,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "debris_plate",
+                                id: "base/debris_plate",
                             ),
                             controller: r#None,
                             initial_velocity: (
@@ -156,7 +156,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "debris_plate",
+                                id: "base/debris_plate",
                             ),
                             controller: r#None,
                             initial_velocity: (
@@ -188,7 +188,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "debris_plate",
+                                id: "base/debris_plate",
                             ),
                             controller: r#None,
                             initial_velocity: (
@@ -1834,7 +1834,7 @@
                         message: Some("Kaveri broke up in the rock, with the assembly aboard."),
                     )),
                     NextScenario((
-                        scenario_id: "season_one_chapter_one",
+                        scenario_id: "base/season_one_chapter_one",
                         linger: true,
                     )),
                 ],
@@ -1857,7 +1857,7 @@
                         message: Some("Gantry came apart with its crew still on it."),
                     )),
                     NextScenario((
-                        scenario_id: "season_one_chapter_one",
+                        scenario_id: "base/season_one_chapter_one",
                         linger: true,
                     )),
                 ],

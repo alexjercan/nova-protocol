@@ -698,7 +698,7 @@ mod tests {
                 // The production bundle, so the test reads the same authored
                 // snapshot the spawn path writes.
                 preview_railgun_section(RailgunSectionConfig {
-                    ammo: "RailSlug".into(),
+                    ammo: "base/RailSlug".into(),
                     charge_seconds: 2.0,
                     charge_sound: sound.map(AssetRef::from),
                     ..default()

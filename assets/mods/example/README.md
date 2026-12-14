@@ -10,7 +10,7 @@ binary assets it ships).
 
 ## What it demonstrates
 
-- **Section overlay** - overrides the base `reinforced_hull_section` by id
+- **Section overlay** - overrides the base `base/reinforced_hull_section` by id
   (same id = last-wins replace): more health, a renamed label.
 - **New section** - adds `example_plated_hull_section` (a fresh id = add),
   bolted onto the arena ship so you can see it in play.
@@ -60,7 +60,7 @@ binary assets it ships).
   states its advancement, the stock its cargo opens with and the credits it
   trades with.
 - **A start role** - `example_surveyor` is a `StartRole`: a row in the New
-  Game wizard that starts the player in the base `light_freighter` with a kit
+  Game wizard that starts the player in the base `base/light_freighter` with a kit
   of credits, this mod's survey cores and rations, and whose `goal` is two
   survey runs: two Delivery, Supply or Escort jobs handed in, then one owned
   station, shown in the Map's OBJECTIVES block. The wizard binds the

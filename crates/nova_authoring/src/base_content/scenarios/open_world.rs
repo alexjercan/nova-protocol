@@ -85,7 +85,14 @@ fn controlled_hull() -> EventFilterConfig {
 pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
     let mut start = vec![EventActionConfig::SpawnStartRole(StartRoleSpawnConfig)];
     // Directional: the rig lights the whole world, wherever the start is.
-    start.extend(ThreePointRig::around(OPEN_WORLD_SCENARIO_ID, Meters3::ZERO, 25.0).actions());
+    start.extend(
+        ThreePointRig::around(
+            crate::base_content::base_local_name(OPEN_WORLD_SCENARIO_ID),
+            Meters3::ZERO,
+            25.0,
+        )
+        .actions(),
+    );
     let hold = EventActionConfig::ObjectiveChipHold(ObjectiveChipHoldActionConfig {
         id: TAKE_A_JOB_OBJECTIVE.to_string(),
     });

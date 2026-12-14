@@ -168,7 +168,7 @@ fn take_the_ore(world: &mut World) {
     world.trigger(CargoCanisterTaken {
         entity: section,
         stacks: vec![TakenStack {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: PICKUP_COUNT,
             hold_total: PICKUP_HOLD_TOTAL,
         }],

@@ -56,7 +56,7 @@
         ),
         body: "The chips along the bottom show the keys that apply right now. One joins the row when there is something to act on.",
         wiki_path: "wiki/hud#flight-readouts",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "The chips along the bottom show the keys that apply right now. One joins the row when there is something to act on.",
         ],
@@ -171,10 +171,10 @@
             "main_drive",
         ],
         wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("drill_momentum"),
+        practice: Some("base/drill_momentum"),
         proven_by: [
-            "tutorial",
-            "drill_momentum",
+            "base/tutorial",
+            "base/drill_momentum",
         ],
         field_notes: [
             "Main thrusters only push your ship forward.",
@@ -198,9 +198,9 @@
             "main_drive",
         ],
         wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("drill_momentum"),
+        practice: Some("base/drill_momentum"),
         proven_by: [
-            "drill_momentum",
+            "base/drill_momentum",
         ],
         field_notes: [
             "Releasing the thrusters does not slow your ship down.",
@@ -224,10 +224,10 @@
             "autopilot_stop",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         proven_by: [
-            "tutorial",
-            "drill_stop",
+            "base/tutorial",
+            "base/drill_stop",
         ],
         field_notes: [
             "STOP calculates the minimum action needed to bring your ship to rest.",
@@ -253,7 +253,7 @@
             "rcs_modifier",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         field_notes: [
             "Moving the mouse does not cancel an autopilot maneuver.",
             "Manual flight input cancels autopilot.",
@@ -278,10 +278,10 @@
             "rcs_aim",
         ],
         wiki_path: "wiki/flight-autopilot#rcs-fine-docking-thrusters",
-        practice: Some("drill_stop"),
+        practice: Some("base/drill_stop"),
         proven_by: [
-            "tutorial",
-            "drill_stop",
+            "base/tutorial",
+            "base/drill_stop",
         ],
         field_notes: [
             "RCS moves your ship sideways, up, or down without turning it.",
@@ -302,7 +302,7 @@
         ),
         body: "Gravity pulls your ship toward nearby planets and other large bodies. Heavy and light ships fall at the same rate. The pull ends when you leave the body\'s sphere of influence.",
         wiki_path: "wiki/gravity-wells#sphere-of-influence",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "Heavy and light ships fall at the same rate.",
         ],
@@ -325,10 +325,10 @@
             "autopilot_goto",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         proven_by: [
-            "tutorial",
-            "drill_autopilot",
+            "base/tutorial",
+            "base/drill_autopilot",
         ],
         field_notes: [
             "GOTO stops 500 meters from the target\'s surface.",
@@ -352,7 +352,7 @@
             "autopilot_goto",
         ],
         wiki_path: "wiki/flight-autopilot#the-autopilot-flies-the-hull",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         field_notes: [
             "GOTO starts braking early enough to stop near its target.",
         ],
@@ -375,10 +375,10 @@
             "autopilot_orbit",
         ],
         wiki_path: "wiki/gravity-wells#the-dominant-well",
-        practice: Some("drill_autopilot"),
+        practice: Some("base/drill_autopilot"),
         proven_by: [
-            "tutorial",
-            "drill_autopilot",
+            "base/tutorial",
+            "base/drill_autopilot",
         ],
         field_notes: [
             "ORBIT circles the gravity well you are inside, not your marked contact.",
@@ -463,10 +463,10 @@
             "radar_clear",
         ],
         wiki_path: "wiki/targeting-radar#holding-to-sweep",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Lowered weapons create a travel lock. Raised weapons create a combat lock.",
@@ -523,10 +523,10 @@
             "combat_stance",
         ],
         wiki_path: "wiki/targeting-radar#stances-and-slots",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Raising weapons moves the mouse from steering the ship to aiming its turrets.",
@@ -570,9 +570,9 @@
             "component_prev",
         ],
         wiki_path: "wiki/targeting-radar#per-section-fine-lock",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         proven_by: [
-            "drill_gunnery",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Destroying a ship\'s drives removes thrust, not its current speed.",
@@ -624,8 +624,8 @@
         body: "A turret can rotate all the way around but cannot aim below its mounting surface. Your own hull does not block its rounds.",
         wiki_path: "wiki/sections/turret#what-it-can-bear-on",
         proven_by: [
-            "tutorial",
-            "drill_gunnery",
+            "base/tutorial",
+            "base/drill_gunnery",
         ],
         field_notes: [
             "Turrets can rotate all the way around but cannot aim below their mounts.",
@@ -665,7 +665,7 @@
         ),
         body: "Weapons refill their magazines after a short time without firing. Firing again restarts the wait. Each refill takes matching ammunition from your inventory: PDC rounds, rail slugs, or torpedoes. With no matching ammunition left, an empty magazine stays empty.",
         wiki_path: "wiki/combat-weapons#magazines",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         field_notes: [
             "Weapon magazines refill from inventory ammunition after a short time without firing.",
         ],
@@ -779,7 +779,7 @@
         ),
         body: "A ship collapses when less than one twentieth of its original structure remains. A ship is neutralized when it loses every weapon or its last flight computer.",
         wiki_path: "wiki/ships#taking-a-ship-apart",
-        practice: Some("drill_gunnery"),
+        practice: Some("base/drill_gunnery"),
         field_notes: [
             "A ship collapses when less than one twentieth of its original structure remains.",
         ],
@@ -1235,7 +1235,7 @@
         body: "Enemy ships use the same flight system as your ship. They approach until reaching their preferred distance, then circle while keeping their weapons pointed toward you.",
         wiki_path: "wiki/factions#what-allegiance-drives",
         proven_by: [
-            "tutorial",
+            "base/tutorial",
         ],
         field_notes: [
             "Enemy ships use the same flight system as your ship.",

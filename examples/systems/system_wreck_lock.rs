@@ -207,10 +207,10 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
                 input_mapping: BTreeMap::new(),
             }),
             &[
-                SectionSpec::new(GUNNER_HULL, "reinforced_hull_section", Vec3::ZERO),
+                SectionSpec::new(GUNNER_HULL, "base/reinforced_hull_section", Vec3::ZERO),
                 SectionSpec::new(
                     GUNNER_COMPUTER,
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 // Unlimited: the range holds the trigger down until the
@@ -218,7 +218,7 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
                 // cannot reach it.
                 SectionSpec::new(
                     GUNNER_TURRET,
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                 )
                 .unlimited(),

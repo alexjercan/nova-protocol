@@ -39,15 +39,15 @@ fn pricing() -> GamePricingConsts {
 }
 
 fn iron() -> ItemDesignId {
-    "IronOre".into()
+    "base/IronOre".into()
 }
 
 fn stone() -> ItemDesignId {
-    "StoneOre".into()
+    "base/StoneOre".into()
 }
 
 fn rounds() -> ItemDesignId {
-    "PdcRound".into()
+    "base/PdcRound".into()
 }
 
 /// One iron ore and one stone ore make 100 PDC rounds in 90 s.
@@ -601,7 +601,7 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
         economy: &rule(),
     };
     // The station keeps 5 iron and 10 rations; it holds 25 iron and none.
-    let rations: ItemDesignId = "Rations".into();
+    let rations: ItemDesignId = "base/Rations".into();
     let mut ledger = StationLedger::open(0.0);
     ledger.keep = BTreeMap::from([(iron(), 5), (rations.clone(), 10)]);
     ledger.markets.insert(
@@ -668,7 +668,7 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
     };
     // The list holds iron at 5 only. The station holds 25 iron and 30
     // stone; the market keeps both and holds 20 rations.
-    let rations: ItemDesignId = "Rations".into();
+    let rations: ItemDesignId = "base/Rations".into();
     let mut ledger = StationLedger::open(0.0);
     ledger.keep = BTreeMap::from([(iron(), 5)]);
     ledger.markets.insert(
@@ -1171,7 +1171,7 @@ fn assign_homes_an_own_fleet_ship_on_its_run_and_refuses_the_rest_unchanged() {
 fn a_miner_s_site_is_the_station_s_nearest_rock_in_reach() {
     let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
     let at = |x: f32| Meters3::new(x, 0.0, 0.0);
-    let stone = ItemDesignId::from("StoneOre");
+    let stone = ItemDesignId::from("base/StoneOre");
     let reach = crate::clusters::STATION_ROCK_REACH.get();
     let rocks = [
         (rock(3), at(-2_000.0), stone.clone()),
@@ -1201,9 +1201,9 @@ fn a_miner_set_to_an_ore_cuts_only_its_nearest_rock_of_that_ore() {
     let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
     let at = |x: f32| Meters3::new(x, 0.0, 0.0);
     let (stone, iron, ice) = (
-        ItemDesignId::from("StoneOre"),
-        ItemDesignId::from("IronOre"),
-        ItemDesignId::from("WaterIce"),
+        ItemDesignId::from("base/StoneOre"),
+        ItemDesignId::from("base/IronOre"),
+        ItemDesignId::from("base/WaterIce"),
     );
     let reach = crate::clusters::STATION_ROCK_REACH.get();
     let rocks = [
@@ -2180,7 +2180,7 @@ fn research_node(
 }
 
 fn pack() -> ItemDesignId {
-    ItemDesignId::from("ResearchPack")
+    ItemDesignId::from("base/ResearchPack")
 }
 
 /// The root; Torpedo bays, 3 units of 25 s, opens the `torpedo_bay`
@@ -2222,7 +2222,8 @@ fn held(ids: &[&str]) -> StationResearch {
 /// root.
 fn research_app() -> App {
     let mut app = ledger_app(0.0);
-    let recipe = nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("Panel", 1)]);
+    let recipe =
+        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("base/Panel", 1)]);
     app.world_mut()
         .resource_mut::<GameRecipes>()
         .0
@@ -2627,7 +2628,7 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
     let ore_plate = RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
         inputs: vec![(iron(), 2)],
-        output: RecipeOutput::Item(ItemDesignId::from("IronPlate"), 1),
+        output: RecipeOutput::Item(ItemDesignId::from("base/IronPlate"), 1),
         duration_secs: Some(10.0),
     };
     let seconds = |recipe: &RecipeDesign, set: &BTreeSet<ResearchNodeDesignId>| {

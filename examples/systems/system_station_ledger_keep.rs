@@ -72,16 +72,16 @@ const MARKET_AT: Meters3 = Meters3::new(0.0, 0.0, -1_500.0);
 const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, -1_500.0);
 
 /// The catalog hull the trader flies.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The cargo the trader sells, and what the market keeps of it: its demand
 /// takes the whole load.
-const SOLD_ITEM: &str = "SalvagedParts";
+const SOLD_ITEM: &str = "base/SalvagedParts";
 const CARGO: u32 = 6;
 const MARKET_KEEPS: u32 = 4;
 
 /// The item home keeps and holds none of, and what the market holds of it.
-const KEPT_ITEM: &str = "Rations";
+const KEPT_ITEM: &str = "base/Rations";
 const HOME_KEEPS: u32 = 5;
 const MARKET_STOCK: u32 = 20;
 

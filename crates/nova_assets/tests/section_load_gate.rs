@@ -296,7 +296,7 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
     assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
     let sections = section_ids(&app);
     assert!(
-        sections.iter().any(|id| id == "mining_beam_section"),
+        sections.iter().any(|id| id == "base/mining_beam_section"),
         "base still merges"
     );
     assert!(
@@ -323,10 +323,10 @@ fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
     let Content::Section(mut section) = hull("badkeep_hull") else {
         unreachable!("`hull` builds a section");
     };
-    section.base.strip_keep = Some("Frame".into());
+    section.base.strip_keep = Some("base/Frame".into());
     let recipe = Content::Recipe(RecipeDesign {
         id: "badkeep/assembly".into(),
-        inputs: vec![("Panel".into(), 1)],
+        inputs: vec![("base/Panel".into(), 1)],
         output: RecipeOutput::Section(section.base.id.clone()),
         duration_secs: None,
     });
@@ -345,7 +345,7 @@ fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     assert_eq!(disabled[0].0, "badkeep");
     assert!(
-        disabled[0].1.contains("strip_keep 'Frame'"),
+        disabled[0].1.contains("strip_keep 'base/Frame'"),
         "the reason names the kept part: {}",
         disabled[0].1
     );
@@ -358,7 +358,7 @@ fn a_catalog_ship_whose_inline_section_keeps_a_part_it_does_not_name_quarantines
     let Content::Section(mut section) = hull("inline_hull") else {
         unreachable!("`hull` builds a section");
     };
-    section.base.strip_keep = Some("Frame".into());
+    section.base.strip_keep = Some("base/Frame".into());
     let ship = Content::Ship(ShipDesignPrototype {
         id: "inline_ship".into(),
         name: "inline ship".to_string(),
@@ -388,7 +388,7 @@ fn a_catalog_ship_whose_inline_section_keeps_a_part_it_does_not_name_quarantines
     assert_eq!(disabled[0].0, "badkeep");
     assert!(
         disabled[0].1.contains("ship 'inline_ship'")
-            && disabled[0].1.contains("strip_keep 'Frame'"),
+            && disabled[0].1.contains("strip_keep 'base/Frame'"),
         "the reason names the ship and the kept part: {}",
         disabled[0].1
     );
@@ -410,7 +410,7 @@ fn an_invalid_mod_overlay_keeps_the_base_section() {
             .filter_map(|handle| contents.get(handle))
             .flat_map(|content| content.0.iter())
             .find_map(|item| match item {
-                Content::Section(config) if config.base.id == "mining_beam_section" => {
+                Content::Section(config) if config.base.id == "base/mining_beam_section" => {
                     Some(config.as_ref().clone())
                 }
                 _ => None,
@@ -440,7 +440,7 @@ fn an_invalid_mod_overlay_keeps_the_base_section() {
         .world()
         .resource::<GameSections>()
         .iter()
-        .find(|section| section.base.id == "mining_beam_section")
+        .find(|section| section.base.id == "base/mining_beam_section")
         .expect("the base section stays");
     let SectionKind::Mining(mining) = &effective.kind else {
         panic!("still a Mining section");
@@ -453,7 +453,7 @@ fn an_invalid_mod_overlay_keeps_the_base_section() {
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     assert_eq!(disabled[0].0, "rework", "the overlay is charged to the mod");
     assert!(
-        disabled[0].1.contains("mining_beam_section"),
+        disabled[0].1.contains("base/mining_beam_section"),
         "{}",
         disabled[0].1
     );
@@ -660,5 +660,5 @@ fn the_shipped_base_content_passes_the_section_gate() {
     assert!(disabled(&app).is_empty(), "{:?}", disabled(&app));
     assert!(section_ids(&app)
         .iter()
-        .any(|id| id == "mining_beam_section"));
+        .any(|id| id == "base/mining_beam_section"));
 }

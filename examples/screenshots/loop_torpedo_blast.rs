@@ -65,7 +65,7 @@ const LOOP_NAME: &str = "torpedo-blast";
 /// Scenario id of the stationary interceptor the salvo carves.
 const TARGET_ID: &str = "loop_target";
 /// The catalog hull the salvo is aimed at.
-const TARGET_HULL: &str = "interceptor";
+const TARGET_HULL: &str = "base/interceptor";
 /// Scenario id of the torpedo boat.
 const LANCE_ID: &str = "loop_lance";
 

@@ -80,7 +80,7 @@ const WORLD_SEED: u32 = 10;
 
 /// The start role the walk flies: its boards lean to procurements and
 /// escorts, and its hull carries no weapon.
-const ROLE: &str = "transport";
+const ROLE: &str = "base/transport";
 
 /// The offers a board posts.
 const BOARD_OFFERS: usize = 3;

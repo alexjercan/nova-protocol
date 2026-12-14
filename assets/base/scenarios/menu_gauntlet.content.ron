@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "menu_gauntlet",
+        id: "base/menu_gauntlet",
         name: "Torpedo Gauntlet",
         description: "A line warship\'s doomed point-defense stand against batteries on both flanks.",
         cubemap: "self://textures/cubemap.png",
@@ -209,7 +209,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "torpedo_section",
+                                            id: "base/torpedo_section",
                                         ),
                                     ),
                                 ],
@@ -260,7 +260,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "torpedo_section",
+                                            id: "base/torpedo_section",
                                         ),
                                     ),
                                 ],
@@ -311,7 +311,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "torpedo_section",
+                                            id: "base/torpedo_section",
                                         ),
                                     ),
                                 ],
@@ -362,7 +362,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "torpedo_section",
+                                            id: "base/torpedo_section",
                                         ),
                                     ),
                                 ],
@@ -472,7 +472,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "line_warship",
+                                id: "base/line_warship",
                                 section_patches: {
                                     "pdc_aft_port": (
                                         config: (

@@ -1,7 +1,7 @@
 [
     HullRepair((
         target: Any,
-        item: ("HullPlate"),
+        item: ("base/HullPlate"),
         health: 45.0,
         duration_secs: 4.0,
         span: (

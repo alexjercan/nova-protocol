@@ -120,7 +120,7 @@ fn battery(id: &str, park: Meters3) -> ScenarioObjectConfig {
                 id: BAY_SECTION_ID.to_string(),
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
-                source: SectionSource::prototype("torpedo_section"),
+                source: SectionSource::prototype("base/torpedo_section"),
             }]),
             lootable: false,
             inventory: ShipInventoryStock::new([]),

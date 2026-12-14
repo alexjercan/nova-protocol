@@ -104,7 +104,7 @@ const REFRAME_FRAMES: u32 = 24;
 /// The part the walk founds its ship with. A thruster because the chip only
 /// exists for a BINDABLE section: a hull takes no key and wears no chip.
 #[cfg(feature = "debug")]
-const FOUNDING_PART: &str = "basic_thruster_section";
+const FOUNDING_PART: &str = "base/basic_thruster_section";
 
 /// The world-anchored label under test.
 #[cfg(feature = "debug")]

@@ -60,11 +60,11 @@ const SECTIONS_ON_THE_HULL: usize = 1000;
 /// or a drive: the subject is structural aggregation at scale, and a hull adds
 /// mass, collider and a health node without also adding a per-frame aiming or
 /// thrust system that would put another system's cost in the number.
-const FILLER_SECTION: &str = "light_hull_section";
+const FILLER_SECTION: &str = "base/light_hull_section";
 
 /// The section at the origin. A ship with no flight computer is not a ship the
 /// rest of the stack recognizes, so slot 0 is always this one.
-const ROOT_SECTION: &str = "basic_controller_section";
+const ROOT_SECTION: &str = "base/basic_controller_section";
 
 /// Grid pitch between adjacent section slots, in engine world units (build-grid
 /// cells, not a distance). Matches the

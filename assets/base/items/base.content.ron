@@ -1,6 +1,6 @@
 [
     Item((
-        id: "HullPlate",
+        id: "base/HullPlate",
         name: "Hull plate",
         about: "Structural plating. A Hull pane repair fits one at a time on a damaged section. A lost section needs a station to rebuild it.",
         category: Repair,
@@ -8,7 +8,7 @@
         target_price_cr: Some(28),
     )),
     Item((
-        id: "PdcRound",
+        id: "base/PdcRound",
         name: "PDC round",
         about: "Point-defense round. Kinetic and Pierce mounts reload from it.",
         category: Ammo,
@@ -16,7 +16,7 @@
         target_price_cr: Some(1),
     )),
     Item((
-        id: "RailSlug",
+        id: "base/RailSlug",
         name: "Rail slug",
         about: "Railgun slug. Railgun mounts reload from it.",
         category: Ammo,
@@ -24,7 +24,7 @@
         target_price_cr: Some(35),
     )),
     Item((
-        id: "Torpedo",
+        id: "base/Torpedo",
         name: "Torpedo",
         about: "Torpedo. Every torpedo bay reloads from it.",
         category: Ammo,
@@ -32,7 +32,7 @@
         target_price_cr: Some(304),
     )),
     Item((
-        id: "StoneOre",
+        id: "base/StoneOre",
         name: "Stone ore",
         about: "Silicate rock, mined from rock asteroids.",
         category: Raw,
@@ -40,7 +40,7 @@
         target_price_cr: Some(3),
     )),
     Item((
-        id: "IronOre",
+        id: "base/IronOre",
         name: "Iron ore",
         about: "Metal-rich ore, mined from metal asteroids.",
         category: Raw,
@@ -48,7 +48,7 @@
         target_price_cr: Some(14),
     )),
     Item((
-        id: "WaterIce",
+        id: "base/WaterIce",
         name: "Water ice",
         about: "Frozen volatiles, mined from ice asteroids.",
         category: Raw,
@@ -56,7 +56,7 @@
         target_price_cr: Some(10),
     )),
     Item((
-        id: "CarbonOre",
+        id: "base/CarbonOre",
         name: "Carbon ore",
         about: "Carbon-rich ore, mined from carbon asteroids.",
         category: Raw,
@@ -64,7 +64,7 @@
         target_price_cr: Some(7),
     )),
     Item((
-        id: "Rations",
+        id: "base/Rations",
         name: "Rations",
         about: "Packed crew food. Traders buy and sell it.",
         category: Food,
@@ -72,7 +72,7 @@
         target_price_cr: Some(7),
     )),
     Item((
-        id: "SalvagedParts",
+        id: "base/SalvagedParts",
         name: "Salvaged parts",
         about: "Reusable ship components. Traders buy and sell them.",
         category: Parts,
@@ -80,7 +80,7 @@
         target_price_cr: Some(105),
     )),
     Item((
-        id: "Medkit",
+        id: "base/Medkit",
         name: "Medkit",
         about: "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.",
         category: Medical,
@@ -88,7 +88,7 @@
         target_price_cr: Some(34),
     )),
     Item((
-        id: "IronPlate",
+        id: "base/IronPlate",
         name: "Iron plate",
         about: "Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it.",
         category: Material,
@@ -96,7 +96,7 @@
         target_price_cr: Some(28),
     )),
     Item((
-        id: "Graphite",
+        id: "base/Graphite",
         name: "Graphite",
         about: "Pure carbon, refined from carbon ore on your ship or at a station.",
         category: Material,
@@ -104,7 +104,7 @@
         target_price_cr: Some(14),
     )),
     Item((
-        id: "Water",
+        id: "base/Water",
         name: "Water",
         about: "Melted and filtered water ice, from your ship or a station.",
         category: Material,
@@ -112,7 +112,7 @@
         target_price_cr: Some(10),
     )),
     Item((
-        id: "Ceramic",
+        id: "base/Ceramic",
         name: "Ceramic",
         about: "Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it.",
         category: Material,
@@ -120,7 +120,7 @@
         target_price_cr: Some(16),
     )),
     Item((
-        id: "Silicon",
+        id: "base/Silicon",
         name: "Silicon",
         about: "Stone ore reduced with graphite on your ship or at a station. Circuits take it.",
         category: Material,
@@ -128,7 +128,7 @@
         target_price_cr: Some(20),
     )),
     Item((
-        id: "Steel",
+        id: "base/Steel",
         name: "Steel",
         about: "Iron plate alloyed with graphite at a T2 station.",
         category: Material,
@@ -136,7 +136,7 @@
         target_price_cr: Some(70),
     )),
     Item((
-        id: "CarbonFibre",
+        id: "base/CarbonFibre",
         name: "Carbon fibre",
         about: "Graphite spun into fibre at a T3 station.",
         category: Material,
@@ -144,7 +144,7 @@
         target_price_cr: Some(42),
     )),
     Item((
-        id: "Frame",
+        id: "base/Frame",
         name: "Frame",
         about: "Structural members. Most sections take some.",
         category: Parts,
@@ -152,7 +152,7 @@
         target_price_cr: Some(56),
     )),
     Item((
-        id: "Panel",
+        id: "base/Panel",
         name: "Panel",
         about: "Skin plating. Nearly every section and the repair kit take it.",
         category: Parts,
@@ -160,7 +160,7 @@
         target_price_cr: Some(44),
     )),
     Item((
-        id: "Mechanism",
+        id: "base/Mechanism",
         name: "Mechanism",
         about: "Motors and gearing for turrets, bays, ports, intakes and beams.",
         category: Parts,
@@ -168,7 +168,7 @@
         target_price_cr: Some(70),
     )),
     Item((
-        id: "Circuit",
+        id: "base/Circuit",
         name: "Circuit",
         about: "Control electronics for controllers, bays and solar panels.",
         category: Parts,
@@ -176,7 +176,7 @@
         target_price_cr: Some(48),
     )),
     Item((
-        id: "Nozzle",
+        id: "base/Nozzle",
         name: "Nozzle",
         about: "Thrust chamber and bell for thrusters and torpedoes.",
         category: Parts,
@@ -184,7 +184,7 @@
         target_price_cr: Some(46),
     )),
     Item((
-        id: "Capacitor",
+        id: "base/Capacitor",
         name: "Capacitor",
         about: "Energy store for mining beams and railguns.",
         category: Parts,
@@ -192,7 +192,7 @@
         target_price_cr: Some(44),
     )),
     Item((
-        id: "ArmorPlate",
+        id: "base/ArmorPlate",
         name: "Armor plate",
         about: "Steel and ceramic plate from a T2 station. Every second-tier section takes one.",
         category: Parts,
@@ -200,7 +200,7 @@
         target_price_cr: Some(86),
     )),
     Item((
-        id: "Composite",
+        id: "base/Composite",
         name: "Composite",
         about: "Carbon fibre over steel from a T3 station. Every third-tier section takes some.",
         category: Parts,
@@ -208,7 +208,7 @@
         target_price_cr: Some(154),
     )),
     Item((
-        id: "UnmarkedCores",
+        id: "base/UnmarkedCores",
         name: "Unmarked cores",
         about: "Flight cores with the registry marks ground off. Lawful stations do not buy or sell them.",
         category: Contraband,
@@ -216,7 +216,7 @@
         target_price_cr: Some(270),
     )),
     Item((
-        id: "RepairKit",
+        id: "base/RepairKit",
         name: "Repair kit",
         about: "Patch foam and plate cut to size. Heals the most damaged sections over 10 s.",
         category: Repair,
@@ -224,7 +224,7 @@
         target_price_cr: Some(100),
     )),
     Item((
-        id: "ResearchPack",
+        id: "base/ResearchPack",
         name: "Research pack",
         about: "Basic research pack",
         category: Material,
@@ -232,7 +232,7 @@
         target_price_cr: None,
     )),
     Item((
-        id: "AdvancedResearchPack",
+        id: "base/AdvancedResearchPack",
         name: "Advanced research pack",
         about: "Advanced research pack",
         category: Material,
@@ -240,7 +240,7 @@
         target_price_cr: None,
     )),
     Item((
-        id: "ExpertResearchPack",
+        id: "base/ExpertResearchPack",
         name: "Expert research pack",
         about: "Expert research pack",
         category: Material,

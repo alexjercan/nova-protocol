@@ -94,7 +94,7 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
         Some(parent) => (
             vec![ResearchNodeDesignId::from(parent)],
             vec![nova_gameplay::prelude::ResearchCostLine {
-                item: ItemDesignId::from("ResearchPack"),
+                item: ItemDesignId::from("base/ResearchPack"),
                 count: 1,
                 duration_secs: 1.0,
             }],
@@ -104,7 +104,7 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
     let item_id = if parent.is_none() {
         ItemDesignId::from(format!("{hull}_plate").as_str())
     } else {
-        ItemDesignId::from("HullPlate")
+        ItemDesignId::from("base/HullPlate")
     };
     let recipe_id = format!("assemble_{hull}");
     effects.push(ResearchEffectType::UnlockRecipe(recipe_id.as_str().into()));

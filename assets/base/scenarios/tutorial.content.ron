@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "tutorial",
+        id: "base/tutorial",
         name: "Basic Training",
         description: "Fleet gunnery qualification: fly the pattern, take the flight computer out to the planetoid and back, clear the line of target hulks, then beat two live drones. Range Control talks you through it.",
         cubemap: "self://textures/cubemap.png",
@@ -35,7 +35,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "training_picket",
+                                id: "base/training_picket",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -70,7 +70,7 @@
                                 rcs_enabled: false,
                             ),
                             inventory: {
-                                "PdcRound": 2000,
+                                "base/PdcRound": 2000,
                             },
                             lootable: false,
                             credits: 2000,
@@ -132,7 +132,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "reinforced_hull_section",
+                                            id: "base/reinforced_hull_section",
                                         ),
                                     ),
                                     (
@@ -149,7 +149,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -166,7 +166,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -183,7 +183,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -200,7 +200,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                 ],
@@ -250,7 +250,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "reinforced_hull_section",
+                                            id: "base/reinforced_hull_section",
                                         ),
                                     ),
                                     (
@@ -267,7 +267,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -284,7 +284,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -301,7 +301,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -318,7 +318,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                 ],
@@ -368,7 +368,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "reinforced_hull_section",
+                                            id: "base/reinforced_hull_section",
                                         ),
                                     ),
                                     (
@@ -385,7 +385,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -402,7 +402,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -419,7 +419,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -436,7 +436,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                 ],
@@ -486,7 +486,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "reinforced_hull_section",
+                                            id: "base/reinforced_hull_section",
                                         ),
                                     ),
                                     (
@@ -503,7 +503,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -520,7 +520,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -537,7 +537,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -554,7 +554,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                 ],
@@ -604,7 +604,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "reinforced_hull_section",
+                                            id: "base/reinforced_hull_section",
                                         ),
                                     ),
                                     (
@@ -621,7 +621,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -638,7 +638,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -655,7 +655,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                     (
@@ -672,7 +672,7 @@
                                             1.0,
                                         ),
                                         source: Prototype(
-                                            id: "light_hull_section",
+                                            id: "base/light_hull_section",
                                         ),
                                     ),
                                 ],
@@ -707,7 +707,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "training_picket",
+                                id: "base/training_picket",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -851,7 +851,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "training_picket",
+                                id: "base/training_picket",
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -2472,7 +2472,7 @@
                         message: Some("Trainer Seven broke up on the range."),
                     )),
                     NextScenario((
-                        scenario_id: "tutorial",
+                        scenario_id: "base/tutorial",
                         linger: true,
                     )),
                 ],
@@ -2495,7 +2495,7 @@
                         message: Some("Trainer Seven is disarmed. The range recovers what is left."),
                     )),
                     NextScenario((
-                        scenario_id: "tutorial",
+                        scenario_id: "base/tutorial",
                         linger: true,
                     )),
                 ],

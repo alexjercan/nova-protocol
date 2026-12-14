@@ -231,7 +231,7 @@ mod tests {
             .spawn((
                 PlayerSpaceshipMarker,
                 SpaceshipRootMarker,
-                ShipInventory::new(&items, 1_000_000, [("PdcRound".into(), reserve)]),
+                ShipInventory::new(&items, 1_000_000, [("base/PdcRound".into(), reserve)]),
             ))
             .id();
         let mut magazine = SectionAmmo::new(500);
@@ -245,7 +245,7 @@ mod tests {
                         delay: 1.0,
                         amount: 200,
                     },
-                    "PdcRound".into(),
+                    "base/PdcRound".into(),
                 ),
                 ChildOf(ship),
             ))
@@ -263,7 +263,7 @@ mod tests {
         app.world()
             .get::<ShipInventory>(ship)
             .expect("the ship carries a hold")
-            .count(&"PdcRound".into())
+            .count(&"base/PdcRound".into())
     }
 
     /// Empty the mount's magazine, as a burst that runs it dry does.
@@ -308,7 +308,7 @@ mod tests {
             app.world()
                 .get::<AmmoReserveWarnings>(ship)
                 .expect("the player root carries the levels")
-                .warning(&"PdcRound".into()),
+                .warning(&"base/PdcRound".into()),
             Some(AmmoReserveWarningType::Dry)
         );
 
@@ -321,14 +321,14 @@ mod tests {
         app.world_mut()
             .get_mut::<ShipInventory>(ship)
             .expect("the ship carries a hold")
-            .add(&test_items(), &"PdcRound".into(), 600);
+            .add(&test_items(), &"base/PdcRound".into(), 600);
         app.update();
         assert_eq!(crossings(&app).len(), 2, "a restock is not a warning");
         assert_eq!(
             app.world()
                 .get::<AmmoReserveWarnings>(ship)
                 .expect("the player root carries the levels")
-                .warning(&"PdcRound".into()),
+                .warning(&"base/PdcRound".into()),
             None
         );
         fire_out(&mut app, pdc);

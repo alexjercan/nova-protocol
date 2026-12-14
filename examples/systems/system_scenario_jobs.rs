@@ -149,7 +149,7 @@ mod chain {
     const POST_KEY: &str = "walk";
     /// The goods the posted job asks for: light, so the hold takes them
     /// beside the recovered stack.
-    const GOODS: &str = "Rations";
+    const GOODS: &str = "base/Rations";
     /// How many of [`GOODS`] the posted job asks for.
     const GOODS_ASKED: u32 = 3;
     /// How many of [`GOODS`] `GiveItems` puts aboard: the job leaves the rest,

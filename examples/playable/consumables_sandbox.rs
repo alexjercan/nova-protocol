@@ -40,7 +40,7 @@ const PLAYER_ID: &str = "player_spaceship";
 const DAMAGED_SECTION: &str = "hold";
 
 /// The base repair kit item.
-const KIT: &str = "RepairKit";
+const KIT: &str = "base/RepairKit";
 
 /// The fixture hold: three repair kits.
 const HOLD_KITS: u32 = 3;
@@ -129,10 +129,10 @@ fn player_ship() -> SpaceshipConfig {
         controller: SpaceshipController::Player(PlayerControllerConfig::default()),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![
-                section("controller", "basic_controller_section", Vec3::ZERO),
-                section(DAMAGED_SECTION, "reinforced_hull_section", Vec3::NEG_Y),
-                section("port", "docking_port_section", Vec3::NEG_Z),
-                section("drive", "basic_thruster_section", Vec3::Z),
+                section("controller", "base/basic_controller_section", Vec3::ZERO),
+                section(DAMAGED_SECTION, "base/reinforced_hull_section", Vec3::NEG_Y),
+                section("port", "base/docking_port_section", Vec3::NEG_Z),
+                section("drive", "base/basic_thruster_section", Vec3::Z),
             ],
             ..default()
         }),

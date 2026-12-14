@@ -288,7 +288,7 @@ mod tests {
         let mut queue = bevy::ecs::world::CommandQueue::default();
         let mut commands = Commands::new(&mut queue, world);
         spawn_popup(&mut commands, Vec2::ZERO, 1, |rows| {
-            rows.spawn(popup_row("Frame", "F"));
+            rows.spawn(popup_row("base/Frame", "F"));
         });
         queue.apply(world);
         let row = world

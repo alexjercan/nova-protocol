@@ -622,17 +622,17 @@ mod tests {
 
     fn base_items() -> Vec<ItemDesign> {
         [
-            "HullPlate",
-            "PdcRound",
-            "RailSlug",
-            "Torpedo",
-            "StoneOre",
-            "IronOre",
-            "WaterIce",
-            "CarbonOre",
-            "Rations",
-            "SalvagedParts",
-            "Medkit",
+            "base/HullPlate",
+            "base/PdcRound",
+            "base/RailSlug",
+            "base/Torpedo",
+            "base/StoneOre",
+            "base/IronOre",
+            "base/WaterIce",
+            "base/CarbonOre",
+            "base/Rations",
+            "base/SalvagedParts",
+            "base/Medkit",
         ]
         .into_iter()
         .map(|id| item(id, 1_000))
@@ -671,7 +671,7 @@ mod tests {
     fn base_with_alloy() -> (Vec<ItemDesign>, RecipeDesign) {
         let mut base = base_items();
         base.push(priced(item("Alloy", 1_000), 14));
-        let alloy_recipe = recipe("base/alloy", &[("IronOre", 2)], "Alloy");
+        let alloy_recipe = recipe("base/alloy", &[("base/IronOre", 2)], "Alloy");
         (base, alloy_recipe)
     }
 
@@ -711,10 +711,10 @@ mod tests {
     #[test]
     fn a_dependent_pack_may_replace_an_item_and_a_cycle_may_not() {
         let base = base_items();
-        let rations = priced(item("Rations", 3_000), 17);
+        let rations = priced(item("base/Rations", 3_000), 17);
         let plate = [
-            item("HullPlate", 12_000),
-            item("SalvagedParts", 30_000),
+            item("base/HullPlate", 12_000),
+            item("base/SalvagedParts", 30_000),
             rations,
         ];
         let core = [item("deep-salvage/reactor_core", 80_000)];
@@ -765,7 +765,7 @@ mod tests {
     #[test]
     fn a_pack_that_cheapens_a_recipe_input_is_the_one_refused() {
         let (base_items, alloy_recipe) = base_with_alloy();
-        let cheap = [priced(item("IronOre", 1_000), 1)];
+        let cheap = [priced(item("base/IronOre", 1_000), 1)];
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
         base.recipes = vec![&alloy_recipe];
@@ -805,7 +805,7 @@ mod tests {
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
         base.recipes = vec![&alloy_recipe];
-        let twin = recipe("twin/alloy", &[("IronOre", 2)], "Alloy");
+        let twin = recipe("twin/alloy", &[("base/IronOre", 2)], "Alloy");
         let mut twin_pack = pack("twin", &none, &[]);
         twin_pack.recipes = vec![&twin];
         let faults = catalog_faults(&[base.clone(), twin_pack]);
@@ -877,7 +877,7 @@ mod tests {
         let assembly = RecipeDesign {
             output: RecipeOutput::Section(lance.base.id.clone()),
             duration_secs: None,
-            ..recipe("base/assemble_lance", &[("IronOre", 2)], "unused")
+            ..recipe("base/assemble_lance", &[("base/IronOre", 2)], "unused")
         };
         let timed = RecipeDesign {
             id: "base/duplicate_lance".into(),
@@ -912,7 +912,7 @@ mod tests {
                 ..Default::default()
             },
             kind: SectionKind::Railgun(RailgunSectionConfig {
-                ammo: "RailSlug".into(),
+                ammo: "base/RailSlug".into(),
                 ammunition: AmmoCapacity::Limited(1),
                 reload: ReloadConfig::Batch(SectionReloadConfig {
                     delay: 4.0,

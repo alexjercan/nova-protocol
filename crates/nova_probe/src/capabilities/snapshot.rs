@@ -1726,7 +1726,7 @@ mod tests {
                 delay: 4.0,
                 amount: 5,
             },
-            "PdcRound".into(),
+            "base/PdcRound".into(),
         );
         reload.elapsed = 1.5;
         let section = app
@@ -1916,8 +1916,8 @@ mod tests {
         fn spawn_canisters(app: &mut App, ids: [u64; 2]) {
             let items = test_items();
             for id in ids {
-                let mut canister = CargoCanister::new(&items, &"IronOre".into(), 2);
-                canister.add(&items, &"HullPlate".into(), 1);
+                let mut canister = CargoCanister::new(&items, &"base/IronOre".into(), 2);
+                canister.add(&items, &"base/HullPlate".into(), 1);
                 app.world_mut().spawn((
                     canister,
                     CargoCanisterRuntimeId(id),
@@ -1944,8 +1944,8 @@ mod tests {
                 "position": [1.0, 2.0, 3.0],
                 "velocity": [4.0, 5.0, 6.0],
                 "stacks": [
-                    { "item": "HullPlate", "count": 1 },
-                    { "item": "IronOre", "count": 2 },
+                    { "item": "base/HullPlate", "count": 1 },
+                    { "item": "base/IronOre", "count": 2 },
                 ],
             },
             {
@@ -1953,8 +1953,8 @@ mod tests {
                 "position": [1.0, 2.0, 3.0],
                 "velocity": [4.0, 5.0, 6.0],
                 "stacks": [
-                    { "item": "HullPlate", "count": 1 },
-                    { "item": "IronOre", "count": 2 },
+                    { "item": "base/HullPlate", "count": 1 },
+                    { "item": "base/IronOre", "count": 2 },
                 ],
             },
         ]);
@@ -1970,7 +1970,7 @@ mod tests {
         // The spawn refuses a canister without an id, so the id is lost after.
         app.world_mut()
             .spawn((
-                CargoCanister::new(&test_items(), &"IronOre".into(), 1),
+                CargoCanister::new(&test_items(), &"base/IronOre".into(), 1),
                 CargoCanisterRuntimeId(3),
             ))
             .remove::<CargoCanisterRuntimeId>();
@@ -1983,7 +1983,7 @@ mod tests {
         let mut app = rig();
         for _ in 0..2 {
             app.world_mut().spawn((
-                CargoCanister::new(&test_items(), &"IronOre".into(), 1),
+                CargoCanister::new(&test_items(), &"base/IronOre".into(), 1),
                 CargoCanisterRuntimeId(7),
                 Transform::IDENTITY,
                 LinearVelocity(Vec3::ZERO),
@@ -2048,7 +2048,7 @@ mod tests {
             ShipInventory::new(
                 &items,
                 100_000,
-                [("IronOre".into(), 3), ("HullPlate".into(), 2)],
+                [("base/IronOre".into(), 3), ("base/HullPlate".into(), 2)],
             ),
             ShipCredits(250),
         ));
@@ -2062,16 +2062,16 @@ mod tests {
                 "free_g": 50_000,
                 "credits": 250,
                 "items": [
-                    { "item": "HullPlate", "count": 2 },
-                    { "item": "IronOre", "count": 3 },
+                    { "item": "base/HullPlate", "count": 2 },
+                    { "item": "base/IronOre", "count": 3 },
                 ],
             }),
         );
 
         let mut entity = app.world_mut().entity_mut(player);
         let mut inventory = entity.get_mut::<ShipInventory>().unwrap();
-        inventory.remove(&"HullPlate".into(), 2);
-        inventory.add(&items, &"PdcRound".into(), 5);
+        inventory.remove(&"base/HullPlate".into(), 2);
+        inventory.add(&items, &"base/PdcRound".into(), 5);
         entity.get_mut::<ShipCredits>().unwrap().0 = 330;
         app.update();
 
@@ -2083,8 +2083,8 @@ mod tests {
                 "free_g": 69_000,
                 "credits": 330,
                 "items": [
-                    { "item": "IronOre", "count": 3 },
-                    { "item": "PdcRound", "count": 5 },
+                    { "item": "base/IronOre", "count": 3 },
+                    { "item": "base/PdcRound", "count": 5 },
                 ],
             }),
             "an emptied stack leaves the list and items keep id order",

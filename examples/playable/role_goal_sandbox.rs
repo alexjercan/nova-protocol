@@ -63,7 +63,7 @@ struct Cli;
 /// The world seed: the one the start-role sandboxes pin.
 const SANDBOX_SEED: u32 = 10;
 /// The start role whose goal the run plays.
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();

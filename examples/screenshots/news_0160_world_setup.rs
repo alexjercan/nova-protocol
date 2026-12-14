@@ -43,7 +43,7 @@ struct Cli;
 const WORLD_SEED: u32 = 2;
 
 /// The role the stepping ends on. The list opens on its first role.
-const LAST_ROLE: &str = "bounty_hunter";
+const LAST_ROLE: &str = "base/bounty_hunter";
 
 /// The Weapons line the first role's card must read, and a word the last
 /// role's must hold: the change the figure is about.

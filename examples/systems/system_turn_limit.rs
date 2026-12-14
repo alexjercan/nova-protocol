@@ -191,15 +191,15 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
             .clone()
     };
     let cells = [
-        ("hull_-4", -4, "reinforced_hull_section"),
-        ("hull_-3", -3, "reinforced_hull_section"),
-        ("hull_-2", -2, "reinforced_hull_section"),
-        ("hull_-1", -1, "reinforced_hull_section"),
-        ("hull_0", 0, "reinforced_hull_section"),
-        ("hull_1", 1, "reinforced_hull_section"),
-        ("hull_2", 2, "reinforced_hull_section"),
-        ("controller", 3, "basic_controller_section"),
-        ("thruster", 4, "basic_thruster_section"),
+        ("hull_-4", -4, "base/reinforced_hull_section"),
+        ("hull_-3", -3, "base/reinforced_hull_section"),
+        ("hull_-2", -2, "base/reinforced_hull_section"),
+        ("hull_-1", -1, "base/reinforced_hull_section"),
+        ("hull_0", 0, "base/reinforced_hull_section"),
+        ("hull_1", 1, "base/reinforced_hull_section"),
+        ("hull_2", 2, "base/reinforced_hull_section"),
+        ("controller", 3, "base/basic_controller_section"),
+        ("thruster", 4, "base/basic_thruster_section"),
     ];
     let hull = cells
         .into_iter()

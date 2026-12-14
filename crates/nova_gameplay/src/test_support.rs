@@ -47,7 +47,7 @@ pub fn test_hull_repairs() -> crate::nova_world::GameHullRepairs {
         IdPattern::Any,
         HullRepairDecl {
             target: IdPattern::Any,
-            item: SlashId::new("HullPlate"),
+            item: SlashId::new("base/HullPlate"),
             health: 20.0,
             duration_secs: 4.0,
             span: default(),
@@ -132,37 +132,43 @@ pub fn test_items() -> crate::inventory::GameItems {
         target_price_cr: None,
     };
     GameItems::new([
-        item("HullPlate", "Hull plate", Repair, 10_000, 28),
-        item("PdcRound", "PDC round", Ammo, 200, 1),
-        item("RailSlug", "Rail slug", Ammo, 20_000, 35),
-        item("Torpedo", "Torpedo", Ammo, 150_000, 304),
-        item("StoneOre", "Stone ore", Raw, 10_000, 3),
-        item("IronOre", "Iron ore", Raw, 10_000, 14),
-        item("WaterIce", "Water ice", Raw, 10_000, 10),
-        item("CarbonOre", "Carbon ore", Raw, 10_000, 7),
-        item("Rations", "Rations", Food, 2_000, 7),
-        item("SalvagedParts", "Salvaged parts", Parts, 25_000, 105),
-        item("Medkit", "Medkit", Medical, 2_000, 34),
-        item("IronPlate", "Iron plate", Material, 16_000, 28),
-        item("Graphite", "Graphite", Material, 16_000, 14),
-        item("Water", "Water", Material, 10_000, 10),
-        item("Ceramic", "Ceramic", Material, 20_000, 16),
-        item("Silicon", "Silicon", Material, 12_000, 20),
-        item("Steel", "Steel", Material, 40_000, 70),
-        item("CarbonFibre", "Carbon fibre", Material, 20_000, 42),
-        item("Frame", "Frame", Parts, 30_000, 56),
-        item("Panel", "Panel", Parts, 30_000, 44),
-        item("Mechanism", "Mechanism", Parts, 40_000, 70),
-        item("Circuit", "Circuit", Parts, 10_000, 48),
-        item("Nozzle", "Nozzle", Parts, 50_000, 46),
-        item("Capacitor", "Capacitor", Parts, 40_000, 44),
-        item("ArmorPlate", "Armor plate", Parts, 50_000, 86),
-        item("Composite", "Composite", Parts, 60_000, 154),
-        item("UnmarkedCores", "Unmarked cores", Contraband, 10_000, 270),
-        item("RepairKit", "Repair kit", Repair, 20_000, 100),
-        pack("ResearchPack", "Research pack", 1_000),
-        pack("AdvancedResearchPack", "Advanced research pack", 1_000),
-        pack("ExpertResearchPack", "Expert research pack", 1_000),
+        item("base/HullPlate", "Hull plate", Repair, 10_000, 28),
+        item("base/PdcRound", "PDC round", Ammo, 200, 1),
+        item("base/RailSlug", "Rail slug", Ammo, 20_000, 35),
+        item("base/Torpedo", "Torpedo", Ammo, 150_000, 304),
+        item("base/StoneOre", "Stone ore", Raw, 10_000, 3),
+        item("base/IronOre", "Iron ore", Raw, 10_000, 14),
+        item("base/WaterIce", "Water ice", Raw, 10_000, 10),
+        item("base/CarbonOre", "Carbon ore", Raw, 10_000, 7),
+        item("base/Rations", "Rations", Food, 2_000, 7),
+        item("base/SalvagedParts", "Salvaged parts", Parts, 25_000, 105),
+        item("base/Medkit", "Medkit", Medical, 2_000, 34),
+        item("base/IronPlate", "Iron plate", Material, 16_000, 28),
+        item("base/Graphite", "Graphite", Material, 16_000, 14),
+        item("base/Water", "Water", Material, 10_000, 10),
+        item("base/Ceramic", "Ceramic", Material, 20_000, 16),
+        item("base/Silicon", "Silicon", Material, 12_000, 20),
+        item("base/Steel", "Steel", Material, 40_000, 70),
+        item("base/CarbonFibre", "Carbon fibre", Material, 20_000, 42),
+        item("base/Frame", "Frame", Parts, 30_000, 56),
+        item("base/Panel", "Panel", Parts, 30_000, 44),
+        item("base/Mechanism", "Mechanism", Parts, 40_000, 70),
+        item("base/Circuit", "Circuit", Parts, 10_000, 48),
+        item("base/Nozzle", "Nozzle", Parts, 50_000, 46),
+        item("base/Capacitor", "Capacitor", Parts, 40_000, 44),
+        item("base/ArmorPlate", "Armor plate", Parts, 50_000, 86),
+        item("base/Composite", "Composite", Parts, 60_000, 154),
+        item(
+            "base/UnmarkedCores",
+            "Unmarked cores",
+            Contraband,
+            10_000,
+            270,
+        ),
+        item("base/RepairKit", "Repair kit", Repair, 20_000, 100),
+        pack("base/ResearchPack", "Research pack", 1_000),
+        pack("base/AdvancedResearchPack", "Advanced research pack", 1_000),
+        pack("base/ExpertResearchPack", "Expert research pack", 1_000),
     ])
 }
 
@@ -175,18 +181,18 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
     [
         (
             "base/research_pack",
-            ["IronPlate", "Ceramic", "Silicon"],
-            "ResearchPack",
+            ["base/IronPlate", "base/Ceramic", "base/Silicon"],
+            "base/ResearchPack",
         ),
         (
             "base/advanced_research_pack",
-            ["Steel", "Circuit", "Panel"],
-            "AdvancedResearchPack",
+            ["base/Steel", "base/Circuit", "base/Panel"],
+            "base/AdvancedResearchPack",
         ),
         (
             "base/expert_research_pack",
-            ["Composite", "Circuit", "Capacitor"],
-            "ExpertResearchPack",
+            ["base/Composite", "base/Circuit", "base/Capacitor"],
+            "base/ExpertResearchPack",
         ),
     ]
     .into_iter()
@@ -227,7 +233,7 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
             Vec::new()
         } else {
             vec![ResearchCostLine {
-                item: ItemDesignId::from("ResearchPack"),
+                item: ItemDesignId::from("base/ResearchPack"),
                 count: 1,
                 duration_secs: 1.0,
             }]
@@ -282,7 +288,7 @@ pub fn test_spine_tree() -> crate::research::GameResearchTree {
                 .collect(),
             costs: if depth > 0 {
                 vec![ResearchCostLine {
-                    item: ItemDesignId::from("ResearchPack"),
+                    item: ItemDesignId::from("base/ResearchPack"),
                     count: 1,
                     duration_secs: 1.0,
                 }]

@@ -874,7 +874,7 @@ mod tests {
 
     fn block(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
         HullSectionView {
-            repair_rule: ("HullPlate".into(), 20.0, 4.0),
+            repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
             entity,
             code: String::new(),
             kind: SectionClass::Hull,
@@ -920,7 +920,7 @@ mod tests {
 
     fn cube_view(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
         HullSectionView {
-            repair_rule: ("HullPlate".into(), 20.0, 4.0),
+            repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
             local: Transform::from_translation(at),
             ..block(entity, at, half)
         }

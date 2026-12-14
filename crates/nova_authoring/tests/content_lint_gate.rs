@@ -73,7 +73,7 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
                             controller: AI(()),
                             design: Inline((
                                 sections: [
-                                    (id: "a", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
+                                    (id: "a", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
                                     (id: "b", position: (0.0, 0.0, 1.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "imaginary_hull")),
                                 ],
                             )),
@@ -211,8 +211,8 @@ const ACKED_SCENARIO_RON: &str = r#"[
                             controller: Player(()),
                             design: Inline((
                                 sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
+                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
+                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
                                 ],
                             )),
                             inventory: {},
@@ -237,8 +237,8 @@ const ACKED_SCENARIO_RON: &str = r#"[
                             controller: AI(()),
                             design: Inline((
                                 sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
+                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
+                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
                                 ],
                             )),
                             inventory: {},

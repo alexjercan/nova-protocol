@@ -156,11 +156,11 @@ mod walk {
     const CONFIRM: &str = "InventoryDraftConfirm";
 
     /// Item ids the walk moves.
-    const PANEL: &str = "Panel";
-    const RATIONS: &str = "Rations";
+    const PANEL: &str = "base/Panel";
+    const RATIONS: &str = "base/Rations";
     /// The item the walk buys: a goods item every generated station stocks
     /// and the fixture hold does not hold.
-    const PLATE: &str = "HullPlate";
+    const PLATE: &str = "base/HullPlate";
 
     /// The disclosed fixture hold and balance. The panel count is one more
     /// than the station's storage cap fits, read at the choice.

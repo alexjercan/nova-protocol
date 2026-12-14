@@ -56,7 +56,7 @@ use nova_ui::widget::TextFieldValue;
 use ui_walk::Gestures;
 
 /// The backdrop this walk shoots against.
-const BACKDROP: &str = "menu_gauntlet";
+const BACKDROP: &str = "base/menu_gauntlet";
 
 /// The one ship the gauntlet is built around, and the subject of the frame
 /// behind the menu.

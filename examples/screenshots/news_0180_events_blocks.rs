@@ -101,7 +101,7 @@ const CONTENT: &str = r#"[
                     PostJob((
                         station: "$id",
                         key: "ore_run",
-                        item: "IronOre",
+                        item: "base/IronOre",
                         count: 4,
                         reward_cr: 250,
                     )),

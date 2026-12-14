@@ -122,7 +122,7 @@ const PLAYER_NAME: &str = "Tender";
 
 /// The base contraband item, how many the fixture hold carries, and the bid
 /// one unit sells at where no market prices it.
-const CORES: &str = "UnmarkedCores";
+const CORES: &str = "base/UnmarkedCores";
 const HOLD_CORES: u32 = 3;
 const CORES_BID: u32 = 240;
 /// The fixture balance.

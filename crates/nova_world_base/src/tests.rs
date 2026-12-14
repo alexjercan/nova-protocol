@@ -370,8 +370,11 @@ fn every_planned_ship_carries_goods_its_hold_fits_and_credits() {
                         ship.id
                     );
                     assert!(spawn.lootable, "derelict {} is not lootable", ship.id);
-                    plateless_wrecks +=
-                        usize::from(!stacks.iter().any(|(item, _)| item.as_str() == "HullPlate"));
+                    plateless_wrecks += usize::from(
+                        !stacks
+                            .iter()
+                            .any(|(item, _)| item.as_str() == "base/HullPlate"),
+                    );
                     1..=500
                 }
             };
@@ -578,7 +581,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x7d1f_0be1_5532_b0e9,
+        0x8854_49dc_f8e8_19d9,
         "the pinned window's bodies changed"
     );
 }

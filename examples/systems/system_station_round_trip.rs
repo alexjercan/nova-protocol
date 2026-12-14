@@ -134,7 +134,7 @@ mod walk {
     /// The start role the walk picks: the scavenger's salvage hauler carries the
     /// mining beam the walk loses and the hold its recipe parts go in.
     const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
-    const START_ROLE: &str = "scavenger";
+    const START_ROLE: &str = "base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -152,7 +152,7 @@ mod walk {
     const LOST_CODE: &str = "MNG-1";
 
     /// The disclosed fixture stack put in the station's storage while docked.
-    const STORED_ITEM: &str = "Panel";
+    const STORED_ITEM: &str = "base/Panel";
     const STORED_COUNT: u32 = 3;
 
     /// How far from the station the player parks before the berth.

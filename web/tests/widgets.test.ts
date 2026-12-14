@@ -1157,7 +1157,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     const priced = new Map(
         [
             ...catalog.matchAll(
-                /Item\(\(\s*id: "(\w+)",\s*name: "([^"]+)",(?:(?!\)\),)[^])*?target_price_cr: Some\((\d+)\)/g
+                /Item\(\(\s*id: "([\w/]+)",\s*name: "([^"]+)",(?:(?!\)\),)[^])*?target_price_cr: Some\((\d+)\)/g
             ),
         ].map(([, id, name, anchor]) => [
             id,
@@ -1187,31 +1187,31 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // A higher stock lowers the per-unit quote; the spread and bounds still apply.
 {
-    assert.deepEqual(priceFactors("HullPlate", 100, 100), {
+    assert.deepEqual(priceFactors("base/HullPlate", 100, 100), {
         multiplier: 1,
         clamped: false,
         askCr: 29,
         bidCr: 27,
     });
-    assert.deepEqual(priceFactors("HullPlate", 0, 100), {
+    assert.deepEqual(priceFactors("base/HullPlate", 0, 100), {
         multiplier: 2.5,
         clamped: true,
         askCr: 73,
         bidCr: 67,
     });
-    assert.deepEqual(priceFactors("HullPlate", 1000, 100), {
+    assert.deepEqual(priceFactors("base/HullPlate", 1000, 100), {
         multiplier: 0.4,
         clamped: true,
         askCr: 12,
         bidCr: 11,
     });
     assert.deepEqual(
-        priceFactors("Torpedo", 25, 0),
-        priceFactors("Torpedo", 25, 50)
+        priceFactors("base/Torpedo", 25, 0),
+        priceFactors("base/Torpedo", 25, 50)
     );
     assert.ok(
-        priceFactors("IronOre", 50, 100).askCr >
-            priceFactors("IronOre", 100, 100).askCr
+        priceFactors("base/IronOre", 50, 100).askCr >
+            priceFactors("base/IronOre", 100, 100).askCr
     );
     for (const item of PRICE_ITEMS) {
         for (const stock of [0, 50, 100, 300]) {
@@ -1388,23 +1388,28 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     const authored: CraftRecipe[] = [
         ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
-    ].filter((hit) => hit[1].includes("output: Item(")).map((hit) => {
-        const body = hit[1];
-        const [inputText, outputText] = body.split("output:");
-        const pairs = (part: string): [string, number][] =>
-            [...part.matchAll(/\(\s*"(\w+)",\s*(\d+),\s*\)/g)].map((pair) => [
-                pair[1],
-                Number(pair[2]),
-            ]);
-        const id = (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "";
-        return {
-            id,
-            inputs: pairs(inputText),
-            output: ((m) => [m[1], Number(m[2])])(outputText.match(/Item\(\s*"(\w+)",\s*(\d+),?\s*\)/)!),
-            secs: Number((body.match(/duration_secs: Some\(([\d.]+)/) ?? [])[1]),
-            gated: opened.has(id),
-        };
-    });
+    ]
+        .filter((hit) => hit[1].includes("output: Item("))
+        .map((hit) => {
+            const body = hit[1];
+            const [inputText, outputText] = body.split("output:");
+            const pairs = (part: string): [string, number][] =>
+                [...part.matchAll(/\(\s*"([\w/]+)",\s*(\d+),\s*\)/g)].map(
+                    (pair) => [pair[1], Number(pair[2])]
+                );
+            const id = (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "";
+            return {
+                id,
+                inputs: pairs(inputText),
+                output: ((m) => [m[1], Number(m[2])])(
+                    outputText.match(/Item\(\s*"([\w/]+)",\s*(\d+),?\s*\)/)!
+                ),
+                secs: Number(
+                    (body.match(/duration_secs: Some\(([\d.]+)/) ?? [])[1]
+                ),
+                gated: opened.has(id),
+            };
+        });
     assert.deepEqual(CRAFT_RECIPES, authored);
     const items = readFileSync(join(REPO, ITEMS), "utf8");
     for (const [id, item] of Object.entries(CRAFT_ITEMS)) {
@@ -1427,7 +1432,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 // A torpedo from ore plans 10 merged steps at a T2 station, one per recipe,
 // each after the steps that make its inputs; at a T1 station its row is dim.
 {
-    const torpedo = craftChain("Torpedo", 1);
+    const torpedo = craftChain("base/Torpedo", 1);
     assert.equal(torpedo.steps.length, 10);
     const ran = new Set<string>();
     for (const step of torpedo.steps) {
@@ -1442,21 +1447,27 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     const torpedoRecipe = torpedo.steps[torpedo.steps.length - 1].recipe;
     assert.equal(torpedoRecipe.id, "base/torpedo");
     assert.deepEqual(torpedo.raw, [
-        ["IronOre", 14],
-        ["CarbonOre", 10],
-        ["StoneOre", 6],
-        ["WaterIce", 2],
+        ["base/IronOre", 14],
+        ["base/CarbonOre", 10],
+        ["base/StoneOre", 6],
+        ["base/WaterIce", 2],
     ]);
     // Without its node a torpedo runs only at a station of its tier; with
     // it, on board anywhere for no fee.
-    assert.equal(craftModeAt(torpedoRecipe, "researched_station", false), "station");
+    assert.equal(
+        craftModeAt(torpedoRecipe, "researched_station", false),
+        "station"
+    );
     assert.equal(craftModeAt(torpedoRecipe, "locked_station", false), null);
     assert.equal(craftModeAt(torpedoRecipe, "ship", false), null);
     assert.equal(craftModeAt(torpedoRecipe, "ship", true), "ship");
-    assert.equal(craftModeAt(torpedoRecipe, "researched_station", true), "ship");
+    assert.equal(
+        craftModeAt(torpedoRecipe, "researched_station", true),
+        "ship"
+    );
     // Iron plate runs on board with no node; the frame needs its node on
     // board, else a station fee: 3 batches at 2 cr.
-    const frame = craftChain("Frame", 3);
+    const frame = craftChain("base/Frame", 3);
     assert.deepEqual(
         frame.steps.map((step) => [step.recipe.id, step.batches]),
         [
@@ -1466,11 +1477,14 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     assert.equal(craftModeAt(frame.steps[0].recipe, "ship", false), "ship");
     assert.equal(craftModeAt(frame.steps[1].recipe, "ship", false), null);
-    assert.equal(craftModeAt(frame.steps[1].recipe, "researched_station", false), "station");
+    assert.equal(
+        craftModeAt(frame.steps[1].recipe, "researched_station", false),
+        "station"
+    );
     // Rounds come 40 a batch: one batch takes one plate and one graphite.
-    assert.deepEqual(craftChain("PdcRound", 1).raw, [
-        ["IronOre", 2],
-        ["CarbonOre", 2],
+    assert.deepEqual(craftChain("base/PdcRound", 1).raw, [
+        ["base/IronOre", 2],
+        ["base/CarbonOre", 2],
     ]);
 }
 
@@ -1507,7 +1521,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     );
     assert.equal(Math.round(START_BLOCK_KM), 485);
     assert.equal(ADVANCEMENT_GATES[0].advancement, V0180_REFINE_ADVANCEMENT);
-
 }
 
 // The curve reads the ring table of civilizations.rs

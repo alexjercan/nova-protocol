@@ -1,6 +1,6 @@
 [
     Ship((
-        id: "mining_tug",
+        id: "base/mining_tug",
         name: "Mining Tug",
         design: (
             sections: [
@@ -18,7 +18,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -35,7 +35,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -52,7 +52,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -69,7 +69,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -86,7 +86,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -103,7 +103,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -120,7 +120,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -137,7 +137,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -154,7 +154,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -171,7 +171,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -188,7 +188,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -205,7 +205,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -222,7 +222,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -239,7 +239,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -256,7 +256,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -273,7 +273,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -290,7 +290,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -307,7 +307,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -324,7 +324,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -341,7 +341,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -358,7 +358,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -375,7 +375,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -392,7 +392,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "mining_beam_section",
+                        id: "base/mining_beam_section",
                     ),
                 ),
                 (
@@ -409,7 +409,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -426,7 +426,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -443,7 +443,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -460,7 +460,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -477,7 +477,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -499,7 +499,7 @@
         ),
     )),
     Ship((
-        id: "salvage_hauler",
+        id: "base/salvage_hauler",
         name: "Salvage Hauler",
         design: (
             sections: [
@@ -517,7 +517,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -534,7 +534,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -551,7 +551,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -568,7 +568,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -585,7 +585,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -602,7 +602,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -619,7 +619,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -636,7 +636,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -653,7 +653,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -670,7 +670,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -687,7 +687,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -704,7 +704,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -721,7 +721,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -738,7 +738,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -755,7 +755,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -772,7 +772,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -789,7 +789,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -806,7 +806,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -823,7 +823,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -840,7 +840,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -857,7 +857,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -874,7 +874,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -891,7 +891,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -908,7 +908,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -925,7 +925,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -942,7 +942,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -959,7 +959,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -976,7 +976,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -993,7 +993,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1010,7 +1010,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1027,7 +1027,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1044,7 +1044,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1061,7 +1061,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1078,7 +1078,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1095,7 +1095,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1112,7 +1112,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1129,7 +1129,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1146,7 +1146,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1163,7 +1163,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1180,7 +1180,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1197,7 +1197,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1214,7 +1214,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1231,7 +1231,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1248,7 +1248,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1265,7 +1265,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1282,7 +1282,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1299,7 +1299,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1316,7 +1316,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1333,7 +1333,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1350,7 +1350,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1367,7 +1367,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1384,7 +1384,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1401,7 +1401,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1418,7 +1418,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1435,7 +1435,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -1452,7 +1452,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -1469,7 +1469,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "mining_beam_section",
+                        id: "base/mining_beam_section",
                     ),
                 ),
                 (
@@ -1486,7 +1486,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -1503,7 +1503,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -1520,7 +1520,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -1537,7 +1537,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -1554,7 +1554,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -1571,7 +1571,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -1588,7 +1588,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -1605,7 +1605,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -1627,7 +1627,7 @@
         ),
     )),
     Ship((
-        id: "light_freighter",
+        id: "base/light_freighter",
         name: "Light Freighter",
         design: (
             sections: [
@@ -1645,7 +1645,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1662,7 +1662,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1679,7 +1679,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1696,7 +1696,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1713,7 +1713,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1730,7 +1730,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1747,7 +1747,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1764,7 +1764,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1781,7 +1781,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1798,7 +1798,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1815,7 +1815,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1832,7 +1832,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1849,7 +1849,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1866,7 +1866,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1883,7 +1883,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1900,7 +1900,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1917,7 +1917,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1934,7 +1934,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1951,7 +1951,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1968,7 +1968,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -1985,7 +1985,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2002,7 +2002,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2019,7 +2019,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2036,7 +2036,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2053,7 +2053,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2070,7 +2070,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2087,7 +2087,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2104,7 +2104,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2121,7 +2121,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2138,7 +2138,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2155,7 +2155,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2172,7 +2172,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2189,7 +2189,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2206,7 +2206,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2223,7 +2223,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2240,7 +2240,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2257,7 +2257,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2274,7 +2274,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -2291,7 +2291,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -2308,7 +2308,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
                 (
@@ -2325,7 +2325,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -2342,7 +2342,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -2359,7 +2359,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -2376,7 +2376,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -2393,7 +2393,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -2410,7 +2410,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
             ],
@@ -2432,7 +2432,7 @@
         ),
     )),
     Ship((
-        id: "interceptor",
+        id: "base/interceptor",
         name: "Interceptor",
         design: (
             sections: [
@@ -2450,7 +2450,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2467,7 +2467,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2484,7 +2484,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2501,7 +2501,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2518,7 +2518,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2535,7 +2535,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2552,7 +2552,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2569,7 +2569,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2586,7 +2586,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2603,7 +2603,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2620,7 +2620,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2637,7 +2637,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2654,7 +2654,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2671,7 +2671,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2688,7 +2688,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2705,7 +2705,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2722,7 +2722,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2739,7 +2739,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2756,7 +2756,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2773,7 +2773,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2790,7 +2790,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2807,7 +2807,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2824,7 +2824,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2841,7 +2841,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2858,7 +2858,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2875,7 +2875,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2892,7 +2892,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2909,7 +2909,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -2926,7 +2926,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -2943,7 +2943,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -2960,7 +2960,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -2977,7 +2977,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -2994,7 +2994,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3011,7 +3011,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3028,7 +3028,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3045,7 +3045,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3062,7 +3062,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3079,7 +3079,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -3101,7 +3101,7 @@
         ),
     )),
     Ship((
-        id: "raider",
+        id: "base/raider",
         name: "Raider",
         design: (
             sections: [
@@ -3119,7 +3119,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3136,7 +3136,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3153,7 +3153,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3170,7 +3170,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3187,7 +3187,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3204,7 +3204,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3221,7 +3221,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3238,7 +3238,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3255,7 +3255,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3272,7 +3272,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3289,7 +3289,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3306,7 +3306,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3323,7 +3323,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3340,7 +3340,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3357,7 +3357,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3374,7 +3374,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3391,7 +3391,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3408,7 +3408,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3425,7 +3425,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3442,7 +3442,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3459,7 +3459,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3476,7 +3476,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3493,7 +3493,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3510,7 +3510,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3527,7 +3527,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3544,7 +3544,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3561,7 +3561,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3578,7 +3578,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3595,7 +3595,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3612,7 +3612,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -3629,7 +3629,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -3646,7 +3646,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -3663,7 +3663,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -3680,7 +3680,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3697,7 +3697,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3714,7 +3714,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3731,7 +3731,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -3748,7 +3748,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -3770,7 +3770,7 @@
         ),
     )),
     Ship((
-        id: "patrol_picket",
+        id: "base/patrol_picket",
         name: "Patrol Picket",
         design: (
             sections: [
@@ -3788,7 +3788,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3805,7 +3805,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3822,7 +3822,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3839,7 +3839,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3856,7 +3856,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3873,7 +3873,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3890,7 +3890,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3907,7 +3907,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3924,7 +3924,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3941,7 +3941,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3958,7 +3958,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3975,7 +3975,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -3992,7 +3992,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4009,7 +4009,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4026,7 +4026,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4043,7 +4043,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4060,7 +4060,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4077,7 +4077,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4094,7 +4094,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4111,7 +4111,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4128,7 +4128,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4145,7 +4145,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4162,7 +4162,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4179,7 +4179,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -4196,7 +4196,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -4213,7 +4213,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -4230,7 +4230,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "torpedo_section",
+                        id: "base/torpedo_section",
                     ),
                 ),
                 (
@@ -4247,7 +4247,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
                 (
@@ -4264,7 +4264,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -4281,7 +4281,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -4298,7 +4298,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -4315,7 +4315,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
                 (
@@ -4332,7 +4332,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -4354,7 +4354,7 @@
         ),
     )),
     Ship((
-        id: "training_picket",
+        id: "base/training_picket",
         name: "Training Picket",
         design: (
             sections: [
@@ -4372,7 +4372,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4389,7 +4389,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4406,7 +4406,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4423,7 +4423,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4440,7 +4440,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4457,7 +4457,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4474,7 +4474,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4491,7 +4491,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4508,7 +4508,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4525,7 +4525,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4542,7 +4542,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4559,7 +4559,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4576,7 +4576,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4593,7 +4593,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4610,7 +4610,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4627,7 +4627,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "light_hull_section",
+                        id: "base/light_hull_section",
                     ),
                 ),
                 (
@@ -4644,7 +4644,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -4661,7 +4661,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -4678,7 +4678,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -4695,7 +4695,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -4712,7 +4712,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
             ],
@@ -4734,7 +4734,7 @@
         ),
     )),
     Ship((
-        id: "line_warship",
+        id: "base/line_warship",
         name: "Line Warship",
         design: (
             sections: [
@@ -4752,7 +4752,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4769,7 +4769,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4786,7 +4786,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4803,7 +4803,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4820,7 +4820,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4837,7 +4837,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4854,7 +4854,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4871,7 +4871,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4888,7 +4888,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4905,7 +4905,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4922,7 +4922,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4939,7 +4939,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4956,7 +4956,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4973,7 +4973,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -4990,7 +4990,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5007,7 +5007,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5024,7 +5024,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5041,7 +5041,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5058,7 +5058,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5075,7 +5075,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5092,7 +5092,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5109,7 +5109,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5126,7 +5126,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5143,7 +5143,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5160,7 +5160,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5177,7 +5177,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5194,7 +5194,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5211,7 +5211,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5228,7 +5228,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5245,7 +5245,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5262,7 +5262,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5279,7 +5279,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5296,7 +5296,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5313,7 +5313,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5330,7 +5330,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5347,7 +5347,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5364,7 +5364,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5381,7 +5381,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5398,7 +5398,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5415,7 +5415,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5432,7 +5432,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5449,7 +5449,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5466,7 +5466,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5483,7 +5483,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5500,7 +5500,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5517,7 +5517,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5534,7 +5534,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5551,7 +5551,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5568,7 +5568,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5585,7 +5585,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5602,7 +5602,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5619,7 +5619,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5636,7 +5636,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5653,7 +5653,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5670,7 +5670,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5687,7 +5687,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5704,7 +5704,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5721,7 +5721,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5738,7 +5738,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5755,7 +5755,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5772,7 +5772,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5789,7 +5789,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5806,7 +5806,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5823,7 +5823,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5840,7 +5840,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5857,7 +5857,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5874,7 +5874,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5891,7 +5891,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5908,7 +5908,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5925,7 +5925,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5942,7 +5942,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5959,7 +5959,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5976,7 +5976,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -5993,7 +5993,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6010,7 +6010,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6027,7 +6027,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6044,7 +6044,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6061,7 +6061,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6078,7 +6078,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6095,7 +6095,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6112,7 +6112,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6129,7 +6129,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6146,7 +6146,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6163,7 +6163,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6180,7 +6180,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6197,7 +6197,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6214,7 +6214,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6231,7 +6231,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6248,7 +6248,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6265,7 +6265,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6282,7 +6282,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6299,7 +6299,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6316,7 +6316,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6333,7 +6333,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6350,7 +6350,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6367,7 +6367,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6384,7 +6384,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6401,7 +6401,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6418,7 +6418,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6435,7 +6435,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6452,7 +6452,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6469,7 +6469,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6486,7 +6486,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6503,7 +6503,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6520,7 +6520,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6537,7 +6537,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6554,7 +6554,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6571,7 +6571,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6588,7 +6588,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6605,7 +6605,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6622,7 +6622,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6639,7 +6639,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6656,7 +6656,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6673,7 +6673,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6690,7 +6690,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6707,7 +6707,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6724,7 +6724,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6741,7 +6741,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6758,7 +6758,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6775,7 +6775,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6792,7 +6792,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6809,7 +6809,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6826,7 +6826,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6843,7 +6843,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6860,7 +6860,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6877,7 +6877,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6894,7 +6894,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6911,7 +6911,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6928,7 +6928,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6945,7 +6945,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6962,7 +6962,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6979,7 +6979,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -6996,7 +6996,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7013,7 +7013,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7030,7 +7030,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7047,7 +7047,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7064,7 +7064,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7081,7 +7081,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7098,7 +7098,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "vector_thruster_section",
+                        id: "base/vector_thruster_section",
                     ),
                 ),
                 (
@@ -7115,7 +7115,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -7132,7 +7132,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_thruster_section",
+                        id: "base/basic_thruster_section",
                     ),
                 ),
                 (
@@ -7149,7 +7149,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "railgun_lance_section",
+                        id: "base/railgun_lance_section",
                     ),
                 ),
                 (
@@ -7166,7 +7166,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "torpedo_section",
+                        id: "base/torpedo_section",
                     ),
                 ),
                 (
@@ -7183,7 +7183,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "torpedo_section",
+                        id: "base/torpedo_section",
                     ),
                 ),
                 (
@@ -7200,7 +7200,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7217,7 +7217,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7234,7 +7234,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7251,7 +7251,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7268,7 +7268,7 @@
                         -0.00000004371139,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7285,7 +7285,7 @@
                         -0.00000004371139,
                     ),
                     source: Prototype(
-                        id: "pdc_kinetic_turret_section",
+                        id: "base/pdc_kinetic_turret_section",
                     ),
                 ),
                 (
@@ -7302,7 +7302,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
                 (
@@ -7319,7 +7319,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
                 (
@@ -7336,7 +7336,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "cargo_intake_section",
+                        id: "base/cargo_intake_section",
                     ),
                 ),
             ],
@@ -7358,7 +7358,7 @@
         ),
     )),
     Ship((
-        id: "freighter_derelict",
+        id: "base/freighter_derelict",
         name: "Light Freighter: Derelict",
         design: (
             sections: [
@@ -7376,7 +7376,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7393,7 +7393,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7410,7 +7410,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7427,7 +7427,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7444,7 +7444,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7461,7 +7461,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7478,7 +7478,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7495,7 +7495,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7512,7 +7512,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7529,7 +7529,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7546,7 +7546,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7563,7 +7563,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7580,7 +7580,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7597,7 +7597,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7614,7 +7614,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7631,7 +7631,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7648,7 +7648,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7665,7 +7665,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7682,7 +7682,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7699,7 +7699,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7716,7 +7716,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7733,7 +7733,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7750,7 +7750,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7767,7 +7767,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7784,7 +7784,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7801,7 +7801,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7818,7 +7818,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "cargo_hull_section",
+                        id: "base/cargo_hull_section",
                     ),
                 ),
                 (
@@ -7835,7 +7835,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "tank_hull_section",
+                        id: "base/tank_hull_section",
                     ),
                 ),
                 (
@@ -7852,7 +7852,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "tank_hull_section",
+                        id: "base/tank_hull_section",
                     ),
                 ),
                 (
@@ -7869,7 +7869,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7886,7 +7886,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -7903,7 +7903,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7920,7 +7920,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "basic_controller_section",
+                        id: "base/basic_controller_section",
                     ),
                 ),
                 (
@@ -7937,7 +7937,7 @@
                         0.70710677,
                     ),
                     source: Prototype(
-                        id: "docking_port_section",
+                        id: "base/docking_port_section",
                     ),
                 ),
                 (
@@ -7954,7 +7954,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "solar_panel_section",
+                        id: "base/solar_panel_section",
                     ),
                 ),
                 (
@@ -7971,7 +7971,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "solar_panel_section",
+                        id: "base/solar_panel_section",
                     ),
                 ),
                 (
@@ -7988,7 +7988,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "solar_panel_section",
+                        id: "base/solar_panel_section",
                     ),
                 ),
             ],
@@ -8010,7 +8010,7 @@
         ),
     )),
     Ship((
-        id: "debris_plate",
+        id: "base/debris_plate",
         name: "Debris Plate",
         design: (
             sections: [
@@ -8028,7 +8028,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8045,7 +8045,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8062,7 +8062,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8079,7 +8079,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8096,7 +8096,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8113,7 +8113,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8130,7 +8130,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8147,7 +8147,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8164,7 +8164,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8181,7 +8181,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
                 (
@@ -8198,7 +8198,7 @@
                         1.0,
                     ),
                     source: Prototype(
-                        id: "reinforced_hull_section",
+                        id: "base/reinforced_hull_section",
                     ),
                 ),
             ],

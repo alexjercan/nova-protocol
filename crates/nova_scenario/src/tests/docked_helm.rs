@@ -18,7 +18,7 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
-const WARSHIP: &str = "line_warship";
+const WARSHIP: &str = "base/line_warship";
 const STATION: &str = "test_only_station";
 const STATION_CELLS: IVec3 = IVec3::new(16, 10, 24);
 const PLAYER_COLLAR: &str = "starboard_collar";
@@ -91,7 +91,7 @@ fn station_design() -> ShipDesignPrototype {
                     id: format!("hull_{}_{}_{}", cell.x, cell.y, cell.z),
                     position: cell.as_vec3(),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype("reinforced_hull_section"),
+                    source: SectionSource::prototype("base/reinforced_hull_section"),
                 });
             }
         }
@@ -100,7 +100,7 @@ fn station_design() -> ShipDesignPrototype {
         id: PARTNER_COLLAR.to_string(),
         position: Vec3::new(-1.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        source: SectionSource::prototype("docking_port_section"),
+        source: SectionSource::prototype("base/docking_port_section"),
     });
     ShipDesignPrototype {
         id: STATION.into(),

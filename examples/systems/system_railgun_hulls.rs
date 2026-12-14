@@ -397,7 +397,7 @@ fn hull_with_lance(round: &Round) -> ShipDesign {
             id: format!("pylon_{}", (-cell) as i32),
             position: Vec3::new(MOUNT.x, cell, MOUNT.z),
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("reinforced_hull_section"),
+            source: SectionSource::prototype("base/reinforced_hull_section"),
         });
         cell -= 1.0;
     }
@@ -405,7 +405,7 @@ fn hull_with_lance(round: &Round) -> ShipDesign {
         id: LANCE_SECTION.to_string(),
         position: MOUNT,
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype("railgun_lance_section"),
+        source: SectionSource::prototype("base/railgun_lance_section"),
     });
     built
 }
@@ -430,7 +430,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
         .map(|layer| {
             SectionSpec::new(
                 format!("layer_{layer}"),
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 // Stacked toward the shooter: the slug arrives from +Z, so
                 // layer 0 is the face it meets first.
                 Vec3::new(0.0, 0.0, (TARGET_LAYERS - 1 - layer) as f32),
@@ -439,7 +439,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
         .collect();
     column.push(SectionSpec::new(
         "core",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::new(0.0, 0.0, -1.0),
     ));
     let target = fixtures::ship(sections, SpaceshipController::None, &column);

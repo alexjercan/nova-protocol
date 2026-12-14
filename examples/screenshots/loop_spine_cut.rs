@@ -52,7 +52,7 @@ const LOOP_NAME: &str = "spine-cut";
 const SUBJECT_ID: &str = "loop_subject";
 
 /// The catalog hull the cut is made in.
-const SUBJECT_HULL: &str = "interceptor";
+const SUBJECT_HULL: &str = "base/interceptor";
 
 /// The BUILD-GRID CELL the cut goes through: the port wing-tip plate, which is
 /// the seat the port mount stands on and the only link of the mount and of

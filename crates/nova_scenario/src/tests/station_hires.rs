@@ -32,9 +32,9 @@ fn station_design() -> StationDesign {
     StationDesign {
         hull: ShipDesign {
             sections: vec![
-                section("core", Vec3::ZERO, "reinforced_hull_section"),
-                section("bridge", Vec3::X, "basic_controller_section"),
-                section("collar", Vec3::NEG_Z, "docking_port_section"),
+                section("core", Vec3::ZERO, "base/reinforced_hull_section"),
+                section("bridge", Vec3::X, "base/basic_controller_section"),
+                section("collar", Vec3::NEG_Z, "base/docking_port_section"),
             ],
             ..default()
         },
@@ -46,8 +46,8 @@ fn station_design() -> StationDesign {
 fn worker_design() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            section("plate", Vec3::ZERO, "reinforced_hull_section"),
-            section("helm", Vec3::X, "basic_controller_section"),
+            section("plate", Vec3::ZERO, "base/reinforced_hull_section"),
+            section("helm", Vec3::X, "base/basic_controller_section"),
         ],
         ..default()
     }

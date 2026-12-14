@@ -220,7 +220,7 @@ fn stage_the_slots(world: &mut World) {
     let items = world.resource::<GameItems>().clone();
     if let Some(outpost) = staged(world, OUTPOST_ID) {
         if let Some(mut hold) = world.get_mut::<ShipInventory>(outpost) {
-            hold.add(&items, &"IronOre".into(), OUTPOST_IRON);
+            hold.add(&items, &"base/IronOre".into(), OUTPOST_IRON);
         }
     }
 }

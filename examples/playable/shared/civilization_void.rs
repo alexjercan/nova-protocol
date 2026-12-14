@@ -38,7 +38,7 @@ use nova_protocol::prelude::*;
 use super::kit;
 
 /// The armed catalog hull every ship flies: the cleanup group's picket.
-pub const HULL: &str = "patrol_picket";
+pub const HULL: &str = "base/patrol_picket";
 
 /// The scenario ids, by pair: `[hostile, friendly, neutral]`, two ships each.
 pub const SHIP_IDS: [[&str; 2]; 3] = [
@@ -59,7 +59,7 @@ pub const PAIR_GAP: Meters = Meters(1_200.0);
 pub const PAIRS_APART: Meters = Meters(3_000.0);
 
 /// The unarmed catalog hull the hand-played ship flies.
-pub const PLAYER_HULL: &str = "light_freighter";
+pub const PLAYER_HULL: &str = "base/light_freighter";
 
 /// Where the hand-played ship starts: on the hostile pair's line, 700 m
 /// short of its nearer ship and below it, so the chase camera frames both

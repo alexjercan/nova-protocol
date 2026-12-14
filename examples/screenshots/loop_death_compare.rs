@@ -117,7 +117,7 @@ fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
     let mut hull = vec![section(
         sections,
         "core",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::ZERO,
     )];
     for x in -1..=1 {
@@ -128,7 +128,7 @@ fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
             hull.push(section(
                 sections,
                 &format!("cell_{}_{}", x + 1, z + 1),
-                "light_hull_section",
+                "base/light_hull_section",
                 Vec3::new(x as f32, 0.0, z as f32),
             ));
         }

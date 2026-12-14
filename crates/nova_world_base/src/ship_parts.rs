@@ -1119,7 +1119,7 @@ mod tests {
 
     fn pdc(id: &str) -> SectionConfig {
         let kind = SectionKind::Turret(TurretSectionConfig {
-            ammo: "PdcRound".into(),
+            ammo: "base/PdcRound".into(),
             bullet_damage: 10.0,
             ..default()
         });
@@ -1326,7 +1326,7 @@ mod tests {
         let twin = |right_rate: f32| {
             let mut turret = TurretSectionConfig {
                 bullet_damage: 10.0,
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 ..default()
             };
             let muzzle = |id: &str, fire_rate| MuzzleConfig {
@@ -1380,7 +1380,7 @@ mod tests {
             needs,
             effects,
             costs: vec![nova_gameplay::prelude::ResearchCostLine {
-                item: "IronPlate".into(),
+                item: "base/IronPlate".into(),
                 count: 1,
                 duration_secs: 1.0,
             }],
@@ -1421,7 +1421,7 @@ mod tests {
         // can carry an oblique exit.
         let oblique_exit = || {
             SectionKind::Torpedo(TorpedoSectionConfig {
-                ammo: "Torpedo".into(),
+                ammo: "base/Torpedo".into(),
                 spawn_offset: Vec3::new(1.0, 1.0, 0.0),
                 ..default()
             })
@@ -1448,7 +1448,7 @@ mod tests {
         // broken base bay clears it.
         let clear_bay = |id: &str| {
             let kind = SectionKind::Torpedo(TorpedoSectionConfig {
-                ammo: "Torpedo".into(),
+                ammo: "base/Torpedo".into(),
                 spawn_offset: Vec3::NEG_Z,
                 ..default()
             });

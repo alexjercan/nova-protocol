@@ -106,7 +106,7 @@ const TRADER_POSITION: Vec3 = Vec3::new(BERTH.x - 5.5, BERTH.y, BERTH.z - 1.0);
 const PLAYER_CREDITS: u32 = 50;
 /// What the trader carries at spawn: no ore, so every ore it ends with is
 /// the ore it bought.
-const TRADER_STOCK: &[(&str, u32)] = &[("Rations", 10)];
+const TRADER_STOCK: &[(&str, u32)] = &[("base/Rations", 10)];
 /// The trader's credits at spawn: enough for any one pulse's ore.
 const TRADER_CREDITS: u32 = 1_000;
 
@@ -166,7 +166,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
                 )]
                 .into(),
             }),
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "mining_tug")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/mining_tug")),
             inventory: ShipInventoryStock::new([]),
             credits: PLAYER_CREDITS,
             ..default()
@@ -256,7 +256,7 @@ mod walk {
     const ROCK_NEAR_FACE: Vec3 = Vec3::new(0.0, 0.0, -12.3);
 
     /// The ore the rock's kind yields.
-    const ORE: &str = "StoneOre";
+    const ORE: &str = "base/StoneOre";
 
     /// Real-seconds backstop for a state wait, long enough for lavapipe
     /// frames.

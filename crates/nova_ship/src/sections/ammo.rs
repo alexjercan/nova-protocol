@@ -581,7 +581,10 @@ mod tests {
     }
 
     fn reload_cfg(delay: f32, amount: u32) -> SectionReload {
-        SectionReload::from_config(SectionReloadConfig { delay, amount }, "PdcRound".into())
+        SectionReload::from_config(
+            SectionReloadConfig { delay, amount },
+            "base/PdcRound".into(),
+        )
     }
 
     /// [`SectionReload::advance`] against `inventory`, taking the loaded
@@ -604,7 +607,7 @@ mod tests {
         if rounds == 0 {
             return ShipInventory::new(&items, 1_000_000, []);
         }
-        ShipInventory::new(&items, 1_000_000, [("PdcRound".into(), rounds)])
+        ShipInventory::new(&items, 1_000_000, [("base/PdcRound".into(), rounds)])
     }
 
     #[test]
@@ -619,12 +622,12 @@ mod tests {
         assert!((reload.progress() - 2.0 / 3.0).abs() < 1e-6);
         advance(&mut reload, &mut ammo, &mut inventory, 1.0);
         assert_eq!(ammo.rounds, 200);
-        assert_eq!(inventory.count(&"PdcRound".into()), 800);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 800);
         assert_eq!(reload.progress(), 0.0);
         advance(&mut reload, &mut ammo, &mut inventory, 6.0);
         assert_eq!(ammo.rounds, 500, "the final batch clamps to capacity");
         assert_eq!(
-            inventory.count(&"PdcRound".into()),
+            inventory.count(&"base/PdcRound".into()),
             500,
             "the clamped batch takes only the 100 rounds it loads"
         );
@@ -651,7 +654,7 @@ mod tests {
         assert_eq!(reload.progress(), 0.0);
 
         // Stock that arrives later starts a fresh delay, not an owed batch.
-        inventory.add(&test_items(), &"PdcRound".into(), 10);
+        inventory.add(&test_items(), &"base/PdcRound".into(), 10);
         advance(&mut reload, &mut ammo, &mut inventory, 1.0);
         assert_eq!(ammo.rounds, 150);
         advance(&mut reload, &mut ammo, &mut inventory, 2.0);
@@ -668,12 +671,12 @@ mod tests {
                 delay: 1.0,
                 amount: 1,
             },
-            "Torpedo".into(),
+            "base/Torpedo".into(),
         );
         let mut inventory = reserve(1000);
         advance(&mut reload, &mut ammo, &mut inventory, 5.0);
         assert_eq!(ammo.rounds, 0, "PDC rounds do not load a torpedo bay");
-        assert_eq!(inventory.count(&"PdcRound".into()), 1000);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 1000);
     }
 
     #[test]
@@ -724,7 +727,7 @@ mod tests {
         assert!(!reload.is_reloading(&ammo, 10));
         advance(&mut reload, &mut ammo, &mut inventory, 100.0);
         assert_eq!(ammo.rounds, 4);
-        assert_eq!(inventory.count(&"PdcRound".into()), 10);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 10);
         assert_eq!(reload.progress(), 0.0);
     }
 
@@ -813,7 +816,7 @@ mod tests {
                 .world()
                 .get::<ShipInventory>(ship)
                 .unwrap()
-                .count(&"PdcRound".into());
+                .count(&"base/PdcRound".into());
             (loaded, held)
         };
 
@@ -929,8 +932,8 @@ mod tests {
     fn a_station_pdc_reloads_from_its_reserve_and_never_from_its_hold() {
         let mut app = reload_app();
         let items = test_items();
-        let pdc_round = ItemDesignId::from("PdcRound");
-        let torpedo = ItemDesignId::from("Torpedo");
+        let pdc_round = ItemDesignId::from("base/PdcRound");
+        let torpedo = ItemDesignId::from("base/Torpedo");
         let station = app
             .world_mut()
             .spawn((

@@ -146,7 +146,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             design: ShipDesignSource::Inline(docking_pair::tender()),
-            inventory: station_void::stock(&[("HullPlate", PLATES)]),
+            inventory: station_void::stock(&[("base/HullPlate", PLATES)]),
             ..default()
         },
     );
@@ -460,7 +460,10 @@ mod smoke {
     fn fill_the_hold(world: &mut World) {
         let items = world.resource::<GameItems>().clone();
         let player = player(world).expect("speed_chip_sandbox: a player");
-        let plate = items.design(&ItemDesignId::from("HullPlate")).id.clone();
+        let plate = items
+            .design(&ItemDesignId::from("base/HullPlate"))
+            .id
+            .clone();
         let mut hold = world
             .get_mut::<ShipInventory>(player)
             .expect("speed_chip_sandbox: the player carries a hold");

@@ -630,7 +630,7 @@ fn the_ship_page_queue_scrolls_when_its_rows_overflow() {
                 section,
                 format!("HULL-{index}"),
                 1,
-                ("HullPlate".into(), 20.0, 4.0),
+                ("base/HullPlate".into(), 20.0, 4.0),
             )
         })
         .collect();

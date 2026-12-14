@@ -71,7 +71,7 @@ use nova_protocol::prelude::*;
 struct Cli;
 
 /// The escort weave's mover: the cleanup group's armed picket.
-const PICKET: &str = "patrol_picket";
+const PICKET: &str = "base/patrol_picket";
 
 /// The capital weave's mover: the stolen Earth warship fixture, the only
 /// capital combatant the fixtures build.

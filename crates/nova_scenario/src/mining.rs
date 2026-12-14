@@ -1470,7 +1470,9 @@ on OnAsteroidMined {
             Meters3::ZERO,
         );
         let mut items = test_items().iter().cloned().collect::<Vec<_>>();
-        let mut ore = test_items().design(&ItemDesignId::from("StoneOre")).clone();
+        let mut ore = test_items()
+            .design(&ItemDesignId::from("base/StoneOre"))
+            .clone();
         let id = ItemDesignId::from("demo/ore");
         ore.id = id.clone();
         items.push(ore);
@@ -1503,7 +1505,7 @@ on OnAsteroidMined {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert_eq!(ore_in_world(app.world_mut(), &id), 4);
-        assert_eq!(ore_in_world(app.world_mut(), &"StoneOre".into()), 0);
+        assert_eq!(ore_in_world(app.world_mut(), &"base/StoneOre".into()), 0);
         assert!(app.world().resource::<Remeshes>().0 > 0);
         let corners = mined_pulses(app.world().resource::<Pulses>());
         let mined = app.world().resource::<Mined>();
@@ -1580,13 +1582,13 @@ on OnAsteroidMined {
                     "id": "rock",
                     "other_id": "player",
                     "other_type_name": "spaceship",
-                    "item": "StoneOre",
+                    "item": "base/StoneOre",
                     "count": data["count"],
                 })
             );
         }
         assert_eq!(
-            ore_in_world(app.world_mut(), &ItemDesignId::from("StoneOre")),
+            ore_in_world(app.world_mut(), &ItemDesignId::from("base/StoneOre")),
             paid
         );
     }
@@ -1594,10 +1596,10 @@ on OnAsteroidMined {
     fn asteroid_drop_fixture() -> GameCargoTables {
         GameCargoTables::new(
             [
-                ("rock", Some("StoneOre")),
-                ("metal", Some("IronOre")),
-                ("ice", Some("WaterIce")),
-                ("carbon", Some("CarbonOre")),
+                ("rock", Some("base/StoneOre")),
+                ("metal", Some("base/IronOre")),
+                ("ice", Some("base/WaterIce")),
+                ("carbon", Some("base/CarbonOre")),
                 ("plain", None),
             ]
             .map(|(kind, item)| CargoDesign {
@@ -1890,7 +1892,10 @@ on OnAsteroidMined {
             std::thread::sleep(std::time::Duration::from_millis(1));
             let paid = app.world().resource::<Pulses>().paid();
             let world = app.world_mut();
-            assert_eq!(ore_in_world(world, &ItemDesignId::from("StoneOre")), paid);
+            assert_eq!(
+                ore_in_world(world, &ItemDesignId::from("base/StoneOre")),
+                paid
+            );
             let drifting_now = canisters(world);
             if !drifting_now.is_empty() {
                 assert!(
@@ -1925,7 +1930,7 @@ on OnAsteroidMined {
             );
         }
         let world = app.world_mut();
-        assert_eq!(drifting(world, &ItemDesignId::from("StoneOre")), paid);
+        assert_eq!(drifting(world, &ItemDesignId::from("base/StoneOre")), paid);
         let mut minted = Vec::new();
         for canister in canisters(world) {
             let id = world
@@ -1941,7 +1946,7 @@ on OnAsteroidMined {
                 .collect();
             assert!(
                 held.iter()
-                    .all(|(item, _)| *item == &ItemDesignId::from("StoneOre")),
+                    .all(|(item, _)| *item == &ItemDesignId::from("base/StoneOre")),
                 "{held:?}"
             );
             assert!(world.get::<ScenarioScopedMarker>(canister).is_some());
@@ -1959,7 +1964,7 @@ on OnAsteroidMined {
         let mut app = mining_app();
         let (_, node) = spawn_rock(&mut app, KIND_ROCK);
         let ship = spawn_player(&mut app, node, 5.0);
-        let ore = ItemDesignId::from("StoneOre");
+        let ore = ItemDesignId::from("base/StoneOre");
         let items = test_items();
         let room = 1;
         let hold = ShipInventory::new(&items, items.design(&ore).mass_g * room, []);
@@ -2140,7 +2145,12 @@ on OnAsteroidMined {
         );
         app.update();
         let world = app.world_mut();
-        for item in ["StoneOre", "IronOre", "WaterIce", "CarbonOre"] {
+        for item in [
+            "base/StoneOre",
+            "base/IronOre",
+            "base/WaterIce",
+            "base/CarbonOre",
+        ] {
             let item = ItemDesignId::from(item);
             assert_eq!(ore_in_world(world, &item), 0, "{item:?}");
         }
@@ -2417,7 +2427,7 @@ on OnAsteroidMined {
     /// time, and despawns with the last: all 205 ore, none lost.
     #[test]
     fn an_exhausted_rock_keeps_blocked_canisters_until_the_birth_point_clears() {
-        let iron = ItemDesignId::from("IronOre");
+        let iron = ItemDesignId::from("base/IronOre");
         let mut app = mining_app();
         let sector = app
             .world_mut()
@@ -2631,7 +2641,7 @@ on OnAsteroidMined {
     /// corners again, and the drop drains its queue as it would have.
     #[test]
     fn owed_ore_and_a_waiting_drop_come_back_from_a_frozen_sector() {
-        let iron = ItemDesignId::from("IronOre");
+        let iron = ItemDesignId::from("base/IronOre");
         let mut app = mining_app();
         let (rock, node) = spawn_rock(&mut app, KIND_ROCK);
         let owed = MinedOre {

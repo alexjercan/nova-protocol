@@ -44,7 +44,7 @@ struct Cli;
 const SCENARIO_ID: &str = "diagonal_skin";
 
 /// The catalog design the test hull borrows its style and presentation from.
-const BASE_DESIGN: &str = "mining_tug";
+const BASE_DESIGN: &str = "base/mining_tug";
 
 /// One build-grid cell, in meters.
 const CELL_M: f32 = 10.0;
@@ -221,19 +221,25 @@ fn sections() -> Vec<SpaceshipSectionConfig> {
                 *x,
                 *y,
                 z,
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
             ));
         }
     }
     for (x, y) in BACK {
         sections.push(match (x, y) == BRIDGE {
-            true => section("bridge".to_string(), x, y, -1, "basic_controller_section"),
+            true => section(
+                "bridge".to_string(),
+                x,
+                y,
+                -1,
+                "base/basic_controller_section",
+            ),
             false => section(
                 format!("hull_{x}_{y}_back"),
                 x,
                 y,
                 -1,
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
             ),
         });
     }

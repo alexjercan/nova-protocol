@@ -6,7 +6,8 @@
 // is last-wins by id: an item whose id already exists REPLACES it; a fresh id
 // ADDS alongside. This file does eleven things, in order:
 //
-//   1. OVERRIDE a base section  - `reinforced_hull_section` (same id -> replace)
+//   1. OVERRIDE a base section  - `base/reinforced_hull_section` (same id ->
+//                                  replace)
 //   2. ADD a new section        - `example_plated_hull_section` (new id -> add)
 //   3. ADD a playable scenario  - `example_arena` (mod-shipped skybox + rocks,
 //                                  a NarrativeCue comms beat, an objective, a
@@ -45,14 +46,14 @@
 // "Make and publish a mod", and "Modding data format (RON)".
 [
     // -- 1. SECTION OVERLAY -------------------------------------------------
-    // Same id as the base `reinforced_hull_section`, so this REPLACES the base
+    // Same id as `base/reinforced_hull_section`, so this REPLACES the base
     // one everywhere it is used (the editor palette, every ship that references
     // the id) - last-wins overlay. Here we up-armor it and rename the label so
     // the override is visible. This is how a mod rebalances or re-skins base
     // content without touching base files.
     Section((
         base: (
-            id: "reinforced_hull_section",
+            id: "base/reinforced_hull_section",
             name: "Reinforced Hull Section (Example Mod)",
             description: "Base hull, up-armored by the example mod to show section overlay by id.",
             health: 400.0,
@@ -254,7 +255,7 @@
         name: "Plated hulls (Example Mod)",
         about: "The plated hull section.",
         needs: ["base/t1_core"],
-        costs: [(item: "ResearchPack", count: 15, duration_secs: 20.0)],
+        costs: [(item: "base/ResearchPack", count: 15, duration_secs: 20.0)],
         effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
         repeats: false,
     )),
@@ -268,7 +269,7 @@
             "base/electronics",
             "example/plated_hulls",
         ],
-        costs: [(item: "ResearchPack", count: 40, duration_secs: 30.0)],
+        costs: [(item: "base/ResearchPack", count: 40, duration_secs: 30.0)],
         effects: [
             UnlockRecipe("base/advanced_research_pack"),
         ],
@@ -376,9 +377,9 @@
                         text: "Welcome to the range. Two derelicts on the board - clear them at your leisure.",
                     )),
                     // The player ship, assembled from base prototypes PLUS this
-                    // mod's own sections: `reinforced_hull_section` is the one we
-                    // OVERRODE above, and `example_plated_hull_section` is the
-                    // NEW section we added - both ride on this hull.
+                    // mod's own sections: `base/reinforced_hull_section` is the
+                    // one we OVERRODE above, and `example_plated_hull_section`
+                    // is the NEW section we added - both ride on this hull.
                     SpawnScenarioObject((
                         base: (
                             id: "player_spaceship",
@@ -401,14 +402,14 @@
                                         id: "controller",
                                         position: (0.0, 0.0, 0.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_controller_section"),
+                                        source: Prototype(id: "base/basic_controller_section"),
                                     ),
                                     (
                                         id: "hull_front",
                                         position: (0.0, 0.0, 1.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
                                         // the OVERRIDDEN base section (id 1 above)
-                                        source: Prototype(id: "reinforced_hull_section"),
+                                        source: Prototype(id: "base/reinforced_hull_section"),
                                     ),
                                     (
                                         id: "hull_rear",
@@ -421,13 +422,13 @@
                                         id: "thruster",
                                         position: (0.0, 0.0, 3.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_thruster_section"),
+                                        source: Prototype(id: "base/basic_thruster_section"),
                                     ),
                                     (
                                         id: "turret",
                                         position: (0.0, 0.0, -0.75),
                                         rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
-                                        source: Prototype(id: "pdc_kinetic_turret_section"),
+                                        source: Prototype(id: "base/pdc_kinetic_turret_section"),
                                     ),
                                 ],
                             )),
@@ -849,19 +850,19 @@
                                         id: "controller",
                                         position: (0.0, 0.0, 0.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_controller_section"),
+                                        source: Prototype(id: "base/basic_controller_section"),
                                     ),
                                     (
                                         id: "hull_front",
                                         position: (0.0, 0.0, 1.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "reinforced_hull_section"),
+                                        source: Prototype(id: "base/reinforced_hull_section"),
                                     ),
                                     (
                                         id: "thruster",
                                         position: (0.0, 0.0, 2.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_thruster_section"),
+                                        source: Prototype(id: "base/basic_thruster_section"),
                                     ),
                                 ],
                             )),
@@ -901,10 +902,10 @@
     // trade may carry it. Every field is required: `mass_g` above 0 grams and
     // `target_price_cr` (Some(cr) for a traded equilibrium price per unit, or
     // None for an unpriced craft-only item). The role ids the game itself uses
-    // - "HullPlate", the ammunition, the ores, "Rations", "SalvagedParts" and
-    // "Medkit" - belong to base. A mod may replace one whole, with its own
-    // mass and price but the same category, because base is a dependency of
-    // every mod.
+    // - "base/HullPlate", the ammunition, the ores, "base/Rations",
+    // "base/SalvagedParts" and "base/Medkit" - belong to base. A mod may
+    // replace one whole, with its own mass and price but the same category,
+    // because base is a dependency of every mod.
     Item((
         id: "example_survey_core",
         name: "Survey core",
@@ -931,7 +932,7 @@
     Recipe((
         id: "example/survey_core",
         inputs: [
-            ("SalvagedParts", 1),
+            ("base/SalvagedParts", 1),
         ],
         output: Item("example_survey_core", 1),
         duration_secs: Some(12.0),
@@ -1059,13 +1060,13 @@
                                         id: "controller",
                                         position: (0.0, 0.0, 0.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_controller_section"),
+                                        source: Prototype(id: "base/basic_controller_section"),
                                     ),
                                     (
                                         id: "hull_front",
                                         position: (0.0, 0.0, 1.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "reinforced_hull_section"),
+                                        source: Prototype(id: "base/reinforced_hull_section"),
                                     ),
                                     (
                                         id: "hull_rear",
@@ -1077,13 +1078,13 @@
                                         id: "thruster",
                                         position: (0.0, 0.0, 3.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_thruster_section"),
+                                        source: Prototype(id: "base/basic_thruster_section"),
                                     ),
                                     (
                                         id: "turret",
                                         position: (0.0, 0.0, -0.75),
                                         rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
-                                        source: Prototype(id: "pdc_kinetic_turret_section"),
+                                        source: Prototype(id: "base/pdc_kinetic_turret_section"),
                                     ),
                                 ],
                             )),
@@ -1238,7 +1239,7 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "mining_tug",
+                                id: "base/mining_tug",
                             ),
                             controller: Player((
                                 input_mapping: {
@@ -1248,7 +1249,7 @@
                                 },
                             )),
                             initial_velocity: (0.0, 0.0, 0.0),
-                            inventory: {"HullPlate": 2},
+                            inventory: {"base/HullPlate": 2},
                             lootable: false,
                             credits: 500,
                         )),
@@ -1267,12 +1268,12 @@
                         ),
                         kind: Spaceship((
                             design: Prototype(
-                                id: "light_freighter",
+                                id: "base/light_freighter",
                             ),
                             controller: None,
                             initial_velocity: (0.0, 0.0, 0.0),
                             allegiance: Some(Neutral),
-                            inventory: {"Rations": 4},
+                            inventory: {"base/Rations": 4},
                             lootable: false,
                             credits: 1000,
                         )),
@@ -1551,13 +1552,13 @@
                                         id: "controller",
                                         position: (0.0, 0.0, 0.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_controller_section"),
+                                        source: Prototype(id: "base/basic_controller_section"),
                                     ),
                                     (
                                         id: "hull_front",
                                         position: (0.0, 0.0, 1.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "reinforced_hull_section"),
+                                        source: Prototype(id: "base/reinforced_hull_section"),
                                     ),
                                     (
                                         id: "hull_rear",
@@ -1569,13 +1570,13 @@
                                         id: "thruster",
                                         position: (0.0, 0.0, 3.0),
                                         rotation: (0.0, 0.0, 0.0, 1.0),
-                                        source: Prototype(id: "basic_thruster_section"),
+                                        source: Prototype(id: "base/basic_thruster_section"),
                                     ),
                                     (
                                         id: "turret",
                                         position: (0.0, 0.0, -0.75),
                                         rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
-                                        source: Prototype(id: "pdc_kinetic_turret_section"),
+                                        source: Prototype(id: "base/pdc_kinetic_turret_section"),
                                     ),
                                 ],
                             )),
@@ -1664,37 +1665,37 @@
                         id: "plate_0",
                         position: (0.0, 0.0, 0.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "reinforced_hull_section"),
+                        source: Prototype(id: "base/reinforced_hull_section"),
                     ),
                     (
                         id: "plate_1",
                         position: (1.0, 0.0, 0.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "reinforced_hull_section"),
+                        source: Prototype(id: "base/reinforced_hull_section"),
                     ),
                     (
                         id: "plate_2",
                         position: (0.0, 0.0, 1.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "reinforced_hull_section"),
+                        source: Prototype(id: "base/reinforced_hull_section"),
                     ),
                     (
                         id: "plate_3",
                         position: (1.0, 0.0, 1.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "reinforced_hull_section"),
+                        source: Prototype(id: "base/reinforced_hull_section"),
                     ),
                     (
                         id: "bridge",
                         position: (0.0, 1.0, 0.0),
                         rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "basic_controller_section"),
+                        source: Prototype(id: "base/basic_controller_section"),
                     ),
                     (
                         id: "collar",
                         position: (-1.0, 0.0, 0.0),
                         rotation: (0.0, 0.70710677, 0.0, 0.70710677),
-                        source: Prototype(id: "docking_port_section"),
+                        source: Prototype(id: "base/docking_port_section"),
                     ),
                 ],
             ),
@@ -1723,10 +1724,10 @@
         name: "Surveyor (Example Mod)",
         icon: Container,
         about: "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need.",
-        hull: "light_freighter",
+        hull: "base/light_freighter",
         kit: (
             credits: 1500,
-            stock: {"example_survey_core": 10, "Rations": 20},
+            stock: {"example_survey_core": 10, "base/Rations": 20},
         ),
         goal: (
             title: "Survey runs",
@@ -1780,17 +1781,17 @@
     Recipe((
         id: "base/assemble_reinforced_hull_section",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
-        output: Section("reinforced_hull_section"),
+        output: Section("base/reinforced_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "example/assemble_example_plated_hull_section",
         inputs: [
-            ("Frame", 1),
-            ("Panel", 2),
+            ("base/Frame", 1),
+            ("base/Panel", 2),
         ],
         output: Section("example_plated_hull_section"),
         duration_secs: None,

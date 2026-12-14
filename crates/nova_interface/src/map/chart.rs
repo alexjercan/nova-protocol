@@ -1240,7 +1240,7 @@ mod tests {
             reward: JobReward::flat(100 + slot),
         };
         let bring = |count: u32| JobType::Delivery {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count,
         };
         let mut jobs = Jobs::default();
@@ -1253,7 +1253,7 @@ mod tests {
             JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Vell derelict".to_string(),
-                item: ItemDesignId::from("Frame"),
+                item: ItemDesignId::from("base/Frame"),
                 count: 3,
             },
         ));

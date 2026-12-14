@@ -75,7 +75,7 @@ const TURRET_MOUNTS: usize = 8;
 const SECTIONS_ON_THE_HULL: usize = 2 * TURRET_MOUNTS;
 
 /// The turret content id every mount is built from.
-const MOUNT_SECTION: &str = "pdc_kinetic_turret_section";
+const MOUNT_SECTION: &str = "base/pdc_kinetic_turret_section";
 
 /// Where a mount's centre sits above the spine cell it stands on: half a cell
 /// out to that cell's top face, then a quarter for the PDC's own base plate.
@@ -216,13 +216,13 @@ fn battery(sections: &GameSections) -> SpaceshipConfig {
     let computer = TURRET_MOUNTS / 2;
     let mut specs = vec![SectionSpec::new(
         "controller",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::new(cell(computer), 0.0, 0.0),
     )];
     specs.extend((0..TURRET_MOUNTS).filter(|&i| i != computer).map(|i| {
         SectionSpec::new(
             format!("spine_{i}"),
-            "reinforced_hull_section",
+            "base/reinforced_hull_section",
             Vec3::new(cell(i), 0.0, 0.0),
         )
     }));

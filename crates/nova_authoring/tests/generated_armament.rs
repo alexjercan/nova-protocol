@@ -82,10 +82,10 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> Census {
 }
 
 /// The Serpent and Lance bays, opened by the T2 Torpedo bays node.
-const BAYS: [&str; 2] = ["torpedo_section", "lance_torpedo_section"];
+const BAYS: [&str; 2] = ["base/torpedo_section", "base/lance_torpedo_section"];
 
 /// The Dart bay, opened by its own T3 node.
-const DART: &str = "dart_torpedo_section";
+const DART: &str = "base/dart_torpedo_section";
 
 /// The torpedo sections each of eight civilizations knows at `advancement`.
 fn known_bays(snapshot: &ShipPartSnapshot, advancement: f32) -> Vec<BTreeSet<&str>> {

@@ -150,7 +150,7 @@ Supported queries:
 | `Scenario((property: Sector))` | String | slug of the generated-world sector the player stands in: `sector_0_0_0`, with `n` for a minus sign (`sector_1_0_n2`). The same text `OnSectorEntered` carries as `sector` |
 | `Entity((filter: (id: "..."), property: Speed))` | Number | speed of exactly one matching entity, in METERS PER SECOND - so a literal compared against it is a real m/s figure (the shipped manual cap is 250) |
 | `Entity((filter: (id: "..."), property: Credits))` | Number | the credits that ship or station holds |
-| `Entity((filter: (id: "..."), property: Items("IronOre")))` | Number | how many units of that item the ship's or station's cargo has; 0 for an item it lacks |
+| `Entity((filter: (id: "..."), property: Items("base/IronOre")))` | Number | how many units of that item the ship's or station's cargo has; 0 for an item it lacks |
 
 `Entity` is strict-single. Zero matches, multiple matches, a missing velocity
 for `Speed`, or a target that is neither a ship nor a station for `Credits`
@@ -177,7 +177,7 @@ It is how a handler tells two firings of one event apart by what they carry:
     filters: [
         Expression((Equal(
             Term(Factor(Event("item"))),
-            Term(Factor(Literal(String("StoneOre")))),
+            Term(Factor(Literal(String("base/StoneOre")))),
         ))),
         Expression((GreaterThan(
             Term(Factor(Event("price_cr"))),
@@ -244,7 +244,7 @@ never a comparison.
 | `scenario.sector` | `Term(Factor(Query(Scenario((property: Sector)))))` |
 | `entity("courier").speed` | `Term(Factor(Query(Entity((filter: (id: "courier"), property: Speed)))))` |
 | `entity("player").credits` | `Term(Factor(Query(Entity((filter: (id: "player"), property: Credits)))))` |
-| `entity("player").items("IronOre")` | `Term(Factor(Query(Entity((filter: (id: "player"), property: Items("IronOre"))))))` |
+| `entity("player").items("base/IronOre")` | `Term(Factor(Query(Entity((filter: (id: "player"), property: Items("base/IronOre"))))))` |
 | `event.price_cr` | `Term(Factor(Event("price_cr")))` |
 | `beat == 3` | `Equal(Term(Factor(Name("beat"))), Term(Factor(Literal(Number(3.0)))))` |
 

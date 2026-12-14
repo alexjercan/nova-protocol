@@ -75,17 +75,17 @@ pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> Sce
             sections: vec![
                 at(
                     "player_controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                 ),
                 at(
                     "player_hull",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 at(
                     "player_thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
                 SpaceshipSectionConfig {
@@ -96,13 +96,13 @@ pub fn interface_range(game_assets: &GameAssets, sections: &GameSections) -> Sce
                     // stand out of it.
                     position: Vec3::new(0.75, 0.0, 1.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
                 },
                 // The 1x1x2 tube seats on the half cell; its aft flank socket
                 // at z 1.0 mates the hull's -X face.
                 at(
                     "player_torpedo",
-                    "torpedo_section",
+                    "base/torpedo_section",
                     Vec3::new(-1.0, 0.0, 0.5),
                 ),
             ],
@@ -209,19 +209,19 @@ pub fn interface_plot_range(game_assets: &GameAssets, sections: &GameSections) -
                             id: format!("{id}_controller"),
                             position: Vec3::ZERO,
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("basic_controller_section")),
+                            source: SectionSource::Inline(section("base/basic_controller_section")),
                         },
                         SpaceshipSectionConfig {
                             id: format!("{id}_hull"),
                             position: Vec3::new(0.0, 0.0, 1.0),
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("reinforced_hull_section")),
+                            source: SectionSource::Inline(section("base/reinforced_hull_section")),
                         },
                         SpaceshipSectionConfig {
                             id: format!("{id}_thruster"),
                             position: Vec3::new(0.0, 0.0, 2.0),
                             rotation: Quat::IDENTITY,
-                            source: SectionSource::Inline(section("basic_thruster_section")),
+                            source: SectionSource::Inline(section("base/basic_thruster_section")),
                         },
                     ],
                     ..default()

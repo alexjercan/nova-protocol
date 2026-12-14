@@ -12,10 +12,10 @@ use nova_ship::prelude::*;
 use crate::base_content::assets::BaseContentAssets;
 
 /// The emitter prototype id. Only the block fleet mounts it by name.
-pub(crate) const MINING_BEAM_SECTION_ID: &str = "mining_beam_section";
+pub(crate) const MINING_BEAM_SECTION_ID: &str = "base/mining_beam_section";
 
 /// The second-tier emitter: the same box with a longer, faster beam.
-const LONG_MINING_BEAM_SECTION_ID: &str = "long_mining_beam_section";
+const LONG_MINING_BEAM_SECTION_ID: &str = "base/long_mining_beam_section";
 
 /// Provisional: an exposed emitter as soft as the cargo intake.
 const MINING_BEAM_BASE_HEALTH: f32 = 90.0;
@@ -102,7 +102,7 @@ fn mining_beam_prototype(meshes: &BaseContentAssets, spec: MiningBeamSpec<'_>) -
             density: 1.0,
 
             strip_yield: None,
-            strip_keep: Some("Capacitor".into()),
+            strip_keep: Some("base/Capacitor".into()),
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid { size: Vec3::ONE }),
             link_points: mining_beam_link_points(),

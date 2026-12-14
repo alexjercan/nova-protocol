@@ -68,7 +68,7 @@ fn neutral_civilization() -> CivilizationId {
 /// a step.
 fn hand_in_fixture(app: &mut App, civilization: CivilizationId) -> (Entity, Job) {
     let items = test_items();
-    let iron = ItemDesignId::from("IronOre");
+    let iron = ItemDesignId::from("base/IronOre");
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let job = Job {
         job_id: None,
@@ -322,7 +322,7 @@ fn offer_fixture(app: &mut App, own_cr: u32, station_cr: u32) -> (Entity, Entity
 /// Post `job` at its station's slot 0 with two filler slots, so
 /// [`JobPostings::slot`] reads its posting current.
 fn post_current(app: &mut App, job: &Job) {
-    let iron = ItemDesignId::from("IronOre");
+    let iron = ItemDesignId::from("base/IronOre");
     let filler = |slot: u32| Job {
         job_id: None,
         item_ask_cr: 0,
@@ -589,7 +589,7 @@ fn a_scenario_s_job_is_accepted_past_any_window_and_handed_in_under_its_key() {
         target_sections: 0,
         id: JobId::scenario(station_id.clone(), "walk"),
         kind: JobType::Delivery {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
         },
         target: station_id,
@@ -638,7 +638,7 @@ fn an_accept_command_for_a_job_the_hull_cannot_do_is_refused() {
     app.add_observer(|_: On<JobAccepted>, mut accepted: ResMut<Accepted>| accepted.0 += 1);
     let (_, slot_job) = hand_in_fixture(&mut app, neutral_civilization());
     let station_id = slot_job.id.poster.clone();
-    let iron = ItemDesignId::from("IronOre");
+    let iron = ItemDesignId::from("base/IronOre");
     // The fixture's hold takes 100 kg.
     let one_g = test_items().design(&iron).stack_mass_g(1);
     let count = u32::try_from(100_000 / one_g + 1).expect("a small count");
@@ -860,7 +860,7 @@ fn pane_station(app: &mut App) -> Entity {
         target_sections: 0,
         id: JobId::slot(station_id.clone(), 0, 0),
         kind: JobType::Delivery {
-            item: ItemDesignId::from("IronOre"),
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
         },
         target: station_id.clone(),
@@ -1590,7 +1590,7 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
 fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
     let mut app = pane_app();
     let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let plate = ItemDesignId::from("HullPlate");
+    let plate = ItemDesignId::from("base/HullPlate");
     let job = Job {
         job_id: None,
         item_ask_cr: 0,

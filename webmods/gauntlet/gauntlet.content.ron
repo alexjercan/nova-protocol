@@ -135,7 +135,7 @@
                                 // bind.
                                 input_mapping: {},
                             )),
-                            design: Prototype(id: "light_freighter"),
+                            design: Prototype(id: "base/light_freighter"),
                             initial_velocity: (0.0, 0.0, 0.0),
                             inventory: {},
                             lootable: false,

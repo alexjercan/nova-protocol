@@ -4211,16 +4211,16 @@ mod tests {
         };
 
         assert!(
-            overstock("HullPlate", 10).is_empty(),
+            overstock("base/HullPlate", 10).is_empty(),
             "100 kg fits a 100 kg hold"
         );
         assert_eq!(
-            overstock("HullPlate", 11),
+            overstock("base/HullPlate", 11),
             ["ship 'warship': inventory stock of 110 kg exceeds its 100 kg cargo capacity"]
         );
-        assert!(overstock("PdcRound", 500).is_empty());
+        assert!(overstock("base/PdcRound", 500).is_empty());
         assert_eq!(
-            overstock("PdcRound", 501),
+            overstock("base/PdcRound", 501),
             ["ship 'warship': inventory stock of 100.2 kg exceeds its 100 kg cargo capacity"]
         );
     }
@@ -4245,7 +4245,7 @@ mod tests {
             unreachable!("spawn_armed_ship spawns a spaceship");
         };
         ship.inventory = ShipInventoryStock::new([
-            (ItemDesignId::from("HullPlate"), 1),
+            (ItemDesignId::from("base/HullPlate"), 1),
             (ItemDesignId::from("lost_core"), 50),
         ]);
         let s = scenario(vec![spawn], vec![]);
@@ -6287,9 +6287,9 @@ mod tests {
 
         for clean in [
             "entity(\"freighter\").credits > 5",
-            "entity(\"freighter\").items(\"IronOre\") > 0",
+            "entity(\"freighter\").items(\"base/IronOre\") > 0",
             "entity(\"post\").credits > 5",
-            "entity(\"post\").items(\"IronOre\") > 0",
+            "entity(\"post\").items(\"base/IronOre\") > 0",
             "entity(\"dock\").speed > 0",
         ] {
             assert!(query_errors(clean).is_empty(), "{:?}", query_errors(clean));
@@ -6306,7 +6306,7 @@ mod tests {
                 "reads 'dock', which this scenario spawns as neither a ship nor a station",
             ),
             (
-                "entity(\"dock\").items(\"IronOre\") > 0",
+                "entity(\"dock\").items(\"base/IronOre\") > 0",
                 "reads 'dock', which this scenario spawns as neither a ship nor a station",
             ),
         ] {
@@ -6345,14 +6345,14 @@ mod tests {
     #[test]
     fn a_hold_action_names_a_purse_holder_a_known_item_and_a_real_count() {
         let found = purse_action_errors(vec![
-            give("freighter", "IronOre", 4),
-            take("freighter", "IronOre", 4),
+            give("freighter", "base/IronOre", 4),
+            take("freighter", "base/IronOre", 4),
         ]);
         assert!(found.is_empty(), "{found:?}");
 
         for (action, reason) in [
-            (give("freighter", "IronOre", 0), "GiveItems on 'freighter' moves 0 of 'IronOre'"),
-            (take("freighter", "IronOre", 0), "TakeItems on 'freighter' moves 0 of 'IronOre'"),
+            (give("freighter", "base/IronOre", 0), "GiveItems on 'freighter' moves 0 of 'base/IronOre'"),
+            (take("freighter", "base/IronOre", 0), "TakeItems on 'freighter' moves 0 of 'base/IronOre'"),
             (
                 give("freighter", "Unobtainium", 1),
                 "GiveItems on 'freighter' names the item 'Unobtainium'",
@@ -6362,15 +6362,15 @@ mod tests {
                 "TakeItems on 'freighter' names the item 'Unobtainium'",
             ),
             (
-                give("dock", "IronOre", 1),
+                give("dock", "base/IronOre", 1),
                 "GiveItems targets 'dock', which this scenario spawns as neither a ship nor a station",
             ),
             (
-                take("dock", "IronOre", 1),
+                take("dock", "base/IronOre", 1),
                 "TakeItems targets 'dock', which this scenario spawns as neither a ship nor a station",
             ),
-            (give("ghost", "IronOre", 1), "targets id 'ghost'"),
-            (take("ghost", "IronOre", 1), "targets id 'ghost'"),
+            (give("ghost", "base/IronOre", 1), "targets id 'ghost'"),
+            (take("ghost", "base/IronOre", 1), "targets id 'ghost'"),
         ] {
             let found = purse_action_errors(vec![action]);
             assert_eq!(found.len(), 1, "{reason}: {found:?}");
@@ -6547,7 +6547,7 @@ mod tests {
     /// `Job::validate` refuses the rest at the post, so each stops at lint.
     #[test]
     fn post_job_binds_a_station_and_posts_a_job_a_board_can_carry() {
-        let item = "IronOre";
+        let item = "base/IronOre";
         for binding in ["$id", "$other_id"] {
             let found = generated_world_errors(
                 EventConfig::OnDocked,
@@ -6609,7 +6609,7 @@ mod tests {
     /// refused on every run.
     #[test]
     fn post_job_on_a_void_world_is_an_error() {
-        let mut docked = scenario(vec![post_job("$id", "walk", "IronOre", 4, 90)], vec![]);
+        let mut docked = scenario(vec![post_job("$id", "walk", "base/IronOre", 4, 90)], vec![]);
         docked.events[0].name = EventConfig::OnDocked;
         let found = void_world_errors(&docked);
         assert_eq!(found.len(), 1, "{found:?}");

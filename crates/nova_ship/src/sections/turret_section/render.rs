@@ -1233,7 +1233,7 @@ mod tests {
         // A one-joint turret (fixed root + a muzzle leaf so it is a valid
         // turret) whose root carries a mesh and the given transform.
         let turret_with = |xf: Option<RenderMeshTransform>| TurretSectionConfig {
-            ammo: "PdcRound".into(),
+            ammo: "base/PdcRound".into(),
             root: TurretJoint {
                 name: None,
                 offset: Vec3::ZERO,
@@ -1321,7 +1321,7 @@ mod tests {
     fn the_default_base_plate_is_sized_by_the_authored_transform() {
         let plate_transform = |xf: Option<RenderMeshTransform>| {
             let turret = TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 root: TurretJoint {
                     name: None,
                     offset: Vec3::ZERO,

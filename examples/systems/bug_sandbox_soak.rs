@@ -119,7 +119,7 @@ fn play_is_reachable() -> std::sync::Arc<nova_protocol::nova_debug::harness::Pre
 
 /// The part the walk founds the blank ship with.
 #[cfg(feature = "debug")]
-const FOUNDING_PART: &str = "basic_controller_section";
+const FOUNDING_PART: &str = "base/basic_controller_section";
 
 /// How long the run sits still. Long enough that a curve which is going to
 /// slide has slid: the collapse this range pins was complete within six

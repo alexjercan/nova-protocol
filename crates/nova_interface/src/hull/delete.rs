@@ -721,9 +721,9 @@ mod tests {
         let mut recipes = Vec::new();
         let mut design =
             |id: &str, kind: SectionKind, position: Vec3, circuits: u32, mechanisms: u32| {
-                let mut inputs = vec![("Circuit", circuits)];
+                let mut inputs = vec![("base/Circuit", circuits)];
                 if mechanisms != 0 {
-                    inputs.push(("Mechanism", mechanisms));
+                    inputs.push(("base/Mechanism", mechanisms));
                 }
                 recipes.push(test_section_recipe(id, &inputs));
                 DesignSection {
@@ -935,16 +935,16 @@ mod tests {
         assert_eq!(
             app.world().resource::<HullRuntime>().delete_verdict(),
             Some(Ok(&BTreeMap::from([
-                ("Mechanism".into(), 1),
-                ("Circuit".into(), 3)
+                ("base/Mechanism".into(), 1),
+                ("base/Circuit".into(), 3)
             ])))
         );
         assert!(delete_yield_lines(&test_items(), &BTreeMap::new()).is_empty());
 
         delete(&mut app, ship.gun);
         let hold = app.world().get::<ShipInventory>(ship.player).unwrap();
-        assert_eq!(hold.count(&"Circuit".into()), 3);
-        assert_eq!(hold.count(&"Mechanism".into()), 1);
+        assert_eq!(hold.count(&"base/Circuit".into()), 3);
+        assert_eq!(hold.count(&"base/Mechanism".into()), 1);
         let stripped: Vec<(&str, &str)> = reports(&app, ship.player)
             .iter()
             .filter_map(|report| match report {
@@ -969,7 +969,7 @@ mod tests {
             app.world_mut().get_mut::<Health>(section).unwrap().current = 70.0;
         };
         damage(&mut app, ship.gun);
-        let gun = BTreeMap::from([("Circuit".into(), 2)]);
+        let gun = BTreeMap::from([("base/Circuit".into(), 2)]);
         assert_eq!(
             verdict(&mut app, ship.gun),
             Some(Ok(gun.clone())),
@@ -1004,7 +1004,7 @@ mod tests {
                 .first_section = section;
         };
         hold_by(&mut app, ship.gun_b);
-        let port = BTreeMap::from([("Circuit".into(), 1)]);
+        let port = BTreeMap::from([("base/Circuit".into(), 1)]);
         assert_eq!(verdict(&mut app, ship.port), Some(Ok(port.clone())));
         hold_by(&mut app, ship.port);
         let held = refusal(&mut app, ship.port);
@@ -1074,7 +1074,7 @@ mod tests {
                 app.world()
                     .get::<ShipInventory>(player)
                     .unwrap()
-                    .count(&"Circuit".into())
+                    .count(&"base/Circuit".into())
                     == 0
             );
         }
@@ -1389,7 +1389,7 @@ mod tests {
             b,
             code_of(&app, b),
             1,
-            ("HullPlate".into(), 20.0, 4.0),
+            ("base/HullPlate".into(), 20.0, 4.0),
         );
         app.world_mut()
             .entity_mut(ship)

@@ -1407,7 +1407,7 @@ mod tests {
             let turret = app
                 .world_mut()
                 .spawn(turret_section(TurretSectionConfig {
-                    ammo: "PdcRound".into(),
+                    ammo: "base/PdcRound".into(),
                     muzzle_speed: MetersPerSecond(10_000.0), // near-straight lead so aim ~= target dir
                     ..Default::default()
                 }))
@@ -1447,7 +1447,7 @@ mod tests {
         let turret = app
             .world_mut()
             .spawn(turret_section(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 muzzle_speed: MetersPerSecond(10_000.0),
                 ..Default::default()
             }))
@@ -1486,7 +1486,7 @@ mod tests {
         let turret = app
             .world_mut()
             .spawn(turret_section(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 muzzle_speed: MetersPerSecond(10_000.0),
                 ..Default::default()
             }))
@@ -1531,7 +1531,7 @@ mod tests {
         let turret = app
             .world_mut()
             .spawn(turret_section(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 muzzle_speed: MetersPerSecond(10_000.0),
                 ..Default::default()
             }))
@@ -1722,7 +1722,7 @@ mod tests {
         let turret = app
             .world_mut()
             .spawn(turret_section(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 muzzle_speed: MetersPerSecond(10_000.0),
                 ..Default::default()
             }))
@@ -1969,7 +1969,7 @@ mod tests {
         };
 
         let config = TurretSectionConfig {
-            ammo: "PdcRound".into(),
+            ammo: "base/PdcRound".into(),
             root: yaw,
             muzzle_speed: MetersPerSecond(10_000.0), // near-straight lead so aim ~= target dir
             ..default()

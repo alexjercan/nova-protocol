@@ -29,15 +29,15 @@ mod torpedo_bay;
 mod turret;
 
 /// The authoring-owned prototype ids a block hull mounts by name.
-pub(crate) const BASIC_CONTROLLER_SECTION_ID: &str = "basic_controller_section";
-pub(crate) const BASIC_THRUSTER_SECTION_ID: &str = "basic_thruster_section";
-pub(crate) const DOCKING_PORT_SECTION_ID: &str = "docking_port_section";
-pub(crate) const LIGHT_HULL_SECTION_ID: &str = "light_hull_section";
-pub(crate) const PDC_KINETIC_TURRET_SECTION_ID: &str = "pdc_kinetic_turret_section";
-pub(crate) const PDC_PIERCE_TURRET_SECTION_ID: &str = "pdc_pierce_turret_section";
-pub(crate) const RAILGUN_LANCE_SECTION_ID: &str = "railgun_lance_section";
-pub(crate) const REINFORCED_HULL_SECTION_ID: &str = "reinforced_hull_section";
-pub(crate) const TORPEDO_SECTION_ID: &str = "torpedo_section";
+pub(crate) const BASIC_CONTROLLER_SECTION_ID: &str = "base/basic_controller_section";
+pub(crate) const BASIC_THRUSTER_SECTION_ID: &str = "base/basic_thruster_section";
+pub(crate) const DOCKING_PORT_SECTION_ID: &str = "base/docking_port_section";
+pub(crate) const LIGHT_HULL_SECTION_ID: &str = "base/light_hull_section";
+pub(crate) const PDC_KINETIC_TURRET_SECTION_ID: &str = "base/pdc_kinetic_turret_section";
+pub(crate) const PDC_PIERCE_TURRET_SECTION_ID: &str = "base/pdc_pierce_turret_section";
+pub(crate) const RAILGUN_LANCE_SECTION_ID: &str = "base/railgun_lance_section";
+pub(crate) const REINFORCED_HULL_SECTION_ID: &str = "base/reinforced_hull_section";
+pub(crate) const TORPEDO_SECTION_ID: &str = "base/torpedo_section";
 
 pub(crate) use cargo_intake::CARGO_INTAKE_SECTION_ID;
 pub(crate) use hull::{CARGO_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID};
@@ -422,10 +422,10 @@ mod recipe_tests {
     #[test]
     fn only_four_base_sections_keep_a_part_their_yield_rounds_away() {
         let kept = [
-            ("light_hull_section", "Panel"),
-            ("basic_thruster_section", "Nozzle"),
-            ("mining_beam_section", "Capacitor"),
-            ("long_mining_beam_section", "Capacitor"),
+            ("base/light_hull_section", "base/Panel"),
+            ("base/basic_thruster_section", "base/Nozzle"),
+            ("base/mining_beam_section", "base/Capacitor"),
+            ("base/long_mining_beam_section", "base/Capacitor"),
         ];
         let recipes = GameRecipes::new(recipes::assembly_recipes());
         let salvage = GameSalvageConsts::default();

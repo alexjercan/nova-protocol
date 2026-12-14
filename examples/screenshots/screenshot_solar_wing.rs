@@ -42,7 +42,7 @@ struct Cli;
 const SCENARIO_ID: &str = "solar_wing";
 
 /// The catalog design the test hull borrows its style and presentation from.
-const BASE_DESIGN: &str = "mining_tug";
+const BASE_DESIGN: &str = "base/mining_tug";
 
 /// One build-grid cell, in meters.
 const CELL_M: f32 = 10.0;
@@ -150,13 +150,19 @@ fn sections() -> Vec<SpaceshipSectionConfig> {
         for y in 0..2 {
             for z in 0..2 {
                 sections.push(match (x, y, z) == (0, 1, 0) {
-                    true => section("bridge".to_string(), x, y, z, "basic_controller_section"),
+                    true => section(
+                        "bridge".to_string(),
+                        x,
+                        y,
+                        z,
+                        "base/basic_controller_section",
+                    ),
                     false => section(
                         format!("hull_{x}_{y}_{z}"),
                         x,
                         y,
                         z,
-                        "reinforced_hull_section",
+                        "base/reinforced_hull_section",
                     ),
                 });
             }
@@ -168,14 +174,14 @@ fn sections() -> Vec<SpaceshipSectionConfig> {
             1 + step,
             0,
             0,
-            "solar_panel_section",
+            "base/solar_panel_section",
         ));
         sections.push(section(
             format!("wing_west_{step}"),
             -step,
             0,
             0,
-            "solar_panel_section",
+            "base/solar_panel_section",
         ));
     }
     for step in 1..=SPUR {
@@ -184,7 +190,7 @@ fn sections() -> Vec<SpaceshipSectionConfig> {
             0,
             0,
             1 + step,
-            "truss_hull_section",
+            "base/truss_hull_section",
         ));
     }
     sections

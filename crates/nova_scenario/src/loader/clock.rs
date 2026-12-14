@@ -455,7 +455,7 @@ mod tests {
             test_support::test_items,
         };
 
-        let iron = ItemDesignId::from("IronOre");
+        let iron = ItemDesignId::from("base/IronOre");
         let ship_watch = |variable: &str, property: EntityProperty| WatchConfig {
             variable: variable.to_string(),
             query: QueryConfig::Entity(EntityQuery {
@@ -484,7 +484,7 @@ mod tests {
                 vec![ship_watch("ore", EntityProperty::Items(iron.clone()))],
                 "ore > 2",
                 |world, ship| {
-                    let iron = ItemDesignId::from("IronOre");
+                    let iron = ItemDesignId::from("base/IronOre");
                     world
                         .get_mut::<ShipInventory>(ship)
                         .unwrap()
@@ -494,9 +494,9 @@ mod tests {
             (
                 "an inline hold count",
                 vec![],
-                "entity(\"player\").items(\"IronOre\") > 2",
+                "entity(\"player\").items(\"base/IronOre\") > 2",
                 |world, ship| {
-                    let iron = ItemDesignId::from("IronOre");
+                    let iron = ItemDesignId::from("base/IronOre");
                     world
                         .get_mut::<ShipInventory>(ship)
                         .unwrap()

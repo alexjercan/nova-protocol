@@ -967,7 +967,7 @@ fn nested_groups(app: &mut App) {
                         ..default()
                     },
                     kind: SectionKind::Turret(TurretSectionConfig {
-                        ammo: "PdcRound".into(),
+                        ammo: "base/PdcRound".into(),
                         root: joint(
                             None,
                             vec![joint(

@@ -140,7 +140,7 @@ fn hurt_the_hull(world: &mut World) {
     *inventory = ShipInventory::new(
         &items,
         inventory.capacity_g(),
-        [("HullPlate".into(), STOCKED_PLATES)],
+        [("base/HullPlate".into(), STOCKED_PLATES)],
     );
 }
 
@@ -226,7 +226,7 @@ fn check_the_draft(world: &mut World) {
     let stock = ships
         .single(world)
         .expect("screenshot_ship_repair: one player inventory")
-        .count(&"HullPlate".into());
+        .count(&"base/HullPlate".into());
     assert_eq!(
         stock, STOCKED_PLATES,
         "screenshot_ship_repair: plates spent before Repair"

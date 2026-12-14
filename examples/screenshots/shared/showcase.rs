@@ -61,25 +61,25 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
             sections: vec![
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                     Quat::IDENTITY,
                 ),
                 at(
                     "hull_front",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(0.0, 0.0, -1.0),
                     Quat::IDENTITY,
                 ),
                 at(
                     "hull_rear",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(0.0, 0.0, 1.0),
                     Quat::IDENTITY,
                 ),
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                     Quat::IDENTITY,
                 ),
@@ -90,13 +90,13 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
                 // would share its closeup with that bulge.
                 at(
                     "turret",
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.75, 0.0, -1.0),
                     turret_rot,
                 ),
                 at(
                     "turret_twin",
-                    "pdc_twin_kinetic_turret_section",
+                    "base/pdc_twin_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, -1.0),
                     upright,
                 ),
@@ -106,7 +106,7 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
                 // tube hung off the ship as a disconnected component.
                 at(
                     "torpedo",
-                    "torpedo_section",
+                    "base/torpedo_section",
                     Vec3::new(-1.0, 0.0, 0.5),
                     upright,
                 ),
@@ -115,13 +115,13 @@ pub fn section_ship(game_assets: &GameAssets, sections: &GameSections) -> Scenar
                 // aft of every fore-quarter framing.
                 at(
                     "hull_cargo",
-                    "cargo_hull_section",
+                    "base/cargo_hull_section",
                     Vec3::new(1.0, 0.0, 1.0),
                     upright,
                 ),
                 at(
                     "hull_tank",
-                    "tank_hull_section",
+                    "base/tank_hull_section",
                     Vec3::new(0.0, 1.0, 1.0),
                     upright,
                 ),

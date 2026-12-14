@@ -242,20 +242,24 @@ fn showcase(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
         sections,
         SpaceshipController::None,
         &[
-            SectionSpec::new("escort_controller", "basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "escort_controller",
+                "base/basic_controller_section",
+                Vec3::ZERO,
+            ),
             SectionSpec::new(
                 "escort_hull",
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 Vec3::new(0.0, 0.0, 1.0),
             ),
             SectionSpec::new(
                 ESCORT_DRIVE,
-                "basic_thruster_section",
+                "base/basic_thruster_section",
                 Vec3::new(0.0, 0.0, 2.0),
             ),
             SectionSpec::new(
                 ESCORT_GUNS,
-                "pdc_kinetic_turret_section",
+                "base/pdc_kinetic_turret_section",
                 Vec3::new(0.0, 0.75, 0.0),
             ),
         ],

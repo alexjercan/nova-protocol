@@ -140,7 +140,7 @@ fn turret_with_muzzle(fire_rate: f32) -> SectionNode {
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig {
-                ammo: "PdcRound".into(),
+                ammo: "base/PdcRound".into(),
                 root: joint(None, vec![muzzle]),
                 ..default()
             }),
@@ -702,7 +702,7 @@ fn weapons_open_on_valid_ammo_and_reload_controls() {
                 ..default()
             },
             kind: SectionKind::Torpedo(TorpedoSectionConfig {
-                ammo: "Torpedo".into(),
+                ammo: "base/Torpedo".into(),
                 ammunition: AmmoCapacity::Limited(6),
                 reload: ReloadConfig::Batch(SectionReloadConfig {
                     delay: 10.0,
@@ -2244,7 +2244,7 @@ fn twin_pdc() -> SectionConfig {
             ..default()
         },
         kind: SectionKind::Turret(TurretSectionConfig {
-            ammo: "PdcRound".into(),
+            ammo: "base/PdcRound".into(),
             root: TurretJoint {
                 children: vec![barrel("left", 10.0), barrel("right", 10.0)],
                 ..barrel("unused", 0.0)

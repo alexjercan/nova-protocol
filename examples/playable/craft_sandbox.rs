@@ -74,7 +74,11 @@ const STATION_NAME: &str = "WAYSTATION";
 /// The player's ship name.
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold.
-const HOLD: [(&str, u32); 3] = [("IronPlate", 8), ("Graphite", 4), ("Ceramic", 2)];
+const HOLD: [(&str, u32); 3] = [
+    ("base/IronPlate", 8),
+    ("base/Graphite", 4),
+    ("base/Ceramic", 2),
+];
 /// The fixture balance.
 const CREDITS: u32 = 300;
 /// The fixture research: the nodes that open the PDC round and repair kit
@@ -761,10 +765,10 @@ mod smoke {
             rows,
             [
                 ("Stone ore".to_string(), true),
-                ("Graphite".to_string(), false),
+                ("base/Graphite".to_string(), false),
                 ("Iron plate".to_string(), false),
-                ("Silicon".to_string(), false),
-                ("Circuit".to_string(), false),
+                ("base/Silicon".to_string(), false),
+                ("base/Circuit".to_string(), false),
             ],
             "craft_sandbox: at 0 / 0 Raw shows one circuit in craft order, the stone ore short"
         );
@@ -778,14 +782,14 @@ mod smoke {
             [
                 "1",
                 " x ",
-                "Silicon",
+                "base/Silicon",
                 "1",
                 " x ",
                 "Iron plate",
                 "10 s",
                 "1",
                 " x ",
-                "Circuit"
+                "base/Circuit"
             ],
             "craft_sandbox: the Recipe box shows the circuit as authored, short or not"
         );
@@ -903,7 +907,7 @@ mod smoke {
             "craft_sandbox: two batches of PDC rounds are queued"
         );
         assert_eq!(
-            (held(world, "IronPlate"), held(world, "Graphite")),
+            (held(world, "base/IronPlate"), held(world, "base/Graphite")),
             (6, 2),
             "craft_sandbox: the inputs leave at Craft"
         );
@@ -949,10 +953,10 @@ mod smoke {
                 "Iron plate",
                 "Hull plate",
                 "Iron plate",
-                "Ceramic",
-                "Panel",
+                "base/Ceramic",
+                "base/Panel",
                 "Hull plate",
-                "Panel",
+                "base/Panel",
                 "Repair kit",
             ],
             "craft_sandbox: the step chain runs in craft order, the kit step last"
@@ -978,7 +982,7 @@ mod smoke {
             "craft_sandbox: the repair kit queues its plates and panel first"
         );
         assert_eq!(
-            (held(world, "IronPlate"), held(world, "Ceramic")),
+            (held(world, "base/IronPlate"), held(world, "base/Ceramic")),
             (3, 1),
             "craft_sandbox: the chain's materials left at Craft"
         );
@@ -1000,12 +1004,12 @@ mod smoke {
     fn assert_the_chain_done(world: &mut World) {
         assert!(steps(world).is_empty(), "craft_sandbox: the queue is done");
         let hold = [
-            "PdcRound",
-            "RepairKit",
-            "HullPlate",
-            "Panel",
-            "IronPlate",
-            "Ceramic",
+            "base/PdcRound",
+            "base/RepairKit",
+            "base/HullPlate",
+            "base/Panel",
+            "base/IronPlate",
+            "base/Ceramic",
         ]
         .map(|id| held(world, id));
         assert_eq!(
@@ -1091,8 +1095,8 @@ mod smoke {
         );
         assert_eq!(
             (
-                held(world, "IronPlate"),
-                held(world, "Graphite"),
+                held(world, "base/IronPlate"),
+                held(world, "base/Graphite"),
                 credits(world)
             ),
             (1, 1, CREDITS - 8),
@@ -1117,8 +1121,8 @@ mod smoke {
     fn assert_the_cancel(world: &mut World) {
         assert_eq!(
             (
-                held(world, "IronPlate"),
-                held(world, "Graphite"),
+                held(world, "base/IronPlate"),
+                held(world, "base/Graphite"),
                 credits(world)
             ),
             (3, 2, CREDITS - 8),

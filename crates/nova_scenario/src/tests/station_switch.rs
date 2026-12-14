@@ -43,24 +43,34 @@ fn station_design() -> StationDesign {
                     "core",
                     Vec3::ZERO,
                     Quat::IDENTITY,
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                 ),
                 section(
                     "bridge",
                     Vec3::Y,
                     Quat::IDENTITY,
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                 ),
                 section(
                     "gun",
                     Vec3::new(0.0, 2.0, 0.0),
                     Quat::IDENTITY,
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                 ),
-                section("north", Vec3::NEG_Z, Quat::IDENTITY, "docking_port_section"),
-                section("south", Vec3::Z, turn(2.0 * half), "docking_port_section"),
-                section("east", Vec3::X, turn(-half), "docking_port_section"),
-                section("west", Vec3::NEG_X, turn(half), "docking_port_section"),
+                section(
+                    "north",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                    "base/docking_port_section",
+                ),
+                section(
+                    "south",
+                    Vec3::Z,
+                    turn(2.0 * half),
+                    "base/docking_port_section",
+                ),
+                section("east", Vec3::X, turn(-half), "base/docking_port_section"),
+                section("west", Vec3::NEG_X, turn(half), "base/docking_port_section"),
             ],
             ..default()
         },
@@ -72,19 +82,29 @@ fn station_design() -> StationDesign {
 fn ship_design() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            section("collar", Vec3::ZERO, Quat::IDENTITY, "docking_port_section"),
-            section("plate", Vec3::Z, Quat::IDENTITY, "reinforced_hull_section"),
+            section(
+                "collar",
+                Vec3::ZERO,
+                Quat::IDENTITY,
+                "base/docking_port_section",
+            ),
+            section(
+                "plate",
+                Vec3::Z,
+                Quat::IDENTITY,
+                "base/reinforced_hull_section",
+            ),
             section(
                 "gun",
                 Vec3::new(0.0, 1.0, 1.0),
                 Quat::IDENTITY,
-                "pdc_kinetic_turret_section",
+                "base/pdc_kinetic_turret_section",
             ),
             section(
                 "helm",
                 Vec3::new(0.0, 0.0, 2.0),
                 Quat::IDENTITY,
-                "basic_controller_section",
+                "base/basic_controller_section",
             ),
         ],
         ..default()

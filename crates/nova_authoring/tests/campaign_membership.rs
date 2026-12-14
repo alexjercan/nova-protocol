@@ -14,11 +14,11 @@ use nova_scenario::prelude::CampaignConfig;
 
 /// The base campaign and the chapter it opens on.
 const CAMPAIGN: &str = "season_one";
-const CHAPTER_ONE: &str = "season_one_chapter_one";
+const CHAPTER_ONE: &str = "base/season_one_chapter_one";
 
 /// The scenario a MOD's campaign is declared over: the training range, which
 /// is base content and not a member of the base campaign.
-const MEMBER: &str = "tutorial";
+const MEMBER: &str = "base/tutorial";
 
 /// Base's own content, merged the way the game merges it.
 fn base_content() -> Vec<Content> {

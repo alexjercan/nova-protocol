@@ -224,7 +224,7 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                         "spinal",
                         nova_ship::prelude::SectionKind::Railgun(
                             nova_ship::prelude::RailgunSectionConfig {
-                                ammo: "RailSlug".into(),
+                                ammo: "base/RailSlug".into(),
                                 ..default()
                             },
                         ),
@@ -234,7 +234,7 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                         "bay",
                         nova_ship::prelude::SectionKind::Torpedo(
                             nova_ship::prelude::TorpedoSectionConfig {
-                                ammo: "Torpedo".into(),
+                                ammo: "base/Torpedo".into(),
                                 ..default()
                             },
                         ),

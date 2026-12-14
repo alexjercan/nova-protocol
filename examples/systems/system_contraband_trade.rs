@@ -73,7 +73,7 @@ const BERTH_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 4.0 + BERTH_GAP);
 
 /// The base contraband item, and the bid one unit sells at where no market
 /// prices it: an authored station deals at reference.
-const CORES: &str = "UnmarkedCores";
+const CORES: &str = "base/UnmarkedCores";
 const CORES_BID: u32 = 240;
 
 /// The disclosed fixture balance.
@@ -198,18 +198,28 @@ fn player_ship() -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", "docking_port_section", Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", "basic_thruster_section", Vec3::Z, Quat::IDENTITY),
+                section(
+                    "port",
+                    "base/docking_port_section",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                ),
+                section(
+                    "drive",
+                    "base/basic_thruster_section",
+                    Vec3::Z,
+                    Quat::IDENTITY,
+                ),
             ],
             ..default()
         }),

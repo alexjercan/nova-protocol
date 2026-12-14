@@ -136,7 +136,7 @@ pub struct DerelictShipMarker;
 ///
 /// A `DesignId`: an authored catalog identifier, resolved against the station
 /// catalog the scenario crate owns. Serialized as the bare id string, so
-/// authored RON writes `design: "block_waystation"`. An id no loaded design
+/// authored RON writes `design: "base/block_waystation"`. An id no loaded design
 /// carries is refused at lint and at load; nothing resolves it to another
 /// design.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]

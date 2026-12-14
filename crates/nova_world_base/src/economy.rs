@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn a_neutralized_or_derelict_trader_keeps_its_looted_hold_across_a_thaw() {
-        let ore = ItemDesignId::from("IronOre");
+        let ore = ItemDesignId::from("base/IronOre");
         let mut world = world();
         let intact = looted_trader(&mut world, &ore);
         let neutralized = looted_trader(&mut world, &ore);
@@ -232,8 +232,8 @@ mod tests {
     /// cargo.
     #[test]
     fn a_thaw_restocks_no_owned_station_and_drifts_a_living_stations_unkept_stock_out() {
-        let ore = ItemDesignId::from("IronOre");
-        let stone = ItemDesignId::from("StoneOre");
+        let ore = ItemDesignId::from("base/IronOre");
+        let stone = ItemDesignId::from("base/StoneOre");
         let mut world = world();
         let items = world.resource::<GameItems>().clone();
         let stocked = |world: &mut World, station: bool| {

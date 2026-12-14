@@ -630,13 +630,17 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
             sections: vec![
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                 ),
-                at("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+                at(
+                    "hull",
+                    "base/reinforced_hull_section",
+                    Vec3::new(0.0, 0.0, 1.0),
+                ),
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
                 SpaceshipSectionConfig {
@@ -645,7 +649,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                     // from it, rolled so the gun stands out of that face.
                     position: Vec3::new(0.75, 0.0, 0.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
                 },
             ],
             ..default()

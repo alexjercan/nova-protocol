@@ -54,7 +54,7 @@ pub fn fixture_cargo() -> GameCargoTables {
         .map(|id| CargoDesign {
             id: format!("base/{id}").as_str().into(),
             items: vec![CargoItemEntry {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 qty: (1, 4),
                 weight: None,
             }],
@@ -69,10 +69,10 @@ pub(crate) fn fixture_asteroid_drops() -> GameCargoTables {
     use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
     GameCargoTables::new(
         [
-            ("rock", "StoneOre"),
-            ("metal", "IronOre"),
-            ("ice", "WaterIce"),
-            ("carbon", "CarbonOre"),
+            ("rock", "base/StoneOre"),
+            ("metal", "base/IronOre"),
+            ("ice", "base/WaterIce"),
+            ("carbon", "base/CarbonOre"),
         ]
         .map(|(kind, item)| CargoDesign {
             id: format!("asteroid/{kind}").as_str().into(),

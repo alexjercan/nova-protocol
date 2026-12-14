@@ -70,7 +70,7 @@ struct Cli;
 /// a row; this seed's miner docks home.
 const SANDBOX_SEED: u32 = 13;
 /// The start role the player spawns as: the scavenger's salvage hauler.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// The units of its site's ore the sandbox cuts the miner's hold to: about
 /// ten beam pulses, so the cut is long enough to watch.
 const HOLD_UNITS: u32 = 30;

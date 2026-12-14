@@ -56,9 +56,9 @@ struct Cli;
 /// Scenario id of the player ship.
 const PLAYER_ID: &str = "objective_chip_player";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "bounty_hunter";
+const PLAYER_ROLE: &str = "base/bounty_hunter";
 /// The start role whose hull the raiders carry.
-const RAIDER_ROLE: &str = "pirate";
+const RAIDER_ROLE: &str = "base/pirate";
 /// Where each raider holds station, by job number: four ahead of the player
 /// and one behind on the right.
 const RAIDERS: [Meters3; 5] = [

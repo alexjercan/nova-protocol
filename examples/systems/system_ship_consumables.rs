@@ -35,7 +35,7 @@ const SCENARIO_ID: &str = "ship_consumables_rig";
 const PLAYER_ID: &str = "player_spaceship";
 
 /// The base repair kit item.
-const KIT: &str = "RepairKit";
+const KIT: &str = "base/RepairKit";
 
 /// The disclosed fixture: two kits, and the hold section 60 HP down, under
 /// the kit's 80 HP.
@@ -115,18 +115,28 @@ fn player_ship() -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", "docking_port_section", Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", "basic_thruster_section", Vec3::Z, Quat::IDENTITY),
+                section(
+                    "port",
+                    "base/docking_port_section",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                ),
+                section(
+                    "drive",
+                    "base/basic_thruster_section",
+                    Vec3::Z,
+                    Quat::IDENTITY,
+                ),
             ],
             ..default()
         }),

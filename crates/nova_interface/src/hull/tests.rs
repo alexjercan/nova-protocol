@@ -171,7 +171,7 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
         app.world()
             .get::<ShipInventory>(ship)
             .unwrap()
-            .count(&ItemDesignId::from("HullPlate"))
+            .count(&ItemDesignId::from("base/HullPlate"))
     };
     let queued = |app: &App| -> Vec<(Entity, u32)> {
         app.world()
@@ -187,8 +187,13 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
             })
             .unwrap_or_default()
     };
-    let stock =
-        |count| ShipInventory::new(&items, 400_000, [(ItemDesignId::from("HullPlate"), count)]);
+    let stock = |count| {
+        ShipInventory::new(
+            &items,
+            400_000,
+            [(ItemDesignId::from("base/HullPlate"), count)],
+        )
+    };
 
     // No plates: the P key still sends, and no job starts.
     repair(&mut app, &[(hull, 1)]);
@@ -1153,7 +1158,7 @@ fn ship_input_selection_repair_reset_survives_a_missing_player_inventory() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 10)],
+        [(ItemDesignId::from("base/HullPlate"), 10)],
     ));
     app.world_mut().run_system_once(hull_input).unwrap();
     let runtime = app.world().resource::<HullRuntime>();
@@ -1246,7 +1251,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
 /// A bare [`HullSectionView`] for the pure-helper tests.
 fn view_fixture(kind: SectionClass, health: Option<Health>) -> HullSectionView {
     HullSectionView {
-        repair_rule: ("HullPlate".into(), 20.0, 4.0),
+        repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
         entity: Entity::PLACEHOLDER,
         code: "PDC-1".to_string(),
         kind,
@@ -1847,7 +1852,7 @@ fn panel_buttons_raise_section_repair_command() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 1)],
+        [(ItemDesignId::from("base/HullPlate"), 1)],
     ));
     let repair = app
         .world_mut()
@@ -2143,7 +2148,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
         );
     };
 
-    refuse(&mut app, &[(ItemDesignId::from("HullPlate"), 2)]);
+    refuse(&mut app, &[(ItemDesignId::from("base/HullPlate"), 2)]);
     disabled_remove(&app);
     assert_eq!(card_display(&mut app), Display::Flex);
     let card = texts_under::<panel::HullSalvageRows>(&mut app);
@@ -2159,7 +2164,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
     assert_eq!(card_display(&mut app), Display::None);
     assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
 
-    let panel = ItemDesignId::from("Panel");
+    let panel = ItemDesignId::from("base/Panel");
     let inputs = [(panel.clone(), 1)];
     let allow = |app: &mut App, health_share: f32| {
         let parts = StripTarget {
@@ -2207,7 +2212,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 1)],
+        [(ItemDesignId::from("base/HullPlate"), 1)],
     ));
     app.world_mut()
         .entity_mut(turret)
@@ -2339,7 +2344,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 10)],
+        [(ItemDesignId::from("base/HullPlate"), 10)],
     ));
     app.world_mut().resource_mut::<HullRuntime>().selected = Some(thruster);
     app.update();
@@ -2377,7 +2382,7 @@ fn update_ship_panel_reflects_selection() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 10)],
+        [(ItemDesignId::from("base/HullPlate"), 10)],
     ));
     app.update();
     assert_eq!(
@@ -2595,7 +2600,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     // with Repair ready, as a selection with plates aboard does.
     app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
         &items,
-        &ItemDesignId::from("HullPlate"),
+        &ItemDesignId::from("base/HullPlate"),
         4,
     );
     app.world_mut().run_system_once(update_hull_panel).unwrap();
@@ -2642,7 +2647,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
         400_000,
-        [(ItemDesignId::from("HullPlate"), 1)],
+        [(ItemDesignId::from("base/HullPlate"), 1)],
     ));
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -2738,7 +2743,7 @@ fn rig_ship_viewport(rig: &mut PanePointerRig) -> Entity {
 
 fn rig_section_view(entity: Entity, code: &str) -> HullSectionView {
     HullSectionView {
-        repair_rule: ("HullPlate".into(), 20.0, 4.0),
+        repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
         entity,
         code: code.to_string(),
         kind: SectionClass::Hull,
@@ -3053,7 +3058,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         app.world_mut().entity_mut(ship).insert(ShipInventory::new(
             &items,
             400_000,
-            [(ItemDesignId::from("HullPlate"), 1)],
+            [(ItemDesignId::from("base/HullPlate"), 1)],
         ));
         app.world_mut()
             .run_system_once(assign_section_codes)
@@ -3305,7 +3310,7 @@ fn thruster_trio_app() -> (App, Entity) {
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(test_items());
     app.insert_resource(GameRecipes::new([
-        nova_gameplay::test_support::test_section_recipe("thr_c", &[("Panel", 1)]),
+        nova_gameplay::test_support::test_section_recipe("thr_c", &[("base/Panel", 1)]),
     ]));
     app.init_resource::<GameSalvageConsts>();
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
@@ -3396,7 +3401,10 @@ fn thruster_trio_app() -> (App, Entity) {
     let hold = ShipInventory::new(
         &test_items(),
         1_000_000,
-        [(ItemDesignId::from("HullPlate"), 20), ("Panel".into(), 1)],
+        [
+            (ItemDesignId::from("base/HullPlate"), 20),
+            ("base/Panel".into(), 1),
+        ],
     );
     app.world_mut().entity_mut(ship).insert((
         EntityId::new("player"),
@@ -3525,7 +3533,7 @@ fn fitting_tree() -> GameResearchTree {
             Vec::new()
         } else {
             vec![ResearchCostLine {
-                item: "ResearchPack".into(),
+                item: "base/ResearchPack".into(),
                 count: 1,
                 duration_secs: 1.0,
             }]
@@ -3557,7 +3565,7 @@ fn add_fitting_content(app: &mut App) {
     app.insert_resource(research);
     app.insert_resource(tree);
     app.insert_resource(GameRecipes::new(FITTING_SECTIONS.map(|id| {
-        nova_gameplay::test_support::test_section_recipe(id, &[("Panel", 2)])
+        nova_gameplay::test_support::test_section_recipe(id, &[("base/Panel", 2)])
     })));
     app.insert_resource(GameSections(
         FITTING_SECTIONS
@@ -3585,7 +3593,7 @@ fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one
     app.add_systems(Update, apply_hull_add_commands);
     let station = dock_at_refit(&mut app, ship, 0.0, false);
     let items = test_items();
-    let panels = |count| ShipInventory::new(&items, 1_000_000, [("Panel".into(), count)]);
+    let panels = |count| ShipInventory::new(&items, 1_000_000, [("base/Panel".into(), count)]);
     app.world_mut().entity_mut(ship).insert(panels(4));
     app.world_mut().entity_mut(station).insert((
         panels(5),
@@ -3648,8 +3656,8 @@ fn a_catalogue_hides_unresearched_sections() {
     add_fitting_content(&mut app);
     let panel_recipe = RecipeDesign {
         id: "test/section_panel".into(),
-        inputs: vec![(ItemDesignId::from("HullPlate"), 2)],
-        output: RecipeOutput::Item("Panel".into(), 1),
+        inputs: vec![(ItemDesignId::from("base/HullPlate"), 2)],
+        output: RecipeOutput::Item("base/Panel".into(), 1),
         duration_secs: Some(6.0),
     };
     app.world_mut()

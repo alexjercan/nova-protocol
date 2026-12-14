@@ -188,15 +188,15 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![
-                at(PLAYER_HELM, "basic_controller_section", Vec3::ZERO),
+                at(PLAYER_HELM, "base/basic_controller_section", Vec3::ZERO),
                 at(
                     PLAYER_HULL,
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 at(
                     PLAYER_DRIVE,
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
                 SpaceshipSectionConfig {
@@ -208,7 +208,7 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
                     // system_turret_gunnery; a gun that does not link leaves
                     // the hull's graph disconnected and the scenario refuses.
                     rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
                 },
             ],
             ..default()
@@ -221,7 +221,11 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
     let drone = SpaceshipConfig {
         controller: SpaceshipController::None,
         design: ShipDesignSource::Inline(ShipDesign {
-            sections: vec![at(DRONE_SECTION, "basic_controller_section", Vec3::ZERO)],
+            sections: vec![at(
+                DRONE_SECTION,
+                "base/basic_controller_section",
+                Vec3::ZERO,
+            )],
             ..default()
         }),
         ..default()

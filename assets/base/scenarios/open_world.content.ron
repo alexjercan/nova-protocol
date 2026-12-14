@@ -1,6 +1,6 @@
 [
     Scenario((
-        id: "open_world",
+        id: "base/open_world",
         name: "Open World",
         description: "An open world generated from your seed: sparse asteroid clusters, planetoids and generated ships, streamed in around your ship as you fly.",
         cubemap: "self://textures/cubemap.png",

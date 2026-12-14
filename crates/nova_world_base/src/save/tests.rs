@@ -128,7 +128,7 @@ fn items() -> GameItems {
 
 /// The hold of a recovery's own wreck in these tests: two hull plates.
 fn own_wreck_hold(_: &JobId) -> Vec<(ItemDesignId, u32)> {
-    vec![("HullPlate".into(), 2)]
+    vec![("base/HullPlate".into(), 2)]
 }
 
 /// What a poster of these tests spawns for a job with no field target.
@@ -172,8 +172,8 @@ fn designs() -> GameShipDesigns {
 fn recipes() -> GameRecipes {
     let recipe = |id: &str, duration_secs| nova_gameplay::prelude::RecipeDesign {
         id: id.into(),
-        inputs: vec![("IronOre".into(), 1)],
-        output: nova_gameplay::prelude::RecipeOutput::Item("HullPlate".into(), 1),
+        inputs: vec![("base/IronOre".into(), 1)],
+        output: nova_gameplay::prelude::RecipeOutput::Item("base/HullPlate".into(), 1),
         duration_secs: Some(duration_secs),
     };
     GameRecipes::new([
@@ -230,7 +230,7 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
             done: 0,
             elapsed_secs: 0.0,
             feeds: Default::default(),
-            held: [("IronOre".into(), queued.max(1))].into(),
+            held: [("base/IronOre".into(), queued.max(1))].into(),
             job: None,
         }],
         next_id: 1,
@@ -1884,8 +1884,8 @@ fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
         dock(player, player_port, tender, tender_port),
         [frame_at, frame_at],
     );
-    let iron = ItemDesignId::from("IronOre");
-    let plate = ItemDesignId::from("HullPlate");
+    let iron = ItemDesignId::from("base/IronOre");
+    let plate = ItemDesignId::from("base/HullPlate");
     let job = |partner, section| HullStripJob {
         partner,
         step: Some(HullStripStep {
@@ -1977,8 +1977,8 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         },
         [frame_at, frame_at],
     );
-    let iron = ItemDesignId::from("IronOre");
-    let plate = ItemDesignId::from("HullPlate");
+    let iron = ItemDesignId::from("base/IronOre");
+    let plate = ItemDesignId::from("base/HullPlate");
     world
         .entity_mut(player)
         .insert(ShipInventory::new(&items(), 100_000, []));
@@ -2348,7 +2348,7 @@ fn a_save_header_s_chart_marks_stations_and_one_job_mark_per_cell_and_no_wreck()
             target_sections: 0,
             id: JobId::slot(target.clone(), 0, index as u32),
             kind: JobType::Delivery {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 count: 2,
             },
             target: target.clone(),
@@ -3610,7 +3610,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
         threat: 0,
         reward: nova_gameplay::prelude::JobReward::flat(40),
     };
-    let (open, held) = (job("open", "IronOre"), job("held", "IronOre"));
+    let (open, held) = (job("open", "base/IronOre"), job("held", "base/IronOre"));
     world.insert_resource(WorldClock {
         play_seconds: 200.0,
     });
@@ -5646,7 +5646,7 @@ fn canister_ledger(cells: &[(SectorCoord, &[u64])]) -> FrozenSectors {
                     let canister = world
                         .spawn((
                             cargo_canister(
-                                CargoCanister::new(&items, &ItemDesignId::from("IronOre"), 1),
+                                CargoCanister::new(&items, &ItemDesignId::from("base/IronOre"), 1),
                                 Transform::IDENTITY,
                                 Vec3::ZERO,
                                 AssetRef::from("canister.glb#Scene0"),
@@ -6419,7 +6419,7 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         )
         .map(|_| ())
     };
-    let iron = ItemDesignId::from("IronOre");
+    let iron = ItemDesignId::from("base/IronOre");
 
     let kept = books(iron.clone(), 40.0);
     write_world(
@@ -6592,7 +6592,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     let research = PlayerResearch::new(&fixture_research(), &[]);
     let kept = WorldSaveState {
         sectors: cell(),
-        ledgers: books(ItemDesignId::from("IronOre")),
+        ledgers: books(ItemDesignId::from("base/IronOre")),
         research: research.clone(),
         ..state(1, 750)
     };
@@ -6626,7 +6626,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
     let (folder, lock) = create_world(root.path(), "Stock").unwrap();
     drop(lock);
     let east = SectorCoord::new(1, 0, 0);
-    let iron = ron::to_string(&ItemDesignId::from("IronOre")).unwrap();
+    let iron = ron::to_string(&ItemDesignId::from("base/IronOre")).unwrap();
     // Read from RON, as a load reads them: the constructors refuse both.
     let player_with_hold = |capacity_g: u32| {
         let mut world = World::new();
@@ -7197,7 +7197,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                     ghost,
                     "HULL-9".to_string(),
                     1,
-                    ("HullPlate".into(), 20.0, 4.0),
+                    ("base/HullPlate".into(), 20.0, 4.0),
                 ),
             ]));
         }
@@ -7240,7 +7240,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1
     ));
     let short =
-        queue_fault("craft step 0 holds 0 and is owed 0 of 'IronOre' but its batches take 2");
+        queue_fault("craft step 0 holds 0 and is owed 0 of 'base/IronOre' but its batches take 2");
     let cases = [
         (
             player_with(true, None, None),
@@ -7270,7 +7270,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 None,
                 queue_with(&|step| {
                     step.queued = nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1;
-                    step.held = [("IronOre".into(), step.queued)].into();
+                    step.held = [("base/IronOre".into(), step.queued)].into();
                 }),
             ),
             over_max.as_str(),
@@ -7376,7 +7376,7 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
                 ghost,
                 "HULL-9".to_string(),
                 1,
-                ("HullPlate".into(), 20.0, 4.0),
+                ("base/HullPlate".into(), 20.0, 4.0),
             )]),
         ))
         .id();
@@ -7437,7 +7437,7 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
     let (folder, lock) = create_world(root.path(), "Effects").unwrap();
     drop(lock);
     let consumables = GameConsumables::new([ConsumableDesign {
-        item: "RepairKit".into(),
+        item: "base/RepairKit".into(),
         effect: ConsumableType::Repair {
             health: 80.0,
             duration_secs: 10.0,
@@ -7464,13 +7464,13 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
     };
     let cases = [
         (
-            player_with("Medkit", 1.0),
-            "the player ship 'player' runs a consumable effect of 'Medkit', which no consumable \
+            player_with("base/Medkit", 1.0),
+            "the player ship 'player' runs a consumable effect of 'base/Medkit', which no consumable \
              takes",
         ),
         (
-            player_with("RepairKit", 10.0),
-            "the player ship 'player' runs a consumable effect of 'RepairKit' at 10 s of 10 s, \
+            player_with("base/RepairKit", 10.0),
+            "the player ship 'player' runs a consumable effect of 'base/RepairKit' at 10 s of 10 s, \
              which no session wrote",
         ),
     ];
@@ -9140,7 +9140,7 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
         ),
         HudNoticeLine {
             line: HudNoticeLineType::Pickup(HudPickup {
-                item: "IronOre".into(),
+                item: "base/IronOre".into(),
                 amount: 4,
                 hold_total: 16,
             }),
@@ -9291,7 +9291,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
             descending: true,
         })
     };
-    let plate: ItemDesignId = "HullPlate".into();
+    let plate: ItemDesignId = "base/HullPlate".into();
     SavedInterfaceState {
         pane: SavedPaneType::Jobs,
         hull: SavedHullPane {
@@ -9453,7 +9453,7 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
     let mut record = interface_record(gone, MET);
     record.inventory.selected = Some(SavedInventoryPickType::Item(
         SavedInventorySideType::Station(lost.clone()),
-        "HullPlate".into(),
+        "base/HullPlate".into(),
     ));
     record.ships.station = Some(lost.clone());
     record.stations.picked = Some(SavedStationPickType::Owned(lost.clone()));
@@ -9632,7 +9632,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         about: "Plating for tests.".to_string(),
         needs: vec![ResearchNodeDesignId::from("base/t1_core")],
         costs: vec![nova_gameplay::prelude::ResearchCostLine {
-            item: ItemDesignId::from("ResearchPack"),
+            item: ItemDesignId::from("base/ResearchPack"),
             count: 1,
             duration_secs: 1.0,
         }],
@@ -9818,7 +9818,7 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         repeats: true,
         ..nodes[1].clone()
     });
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
     let tree = GameResearchTree::new(nodes.into_iter().map(|mut node| {
         if node.id == id("lab/speed") {
             node.costs = vec![nova_gameplay::prelude::ResearchCostLine {

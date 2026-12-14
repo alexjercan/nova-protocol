@@ -1307,14 +1307,14 @@ mod tests {
             first,
             "HULL-1".into(),
             4,
-            ("HullPlate".into(), 20.0, 4.0),
+            ("base/HullPlate".into(), 20.0, 4.0),
         ));
         jobs.push(nova_ship::prelude::RepairJob::plates(
             "hull_2".into(),
             second,
             "HULL-2".into(),
             2,
-            ("HullPlate".into(), 20.0, 4.0),
+            ("base/HullPlate".into(), 20.0, 4.0),
         ));
         let ship = world.spawn((LinearVelocity(Vec3::ZERO), jobs)).id();
         let chip = spawn_status_hud(&mut world, ship);

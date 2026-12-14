@@ -223,7 +223,7 @@ const WORLD_NEXT_BUTTON: &str = "World Next Button";
 #[cfg(feature = "debug")]
 const START_ROLE_BUTTON: &str = "Start Role Button: bounty_hunter";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "bounty_hunter";
+const START_ROLE: &str = "base/bounty_hunter";
 #[cfg(feature = "debug")]
 const LOAD_BUTTON: &str = "Load Button";
 #[cfg(feature = "debug")]
@@ -907,7 +907,7 @@ fn inject_fixture(world: &mut World) {
         .get::<GlobalTransform>(rock)
         .expect("the fixture rock has a transform")
         .translation();
-    let canister_contents = CargoCanister::new(&items, &"IronOre".into(), 3);
+    let canister_contents = CargoCanister::new(&items, &"base/IronOre".into(), 3);
     let canister = world
         .spawn((
             cargo_canister(
@@ -930,7 +930,7 @@ fn inject_fixture(world: &mut World) {
         let mut inventory = world
             .get_mut::<ShipInventory>(player)
             .expect("the player ship carries ShipInventory");
-        let ration_id = "Rations".into();
+        let ration_id = "base/Rations".into();
         let unit_mass = u64::from(items.design(&ration_id).mass_g);
         let max_count = (u64::from(inventory.free_g(&items)) / unit_mass) as u32;
         assert!(
@@ -2369,7 +2369,7 @@ fn load_script(
                     saved_count("round"),
                 );
                 assert_live_at_most_saved(
-                    "Torpedo",
+                    "base/Torpedo",
                     world
                         .query_filtered::<Entity, With<TorpedoProjectileMarker>>()
                         .iter(world)

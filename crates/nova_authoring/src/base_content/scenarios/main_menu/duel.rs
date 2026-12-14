@@ -144,7 +144,7 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
-            ammo: "Torpedo".into(),
+            ammo: "base/Torpedo".into(),
             render_mesh: Some(assets.torpedo_bay.clone()),
             render_mesh_transform: None,
             projectile_render_mesh: None,

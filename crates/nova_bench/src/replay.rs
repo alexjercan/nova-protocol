@@ -292,13 +292,12 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
             let replayed = last.as_ref().and_then(|view| view["world_seed"].as_u64());
             if recorded == Some(u64::from(*world_seed))
                 && replayed == Some(u64::from(*world_seed))
-                && recording
-                    .last
-                    .as_ref()
-                    .is_some_and(|view| view["scenario"] == "open_world" && !view["me"].is_null())
-                && last
-                    .as_ref()
-                    .is_some_and(|view| view["scenario"] == "open_world" && !view["me"].is_null())
+                && recording.last.as_ref().is_some_and(|view| {
+                    view["scenario"] == "base/open_world" && !view["me"].is_null()
+                })
+                && last.as_ref().is_some_and(|view| {
+                    view["scenario"] == "base/open_world" && !view["me"].is_null()
+                })
             {
                 None
             } else {
@@ -352,7 +351,7 @@ mod tests {
     #[test]
     fn a_recording_keeps_the_scenario_the_wire_and_the_last_view() {
         let text = [
-            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"tutorial"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
+            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"base/tutorial"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
             r#"{"t":0.1,"event":"channel_out","line":{"tick":1}}"#,
             r#"{"t":0.2,"event":"channel_in","tick":1,"observation":{"tick":1,"me":null}}"#,
             r#"{"t":0.3,"event":"agent_text","text":"hi"}"#,
@@ -364,7 +363,7 @@ mod tests {
         let recording = recording(&text).unwrap();
         assert_eq!(
             recording.target,
-            PlayTarget::Scenario(ScenarioTarget::Id("tutorial".into()))
+            PlayTarget::Scenario(ScenarioTarget::Id("base/tutorial".into()))
         );
         assert_eq!(recording.seed, Some(7));
         assert_eq!(recording.lines.len(), 3);
@@ -414,7 +413,7 @@ mod tests {
 
     #[test]
     fn replay_refuses_a_different_new_game_seed_even_if_the_ship_matches() {
-        let view = json!({"tick": 31, "scenario": "open_world", "world_seed": 42,
+        let view = json!({"tick": 31, "scenario": "base/open_world", "world_seed": 42,
             "me": {"position_m": [0, 0, 0], "health": {"current": 100}}, "contacts": [], "outcome": null});
         let expected = fingerprint(&view);
         let mut changed = view;

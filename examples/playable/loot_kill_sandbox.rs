@@ -52,7 +52,7 @@ const PLAYER_ID: &str = "loot_kill_player";
 /// Scenario id of the raider.
 const RAIDER_ID: &str = "loot_kill_raider";
 /// The catalog design the raider flies.
-const RAIDER_DESIGN: &str = "raider";
+const RAIDER_DESIGN: &str = "base/raider";
 /// How far ahead of the player the raider stands, in meters.
 const RAIDER_STANDOFF_M: f32 = 150.0;
 
@@ -96,7 +96,7 @@ fn load_the_sandbox(world: &mut World) {
 /// ore. An Enemy one shoots the player down from 150 m.
 fn raider(world: &World) -> SpaceshipConfig {
     let items = world.resource::<GameItems>();
-    let ore = items.design(&ItemDesignId::from("IronOre"));
+    let ore = items.design(&ItemDesignId::from("base/IronOre"));
     let design = ShipDesignSource::prototype(RAIDER_DESIGN);
     let (hull, _) = resolve_ship_design(
         &design,
@@ -135,10 +135,14 @@ fn sandbox(world: &World) -> ScenarioConfig {
         world.resource::<GameSections>(),
         SpaceshipController::Player(PlayerControllerConfig::default()),
         &[
-            SectionSpec::new("loot_kill_computer", "basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "loot_kill_computer",
+                "base/basic_controller_section",
+                Vec3::ZERO,
+            ),
             SectionSpec::new(
                 "loot_kill_hull",
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 Vec3::new(0.0, 0.0, 1.0),
             ),
         ],

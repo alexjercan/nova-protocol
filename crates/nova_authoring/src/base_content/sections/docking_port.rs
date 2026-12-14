@@ -57,7 +57,7 @@ fn dock_tube_track() -> Vec<SectionAnimation> {
 }
 
 /// The second-tier port: the same hatch with a wider capture gate.
-const WIDE_DOCKING_PORT_SECTION_ID: &str = "wide_docking_port_section";
+const WIDE_DOCKING_PORT_SECTION_ID: &str = "base/wide_docking_port_section";
 
 /// What one port grade is: its tier and its capture gate. Everything else -
 /// the cell, the sockets, the sleeve track, the art and the sounds - is the

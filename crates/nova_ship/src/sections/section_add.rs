@@ -958,7 +958,7 @@ mod tests {
         let gun = hull();
         let recipes = GameRecipes::new([RecipeDesign {
             id: "assembly".into(),
-            inputs: vec![("Panel".into(), 2), ("Composite".into(), 1)],
+            inputs: vec![("base/Panel".into(), 2), ("base/Composite".into(), 1)],
             output: RecipeOutput::Section(gun.base.id.clone()),
             duration_secs: None,
         }]);
@@ -971,16 +971,19 @@ mod tests {
                     .map(|&(item, count)| (ItemDesignId::from(item), count)),
             )
         };
-        let own = hold(&[("Panel", 1)]);
-        let stock = hold(&[("Panel", 5), ("Composite", 5)]);
-        let bare = hold(&[("Panel", 5)]);
+        let own = hold(&[("base/Panel", 1)]);
+        let stock = hold(&[("base/Panel", 5), ("base/Composite", 5)]);
+        let bare = hold(&[("base/Panel", 5)]);
         let built = vec![gun.base.id.clone()];
         let fitting = SectionFitting {
             blueprints: vec![gun.base.id.clone()],
         };
         let price = u32::try_from(
-            items.design(&"Panel".into()).traded_price().buy_cr(1)
-                + items.design(&"Composite".into()).traded_price().buy_cr(1),
+            items.design(&"base/Panel".into()).traded_price().buy_cr(1)
+                + items
+                    .design(&"base/Composite".into())
+                    .traded_price()
+                    .buy_cr(1),
         )
         .expect("the test recipe's price fits");
         let plan = |stock: &ShipInventory, own_cr: u32| {
@@ -1006,10 +1009,10 @@ mod tests {
         let payment = plan(&stock, price)
             .expect("the ship pays the exact price")
             .payment;
-        assert_eq!(payment.from_hold, [("Panel".into(), 1)].into());
+        assert_eq!(payment.from_hold, [("base/Panel".into(), 1)].into());
         assert_eq!(
             payment.bought,
-            [("Panel".into(), 1), ("Composite".into(), 1)].into()
+            [("base/Panel".into(), 1), ("base/Composite".into(), 1)].into()
         );
         assert_eq!(payment.price_cr, price);
 
@@ -1026,7 +1029,7 @@ mod tests {
             plan(&bare, price),
             Err(SectionAddRefusalType::Payment(
                 RecipePaymentRefusalType::MissingParts {
-                    item: "Composite".into(),
+                    item: "base/Composite".into(),
                     short: 1,
                 }
             ))
@@ -1042,7 +1045,8 @@ mod tests {
 
         let items = test_items();
         let gun = hull();
-        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
+        let stocked =
+            ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("base/Panel"), 50)]);
         let built = vec![gun.base.id.clone()];
         let fitting = SectionFitting {
             blueprints: vec!["drive".to_string()],
@@ -1089,7 +1093,8 @@ mod tests {
             Vec3::ONE,
             unit_cube_link_points(),
         );
-        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
+        let stocked =
+            ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("base/Panel"), 50)]);
         let builds = vec![drive.base.id.clone()];
         let fitting = SectionFitting {
             blueprints: vec![drive.base.id.clone()],

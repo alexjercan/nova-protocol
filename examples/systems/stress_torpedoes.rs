@@ -81,7 +81,7 @@ const SECTIONS_ON_THE_HULL: usize = 1 + TORPEDO_BAYS;
 
 /// The bay content id every tube is built from: the shipped Serpent bay, so the
 /// weave and the fuze under load are the shipped ones.
-const BAY_SECTION: &str = "torpedo_section";
+const BAY_SECTION: &str = "base/torpedo_section";
 
 /// How long every lane is: the distance from the tube to the aim point the
 /// torpedo fuzes on. The SAME for every bay, so one flight time bounds both the
@@ -262,7 +262,7 @@ fn rack(sections: &GameSections) -> SpaceshipConfig {
     let half = (side - 1.0) / 2.0;
     let mut specs = vec![SectionSpec::new(
         "controller",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::new(-half - 1.0, -half, 0.0),
     )];
     specs.extend((0..TORPEDO_BAYS).map(|i| {

@@ -20,8 +20,8 @@ pub(super) const THRUSTER_BASE_HEALTH: f32 = 70.0;
 ///
 /// The vectoring block is re-exported by `sections`, because block hulls mount
 /// one by name.
-pub(crate) const VECTOR_THRUSTER_SECTION_ID: &str = "vector_thruster_section";
-const CAPITAL_THRUSTER_SECTION_ID: &str = "capital_thruster_section";
+pub(crate) const VECTOR_THRUSTER_SECTION_ID: &str = "base/vector_thruster_section";
+const CAPITAL_THRUSTER_SECTION_ID: &str = "base/capital_thruster_section";
 
 fn drive_mount_points(cells: UVec3) -> Vec<LinkPoint> {
     let half = (cells.as_vec3() - Vec3::ONE) * 0.5;
@@ -129,7 +129,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 density: 1.0,
 
                 strip_yield: None,
-                strip_keep: Some("Nozzle".into()),
+                strip_keep: Some("base/Nozzle".into()),
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: None,
                 // ONE socket, on the mounting face. The authored bell opens

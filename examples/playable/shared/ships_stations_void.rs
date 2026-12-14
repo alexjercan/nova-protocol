@@ -91,7 +91,7 @@ const SHOP_OFFER_AT: [Meters3; 2] = [
 const GUARD_AT: Meters3 = Meters3::new(500.0, 300.0, 0.0);
 
 /// The catalog hull every worker flies.
-pub const WORKER_HULL: &str = "light_freighter";
+pub const WORKER_HULL: &str = "base/light_freighter";
 
 /// The balances.
 pub const PLAYER_CREDITS: u32 = 50_000_000;
@@ -102,37 +102,41 @@ pub const SHOP_CREDITS: u32 = 5_000;
 pub const OUTPOST_CREDITS: u32 = 90;
 
 /// OUTPOST's hold.
-const OUTPOST_STOCK: [(&str, u32); 2] = [("CarbonOre", 12), ("Rations", 6)];
+const OUTPOST_STOCK: [(&str, u32); 2] = [("base/CarbonOre", 12), ("base/Rations", 6)];
 
 /// The catalog hulls of the extra SHOP workers and the Shop Guard.
-const SHOP_OFFER_HULLS: [&str; 2] = ["mining_tug", "patrol_picket"];
-const GUARD_HULL: &str = "patrol_picket";
+const SHOP_OFFER_HULLS: [&str; 2] = ["base/mining_tug", "base/patrol_picket"];
+const GUARD_HULL: &str = "base/patrol_picket";
 
 /// SHOP's hold: its market, and the stock that comes with a station buy.
 const SHOP_STOCK: [(&str, u32); 4] = [
-    ("Rations", 40),
-    ("HullPlate", 12),
-    ("IronOre", 30),
-    ("SalvagedParts", 8),
+    ("base/Rations", 40),
+    ("base/HullPlate", 12),
+    ("base/IronOre", 30),
+    ("base/SalvagedParts", 8),
 ];
 
 /// HOME's hold.
 const HOME_STOCK: [(&str, u32); 5] = [
-    ("IronOre", 60),
-    ("CarbonOre", 20),
-    ("Graphite", 3),
-    ("SalvagedParts", 20),
-    ("HullPlate", 4),
+    ("base/IronOre", 60),
+    ("base/CarbonOre", 20),
+    ("base/Graphite", 3),
+    ("base/SalvagedParts", 20),
+    ("base/HullPlate", 4),
 ];
 
 /// The recipe HOME's first slot runs.
 pub const HOME_RECIPE: &str = "base/graphite";
 
 /// HOME's keep targets: over, under and on what it holds.
-pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("SalvagedParts", 20)];
+pub const HOME_KEEP: [(&str, u32); 3] = [
+    ("base/IronOre", 40),
+    ("base/HullPlate", 30),
+    ("base/SalvagedParts", 20),
+];
 
 /// What the Home Hauler carries to sell.
-const HAULER_CARGO: (&str, u32) = ("IronOre", 10);
+const HAULER_CARGO: (&str, u32) = ("base/IronOre", 10);
 
 /// Objects an including example spawns with the void, beside the base
 /// cast. The staging gives them no id, side or run.

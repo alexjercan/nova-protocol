@@ -220,7 +220,7 @@ mod tests {
             kind: JobType::Salvage {
                 wreck: GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_wreck", 0),
                 wreck_name: "Wreck".to_string(),
-                item: ItemDesignId::from("IronOre"),
+                item: ItemDesignId::from("base/IronOre"),
                 count: 4,
             },
             target: station,
@@ -254,7 +254,11 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 Transform::default(),
-                ShipInventory::new(&items, 1_000_000, [(ItemDesignId::from("RepairKit"), kits)]),
+                ShipInventory::new(
+                    &items,
+                    1_000_000,
+                    [(ItemDesignId::from("base/RepairKit"), kits)],
+                ),
             ))
             .id();
         if ids {
@@ -278,7 +282,7 @@ mod tests {
         app.world()
             .get::<ShipInventory>(ship)
             .unwrap()
-            .count(&ItemDesignId::from("RepairKit"))
+            .count(&ItemDesignId::from("base/RepairKit"))
     }
 
     /// Only a use that took the item and started its effect fires
@@ -292,7 +296,7 @@ mod tests {
 
         let mut app = bridge_app();
         app.insert_resource(GameConsumables::new([ConsumableDesign {
-            item: ItemDesignId::from("RepairKit"),
+            item: ItemDesignId::from("base/RepairKit"),
             effect: ConsumableType::Repair {
                 health: 80.0,
                 duration_secs: 10.0,
@@ -306,7 +310,7 @@ mod tests {
         app.update();
         let request = |ship| ConsumableUseRequest {
             ship,
-            item: ItemDesignId::from("RepairKit"),
+            item: ItemDesignId::from("base/RepairKit"),
         };
         for ship in [damaged, damaged, whole, fixture] {
             app.world_mut().write_message(request(ship));
@@ -319,7 +323,7 @@ mod tests {
                 OnItemUsedEvent::name(),
                 fields(&[
                     (ENTITY_ID_COMPONENT_NAME, "player"),
-                    (ITEM_FIELD_NAME, "RepairKit"),
+                    (ITEM_FIELD_NAME, "base/RepairKit"),
                     (ENTITY_TYPE_NAME_COMPONENT_NAME, SPACESHIP_TYPE_NAME),
                 ])
             )]
@@ -413,7 +417,7 @@ mod tests {
             target_sections: 0,
             id: JobId::scenario(station.clone(), "walk"),
             kind: JobType::Delivery {
-                item: ItemDesignId::from("IronOre"),
+                item: ItemDesignId::from("base/IronOre"),
                 count: 4,
             },
             target: station.clone(),

@@ -62,7 +62,7 @@ struct Cli;
 /// traffic near the starting station.
 const SANDBOX_SEED: u32 = 13;
 /// The start role the player flies.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// The ports of a first-ring station: `4 + floor(6a)` with `a < 1/6`.
 const RING_ONE_PORTS: usize = 4;
 /// How far past the station's hull radius the player waits, engine units:

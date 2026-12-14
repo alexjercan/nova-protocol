@@ -1,6 +1,6 @@
 [
     Consumable((
-        item: "RepairKit",
+        item: "base/RepairKit",
         effect: Repair(
             health: 80.0,
             duration_secs: 10.0,

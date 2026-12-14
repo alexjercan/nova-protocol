@@ -34,7 +34,7 @@ use crate::scenario_helpers::prelude::*;
 
 /// The chapter's scenario id: the campaign's first member, and the id the
 /// retry hands back to.
-pub const CHAPTER_ONE_SCENARIO_ID: &str = "season_one_chapter_one";
+pub const CHAPTER_ONE_SCENARIO_ID: &str = "base/season_one_chapter_one";
 
 // --- objectives --------------------------------------------------------------
 
@@ -333,7 +333,9 @@ pub(crate) fn chapter_one(
     let mut spawns = vec![kaveri(), gantry()];
     spawns.extend(wreckage());
     spawns.extend(moons());
-    spawns.extend(lights(CHAPTER_ONE_SCENARIO_ID));
+    spawns.extend(lights(crate::base_content::base_local_name(
+        CHAPTER_ONE_SCENARIO_ID,
+    )));
 
     let mut start = spawns
         .into_iter()

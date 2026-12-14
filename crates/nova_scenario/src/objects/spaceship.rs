@@ -2879,8 +2879,8 @@ mod tests {
 
         let ship = spawn(&mut world);
         let mut pool = ShipSalvage::default();
-        pool.add(&ItemDesignId::from("Frame"), 3);
-        pool.add(&ItemDesignId::from("Nozzle"), 1);
+        pool.add(&ItemDesignId::from("base/Frame"), 3);
+        pool.add(&ItemDesignId::from("base/Nozzle"), 1);
         pool.record_drop(2);
         world
             .entity_mut(ship)
@@ -2927,7 +2927,7 @@ mod tests {
             IdPattern::Any,
             HullRepairDecl {
                 target: IdPattern::Any,
-                item: SlashId::new("HullPlate"),
+                item: SlashId::new("base/HullPlate"),
                 health: f64::from(HULL_PLATE_HEALTH),
                 duration_secs: f64::from(PLATE_REPAIR_SECS),
                 span: default(),
@@ -2951,10 +2951,10 @@ mod tests {
             ),
         );
         let items = test_items();
-        let rounds = ItemDesignId::from("PdcRound");
+        let rounds = ItemDesignId::from("base/PdcRound");
         let recipe = RecipeDesign {
             id: RecipeDesignId::from("test/pdc_round"),
-            inputs: vec![("IronOre".into(), 1), ("StoneOre".into(), 1)],
+            inputs: vec![("base/IronOre".into(), 1), ("base/StoneOre".into(), 1)],
             output: nova_gameplay::prelude::RecipeOutput::Item(rounds.clone(), 100),
             duration_secs: Some(3.0 * PLATE_REPAIR_SECS),
         };
@@ -3005,7 +3005,7 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("section {id} is live"))
         };
-        let plate = ItemDesignId::from("HullPlate");
+        let plate = ItemDesignId::from("base/HullPlate");
         let bow = section(world, ship, "bow");
         world.get_mut::<Health>(bow).unwrap().current = 50.0;
         world
@@ -3016,7 +3016,7 @@ mod tests {
             bow,
             "HULL-1".to_string(),
             2,
-            ("HullPlate".into(), 20.0, 4.0),
+            ("base/HullPlate".into(), 20.0, 4.0),
         );
         job.work = RepairWorkType::Plates {
             entity: bow,
@@ -3050,13 +3050,13 @@ mod tests {
                 done: 1,
                 elapsed_secs: recipe.batch_secs() - PLATE_REPAIR_SECS,
                 feeds: Default::default(),
-                held: [("IronOre".into(), 1), ("StoneOre".into(), 1)].into(),
+                held: [("base/IronOre".into(), 1), ("base/StoneOre".into(), 1)].into(),
                 job: None,
             }],
             next_id: 5,
         };
         let effect = ShipConsumableEffect {
-            item: ItemDesignId::from("RepairKit"),
+            item: ItemDesignId::from("base/RepairKit"),
             elapsed_secs: 3.5,
         };
         world.entity_mut(ship).insert((
@@ -4284,7 +4284,10 @@ mod tests {
                         sections: vec![hull("bow", 0.0), hull("stern", 1.0)],
                         ..default()
                     }),
-                    inventory: ShipInventoryStock::new([(ItemDesignId::from("HullPlate"), plates)]),
+                    inventory: ShipInventoryStock::new([(
+                        ItemDesignId::from("base/HullPlate"),
+                        plates,
+                    )]),
                     ..default()
                 }),
             ))
@@ -4377,7 +4380,7 @@ mod tests {
         let inventory = world.entity(ship).get::<ShipInventory>().unwrap();
         assert_eq!(inventory.capacity_g(), 200_000);
         assert_eq!(inventory.used_g(&test_items()), 120_000);
-        assert_eq!(inventory.count(&ItemDesignId::from("HullPlate")), 12);
+        assert_eq!(inventory.count(&ItemDesignId::from("base/HullPlate")), 12);
         assert!(world.entity(ship).get::<ShipInventoryStock>().is_none());
     }
 

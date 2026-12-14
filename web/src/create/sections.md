@@ -8,7 +8,7 @@ replace that part everywhere. The nine available kinds are `Hull`, `Thruster`,
 
 Start with the two working section items in
 `assets/mods/example/example.content.ron`: one replaces
-`reinforced_hull_section`, and one adds `example_plated_hull_section`. Use the
+`base/reinforced_hull_section`, and one adds `example_plated_hull_section`. Use the
 [base content catalog](../base-content/#section-prototypes) to find prototype
 ids and reusable `dep://base/` assets. See [Mod files](../mod-files/) for the
 bundle structure and [Publish a mod](../publish-a-mod/) when the part is ready
@@ -100,7 +100,7 @@ its salvage waits on its hull until the hull's next payout.
 ```ron
 Recipe((
     id: "my_mod/assemble_thruster",
-    inputs: [("Nozzle", 1), ("Frame", 1), ("Panel", 1)],
+    inputs: [("base/Nozzle", 1), ("base/Frame", 1), ("base/Panel", 1)],
     output: Section("my_mod_thruster"),
     duration_secs: None,
 )),
@@ -129,7 +129,7 @@ bought parts; see [Rebuild](../stations/#rebuild). An add pays the new part's
 recipe the same way; see [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
-`Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
+`Parts` (a `Material` such as `base/Steel` is not a build part), a count of 0,
 or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
 a `strip_keep` that is not a known assembly input. A section with no assembly
 recipe cannot name a kept part. The yielded parts at bid must be worth less
@@ -456,7 +456,7 @@ until it is back up.
 ```ron
 Section((
     base: (
-        id: "reinforced_hull_section",
+        id: "base/reinforced_hull_section",
         name: "Reinforced Hull Section",
         description: "A reinforced hull section for spaceships.",
         health: 200.0,
@@ -634,14 +634,14 @@ the aim solver drives), optionally carries a `render_mesh`, optionally is a
 is one specific tree - housing(fixed) -> stow lift(fixed, named) -> yaw(axis Y)
 -> pitch(axis X) -> barrel(fixed) -> muzzle - but you can build twin barrels,
 extra hinges, or a turret whose elevation lives two joints down. The shipped
-`pdc_kinetic_turret_section` is the reference. Its `base` block is half the
+`base/pdc_kinetic_turret_section` is the reference. Its `base` block is half the
 part - a 0.5 mount box with ONE socket on its underside is why the same gun
 bolts to any hull face, and the two stow tracks are why it sinks out of sight
 between fights:
 
 ```ron
 base: (
-    id: "pdc_kinetic_turret_section",
+    id: "base/pdc_kinetic_turret_section",
     health: 130.0,
     density: 1.0,
     collider: Some(Cuboid(size: (0.5, 0.5, 0.5))),
@@ -666,7 +666,7 @@ base: (
     // name, description and sounds omitted
 ),
 kind: Turret((
-    ammo: "PdcRound",
+    ammo: "base/PdcRound",
     root: (
         offset: (0.0, -0.25, 0.0),                                    // housing (fixed)
         render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
@@ -823,11 +823,11 @@ Section-wide fields (once, alongside `root`):
 ## Torpedo
 
 `TorpedoSectionConfig` - a bay that launches guided, proportional-navigation
-torpedoes dealing blast damage. The shipped `torpedo_section`:
+torpedoes dealing blast damage. The shipped `base/torpedo_section`:
 
 ```ron
 kind: Torpedo((
-    ammo: "Torpedo",
+    ammo: "base/Torpedo",
     render_mesh: Some("dep://base/gltf/bay_tube.glb#Scene0"),
     spawn_offset: (0.0, 0.0, -1.0),
     spawn_rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
@@ -996,8 +996,8 @@ kind: Torpedo((
   and unable to steer at all.
 - `ammunition` - the magazine in torpedoes: `Unlimited` or `Limited(n)`.
 - `reload` - `Disabled`, or the same `Batch((delay, amount))` a turret uses,
-  drawing `Torpedo` items from the ship's inventory. The shipped bay restores
-  one torpedo after ten seconds without a launch, taking one `Torpedo` item
+  drawing `base/Torpedo` items from the ship's inventory. The shipped bay restores
+  one torpedo after ten seconds without a launch, taking one `base/Torpedo` item
   from the ship's stock to do it; with none left the ten seconds does not
   start. Another launch resets that timer. Ammunition is a rate limit, not a
   permanent budget, but a bay must win through its six-round salvo rather than
@@ -1026,11 +1026,11 @@ cases:
 
 `RailgunSectionConfig` - a spinal railgun with no traverse of its own: the HULL
 aims it, and tapping the trigger COMMITS the shot. One ships:
-`railgun_lance_section`, the balanced lance every buildable hull can mount.
+`base/railgun_lance_section`, the balanced lance every buildable hull can mount.
 
 ```ron
 kind: Railgun((
-    ammo: "RailSlug",
+    ammo: "base/RailSlug",
     render_mesh: Some("dep://base/gltf/railgun_lance.glb#Scene0"),
     muzzle_offset: (0.0, 0.0, -1.5),
     charge_seconds: 1.5,
@@ -1153,7 +1153,7 @@ track the gun still charges; it just charges invisibly.
 
 `DockingSectionConfig` - a docking port: a cylindrical, rotationally symmetric
 collar that holds this hull to another one. One ship,
-`docking_port_section`, carried on the port flank of every crewed base hull
+`base/docking_port_section`, carried on the port flank of every crewed base hull
 and on both flanks of the line warship; build a hull with one in the editor, or author your own port on a
 modded craft.
 
@@ -1233,9 +1233,9 @@ dock with a line on the HUD, unless the player owns it.
 section's local `-Z` face. The door opens for a nearby canister that fits the
 cargo, the intake takes one, at any speed, into the ship's
 [inventory](../objects/#inventory), and the Inventory pane's Jettison drops
-canisters out through it. Two ship: `cargo_intake_section`, a 3x2x1 box on
+canisters out through it. Two ship: `base/cargo_intake_section`, a 3x2x1 box on
 the top deck of the mining tug, the salvage hauler and the line warship, door
-up, and `wide_intake_section`, the same box with a 160 m pull at 10 m/s and
+up, and `base/wide_intake_section`, the same box with a 160 m pull at 10 m/s and
 a 28 x 18 m opening. The base intake pulls
 120 m at 8 m/s.
 
@@ -1321,8 +1321,8 @@ on the `-Z` face: that face is the door.
 
 `MiningSectionConfig` - a mining emitter: a beam out of the section's local
 `-Z` face that cuts ore from the nearest asteroid it meets within reach, without a travel lock. Two ship:
-`mining_beam_section`, a 1x1x1 emitter at the tip of the mining tug's bow
-boom, and `long_mining_beam_section`, the same emitter reaching 160 m every
+`base/mining_beam_section`, a 1x1x1 emitter at the tip of the mining tug's bow
+boom, and `base/long_mining_beam_section`, the same emitter reaching 160 m every
 0.8 s.
 
 ```ron
@@ -1385,13 +1385,13 @@ parse. Offer no link point on the `-Z` face: that face is the emitter.
 ## A section in a mod
 
 The example mod (`assets/mods/example/example.content.ron`) overlays the base
-`reinforced_hull_section` - same id, so it REPLACES the base part everywhere
+`base/reinforced_hull_section` - same id, so it REPLACES the base part everywhere
 (editor palette, ships) with more health and a renamed label:
 
 ```ron
 Section((
     base: (
-        id: "reinforced_hull_section",
+        id: "base/reinforced_hull_section",
         name: "Reinforced Hull Section (Example Mod)",
         description: "Base hull, up-armored by the example mod to show section overlay by id.",
         health: 400.0,
@@ -1428,7 +1428,7 @@ carry any mesh paths: build one as a compact list of
 prototype resolves the base's meshes and sounds for you. A mod that brings
 MODELLED craft brings their part prototypes with it, the way The Ledger does. Vary a ship by grade
 with a per-spawn `health` [patch](../ships/) on the parts you want
-weaker - a scavenger flies the same `pdc_kinetic_turret_section` at 60 mount
+weaker - a scavenger flies the same `base/pdc_kinetic_turret_section` at 60 mount
 health - rather than re-authoring the parts. `SectionSource` is `Inline`
 (the full config, for a one-off part) or `Prototype` (a catalog reference, the
 compact reusable form). Every prototype id base ships - with its kind, so you

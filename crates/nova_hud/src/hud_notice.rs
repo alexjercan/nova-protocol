@@ -1347,7 +1347,7 @@ mod tests {
         advance(&mut app, 1.0);
         post(&mut app, HudNotice::objective_done("Hold station"));
         app.update();
-        post(&mut app, pickup("IronOre", 4, 16));
+        post(&mut app, pickup("base/IronOre", 4, 16));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1409,10 +1409,10 @@ mod tests {
     fn the_oldest_pickup_leaves_before_older_text_notices_at_the_cap() {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("UNDOCKED"));
-        post(&mut app, pickup("IronOre", 4, 16));
+        post(&mut app, pickup("base/IronOre", 4, 16));
         post(&mut app, HudNotice::new("DOCK: TOO FAR"));
         app.update();
-        post(&mut app, pickup("HullPlate", 2, 6));
+        post(&mut app, pickup("base/HullPlate", 2, 6));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1453,16 +1453,16 @@ mod tests {
     #[test]
     fn a_fading_pickup_merges_by_item_at_the_bottom_with_a_fresh_dwell_and_latest_total() {
         let mut app = notice_app();
-        post(&mut app, pickup("IronOre", 1_200, 1_210));
+        post(&mut app, pickup("base/IronOre", 1_200, 1_210));
         app.update();
         advance(&mut app, 1.0);
-        post(&mut app, pickup("HullPlate", 2, 6));
+        post(&mut app, pickup("base/HullPlate", 2, 6));
         app.update();
         advance(&mut app, 3.0);
         let original = drawn(&mut app)[0].1;
         assert!(original > 0.0 && original < 1.0);
         app.world_mut().resource_mut::<Time<Virtual>>().pause();
-        post(&mut app, pickup("IronOre", 50, 99));
+        post(&mut app, pickup("base/IronOre", 50, 99));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1482,7 +1482,7 @@ mod tests {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("JOB-1 PAID 300 CR").job());
         post(&mut app, HudNotice::objective_done("Hold station"));
-        post(&mut app, pickup("IronOre", 4, 1_216));
+        post(&mut app, pickup("base/IronOre", 4, 1_216));
         app.update();
         let theme = app.world().resource::<ActiveUiTheme>().clone();
         let world = app.world_mut();
@@ -1756,7 +1756,7 @@ mod tests {
                     "cluster_0_0_0_station_job_0_0_caller",
                     0,
                 ),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 4,
             },
             target: station,
@@ -1768,7 +1768,7 @@ mod tests {
         let short = || SupplyRefused {
             id: id.clone(),
             refusal: SupplyRefusalType::ShortItems {
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 need: 4,
                 have: 1,
             },
@@ -1869,7 +1869,7 @@ mod tests {
 
         app.world_mut().trigger(crossed(
             raider,
-            "PdcRound",
+            "base/PdcRound",
             AmmoReserveWarningType::Low,
             400,
         ));
@@ -1881,7 +1881,7 @@ mod tests {
 
         app.world_mut().trigger(crossed(
             player,
-            "PdcRound",
+            "base/PdcRound",
             AmmoReserveWarningType::Low,
             400,
         ));
@@ -1889,8 +1889,12 @@ mod tests {
         assert_eq!(newest(&mut app).0, "PDC ROUND LOW: 400");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
 
-        app.world_mut()
-            .trigger(crossed(player, "Torpedo", AmmoReserveWarningType::Dry, 0));
+        app.world_mut().trigger(crossed(
+            player,
+            "base/Torpedo",
+            AmmoReserveWarningType::Dry,
+            0,
+        ));
         app.update();
         assert_eq!(newest(&mut app).0, "TORPEDO DRY");
         assert_eq!(app.world().resource::<NoticeCues>().interface, 2);
@@ -1923,8 +1927,8 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         let recipe = RecipeDesign {
             id: RecipeDesignId::from("base/pdc_round"),
-            inputs: vec![("IronOre".into(), 1), ("StoneOre".into(), 1)],
-            output: nova_gameplay::prelude::RecipeOutput::Item("PdcRound".into(), 100),
+            inputs: vec![("base/IronOre".into(), 1), ("base/StoneOre".into(), 1)],
+            output: nova_gameplay::prelude::RecipeOutput::Item("base/PdcRound".into(), 100),
             duration_secs: Some(8.0),
         };
         let line = |end| craft_job_end_line(&items, &recipe, &end);

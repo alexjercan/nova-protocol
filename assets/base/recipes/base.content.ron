@@ -3,12 +3,12 @@
         id: "base/iron_plate",
         inputs: [
             (
-                "IronOre",
+                "base/IronOre",
                 2,
             ),
         ],
         output: Item(
-            "IronPlate",
+            "base/IronPlate",
             1,
         ),
         duration_secs: Some(6.0),
@@ -17,12 +17,12 @@
         id: "base/graphite",
         inputs: [
             (
-                "CarbonOre",
+                "base/CarbonOre",
                 2,
             ),
         ],
         output: Item(
-            "Graphite",
+            "base/Graphite",
             1,
         ),
         duration_secs: Some(6.0),
@@ -31,12 +31,12 @@
         id: "base/water",
         inputs: [
             (
-                "WaterIce",
+                "base/WaterIce",
                 1,
             ),
         ],
         output: Item(
-            "Water",
+            "base/Water",
             1,
         ),
         duration_secs: Some(4.0),
@@ -45,16 +45,16 @@
         id: "base/ceramic",
         inputs: [
             (
-                "StoneOre",
+                "base/StoneOre",
                 2,
             ),
             (
-                "Water",
+                "base/Water",
                 1,
             ),
         ],
         output: Item(
-            "Ceramic",
+            "base/Ceramic",
             1,
         ),
         duration_secs: Some(8.0),
@@ -63,16 +63,16 @@
         id: "base/silicon",
         inputs: [
             (
-                "StoneOre",
+                "base/StoneOre",
                 2,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "Silicon",
+            "base/Silicon",
             1,
         ),
         duration_secs: Some(8.0),
@@ -81,16 +81,16 @@
         id: "base/steel",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 2,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "Steel",
+            "base/Steel",
             1,
         ),
         duration_secs: Some(12.0),
@@ -99,12 +99,12 @@
         id: "base/carbon_fibre",
         inputs: [
             (
-                "Graphite",
+                "base/Graphite",
                 3,
             ),
         ],
         output: Item(
-            "CarbonFibre",
+            "base/CarbonFibre",
             1,
         ),
         duration_secs: Some(16.0),
@@ -113,12 +113,12 @@
         id: "base/frame",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 2,
             ),
         ],
         output: Item(
-            "Frame",
+            "base/Frame",
             1,
         ),
         duration_secs: Some(8.0),
@@ -127,16 +127,16 @@
         id: "base/panel",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 1,
             ),
             (
-                "Ceramic",
+                "base/Ceramic",
                 1,
             ),
         ],
         output: Item(
-            "Panel",
+            "base/Panel",
             1,
         ),
         duration_secs: Some(8.0),
@@ -145,16 +145,16 @@
         id: "base/mechanism",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 2,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "Mechanism",
+            "base/Mechanism",
             1,
         ),
         duration_secs: Some(10.0),
@@ -163,16 +163,16 @@
         id: "base/circuit",
         inputs: [
             (
-                "Silicon",
+                "base/Silicon",
                 1,
             ),
             (
-                "IronPlate",
+                "base/IronPlate",
                 1,
             ),
         ],
         output: Item(
-            "Circuit",
+            "base/Circuit",
             1,
         ),
         duration_secs: Some(10.0),
@@ -181,16 +181,16 @@
         id: "base/nozzle",
         inputs: [
             (
-                "Ceramic",
+                "base/Ceramic",
                 2,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "Nozzle",
+            "base/Nozzle",
             1,
         ),
         duration_secs: Some(10.0),
@@ -199,16 +199,16 @@
         id: "base/capacitor",
         inputs: [
             (
-                "Graphite",
+                "base/Graphite",
                 2,
             ),
             (
-                "Ceramic",
+                "base/Ceramic",
                 1,
             ),
         ],
         output: Item(
-            "Capacitor",
+            "base/Capacitor",
             1,
         ),
         duration_secs: Some(10.0),
@@ -217,16 +217,16 @@
         id: "base/armor_plate",
         inputs: [
             (
-                "Steel",
+                "base/Steel",
                 1,
             ),
             (
-                "Ceramic",
+                "base/Ceramic",
                 1,
             ),
         ],
         output: Item(
-            "ArmorPlate",
+            "base/ArmorPlate",
             1,
         ),
         duration_secs: Some(15.0),
@@ -235,16 +235,16 @@
         id: "base/composite",
         inputs: [
             (
-                "CarbonFibre",
+                "base/CarbonFibre",
                 2,
             ),
             (
-                "Steel",
+                "base/Steel",
                 1,
             ),
         ],
         output: Item(
-            "Composite",
+            "base/Composite",
             1,
         ),
         duration_secs: Some(20.0),
@@ -253,12 +253,12 @@
         id: "base/hull_plate",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 1,
             ),
         ],
         output: Item(
-            "HullPlate",
+            "base/HullPlate",
             1,
         ),
         duration_secs: Some(4.0),
@@ -267,16 +267,16 @@
         id: "base/pdc_round",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 1,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "PdcRound",
+            "base/PdcRound",
             40,
         ),
         duration_secs: Some(8.0),
@@ -285,16 +285,16 @@
         id: "base/repair_kit",
         inputs: [
             (
-                "HullPlate",
+                "base/HullPlate",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
         output: Item(
-            "RepairKit",
+            "base/RepairKit",
             1,
         ),
         duration_secs: Some(12.0),
@@ -303,16 +303,16 @@
         id: "base/medkit",
         inputs: [
             (
-                "Water",
+                "base/Water",
                 2,
             ),
             (
-                "Graphite",
+                "base/Graphite",
                 1,
             ),
         ],
         output: Item(
-            "Medkit",
+            "base/Medkit",
             1,
         ),
         duration_secs: Some(8.0),
@@ -321,24 +321,24 @@
         id: "base/torpedo",
         inputs: [
             (
-                "Steel",
+                "base/Steel",
                 2,
             ),
             (
-                "Nozzle",
+                "base/Nozzle",
                 1,
             ),
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
         ],
         output: Item(
-            "Torpedo",
+            "base/Torpedo",
             1,
         ),
         duration_secs: Some(30.0),
@@ -347,12 +347,12 @@
         id: "base/rail_slug",
         inputs: [
             (
-                "Steel",
+                "base/Steel",
                 1,
             ),
         ],
         output: Item(
-            "RailSlug",
+            "base/RailSlug",
             2,
         ),
         duration_secs: Some(10.0),
@@ -361,20 +361,20 @@
         id: "base/research_pack",
         inputs: [
             (
-                "IronPlate",
+                "base/IronPlate",
                 1,
             ),
             (
-                "Ceramic",
+                "base/Ceramic",
                 1,
             ),
             (
-                "Silicon",
+                "base/Silicon",
                 1,
             ),
         ],
         output: Item(
-            "ResearchPack",
+            "base/ResearchPack",
             1,
         ),
         duration_secs: Some(12.0),
@@ -383,20 +383,20 @@
         id: "base/advanced_research_pack",
         inputs: [
             (
-                "Steel",
+                "base/Steel",
                 1,
             ),
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
         output: Item(
-            "AdvancedResearchPack",
+            "base/AdvancedResearchPack",
             1,
         ),
         duration_secs: Some(20.0),
@@ -405,20 +405,20 @@
         id: "base/expert_research_pack",
         inputs: [
             (
-                "Composite",
+                "base/Composite",
                 1,
             ),
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Capacitor",
+                "base/Capacitor",
                 1,
             ),
         ],
         output: Item(
-            "ExpertResearchPack",
+            "base/ExpertResearchPack",
             1,
         ),
         duration_secs: Some(30.0),
@@ -427,549 +427,549 @@
         id: "base/assemble_reinforced_hull_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("reinforced_hull_section"),
+        output: Section("base/reinforced_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_light_hull_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("light_hull_section"),
+        output: Section("base/light_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_cargo_hull_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("cargo_hull_section"),
+        output: Section("base/cargo_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_tank_hull_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("tank_hull_section"),
+        output: Section("base/tank_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_truss_hull_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
         ],
-        output: Section("truss_hull_section"),
+        output: Section("base/truss_hull_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_solar_panel_section",
         inputs: [
             (
-                "Circuit",
+                "base/Circuit",
                 2,
             ),
             (
-                "Composite",
+                "base/Composite",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
         ],
-        output: Section("solar_panel_section"),
+        output: Section("base/solar_panel_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_capital_bulkhead_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 2,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 3,
             ),
         ],
-        output: Section("capital_bulkhead_section"),
+        output: Section("base/capital_bulkhead_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_basic_thruster_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Nozzle",
+                "base/Nozzle",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("basic_thruster_section"),
+        output: Section("base/basic_thruster_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_vector_thruster_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Nozzle",
+                "base/Nozzle",
                 4,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("vector_thruster_section"),
+        output: Section("base/vector_thruster_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_capital_thruster_section",
         inputs: [
             (
-                "Composite",
+                "base/Composite",
                 2,
             ),
             (
-                "Frame",
+                "base/Frame",
                 6,
             ),
             (
-                "Nozzle",
+                "base/Nozzle",
                 10,
             ),
             (
-                "Panel",
+                "base/Panel",
                 4,
             ),
         ],
-        output: Section("capital_thruster_section"),
+        output: Section("base/capital_thruster_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_basic_controller_section",
         inputs: [
             (
-                "Circuit",
+                "base/Circuit",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("basic_controller_section"),
+        output: Section("base/basic_controller_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_armoured_controller_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Circuit",
+                "base/Circuit",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("armoured_controller_section"),
+        output: Section("base/armoured_controller_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_pdc_kinetic_turret_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("pdc_kinetic_turret_section"),
+        output: Section("base/pdc_kinetic_turret_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_pdc_pierce_turret_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("pdc_pierce_turret_section"),
+        output: Section("base/pdc_pierce_turret_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_pdc_twin_kinetic_turret_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 3,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("pdc_twin_kinetic_turret_section"),
+        output: Section("base/pdc_twin_kinetic_turret_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_pdc_twin_pierce_turret_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 3,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("pdc_twin_pierce_turret_section"),
+        output: Section("base/pdc_twin_pierce_turret_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_torpedo_section",
         inputs: [
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("torpedo_section"),
+        output: Section("base/torpedo_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_lance_torpedo_section",
         inputs: [
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("lance_torpedo_section"),
+        output: Section("base/lance_torpedo_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_dart_torpedo_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Circuit",
+                "base/Circuit",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("dart_torpedo_section"),
+        output: Section("base/dart_torpedo_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_railgun_lance_section",
         inputs: [
             (
-                "Capacitor",
+                "base/Capacitor",
                 3,
             ),
             (
-                "Composite",
+                "base/Composite",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("railgun_lance_section"),
+        output: Section("base/railgun_lance_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_heavy_railgun_section",
         inputs: [
             (
-                "Capacitor",
+                "base/Capacitor",
                 3,
             ),
             (
-                "Composite",
+                "base/Composite",
                 2,
             ),
             (
-                "Frame",
+                "base/Frame",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("heavy_railgun_section"),
+        output: Section("base/heavy_railgun_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_docking_port_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("docking_port_section"),
+        output: Section("base/docking_port_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_wide_docking_port_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("wide_docking_port_section"),
+        output: Section("base/wide_docking_port_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_cargo_intake_section",
         inputs: [
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("cargo_intake_section"),
+        output: Section("base/cargo_intake_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_wide_intake_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Frame",
+                "base/Frame",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 2,
             ),
             (
-                "Panel",
+                "base/Panel",
                 2,
             ),
         ],
-        output: Section("wide_intake_section"),
+        output: Section("base/wide_intake_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_mining_beam_section",
         inputs: [
             (
-                "Capacitor",
+                "base/Capacitor",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("mining_beam_section"),
+        output: Section("base/mining_beam_section"),
         duration_secs: None,
     )),
     Recipe((
         id: "base/assemble_long_mining_beam_section",
         inputs: [
             (
-                "ArmorPlate",
+                "base/ArmorPlate",
                 1,
             ),
             (
-                "Capacitor",
+                "base/Capacitor",
                 1,
             ),
             (
-                "Mechanism",
+                "base/Mechanism",
                 1,
             ),
             (
-                "Panel",
+                "base/Panel",
                 1,
             ),
         ],
-        output: Section("long_mining_beam_section"),
+        output: Section("base/long_mining_beam_section"),
         duration_secs: None,
     )),
 ]

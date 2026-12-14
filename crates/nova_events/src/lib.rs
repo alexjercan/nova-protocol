@@ -1954,7 +1954,7 @@ mod inventory_event_tests {
             other_id: "miner".to_string(),
             other_type_name: SPACESHIP_TYPE_NAME.to_string(),
             trade: ItemTradeType::Sell,
-            item: "StoneOre".to_string(),
+            item: "base/StoneOre".to_string(),
             count: 4,
             price_cr: 12,
         };

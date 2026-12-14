@@ -2736,7 +2736,7 @@ mod tests {
             "a lance with no sounds falls back, it is not wrong"
         );
         let unnamed = RailgunSectionConfig {
-            ammo: "RailSlug".into(),
+            ammo: "base/RailSlug".into(),
             impact_sound: Some(String::new().into()),
             ..default()
         };
@@ -2799,10 +2799,10 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         let pdc = recipe_section(
             &[
-                ("Composite", 1),
-                ("Capacitor", 1),
-                ("Mechanism", 1),
-                ("Panel", 2),
+                ("base/Composite", 1),
+                ("base/Capacitor", 1),
+                ("base/Mechanism", 1),
+                ("base/Panel", 2),
             ],
             0.5,
         );
@@ -2822,13 +2822,21 @@ mod tests {
     #[test]
     fn a_recipe_part_outside_the_parts_category_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
-        recipe_refused(&recipe_section(&[("Rations", 1)], 0.5), &items, "not Parts");
+        recipe_refused(
+            &recipe_section(&[("base/Rations", 1)], 0.5),
+            &items,
+            "not Parts",
+        );
     }
 
     #[test]
     fn a_recipe_part_counted_zero_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
-        recipe_refused(&recipe_section(&[("Panel", 0)], 0.5), &items, "count 0");
+        recipe_refused(
+            &recipe_section(&[("base/Panel", 0)], 0.5),
+            &items,
+            "count 0",
+        );
     }
 
     #[test]
@@ -2836,24 +2844,24 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         for bad in [0.0, -0.5, 1.01, f32::NAN] {
             recipe_refused(
-                &recipe_section(&[("Panel", 2)], bad),
+                &recipe_section(&[("base/Panel", 2)], bad),
                 &items,
                 "outside (0, 1]",
             );
         }
-        let full = recipe_section(&[("Panel", 2)], 1.0);
+        let full = recipe_section(&[("base/Panel", 2)], 1.0);
         assert!(recipe_issues(&full, &items).is_empty());
     }
 
     #[test]
     fn a_recipe_that_keeps_a_part_it_does_not_name_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
-        let mut config = recipe_section(&[("Panel", 2)], 0.5);
-        config.0.base.strip_keep = Some("Panel".into());
+        let mut config = recipe_section(&[("base/Panel", 2)], 0.5);
+        config.0.base.strip_keep = Some("base/Panel".into());
         assert!(recipe_issues(&config, &items).is_empty());
         assert!(lint_strip_keep(&config.0, None, "pdc").is_some());
-        config.0.base.strip_keep = Some("Frame".into());
-        recipe_refused(&config, &items, "strip_keep 'Frame'");
+        config.0.base.strip_keep = Some("base/Frame".into());
+        recipe_refused(&config, &items, "strip_keep 'base/Frame'");
     }
 
     /// A part with a one-credit ask can round to the same bid.
