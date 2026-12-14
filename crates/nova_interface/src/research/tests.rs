@@ -259,7 +259,9 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
         .map(|effect| {
             let hover = match &effect.hover {
                 EffectHoverType::Card(card) => Ok(read(card)),
-                EffectHoverType::About { body, .. } => Err(body.clone()),
+                EffectHoverType::About { sheet, .. } => {
+                    Err((sheet.title.clone(), sheet.about.clone()))
+                }
             };
             (effect.label, effect.kind, hover)
         })
@@ -280,7 +282,10 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             (
                 "10% faster crafting".to_string(),
                 "Bonus",
-                Err("10% faster crafting\nsteel for tests.".to_string())
+                Err((
+                    "10% faster crafting".to_string(),
+                    "steel for tests.".to_string()
+                ))
             ),
         ]
     );

@@ -9,7 +9,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::GameSections;
 use nova_ui::{
-    prelude::{StateChipType, TimeBar, TooltipCard},
+    prelude::{StateChipType, TimeBar, TooltipCard, TooltipSheet},
     theme::UiColorType,
 };
 
@@ -507,15 +507,20 @@ impl ResearchContent<'_> {
             } else {
                 (self.icons.research_bonus.clone(), UiColorType::Nav)
             };
-            let body = if description.is_empty() || description == label {
-                label.clone()
+            // A description that only repeats the effect adds no sentence.
+            let about = if description == label {
+                String::new()
             } else {
-                format!("{label}\n{description}")
+                description.to_string()
             };
             EffectRow {
+                hover: EffectHoverType::About {
+                    sheet: TooltipSheet::note(label.clone(), about),
+                    icon,
+                    tone,
+                },
                 label,
                 kind,
-                hover: EffectHoverType::About { body, icon, tone },
             }
         };
         if let Some(text) = effect.craft_speed_text() {
@@ -614,9 +619,10 @@ pub(crate) enum EffectHoverType {
     /// The item or the section the effect opens, over its recipe. The row
     /// takes the card's icon.
     Card(TooltipCard),
-    /// A tier or bonus with its own symbol and an explanation.
+    /// A tier or bonus with its own symbol, hovering the effect as a title
+    /// over the node's description.
     About {
-        body: String,
+        sheet: TooltipSheet,
         icon: Handle<Image>,
         tone: UiColorType,
     },

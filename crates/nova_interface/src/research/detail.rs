@@ -9,7 +9,7 @@
 //!
 //! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
-//! recipe; another effect hovers the node's description.
+//! recipe; another effect hovers its name over the node's description.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -189,8 +189,8 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
             line.insert(card.clone());
             (card.item.icon.clone(), card.item.tone)
         }
-        EffectHoverType::About { body, icon, tone } => {
-            line.insert(Tooltip(body.clone()));
+        EffectHoverType::About { sheet, icon, tone } => {
+            line.insert(sheet.clone());
             (icon.clone(), *tone)
         }
     };
