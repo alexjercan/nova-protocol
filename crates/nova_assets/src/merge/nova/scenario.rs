@@ -44,8 +44,12 @@ fn lower(
     scenario: Option<&ast::ScenarioDecl>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
+    let global = scenario.is_none();
     let name = match handler.event.as_str() {
         "OnTimer" => EventConfig::OnTimerEnd,
+        // v5 names the global mining event `OnAsteroidMined`; it runs on the
+        // scenario `OnMined` the pulse fires.
+        "OnAsteroidMined" if global => EventConfig::OnMined,
         event => EventConfig::ALL
             .into_iter()
             .find(|name| name.name() == event)
@@ -59,7 +63,7 @@ fn lower(
         filters: handler
             .filters
             .iter()
-            .map(|call| filter(name, call))
+            .map(|call| filter(name, global, call))
             .collect::<Result<_, _>>()?,
         actions: handler
             .actions
@@ -69,8 +73,14 @@ fn lower(
     })
 }
 
-fn filter(event: EventConfig, call: &ast::CallExpr) -> Result<EventFilterConfig, String> {
+fn filter(
+    event: EventConfig,
+    global: bool,
+    call: &ast::CallExpr,
+) -> Result<EventFilterConfig, String> {
     match call.name.as_str() {
+        "item" if global && event == EventConfig::OnItemUsed => payload_filter(call, "item"),
+        "asteroid" if global && event == EventConfig::OnMined => payload_filter(call, "asteroid"),
         "id" => {
             let args = Args::new(call, &["id"])?;
             Ok(EventFilterConfig::Entity(EntityFilterConfig {
@@ -114,6 +124,22 @@ fn entity_type(args: &Args<'_>, key: &str) -> Result<Option<String>, String> {
         Some(Str(value) | Ident(value)) => Ok(Some(value.clone())),
         _ => Err(args.bad(key, "an entity type name")),
     }
+}
+
+/// A global `<field>(id = <design>)` filter: the payload's `<field>` equals
+/// the design id. A payload without the field fails the filter closed.
+fn payload_filter(call: &ast::CallExpr, field: &str) -> Result<EventFilterConfig, String> {
+    let args = Args::new(call, &["id"])?;
+    let id = args.slash("id")?;
+    let term = |factor| VariableExpressionNode::new_term(VariableTermNode::new_factor(factor));
+    Ok(EventFilterConfig::Expression(ExpressionFilterConfig(
+        VariableConditionNode::new_equals(
+            term(VariableFactorNode::new_event_field(field)),
+            term(VariableFactorNode::new_literal(VariableLiteral::String(
+                id.to_string(),
+            ))),
+        ),
+    )))
 }
 
 fn damage_filter(call: &ast::CallExpr) -> Result<EventFilterConfig, String> {

@@ -465,7 +465,9 @@ impl NovaMinedCanisters {
 }
 
 enum BeamLoot {
+    /// The key a `.nova` `OnAsteroidMined` engine handler matched.
     Nova(String),
+    /// The RON ore the rock pays.
     Legacy(ItemDesignId),
 }
 
@@ -697,7 +699,10 @@ fn aim_beam(
 }
 
 /// Fire `OnMined` for one pulse that flipped `corners`: the rock is the
-/// passive subject, the ship whose beam cut it the other party.
+/// passive subject, the ship whose beam cut it the other party. A RON ore
+/// rock names its ore `item`; a `.nova` rock names no item, since its yield is
+/// the cargo its handler rolled, and names the `asteroid` key that handler
+/// matched.
 ///
 /// A rock or ship without a scenario id (a code-built fixture) is skipped
 /// with a debug line, not a payload with empty keys: the entity filter fails
@@ -710,8 +715,9 @@ fn fire_on_mined(
     ship: Entity,
     corners: u32,
 ) {
-    let BeamLoot::Legacy(item) = &aim.loot else {
-        return;
+    let (item, asteroid) = match &aim.loot {
+        BeamLoot::Legacy(item) => (Some(item.to_string()), None),
+        BeamLoot::Nova(key) => (None, Some(key.clone())),
     };
     let (Ok((rock_id, _)), Ok((ship_id, ship_type_name))) = (q_ids.get(aim.rock), q_ids.get(ship))
     else {
@@ -725,8 +731,9 @@ fn fire_on_mined(
         id: rock_id.0.clone(),
         other_id: ship_id.0.clone(),
         other_type_name: ship_type_name.0.clone(),
-        item: item.to_string(),
+        item,
         count: corners,
+        asteroid,
     });
 }
 
@@ -1399,12 +1406,39 @@ mod tests {
     #[derive(Resource, Default)]
     struct Remeshes(u32);
 
+    /// Every `OnMined` payload fired, in order.
+    #[derive(Resource, Default)]
+    struct Mined(Vec<serde_json::Value>);
+
+    impl Mined {
+        /// The `count` of each event, in order.
+        fn counts(&self) -> Vec<u32> {
+            self.0
+                .iter()
+                .map(|data| u32::try_from(data["count"].as_u64().unwrap()).unwrap())
+                .collect()
+        }
+    }
+
+    /// The corners of each pulse that flipped any, in order: the pulses that
+    /// must each fire one `OnMined`.
+    fn mined_pulses(pulses: &Pulses) -> Vec<u32> {
+        pulses
+            .0
+            .iter()
+            .filter_map(|(_, outcome)| outcome.ok().filter(|corners| *corners > 0))
+            .collect()
+    }
+
     /// Every sound played, in order: its category, whether it was placed at a
     /// live beam hit, whether it was placed at an emitter face, and the path
     /// it loads.
     #[derive(Resource, Default)]
     struct Played(Vec<(SoundCategoryType, bool, bool, Option<String>)>);
 
+    /// A dispatched handler on the same rock rides beside the engine form:
+    /// the drop stays the one rolled stock, and each pulse that flips corners
+    /// fires one `OnMined` that names the matched rock and no item.
     #[test]
     fn an_exact_nova_asteroid_handler_ejects_the_rolled_stock_after_remesh() {
         use nova_lang::{
@@ -1419,6 +1453,10 @@ cargo demo/drop { items = [{ item = demo/ore, qty = 4 }] }
 on OnAsteroidMined {
   filter asteroid(id = demo/rock)
   spawn_canister(cargo = demo/drop)
+}
+on OnAsteroidMined {
+  filter asteroid(id = demo/rock)
+  narrative_cue(text = "Cut.")
 }
 "#,
         )
@@ -1467,6 +1505,90 @@ on OnAsteroidMined {
         assert_eq!(ore_in_world(app.world_mut(), &id), 4);
         assert_eq!(ore_in_world(app.world_mut(), &"StoneOre".into()), 0);
         assert!(app.world().resource::<Remeshes>().0 > 0);
+        let corners = mined_pulses(app.world().resource::<Pulses>());
+        let mined = app.world().resource::<Mined>();
+        assert!(
+            !corners.is_empty(),
+            "delivery guard: no pulse flipped corners"
+        );
+        assert_eq!(mined.counts(), corners);
+        for data in &mined.0 {
+            assert_eq!(data["id"], "demo/rock");
+            assert_eq!(data["other_id"], "player");
+            assert_eq!(data["asteroid"], "demo/rock");
+            assert!(data.get("item").is_none(), "{data}");
+        }
+    }
+
+    /// A RON ore rock keeps its legacy yield and payload under a world whose
+    /// only `OnAsteroidMined` handler is dispatched and unfiltered: the
+    /// handler does not claim the rock, so it still pays stone ore per
+    /// flipped corner. Each pulse that flips corners fires one `OnMined` with
+    /// the ore as `item` and no `asteroid`; a pulse that flips none fires
+    /// nothing.
+    #[test]
+    fn a_dispatched_mined_handler_leaves_a_ron_rock_paying_and_reporting_its_ore() {
+        use nova_lang::{
+            compile::{compile_world, ModPackage},
+            parser::parse_nova,
+        };
+        let file = parse_nova(
+            r#"
+on OnAsteroidMined {
+  narrative_cue(text = "Cut.")
+}
+"#,
+        )
+        .unwrap();
+        let mut app = mining_app();
+        app.insert_resource(GameNovaWorld(
+            compile_world(&[ModPackage {
+                id: "demo".into(),
+                dependencies: vec![],
+                files: vec![file],
+            }])
+            .unwrap(),
+        ));
+        let (_, node) = spawn_rock(&mut app, KIND_ROCK);
+        let ship = spawn_player(&mut app, node, 5.0);
+        let emitter = spawn_emitter(&mut app, ship, Vec3::ZERO, 0.0, 1.0);
+        app.world_mut()
+            .entity_mut(emitter)
+            .insert(MiningSectionHeld(true));
+        for _ in 0..FRAME_CAP {
+            app.update();
+            if app.world().resource::<Pulses>().paid() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+
+        let pulses = app.world().resource::<Pulses>();
+        let paid = pulses.paid();
+        assert!(paid > 0, "the held beam never took material");
+        assert!(
+            pulses.0.iter().any(|(_, outcome)| *outcome == Ok(0)),
+            "delivery guard: no pulse flipped zero corners"
+        );
+        let corners = mined_pulses(pulses);
+        let mined = app.world().resource::<Mined>();
+        assert_eq!(mined.counts(), corners);
+        for data in &mined.0 {
+            assert_eq!(
+                *data,
+                serde_json::json!({
+                    "id": "rock",
+                    "other_id": "player",
+                    "other_type_name": "spaceship",
+                    "item": "StoneOre",
+                    "count": data["count"],
+                })
+            );
+        }
+        assert_eq!(
+            ore_in_world(app.world_mut(), &ItemDesignId::from("StoneOre")),
+            paid
+        );
     }
 
     fn asteroid_drop_fixture() -> GameCargoTables {
@@ -1511,11 +1633,19 @@ on OnAsteroidMined {
         app.init_resource::<Pulses>();
         app.init_resource::<Remeshes>();
         app.init_resource::<Played>();
+        app.init_resource::<Mined>();
         app.insert_resource(test_items());
         app.insert_resource(asteroid_drop_fixture());
         app.init_asset::<AudioSource>();
         app.add_observer(|pulse: On<MiningPulse>, mut pulses: ResMut<Pulses>| {
             pulses.0.push((pulse.entity, pulse.outcome));
+        });
+        app.add_observer(|event: On<GameEvent>, mut mined: ResMut<Mined>| {
+            if event.name() == OnMinedEvent::name() {
+                mined
+                    .0
+                    .push(event.info().data.clone().expect("OnMined has a payload"));
+            }
         });
         app.add_observer(
             |sfx: On<PlaySound>,
@@ -1649,8 +1779,8 @@ on OnAsteroidMined {
         }
     }
 
-    /// A player ship with no travel lock whose centre is `gap` engine units
-    /// plus half a cell off the rock collider's `+X` bound.
+    /// A player ship `player` with no travel lock whose centre is `gap`
+    /// engine units plus half a cell off the rock collider's `+X` bound.
     fn spawn_player(app: &mut App, node: Entity, gap: f32) -> Entity {
         let aabb = *app
             .world()
@@ -1660,6 +1790,8 @@ on OnAsteroidMined {
         app.world_mut()
             .spawn((
                 PlayerSpaceshipMarker,
+                EntityId("player".to_string()),
+                EntityTypeName("spaceship".to_string()),
                 Transform::from_xyz(aabb.max.x + gap + 0.5, centre.y, centre.z),
                 Visibility::default(),
             ))
@@ -2012,6 +2144,7 @@ on OnAsteroidMined {
             let item = ItemDesignId::from(item);
             assert_eq!(ore_in_world(world, &item), 0, "{item:?}");
         }
+        assert!(world.resource::<Mined>().0.is_empty());
     }
 
     /// A 5 m rock `near` of `near_kind` whose centre is 35 m off the `+X`
@@ -2238,6 +2371,7 @@ on OnAsteroidMined {
             assert!(world.get::<AsteroidField>(node).is_none());
             assert!(world.get::<MinedOre>(node).is_none());
             assert!(world.get::<MiningBeamHit>(emitter).is_none());
+            assert!(world.resource::<Mined>().0.is_empty());
         }
 
         let mut app = mining_app();

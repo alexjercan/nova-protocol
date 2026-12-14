@@ -155,6 +155,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Mods may list `.nova` files in the bundle manifest: the game compiles them and loads them beside RON content, and reports each compile error at load. Base content is still RON.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. A `once` handler fires once per run, kept across Load.
+- New `OnItemUsed` scenario event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
+- `OnMined` from a `.nova` asteroid carries `asteroid` in place of `item`, and fires per pulse that cuts the rock.
 - A `.nova` `faction_profile` names a style per ship role and for stations, worn by its generated hulls. The compiler refuses role `blueprints` and `name_variants` for now.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 - `.nova` sections now build generated ships, credited to the mod that wins the id. Load refuses one with a socket on its exit face; an id in both RON and `.nova` stops the open world.

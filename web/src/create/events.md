@@ -1,7 +1,7 @@
 # Events
 
 Everything that can fire a handler. A handler's `name:` field names one of
-the FIFTY-ONE event kinds below, written bare (they are unit variants):
+the FIFTY-THREE event kinds below, written bare (they are unit variants):
 `name: OnStart`, `name: OnEnter`, and so on. When the event fires, the
 handler's [filters](../filters/) gate it and its [actions](../actions/) run.
 
@@ -48,12 +48,13 @@ The whole vocabulary at a glance:
 | [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type_name` | that ship picks the same order back up |
 | [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type_name` | an unfinished order is cleared or replaced |
 | [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type_name` | an order can no longer be flown |
-| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | a mining pulse frees ore from a rock |
+| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type_name`, `item` or `asteroid`, `count` | a mining pulse flips corners of a rock |
 | [`OnPickedUp`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
 | [`OnJettisoned`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
 | [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type_name`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
 | [`OnCreditsChanged`](#hold-events) | `id`, `type_name`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
 | [`OnRepaired`](#hold-events) | `id`, `type_name`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
+| [`OnItemUsed`](#hold-events) | `id`, `type_name`, `item` | a ship uses an item: the use takes it and starts its effect |
 | [`OnRebuilt`](#hold-events) | `id`, `type_name`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one |
 | [`OnAdded`](#hold-events) | `id`, `type_name`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
 | [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift |
@@ -890,18 +891,19 @@ To react to a dock with anything, omit `id` and keep `other_id`.
 
 ## Hold events
 
-Fifteen edges report what a ship's cargo and purse do. Each fires ONCE per
+Fourteen edges report what a ship's cargo and purse do. Each fires ONCE per
 occurrence from the system that did the work, never from a poll of the
 inventory, so a handler counts occurrences, not frames.
 
 | event | `id` is | `other_id` is | extra fields |
 |---|---|---|---|
-| `OnMined` | the rock | the mining ship | `item`, `count` (corners the pulse freed) |
+| `OnMined` | the rock | the mining ship | `item` (the ore of a rock with a RON kind table), or `asteroid` (the `.nova` asteroid whose `OnAsteroidMined` drops its cargo), `count` (corners the pulse flipped) |
 | `OnPickedUp` | the ship whose intake took the stack | none | `canister`, `item`, `count` |
 | `OnJettisoned` | the ship whose intake dropped the stack | none | `canister`, `item`, `count` |
 | `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |
 | `OnCreditsChanged` | the ship whose purse moved | none | `previous_cr`, `current_cr`, `delta_cr` (signed), `cause` (`Trade`, `Take`, `Rebuild`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
 | `OnRepaired` | the repaired ship | none | `section` (the Hull pane code, `CTL-1`), `item`, `count` (plates the job fitted; one event when the job ends, stops or is cancelled with at least one plate fitted) |
+| `OnItemUsed` | the ship that used the item | none | `item` (one taken from the cargo) |
 | `OnRebuilt` | the rebuilt ship | none | `section` (the code the lost section had, `PDC-1`), `parts` (every recipe part, item id to count; for an SOS rescue, only those taken from the cargo), `price_cr` (work plus bought parts; for an SOS rescue, the section's share of the charge after the fee) |
 | `OnAdded` | the refitted ship | none | `section` (the new section's Hull pane code, `PDC-3`), `part` (its section prototype id), `at` and `point` (the code and socket id it mounts on), `parts` (every part of its recipe), `price_cr` (work plus bought parts) |
 | `OnEscortHired` | the ship that hired | none | `escort` (the worker's generated id), `hull` (its name), `price_cr` (one shift's job fee) |
@@ -919,8 +921,15 @@ station is stored at. The
 single-ship events name the ship the cargo or purse belongs to.
 
 `OnMined` fires per paying pulse: a pulse that flips no corner is silent, and
-`count` is the corners it did flip, which is the ore that lands in the cargo
-only if the intake catches the chips. `OnPickedUp` and `OnJettisoned` fire
+`count` is the corners it did flip. On a rock with a RON kind table that is
+the ore that lands in the cargo, if the intake catches the chips. A rock whose
+`.nova` `OnAsteroidMined` handler drops its cargo yields no ore per corner: its
+event carries `asteroid` and no `item`, so a filter on `event.item` never
+passes on it.
+
+`OnItemUsed` fires once per use that takes the item and starts its effect,
+from the Inventory pane's `Use`. A refused use (an effect already running,
+nothing to repair, no item held) takes nothing and raises nothing. `OnPickedUp` and `OnJettisoned` fire
 once per STACK: a canister holding two item kinds raises two events with the
 same `canister`. A ship with room for only part of a canister takes whole
 items and raises `OnPickedUp` with the `count` it took; the rest is picked up

@@ -1225,8 +1225,14 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     }
 
     // ---- 13. Refuse Global Handlers the Runtime Does Not Run; Derive Usable Items ----
+    // Only engine forms make an item usable or a rock yield: a dispatched
+    // handler runs after a use or a pulse the engine forms committed.
     let mut usable_items = BTreeSet::new();
-    for (handler, location) in global_events.iter().zip(&global_event_sources) {
+    let mut mined = MinedAsteroids::default();
+    // A handler refused on its own gets no reachability refusal on top.
+    let mut refused = BTreeSet::new();
+    for (index, (handler, location)) in global_events.iter().zip(&global_event_sources).enumerate()
+    {
         let start = errors.len();
         errors.extend(global_handler_errors(
             handler,
@@ -1234,14 +1240,56 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
             &asteroids,
             &cargo_tables,
         ));
-        if errors.len() == start && handler.event == "OnItemUsed" {
-            if let Some(CallArgValue::SlashId(item_id)) = handler
-                .filters
-                .first()
-                .and_then(|filter| filter.arg("id", 0))
-            {
-                usable_items.insert(item_id.clone());
+        if errors.len() == start
+            && global_handler_runner(handler) == GlobalHandlerRunnerType::Engine
+        {
+            match handler.event.as_str() {
+                "OnItemUsed" => {
+                    if let Some(item_id) = engine_filter_id(handler, "item") {
+                        usable_items.insert(item_id.clone());
+                    }
+                }
+                "OnAsteroidMined" => match engine_filter_id(handler, "asteroid") {
+                    Some(asteroid) => {
+                        mined.ids.insert(asteroid.clone());
+                    }
+                    None => mined.any = true,
+                },
+                _ => {}
             }
+        }
+        if errors.len() != start {
+            refused.insert(index);
+        }
+        locate_errors(&mut errors[start..], location);
+    }
+    for (index, (handler, location)) in global_events.iter().zip(&global_event_sources).enumerate()
+    {
+        if refused.contains(&index)
+            || global_handler_runner(handler) != GlobalHandlerRunnerType::Dispatcher
+        {
+            continue;
+        }
+        let start = errors.len();
+        let reached = match handler.event.as_str() {
+            "OnItemUsed" => engine_filter_id(handler, "item")
+                .filter(|item| !usable_items.contains(*item))
+                .map(|item| format!("no engine `OnItemUsed` handler makes `{item}` usable")),
+            "OnAsteroidMined" => engine_filter_id(handler, "asteroid")
+                .filter(|asteroid| !mined.any && !mined.ids.contains(*asteroid))
+                .map(|asteroid| {
+                    format!("no engine `OnAsteroidMined` handler drops cargo for `{asteroid}`")
+                }),
+            _ => None,
+        };
+        if let Some(why) = reached {
+            errors.push(CompileError::new(
+                "unreachable_global_handler",
+                format!(
+                    "global `on {}`: {why}, so this dispatched handler would never run",
+                    handler.event
+                ),
+            ));
         }
         locate_errors(&mut errors[start..], location);
     }
@@ -1281,6 +1329,27 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         anchor_prices,
         usable_items,
     })
+}
+
+/// The asteroids the engine `OnAsteroidMined` forms make yield: any rock, or
+/// the named designs.
+#[derive(Default)]
+struct MinedAsteroids {
+    any: bool,
+    ids: BTreeSet<SlashId>,
+}
+
+/// The `id` of `handler`'s `<name>(id = ...)` filter, the one filter an
+/// `OnItemUsed` or `OnAsteroidMined` handler may carry.
+fn engine_filter_id<'a>(handler: &'a EventHandler, name: &str) -> Option<&'a SlashId> {
+    handler
+        .filters
+        .iter()
+        .find(|filter| filter.name == name)
+        .and_then(|filter| match filter.arg("id", 0) {
+            Some(CallArgValue::SlashId(id)) => Some(id),
+            _ => None,
+        })
 }
 
 /// The global handler events the runtime runs. Every other event, filter,
@@ -1325,15 +1394,22 @@ pub enum GlobalHandlerRunnerType {
 }
 
 /// Which runtime runs `handler`. An `OnItemUsed` or `OnAsteroidMined`
-/// handler, an `OnDestroyed` handler with a `spawn_canister` and an
+/// handler runs in the engine unless it has actions and every one is a
+/// dispatch action; an `OnDestroyed` handler with a `spawn_canister` and an
 /// `OnDamage` handler with a `destroy_ship` run in the engine; every other
-/// global handler runs in the scenario dispatcher. The engine forms collapse
-/// a ship and eject its hold inside the damage and destruction systems, so
-/// the dispatcher's `destroy_ship` is not the same action there.
+/// global handler runs in the scenario dispatcher. The engine forms repair,
+/// drop cargo, collapse a ship and eject its hold inside their systems, so
+/// the dispatcher's `destroy_ship` is not the same action there, and a
+/// dispatched handler never decides what a use or a pulse yields.
 pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType {
     let has = |name: &str| handler.actions.iter().any(|action| action.name == name);
+    let dispatches_only = !handler.actions.is_empty()
+        && handler
+            .actions
+            .iter()
+            .all(|action| GLOBAL_DISPATCH_ACTIONS.contains(&action.name.as_str()));
     match handler.event.as_str() {
-        "OnItemUsed" | "OnAsteroidMined" => GlobalHandlerRunnerType::Engine,
+        "OnItemUsed" | "OnAsteroidMined" if !dispatches_only => GlobalHandlerRunnerType::Engine,
         "OnDestroyed" if has("spawn_canister") => GlobalHandlerRunnerType::Engine,
         "OnDamage" if has("destroy_ship") => GlobalHandlerRunnerType::Engine,
         _ => GlobalHandlerRunnerType::Dispatcher,
@@ -1392,6 +1468,14 @@ fn global_handler_errors(
     };
     let mut found: Vec<(&'static str, String)> = Vec::new();
     if runner == GlobalHandlerRunnerType::Dispatcher {
+        // The one design filter of a dispatched `OnItemUsed` or
+        // `OnAsteroidMined`; the scenario lowering matches it on the payload.
+        let design = match event {
+            "OnItemUsed" => Some(("item", items.keys().collect::<BTreeSet<_>>())),
+            "OnAsteroidMined" => Some(("asteroid", asteroids.keys().collect())),
+            _ => None,
+        };
+        let mut designs = 0;
         for filter in &handler.filters {
             match filter.name.as_str() {
                 "entity" | "id" => {}
@@ -1400,11 +1484,45 @@ fn global_handler_errors(
                         found.push(unsupported_filter(filter, &why));
                     }
                 }
+                name if design.as_ref().is_some_and(|(design, _)| *design == name) => {
+                    designs += 1;
+                    let known = &design.as_ref().expect("matched a design filter").1;
+                    match filter.args.as_slice() {
+                        [CallArg {
+                            name: Some(arg),
+                            value: CallArgValue::SlashId(id),
+                        }] if arg == "id" => {
+                            if !known.contains(id) {
+                                found.push((
+                                    if name == "item" {
+                                        "unknown_item"
+                                    } else {
+                                        "unknown_asteroid"
+                                    },
+                                    format!(
+                                        "filter `{name}` at {} names unknown {name} `{id}`",
+                                        filter.span
+                                    ),
+                                ));
+                            }
+                        }
+                        _ => found.push(unsupported_filter(
+                            filter,
+                            &format!("expects exactly `{name}(id = <{name}>)`"),
+                        )),
+                    }
+                    if designs == 2 {
+                        found.push(unsupported_filter(
+                            filter,
+                            &format!("a handler takes at most one `{name}(...)` filter"),
+                        ));
+                    }
+                }
                 _ => {
-                    let expr = if event == "OnDamage" {
-                        " or `expr(...)`"
-                    } else {
-                        ""
+                    let expr = match (event, &design) {
+                        ("OnDamage", _) => " or `expr(...)`".to_string(),
+                        (_, Some((design, _))) => format!(" or `{design}(id = ...)`"),
+                        _ => String::new(),
                     };
                     let why = format!(
                         "a dispatched `{event}` handler filters on `entity(...)` or `id(...)`{expr}"
@@ -1493,7 +1611,7 @@ fn global_handler_errors(
                     _ => found.push(unsupported_action(
                         action,
                         "the runtime runs only `repair_section` and `consume_item` for \
-                         `OnItemUsed`",
+                         `OnItemUsed`; a dispatched action runs in its own handler",
                     )),
                 }
             }
@@ -1554,7 +1672,7 @@ fn global_handler_errors(
                     _ => found.push(unsupported_action(
                         action,
                         "the runtime runs only `spawn_canister(cargo = <cargo table>)` for \
-                         `OnAsteroidMined`",
+                         `OnAsteroidMined`; a dispatched action runs in its own handler",
                     )),
                 }
             }

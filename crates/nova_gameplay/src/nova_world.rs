@@ -17,7 +17,10 @@ use nova_lang::{
         CallArgValue, CallExpr, CargoConsts, CargoDecl, HullRepairDecl, IdPattern, SalvageConsts,
         SlashId,
     },
-    compile::{CompiledWorld, PriceQuote, ResearchBand, UnlockerSource},
+    compile::{
+        global_handler_runner, CompiledWorld, GlobalHandlerRunnerType, PriceQuote, ResearchBand,
+        UnlockerSource,
+    },
     expr::{eval_expr, eval_predicate, EvalError, ExprValue},
 };
 
@@ -87,12 +90,15 @@ impl GameNovaWorld {
         self.0.anchor_prices.get(item_id).copied()
     }
 
-    /// Returns cargo tables spawned by matching global `OnAsteroidMined` handlers.
-    /// A matching handler with no cargo actions returns `Some` of an empty vector.
+    /// Returns cargo tables spawned by matching engine `OnAsteroidMined`
+    /// handlers. A matching handler with no cargo actions returns `Some` of an
+    /// empty vector. A dispatched handler never matches: it runs after a pulse
+    /// and decides nothing about its yield.
     pub fn asteroid_mined_tables(&self, asteroid_id: &str) -> Option<Vec<&CargoDecl>> {
         let mut matched = false;
         let tables = self.0.global_events.iter()
             .filter(|handler| handler.event == "OnAsteroidMined")
+            .filter(|handler| global_handler_runner(handler) == GlobalHandlerRunnerType::Engine)
             .filter(|handler| handler.filters.iter().all(|filter| {
                 filter.name == "asteroid"
                     && matches!(filter.arg("id", 0), Some(CallArgValue::SlashId(id)) if id.as_str() == asteroid_id)

@@ -32,8 +32,7 @@ pub mod preload;
 pub(crate) mod trackers;
 mod wake;
 
-use bridges::register_bridged_events;
-pub(crate) use bridges::register_interface_opened;
+pub(crate) use bridges::{register_bridged_events, register_interface_opened};
 use camera::register_scripted_camera;
 pub(crate) use camera::{saved_camera_shot, ResumedCameraShot};
 pub use camera::{
@@ -875,9 +874,9 @@ impl Plugin for ScenarioLoaderPlugin {
         app.add_observer(on_next_input);
         app.add_observer(unload_scenario);
 
-        // Events bridged from gameplay events. Observers, so each fires in
-        // the command flush of the system that raised the gameplay event,
-        // with no ordering against it.
+        // Events bridged from gameplay events. Observers fire in the command
+        // flush of the system that raised the gameplay event; the item-use
+        // bridge reads a message, so it is a system after the use.
         register_bridged_events(app);
         // The interface opening is a state transition: a system on it.
         register_interface_opened(app);

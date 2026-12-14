@@ -1092,6 +1092,11 @@ pane reports pushed under the interface pause arrive on the first fixed tick
 after it closes. `OnMined` has no queue: `pulse_mining_beams` (`mining.rs`)
 fires it per pulse that flips at least one corner, with the rock as `id` and
 the miner as `other_id`, because the pulse is already a scenario-crate system.
+A rock with RON ore names it as `item`. A rock that an engine `.nova`
+`OnAsteroidMined` handler claims (`GameNovaWorld::asteroid_mined_tables`) pays
+no ore per corner, so its event has no `item` and names the claimed key as
+`asteroid`: the design id, else the scenario id. A dispatched handler never
+claims a rock, so it cannot change a yield.
 
 The job events cross by OBSERVER, not by queue, because their owners already
 raise a gameplay event at each step: the Jobs pane (`nova_interface`) raises
@@ -1147,6 +1152,15 @@ one event per message on the frame the cell changed. The tracker posts no
 message on the frame a `WorldConfig` is armed, so the cell a New Game, a Load
 or a Retry starts in fires nothing.
 
+`OnItemUsed` crosses by message. `use_consumables` (`nova_ship`) writes one
+`ConsumableUsed` per use request, and `fire_item_used` (`loader/bridges.rs`)
+reads them after `ConsumableSystems`. Only a `Started` use, which took the item
+and started its effect, fires the event; a refusal fires none. A ship root
+with no `EntityId` or `EntityTypeName` still uses the item and fires nothing.
+Every ship spawned from a scenario object has both, so only a code-built rig
+lacks them. An engine `.nova` `OnItemUsed` handler makes the item usable
+(`CompiledWorld::usable_items`); a dispatched one only runs after the use.
+
 `OnInterfaceOpened` is fired by `fire_interface_opened` (`loader/bridges.rs`)
 on the `PauseStates` transition from `Unpaused` to `Interface`, so a return to
 the interface from the command modal and a Load fire nothing. The open world
@@ -1163,7 +1177,8 @@ completes its held `take_a_job` objective there.
   `OnDestroyed` from `objects/asteroid_carve.rs` when its field is exhausted,
   the hold events from `track_ship_inventory_reports` in `trackers.rs`,
   `OnMined` from `mining.rs`, the job events and `OnRelationChanged` from the
-  observers in `loader/bridges.rs`, and `OnSectorEntered` from `nova_world`'s
+  observers in `loader/bridges.rs`, `OnItemUsed` from `fire_item_used` there,
+  and `OnSectorEntered` from `nova_world`'s
   `fire_sector_entered`). An event only a generated world can raise also gets a
   row in `GENERATED_WORLD_ONLY`. A new occurrence below `nova_scenario` pushes a
   `ShipInventoryReport` variant; it does not get a second queue.

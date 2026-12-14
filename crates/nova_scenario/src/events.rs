@@ -256,6 +256,7 @@ scenario_events! {
     /// A mining pulse carved ore off an asteroid (`id` = the asteroid, other
     /// = the mining ship; `item`, `count` = the ore and the units). One event
     /// per pulse that flips at least one corner; a barren rock fires nothing.
+    /// A `.nova` rock has no `item` and names its `asteroid` key.
     OnMined => OnMinedEvent { label: "On Mined", category: Trade },
     /// A cargo intake took a canister into a hold (`id` = the ship; `canister`,
     /// `item`, `count`). One event per stack the canister carried.
@@ -279,6 +280,9 @@ scenario_events! {
     /// pane code such as `HULL-3`, `item`, `count` = plates spent). Once per
     /// repair that spends at least one plate.
     OnRepaired => OnRepairedEvent { label: "On Repaired", category: Trade },
+    /// A ship used one consumable item and its effect started (`id` = the
+    /// ship; `item`). A refused use fires nothing.
+    OnItemUsed => OnItemUsedEvent { label: "On Item Used", category: Trade },
     /// A Hull pane rebuild at a docked station put a lost section back (`id`
     /// = the ship; `section` = the pane code such as `PDC-1`, `parts` = every
     /// part spent, `price_cr` = credits paid). Once per rebuild.

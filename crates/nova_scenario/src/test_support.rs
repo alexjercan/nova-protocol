@@ -54,6 +54,12 @@ pub fn open_scenario_run(app: &mut App, scenario: &ScenarioConfig, resumed: Opti
     crate::loader::open_scenario_run(app.world_mut(), scenario, resumed);
 }
 
+/// Fire the scenario events bridged from gameplay events in a rig, as the
+/// loader does: the job, goal, relation and item-use events.
+pub fn register_bridged_events(app: &mut App) {
+    crate::loader::register_bridged_events(app);
+}
+
 /// Fire `OnInterfaceOpened` in a rig on the same [`PauseStates`] transition
 /// the loader fires it on. The rig inits the state itself.
 ///

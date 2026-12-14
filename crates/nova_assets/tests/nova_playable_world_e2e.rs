@@ -12,7 +12,7 @@ use nova_gameplay::{
 };
 use nova_scenario::{
     prelude::*,
-    test_support::{open_scenario_run, settle_spawns},
+    test_support::{open_scenario_run, register_bridged_events, settle_spawns},
 };
 use nova_ship::{flight::prelude::*, prelude::*};
 
@@ -99,6 +99,22 @@ on OnDamage {
 on OnDestroyed {
   filter entity(id = "raider")
   objective_complete(id = "board_raider")
+}
+on OnItemUsed {
+  filter item(id = base/repair_kit)
+  narrative_cue(text = "Kit used.")
+}
+on OnItemUsed once {
+  filter item(id = base/repair_kit)
+  narrative_cue(text = "First kit used.")
+}
+on OnAsteroidMined {
+  filter asteroid(id = base/metal_asteroid)
+  narrative_cue(text = "Rock cut.")
+}
+on OnAsteroidMined once {
+  filter asteroid(id = base/metal_asteroid)
+  narrative_cue(text = "First rock cut.")
 }
 "#;
 const FRONTIER: &str = r#"
@@ -200,7 +216,11 @@ research base/lab_speed {
         [
             EventConfig::OnNeutralized,
             EventConfig::OnDamage,
-            EventConfig::OnDestroyed
+            EventConfig::OnDestroyed,
+            EventConfig::OnItemUsed,
+            EventConfig::OnItemUsed,
+            EventConfig::OnMined,
+            EventConfig::OnMined,
         ],
         "only the dispatched global handlers reach the scenario dispatcher"
     );
@@ -229,6 +249,7 @@ research base/lab_speed {
     app.init_resource::<CargoCanisterIdAllocator>();
     app.init_resource::<GameObjectives>();
     app.init_resource::<PlayerResearch>();
+    register_bridged_events(&mut app);
     app.insert_resource(Gravity(Vec3::ZERO));
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
         50,
@@ -329,6 +350,12 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
     assert_eq!(market["base/steel"], 8);
     assert!((16..=24).contains(&count(world, station, "base/iron_plate")));
 
+    world.init_resource::<CutPulses>();
+    world.add_observer(move |pulse: On<MiningPulse>, mut cut: ResMut<CutPulses>| {
+        if pulse.entity == beam && pulse.outcome.is_ok_and(|corners| corners > 0) {
+            cut.0 += 1;
+        }
+    });
     world.entity_mut(beam).insert(MiningSectionHeld(true));
     tick_until(
         &mut app,
@@ -347,8 +374,16 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         .insert(MiningSectionHeld(false));
 
     research_and_craft(&mut app, player);
+    let cut = app.world().resource::<CutPulses>().0;
+    assert!(
+        cut > 1,
+        "delivery guard: the once handler needs a second cut, cut {cut}"
+    );
+    assert_eq!(cues(app.world(), "Rock cut."), cut);
+    assert_eq!(cues(app.world(), "First rock cut."), 1);
     trade(app.world_mut(), player, station);
     repair(&mut app, player, hull, drive);
+    use_last_kit(&mut app, player, hull);
 
     let gun = entity(app.world_mut(), "gun");
     let max = app.world().get::<Health>(gun).unwrap().max;
@@ -403,6 +438,49 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         story.iter().any(|cue| cue.text == "Raider hull failing."),
         "global OnDamage did not post its comms line: {story:?}"
     );
+}
+
+/// Mining pulses of the player's beam that flipped corners.
+#[derive(Resource, Default)]
+struct CutPulses(usize);
+
+/// How many story cues read `text`.
+fn cues(world: &World, text: &str) -> usize {
+    world
+        .resource::<NovaEventWorld>()
+        .story_messages()
+        .iter()
+        .filter(|cue| cue.text == text)
+        .count()
+}
+
+/// The second of two kits, asked for twice in one frame: one use starts and
+/// takes one kit, the second is refused. Each started use runs the engine
+/// repair once and fires the dispatched handler once; the `once` handler
+/// stays spent after the first kit.
+fn use_last_kit(app: &mut App, player: Entity, hull: Entity) {
+    assert_eq!(cues(app.world(), "Kit used."), 1);
+    assert_eq!(cues(app.world(), "First kit used."), 1);
+    damage(app.world_mut(), hull, 50.0, None);
+    let hp = app.world().get::<Health>(hull).unwrap().current;
+    for _ in 0..2 {
+        app.world_mut().write_message(ConsumableUseRequest {
+            ship: player,
+            item: "base/repair_kit".into(),
+        });
+    }
+    app.update();
+    assert_eq!(count(app.world(), player, "base/repair_kit"), 0);
+    tick_until(app, "the last kit did not finish its repair", |world| {
+        world.get::<ShipConsumableEffect>(player).is_none()
+    });
+    let healed = app.world().get::<Health>(hull).unwrap().current - hp;
+    assert!(
+        (healed - 40.0).abs() < 1e-3,
+        "one kit heals 40, healed {healed}"
+    );
+    assert_eq!(cues(app.world(), "Kit used."), 2);
+    assert_eq!(cues(app.world(), "First kit used."), 1);
 }
 
 fn objective_ids(world: &World) -> Vec<&str> {

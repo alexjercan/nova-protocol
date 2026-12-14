@@ -867,6 +867,67 @@ fn usable_items_derive_from_global_on_item_used_and_cargo_adv_scales() {
     assert_eq!(world.cargo_adv_multipliers(1.0).unwrap(), (4.0, 2.0));
 }
 
+/// A dispatched `OnItemUsed` or `OnAsteroidMined` beside the engine form
+/// runs in the dispatcher and changes nothing the engine form decides: the
+/// usable items and the asteroid's cargo tables stay the engine form's own.
+#[test]
+fn dispatched_use_and_mined_handlers_ride_beside_the_engine_forms() {
+    let mut files = parse_files(&[
+        BASE_CONSTS_NOVA,
+        BASE_ITEMS_NOVA,
+        BASE_SECTIONS_NOVA,
+        BASE_RECIPES_NOVA,
+        BASE_RESEARCH_NOVA,
+        BASE_CARGO_EVENTS_NOVA,
+        BASE_WORLD_NOVA,
+    ]);
+    files.push(
+        parse_nova(
+            r#"
+on OnItemUsed once {
+  filter item(id = base/repair_kit)
+  narrative_cue(text = "Patched.")
+}
+on OnAsteroidMined {
+  filter asteroid(id = base/iron_rock)
+  objective(id = "cut", text = "Cut the rock.")
+}
+on OnAsteroidMined {
+  narrative_cue(text = "Any rock.")
+}
+"#,
+        )
+        .expect("the handlers parse"),
+    );
+    let world = compile_world(&[ModPackage {
+        id: "base".to_string(),
+        dependencies: vec![],
+        files,
+    }])
+    .expect("dispatched use and mined handlers compile");
+
+    let runners: Vec<_> = world
+        .global_events
+        .iter()
+        .filter(|handler| matches!(handler.event.as_str(), "OnItemUsed" | "OnAsteroidMined"))
+        .map(|handler| (handler.event.as_str(), global_handler_runner(handler)))
+        .collect();
+    assert_eq!(
+        runners,
+        [
+            ("OnItemUsed", GlobalHandlerRunnerType::Engine),
+            ("OnAsteroidMined", GlobalHandlerRunnerType::Engine),
+            ("OnItemUsed", GlobalHandlerRunnerType::Dispatcher),
+            ("OnAsteroidMined", GlobalHandlerRunnerType::Dispatcher),
+            ("OnAsteroidMined", GlobalHandlerRunnerType::Dispatcher),
+        ]
+    );
+    assert_eq!(
+        world.usable_items,
+        BTreeSet::from([SlashId::new("base/repair_kit")])
+    );
+}
+
 #[test]
 fn scarcity_pricing_and_bulk_trades_prevent_arbitrage() {
     let world = compile_base_and_frontier();
@@ -1392,6 +1453,51 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "on OnDamage {\n  filter entity(type = ship)\n  retreat(id = \"raider\")\n}",
             "unsupported_global_action",
             "a dispatched global handler runs only",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/repair_kit)\n  consume_item(base/repair_kit, 1)\n  repair_section(target = most_damaged, amount = 40)\n  narrative_cue(text = \"Patched.\")\n}",
+            "unsupported_global_action",
+            "a dispatched action runs in its own handler",
+        ),
+        (
+            "on OnAsteroidMined {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n  narrative_cue(text = \"Cut.\")\n}",
+            "unsupported_global_action",
+            "a dispatched action runs in its own handler",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/steel)\n  narrative_cue(text = \"Used.\")\n}",
+            "unreachable_global_handler",
+            "no engine `OnItemUsed` handler makes `base/steel` usable",
+        ),
+        (
+            "on OnAsteroidMined {\n  filter asteroid(id = base/ice_rock)\n  narrative_cue(text = \"Cut.\")\n}\nasteroid base/ice_rock {\n  kind = ice\n  texture = \"textures/ice_rock.png\"\n}",
+            "unreachable_global_handler",
+            "no engine `OnAsteroidMined` handler drops cargo for `base/ice_rock`",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/nope)\n  narrative_cue(text = \"Used.\")\n}",
+            "unknown_item",
+            "names unknown item `base/nope`",
+        ),
+        (
+            "on OnAsteroidMined {\n  filter asteroid(id = base/nope)\n  narrative_cue(text = \"Cut.\")\n}",
+            "unknown_asteroid",
+            "names unknown asteroid `base/nope`",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/repair_kit), item(id = base/steel)\n  narrative_cue(text = \"Used.\")\n}",
+            "unsupported_global_filter",
+            "at most one `item(...)` filter",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(base/repair_kit)\n  narrative_cue(text = \"Used.\")\n}",
+            "unsupported_global_filter",
+            "expects exactly `item(id = <item>)`",
+        ),
+        (
+            "on OnAsteroidMined {\n  filter timer(key = \"t\")\n  narrative_cue(text = \"Cut.\")\n}",
+            "unsupported_global_filter",
+            "or `asteroid(id = ...)`",
         ),
     ];
     for (handler, code, reason) in cases {

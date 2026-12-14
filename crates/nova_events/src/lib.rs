@@ -50,14 +50,15 @@ pub mod prelude {
         units::prelude::*,
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,
         CreditChangeCauseType, CreditsChangedEventInfo, DockingEventInfo, EntityId, EntityTypeName,
-        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, JobDropCauseType,
-        JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo, MinedEventInfo,
-        OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent,
-        OnCombatLockEndEvent, OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent,
-        OnDefeatedEventInfo, OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent,
-        OnEnterEventInfo, OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent,
-        OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
-        OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnJettisonedEvent, OnJobAcceptedEvent,
+        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, ItemUsedEventInfo,
+        JobDropCauseType, JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo,
+        MinedEventInfo, OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent,
+        OnCinematicSkippedEvent, OnCombatLockEndEvent, OnCombatLockStartEvent,
+        OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo, OnDestroyedEvent,
+        OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo, OnEscortHiredEvent,
+        OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent, OnGoalStepHandedInEvent,
+        OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnInterfaceOpenedEvent,
+        OnInterfaceOpenedEventInfo, OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent,
         OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
         OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
         OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
@@ -1072,7 +1073,9 @@ impl CreditChangeCauseType {
 /// One event per pulse that flips at least one corner: the pulse is the
 /// irrevocable mutation, and the canister it later ejects is a drop that
 /// `onpickedup` already reports. A pulse that only warms the beam or hits a
-/// barren rock fires nothing.
+/// barren rock fires nothing. A rock a `.nova` `OnAsteroidMined` handler
+/// drops cargo for fires it too, with no `item`: its yield is the rolled
+/// cargo, not an ore.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onmined")]
 #[event_info(MinedEventInfo)]
@@ -1080,12 +1083,13 @@ pub struct OnMinedEvent;
 
 /// Payload for [`OnMinedEvent`]: the asteroid that lost ore (`id`) and the
 /// ship whose beam took it (`other_id` / `other_type_name`), with the ore
-/// item id and the units carved.
+/// item id and the units carved. A `.nova` rock also names the `asteroid` key
+/// its engine handler matched.
 ///
 /// Passive subject first, the way the docking payload names the ship docked
 /// WITH first: a handler that watches one rock filters on `id`, one that
 /// watches the miner filters on `other_id`.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Reflect)]
 pub struct MinedEventInfo {
     /// Scenario id of the asteroid that lost ore.
     #[serde(rename = "id")]
@@ -1096,12 +1100,34 @@ pub struct MinedEventInfo {
     /// Type name of the mining ship.
     #[serde(rename = "other_type_name")]
     pub other_type_name: String,
-    /// Item design id of the ore the pulse carved.
-    #[serde(rename = "item")]
-    pub item: String,
+    /// Item design id of the ore the pulse carved. Absent for a `.nova`
+    /// rock, which carves no ore item, so a filter on `item` fails closed.
+    #[serde(rename = "item", skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
     /// Ore units the pulse carved: one per flipped corner.
     #[serde(rename = "count")]
     pub count: u32,
+    /// The key the `.nova` `OnAsteroidMined` engine handler matched: the
+    /// rock's asteroid design, else its scenario id. Absent for a rock that
+    /// pays a RON ore.
+    #[serde(rename = "asteroid", skip_serializing_if = "Option::is_none")]
+    pub asteroid: Option<String>,
+}
+
+/// Names both optional fields: the scenario lint lists the fields an
+/// `OnMined` expression may read off a default payload, and a pulse can carry
+/// either.
+impl Default for MinedEventInfo {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            other_id: String::new(),
+            other_type_name: String::new(),
+            item: Some(String::new()),
+            count: 0,
+            asteroid: Some(String::new()),
+        }
+    }
 }
 
 /// A cargo intake took whole items from a canister into a ship's hold
@@ -1258,6 +1284,30 @@ impl Default for CreditsChangedEventInfo {
             cause: CreditChangeCauseType::Trade,
         }
     }
+}
+
+/// A ship used one consumable item and its effect started (`onitemused`).
+///
+/// One event per use that passed its checks and took the item. A refused use
+/// takes nothing and fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onitemused")]
+#[event_info(ItemUsedEventInfo)]
+pub struct OnItemUsedEvent;
+
+/// Payload for [`OnItemUsedEvent`]: the ship that used the item (`id` /
+/// `type_name`) and the item design id.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct ItemUsedEventInfo {
+    /// Scenario id of the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Item design id of the used item.
+    #[serde(rename = "item")]
+    pub item: String,
 }
 
 /// A Hull pane repair job fitted hull plates on a section (`onrepaired`).
