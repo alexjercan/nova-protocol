@@ -1,13 +1,19 @@
-//! `nova_channel`: the process channel - named inputs on stdin, world
+//! `nova_channel`: the process channel - named inputs on stdin, player-view
 //! snapshots on stdout, against the real headless app.
 //!
 //! One JSON object per line, both directions. Five input lanes (`input`,
-//! `aim`, `text`, `key`, `pointer`) plus the bare-`tick` step instruction;
-//! back comes `nova_probe`'s world snapshot with the channel's own blocks
-//! merged in: `applied` (every consumed line, echoed back with its tick - an
-//! echo, never a verdict: see [`apply::AppliedEntry`]),
-//! `input` (what may be pressed THIS tick) and - inside the snapshot itself -
-//! `ui` (the screen a GUI player sees, as data). The `command` lane takes one
+//! `aim`, `text`, `key`, `pointer`) plus the bare-`tick` step instruction.
+//! Back comes one snapshot line, schema 2:
+//! `{schema, reason, frame, t_game, applied, input, player, diagnostics?}`.
+//! `applied` echoes every consumed line with its tick - an echo, never a
+//! verdict: see [`apply::AppliedEntry`]. `input` is what may be pressed THIS
+//! tick. `player` is `nova_probe::capture_player_view`: what the HUD, the
+//! Map, the target inset and the Sectors chart show, with other hulls named
+//! by Map code and no other hull's health, scenario id, allegiance or AI
+//! target. It omits the panes it does not mirror: the CRT scrollback, trade,
+//! fitting and research. `diagnostics` is `nova_probe::capture_snapshot`, the
+//! raw world, present only under `--channel-diagnostics`; without the flag it
+//! is never captured. The `command` lane takes one
 //! Command-shell line; a leading `;`, the key that opens the prompt in game,
 //! is stripped there and never sent as a key. THIS module doc is the wire
 //! reference; `docs/keeping-docs-in-sync.md` routes the crate to
@@ -37,6 +43,12 @@
 //! dispatcher checks before arming, for the `command` lane and the CRT prompt
 //! the `text`/`key` lanes can type into alike. `--cheats` arms nothing and
 //! marks nothing; `cheats enable` still does both.
+//!
+//! ## Diagnostics
+//!
+//! `--channel-diagnostics` sets [`NovaChannelPlugin::diagnostics`]. It is
+//! independent of `--cheats`: a referee or a debugger reads `diagnostics`,
+//! a driver that plays reads `player`.
 //!
 //! ## Command scope
 //!
@@ -101,6 +113,9 @@ pub struct NovaChannelPlugin {
     /// `--cheats`: whether cheat commands may run in this session at all.
     /// `false` locks them for the whole process.
     pub cheats: bool,
+    /// `--channel-diagnostics`: add the raw world snapshot to every snapshot
+    /// line as `diagnostics`. Independent of [`Self::cheats`].
+    pub diagnostics: bool,
 }
 
 /// The channel's writer systems, for anything that must order against them.
@@ -181,7 +196,11 @@ impl Plugin for NovaChannelPlugin {
         if self.mode == ChannelMode::Step {
             app.insert_resource(TimeUpdateStrategy::ManualDuration(TICK_DT));
         }
-        app.set_runner(channel_runner(self.mode));
+        app.set_runner(channel_runner(
+            self.mode,
+            self.diagnostics
+                .then_some(nova_probe::capture_snapshot as runner::RawCapture),
+        ));
     }
 }
 

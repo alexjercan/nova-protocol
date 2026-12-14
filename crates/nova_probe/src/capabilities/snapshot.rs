@@ -536,7 +536,7 @@ pub fn capture_snapshot(world: &mut World, reason: &str) -> serde_json::Value {
 
 /// The player's chase camera pose, last frame's render: the view whose centre
 /// the radar picks by. `null` while no player ship owns the camera.
-fn camera_block(world: &mut World) -> serde_json::Value {
+pub(crate) fn camera_block(world: &mut World) -> serde_json::Value {
     let mut cameras = world
         .query_filtered::<&GlobalTransform, With<nova_ship::prelude::SpaceshipCameraController>>();
     cameras
@@ -557,7 +557,7 @@ fn camera_block(world: &mut World) -> serde_json::Value {
 ///
 /// A world without the resources (a headless rig with no scenario loader)
 /// reads as a mission with nothing on it, never as a missing block.
-fn mission_block(world: &World) -> serde_json::Value {
+pub(crate) fn mission_block(world: &World) -> serde_json::Value {
     let objectives: Vec<serde_json::Value> = world
         .get_resource::<GameObjectives>()
         .map(|objectives| {
@@ -691,7 +691,7 @@ fn body_record(world: &World, entity: Entity) -> (String, serde_json::Value) {
 /// "the lock is charging" from "this contact cannot be locked", which is the
 /// difference the ring shows a player at a glance. `dwell_fill` is itself
 /// `null` when no dwell is running, for the reason stated on it below.
-fn radar_record(world: &World, entity: Entity) -> serde_json::Value {
+pub(crate) fn radar_record(world: &World, entity: Entity, namer: Namer) -> serde_json::Value {
     let Some(radar) = world.get::<RadarState>(entity) else {
         return serde_json::Value::Null;
     };
@@ -705,8 +705,8 @@ fn radar_record(world: &World, entity: Entity) -> serde_json::Value {
     let dwelling = radar.dwell_target.is_some() && radar.dwell_needed > 0.0;
     serde_json::json!({
         "slot": radar.engaged.map(|slot| format!("{slot:?}")),
-        "candidate": label_of(world, radar.candidate),
-        "dwell_target": label_of(world, radar.dwell_target),
+        "candidate": name_of(world, radar.candidate, namer),
+        "dwell_target": name_of(world, radar.dwell_target, namer),
         "dwell_secs": num(radar.dwell_secs),
         "dwell_needed": num(radar.dwell_needed),
         "dwell_fill": dwelling.then(|| num(radar.dwell_fill())),
@@ -716,18 +716,18 @@ fn radar_record(world: &World, entity: Entity) -> serde_json::Value {
 /// The ship's autopilot as the HUD status line reads it: the engaged action
 /// and its target, the phase, and the last action that completed. `null`
 /// when the helm is manual.
-fn autopilot_record(world: &World, entity: Entity) -> serde_json::Value {
+pub(crate) fn autopilot_record(world: &World, entity: Entity, namer: Namer) -> serde_json::Value {
     let engaged = world.get::<Autopilot>(entity).map(|autopilot| {
         let (action, target) = match autopilot.action {
             AutopilotAction::Stop => ("Stop", serde_json::Value::Null),
-            AutopilotAction::Goto { target } => ("Goto", label(world, target)),
+            AutopilotAction::Goto { target } => ("Goto", namer(world, target)),
             AutopilotAction::GotoPos { position } => ("GotoPos", vec3(position)),
-            AutopilotAction::Orbit { well, .. } => ("Orbit", label(world, well)),
+            AutopilotAction::Orbit { well, .. } => ("Orbit", namer(world, well)),
             // The velocity IS the goal, so it is what the record carries.
             AutopilotAction::MatchVelocity { velocity, .. } => ("MatchVelocity", vec3(velocity)),
-            AutopilotAction::MatchTarget { target } => ("MatchTarget", label(world, target)),
+            AutopilotAction::MatchTarget { target } => ("MatchTarget", namer(world, target)),
             AutopilotAction::DockApproach { station, .. } => {
-                ("DockApproach", label(world, station))
+                ("DockApproach", namer(world, station))
             }
         };
         serde_json::json!({
@@ -760,7 +760,7 @@ fn autopilot_record(world: &World, entity: Entity) -> serde_json::Value {
 /// sight draws), so a record can never disagree with the instrument or with
 /// the verb. A ship with no lock, no free port, or a clamp already holding
 /// either hull has no entry.
-fn docking_pairs(
+pub(crate) fn docking_pairs(
     ports: DockingPorts,
     ships: Query<(Entity, &TravelLock), With<SpaceshipRootMarker>>,
 ) -> HashMap<Entity, DockingPair> {
@@ -788,7 +788,12 @@ fn docking_pairs(
 /// them to the authored cone and nobody authors radians. `pair` is `null`
 /// while nothing is measurable: no lock, no free ports, or either hull
 /// already docked.
-fn docking_record(world: &World, entity: Entity, pair: Option<&DockingPair>) -> serde_json::Value {
+pub(crate) fn docking_record(
+    world: &World,
+    entity: Entity,
+    pair: Option<&DockingPair>,
+    namer: Namer,
+) -> serde_json::Value {
     let docked = world.get::<DockedShip>(entity);
     let connection = docked
         .and_then(|docked| world.get::<DockingConnection>(docked.connection))
@@ -808,13 +813,13 @@ fn docking_record(world: &World, entity: Entity, pair: Option<&DockingPair>) -> 
             };
             let (helm, holder) = match connection.helm {
                 DockedHelmType::Neutral => ("neutral", None),
-                DockedHelmType::Held(holder) => ("held", Some(label(world, holder))),
-                DockedHelmType::Station(station) => ("station", Some(label(world, station))),
+                DockedHelmType::Held(holder) => ("held", Some(namer(world, holder))),
+                DockedHelmType::Station(station) => ("station", Some(namer(world, station))),
             };
             serde_json::json!({
-                "ship": label(world, ship),
-                "my_port": label(world, my_port),
-                "their_port": label(world, their_port),
+                "ship": namer(world, ship),
+                "my_port": namer(world, my_port),
+                "their_port": namer(world, their_port),
                 "helm": helm,
                 "helm_holder": holder,
                 "drives": docked.is_some_and(|docked| docked.drives),
@@ -825,8 +830,8 @@ fn docking_record(world: &World, entity: Entity, pair: Option<&DockingPair>) -> 
         // straight at each other; the angle off that is what a pilot flies.
         let facing = (-pair.opposition).clamp(-1.0, 1.0).acos().to_degrees();
         serde_json::json!({
-            "my_port": label(world, pair.first_section),
-            "their_port": label(world, pair.second_section),
+            "my_port": namer(world, pair.first_section),
+            "their_port": namer(world, pair.second_section),
             "my_face": vec3(pair.first.face),
             "my_axis": vec3(pair.first.axis),
             "their_face": vec3(pair.second.face),
@@ -856,7 +861,7 @@ fn docking_record(world: &World, entity: Entity, pair: Option<&DockingPair>) -> 
 /// while the command modal owns the screen, every named clickable rect, and the
 /// CRT glass slice. This is what makes a driven `pointer to "Resume"` honest -
 /// the driver clicks what it was told exists.
-fn ui_block(world: &mut World) -> serde_json::Value {
+pub(crate) fn ui_block(world: &mut World) -> serde_json::Value {
     let pause = world
         .get_resource::<State<PauseStates>>()
         .map(|state| format!("{:?}", state.get()));
@@ -991,7 +996,7 @@ fn px(value: f32) -> i64 {
 /// The key is the record's natural id; its serialized form breaks a tie. So the
 /// order never falls back to entity id or query order, and two snapshots of one
 /// world diff clean even after a respawn renumbered every entity.
-fn ordered(mut records: Vec<(String, serde_json::Value)>) -> Vec<serde_json::Value> {
+pub(crate) fn ordered(mut records: Vec<(String, serde_json::Value)>) -> Vec<serde_json::Value> {
     records.sort_by(|a, b| {
         a.0.cmp(&b.0)
             .then_with(|| a.1.to_string().cmp(&b.1.to_string()))
@@ -1002,14 +1007,14 @@ fn ordered(mut records: Vec<(String, serde_json::Value)>) -> Vec<serde_json::Val
 /// Round to [`SNAPSHOT_DECIMALS`] and normalize `-0.0`, so one state always
 /// prints the same bytes. NaN and infinity become `null`: JSON cannot spell
 /// them, and a snapshot must not panic on a physics blow-up.
-fn num(value: f32) -> serde_json::Value {
+pub(crate) fn num(value: f32) -> serde_json::Value {
     let scale = 10f64.powi(SNAPSHOT_DECIMALS);
     let rounded = (f64::from(value) * scale).round() / scale;
     let rounded = if rounded == 0.0 { 0.0 } else { rounded };
     serde_json::Number::from_f64(rounded).map_or(serde_json::Value::Null, serde_json::Value::Number)
 }
 
-fn vec3(value: Vec3) -> serde_json::Value {
+pub(crate) fn vec3(value: Vec3) -> serde_json::Value {
     serde_json::json!([num(value.x), num(value.y), num(value.z)])
 }
 
@@ -1019,11 +1024,11 @@ fn ivec3(value: IVec3) -> serde_json::Value {
     serde_json::json!([value.x, value.y, value.z])
 }
 
-fn quat(value: Quat) -> serde_json::Value {
+pub(crate) fn quat(value: Quat) -> serde_json::Value {
     serde_json::json!([num(value.x), num(value.y), num(value.z), num(value.w)])
 }
 
-fn health(value: Option<&Health>) -> serde_json::Value {
+pub(crate) fn health(value: Option<&Health>) -> serde_json::Value {
     value.map_or(
         serde_json::Value::Null,
         |health| serde_json::json!({ "current": num(health.current), "max": num(health.max) }),
@@ -1033,7 +1038,7 @@ fn health(value: Option<&Health>) -> serde_json::Value {
 /// How a referenced entity is written: its scenario [`EntityId`], else its
 /// [`Name`], else `null`. Never the entity index - that is not stable across
 /// runs and would churn every diff.
-fn label(world: &World, entity: Entity) -> serde_json::Value {
+pub(crate) fn label(world: &World, entity: Entity) -> serde_json::Value {
     world
         .get::<EntityId>(entity)
         .map(|id| id.0.clone())
@@ -1044,12 +1049,22 @@ fn label(world: &World, entity: Entity) -> serde_json::Value {
 /// `label` for an optional reference, flattening "no target" and "target is
 /// gone" into the same `null` - both mean nothing is being pointed at.
 fn label_of(world: &World, entity: Option<Entity>) -> serde_json::Value {
-    entity.map_or(serde_json::Value::Null, |entity| label(world, entity))
+    name_of(world, entity, &label)
+}
+
+/// How a record that may be printed for either reader writes an entity
+/// reference: [`label`] in the raw snapshot, a player-visible name in the
+/// player view ([`super::player_view`]).
+pub(crate) type Namer<'a> = &'a dyn Fn(&World, Entity) -> serde_json::Value;
+
+/// `namer` for an optional reference; `null` for none, as [`label_of`].
+pub(crate) fn name_of(world: &World, entity: Option<Entity>, namer: Namer) -> serde_json::Value {
+    entity.map_or(serde_json::Value::Null, |entity| namer(world, entity))
 }
 
 /// A string that identifies a record for sorting. Falls back to the empty
 /// string, which sorts first and is then broken by the record itself.
-fn key(value: &serde_json::Value) -> String {
+pub(crate) fn key(value: &serde_json::Value) -> String {
     value.as_str().unwrap_or_default().to_string()
 }
 
@@ -1088,14 +1103,6 @@ fn ship_record(
 ) -> (String, serde_json::Value) {
     let id = label(world, entity);
     let transform = world.get::<Transform>(entity).copied().unwrap_or_default();
-    // `SpaceshipRootMarker` requires both, so a root without one is a bug.
-    let inventory = world
-        .get::<ShipInventory>(entity)
-        .expect("a ship root carries a ShipInventory");
-    let credits = world
-        .get::<ShipCredits>(entity)
-        .expect("a ship root carries ShipCredits");
-    let items = world.resource::<GameItems>();
     let skin = skin_index(world, entity);
     let sections = ordered(
         world
@@ -1130,24 +1137,13 @@ fn ship_record(
         "neutralized": world.get::<NeutralizedMarker>(entity).is_some(),
         "weapons_hot": world.get::<WeaponsHot>(entity).map(|hot| hot.0),
         "capabilities": capabilities(world, entity),
-        "cargo": {
-            "capacity_g": inventory.capacity_g(),
-            "used_g": inventory.used_g(items),
-            "free_g": inventory.free_g(items),
-            "credits": credits.0,
-            "items": inventory
-                .stacks()
-                .map(|(item, count)| {
-                    serde_json::json!({ "item": item.as_str(), "count": count })
-                })
-                .collect::<Vec<_>>(),
-        },
+        "cargo": cargo_record(world, entity),
         "travel_lock": label_of(world, world.get::<TravelLock>(entity).and_then(|lock| lock.0)),
         "combat_lock": label_of(world, world.get::<CombatLock>(entity).and_then(|lock| lock.0)),
         "ai_target": label_of(world, world.get::<AITarget>(entity).and_then(|target| target.0)),
-        "autopilot": autopilot_record(world, entity),
-        "radar": radar_record(world, entity),
-        "docking": docking_record(world, entity, pair),
+        "autopilot": autopilot_record(world, entity, &label),
+        "radar": radar_record(world, entity, &label),
+        "docking": docking_record(world, entity, pair, &label),
         "gravity_well": label_of(world, world.get::<DominantWell>(entity).map(|well| well.0)),
         // The derived skin as a whole: the histogram, the measurements and the
         // cells it refused. Per-plate detail hangs off the plate's own fixture
@@ -1156,6 +1152,31 @@ fn ship_record(
         "sections": sections,
     });
     (key(&record["id"]), record)
+}
+
+/// A ship's hold and purse: `capacity_g`, `used_g`, `free_g` (grams),
+/// `credits`, and `items` as `{item, count}` in item id order.
+pub(crate) fn cargo_record(world: &World, entity: Entity) -> serde_json::Value {
+    // `SpaceshipRootMarker` requires both, so a root without one is a bug.
+    let inventory = world
+        .get::<ShipInventory>(entity)
+        .expect("a ship root carries a ShipInventory");
+    let credits = world
+        .get::<ShipCredits>(entity)
+        .expect("a ship root carries ShipCredits");
+    let items = world.resource::<GameItems>();
+    serde_json::json!({
+        "capacity_g": inventory.capacity_g(),
+        "used_g": inventory.used_g(items),
+        "free_g": inventory.free_g(items),
+        "credits": credits.0,
+        "items": inventory
+            .stacks()
+            .map(|(item, count)| {
+                serde_json::json!({ "item": item.as_str(), "count": count })
+            })
+            .collect::<Vec<_>>(),
+    })
 }
 
 /// One ship's derived skin, indexed the way a fixture record asks for it.
@@ -1389,7 +1410,7 @@ fn section_record(
         // Dead but still holding the ship together: it stopped working without
         // cutting the integrity graph.
         "disabled": world.get::<IntegrityDisabledMarker>(entity).is_some(),
-        "weapon": weapon(world, entity, class),
+        "weapon": weapon(world, entity, class, &label),
         "fixtures": fixtures(world, entity, skin),
     });
     (key(&record["id"]), record)
@@ -1399,7 +1420,7 @@ fn section_record(
 /// [`ShipCapabilities`] at all can do everything, so the record reports the
 /// all-enabled default rather than null: a dump has to answer the question the
 /// gate answers, not the one the spawn happened to author.
-fn capabilities(world: &World, entity: Entity) -> serde_json::Value {
+pub(crate) fn capabilities(world: &World, entity: Entity) -> serde_json::Value {
     let capabilities = world
         .get::<ShipCapabilities>(entity)
         .copied()
@@ -1446,10 +1467,11 @@ fn muzzle_aim_error_deg(world: &World, entity: Entity) -> Option<(f32, f32)> {
 ///
 /// Magazine and reload live on the SECTION entity; a section with no
 /// [`SectionAmmo`] fires without limit, which is `null` rather than zero.
-fn weapon(
+pub(crate) fn weapon(
     world: &World,
     entity: Entity,
     class: Option<&SectionClass>,
+    namer: Namer,
 ) -> Option<serde_json::Value> {
     let kind = match class? {
         SectionClass::Turret => "turret",
@@ -1511,9 +1533,10 @@ fn weapon(
             .get::<TurretSectionAimPoint>(entity)
             .and_then(|aim| aim.0)
             .map(vec3),
-        "defense_target": label_of(
+        "defense_target": name_of(
             world,
             world.get::<TurretDefenseTarget>(entity).and_then(|target| target.0),
+            namer,
         ),
         "authority": world
             .get::<PointDefenseMount>(entity)
@@ -2365,7 +2388,7 @@ mod tests {
         let mark = world.spawn(EntityId::new("mark")).id();
         let ship = world.spawn(RadarState::default()).id();
 
-        let record = radar_record(&world, ship);
+        let record = radar_record(&world, ship, &label);
         assert_eq!(record["dwell_fill"], serde_json::Value::Null);
         assert_eq!(record["dwell_target"], serde_json::Value::Null);
 
@@ -2375,7 +2398,7 @@ mod tests {
             dwell_needed: 2.0,
             ..default()
         });
-        let record = radar_record(&world, ship);
+        let record = radar_record(&world, ship, &label);
         assert_eq!(record["dwell_target"], "mark");
         assert_eq!(record["dwell_fill"], serde_json::json!(0.25));
 
@@ -2386,7 +2409,7 @@ mod tests {
             ..default()
         });
         assert_eq!(
-            radar_record(&world, ship)["dwell_fill"],
+            radar_record(&world, ship, &label)["dwell_fill"],
             serde_json::json!(1.0),
             "the completed dwell is exactly the 1.0 a holding driver waits for"
         );

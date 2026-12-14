@@ -50,14 +50,15 @@ pub enum BenchEvent {
         /// The line.
         line: Value,
     },
-    /// One snapshot read from the game, condensed. `raw` holds the full
-    /// snapshot when `--audit-raw` is set.
+    /// One snapshot line read from the game, condensed. `raw` holds the
+    /// whole line - player view and referee `diagnostics` - when
+    /// `--audit-raw` is set.
     ChannelIn {
         /// The tick the world stands at.
         tick: u64,
         /// The observation.
         observation: Value,
-        /// The full snapshot, when kept.
+        /// The whole snapshot line, when kept.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         raw: Option<Value>,
         /// The game's error lines since the previous snapshot.
@@ -299,14 +300,12 @@ fn summary(observation: &Value) -> String {
     {
         let _ = write!(
             line,
-            " | {} {} m brg {} hp {}/{}{}",
-            contact["id"].as_str().unwrap_or("?"),
+            " | {} {} m brg {}{}",
+            contact["code"].as_str().unwrap_or("?"),
             contact["distance_m"],
             contact["bearing_deg"],
-            contact["health"]["current"],
-            contact["health"]["max"],
-            if contact["defeated"] == true {
-                " DEFEATED"
+            if contact["wreck"] == true {
+                " WRECK"
             } else {
                 ""
             }
@@ -422,15 +421,15 @@ mod tests {
         let tick = BenchEvent::ChannelIn {
             tick: 30,
             observation: json!({
-                "me": { "id": "player", "health": { "current": 800, "max": 800 }, "speed_mps": 12.0, "combat_lock": "raider_1" },
-                "contacts": [{ "id": "raider_1", "distance_m": 2800.0, "bearing_deg": [-3.0, 0.5], "health": { "current": 600, "max": 600 }, "defeated": false }],
+                "me": { "id": "player", "health": { "current": 800, "max": 800 }, "speed_mps": 12.0, "combat_lock": "ENEMY-1" },
+                "contacts": [{ "code": "ENEMY-1", "distance_m": 2800.0, "bearing_deg": [-3.0, 0.5], "wreck": false }],
                 "outcome": null
             }),
             raw: None,
             errors: vec![json!({ "error": "tick must increase", "line": 4 })],
         };
         let line = render(&tick).unwrap();
-        assert!(line.starts_with("tick      30  player hp 800/800 spd 12.0 m/s lock raider_1 | raider_1 2800.0 m brg [-3.0,0.5] hp 600/600"));
+        assert!(line.starts_with("tick      30  player hp 800/800 spd 12.0 m/s lock ENEMY-1 | ENEMY-1 2800.0 m brg [-3.0,0.5]"));
         assert!(line.contains("game refused line 4: \"tick must increase\""));
     }
 

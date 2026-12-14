@@ -9,12 +9,12 @@ after every pickup or transfer. A command gesture is not a cargo action.
 
 A working cargo intake automatically takes from a drifting canister when the
 canister physically enters its trigger: every whole item that fits the free
-hold mass goes in, and the rest stays in the same canister with the same ID.
+hold mass goes in, and the rest stays in the same canister.
 A hold with no room for any of its items takes nothing. No pickup wire or
-command is needed. `canisters`
-shows every live canister's runtime ID, contents, distance and bearing from
-the player's ship. The ID tracks observations, not a pickup command. The
-view does not locate an intake's trigger; a centred canister bearing alone
+command is needed. `canisters` shows the canisters the HUD chips show: those
+in intake reach of the player's ship, with contents, distance and bearing.
+A canister farther out is not listed. The view does not locate an intake's
+trigger; a centred canister bearing alone
 does not prove contact. Make bounded collection
 attempts, then compare `me.cargo.items` before and after. Only an increase
 in the relevant item count proves pickup; a canister can also disappear

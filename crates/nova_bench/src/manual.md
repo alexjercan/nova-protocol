@@ -28,12 +28,16 @@ an outcome or a budget runs out (`budget_left` shows what is left).
 
 ## The view
 
-All lengths are meters, speeds meters per second, angles degrees.
+All lengths are meters, speeds meters per second, angles degrees. The view
+shows what a pilot sees: the Map's contacts by their codes, the lock
+readouts, the HUD notices, the beacon and canister chips, inbound torpedo
+arrows and the Sectors chart. It does not show another ship's hull points,
+its scenario id or its AI target.
 
 - `tick`, `game_seconds`: the clock. `game_state` is `MainMenu` before New Game;
   `me` is `null` until a player ship exists. `scenario` identifies the loaded
-  world and `world_seed` is the seed confirmed by the game, not a seed claimed
-  by an agent. In MainMenu or while `ui.pause` is `Interface`, `ui.targets`
+  world. The referee confirms the world seed itself; the view does not carry
+  it. In MainMenu or while `ui.pause` is `Interface`, `ui.targets`
   lists visible named nodes and their logical-pixel rectangles. It is absent
   outside these screens. Use only visible names for pointer movement.
 - `objectives`: what the scenario asks of you now. An objective disappears
@@ -43,8 +47,8 @@ All lengths are meters, speeds meters per second, angles degrees.
   `comms`: what you have been told over the radio.
 - `me`: your ship. `position_m`, `speed_mps`, `velocity_bearing_deg` (where
   you are drifting, relative to the nose), `turn_rate_dps`, `health`,
-  `weapons_hot`, `combat_lock` and `travel_lock` (ids of locked contacts or
-  bodies, or `null`), `radar` (the acquisition in progress while the radar
+  `weapons_hot`, `combat_lock` and `travel_lock` (the Map code of the
+  locked contact or body, a beacon label, or `null`), `radar` (the acquisition in progress while the radar
   gesture is held, `null` otherwise: `dwell_target`, `dwell_secs`,
   `dwell_needed`, `dwell_fill`, `candidate`), `autopilot` (`engaged`: the
   action, its target and phase, or `null` on manual helm; `completed`: an
@@ -52,8 +56,9 @@ All lengths are meters, speeds meters per second, angles degrees.
   `engaged` going back to `null` instead), `docking` (`docked`; `connection`,
   the ship and the two ports a clamp holds you to, or `null`; `pair`, the
   approach to the nearest port on your `travel_lock` with its gates, or
-  `null` without a lock - see `page {"name": "docking"}`), `gravity_well`
-  (the body whose gravity you are inside, or `null`), `sections` (the bridge,
+  `null` without a lock - see `page {"name": "docking"}`; the other hull's
+  port is `null`), `gravity_well` (the Map code of the body whose gravity
+  you are inside, or `null`), `sections` (the bridge,
   the drives and each mount, with its `weapon`: `kind`, `ammo`, `on_target`,
   `firing`), `hull_plates` (the armour, as a count of `total`, `damaged` and
   `lost`), `cargo` (`capacity_g`, `used_g`, `free_g` in grams, `credits`,
@@ -62,22 +67,30 @@ All lengths are meters, speeds meters per second, angles degrees.
   `Dock`, `Goto`, `Lock`, `Orbit`, `PointDefense`, `Rcs`, `Stop`. A withheld
   capability does nothing however well you drive it: a tutorial grants them
   one lesson at a time).
-- `contacts`: every other ship. `distance_m`, `bearing_deg`, `screen_deg`,
-  `closing_mps`
-  (positive when the range is shrinking), `allegiance` (`Enemy`, `Player`
-  for your own side, `Neutral`), `health`, `defeated`, `weapons_hot`,
-  `ai_target` (who it is hunting). A hull that breaks up leaves `contacts`
-  altogether; it may never read `defeated`.
-- `beacons`: navigation marks, with `distance_m` and `bearing_deg`.
-- `canisters`: every live cargo canister, with a runtime `id`, `distance_m`,
-  `bearing_deg` and ordered `stacks` of `{item, count}`. The ID distinguishes
-  canisters with identical contents within this run; an absent canister alone
-  does not prove pickup. See `page {"name": "cargo"}`.
-- `bodies`: asteroids and planets, in three tiers.
+- `contacts`: every ship, station and marker the Map lists. `code` is its
+  Map code (`ENEMY-1`, `STN-2`); type it in a command line. `name`, `kind`
+  (`enemy`, `ally`, `neutral`, `objective`), `wreck`, `distance_m`,
+  `bearing_deg`, `screen_deg`, `closing_mps` (positive when the range is
+  shrinking). A hull that breaks up leaves `contacts` altogether; it may
+  never read `wreck`.
+- `lock`: the target inset's lines for the `combat` and `travel` slots, or
+  `null`: `code`, `name`, `status`, `range`, `closing`, `timer`, and `hull`
+  (the hull share 0..1) for the combat lock only.
+- `notices`: the HUD notices on screen now.
+- `beacons`: navigation marks by `label`, with `distance_m` and
+  `bearing_deg`.
+- `canisters`: the canisters in intake reach, with `distance_m`,
+  `bearing_deg` and ordered `stacks` of `{item, count}`. A canister outside
+  intake reach is not listed; an absent canister alone does not prove
+  pickup. See `page {"name": "cargo"}`.
+- `chart`: the Sectors view. `cells` you have visited with their `class`,
+  and `stations` you have found with `code`, `name` and `cell`.
+- `bodies`: asteroids and planets (`kind` `terrain` or `planet`, named by
+  Map `code`), in three tiers.
   - `near`: close enough to matter, or on a course your current drift runs
     into. Full records: `kind`, `radius_m`, `distance_m` to the centre,
-    `surface_m` to the surface, `bearing_deg`, `closing_mps`. An `Asteroid`
-    can be shot apart; a `Planet` cannot.
+    `surface_m` to the surface, `bearing_deg`, `closing_mps`. A `terrain`
+    body can be shot apart; a `planet` cannot.
   - `in_the_way`: across a line you are using. `why` names it - a body that
     occludes a lock, or one inside an engaged GOTO's path.
   - `groups`: everything else, summarised by distance band and bearing
@@ -88,8 +101,8 @@ All lengths are meters, speeds meters per second, angles degrees.
   - `expanded`: the group keys this view actually opened. A key that names no
     group is not an error - a group can re-bin as you move - so check here
     rather than assuming the expansion landed.
-- `ordnance`: rounds and torpedoes in flight, `inbound` (not yours) and
-  `outbound` (yours).
+- `ordnance`: `inbound`, the count of hostile torpedoes the HUD arrows
+  show.
 - `inputs.live`: the registry wire names that are not locked out right now;
   it never lists dynamic `section.<id>` wires. `bindings` also inspects only
   registry actions, not section inputs. Find a section's `id` and `class` in

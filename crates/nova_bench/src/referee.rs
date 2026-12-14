@@ -111,9 +111,7 @@ impl<G: GameChannel> Referee<G> {
             }
         };
         self.tick = 1;
-        let no_player = !answer.snapshot["ships"]
-            .as_array()
-            .is_some_and(|ships| ships.iter().any(|ship| ship["controller"] == "Player"));
+        let no_player = answer.snapshot["player"]["ship"].is_null();
         self.absorb(answer.snapshot, answer.errors);
         if no_player && self.onboarded {
             self.bus.emit(BenchEvent::Note {
@@ -365,37 +363,47 @@ impl<G: GameChannel> Referee<G> {
         self.game.send(line)
     }
 
+    /// Fold one channel line in. The referee judges from its `diagnostics`
+    /// snapshot; the agent's observation is condensed from the rest of the
+    /// line and never sees it.
     fn absorb(&mut self, snapshot: Value, errors: Vec<Value>) {
         let mut setup_error = None;
-        if let PlayTarget::NewGame { world_seed } = self.target {
-            if snapshot["game_state"] == "Playing" {
-                let player = snapshot["ships"]
+        let raw = match snapshot.get("diagnostics").filter(|raw| raw.is_object()) {
+            Some(raw) => raw.clone(),
+            None => {
+                setup_error = Some(
+                    "game_error: the snapshot line has no diagnostics; the referee scores from it, so launch the game with --channel-diagnostics".to_string(),
+                );
+                Value::Null
+            }
+        };
+        if let (&PlayTarget::NewGame { world_seed }, true) = (&self.target, setup_error.is_none()) {
+            if raw["game_state"] == "Playing" {
+                let player = raw["ships"]
                     .as_array()
                     .is_some_and(|ships| ships.iter().any(|ship| ship["controller"] == "Player"));
-                if snapshot["scenario"] != "open_world"
-                    || snapshot["world_seed"].as_u64() != Some(u64::from(world_seed))
+                if raw["scenario"] != "open_world"
+                    || raw["world_seed"].as_u64() != Some(u64::from(world_seed))
                     || (!player && !self.onboarded)
                 {
                     setup_error = Some(format!(
                         "setup_error: expected Playing open_world with Player and world_seed {world_seed}; got state {}, scenario {}, world_seed {}, player {player}",
-                        snapshot["game_state"], snapshot["scenario"], snapshot["world_seed"]
+                        raw["game_state"], raw["scenario"], raw["world_seed"]
                     ));
                 } else {
                     self.onboarded = true;
                 }
-            } else if self.onboarded
-                && snapshot["world_seed"].as_u64() != Some(u64::from(world_seed))
-            {
+            } else if self.onboarded && raw["world_seed"].as_u64() != Some(u64::from(world_seed)) {
                 setup_error = Some(format!(
                     "setup_error: world_seed changed from {world_seed} to {}",
-                    snapshot["world_seed"]
+                    raw["world_seed"]
                 ));
             }
         }
         if self.onboarded && setup_error.is_none() {
-            self.scorer.observe(&snapshot);
+            self.scorer.observe(&raw);
             if matches!(self.target, PlayTarget::NewGame { .. }) {
-                self.scorer.score.world_seed = snapshot["world_seed"]
+                self.scorer.score.world_seed = raw["world_seed"]
                     .as_u64()
                     .and_then(|seed| u32::try_from(seed).ok());
             }
@@ -521,24 +529,58 @@ mod tests {
         }
     }
 
+    /// One channel line: the player's view of a raider 2.8 km out, and the
+    /// raw snapshot the referee scores from in `diagnostics`.
     fn world(raider_health: f64, outcome: Option<&str>) -> Value {
+        let mission = json!({
+            "objectives": [{ "id": "kill", "message": "Destroy the raider." }],
+            "outcome": outcome.map(|kind| json!({ "kind": kind, "message": "" })),
+            "comms": [],
+        });
         json!({
-            "mission": {
-                "objectives": [{ "id": "kill", "message": "Destroy the raider." }],
-                "outcome": outcome.map(|kind| json!({ "kind": kind, "message": "" })),
-                "comms": [],
-            },
-            "ships": [
-                { "id": "player", "controller": "Player", "allegiance": "Player", "position": [0, 0, 0], "rotation": [0, 0, 0, 1],
-                  "linear_velocity": [0, 0, 0], "angular_velocity": [0, 0, 0], "health": { "current": 800, "max": 800 }, "sections": [] },
-                { "id": "raider_1", "controller": "AI", "allegiance": "Enemy", "position": [0, 0, -280], "rotation": [0, 0, 0, 1],
-                  "linear_velocity": [0, 0, 0], "health": { "current": raider_health, "max": 600 }, "defeated": raider_health <= 0.0 }
-            ],
+            "schema": 2,
             "applied": [],
             "input": { "live": [], "contexts": [] },
-            "beacons": [],
-            "canisters": [],
-            "ordnance": []
+            "player": {
+                "game_state": "Playing", "scenario": "tutorial",
+                "mission": mission,
+                "ship": { "id": "player", "name": "Cutter", "position": [0, 0, 0], "rotation": [0, 0, 0, 1],
+                  "linear_velocity": [0, 0, 0], "angular_velocity": [0, 0, 0], "health": { "current": 800, "max": 800 }, "sections": [] },
+                "contacts": [{ "code": "ENEMY-1", "name": "Raider", "kind": "enemy", "wreck": raider_health <= 0.0,
+                  "position": [0, 0, -280], "range_m": 2800.0 }],
+                "beacons": [],
+                "canisters": [],
+                "ordnance": []
+            },
+            "diagnostics": {
+                "game_state": "Playing", "scenario": "tutorial", "world_seed": null,
+                "mission": mission,
+                "ships": [
+                    { "id": "player", "controller": "Player", "allegiance": "Player", "health": { "current": 800, "max": 800 }, "sections": [] },
+                    { "id": "raider_1", "controller": "AI", "allegiance": "Enemy",
+                      "health": { "current": raider_health, "max": 600 }, "defeated": raider_health <= 0.0 }
+                ]
+            }
+        })
+    }
+
+    /// A New Game line: the state and scenario both halves carry, the seed
+    /// only `diagnostics` does, and a player ship or none.
+    fn session(state: &str, scenario: &str, world_seed: Option<u32>, player: bool) -> Value {
+        let ships = if player {
+            json!([{ "id": "player", "allegiance": "Player", "controller": "Player" }])
+        } else {
+            json!([{ "id": "backdrop_enemy", "allegiance": "Enemy", "controller": "AI" }])
+        };
+        json!({
+            "player": {
+                "game_state": state, "scenario": scenario, "canisters": [],
+                "ship": if player { json!({ "id": "player", "position": [0, 0, 0], "rotation": [0, 0, 0, 1] }) } else { Value::Null },
+                "contacts": if player { json!([]) } else {
+                    json!([{ "code": "ENEMY-1", "kind": "enemy", "wreck": false, "position": [0, 0, -100] }])
+                }
+            },
+            "diagnostics": { "game_state": state, "scenario": scenario, "world_seed": world_seed, "ships": ships }
         })
     }
 
@@ -751,10 +793,8 @@ mod tests {
 
     #[test]
     fn new_game_menu_is_not_scored_and_only_the_requested_world_onboards() {
-        let menu = json!({"game_state": "MainMenu", "scenario": "menu_backdrop", "world_seed": null,
-            "canisters": [], "ships": [{"id": "backdrop_enemy", "allegiance": "Enemy", "controller": "AI"} ]});
-        let playing = json!({"game_state": "Playing", "scenario": "open_world", "world_seed": 42,
-            "canisters": [], "ships": [{"id": "player", "allegiance": "Player", "controller": "Player"}]});
+        let menu = session("MainMenu", "menu_backdrop", None, false);
+        let playing = session("Playing", "open_world", Some(42), true);
         let mut referee = Referee::new(
             Scripted::new(vec![menu.clone(), playing.clone()]),
             Bus::quiet(),
@@ -767,7 +807,10 @@ mod tests {
         assert!(first["me"].is_null());
         assert_eq!(referee.score_json()["kills"], 0);
         let entered = referee.act(&[], 1);
-        assert_eq!(entered["world_seed"], 42);
+        assert!(
+            entered.get("world_seed").is_none(),
+            "the seed is the referee's"
+        );
         assert_eq!(entered["scenario"], "open_world");
         assert!(!referee.is_over());
         assert_eq!(
@@ -782,7 +825,7 @@ mod tests {
         );
 
         let mut wrong = playing.clone();
-        wrong["world_seed"] = json!(43);
+        wrong["diagnostics"]["world_seed"] = json!(43);
         let mut referee = Referee::new(
             Scripted::new(vec![menu.clone(), wrong]),
             Bus::quiet(),
@@ -801,7 +844,7 @@ mod tests {
         );
 
         let mut changed = playing.clone();
-        changed["world_seed"] = json!(43);
+        changed["diagnostics"]["world_seed"] = json!(43);
         let mut referee = Referee::new(
             Scripted::new(vec![menu.clone(), playing, changed]),
             Bus::quiet(),
@@ -850,9 +893,10 @@ mod tests {
             let bus = Bus::open(&audit, crate::audit::Ui::Quiet).unwrap();
             let mut snapshot = world(0.0, Some("Victory"));
             if label == "new-game" {
-                snapshot["game_state"] = json!("Playing");
-                snapshot["scenario"] = json!("open_world");
-                snapshot["world_seed"] = json!(42);
+                for half in ["player", "diagnostics"] {
+                    snapshot[half]["scenario"] = json!("open_world");
+                }
+                snapshot["diagnostics"]["world_seed"] = json!(42);
             }
             let mut game = Scripted::new(vec![snapshot]);
             game.close_error = Some("capture failed".into());
@@ -883,6 +927,61 @@ mod tests {
             );
             std::fs::remove_file(audit).unwrap();
         }
+    }
+
+    /// Kills are the referee's call from `diagnostics`: a raider the raw
+    /// snapshot calls defeated is a kill while the player's view still shows
+    /// it standing, and a wreck the view shows is not one while the raw
+    /// snapshot has the raider up.
+    #[test]
+    fn the_referee_scores_kills_from_diagnostics_not_the_player_view() {
+        let mut down = world(0.0, None);
+        down["player"]["contacts"][0]["wreck"] = json!(false);
+        let mut referee = Referee::new(
+            Scripted::new(vec![world(600.0, None), down]),
+            Bus::quiet(),
+            budget(18_000, 300),
+            false,
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+        );
+        referee.start().unwrap();
+        let view = referee.act(&[], 1);
+        assert_eq!(view["contacts"][0]["wreck"], false);
+        assert_eq!(referee.score_json()["kills"], 1);
+
+        let mut standing = world(600.0, None);
+        standing["player"]["contacts"][0]["wreck"] = json!(true);
+        let mut referee = Referee::new(
+            Scripted::new(vec![world(600.0, None), standing]),
+            Bus::quiet(),
+            budget(18_000, 300),
+            false,
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+        );
+        referee.start().unwrap();
+        referee.act(&[], 1);
+        assert_eq!(referee.score_json()["kills"], 0);
+    }
+
+    /// A game launched without `--channel-diagnostics` gives the referee
+    /// nothing to score from; the run ends on the first line and says why.
+    #[test]
+    fn a_line_without_diagnostics_ends_the_run_loudly() {
+        let mut bare = world(600.0, None);
+        bare.as_object_mut().unwrap().remove("diagnostics");
+        let mut referee = Referee::new(
+            Scripted::new(vec![bare]),
+            Bus::quiet(),
+            budget(18_000, 300),
+            false,
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+        );
+        let view = referee.start().unwrap();
+        assert_eq!(view["over"], true);
+        assert!(view["ended_by"]
+            .as_str()
+            .unwrap()
+            .contains("--channel-diagnostics"));
     }
 
     #[test]

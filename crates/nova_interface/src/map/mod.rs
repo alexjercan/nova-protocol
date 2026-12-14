@@ -74,7 +74,7 @@ use nova_gameplay::prelude::{Chart, Encounters, JobPostings, Jobs, WorldClock};
 use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
-pub use self::contacts::{MapContactKind, MapContacts};
+pub use self::contacts::{MapContact, MapContactKind, MapContacts};
 pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
@@ -84,10 +84,10 @@ pub mod prelude {
     // ambiguous import visibility through `super::`.
     pub use super::{
         chart::{map_sectors_cell_point, map_sectors_cells, stack_chart_labels},
-        contacts::{MapContactKind, MapContacts},
+        contacts::{assign_map_contact_codes, MapContact, MapContactKind, MapContacts},
         detail::{
-            MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_HELD_JOB, MAP_MARK_JOBS,
-            MAP_MARK_JOB_PREFIX,
+            chart_station_name, MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_HELD_JOB,
+            MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX,
         },
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         picture::MAP_PICTURE_CAMERA,

@@ -47,13 +47,13 @@ enum Decision {
     Finish(String),
 }
 
-/// The hostile contacts still standing.
+/// The hostile contacts still standing: enemy map contacts not yet wrecks.
 fn hostiles(view: &Value) -> impl Iterator<Item = &Value> {
     view["contacts"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|contact| contact["allegiance"] == "Enemy" && contact["defeated"] != true)
+        .filter(|contact| contact["kind"] == "enemy" && contact["wreck"] != true)
 }
 
 /// The policy: one act's worth of gestures from one view. A world with no
@@ -152,7 +152,7 @@ mod tests {
                     { "id": "hull", "alive": true }
                 ]
             },
-            "contacts": [{ "id": "raider_1", "allegiance": "Enemy", "defeated": false, "distance_m": distance }],
+            "contacts": [{ "code": "ENEMY-1", "kind": "enemy", "wreck": false, "distance_m": distance }],
             "inputs": { "live": ["targeting.radar_hold"], "held": held }
         })
     }
@@ -173,7 +173,7 @@ mod tests {
         let Decision::Act(gestures) = decide(
             &view(
                 2000.0,
-                Some("raider_1"),
+                Some("ENEMY-1"),
                 &[
                     "flight.main_drive",
                     "targeting.combat_stance",
@@ -217,7 +217,7 @@ mod tests {
         let mut centred = off_centre.clone();
         centred["contacts"][0]["screen_deg"] = json!([0.1, -0.1]);
         let mut locked = off_centre.clone();
-        locked["me"]["combat_lock"] = json!("raider_1");
+        locked["me"]["combat_lock"] = json!("ENEMY-1");
         for view in [centred, locked] {
             let Decision::Act(gestures) = decide(&view, true) else {
                 panic!("acts")
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn with_no_hostile_left_the_hunter_finishes_but_an_empty_world_is_waited_on() {
         let mut done = view(100.0, None, &[]);
-        done["contacts"][0]["defeated"] = json!(true);
+        done["contacts"][0]["wreck"] = json!(true);
         assert!(matches!(decide(&done, true), Decision::Finish(_)));
         assert!(matches!(decide(&done, false), Decision::Act(gestures) if gestures.is_empty()));
         assert!(hostiles(&done).next().is_none());

@@ -481,7 +481,7 @@ impl DetailFacts<'_> {
 /// A charted station's name as the chart knows it: `Faction / Station`
 /// while its civilization keeps it, else the name the player last saw
 /// docked there; none for a station known by neither.
-fn chart_station_name(station: &ChartStation) -> Option<ContactName> {
+pub fn chart_station_name(station: &ChartStation) -> Option<ContactName> {
     // The chart finds only generated stations, and only the player renames
     // one, after a buy: an unowned one still carries its generated name.
     match station.civilization.filter(|_| !station.owned) {

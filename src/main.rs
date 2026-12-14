@@ -60,6 +60,13 @@ struct Cli {
     #[cfg(feature = "debug")]
     #[arg(long, requires = "channel")]
     cheats: bool,
+    /// With `--channel`: add the raw world snapshot to every snapshot line as
+    /// `diagnostics` - every ship, enemies included, by scenario id, with its
+    /// health, sections and AI target. For a referee or a debugger; a driver
+    /// that plays reads `player`. Independent of `--cheats`.
+    #[cfg(feature = "debug")]
+    #[arg(long, requires = "channel")]
+    channel_diagnostics: bool,
 }
 
 /// The dev tools behind the game binary. Each variant forwards its raw
@@ -180,6 +187,7 @@ fn main() -> ExitCode {
             mode,
             record: cli.record.clone(),
             cheats: cli.cheats,
+            diagnostics: cli.channel_diagnostics,
         });
     }
 

@@ -122,6 +122,9 @@ impl GameConfig {
             // The bench lets an agent cheat and scores the mark the run
             // carries, so it opts in; arming stays the agent's own act.
             "--cheats".to_string(),
+            // The referee scores from the raw snapshot; the agent's view is
+            // condensed from `player` alone and never sees it.
+            "--channel-diagnostics".to_string(),
         ];
         if let PlayTarget::Scenario(scenario) = &self.target {
             args.extend(scenario.args());
@@ -299,7 +302,7 @@ impl GameChannel for GameProcess {
                     let Some(value) = classify(&line) else {
                         continue;
                     };
-                    if value.get("ships").is_some() {
+                    if value.get("player").is_some() {
                         return Ok(Answer {
                             snapshot: value,
                             errors,
@@ -390,6 +393,7 @@ mod tests {
                 "--channel",
                 "step",
                 "--cheats",
+                "--channel-diagnostics",
                 "--scenario",
                 "tutorial",
                 "--record",
@@ -415,9 +419,9 @@ mod tests {
     fn stdout_lines_sort_into_snapshots_errors_and_noise() {
         assert!(classify("").is_none());
         assert!(classify("not json").is_none());
-        let snapshot = classify(r#"{"schema":1,"ships":[]}"#).unwrap();
-        assert!(snapshot.get("ships").is_some());
-        let error = classify(r#"{"schema":1,"error":"x","line":3}"#).unwrap();
+        let snapshot = classify(r#"{"schema":2,"player":{}}"#).unwrap();
+        assert!(snapshot.get("player").is_some());
+        let error = classify(r#"{"schema":2,"error":"x","line":3}"#).unwrap();
         assert_eq!(error["line"], 3);
     }
 }

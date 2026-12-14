@@ -14,14 +14,14 @@ The loop is: turn, raise, lock, close, fire, cease.
 4. Inside 2000 m, hold the turret `section.<id>` triggers while the lock
    stands. The turrets track the lock whatever the nose does: manage the
    RANGE, do not turn the hull to chase.
-5. Release the triggers when the contact reads `defeated` or leaves
+5. Release the triggers when the contact reads `wreck` or leaves
    `contacts` altogether. A hull that breaks up despawns and may never read
-   `defeated`.
+   `wreck`. `lock.combat.hull` is the locked hull's share left, 0..1.
 
 ## Not standing still
 
-`ordnance.inbound` is rounds in the air that are not yours. A ship that holds
-station in front of a gun is hit; a ship with cross-range drift is much
+`ordnance.inbound` counts the hostile torpedoes the HUD arrows show; gun
+rounds are not counted. A ship that holds station in front of a gun is hit; a ship with cross-range drift is much
 harder to hit. Turn the approach into a crossing pass and keep the drift
 through the fight: the turrets hold their lock while you slide, so the cost
 is arc, not accuracy.

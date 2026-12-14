@@ -41,6 +41,10 @@ pub mod frametime;
 // wire them never build for wasm).
 #[cfg(not(target_arch = "wasm32"))]
 pub mod invariants;
+// The player view reads the snapshot's record helpers, so it is native-only
+// with them; only the native process channel calls it.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod player_view;
 // The world-state snapshot writes a JSONL file, so it is native-only with the
 // recorder and wasm gets the same shape of no-op stub.
 #[cfg(not(target_arch = "wasm32"))]
@@ -136,6 +140,8 @@ pub mod prelude {
     pub use super::framecost::prelude::*;
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::invariants::prelude::*;
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use super::player_view::prelude::*;
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::stepdiag::prelude::*;
     pub use super::{

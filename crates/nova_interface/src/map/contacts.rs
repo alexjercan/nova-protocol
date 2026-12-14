@@ -142,6 +142,12 @@ pub struct MapContact {
 }
 
 impl MapContact {
+    /// Whether the contact is a dead hull, as the map and the target inset
+    /// read it.
+    pub fn wreck(&self) -> bool {
+        self.wreck
+    }
+
     /// The range from the player ship through the shared player-facing
     /// distance policy: 1 world unit is 10 m, meters below 1 km and
     /// kilometers above.
@@ -236,7 +242,7 @@ impl MapContacts<'_, '_> {
     /// How big `entity` actually is, in world units: a ship's live hull
     /// envelope, else its authored body radius, else nothing - which is the
     /// honest answer for a nav marker.
-    pub(crate) fn radius_of(&self, entity: Entity) -> Option<f32> {
+    pub fn radius_of(&self, entity: Entity) -> Option<f32> {
         self.envelopes
             .get(entity)
             .map(|envelope| **envelope)
@@ -551,7 +557,7 @@ pub(crate) fn body_jobs<'a>(
 /// the next free index of its kind, and so does a hull left by a Switch that
 /// still reads `SELF`. The own ship is always the bare `SELF` prefix (exactly one);
 /// every other kind gets `PREFIX-n`.
-pub(crate) fn assign_map_contact_codes(mut commands: Commands, contacts: MapContacts) {
+pub fn assign_map_contact_codes(mut commands: Commands, contacts: MapContacts) {
     // The highest index already handed out per prefix, so new contacts continue
     // the sequence rather than colliding. Counted by the stored prefix, not the
     // live kind: a retaliating Neutral reads Enemy but keeps its `NEU-n`.
