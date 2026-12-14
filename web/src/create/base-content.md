@@ -95,13 +95,13 @@ have an id.
 
 | id | what it is |
 |---|---|
-| `industrial` | a working hull: exposed services, corrugation, radiators, safety-yellow paint on its edges |
-| `armoured` | flat plate, a belt down every straight edge, sensor blisters |
-| `civilian` | a private yacht's: pale satin paint, a cobalt livery rail, lit cabin windows |
-| `salvage` | rusted plate, mismatched patches, weld beads, a lashed drum, a whip antenna |
-| `scrap` | dark red-brown plate, steel patches, chains, armour tiles and tally marks, built from `salvage` and `armoured` pieces. The Raider wears it |
-| `patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `armoured`, `civilian` and `station` pieces. The Patrol Picket wears it |
-| `station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
+| `base/industrial` | a working hull: exposed services, corrugation, radiators, safety-yellow paint on its edges |
+| `base/armoured` | flat plate, a belt down every straight edge, sensor blisters |
+| `base/civilian` | a private yacht's: pale satin paint, a cobalt livery rail, lit cabin windows |
+| `base/salvage` | rusted plate, mismatched patches, weld beads, a lashed drum, a whip antenna |
+| `base/scrap` | dark red-brown plate, steel patches, chains, armour tiles and tally marks, built from `base/salvage` and `base/armoured` pieces. The Raider wears it |
+| `base/patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `base/armoured`, `base/civilian` and `base/station` pieces. The Patrol Picket wears it |
+| `base/station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
 
 A ship names one with `style: Some("<id>")` on its
 [design](../ships/#the-design). A mod declaring
@@ -109,7 +109,8 @@ a `Style` with the same id replaces that look everywhere; a new id is a new look
 See [Ship skin styles](../styles/).
 
 Open-world ships wear one of these by role, intact or wrecked: civilian
-`civilian`, industrial `industrial`, scavenger `salvage`, armored `armoured`.
+`base/civilian`, industrial `base/industrial`, scavenger `base/salvage`, armored
+`base/armoured`.
 Overlay the id to restyle them. The open world does not start if one of these
 ids is missing.
 

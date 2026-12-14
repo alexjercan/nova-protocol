@@ -482,7 +482,7 @@
                 ),
             ],
             presentation: (
-                style: Some("industrial"),
+                style: Some("base/industrial"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -1610,7 +1610,7 @@
                 ),
             ],
             presentation: (
-                style: Some("salvage"),
+                style: Some("base/salvage"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -2415,7 +2415,7 @@
                 ),
             ],
             presentation: (
-                style: Some("civilian"),
+                style: Some("base/civilian"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -3084,7 +3084,7 @@
                 ),
             ],
             presentation: (
-                style: Some("armoured"),
+                style: Some("base/armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -3753,7 +3753,7 @@
                 ),
             ],
             presentation: (
-                style: Some("scrap"),
+                style: Some("base/scrap"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -4337,7 +4337,7 @@
                 ),
             ],
             presentation: (
-                style: Some("patrol"),
+                style: Some("base/patrol"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -4717,7 +4717,7 @@
                 ),
             ],
             presentation: (
-                style: Some("armoured"),
+                style: Some("base/armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -7341,7 +7341,7 @@
                 ),
             ],
             presentation: (
-                style: Some("armoured"),
+                style: Some("base/armoured"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -7993,7 +7993,7 @@
                 ),
             ],
             presentation: (
-                style: Some("civilian"),
+                style: Some("base/civilian"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),
@@ -8203,7 +8203,7 @@
                 ),
             ],
             presentation: (
-                style: Some("industrial"),
+                style: Some("base/industrial"),
                 collapse_sound: Some("self://sounds/destroy_ship.wav"),
                 lock_on_sound: Some("self://sounds/lock_on.wav"),
                 lock_off_sound: Some("self://sounds/lock_off.wav"),

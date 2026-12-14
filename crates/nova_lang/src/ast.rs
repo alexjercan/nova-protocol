@@ -278,8 +278,6 @@ pub enum Decl {
     Asteroid(AsteroidDecl),
     /// Global event handler (`on <Event> [once] { ... }`).
     GlobalEvent(EventHandler),
-    /// Hull cladding style (palette, fixtures, WFC greeble rules).
-    Style(StyleDecl),
     /// World generator profile for civilizations.
     FactionProfile(FactionProfileDecl),
     /// Pure 3D ship blueprint (`name` + `sections`).
@@ -721,56 +719,6 @@ pub struct SurfaceFinish {
     pub roughness: f64,
     /// Metallic in `[0.0, 1.0]`.
     pub metallic: f64,
-}
-
-/// Destructible greeble fixture declared inside a [`StyleDecl`].
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct StyleFixture {
-    /// Local fixture ID within the style.
-    pub id: String,
-    /// GLB scene asset reference.
-    pub model: String,
-    /// Hit points before breaking off.
-    pub health: f64,
-    /// 3D collider box `(x, y, z)` in build cells.
-    pub collider: [f64; 3],
-    /// Tint mode (`hull` or `baked`).
-    pub tint: String,
-}
-
-/// WFC greeble placement rule inside a [`StyleDecl`].
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct GreebleRule {
-    /// Optional fixture ID (`None` for empty plate).
-    pub fixture: Option<String>,
-    /// Selection weight.
-    pub weight: f64,
-    /// Optional max copies per hull.
-    pub max_count: Option<u32>,
-    /// Optional minimum cell spacing between copies.
-    pub min_spacing: Option<u32>,
-}
-
-/// Hull cladding style (`style <id> { ... }`).
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct StyleDecl {
-    /// Slash-namespaced style ID.
-    pub id: SlashId,
-    /// Display name.
-    pub name: String,
-    /// Exposed plate finish.
-    pub top: SurfaceFinish,
-    /// Side/rim wall finish.
-    pub wall: SurfaceFinish,
-    /// Destructible fixtures.
-    pub fixtures: Vec<StyleFixture>,
-    /// Named WFC greeble rules.
-    pub greeble_rules: BTreeMap<String, GreebleRule>,
-    /// Source span.
-    pub span: Span,
 }
 
 /// One role block inside a [`FactionProfileDecl`] (`civilian`, `industrial`, `scavenger`, `armored`, `station`).

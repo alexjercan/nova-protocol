@@ -133,7 +133,7 @@ fn gunboat() -> ShipDesign {
             part("drive", "base/basic_thruster_section", Vec3::Z),
         ],
         presentation: ShipPresentationConfig {
-            style: Some("industrial".to_string()),
+            style: Some("base/industrial".to_string()),
             ..ShipPresentationConfig::base_voice()
         },
         ..default()

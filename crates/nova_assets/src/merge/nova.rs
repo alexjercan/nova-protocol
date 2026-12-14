@@ -230,10 +230,6 @@ pub fn project(world: &CompiledWorld) -> Result<Projection<'_>, ProjectionError<
         let source = world.named_source("research", node.id.as_str());
         content.push(wrap(source, research(node).map(Content::ResearchNode))?);
     }
-    for decl in world.styles.values() {
-        let source = world.named_source("style", decl.id.as_str());
-        content.push(wrap(source, style(decl).map(Content::Style))?);
-    }
     for decl in world.ships.values() {
         let source = world.named_source("ship", decl.id.as_str());
         content.push(ProjectedContent {
@@ -832,79 +828,6 @@ fn finish(id: &ast::SlashId, surface: &ast::SurfaceFinish) -> Result<SurfaceFini
         roughness: surface.roughness as f32,
         metallic: surface.metallic as f32,
     })
-}
-
-fn style(decl: &ast::StyleDecl) -> Result<ShipStyleConfig, String> {
-    let link = || GreebleLinkDesignId::from("plate");
-    let greebles = decl
-        .greeble_rules
-        .iter()
-        .map(|(id, rule)| GreebleConfig {
-            id: id.as_str().into(),
-            fixture: rule.fixture.clone(),
-            weight: rule.weight as f32,
-            rotate: GreebleRotateType::None,
-            max_count: rule.max_count,
-            link_points: GreebleLinkPoints {
-                up: link(),
-                right: link(),
-                down: link(),
-                left: link(),
-            },
-            near: rule
-                .min_spacing
-                .filter(|&spacing| spacing > 1)
-                .map(|spacing| GreebleNearConfig {
-                    greebles: vec![id.as_str().into()],
-                    radius: spacing - 1,
-                    factor: 0.0,
-                })
-                .into_iter()
-                .collect(),
-        })
-        .collect();
-    let style = ShipStyleConfig {
-        id: decl.id.to_string(),
-        name: decl.name.clone(),
-        palette: StylePalette {
-            top: finish(&decl.id, &decl.top)?,
-            wall: finish(&decl.id, &decl.wall)?,
-        },
-        fixtures: decl
-            .fixtures
-            .iter()
-            .map(|fixture| {
-                let tint = match fixture.tint.as_str() {
-                    "hull" => DecorTintType::Hull,
-                    "baked" => DecorTintType::Baked,
-                    _ => {
-                        return Err(format!(
-                            "style '{}': unknown tint '{}'",
-                            decl.id, fixture.tint
-                        ))
-                    }
-                };
-                Ok(StyleFixtureConfig {
-                    id: fixture.id.clone(),
-                    model: fixture.model.as_str().into(),
-                    health: fixture.health as f32,
-                    collider: vec3(fixture.collider),
-                    tint,
-                })
-            })
-            .collect::<Result<_, String>>()?,
-        greeble_rules: GreebleRules {
-            greebles,
-            link_types: vec![GreebleLinkConfig {
-                id: link(),
-                connects: vec![link()],
-            }],
-        },
-    };
-    style
-        .compile_greebles()
-        .map_err(|errors| format!("style '{}': {errors:?}", decl.id))?;
-    Ok(style)
 }
 
 fn hull(decl: &ast::HullBlueprintDecl) -> ShipDesign {

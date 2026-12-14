@@ -1239,7 +1239,7 @@ fn section_errors(
 /// The version of the canonical form [`ContentCatalogDigest`] hashes. Change
 /// it with any change to what the digest covers or how it is written, so an
 /// old pin cannot match a new form.
-const CONTENT_CATALOG_DIGEST_VERSION: u32 = 3;
+const CONTENT_CATALOG_DIGEST_VERSION: u32 = 4;
 
 /// One merged bundle: its mod id, its asset and its rewritten content items,
 /// in merge order.

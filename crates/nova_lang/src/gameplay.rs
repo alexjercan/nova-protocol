@@ -43,8 +43,6 @@ pub struct CompiledGameplay {
     pub asteroids: BTreeMap<SlashId, AsteroidDecl>,
     /// Global handlers in load order.
     pub global_events: Vec<EventHandler>,
-    /// Styles by id.
-    pub styles: BTreeMap<SlashId, StyleDecl>,
     /// Faction profiles by id.
     pub faction_profiles: BTreeMap<SlashId, FactionProfileDecl>,
     /// Ship blueprints by id.
@@ -76,7 +74,6 @@ impl CompiledWorld {
             cargo_tables: each(&self.cargo_tables, cargo),
             asteroids: each(&self.asteroids, asteroid),
             global_events: self.global_events.iter().map(handler).collect(),
-            styles: each(&self.styles, style),
             faction_profiles: each(&self.faction_profiles, faction_profile),
             ships: each(&self.ships, blueprint),
             stations: each(&self.stations, blueprint),
@@ -246,21 +243,6 @@ fn asteroid(decl: &AsteroidDecl) -> AsteroidDecl {
         kind: _,
         texture: _,
         destroy_sound: _,
-        span,
-    } = &mut decl;
-    *span = Span::default();
-    decl
-}
-
-fn style(decl: &StyleDecl) -> StyleDecl {
-    let mut decl = decl.clone();
-    let StyleDecl {
-        id: _,
-        name: _,
-        top: _,
-        wall: _,
-        fixtures: _,
-        greeble_rules: _,
         span,
     } = &mut decl;
     *span = Span::default();

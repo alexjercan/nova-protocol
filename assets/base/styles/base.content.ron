@@ -1,6 +1,6 @@
 [
     Style((
-        id: "industrial",
+        id: "base/industrial",
         name: "Industrial",
         palette: (
             top: (
@@ -483,7 +483,7 @@
         ),
     )),
     Style((
-        id: "armoured",
+        id: "base/armoured",
         name: "Armoured",
         palette: (
             top: (
@@ -828,7 +828,7 @@
         ),
     )),
     Style((
-        id: "civilian",
+        id: "base/civilian",
         name: "Civilian",
         palette: (
             top: (
@@ -1248,7 +1248,7 @@
         ),
     )),
     Style((
-        id: "salvage",
+        id: "base/salvage",
         name: "Salvage",
         palette: (
             top: (
@@ -1745,7 +1745,7 @@
         ),
     )),
     Style((
-        id: "scrap",
+        id: "base/scrap",
         name: "Scrap",
         palette: (
             top: (
@@ -2119,7 +2119,7 @@
         ),
     )),
     Style((
-        id: "patrol",
+        id: "base/patrol",
         name: "Patrol",
         palette: (
             top: (
@@ -2469,7 +2469,7 @@
         ),
     )),
     Style((
-        id: "station",
+        id: "base/station",
         name: "Station",
         palette: (
             top: (

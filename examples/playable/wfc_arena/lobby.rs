@@ -720,13 +720,13 @@ mod tests {
         let ships = vec![
             ShipSpec {
                 team: 0,
-                style: Some("salvage".to_string()),
+                style: Some("base/salvage".to_string()),
                 seed: Some(1),
                 player: false,
             },
             ShipSpec {
                 team: 0,
-                style: Some("industrial".to_string()),
+                style: Some("base/industrial".to_string()),
                 seed: Some(2),
                 player: false,
             },

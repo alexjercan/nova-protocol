@@ -566,48 +566,6 @@ fn write_decl(out: &mut String, decl: &Decl) {
         Decl::GlobalEvent(handler) => {
             write_event_handler(out, handler, "");
         }
-        Decl::Style(style) => {
-            let _ = writeln!(out, "style {} {{", style.id);
-            let _ = writeln!(out, "  name = {}", quote_str(&style.name));
-            out.push_str("  palette {\n");
-            let _ = writeln!(out, "    top = {}", fmt_surface_finish(&style.top));
-            let _ = writeln!(out, "    wall = {}", fmt_surface_finish(&style.wall));
-            out.push_str("  }\n");
-            if !style.fixtures.is_empty() {
-                out.push_str("  fixtures = [\n");
-                for fx in &style.fixtures {
-                    let _ = writeln!(
-                        out,
-                        "    {{ id = {}, model = {}, health = {}, collider = {}, tint = {} }},",
-                        quote_str(&fx.id),
-                        quote_str(&fx.model),
-                        fmt_num(fx.health),
-                        fmt_vec3(fx.collider),
-                        fx.tint
-                    );
-                }
-                out.push_str("  ]\n");
-            }
-            if !style.greeble_rules.is_empty() {
-                out.push_str("  greeble_rules {\n");
-                for (rule_name, rule) in &style.greeble_rules {
-                    let _ = write!(out, "    {rule_name} = {{ ");
-                    if let Some(fx) = &rule.fixture {
-                        let _ = write!(out, "fixture = {}, ", quote_str(fx));
-                    }
-                    let _ = write!(out, "weight = {}", fmt_num(rule.weight));
-                    if let Some(mc) = rule.max_count {
-                        let _ = write!(out, ", max_count = {mc}");
-                    }
-                    if let Some(ms) = rule.min_spacing {
-                        let _ = write!(out, ", min_spacing = {ms}");
-                    }
-                    out.push_str(" }\n");
-                }
-                out.push_str("  }\n");
-            }
-            out.push_str("}\n");
-        }
         Decl::FactionProfile(fp) => {
             let _ = writeln!(out, "faction_profile {} {{", fp.id);
             let _ = writeln!(out, "  name = {}", quote_str(&fp.name));

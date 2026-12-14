@@ -124,7 +124,7 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    style: Some("industrial"),
+                                    style: Some("base/industrial"),
                                     collapse_sound: Some("base/sounds/destroy_ship.wav"),
                                     lock_on_sound: Some("base/sounds/lock_on.wav"),
                                     lock_off_sound: Some("base/sounds/lock_off.wav"),
@@ -198,7 +198,7 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    style: Some("industrial"),
+                                    style: Some("base/industrial"),
                                     collapse_sound: Some("base/sounds/destroy_ship.wav"),
                                 ),
                             )),

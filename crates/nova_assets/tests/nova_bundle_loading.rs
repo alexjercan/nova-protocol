@@ -325,7 +325,7 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
     let style = styles.get_style("base/industrial").unwrap();
     assert_eq!(
         style.palette.top.color,
-        Color::LinearRgba(Srgba::hex("#7a663d").unwrap().into())
+        Color::LinearRgba(LinearRgba::new(0.2, 0.15, 0.05, 1.0))
     );
     assert_eq!(style.fixtures[0].id, "antenna");
     assert_eq!(style.greeble_rules.greebles[0].max_count, Some(3));
@@ -553,20 +553,12 @@ station broken/outpost {
   ]
 }
 
-style broken/outpost {
-  name = "Outpost"
-  palette {
-    top = ("#aaaaaa", 0.5, 0.5)
-    wall = ("#444444", 0.7, 0.2)
-  }
-}
-
 faction_profile broken/market {
   name = "Market"
   roles {
     station = {
       colors = { top = ("#aaaaaa", 0.5, 0.5), wall = ("#444444", 0.7, 0.2) }
-      style = broken/outpost
+      style = base/industrial
       cargo = [broken/broken_stock]
     }
   }

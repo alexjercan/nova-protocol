@@ -256,25 +256,25 @@ pub const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
 pub const BLOCK_WAYSTATION_STATION_ID: &str = "base/block_waystation";
 
 /// The id the industrial look is named by. Industrial world ships wear it.
-pub const INDUSTRIAL_STYLE_ID: &str = "industrial";
+pub const INDUSTRIAL_STYLE_ID: &str = "base/industrial";
 
 /// The id the armoured look is named by. Armored world ships wear it.
-pub const ARMOURED_STYLE_ID: &str = "armoured";
+pub const ARMOURED_STYLE_ID: &str = "base/armoured";
 
 /// The id the civilian look is named by. Civilian world ships wear it.
-pub const CIVILIAN_STYLE_ID: &str = "civilian";
+pub const CIVILIAN_STYLE_ID: &str = "base/civilian";
 
 /// The id the salvage look is named by. Scavenger world ships wear it.
-pub const SALVAGE_STYLE_ID: &str = "salvage";
+pub const SALVAGE_STYLE_ID: &str = "base/salvage";
 
 /// The id the scrap look is named by. The raider start hull wears it.
-pub const SCRAP_STYLE_ID: &str = "scrap";
+pub const SCRAP_STYLE_ID: &str = "base/scrap";
 
 /// The id the patrol look is named by. The patrol picket start hull wears it.
-pub const PATROL_STYLE_ID: &str = "patrol";
+pub const PATROL_STYLE_ID: &str = "base/patrol";
 
 /// The id the station look is named by. The ring station wears it.
-pub const STATION_STYLE_ID: &str = "station";
+pub const STATION_STYLE_ID: &str = "base/station";
 
 /// The open world's cell edge.
 ///

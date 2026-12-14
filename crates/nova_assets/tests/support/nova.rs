@@ -187,21 +187,6 @@ section base/intake {
   kind = cargo_intake(reach_m = 20)
 }
 
-style base/industrial {
-  name = "Industrial Hull"
-  palette {
-    top = ("#7a663d", 0.65, 0.35)
-    wall = ("#3a352c", 0.8, 0.25)
-  }
-  fixtures = [
-    { id = "antenna", model = "models/antenna.glb", health = 20, collider = (0.3, 0.8, 0.3), tint = hull },
-  ]
-  greeble_rules {
-    empty = { weight = 4 }
-    antenna = { fixture = "antenna", weight = 1, max_count = 3, min_spacing = 2 }
-  }
-}
-
 ship base/courier {
   name = "Courier"
   sections = [
@@ -227,6 +212,56 @@ encounter base/ambush {
   kind = ambush(ship = base/courier, style = base/industrial, cargo = base/station_trade)
 }
 "##;
+
+/// `.nova` declares no styles: the base fixture authors its one style in RON.
+const BASE_STYLES_RON: &str = r#"[
+    Style((
+        id: "base/industrial",
+        name: "Industrial Hull",
+        palette: (
+            top: (
+                color: LinearRgba((red: 0.2, green: 0.15, blue: 0.05, alpha: 1.0)),
+                roughness: 0.65,
+                metallic: 0.35,
+            ),
+            wall: (
+                color: LinearRgba((red: 0.04, green: 0.035, blue: 0.025, alpha: 1.0)),
+                roughness: 0.8,
+                metallic: 0.25,
+            ),
+        ),
+        fixtures: [
+            (
+                id: "antenna",
+                model: "models/antenna.glb",
+                health: 20.0,
+                collider: (0.3, 0.8, 0.3),
+                tint: Hull,
+            ),
+        ],
+        greeble_rules: (
+            link_types: [(id: "plate", connects: ["plate"])],
+            greebles: [
+                (
+                    id: "antenna",
+                    fixture: Some("antenna"),
+                    weight: 1.0,
+                    rotate: r#None,
+                    link_points: (up: "plate", right: "plate", down: "plate", left: "plate"),
+                    near: [(greebles: ["antenna"], radius: 1, factor: 0.0)],
+                    max_count: Some(3),
+                ),
+                (
+                    id: "empty",
+                    fixture: None,
+                    weight: 4.0,
+                    rotate: r#None,
+                    link_points: (up: "plate", right: "plate", down: "plate", left: "plate"),
+                ),
+            ],
+        ),
+    )),
+]"#;
 
 const BASE_RECIPES_NOVA: &str = r#"
 mod "base"
@@ -446,6 +481,7 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
                 "research.nova",
                 "events.nova",
                 "world.nova",
+                "styles.content.ron",
             ],
             meta: (
                 name: "Base Game",
@@ -460,6 +496,7 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
     write_asset(root, "base/research.nova", BASE_RESEARCH_NOVA);
     write_asset(root, "base/events.nova", BASE_EVENTS_NOVA);
     write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
+    write_asset(root, "base/styles.content.ron", BASE_STYLES_RON);
 }
 
 fn headless_app_for_dir(root: &Path) -> App {

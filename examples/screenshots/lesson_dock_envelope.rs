@@ -478,7 +478,7 @@ fn clad(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign {
     ShipDesign {
         sections,
         presentation: ShipPresentationConfig {
-            style: Some("industrial".to_string()),
+            style: Some("base/industrial".to_string()),
             ..ShipPresentationConfig::base_voice()
         },
         ..default()

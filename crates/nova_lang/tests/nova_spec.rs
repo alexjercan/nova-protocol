@@ -342,21 +342,6 @@ on OnDestroyed {
 const BASE_WORLD_NOVA: &str = r##"
 mod "base"
 
-style base/industrial {
-  name = "Industrial Hull"
-  palette {
-    top = ("#7a663d", 0.65, 0.35)
-    wall = ("#3a352c", 0.8, 0.25)
-  }
-  fixtures = [
-    { id = "antenna", model = "models/antenna.glb", health = 20, collider = (0.3, 0.8, 0.3), tint = hull },
-  ]
-  greeble_rules {
-    empty = { weight = 4 }
-    antenna = { fixture = "antenna", weight = 1, max_count = 3, min_spacing = 2 }
-  }
-}
-
 ship base/courier {
   name = "Courier"
   sections = [
@@ -523,6 +508,17 @@ hull_repair frontier/ion_thruster {
 }
 "#;
 
+/// RON style declarations a package brings: `.nova` style references
+/// resolve against them.
+fn ron_styles(ids: &[&str]) -> Vec<ExternalDeclaration> {
+    ids.iter()
+        .map(|id| ExternalDeclaration {
+            kind: DeclarationType::Style,
+            id: (*id).to_string(),
+        })
+        .collect()
+}
+
 fn parse_files(sources: &[&str]) -> Vec<NovaFile> {
     sources
         .iter()
@@ -534,7 +530,7 @@ fn compile_base_and_frontier() -> CompiledWorld {
     let base = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
-        external: Vec::new(),
+        external: ron_styles(&["base/industrial"]),
         files: parse_files(&[
             BASE_CONSTS_NOVA,
             BASE_ITEMS_NOVA,
@@ -615,7 +611,6 @@ fn strip_spans_file(file: &NovaFile) -> NovaFile {
             Decl::Cargo(x) => x.span = zero,
             Decl::Asteroid(x) => x.span = zero,
             Decl::GlobalEvent(h) => zero_handler(h, zero),
-            Decl::Style(x) => x.span = zero,
             Decl::FactionProfile(x) => x.span = zero,
             Decl::Ship(x) | Decl::Station(x) => x.span = zero,
             Decl::Job(x) => {
@@ -907,7 +902,7 @@ on OnAsteroidMined {
     let world = compile_world(&[ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
-        external: Vec::new(),
+        external: ron_styles(&["base/industrial"]),
         files,
     }])
     .expect("dispatched use and mined handlers compile");
@@ -1187,13 +1182,6 @@ station base/st {
     { id = "p", section = base/port, pos = (1, 0, 0) },
   ]
 }
-style base/s {
-  name = "S"
-  palette {
-    top = ("#aaaaaa", 0.5, 0.5)
-    wall = ("#444444", 0.7, 0.2)
-  }
-}
 faction_profile base/f {
   name = "F"
   roles {
@@ -1208,7 +1196,7 @@ faction_profile base/f {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
-        external: Vec::new(),
+        external: ron_styles(&["base/s"]),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("ambiguous unpriced stock must fail");
@@ -1326,13 +1314,6 @@ ship base/tiny {
     { id = "h", section = base/hull, pos = (0, 0, 1) },
   ]
 }
-style base/s {
-  name = "S"
-  palette {
-    top = ("#aaaaaa", 0.5, 0.5)
-    wall = ("#444444", 0.7, 0.2)
-  }
-}
 job base/j {
   name = "J"
   kind = own_station
@@ -1360,7 +1341,7 @@ start_role base/overloaded {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
-        external: Vec::new(),
+        external: ron_styles(&["base/s"]),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("overloaded starter cargo must fail");
@@ -1643,7 +1624,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
             dependencies: vec![],
-            external: Vec::new(),
+            external: ron_styles(&["base/industrial"]),
             files,
         }])
         .expect_err(handler);
@@ -1691,7 +1672,7 @@ fn faction_profile_pools_the_world_does_not_read_fail_at_their_declaration() {
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
             dependencies: vec![],
-            external: Vec::new(),
+            external: ron_styles(&["base/industrial"]),
             files,
         }])
         .expect_err(profile);
@@ -1779,6 +1760,10 @@ fn parser_rejects_removed_legacy_fields() {
         (
             "kept_port on station",
             r#"station base/s { name = "S", kept_port = "p", sections = [] }"#,
+        ),
+        (
+            "style declaration",
+            r##"style base/s { name = "S", palette { top = ("#aaaaaa", 0.5, 0.5), wall = ("#444444", 0.7, 0.2) } }"##,
         ),
         (
             "style on ship",

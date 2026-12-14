@@ -21,7 +21,7 @@
 //! restores the cladding on the same subjects):
 //! ```text
 //! cargo run --example block_bench --features debug
-//! cargo run --example block_bench --features debug -- --style salvage
+//! cargo run --example block_bench --features debug -- --style base/salvage
 //! cargo run --example block_bench --features debug -- --bare
 //! ```
 //!

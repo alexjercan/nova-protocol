@@ -40,7 +40,7 @@ pub enum DeclarationType {
     Cargo,
     /// `asteroid`.
     Asteroid,
-    /// `style`.
+    /// `style`, declared in RON only.
     Style,
     /// `faction_profile`.
     FactionProfile,
@@ -204,8 +204,9 @@ pub struct CompiledWorld {
     pub asteroids: BTreeMap<SlashId, AsteroidDecl>,
     /// Global mod event handlers (in load order).
     pub global_events: Vec<EventHandler>,
-    /// Merged hull cladding styles by ID.
-    pub styles: BTreeMap<SlashId, StyleDecl>,
+    /// RON style IDs of every package. `.nova` declares no styles: its style
+    /// references resolve against these.
+    pub styles: BTreeSet<SlashId>,
     /// Merged faction generator profiles by ID.
     pub faction_profiles: BTreeMap<SlashId, FactionProfileDecl>,
     /// Pure 3D ship blueprints by ID.
@@ -434,7 +435,12 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let mut cargo_tables: BTreeMap<SlashId, CargoDecl> = BTreeMap::new();
     let mut asteroids: BTreeMap<SlashId, AsteroidDecl> = BTreeMap::new();
     let mut global_events: Vec<EventHandler> = Vec::new();
-    let mut styles: BTreeMap<SlashId, StyleDecl> = BTreeMap::new();
+    let styles: BTreeSet<SlashId> = packages
+        .iter()
+        .flat_map(|pkg| &pkg.external)
+        .filter(|decl| decl.kind == DeclarationType::Style)
+        .map(|decl| SlashId::new(decl.id.as_str()))
+        .collect();
     let mut faction_profiles: BTreeMap<SlashId, FactionProfileDecl> = BTreeMap::new();
     let mut ships: BTreeMap<SlashId, HullBlueprintDecl> = BTreeMap::new();
     let mut stations: BTreeMap<SlashId, HullBlueprintDecl> = BTreeMap::new();
@@ -604,11 +610,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                     Decl::GlobalEvent(h) => {
                         global_events.push(h.clone());
                         global_event_sources.push(source(h.span));
-                    }
-                    Decl::Style(d) => {
-                        if register_id("style", d.id.as_str(), true, source(d.span), &mut errors) {
-                            styles.insert(d.id.clone(), d.clone());
-                        }
                     }
                     Decl::FactionProfile(d) => {
                         if register_id(
@@ -1012,7 +1013,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         locate_errors(&mut errors[start..], source("station", station.id.as_str()));
     }
 
-    // ---- 8. Validate Styles & Faction Profiles ----
+    // ---- 8. Validate Faction Profiles ----
     let mut station_cargo_ids: BTreeSet<SlashId> = BTreeSet::new();
     for profile in faction_profiles.values() {
         let start = errors.len();
@@ -1040,7 +1041,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                     ),
                 ));
             }
-            if !styles.contains_key(&role.style) {
+            if !styles.contains(&role.style) {
                 errors.push(CompileError::new(
                     "unknown_style",
                     format!(
@@ -1127,7 +1128,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
 
     for role in start_roles.values() {
         let start = errors.len();
-        if !styles.contains_key(&role.style) {
+        if !styles.contains(&role.style) {
             errors.push(CompileError::new(
                 "unknown_style",
                 format!(
@@ -1245,7 +1246,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                             }
                         }
                         (Some("style"), CallArgValue::SlashId(id)) => {
-                            if !styles.contains_key(id) {
+                            if !styles.contains(id) {
                                 errors.push(CompileError::new(
                                     "unknown_style",
                                     format!(

@@ -53,9 +53,9 @@
 //!
 //! ```text
 //! cargo run --example wfc_arena --features debug
-//! cargo run --example wfc_arena --features debug -- --seed 7 --style salvage
+//! cargo run --example wfc_arena --features debug -- --seed 7 --style base/salvage
 //! cargo run --example wfc_arena --features debug -- \
-//!     --ship amber --ship amber:salvage --ship onyx --ship onyx --ship onyx
+//!     --ship amber --ship amber:base/salvage --ship onyx --ship onyx --ship onyx
 //! cargo run --example wfc_arena --features debug -- --ship amber::7 --ship onyx
 //! cargo run --example wfc_arena --features debug -- --ship amber:player --ship onyx
 //! ```
@@ -598,7 +598,7 @@ fn field(value: Option<&str>) -> Option<&str> {
 /// name and the whole grammar is three fields deep; the flag is repeated per
 /// hull, so it is typed more often than it is read. The `player` token is
 /// positional-last rather than a field of its own, so `amber:player` and
-/// `amber:armoured:7:player` both read the way they are said; it shadows a
+/// `amber:base/armoured:7:player` both read the way they are said; it shadows a
 /// style literally named "player", which the content does not ship.
 fn parse_ship(value: &str) -> Result<ShipSpec, String> {
     let mut fields: Vec<&str> = value.split(':').collect();

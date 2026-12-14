@@ -30,7 +30,7 @@
 //! HUD and the style readout follows it, capture frames exempt):
 //! ```text
 //! cargo run --example shape_bench --features debug
-//! cargo run --example shape_bench --features debug -- --style salvage
+//! cargo run --example shape_bench --features debug -- --style base/salvage
 //! cargo run --example shape_bench --features debug -- --bare
 //! ```
 //!

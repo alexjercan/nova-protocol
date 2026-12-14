@@ -12759,7 +12759,7 @@ function initMiningBeamChecks(host: HTMLElement): void {
 const GENERATED_SHIP_ROLES = [
     {
         label: "civilian",
-        style: "civilian",
+        style: "base/civilian",
         build: "unarmed, narrow",
         length: 40,
         width: 5,
@@ -12768,7 +12768,7 @@ const GENERATED_SHIP_ROLES = [
     },
     {
         label: "industrial",
-        style: "industrial",
+        style: "base/industrial",
         build: "unarmed, cargo intake, optional 1-2 mining beams",
         length: 44,
         width: 5,
@@ -12777,7 +12777,7 @@ const GENERATED_SHIP_ROLES = [
     },
     {
         label: "scavenger",
-        style: "salvage",
+        style: "base/salvage",
         build: "1 weapon slot, up to 4",
         length: 24,
         width: 5,
@@ -12786,7 +12786,7 @@ const GENERATED_SHIP_ROLES = [
     },
     {
         label: "armored",
-        style: "armoured",
+        style: "base/armoured",
         build: "1 weapon slot, up to 9",
         length: 52,
         width: 5,

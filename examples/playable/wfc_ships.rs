@@ -67,7 +67,7 @@
 //! cargo run --example wfc_ships --features debug
 //! cargo run --example wfc_ships --features debug -- --seed 7 --ships 3
 //! cargo run --example wfc_ships --features debug -- --ships 1 --bare
-//! cargo run --example wfc_ships --features debug -- --style salvage
+//! cargo run --example wfc_ships --features debug -- --style base/salvage
 //! ```
 //!
 //! `L` - not `S`, which the free-fly camera owns - is what makes the authored

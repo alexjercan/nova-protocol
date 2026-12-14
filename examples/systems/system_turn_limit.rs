@@ -226,7 +226,7 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: hull,
                 presentation: ShipPresentationConfig {
-                    style: Some("industrial".to_string()),
+                    style: Some("base/industrial".to_string()),
                     ..ShipPresentationConfig::base_voice()
                 },
             }),

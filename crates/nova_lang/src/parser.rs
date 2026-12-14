@@ -304,7 +304,6 @@ impl Parser {
                 "cargo" => Decl::Cargo(self.parse_cargo_decl(sp)?),
                 "asteroid" => Decl::Asteroid(self.parse_asteroid(sp)?),
                 "on" => Decl::GlobalEvent(self.parse_event_handler(sp)?),
-                "style" => Decl::Style(self.parse_style(sp)?),
                 "faction_profile" => Decl::FactionProfile(self.parse_faction_profile(sp)?),
                 "ship" => Decl::Ship(self.parse_hull_blueprint(sp)?),
                 "station" => Decl::Station(self.parse_hull_blueprint(sp)?),
@@ -977,100 +976,6 @@ impl Parser {
         })
     }
 
-    fn parse_style(&mut self, span: Span) -> Result<StyleDecl, ParseError> {
-        let id = self.expect_slash_id()?;
-        self.expect(&TokenKind::LBrace, "`{`")?;
-        let mut name = None;
-        let mut top = None;
-        let mut wall = None;
-        let mut fixtures = Vec::new();
-        let mut greeble_rules = BTreeMap::new();
-
-        while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
-            let (field, fsp) = self.expect_ident("style field")?;
-            match field.as_str() {
-                "name" => {
-                    self.expect(&TokenKind::Eq, "`=`")?;
-                    name = Some(self.expect_str()?);
-                }
-                "palette" => {
-                    self.expect(&TokenKind::LBrace, "`{`")?;
-                    while self.peek().kind != TokenKind::RBrace
-                        && self.peek().kind != TokenKind::Eof
-                    {
-                        let (side, ssp) = self.expect_ident("palette surface (`top` or `wall`)")?;
-                        self.expect(&TokenKind::Eq, "`=`")?;
-                        let finish = self.parse_surface_finish()?;
-                        match side.as_str() {
-                            "top" => top = Some(finish),
-                            "wall" => wall = Some(finish),
-                            other => {
-                                return Err(ParseError {
-                                    span: ssp,
-                                    message: format!("unknown palette surface `{other}`"),
-                                });
-                            }
-                        }
-                        self.eat_comma();
-                    }
-                    self.expect(&TokenKind::RBrace, "`}`")?;
-                }
-                "fixtures" => {
-                    self.expect(&TokenKind::Eq, "`=`")?;
-                    self.expect(&TokenKind::LBracket, "`[`")?;
-                    while self.peek().kind != TokenKind::RBracket
-                        && self.peek().kind != TokenKind::Eof
-                    {
-                        fixtures.push(self.parse_style_fixture()?);
-                        if !self.eat(&TokenKind::Comma) {
-                            break;
-                        }
-                    }
-                    self.expect(&TokenKind::RBracket, "`]`")?;
-                }
-                "greeble_rules" => {
-                    self.expect(&TokenKind::LBrace, "`{`")?;
-                    while self.peek().kind != TokenKind::RBrace
-                        && self.peek().kind != TokenKind::Eof
-                    {
-                        let (rule_id, _) = self.expect_ident("greeble rule id")?;
-                        self.expect(&TokenKind::Eq, "`=`")?;
-                        greeble_rules.insert(rule_id, self.parse_greeble_rule()?);
-                        self.eat_comma();
-                    }
-                    self.expect(&TokenKind::RBrace, "`}`")?;
-                }
-                other => {
-                    return Err(ParseError {
-                        span: fsp,
-                        message: format!("unknown `style` field `{other}`"),
-                    });
-                }
-            }
-            self.eat_comma();
-        }
-        self.expect(&TokenKind::RBrace, "`}`")?;
-
-        Ok(StyleDecl {
-            id,
-            name: name.ok_or_else(|| ParseError {
-                span,
-                message: "`style` requires `name`".to_string(),
-            })?,
-            top: top.ok_or_else(|| ParseError {
-                span,
-                message: "`style` requires `palette.top`".to_string(),
-            })?,
-            wall: wall.ok_or_else(|| ParseError {
-                span,
-                message: "`style` requires `palette.wall`".to_string(),
-            })?,
-            fixtures,
-            greeble_rules,
-            span,
-        })
-    }
-
     fn parse_surface_finish(&mut self) -> Result<SurfaceFinish, ParseError> {
         if self.eat(&TokenKind::LParen) {
             let color = self.expect_str()?;
@@ -1120,91 +1025,6 @@ impl Parser {
                 span: sp,
                 message: "surface finish requires `metallic`".to_string(),
             })?,
-        })
-    }
-
-    fn parse_style_fixture(&mut self) -> Result<StyleFixture, ParseError> {
-        let sp = self.expect(&TokenKind::LBrace, "`{`")?;
-        let mut id = None;
-        let mut model = None;
-        let mut health = None;
-        let mut collider = None;
-        let mut tint = None;
-        while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
-            let (field, fsp) = self.expect_ident("fixture field")?;
-            self.expect(&TokenKind::Eq, "`=`")?;
-            match field.as_str() {
-                "id" => id = Some(self.expect_str()?),
-                "model" => model = Some(self.expect_str()?),
-                "health" => health = Some(self.expect_f64()?),
-                "collider" => collider = Some(self.expect_vec3()?),
-                "tint" => tint = Some(self.expect_ident("tint mode (`hull` or `baked`)")?.0),
-                other => {
-                    return Err(ParseError {
-                        span: fsp,
-                        message: format!("unknown fixture field `{other}`"),
-                    });
-                }
-            }
-            self.eat_comma();
-        }
-        self.expect(&TokenKind::RBrace, "`}`")?;
-        Ok(StyleFixture {
-            id: id.ok_or_else(|| ParseError {
-                span: sp,
-                message: "fixture requires `id`".to_string(),
-            })?,
-            model: model.ok_or_else(|| ParseError {
-                span: sp,
-                message: "fixture requires `model`".to_string(),
-            })?,
-            health: health.ok_or_else(|| ParseError {
-                span: sp,
-                message: "fixture requires `health`".to_string(),
-            })?,
-            collider: collider.ok_or_else(|| ParseError {
-                span: sp,
-                message: "fixture requires `collider`".to_string(),
-            })?,
-            tint: tint.ok_or_else(|| ParseError {
-                span: sp,
-                message: "fixture requires `tint`".to_string(),
-            })?,
-        })
-    }
-
-    fn parse_greeble_rule(&mut self) -> Result<GreebleRule, ParseError> {
-        let sp = self.expect(&TokenKind::LBrace, "`{`")?;
-        let mut fixture = None;
-        let mut weight = None;
-        let mut max_count = None;
-        let mut min_spacing = None;
-        while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
-            let (field, fsp) = self.expect_ident("greeble rule field")?;
-            self.expect(&TokenKind::Eq, "`=`")?;
-            match field.as_str() {
-                "fixture" => fixture = Some(self.expect_str()?),
-                "weight" => weight = Some(self.expect_f64()?),
-                "max_count" => max_count = Some(self.expect_u32()?),
-                "min_spacing" => min_spacing = Some(self.expect_u32()?),
-                other => {
-                    return Err(ParseError {
-                        span: fsp,
-                        message: format!("unknown greeble rule field `{other}`"),
-                    });
-                }
-            }
-            self.eat_comma();
-        }
-        self.expect(&TokenKind::RBrace, "`}`")?;
-        Ok(GreebleRule {
-            fixture,
-            weight: weight.ok_or_else(|| ParseError {
-                span: sp,
-                message: "greeble rule requires `weight`".to_string(),
-            })?,
-            max_count,
-            min_spacing,
         })
     }
 

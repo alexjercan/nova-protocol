@@ -635,6 +635,11 @@ counts). A RON bare id such as `HullPlate` is not `base/HullPlate`. These fail
 - `foreign_namespace`: `X` is neither your mod nor a dependency.
 - `mod_header_mismatch`: the header names another mod.
 
+Styles are RON only: `.nova` has no `style` declaration. A style id that a
+`.nova` `faction_profile`, `start_role`, `encounter` or `spawn_ship` names must
+be a loaded RON style such as `base/industrial`, else it fails as
+`unknown_style`.
+
 One id in RON and in `.nova` resolves in dependency order. A `.nova`
 declaration replaces the RON declaration of a mod that yours depends on, and
 the game uses the `.nova` one everywhere, generated ship parts included. Only

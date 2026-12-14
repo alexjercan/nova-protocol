@@ -137,7 +137,7 @@
                                 ],
                                 integrity: (),
                                 presentation: (
-                                    style: Some("armoured"),
+                                    style: Some("base/armoured"),
                                 ),
                             )),
                             controller: Player((

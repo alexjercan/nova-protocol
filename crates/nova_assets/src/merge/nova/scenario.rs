@@ -461,7 +461,7 @@ fn base(id: &str, position: Vec3, rotation: Quat) -> BaseScenarioObjectConfig {
 
 fn style_id(world: &CompiledWorld, args: &Args<'_>) -> Result<String, String> {
     let id = args.slash("style")?;
-    if !world.styles.contains_key(id) {
+    if !world.styles.contains(id) {
         return Err(args.unknown("style", id));
     }
     Ok(id.to_string())

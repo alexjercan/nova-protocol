@@ -83,10 +83,10 @@ editor builds wear their style's own palette.
             ),
         ),
         styles: (
-            civilian: "civilian",
-            industrial: "industrial",
-            scavenger: "salvage",
-            armored: "armoured",
+            civilian: "base/civilian",
+            industrial: "base/industrial",
+            scavenger: "base/salvage",
+            armored: "base/armoured",
             station: None,
         ),
     )),
@@ -124,8 +124,8 @@ base palettes all name the base styles shown above.
 
 `station` is `Some("<style id>")` or `None`. With a style, every station the
 palette's civilization generates wears it. With `None`, a station wears its
-archetype's style: `station` for a ring, `armoured` for a spire and
-`industrial` for a yard. A `.nova` `faction_profile` always names a station
+archetype's style: `base/station` for a ring, `base/armoured` for a spire
+and `base/industrial` for a yard. A `.nova` `faction_profile` always names a station
 style, so its stations wear it. Every base palette writes `None`.
 
 A `.nova` `faction_profile` may not yet list role `blueprints` or
@@ -180,7 +180,7 @@ A hand-made [ship](../ships/) may name a palette in its presentation:
 
 ```ron
 presentation: (
-    style: Some("civilian"),
+    style: Some("base/civilian"),
     palette: Some((id: "base/teal", role: Civilian)),
 ),
 ```

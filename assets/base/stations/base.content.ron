@@ -331,7 +331,7 @@
                     ),
                 ],
                 presentation: (
-                    style: Some("industrial"),
+                    style: Some("base/industrial"),
                     collapse_sound: Some("self://sounds/destroy_ship.wav"),
                     lock_on_sound: Some("self://sounds/lock_on.wav"),
                     lock_off_sound: Some("self://sounds/lock_off.wav"),

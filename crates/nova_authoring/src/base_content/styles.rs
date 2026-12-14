@@ -1237,7 +1237,11 @@ mod tests {
             (station_style(), 6),
         ] {
             assert_eq!(style.fixtures.len(), size, "{} kit size", style.id);
-            let prefix = format!("{}_", style.id);
+            let (_, local) = style
+                .id
+                .split_once('/')
+                .expect("a base style id is namespaced");
+            let prefix = format!("{local}_");
             for fixture in &style.fixtures {
                 assert!(
                     fixture.id.starts_with(&prefix),

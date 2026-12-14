@@ -324,15 +324,15 @@ The base game ships seven looks:
 
 | id | what it is |
 |---|---|
-| `industrial` | a working hull: exposed services, cranes and stacks, radiator clusters, safety-yellow hazard bands and ducts as lines |
-| `armoured` | flat plate, applique clusters, strake lines, sensor blisters and masts |
-| `civilian` | a private yacht's: pale satin paint, cobalt stripe and cabin window lines, dishes, fins and fairings |
-| `salvage` | rusted plate: mismatched patch clusters, weld seam, chain and hose lines, a lashed drum, a whip antenna |
-| `scrap` | dark red-brown plate: steel patches, chain and weld seam lines, a whip antenna, applique tiles, magazines and tally marks |
-| `patrol` | slate plate: cobalt stripe and strake lines, a sensor blister, an antenna, red beacons, a registry mark and approach chevrons |
-| `station` | station plate: antennae, beacons, radiator clusters, hatches, markings and window lines |
+| `base/industrial` | a working hull: exposed services, cranes and stacks, radiator clusters, safety-yellow hazard bands and ducts as lines |
+| `base/armoured` | flat plate, applique clusters, strake lines, sensor blisters and masts |
+| `base/civilian` | a private yacht's: pale satin paint, cobalt stripe and cabin window lines, dishes, fins and fairings |
+| `base/salvage` | rusted plate: mismatched patch clusters, weld seam, chain and hose lines, a lashed drum, a whip antenna |
+| `base/scrap` | dark red-brown plate: steel patches, chain and weld seam lines, a whip antenna, applique tiles, magazines and tally marks |
+| `base/patrol` | slate plate: cobalt stripe and strake lines, a sensor blister, an antenna, red beacons, a registry mark and approach chevrons |
+| `base/station` | station plate: antennae, beacons, radiator clusters, hatches, markings and window lines |
 
-`scrap` and `patrol` ship no model of their own. Each lists fixtures of the
+`base/scrap` and `base/patrol` ship no model of their own. Each lists fixtures of the
 other base kits, with the same ids and model paths, under its own palette and
 rules.
 
@@ -396,7 +396,8 @@ The model of a line piece fills its cell along `+Z`, so neighbours butt
 together. A piece is always centred on its plate, so a full-cell piece still
 cannot spill onto a neighbour.
 
-**Reading as unplanned with no randomness.** `salvage` is the worked example.
+**Reading as unplanned with no randomness.** `base/salvage` is the worked
+example.
 Its patches are clusters in three materials, so they gather in regions instead
 of an even speckle; its weld seam, chain and hose are three separate lines; and
 every model is authored off-centre in its own footprint, so a piece repeated is
