@@ -396,6 +396,7 @@ impl Plugin for ShipIntegrityPlugin {
         app.register_type::<ShipWreckFragmentMarker>();
         app.init_resource::<PendingSeverRoots>();
         app.init_resource::<PendingNovaHullDamage>();
+        app.init_resource::<SpentGlobalHandlers>();
         app.add_observer(note_nova_hull_damage);
         app.init_resource::<PendingSeverMotion>();
         app.register_type::<PendingSeverRoots>();
@@ -1096,13 +1097,10 @@ fn aggregate_ship_health(
     >,
     q_section_health: Query<&Health, (With<SectionMarker>, Without<IntegrityRoot>)>,
     nova: Option<Res<GameNovaWorld>>,
-    mut retired: Local<BTreeSet<usize>>,
+    mut spent: ResMut<SpentGlobalHandlers>,
     pending: Option<ResMut<PendingNovaHullDamage>>,
 ) {
     let damaged = pending.map(|mut pending| std::mem::take(&mut pending.0));
-    if nova.as_ref().is_some_and(|world| world.is_changed()) {
-        retired.clear();
-    }
     for (
         root,
         root_health,
@@ -1174,7 +1172,9 @@ fn aggregate_ship_health(
                 for (index, once) in world
                     .ship_destruction_handlers_on_damage(id.map(|id| id.0.as_str()), current / max)
                 {
-                    if !once || retired.insert(index) {
+                    // A spent `once` collapse stays spent for the run and
+                    // across its Save and Load (`SpentGlobalHandlers`).
+                    if !once || spent.0.insert(index) {
                         destroy = true;
                     }
                 }

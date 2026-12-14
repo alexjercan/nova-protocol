@@ -2023,6 +2023,7 @@ mod tests {
         let mut app = World::new();
         app.insert_resource(world);
         app.init_resource::<SpentHandlers>();
+        app.init_resource::<SpentGlobalHandlers>();
         app.init_resource::<GeneratedMarks>();
         let scenario = ScenarioConfig::new(
             "t",

@@ -28,8 +28,8 @@ pub struct Projection<'a> {
     /// Registry entries, each with its declaration.
     pub content: Vec<ProjectedContent<'a>>,
     /// Dispatched global handlers, lowered for [`GlobalEventHandlers`] in
-    /// declaration order.
-    pub global_events: Vec<ScenarioEventConfig>,
+    /// declaration order, each with its compiled global handler index.
+    pub global_events: Vec<GlobalEventHandler>,
 }
 
 /// A declaration that cannot be represented in a live registry.
@@ -325,10 +325,9 @@ pub fn project(world: &CompiledWorld) -> Result<Projection<'_>, ProjectionError<
     for (index, handler) in world.global_events.iter().enumerate() {
         let source = world.global_event_source(index);
         if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
-            global_events.push(
-                scenario::global_event(world, &stations, &cargo, handler)
-                    .map_err(|message| ProjectionError { source, message })?,
-            );
+            let config = scenario::global_event(world, &stations, &cargo, handler)
+                .map_err(|message| ProjectionError { source, message })?;
+            global_events.push(GlobalEventHandler { index, config });
             continue;
         }
         if handler.event != "OnItemUsed" {

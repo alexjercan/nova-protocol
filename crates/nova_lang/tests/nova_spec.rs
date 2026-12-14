@@ -1319,11 +1319,6 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "a dispatched global handler runs only",
         ),
         (
-            "on OnNeutralized once {\n  filter entity(id = \"raider\")\n  narrative_cue(text = \"Disarmed.\")\n}",
-            "unsupported_global_once",
-            "a save does not record which global handlers are spent",
-        ),
-        (
             "on OnDestroyed {\n  filter entity(type = ship)\n  spawn_ship(id = \"wreck\", ship = base/courier, style = base/industrial, controller = player, pos = (0, 0, 0))\n}",
             "unsupported_global_action",
             "a dispatched global handler runs only",
@@ -1366,7 +1361,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         (
             "on OnAsteroidMined once {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n}",
             "unsupported_global_once",
-            "only run for `OnDamage`",
+            "only run for dispatched global handlers and the `OnDamage` collapse",
         ),
         (
             "on OnAsteroidMined {\n  filter asteroid(id = base/iron_rock)\n  unlock_recipe(base/steel)\n}",

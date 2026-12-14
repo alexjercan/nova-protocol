@@ -85,14 +85,14 @@ pub mod prelude {
         lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
         CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
         CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
-        GlobalEventHandlers, LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor,
-        SavedCameraBlend, SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig,
-        ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded,
-        ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker,
-        ScenarioStartFailure, ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor,
-        ScriptedCameraBlend, ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform,
-        UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX,
-        ORBIT_LAP_GRACE_SECS,
+        GlobalEventHandler, GlobalEventHandlers, LoadScenario, NewGameStart,
+        RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
+        SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker, ScenarioConfig,
+        ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
+        ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
+        ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
+        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, UnloadScenario,
+        VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
     };
 }
 
@@ -103,11 +103,20 @@ pub type ScenarioId = String;
 /// every scenario, beside the scenario's own handlers.
 ///
 /// `nova_assets` publishes it with the compiled `.nova` world and removes it
-/// with that world. A global handler wears no `ScenarioHandlerIndex`, so a
-/// save never lists it as spent; the compiler refuses `once` on one for that
-/// reason.
+/// with that world. Each run builds every entry its
+/// [`SpentGlobalHandlers`] does not list.
 #[derive(Resource, Clone, Debug, Default)]
-pub struct GlobalEventHandlers(pub Vec<ScenarioEventConfig>);
+pub struct GlobalEventHandlers(pub Vec<GlobalEventHandler>);
+
+/// One dispatched global handler.
+#[derive(Clone, Debug)]
+pub struct GlobalEventHandler {
+    /// Its index in the compiled `.nova` global handler list, the key a
+    /// spent `once` handler is saved under.
+    pub index: usize,
+    /// The handler, lowered with the scenario lowering.
+    pub config: ScenarioEventConfig,
+}
 
 /// Type alias for Campaign ID (the stable key of a [`CampaignConfig`]).
 pub type CampaignId = String;
@@ -852,6 +861,7 @@ impl Plugin for ScenarioLoaderPlugin {
         // Which `once` handlers fired, for the world save; the engine
         // announces each retirement before the despawn.
         app.init_resource::<SpentHandlers>();
+        app.init_resource::<SpentGlobalHandlers>();
         app.add_observer(crate::resume::record_spent_handler);
 
         register_scenario_scoping(app);

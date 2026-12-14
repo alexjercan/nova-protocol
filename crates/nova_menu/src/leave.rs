@@ -161,8 +161,7 @@ pub(crate) fn drive_pending_leave(
                     world.get_resource::<GameItems>(),
                 ) {
                     (Some(root), Some(packs), Some(items)) => {
-                        let scenarios =
-                            RegisteredScenarios::from(world.resource::<GameScenarios>());
+                        let scenarios = RegisteredScenarios::of(world);
                         let roles = world.resource::<GameStartRoles>();
                         let designs = world.resource::<GameShipDesigns>();
                         let recipes = world.resource::<GameRecipes>();

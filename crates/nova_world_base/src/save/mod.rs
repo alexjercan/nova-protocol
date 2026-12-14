@@ -73,10 +73,10 @@ use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
-    Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
-    GoalRecord, ItemDesignId, JobPostings, Jobs, MineOreType, PlayerResearch, RecipeDesignId,
-    ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef,
-    StationVisits, RESCUE_SECS,
+    Encounters, GameConsumables, GameEncounters, GameItems, GameNovaWorld, GameRecipes,
+    GameResearchTree, GoalRecord, ItemDesignId, JobPostings, Jobs, MineOreType, PlayerResearch,
+    RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef,
+    SavedTargetRef, StationVisits, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
@@ -603,14 +603,45 @@ impl std::fmt::Display for WorldRefusal {
     }
 }
 
-/// The scenario ids the loaded content registers: what a save's scenario is
-/// checked against before the world opens.
+/// What the loaded content lets a saved scenario run name: what a save's
+/// scenario is checked against before the world opens.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RegisteredScenarios(pub BTreeSet<ScenarioId>);
+pub struct RegisteredScenarios {
+    /// The registered scenario ids.
+    pub ids: BTreeSet<ScenarioId>,
+    /// The indexes of the `once` handlers in the compiled `.nova` global
+    /// handler list: the only indexes a saved run may list as spent.
+    pub global_once: BTreeSet<usize>,
+}
 
-impl From<&GameScenarios> for RegisteredScenarios {
-    fn from(scenarios: &GameScenarios) -> Self {
-        Self(scenarios.keys().cloned().collect())
+impl RegisteredScenarios {
+    /// The scenarios and global `once` handlers of the loaded content. No
+    /// compiled `.nova` world is no global handler.
+    pub fn new(scenarios: &GameScenarios, nova: Option<&GameNovaWorld>) -> Self {
+        let global_once = nova.map_or_else(BTreeSet::new, |nova| {
+            nova.global_events
+                .iter()
+                .enumerate()
+                .filter(|(_, handler)| handler.once)
+                .map(|(index, _)| index)
+                .collect()
+        });
+        Self {
+            ids: scenarios.keys().cloned().collect(),
+            global_once,
+        }
+    }
+
+    /// [`Self::new`] over the resources in `world`.
+    ///
+    /// # Panics
+    ///
+    /// When `world` has no [`GameScenarios`]: loaded content always has it.
+    pub fn of(world: &World) -> Self {
+        Self::new(
+            world.resource::<GameScenarios>(),
+            world.get_resource::<GameNovaWorld>(),
+        )
     }
 }
 
@@ -863,12 +894,34 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     interface::validate_interface_designs(&state.interface, items, recipes, research)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    if !scenarios.0.contains(&state.scenario.scenario_id) {
+    if !scenarios.ids.contains(&state.scenario.scenario_id) {
         return Err(WorldRefusal::Scenario {
             saved: state.scenario.scenario_id.clone(),
         });
     }
+    check_saved_global_once(&state, &scenarios.global_once)
+        .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     Ok(state)
+}
+
+/// A saved run lists a global handler as spent only by the index of a `once`
+/// handler in the loaded `.nova` global handler list. The catalog digest pins
+/// that list, so a miss is a corrupt save, never content to migrate.
+fn check_saved_global_once(
+    state: &WorldSaveState,
+    global_once: &BTreeSet<usize>,
+) -> Result<(), String> {
+    match state
+        .scenario
+        .spent_global_handlers
+        .iter()
+        .find(|index| !global_once.contains(index))
+    {
+        Some(index) => Err(format!(
+            "spent global handler {index} is not a `once` handler in the loaded `.nova` global handlers"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The player's saved controls, the fleet's saved orders and the interface

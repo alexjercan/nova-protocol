@@ -1371,17 +1371,11 @@ fn global_handler_errors(
         return errors;
     }
     let runner = global_handler_runner(handler);
-    if handler.once && runner == GlobalHandlerRunnerType::Dispatcher {
+    if handler.once && runner == GlobalHandlerRunnerType::Engine && event != "OnDamage" {
         refuse(
             "unsupported_global_once",
-            "`once` is not run for a dispatched global handler: a save does not record \
-             which global handlers are spent"
+            "`once` is only run for dispatched global handlers and the `OnDamage` collapse"
                 .to_string(),
-        );
-    } else if handler.once && event != "OnDamage" {
-        refuse(
-            "unsupported_global_once",
-            "`once` is only run for `OnDamage` global handlers".to_string(),
         );
     }
     let unsupported_filter = |filter: &CallExpr, why: &str| {

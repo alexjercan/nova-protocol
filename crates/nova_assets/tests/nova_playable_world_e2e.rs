@@ -193,7 +193,10 @@ research base/lab_speed {
     }
     let globals = &world.resource::<GlobalEventHandlers>().0;
     assert_eq!(
-        globals.iter().map(|event| event.name).collect::<Vec<_>>(),
+        globals
+            .iter()
+            .map(|global| global.config.name)
+            .collect::<Vec<_>>(),
         [
             EventConfig::OnNeutralized,
             EventConfig::OnDamage,

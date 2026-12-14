@@ -26,7 +26,9 @@ use crate::inventory::ItemDesignId;
 /// Glob-import surface: `use nova_gameplay::nova_world::prelude::*` brings
 /// [`GameNovaWorld`] into scope.
 pub mod prelude {
-    pub use super::{GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts};
+    pub use super::{
+        GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts, SpentGlobalHandlers,
+    };
 }
 
 /// The compiled, validated `.nova` world for the active mod set.
@@ -37,6 +39,18 @@ pub mod prelude {
 /// files so downstream systems never read a stale world.
 #[derive(Resource, Clone, Debug)]
 pub struct GameNovaWorld(pub CompiledWorld);
+
+/// The global `once` handlers that fired in the current scenario run, by
+/// index into [`CompiledWorld::global_events`].
+///
+/// One set for both runtimes: the engine `OnDamage` collapse in `nova_ship`
+/// and the scenario dispatcher in `nova_scenario` insert into it, and the
+/// dispatcher skips a spent handler when it builds a run. The scenario loader
+/// owns its lifetime: it is emptied when a run opens fresh and at teardown,
+/// and set from the save when a run resumes. The catalog digest pins the
+/// ordered handler list, so a saved index names the same handler on Load.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpentGlobalHandlers(pub BTreeSet<usize>);
 
 /// Salvage constants for the enabled world.
 #[derive(Resource, Clone, Debug, Default)]

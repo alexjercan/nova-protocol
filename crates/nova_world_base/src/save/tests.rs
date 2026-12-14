@@ -151,7 +151,10 @@ fn any_leg(_: &Job) -> bool {
 /// The scenario registry every opened world is checked against: the
 /// fixture's session scenario alone.
 fn scenarios() -> RegisteredScenarios {
-    RegisteredScenarios(BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]))
+    RegisteredScenarios {
+        ids: BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]),
+        global_once: BTreeSet::new(),
+    }
 }
 
 /// The design catalog every opened world's RCS check resolves a `Prototype`
@@ -691,6 +694,89 @@ fn a_state_of_another_release_than_its_header_is_refused() {
         "state.1.ron is format v0.17.0 generation 1; world.ron names format v0.19.0 generation 1"
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+}
+
+/// A saved run lists a spent global handler only by the index of a `once`
+/// handler in the loaded `.nova` global handlers. An index that is not one,
+/// or a state written before the run kept the list, is refused as
+/// unreadable and left on disk; a listed `once` index opens.
+#[test]
+fn a_saved_spent_global_handler_must_be_a_loaded_once_handler() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Spent").unwrap();
+    let mut written = state(1, 750);
+    written.scenario.spent_global_handlers = vec![1];
+    write_world(&folder, &header("Spent", 1), &written).unwrap();
+    drop(lock);
+    let open = |scenarios: &RegisteredScenarios| {
+        open_world(
+            root.path(),
+            "spent",
+            &catalog(7),
+            &roles(),
+            &items(),
+            scenarios,
+            &designs(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+    };
+    let path = folder.path.join("state.1.ron");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let header_text = std::fs::read_to_string(folder.path.join("world.ron")).unwrap();
+
+    let not_once = RegisteredScenarios {
+        global_once: BTreeSet::from([0]),
+        ..scenarios()
+    };
+    let Err(WorldRefusal::Unreadable(reason)) = open(&not_once) else {
+        panic!("a save spending a handler that is not a loaded once handler opened");
+    };
+    assert_eq!(
+        reason,
+        "state.1.ron: spent global handler 1 is not a `once` handler in the loaded `.nova` global handlers"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    assert_eq!(
+        std::fs::read_to_string(folder.path.join("world.ron")).unwrap(),
+        header_text
+    );
+
+    // Handler 1 of three identical collapses is the second `once` one.
+    let collapse = |once: &str| {
+        format!(
+            "on OnDamage {once} {{\n  filter entity(type = ship, id = \"raider\"), \
+             expr(hp_fraction < 0.5)\n  destroy_ship(id = \"raider\")\n}}\n"
+        )
+    };
+    let source = [collapse(""), collapse("once"), collapse("once")].concat();
+    let nova = nova_gameplay::prelude::GameNovaWorld(
+        nova_lang::compile::compile_world(&[nova_lang::compile::ModPackage {
+            id: "demo".into(),
+            dependencies: vec![],
+            files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
+        }])
+        .unwrap(),
+    );
+    let once = RegisteredScenarios {
+        ids: scenarios().ids,
+        ..RegisteredScenarios::new(
+            &nova_scenario::prelude::GameScenarios::default(),
+            Some(&nova),
+        )
+    };
+    assert_eq!(once.global_once, BTreeSet::from([1, 2]));
+    let (_, lock, _, saved) = open(&once).expect("a listed once index opens");
+    drop(lock);
+    assert_eq!(saved.scenario.spent_global_handlers, vec![1]);
+
+    let older = text.replacen("spent_global_handlers:[1],", "", 1);
+    assert_ne!(older, text, "the state names its spent global handlers");
+    std::fs::write(&path, &older).unwrap();
+    assert!(matches!(open(&once), Err(WorldRefusal::Unreadable(_))));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), older);
 }
 
 /// A fleet escort saves in the player's record and opens as it was frozen:

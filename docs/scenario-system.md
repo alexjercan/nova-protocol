@@ -184,7 +184,13 @@ to another scenario.
   trigger), calls `NovaEventWorld::restore` (clock, variables, objectives,
   story, readouts, timers rebased from their REMAINING seconds), mirrors the
   objectives into `GameObjectives`, seeds `SpentHandlers` and `GeneratedMarks`,
-  and fires `OnResume` instead of `OnStart`. A resumed id that does not match
+  and fires `OnResume` instead of `OnStart`. Global `.nova` `once` handlers
+  spend per run in `SpentGlobalHandlers`, by index in the compiled global
+  handler list: the dispatcher records a retired one, the engine `OnDamage`
+  collapse records its own. `spent_global_handlers` saves the set, a resume
+  seeds it before building the global handlers, and a fresh run and teardown
+  empty it. Load refuses an index that is not a `once` global handler in the
+  loaded `.nova` world (`WorldRefusal::Unreadable`). A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load
   (`WorldRefusal::Scenario`). A save on any frame keeps every `Sequence` and

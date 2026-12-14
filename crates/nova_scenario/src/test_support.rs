@@ -19,6 +19,7 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::EventWorld;
+use nova_gameplay::prelude::SpentGlobalHandlers;
 
 use crate::prelude::*;
 
@@ -61,10 +62,12 @@ pub fn register_interface_opened(app: &mut App) {
     crate::loader::register_interface_opened(app);
 }
 
-/// Record a rig's retired `once` handlers in [`SpentHandlers`], as the loader
+/// Record a rig's retired `once` handlers in [`SpentHandlers`] and
+/// [`SpentGlobalHandlers`], as the loader
 /// does, so [`SavedScenario::capture`] names them.
 pub fn record_spent_handlers(app: &mut App) {
     app.init_resource::<SpentHandlers>();
+    app.init_resource::<SpentGlobalHandlers>();
     app.add_observer(crate::resume::record_spent_handler);
 }
 

@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
+use nova_gameplay::prelude::SpentGlobalHandlers;
 use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch};
 use nova_ship::prelude::PlayerControlSuspended;
 
@@ -24,9 +25,9 @@ use crate::prelude::*;
 /// saved scenario state and the resources around it into scope.
 pub mod prelude {
     pub use super::{
-        ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
-        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedSequence,
-        ScenarioHandlerIndex, SpentHandlers,
+        GlobalHandlerIndex, ResumedScenario, SavedAreaOccupant, SavedCinematic,
+        SavedCinematicEnding, SavedCinematicTitle, SavedObjectiveChip, SavedScenario,
+        SavedSequence, ScenarioHandlerIndex, SpentHandlers,
     };
 }
 
@@ -60,6 +61,11 @@ pub struct SavedScenario {
     /// `events`. A resumed load does not rebuild them. An `OnResume` handler
     /// is never listed: it fires once per load.
     pub spent_handlers: Vec<usize>,
+    /// The global `once` handlers that fired in this run, engine and
+    /// dispatched alike, as indexes into the compiled `.nova` global handler
+    /// list ([`SpentGlobalHandlers`]). The catalog digest pins that list; a
+    /// Load also refuses an index that is not a `once` handler in it.
+    pub spent_global_handlers: Vec<usize>,
     /// The objective marks on generated bodies, by body id.
     pub marks: Vec<(GeneratedBodyId, String)>,
     /// Every sequence and cinematic run that holds its key, in start order:
@@ -180,12 +186,14 @@ impl SavedScenario {
     ///
     /// # Panics
     ///
-    /// When `app` has no [`NovaEventWorld`], [`SpentHandlers`] or
-    /// [`GeneratedMarks`]: a scenario run always has them. The HUD and helm
+    /// When `app` has no [`NovaEventWorld`], [`SpentHandlers`],
+    /// [`SpentGlobalHandlers`] or [`GeneratedMarks`]: a scenario run always
+    /// has them. The HUD and helm
     /// resources are read when present; a rig without them holds none.
     pub fn capture(scenario: &ScenarioConfig, app: &World) -> Self {
         let world = app.resource::<NovaEventWorld>();
         let spent = app.resource::<SpentHandlers>();
+        let spent_global = app.resource::<SpentGlobalHandlers>();
         let marks = app.resource::<GeneratedMarks>();
         let mut hint_emphasis: Vec<String> = app
             .get_resource::<HintEmphasis>()
@@ -227,6 +235,7 @@ impl SavedScenario {
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
             spent_handlers: spent.0.iter().copied().collect(),
+            spent_global_handlers: spent_global.0.iter().copied().collect(),
             marks: marks
                 .iter()
                 .map(|(id, label)| (id.clone(), label.clone()))
@@ -268,15 +277,29 @@ pub struct ScenarioHandlerIndex(pub usize);
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpentHandlers(pub BTreeSet<usize>);
 
-/// Record a retired `once` handler. Runs before the engine's despawn applies,
-/// so the index is still on the entity.
+/// The index of a dispatched global handler in the compiled `.nova` global
+/// handler list, worn by its handler entity so a retired `once` one is
+/// recorded in [`SpentGlobalHandlers`].
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GlobalHandlerIndex(pub usize);
+
+/// Record a retired `once` handler: a scenario handler in [`SpentHandlers`],
+/// a global one in [`SpentGlobalHandlers`]. Runs before the engine's despawn
+/// applies, so the index is still on the entity.
 pub(crate) fn record_spent_handler(
     retired: On<HandlerRetired>,
-    handlers: Query<&ScenarioHandlerIndex>,
+    handlers: Query<(Option<&ScenarioHandlerIndex>, Option<&GlobalHandlerIndex>)>,
     mut spent: ResMut<SpentHandlers>,
+    mut spent_global: ResMut<SpentGlobalHandlers>,
 ) {
-    if let Ok(index) = handlers.get(retired.handler) {
+    let Ok((scenario, global)) = handlers.get(retired.handler) else {
+        return;
+    };
+    if let Some(index) = scenario {
         spent.0.insert(index.0);
+    }
+    if let Some(index) = global {
+        spent_global.0.insert(index.0);
     }
 }
 
@@ -310,6 +333,7 @@ mod tests {
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),
             spent_handlers: vec![0, 3],
+            spent_global_handlers: vec![1, 4],
             marks: vec![(
                 GeneratedBodyId::new(SectorCoord::new(-1, 0, 2), "background_rock", 4),
                 "WRECK".to_string(),

@@ -15,7 +15,8 @@ use nova_events::prelude::{EntityId, WorldExtentType};
 use nova_gameplay::prelude::{
     CargoCanisterIdAllocator, Chart, CivilizationRelations, ClockFreeze, DamageMarks,
     GameCargoTables, GoalRecord, JobPostings, Jobs, PlayerSpaceshipMarker, PointRotationOutput,
-    RoleIconType, ShipInventory, ShipInventoryStock, ShipRoleType, StationVisits,
+    RoleIconType, ShipInventory, ShipInventoryStock, ShipRoleType, SpentGlobalHandlers,
+    StationVisits,
 };
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
@@ -354,6 +355,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     }
     world.init_resource::<NovaEventWorld>();
     world.init_resource::<SpentHandlers>();
+    world.init_resource::<SpentGlobalHandlers>();
     world.init_resource::<GeneratedMarks>();
     world.init_resource::<Chart>();
     world.init_resource::<Jobs>();
