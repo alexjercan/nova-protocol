@@ -453,29 +453,28 @@ mod smoke {
         held: u32,
     }
 
-    /// The inspector's Pays, Asks and Cluster rows for `quote` at a station
-    /// of `cluster`, as the pane draws them against the iron ore reference.
-    fn price_rows(cluster: ClusterType, quote: &PriceQuote, reference: ItemPrice) -> Vec<String> {
-        let factor = |factor: PriceFactor| {
-            if factor.ask == factor.bid {
-                format!("x{:.2}", factor.ask)
-            } else {
-                format!("x{:.2} / x{:.2}", factor.ask, factor.bid)
-            }
-        };
-        vec![
-            format!(
-                "{} cr ({:+}%)",
-                quote.price.bid_cr,
-                delta_percent(quote.price.bid_cr, reference.bid_cr)
-            ),
-            format!(
-                "{} cr ({:+}%)",
-                quote.price.ask_cr,
-                delta_percent(quote.price.ask_cr, reference.ask_cr)
-            ),
-            format!("{} {}", cluster.label(), factor(quote.cluster)),
-        ]
+    /// Advance once the picked iron ore's Price reads `quote`: the bid the
+    /// station pays for one, then the reference bid and the market's signed
+    /// change. The change's digits belong to the pane; the market factors
+    /// sit in the Price hover.
+    fn price_reads(quote: &PriceQuote, reference: ItemPrice) -> Arc<Predicate> {
+        let value = format!("{} cr", quote.price.bid_cr);
+        let note = format!("({} cr ", reference.bid_cr);
+        when(move |world| {
+            world
+                .try_query::<(&Text, &ComputedNode, &InheritedVisibility)>()
+                .is_some_and(|mut texts| {
+                    let shown: Vec<&str> = texts
+                        .iter(world)
+                        .filter(|(_, node, visible)| visible.get() && node.size().x > 0.0)
+                        .map(|(text, ..)| text.0.as_str())
+                        .collect();
+                    shown.contains(&value.as_str())
+                        && shown
+                            .iter()
+                            .any(|text| text.starts_with(&note) && text.ends_with("%)"))
+                })
+        })
     }
 
     /// Sell the hold's iron ore at the docked station through the pane and
@@ -528,7 +527,7 @@ mod smoke {
             .until(and(
                 when(move |world| {
                     world.get_resource::<PendingSale>().is_some_and(|pending| {
-                        texts_read(price_rows(cluster, &pending.quote, pending.reference))(world)
+                        price_reads(&pending.quote, pending.reference)(world)
                     })
                 }),
                 frames(SETTLE_FRAMES),
