@@ -325,6 +325,7 @@ on OnDestroyed {
             compile_world(&[ModPackage {
                 id: "demo".into(),
                 dependencies: vec![],
+                external: Vec::new(),
                 files: vec![file],
             }])
             .unwrap(),

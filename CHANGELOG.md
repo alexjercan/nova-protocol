@@ -159,6 +159,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `OnMined` from a `.nova` asteroid carries `asteroid` in place of `item`, and fires per pulse that cuts the rock.
 - A `.nova` `faction_profile` names a style per ship role and for stations, worn by its generated hulls. The compiler refuses role `blueprints` and `name_variants` for now.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
+- A `.nova` id outside the mod's namespace must override a same-kind id, in `.nova` or RON, of the dependency that owns it. Lint and load refuse other cases and a `mod` header naming another mod.
 - `.nova` sections now build generated ships, credited to the mod that wins the id. Load refuses one with a socket on its exit face; an id in both RON and `.nova` stops the open world.
 - **(breaking)** Base items, sections, ships, the waystation, start roles, palettes and scenarios take `base/` ids, e.g. `base/HullPlate`. Lint refuses a bare reference; overrides need `base/`.
 

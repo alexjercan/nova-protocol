@@ -296,6 +296,40 @@ impl Content {
         }
     }
 
+    /// This item as a declaration a `.nova` override may target, or `None`
+    /// for a kind `.nova` cannot declare.
+    ///
+    /// Lint and load both build the `.nova` compiler input through this, so
+    /// they resolve the same override targets.
+    pub fn external_declaration(&self) -> Option<nova_lang::compile::ExternalDeclaration> {
+        use nova_lang::compile::DeclarationType;
+        let kind = match self {
+            Content::Section(_) => DeclarationType::Section,
+            Content::Scenario(_) => DeclarationType::Scenario,
+            Content::Style(_) => DeclarationType::Style,
+            Content::Palette(_) => DeclarationType::FactionProfile,
+            Content::Ship(_) => DeclarationType::Ship,
+            Content::Item(_) => DeclarationType::Item,
+            Content::Station(_) => DeclarationType::Station,
+            Content::StartRole(_) => DeclarationType::StartRole,
+            Content::Job(_) => DeclarationType::Job,
+            Content::Cargo(_) => DeclarationType::Cargo,
+            Content::Recipe(_) => DeclarationType::Recipe,
+            Content::ResearchNode(_) => DeclarationType::Research,
+            Content::Encounter(_) => DeclarationType::Encounter,
+            Content::Campaign(_)
+            | Content::Lesson(_)
+            | Content::UiTheme(_)
+            | Content::HullRepair(_)
+            | Content::Consumable(_)
+            | Content::MusicTrack(_) => return None,
+        };
+        Some(nova_lang::compile::ExternalDeclaration {
+            kind,
+            id: self.id().to_owned(),
+        })
+    }
+
     /// The scenario this item is, or `None` for any other kind.
     ///
     /// A content file is heterogeneous, so a caller that wants the scenario out
@@ -877,7 +911,13 @@ item base/iron_ore {
 }
 "#;
         let parsed = parse_nova_bytes(source.as_bytes()).expect("valid .nova parses");
-        assert_eq!(parsed.mod_name.as_deref(), Some("base"));
+        assert_eq!(
+            parsed
+                .mod_header
+                .as_ref()
+                .map(|header| header.name.as_str()),
+            Some("base")
+        );
         assert_eq!(parsed.decls.len(), 1);
 
         let formatted = serialize_nova_file(&parsed);

@@ -20,6 +20,73 @@ pub struct ModPackage {
     pub dependencies: Vec<String>,
     /// Parsed `.nova` files belonging to this mod, in manifest order.
     pub files: Vec<NovaFile>,
+    /// Declarations this mod makes outside `.nova` (transitional RON content).
+    /// They are override targets only: the compiler does not merge them.
+    pub external: Vec<ExternalDeclaration>,
+}
+
+/// A `.nova` declaration kind that owns an ID in its mod namespace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DeclarationType {
+    /// `item`.
+    Item,
+    /// `section`.
+    Section,
+    /// `recipe`.
+    Recipe,
+    /// `research`.
+    Research,
+    /// `cargo`.
+    Cargo,
+    /// `asteroid`.
+    Asteroid,
+    /// `style`.
+    Style,
+    /// `faction_profile`.
+    FactionProfile,
+    /// `ship`.
+    Ship,
+    /// `station`.
+    Station,
+    /// `job`.
+    Job,
+    /// `start_role`.
+    StartRole,
+    /// `encounter`.
+    Encounter,
+    /// `scenario`.
+    Scenario,
+}
+
+impl DeclarationType {
+    /// The `.nova` keyword that declares this kind.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Self::Item => "item",
+            Self::Section => "section",
+            Self::Recipe => "recipe",
+            Self::Research => "research",
+            Self::Cargo => "cargo",
+            Self::Asteroid => "asteroid",
+            Self::Style => "style",
+            Self::FactionProfile => "faction_profile",
+            Self::Ship => "ship",
+            Self::Station => "station",
+            Self::Job => "job",
+            Self::StartRole => "start_role",
+            Self::Encounter => "encounter",
+            Self::Scenario => "scenario",
+        }
+    }
+}
+
+/// One ID a mod declares in another content format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExternalDeclaration {
+    /// Matching `.nova` declaration kind.
+    pub kind: DeclarationType,
+    /// Declared ID, as authored.
+    pub id: String,
 }
 
 /// Source that unlocks a recipe via `unlock_recipe(<recipe>)`.
@@ -380,11 +447,68 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let mut owners = NamedSources::new();
     let mut global_event_sources = Vec::new();
 
+    // Kinds of each id that the mod named by its namespace declares itself, in
+    // any format. A declaration in a foreign namespace may only override one
+    // of these. `.nova` definitions join as packages compile in dependency
+    // order, so a dependency's definitions are present before its dependents.
+    let mut defined: BTreeMap<String, BTreeSet<&'static str>> = BTreeMap::new();
+    for pkg in packages {
+        for decl in &pkg.external {
+            if SlashId::new(decl.id.as_str()).namespace() == pkg.id {
+                defined
+                    .entry(decl.id.clone())
+                    .or_default()
+                    .insert(decl.kind.keyword());
+            }
+        }
+    }
+
+    // `owned` is false only for `hull_repair`, which keys a section pattern,
+    // not an id it declares.
     let mut register_id = |kind: &'static str,
                            id: &str,
+                           owned: bool,
                            source: DeclarationSource,
                            errs: &mut Vec<CompileError>| {
         let mod_id = &source.package;
+        if owned {
+            let start = errs.len();
+            let namespace = SlashId::new(id).namespace().to_owned();
+            if namespace == *mod_id {
+                defined.entry(id.to_owned()).or_default().insert(kind);
+            } else if !dep_map
+                .get(mod_id)
+                .is_some_and(|deps| deps.contains(&namespace))
+            {
+                errs.push(CompileError::new(
+                    "foreign_namespace",
+                    format!(
+                        "mod `{mod_id}` declares {kind} `{id}`, but namespace `{namespace}` is neither `{mod_id}` nor one of its dependencies"
+                    ),
+                ));
+            } else {
+                match defined.get(id) {
+                    Some(kinds) if kinds.contains(kind) => {}
+                    Some(kinds) => errs.push(CompileError::new(
+                        "wrong_override_kind",
+                        format!(
+                            "mod `{mod_id}` overrides {kind} `{id}`, but `{namespace}` declares `{id}` as {}",
+                            kinds.iter().copied().collect::<Vec<_>>().join(", ")
+                        ),
+                    )),
+                    None => errs.push(CompileError::new(
+                        "missing_override_target",
+                        format!(
+                            "mod `{mod_id}` overrides {kind} `{id}`, but `{namespace}` declares no {kind} `{id}`"
+                        ),
+                    )),
+                }
+            }
+            if errs.len() > start {
+                locate_errors(&mut errs[start..], &source);
+                return false;
+            }
+        }
         let key = (kind, id.to_string());
         if let Some(previous) = owners.get(&key) {
             let prev_mod = &previous.package;
@@ -422,6 +546,17 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 file: file_index,
                 span,
             };
+            if let Some(header) = file.mod_header.as_ref().filter(|h| h.name != pkg.id) {
+                let start = errors.len();
+                errors.push(CompileError::new(
+                    "mod_header_mismatch",
+                    format!(
+                        "file header names mod `{}`, but the file loads in mod `{}`",
+                        header.name, pkg.id
+                    ),
+                ));
+                locate_errors(&mut errors[start..], &source(header.span));
+            }
             for decl in &file.decls {
                 match decl {
                     Decl::Consts(ConstsDecl::Pricing(c)) => pricing = c.clone(),
@@ -429,37 +564,40 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                     Decl::Consts(ConstsDecl::Cargo(c)) => cargo_consts = c.clone(),
                     Decl::HullRepair(r) => {
                         let key = r.target.to_string();
-                        if register_id("hull_repair", &key, source(r.span), &mut errors) {
+                        if register_id("hull_repair", &key, false, source(r.span), &mut errors) {
                             hull_repairs.insert(r.target.clone(), r.clone());
                         }
                     }
                     Decl::Item(d) => {
-                        if register_id("item", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("item", d.id.as_str(), true, source(d.span), &mut errors) {
                             items.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Section(d) => {
-                        if register_id("section", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("section", d.id.as_str(), true, source(d.span), &mut errors)
+                        {
                             sections.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Recipe(d) => {
-                        if register_id("recipe", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("recipe", d.id.as_str(), true, source(d.span), &mut errors) {
                             recipes.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Research(d) => {
-                        if register_id("research", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("research", d.id.as_str(), true, source(d.span), &mut errors)
+                        {
                             research.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Cargo(d) => {
-                        if register_id("cargo", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("cargo", d.id.as_str(), true, source(d.span), &mut errors) {
                             cargo_tables.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Asteroid(d) => {
-                        if register_id("asteroid", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("asteroid", d.id.as_str(), true, source(d.span), &mut errors)
+                        {
                             asteroids.insert(d.id.clone(), d.clone());
                         }
                     }
@@ -468,7 +606,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                         global_event_sources.push(source(h.span));
                     }
                     Decl::Style(d) => {
-                        if register_id("style", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("style", d.id.as_str(), true, source(d.span), &mut errors) {
                             styles.insert(d.id.clone(), d.clone());
                         }
                     }
@@ -476,6 +614,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                         if register_id(
                             "faction_profile",
                             d.id.as_str(),
+                            true,
                             source(d.span),
                             &mut errors,
                         ) {
@@ -483,32 +622,46 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                         }
                     }
                     Decl::Ship(d) => {
-                        if register_id("ship", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("ship", d.id.as_str(), true, source(d.span), &mut errors) {
                             ships.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Station(d) => {
-                        if register_id("station", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("station", d.id.as_str(), true, source(d.span), &mut errors)
+                        {
                             stations.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Job(d) => {
-                        if register_id("job", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("job", d.id.as_str(), true, source(d.span), &mut errors) {
                             jobs.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::StartRole(d) => {
-                        if register_id("start_role", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id(
+                            "start_role",
+                            d.id.as_str(),
+                            true,
+                            source(d.span),
+                            &mut errors,
+                        ) {
                             start_roles.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Encounter(d) => {
-                        if register_id("encounter", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id(
+                            "encounter",
+                            d.id.as_str(),
+                            true,
+                            source(d.span),
+                            &mut errors,
+                        ) {
                             encounters.insert(d.id.clone(), d.clone());
                         }
                     }
                     Decl::Scenario(d) => {
-                        if register_id("scenario", d.id.as_str(), source(d.span), &mut errors) {
+                        if register_id("scenario", d.id.as_str(), true, source(d.span), &mut errors)
+                        {
                             scenarios.insert(d.id.clone(), d.clone());
                         }
                     }

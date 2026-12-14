@@ -534,6 +534,7 @@ fn compile_base_and_frontier() -> CompiledWorld {
     let base = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[
             BASE_CONSTS_NOVA,
             BASE_ITEMS_NOVA,
@@ -547,6 +548,7 @@ fn compile_base_and_frontier() -> CompiledWorld {
     let frontier = ModPackage {
         id: "frontier".to_string(),
         dependencies: vec!["base".to_string()],
+        external: Vec::new(),
         files: parse_files(&[FRONTIER_MOD_NOVA]),
     };
     compile_world(&[base, frontier]).unwrap_or_else(|errs| {
@@ -593,6 +595,9 @@ fn strip_spans_file(file: &NovaFile) -> NovaFile {
         for a in &mut h.actions {
             zero_call(a, zero);
         }
+    }
+    if let Some(header) = &mut cloned.mod_header {
+        header.span = zero;
     }
     for d in &mut cloned.decls {
         match d {
@@ -902,6 +907,7 @@ on OnAsteroidMined {
     let world = compile_world(&[ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files,
     }])
     .expect("dispatched use and mined handlers compile");
@@ -955,55 +961,152 @@ fn scarcity_pricing_and_bulk_trades_prevent_arbitrage() {
     );
 }
 
-#[test]
-fn unrelated_mod_id_collision_fails_while_dependency_override_succeeds() {
-    let item_a = r#"
-mod "mod_a"
-item shared/widget {
-  name = "Widget A"
-  description = "From A"
+fn widget(header: &str, name: &str) -> String {
+    format!(
+        r#"
+mod "{header}"
+item shared/widget {{
+  name = "{name}"
+  description = "A widget"
   mass_g = 100
   target_price_cr = 10
+}}
+"#
+    )
 }
-"#;
-    let item_b = r#"
-mod "mod_b"
-item shared/widget {
-  name = "Widget B"
-  description = "From B"
-  mass_g = 120
-  target_price_cr = 15
-}
-"#;
 
-    // Unrelated mods -> ERR[id_collision]
-    let pkg_a = ModPackage {
-        id: "mod_a".to_string(),
-        dependencies: vec![],
-        files: parse_files(&[item_a]),
-    };
-    let pkg_b_unrelated = ModPackage {
-        id: "mod_b".to_string(),
-        dependencies: vec![],
-        files: parse_files(&[item_b]),
-    };
-    let errs = compile_world(&[pkg_a.clone(), pkg_b_unrelated]).expect_err("must collide");
-    assert!(
-        errs.iter().any(|e| e.code == "id_collision"),
-        "expected id_collision, got {errs:?}"
+fn package(id: &str, dependencies: &[&str], sources: &[&str]) -> ModPackage {
+    ModPackage {
+        id: id.to_owned(),
+        dependencies: dependencies.iter().map(|dep| (*dep).to_owned()).collect(),
+        external: Vec::new(),
+        files: parse_files(sources),
+    }
+}
+
+fn error_codes(packages: &[ModPackage]) -> Vec<&'static str> {
+    compile_world(packages)
+        .expect_err("the world must refuse")
+        .iter()
+        .map(|error| error.code)
+        .collect()
+}
+
+#[test]
+fn unrelated_mod_id_collision_fails_while_dependency_override_succeeds() {
+    let shared = package("shared", &[], &[&widget("shared", "Widget")]);
+    let item_a = widget("mod_a", "Widget A");
+    let item_b = widget("mod_b", "Widget B");
+    let pkg_a = package("mod_a", &["shared"], &[&item_a]);
+
+    // Two overrides from mods that do not depend on each other compete.
+    let pkg_b_unrelated = package("mod_b", &["shared"], &[&item_b]);
+    assert_eq!(
+        error_codes(&[shared.clone(), pkg_a.clone(), pkg_b_unrelated]),
+        ["id_collision"]
     );
 
-    // Declared dependency -> legal override
-    let pkg_b_dep = ModPackage {
-        id: "mod_b".to_string(),
-        dependencies: vec!["mod_a".to_string()],
-        files: parse_files(&[item_b]),
-    };
-    let merged =
-        compile_world(&[pkg_a, pkg_b_dep]).expect("override along dependency must succeed");
+    // A dependency chain orders them: the dependent wins.
+    let pkg_b_dep = package("mod_b", &["mod_a"], &[&item_b]);
+    let merged = compile_world(&[shared, pkg_a, pkg_b_dep])
+        .expect("override along a transitive dependency must succeed");
     assert_eq!(
         merged.items[&SlashId::new("shared/widget")].name,
         "Widget B"
+    );
+}
+
+#[test]
+fn a_declaration_outside_the_mod_namespace_must_override_a_dependency_declaration() {
+    let shared = package("shared", &[], &[&widget("shared", "Widget")]);
+    let overlay = widget("overlay", "Overlay");
+
+    // A namespace that is not the mod and not a dependency.
+    assert_eq!(
+        error_codes(&[shared.clone(), package("overlay", &[], &[&overlay])]),
+        ["foreign_namespace"]
+    );
+    assert_eq!(
+        error_codes(&[package("overlay", &[], &[&overlay])]),
+        ["foreign_namespace"]
+    );
+
+    // A dependency namespace without the target id.
+    let ghost = overlay.replace("shared/widget", "shared/ghost");
+    assert_eq!(
+        error_codes(&[shared.clone(), package("overlay", &["shared"], &[&ghost])]),
+        ["missing_override_target"]
+    );
+
+    // A dependency id of another kind.
+    let as_cargo = r#"
+mod "overlay"
+cargo shared/widget {
+  credits = 0..10
+  rolls = 1
+  items = [{ item = shared/widget, qty = 1..2 }]
+}
+"#;
+    let codes = error_codes(&[shared, package("overlay", &["shared"], &[as_cargo])]);
+    assert_eq!(codes, ["wrong_override_kind"]);
+}
+
+#[test]
+fn an_override_targets_external_declarations_of_the_namespace_owner() {
+    let target = |kind, id: &str| ExternalDeclaration {
+        kind,
+        id: id.to_owned(),
+    };
+    let base = ModPackage {
+        id: "base".to_owned(),
+        dependencies: Vec::new(),
+        external: vec![
+            target(DeclarationType::Item, "base/widget"),
+            target(DeclarationType::Section, "base/hull"),
+            // A bare transitional id and a foreign id are not base targets.
+            target(DeclarationType::Item, "gadget"),
+            target(DeclarationType::Item, "other/thing"),
+        ],
+        files: Vec::new(),
+    };
+    // A RON-only mod between them still carries the dependency.
+    let middle = package("middle", &["base"], &[]);
+    let overlay = |id: &str| {
+        let source = widget("overlay", "Overlay").replace("shared/widget", id);
+        package("overlay", &["middle"], &[&source])
+    };
+
+    let world = compile_world(&[base.clone(), middle.clone(), overlay("base/widget")])
+        .expect("an override of an external dependency item compiles");
+    assert_eq!(world.items[&SlashId::new("base/widget")].name, "Overlay");
+
+    assert_eq!(
+        error_codes(&[base.clone(), middle.clone(), overlay("base/hull")]),
+        ["wrong_override_kind"]
+    );
+    assert_eq!(
+        error_codes(&[base.clone(), middle.clone(), overlay("base/gadget")]),
+        ["missing_override_target"]
+    );
+    assert_eq!(
+        error_codes(&[base, middle, overlay("other/thing")]),
+        ["foreign_namespace"]
+    );
+}
+
+#[test]
+fn a_mod_header_that_names_another_mod_fails_loudly() {
+    let source = widget("mod_b", "Widget").replace("shared/widget", "mod_a/widget");
+    let errors = compile_world(&[package("mod_a", &[], &[&source])])
+        .expect_err("the header names another mod");
+    assert_eq!(
+        errors.iter().map(|error| error.code).collect::<Vec<_>>(),
+        ["mod_header_mismatch"]
+    );
+    let location = errors[0].location();
+    assert_eq!(
+        (location.package.as_str(), location.span.line),
+        ("mod_a", 2)
     );
 }
 
@@ -1025,6 +1128,7 @@ item base/dup {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("duplicate id must fail");
@@ -1104,6 +1208,7 @@ faction_profile base/f {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("ambiguous unpriced stock must fail");
@@ -1138,6 +1243,7 @@ recipe base/assemble_hull {
         compile_world(&[ModPackage {
             id: "base".to_string(),
             dependencies: vec![],
+            external: Vec::new(),
             files: parse_files(&[src]),
         }])
     };
@@ -1176,6 +1282,7 @@ station base/bad_station {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("bad station must fail");
@@ -1253,6 +1360,7 @@ start_role base/overloaded {
     let pkg = ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[src]),
     };
     let errs = compile_world(&[pkg]).expect_err("overloaded starter cargo must fail");
@@ -1276,6 +1384,7 @@ job base/outlaw_raid {
     let package = |source: &str| ModPackage {
         id: "base".to_owned(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[source]),
     };
     let formatted = format_nova(&parse_nova(source).unwrap());
@@ -1318,6 +1427,7 @@ research base/b {
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[cycle_src]),
     }])
     .expect_err("research cycle must fail");
@@ -1354,6 +1464,7 @@ research base/self_locked {
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[lock_src]),
     }])
     .expect_err("self-locked research must fail");
@@ -1532,6 +1643,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
             dependencies: vec![],
+            external: Vec::new(),
             files,
         }])
         .expect_err(handler);
@@ -1579,6 +1691,7 @@ fn faction_profile_pools_the_world_does_not_read_fail_at_their_declaration() {
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
             dependencies: vec![],
+            external: Vec::new(),
             files,
         }])
         .expect_err(profile);
@@ -1626,6 +1739,7 @@ start_role base/bad_role {
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
         dependencies: vec![],
+        external: Vec::new(),
         files: parse_files(&[src]),
     }])
     .expect_err("dangling references must fail");

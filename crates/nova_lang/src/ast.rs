@@ -239,10 +239,21 @@ impl CallExpr {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NovaFile {
-    /// Optional `mod "<namespace>"` header.
-    pub mod_name: Option<String>,
+    /// Optional `mod "<namespace>"` header. When present it must name the
+    /// package that loads the file.
+    pub mod_header: Option<ModHeader>,
     /// Ordered top-level declarations.
     pub decls: Vec<Decl>,
+}
+
+/// The `mod "<namespace>"` header of a `.nova` file.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ModHeader {
+    /// Authored mod namespace.
+    pub name: String,
+    /// Header span, for diagnostics.
+    pub span: Span,
 }
 
 /// Every top-level declaration kind in `.nova`.

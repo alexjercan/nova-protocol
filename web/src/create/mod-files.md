@@ -622,6 +622,19 @@ with every mod that depends on it, as for a failing section, and an error in
 `base` stops the game. Research nodes follow this item rule
 too.
 
+A `.nova` file follows a namespace rule. Its `mod "<id>"` header, when it has
+one, must name the mod that lists the file. A declaration in your namespace,
+`<your-id>/name`, defines that id. A declaration `X/name` in another namespace
+overrides a declaration of the same kind that mod `X` makes, in `.nova` or in
+RON, and `X` must be a dependency of your mod, directly or through others (base
+counts). A RON bare id such as `HullPlate` is not `base/HullPlate`. These fail
+`content lint` and refuse the whole `.nova` world at load:
+
+- `missing_override_target`: `X` declares no `X/name` of that kind.
+- `wrong_override_kind`: `X` declares `X/name` as another kind.
+- `foreign_namespace`: `X` is neither your mod nor a dependency.
+- `mod_header_mismatch`: the header names another mod.
+
 `content lint` is stricter than the game here. The game checks only the mods
 you enable together. Lint checks every mod in the repository at once, so two
 repository mods that share an item id fail lint even when no one enables

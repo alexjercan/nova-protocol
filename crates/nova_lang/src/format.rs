@@ -10,8 +10,8 @@ use crate::ast::*;
 /// Formats a complete [`NovaFile`] into canonical `.nova` source text.
 pub fn format_nova(file: &NovaFile) -> String {
     let mut out = String::new();
-    if let Some(mod_name) = &file.mod_name {
-        let _ = writeln!(out, "mod {}", quote_str(mod_name));
+    if let Some(header) = &file.mod_header {
+        let _ = writeln!(out, "mod {}", quote_str(&header.name));
         if !file.decls.is_empty() {
             out.push('\n');
         }

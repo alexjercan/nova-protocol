@@ -280,12 +280,16 @@ impl Parser {
     }
 
     fn parse_file(&mut self) -> Result<NovaFile, ParseError> {
-        let mut mod_name = None;
+        let mut mod_header = None;
         let mut decls = Vec::new();
 
         if self.peek_keyword("mod") {
+            let span = self.peek().span;
             self.bump();
-            mod_name = Some(self.expect_str()?);
+            mod_header = Some(ModHeader {
+                name: self.expect_str()?,
+                span,
+            });
         }
 
         while self.peek().kind != TokenKind::Eof {
@@ -318,7 +322,7 @@ impl Parser {
             decls.push(decl);
         }
 
-        Ok(NovaFile { mod_name, decls })
+        Ok(NovaFile { mod_header, decls })
     }
 
     fn parse_consts(&mut self) -> Result<ConstsDecl, ParseError> {

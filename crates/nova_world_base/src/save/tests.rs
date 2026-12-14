@@ -756,6 +756,7 @@ fn a_saved_spent_global_handler_must_be_a_loaded_once_handler() {
         nova_lang::compile::compile_world(&[nova_lang::compile::ModPackage {
             id: "demo".into(),
             dependencies: vec![],
+            external: Vec::new(),
             files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
         }])
         .unwrap(),

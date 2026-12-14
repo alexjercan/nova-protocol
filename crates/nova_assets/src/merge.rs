@@ -571,14 +571,12 @@ pub fn register_bundles(
     commands.insert_resource(NewGameStart(new_game));
 
     let mut content_issues = nova_scenario::prelude::ContentIssues::default();
-    // Collect every enabled bundle's `.nova` files in topological dependency
-    // order and compile them into `GameNovaWorld`.
+    // Collect every enabled bundle in topological dependency order and compile
+    // their `.nova` files into `GameNovaWorld`. A RON-only bundle is a package
+    // too: it carries dependencies and the RON ids a `.nova` override may target.
     let mut nova_packages: Vec<nova_lang::compile::ModPackage> = Vec::new();
     let mut missing_nova_file = false;
-    for (mod_id, bundle, _) in &bundle_items {
-        if bundle.nova_files.is_empty() {
-            continue;
-        }
+    for (mod_id, bundle, items) in &bundle_items {
         let mut files = Vec::with_capacity(bundle.nova_files.len());
         for nova_handle in &bundle.nova_files {
             let Some(nova_asset) = nova_files.get(nova_handle) else {
@@ -612,8 +610,15 @@ pub fn register_bundles(
             id: (*mod_id).to_string(),
             dependencies,
             files,
+            external: items
+                .iter()
+                .filter_map(Content::external_declaration)
+                .collect(),
         });
     }
+    let has_nova_files = nova_packages
+        .iter()
+        .any(|package| !package.files.is_empty());
     let mut pricing = Default::default();
     let mut salvage = Default::default();
     let mut cargo_factions = std::collections::BTreeMap::new();
@@ -627,7 +632,7 @@ pub fn register_bundles(
             Ok(None)
         };
     let mut nova_sections = Vec::new();
-    if !nova_packages.is_empty() && !missing_nova_file {
+    if has_nova_files && !missing_nova_file {
         let projected = nova_lang::compile::compile_world(&nova_packages)
             .map_err(|errors| {
                 errors

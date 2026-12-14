@@ -18,7 +18,7 @@ use nova_gameplay::prelude::{
 use nova_input::prelude::InputSource;
 use nova_lang::{
     ast::NovaFile,
-    compile::{compile_world, DeclarationSource, ModPackage},
+    compile::{compile_world, DeclarationSource, ExternalDeclaration, ModPackage},
     parser::parse_nova,
 };
 use nova_mod_format::{
@@ -225,6 +225,19 @@ impl WalkedBundle {
 }
 
 fn project_nova_bundles(all: &mut [WalkedBundle]) {
+    // RON ids a `.nova` override may target, taken before any projection
+    // appends `.nova` content to a bundle.
+    let external: BTreeMap<String, Vec<ExternalDeclaration>> = all
+        .iter()
+        .map(|walked| {
+            let declarations = walked
+                .content
+                .iter()
+                .filter_map(|(_, item)| item.external_declaration())
+                .collect();
+            (walked.id.clone(), declarations)
+        })
+        .collect();
     for index in 0..all.len() {
         let bundle = &all[index];
         if bundle.nova.is_empty() {
@@ -249,20 +262,19 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                     )),
                 }
             }
-            if !files.is_empty() {
-                let mut dependencies = dependency.manifest.meta.dependencies.clone();
-                if dependency.id != BASE_MOD_ID
-                    && !dependencies.iter().any(|dep| dep == BASE_MOD_ID)
-                {
-                    dependencies.push(BASE_MOD_ID.to_string());
-                }
-                files_by_package.insert(dependency.id.as_str(), paths);
-                packages.push(ModPackage {
-                    id: dependency.id.clone(),
-                    dependencies,
-                    files,
-                });
+            // A RON-only bundle is a package too, as at load: it carries
+            // dependencies and override targets.
+            let mut dependencies = dependency.manifest.meta.dependencies.clone();
+            if dependency.id != BASE_MOD_ID && !dependencies.iter().any(|dep| dep == BASE_MOD_ID) {
+                dependencies.push(BASE_MOD_ID.to_string());
             }
+            files_by_package.insert(dependency.id.as_str(), paths);
+            packages.push(ModPackage {
+                id: dependency.id.clone(),
+                dependencies,
+                files,
+                external: external[&dependency.id].clone(),
+            });
         }
         let path =
             |source: &DeclarationSource| files_by_package[source.package.as_str()][source.file];
@@ -2052,6 +2064,60 @@ mod tests {
                         .message
                         .contains(&format!("target/{file}:1:1: ERR[{code}]"))),
                 "{issues:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn nova_lint_applies_namespace_ownership_with_ron_override_targets() {
+        let plate = r#"[
+    Item((
+        id: "base/plate",
+        name: "Plate",
+        about: "A RON base plate.",
+        category: Repair,
+        mass_g: 1000,
+        target_price_cr: Some(20),
+    )),
+]"#;
+        let item = |header: &str, keyword: &str, id: &str| {
+            format!(
+                "mod \"{header}\"\n{keyword} {id} {{ name = \"Refit Plate\", description = \"A plate\", mass_g = 1200, target_price_cr = 30 }}\n"
+            )
+        };
+        let check = |source: &str| {
+            let (_base_dir, base) = nova_bundle("base", &[], &[("items.content.ron", plate)]);
+            let (_relay_dir, relay) = nova_bundle("relay", &["base"], &[]);
+            let (_refit_dir, refit) = nova_bundle("refit", &["relay"], &[("refit.nova", source)]);
+            let mut bundles = [base, relay, refit];
+            super::project_nova_bundles(&mut bundles);
+            let errors = bundles[2]
+                .nova_errors
+                .iter()
+                .map(|(_, _, message)| message.clone())
+                .collect::<Vec<_>>();
+            (bundles, errors)
+        };
+
+        let (bundles, errors) = check(&item("refit", "item", "base/plate"));
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(bundles[2].content.iter().any(|(file, item)| file == "refit.nova"
+            && matches!(item, Content::Item(plate) if plate.id.as_str() == "base/plate" && plate.mass_g == 1200)));
+
+        let wrong_kind = "mod \"refit\"\ncargo base/plate { credits = 0..10, rolls = 1, items = [{ item = base/plate, qty = 1..2 }] }\n";
+        for (source, code) in [
+            (
+                item("refit", "item", "base/ghost"),
+                "missing_override_target",
+            ),
+            (item("refit", "item", "nobody/plate"), "foreign_namespace"),
+            (item("other", "item", "refit/plate"), "mod_header_mismatch"),
+            (wrong_kind.to_owned(), "wrong_override_kind"),
+        ] {
+            let (_, errors) = check(&source);
+            assert!(
+                matches!(errors.as_slice(), [error] if error.contains(&format!("refit/refit.nova:")) && error.contains(&format!("ERR[{code}]"))),
+                "{code}: {errors:?}"
             );
         }
     }

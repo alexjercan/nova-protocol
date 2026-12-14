@@ -20,8 +20,8 @@ pub mod prelude {
         ast::*,
         compile::{
             compile_world, global_handler_runner, hp_fraction_comparison, quote_price_with_consts,
-            CompileError, CompiledWorld, DeclarationSource, GlobalHandlerRunnerType, ModPackage,
-            PriceQuote, ResearchBand, UnlockerSource,
+            CompileError, CompiledWorld, DeclarationSource, DeclarationType, ExternalDeclaration,
+            GlobalHandlerRunnerType, ModPackage, PriceQuote, ResearchBand, UnlockerSource,
         },
         expr::{collect_vars, eval_expr, eval_predicate, eval_value, EvalError, ExprValue},
         format::{format_decl, format_expr, format_nova},
