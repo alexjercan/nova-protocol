@@ -1,6 +1,6 @@
 # Update the UI
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
 - TAGS: backlog
 

@@ -10,7 +10,9 @@ use bevy::prelude::*;
 
 use super::{
     cell_icon,
-    metrics::{CONTROL_H, GAP, GAP_L, GAP_S, GAP_XL, ROW_H, SIDE_PANEL_W, TEXT, TEXT_TITLE},
+    metrics::{
+        CONTROL_H, GAP, GAP_L, GAP_S, GAP_XL, ROW_H, SIDE_PANEL_W, TEXT, TEXT_LABEL, TEXT_TITLE,
+    },
     panel, tag, text, text_toned, EllipsisTooltip, TextRole, ThemedRadius, ThemedText, Tooltip,
     TooltipSheet, UiText,
 };
@@ -109,9 +111,9 @@ pub struct ItemFact {
     pub value: String,
     /// The unit after the figure; empty for the figure alone.
     pub unit: String,
-    /// The dim words after the unit, such as `(120 cr + 6.85%)`; empty
+    /// The small words after the unit, such as `(120 cr +6.85%)`; empty
     /// for none.
-    pub note: String,
+    pub note: FigureNote,
     /// A credit figure: figure and unit both read in the value ink.
     pub credit: bool,
     /// The value's ink in place of the value ink, such as a state word's
@@ -132,7 +134,7 @@ impl ItemFact {
             label: label.into(),
             value: value.into(),
             unit: unit.into(),
-            note: String::new(),
+            note: FigureNote::default(),
             credit: false,
             tone: None,
             tip: None,
@@ -146,10 +148,10 @@ impl ItemFact {
         self
     }
 
-    /// The fact with `note` dim after its unit.
+    /// The fact with `note` after its unit.
     #[must_use]
-    pub fn note(mut self, note: impl Into<String>) -> Self {
-        self.note = note.into();
+    pub fn note(mut self, note: FigureNote) -> Self {
+        self.note = note;
         self
     }
 
@@ -382,8 +384,7 @@ pub fn spawn_fact<'a>(
             ))
             .with_children(|end| {
                 spawn_fact_value(end, fact, tone, mark);
-                end.spawn((
-                    text_toned(&fact.note, TextRole::Label, UiColorType::TextSecondary),
+                spawn_figure_note(end, &fact.note).insert((
                     TextLayout::new(Justify::Right, LineBreak::NoWrap),
                     Pickable::IGNORE,
                 ));
@@ -467,6 +468,79 @@ pub fn unit_span(unit: &str) -> impl Bundle {
         TextColor(Color::NONE),
         ThemedText::new(UiColorType::TextSecondary),
     )
+}
+
+/// One run of a [`FigureNote`]: its words and their ink.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteRun {
+    /// The words.
+    pub text: String,
+    /// Their ink.
+    pub tone: UiColorType,
+}
+
+/// The small words after a figure, in label size, run by run so each part
+/// takes its own ink: a quote's reference dim and its change apart,
+/// `(16 cr −28%)`. Empty for none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FigureNote(pub Vec<NoteRun>);
+
+impl FigureNote {
+    /// One run in the label ink: `(craft only)`.
+    pub fn dim(text: impl Into<String>) -> Self {
+        Self(vec![NoteRun {
+            text: text.into(),
+            tone: TextRole::Label.tone(),
+        }])
+    }
+
+    /// The note with `text` added in `tone`.
+    #[must_use]
+    pub fn then(mut self, text: impl Into<String>, tone: UiColorType) -> Self {
+        self.0.push(NoteRun {
+            text: text.into(),
+            tone,
+        });
+        self
+    }
+
+    /// True for no words.
+    pub fn is_empty(&self) -> bool {
+        self.0.iter().all(|run| run.text.is_empty())
+    }
+
+    /// The words of every run, as they read.
+    pub fn text(&self) -> String {
+        self.0.iter().map(|run| run.text.as_str()).collect()
+    }
+}
+
+/// Spawn `note` as one label-size [`Text`]: its first run, then a
+/// [`TextSpan`] child for each later run.
+pub fn spawn_figure_note<'a>(
+    parent: &'a mut ChildSpawnerCommands,
+    note: &FigureNote,
+) -> EntityCommands<'a> {
+    let (first, tone, rest) = match note.0.split_first() {
+        Some((first, rest)) => (first.text.as_str(), first.tone, rest),
+        None => ("", TextRole::Label.tone(), &[][..]),
+    };
+    let mut text = parent.spawn(text_toned(first, TextRole::Label, tone));
+    text.with_children(|spans| {
+        for run in rest {
+            spans.spawn((
+                UiText,
+                TextSpan::new(run.text.clone()),
+                TextFont {
+                    font_size: FontSize::Px(TEXT_LABEL),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(run.tone),
+            ));
+        }
+    });
+    text
 }
 
 /// A dim body-size line in a detail panel or a head slot: a balance under an

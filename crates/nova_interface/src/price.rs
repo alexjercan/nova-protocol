@@ -1,6 +1,7 @@
 //! The Price every item head shows and the unit price a transaction hover
 //! reads: what this view deals the item at, then, for a trader's quote, the
-//! reference it comes from and the factor applied, `128 cr (120 cr + 6.85%)`.
+//! reference it comes from and the factor applied, `128 cr (120 cr +6.85%)`,
+//! the change in its own ink.
 //! A trade at the reference, or a view where no trade prices the item, reads
 //! the reference figure alone. An owned station or ship deals in nothing,
 //! so a view there shows no Price.
@@ -8,7 +9,8 @@
 //! The figures come from the quote owners and are never recomputed here: a
 //! generated trader's [`PriceQuote`] ([`price`](nova_gameplay::prelude::price))
 //! rounds the reference times its factor to a credit per lot, and the hover
-//! shows that product before the round.
+//! lists the change, the reference and each factor, then that product before
+//! the round.
 
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
@@ -62,11 +64,13 @@ fn lot_line(cr: u32, lot: u32) -> String {
     format!("{value} {unit}")
 }
 
-/// What a trade does at the price, for a hover's sentence.
-fn trade_word(trade: ItemTradeType) -> &'static str {
-    match trade {
-        ItemTradeType::Buy => "buy",
-        ItemTradeType::Sell => "sell",
+/// The change a quote's `factor` makes, always signed: `−28%`, `+0%`.
+fn signed_change(factor: f32) -> String {
+    let change = change_text(f64::from(factor));
+    if change.starts_with(['+', '−']) {
+        change
+    } else {
+        format!("+{change}")
     }
 }
 
@@ -83,22 +87,22 @@ impl ItemPriceType {
         }
     }
 
-    /// The dim words after a quote: the reference of the same side and the
-    /// signed factor the trader applied, `(120 cr + 6.85%)`. Empty for a
-    /// price at the reference.
-    fn note(&self, reference: ItemPrice) -> String {
+    /// The note after a quote: the reference of the same side dim and the
+    /// signed change the trader applied in the info ink, `(120 cr +6.85%)`.
+    /// Empty for a price at the reference.
+    fn note(&self, reference: ItemPrice) -> FigureNote {
         let Self::Quoted(trade, quote) = self else {
-            return String::new();
+            return FigureNote::default();
         };
-        let change = change_text(f64::from(side_factor(quote.total, *trade)));
-        let (sign, size) = match change.chars().next() {
-            Some(sign @ ('+' | '−')) => (sign, &change[sign.len_utf8()..]),
-            _ => ('+', change.as_str()),
-        };
-        format!(
-            "({} {sign} {size})",
+        FigureNote::dim(format!(
+            "({} ",
             lot_line(side_cr(reference, *trade), reference.lot)
+        ))
+        .then(
+            signed_change(side_factor(quote.total, *trade)),
+            UiColorType::Info,
         )
+        .then(")", TextRole::Label.tone())
     }
 }
 
@@ -117,12 +121,14 @@ pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<I
         return None;
     }
     let Some(reference) = design.reference_price() else {
-        return Some(ItemFact::new("Price", "None", "").note("(craft only)").tip(
-            TooltipSheet::note(
-                "Price",
-                "No market trades this item; only a craft makes it.",
-            ),
-        ));
+        return Some(
+            ItemFact::new("Price", "None", "")
+                .note(FigureNote::dim("(craft only)"))
+                .tip(TooltipSheet::note(
+                    "Price",
+                    "No market trades this item; only a craft makes it.",
+                )),
+        );
     };
     let (value, unit) = lot_text(price.lot_cr(reference)?, reference.lot);
     Some(
@@ -152,54 +158,40 @@ pub(crate) fn unit_price_row(
     })
 }
 
-/// The Price hover: where the price comes from. A quote lists the
-/// reference, each market factor and the clamp, then the reference times
-/// the applied factor before and after the round to a credit.
+/// A row of `cr` credits of one `lot`, its unit dim.
+fn lot_row(label: &str, cr: u32, lot: u32) -> TooltipRow {
+    let (value, unit) = lot_text(cr, lot);
+    TooltipRow {
+        unit,
+        ..TooltipRow::new(label, value)
+    }
+}
+
+/// The Price hover: where the price comes from, as figures only. A quote
+/// lists its signed change, the reference, each market factor and the
+/// clamp, then the reference times the applied factor before and after the
+/// round to a credit.
 fn price_sheet(reference: ItemPrice, price: &ItemPriceType) -> TooltipSheet {
-    let per = if reference.lot == 1 {
-        "per unit".to_string()
-    } else {
-        format!("per {} units", cr_digits(reference.lot.into()))
-    };
-    match price {
+    let rows = match price {
         ItemPriceType::Owned => unreachable!("price_fact shows no Price for an owned holder"),
-        ItemPriceType::Reference => TooltipSheet {
-            title: "Price".to_string(),
-            about: format!(
-                "No trader quotes this item here: the standard world price {per}. A trade may differ."
-            ),
-            rows: vec![
-                TooltipRow::new("Reference sell", lot_line(reference.bid_cr, reference.lot)),
-                TooltipRow::new("Reference buy", lot_line(reference.ask_cr, reference.lot)),
-            ],
-            total: None,
-        },
-        ItemPriceType::AtReference(trade) => TooltipSheet {
-            title: "Price".to_string(),
-            about: format!(
-                "This trade's {} price {per}: the standard world price, with no market factor.",
-                trade_word(*trade)
-            ),
-            rows: vec![TooltipRow::new(
-                format!("Reference {}", trade_word(*trade)),
-                lot_line(side_cr(reference, *trade), reference.lot),
-            )],
-            total: None,
-        },
+        ItemPriceType::Reference => vec![
+            lot_row("Ref. sell", reference.bid_cr, reference.lot),
+            lot_row("Ref. buy", reference.ask_cr, reference.lot),
+        ],
+        ItemPriceType::AtReference(trade) => vec![lot_row(
+            "Ref. price",
+            side_cr(reference, *trade),
+            reference.lot,
+        )],
         ItemPriceType::Quoted(trade, quote) => {
             let reference_cr = side_cr(reference, *trade);
             let factor = side_factor(quote.total, *trade);
             let factor_row = |label: &str, factor: PriceFactor| {
-                TooltipRow::new(
-                    label,
-                    format!("× {:.4}", side_factor(factor, *trade)),
-                )
+                TooltipRow::new(label, format!("× {:.4}", side_factor(factor, *trade)))
             };
             let mut rows = vec![
-                TooltipRow::new(
-                    format!("Reference {}", trade_word(*trade)),
-                    lot_line(reference_cr, reference.lot),
-                ),
+                TooltipRow::new("Price modifier", signed_change(factor)).toned(UiColorType::Info),
+                lot_row("Ref. price", reference_cr, reference.lot),
                 factor_row("Stock", quote.scarcity),
                 factor_row("Cluster", quote.cluster),
                 factor_row("Civilization", quote.civilization),
@@ -208,19 +200,20 @@ fn price_sheet(reference: ItemPrice, price: &ItemPriceType) -> TooltipSheet {
                 rows.push(TooltipRow::new("Limit", format!("× {factor:.4}")));
             }
             let exact = f64::from(reference_cr) * f64::from(factor);
-            TooltipSheet {
+            return TooltipSheet {
                 title: "Price".to_string(),
-                about: format!(
-                    "This trader's {} price {per}: the reference times its market factors, {}, rounded to a credit.",
-                    trade_word(*trade),
-                    change_text(f64::from(factor))
-                ),
                 rows,
                 total: Some(TooltipRow::new(
                     format!("{reference_cr} × {factor:.4} = {exact:.2}"),
                     lot_line(side_cr(quote.price, *trade), reference.lot),
                 )),
-            }
+                ..TooltipSheet::default()
+            };
         }
+    };
+    TooltipSheet {
+        title: "Price".to_string(),
+        rows,
+        ..TooltipSheet::default()
     }
 }

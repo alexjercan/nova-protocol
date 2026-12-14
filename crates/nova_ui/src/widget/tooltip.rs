@@ -26,9 +26,9 @@ use bevy::{
 use super::{
     divider,
     metrics::{GAP, GAP_S},
-    recipe_plan, section_heading, spawn_item_head, text, text_toned, value_unit_toned,
-    ItemHeadSpec, RecipePlanColumns, RecipePlanStep, TextRole, ThemedRadius, ThemedRoleBorder,
-    UiPaintType, TABLE_ICON_PX,
+    recipe_plan, section_heading, spawn_figure_note, spawn_item_head, text, text_toned,
+    value_unit_toned, FigureNote, ItemHeadSpec, RecipePlanColumns, RecipePlanStep, TextRole,
+    ThemedRadius, ThemedRoleBorder, UiPaintType, TABLE_ICON_PX,
 };
 use crate::{
     layer::TOOLTIP_Z,
@@ -111,8 +111,9 @@ pub struct TooltipRow {
     pub value: String,
     /// The dim words after the value, such as `cr, fees 2`; empty for none.
     pub unit: String,
-    /// The small note after the value, such as `+4 % vs ref`; empty for none.
-    pub note: String,
+    /// The small note after the value, such as a quote's `(16 cr −28%)`;
+    /// empty for none.
+    pub note: FigureNote,
     /// The value's ink in place of the value ink: [`UiColorType::Danger`]
     /// for a figure the player cannot cover, [`UiColorType::Nominal`] for a
     /// bonus. `None` for the value ink.
@@ -294,7 +295,7 @@ fn sheet_width(sheet: &TooltipSheet) -> f32 {
         let note = if row.note.is_empty() {
             0
         } else {
-            row.note.chars().count() + 2
+            row.note.text().chars().count() + 2
         };
         (
             row.label.chars().count(),
@@ -599,7 +600,9 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
         });
 }
 
-/// Spawn the three cells of a card row into its block's grid.
+/// Spawn the cells of a card row into its block's grid. A row with a note
+/// fills all three; a row with none spans its value over the note column, so
+/// every value without a note ends on the grid's right edge.
 fn spawn_card_row(grid: &mut ChildSpawnerCommands, row: &TooltipRow) {
     grid.spawn(text(&row.label, TextRole::Label));
     let tone = row.tone.unwrap_or(TextRole::Value.tone());
@@ -611,22 +614,23 @@ fn spawn_card_row(grid: &mut ChildSpawnerCommands, row: &TooltipRow) {
     } else {
         grid.spawn(value_unit_toned(&row.value, &row.unit, tone))
     };
+    if row.note.is_empty() {
+        value.insert(Node {
+            justify_self: JustifySelf::End,
+            grid_column: GridPlacement::span(2),
+            ..default()
+        });
+        return;
+    }
     value.insert(Node {
         justify_self: JustifySelf::End,
         ..default()
     });
-    // A row with no note keeps its cell, so its value lines up with the
-    // others; a column of empty notes takes no width.
-    grid.spawn((
-        text(&row.note, TextRole::Label),
+    spawn_figure_note(grid, &row.note).insert((
         TextLayout::no_wrap(),
         Node {
             justify_self: JustifySelf::End,
-            margin: if row.note.is_empty() {
-                UiRect::ZERO
-            } else {
-                UiRect::left(px(GAP))
-            },
+            margin: UiRect::left(px(GAP)),
             ..default()
         },
     ));

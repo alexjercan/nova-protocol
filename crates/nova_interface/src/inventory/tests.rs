@@ -1548,7 +1548,7 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         (
             price.value.as_str(),
             price.unit.as_str(),
-            price.note.as_str()
+            price.note.text().as_str()
         ),
         (ask.to_string().as_str(), "cr", "")
     );
@@ -1897,7 +1897,7 @@ fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
         let fact = price_fact(design, &ItemPriceType::Reference)
             .expect("a view off an owned station shows Price");
         assert_eq!(fact.label, "Price");
-        [fact.value, fact.unit, fact.note]
+        [fact.value, fact.unit, fact.note.text()]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()

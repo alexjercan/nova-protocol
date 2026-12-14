@@ -455,25 +455,37 @@ mod smoke {
 
     /// Advance once the picked iron ore's Price reads `quote`: the bid the
     /// station pays for one, then the reference bid and the market's signed
-    /// change. The change's digits belong to the pane; the market factors
-    /// sit in the Price hover.
+    /// change, which the note draws as spans after its reference. The
+    /// change's digits belong to the pane; the market factors sit in the
+    /// Price hover.
     fn price_reads(quote: &PriceQuote, reference: ItemPrice) -> Arc<Predicate> {
         let value = format!("{} cr", quote.price.bid_cr);
         let note = format!("({} cr ", reference.bid_cr);
         when(move |world| {
-            world
-                .try_query::<(&Text, &ComputedNode, &InheritedVisibility)>()
-                .is_some_and(|mut texts| {
-                    let shown: Vec<&str> = texts
-                        .iter(world)
-                        .filter(|(_, node, visible)| visible.get() && node.size().x > 0.0)
-                        .map(|(text, ..)| text.0.as_str())
-                        .collect();
-                    shown.contains(&value.as_str())
-                        && shown
-                            .iter()
-                            .any(|text| text.starts_with(&note) && text.ends_with("%)"))
+            let Some(mut texts) = world.try_query::<(
+                &Text,
+                Option<&Children>,
+                &ComputedNode,
+                &InheritedVisibility,
+            )>() else {
+                return false;
+            };
+            let world: &World = world;
+            let shown: Vec<String> = texts
+                .iter(world)
+                .filter(|(.., node, visible)| visible.get() && node.size().x > 0.0)
+                .map(|(text, children, ..)| {
+                    let spans = children
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|child| world.get::<TextSpan>(*child));
+                    spans.fold(text.0.clone(), |line, span| line + &span.0)
                 })
+                .collect();
+            shown.contains(&value)
+                && shown
+                    .iter()
+                    .any(|text| text.starts_with(&note) && text.ends_with("%)"))
         })
     }
 

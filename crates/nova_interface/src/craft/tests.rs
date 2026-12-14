@@ -1388,18 +1388,15 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
         "",
         &InterfaceIcons::blank(),
     );
-    // The bought ore's hover is its item card and the step's source split,
-    // with no market price block.
+    // The bought ore's hover is its item card alone: the row's tally and
+    // the plan carry the counts, so no source split and no market block.
     assert_eq!(
         card.presentation.recipes[0].needs[0]
             .card
             .as_ref()
             .unwrap()
             .blocks,
-        [TooltipBlock {
-            figures: vec!["Buy 1".to_string()],
-            ..default()
-        }]
+        []
     );
 
     let assert_blocked = |site: &CraftSite, pending_g, reason| {

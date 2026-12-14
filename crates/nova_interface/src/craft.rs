@@ -796,7 +796,7 @@ fn recipe_batch(
 ) -> RecipePlanStep {
     let mut row = plan_step(&chain_step(recipe, cards.items, batches, speed), cards);
     for ((need, (item, _)), tally) in row.needs.iter_mut().zip(&recipe.inputs).zip(availability) {
-        *need = recipe_ingredient(cards.card(item), need.need, *tally, true);
+        *need = recipe_ingredient(cards.card(item), need.need, *tally, false);
     }
     row
 }
@@ -2372,7 +2372,7 @@ fn plan_step(step: &ChainStepView, cards: &LiveCards) -> RecipePlanStep {
                         craft: input.count.saturating_sub(held),
                     }
                 });
-                recipe_ingredient(cards.card(&input.id), input.count, tally, true)
+                recipe_ingredient(cards.card(&input.id), input.count, tally, false)
             })
             .collect(),
         craft_time_text(step.timing.seconds()),
