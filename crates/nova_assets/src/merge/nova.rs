@@ -16,6 +16,8 @@ use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
+use super::overrides::{NovaDressable, Presentations};
+
 mod scenario;
 #[cfg(test)]
 mod tests;
@@ -45,18 +47,26 @@ pub struct ProjectionError<'a> {
     pub message: String,
 }
 
+/// The `.nova` sections and asteroids of `world`, the ids a RON presentation
+/// may dress.
+pub fn dressable(world: &CompiledWorld) -> NovaDressable<'_> {
+    NovaDressable {
+        sections: world.sections.keys().map(|id| id.as_str()).collect(),
+        asteroids: world.asteroids.keys().map(|id| id.as_str()).collect(),
+    }
+}
+
 /// Builds live registry content and dispatched global handlers from a
-/// compiled `.nova` world and the RON presentation of each of its sections,
-/// keyed by section id (see
-/// [`section_presentations`](super::overrides::section_presentations)).
+/// compiled `.nova` world and the RON presentation of each of its sections
+/// and asteroids (see [`presentations`](super::overrides::presentations)).
 ///
 /// # Errors
 /// Returns the first declaration that cannot be represented in a live registry
-/// or lowered for the scenario dispatcher. A section with no presentation, or
-/// one its presentation does not fit, is one.
+/// or lowered for the scenario dispatcher. A section or asteroid with no
+/// presentation, or a section its presentation does not fit, is one.
 pub fn project<'w>(
     world: &'w CompiledWorld,
-    presentations: &BTreeMap<&str, &SectionPresentation>,
+    presentations: &Presentations<'_>,
 ) -> Result<Projection<'w>, ProjectionError<'w>> {
     let mut content = Vec::new();
     let wrap = |source, entry: Result<Content, String>| {
@@ -201,13 +211,17 @@ pub fn project<'w>(
         content.push(wrap(
             source,
             (|| {
-                let presentation = presentations.get(decl.id.as_str()).ok_or_else(|| {
-                    format!(
-                        "ERR[missing_section_presentation]: section '{}' has no RON \
+                let presentation =
+                    presentations
+                        .sections
+                        .get(decl.id.as_str())
+                        .ok_or_else(|| {
+                            format!(
+                                "ERR[missing_section_presentation]: section '{}' has no RON \
                          `SectionPresentation` with its id",
-                        decl.id
-                    )
-                })?;
+                                decl.id
+                            )
+                        })?;
                 let config = section(decl, presentation)?;
                 let id = config.base.id.as_str();
                 if let Some(issue) = lint_section_config(&config, &source.package)
@@ -329,11 +343,23 @@ pub fn project<'w>(
         _ => None,
     }));
     cargo.constants = GameCargoConsts(world.cargo_consts.clone());
+    for id in world.asteroids.keys() {
+        if !presentations.asteroids.contains_key(id.as_str()) {
+            return Err(ProjectionError {
+                source: world.named_source("asteroid", id.as_str()),
+                message: format!(
+                    "ERR[missing_asteroid_presentation]: asteroid '{id}' has no RON \
+                     `AsteroidPresentation` with its id"
+                ),
+            });
+        }
+    }
     for decl in world.scenarios.values() {
         let source = world.named_source("scenario", decl.id.as_str());
         content.push(wrap(
             source,
-            scenario(world, &stations, &cargo, decl).map(Content::Scenario),
+            scenario(world, &stations, &cargo, &presentations.asteroids, decl)
+                .map(Content::Scenario),
         )?);
     }
     for decl in world.encounters.values() {
@@ -345,8 +371,9 @@ pub fn project<'w>(
     for (index, handler) in world.global_events.iter().enumerate() {
         let source = world.global_event_source(index);
         if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
-            let config = scenario::global_event(world, &stations, &cargo, handler)
-                .map_err(|message| ProjectionError { source, message })?;
+            let config =
+                scenario::global_event(world, &stations, &cargo, &presentations.asteroids, handler)
+                    .map_err(|message| ProjectionError { source, message })?;
             global_events.push(GlobalEventHandler { index, config });
             continue;
         }
@@ -547,6 +574,7 @@ fn scenario(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
+    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
     decl: &ast::ScenarioDecl,
 ) -> Result<ScenarioConfig, String> {
     use ast::CallArgValue::{Ident, Int, List};
@@ -603,7 +631,7 @@ fn scenario(
         AssetRef::from(decl.cubemap.clone()),
         world_config,
     );
-    config.events = scenario::events(world, stations, cargo, decl)?;
+    config.events = scenario::events(world, stations, cargo, asteroids, decl)?;
     config.description.clone_from(&decl.description);
     config.role = match decl.role.as_str() {
         "chapter" => ScenarioRole::Chapter,

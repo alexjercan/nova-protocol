@@ -48,7 +48,6 @@ section base/miner {
 }
 asteroid base/metal_asteroid {
   kind = metal
-  texture = "textures/iron.png"
 }
 cargo base/metal_asteroid_drop {
   items = [{ item = base/iron_ore, qty = 4..6 }]
@@ -176,7 +175,10 @@ fn load(resumed: Option<SavedScenario>) -> (tempfile::TempDir, App) {
     let root = dir.path();
     fixture::write_base_and_frontier(root);
     replace(root, "base/world.nova", |s| s + BASE);
-    fixture::add_base_section_art(root, &fixture::mining_art("base/miner"));
+    fixture::add_base_art(
+        root,
+        &(fixture::mining_art("base/miner") + &fixture::asteroid_art("base/metal_asteroid")),
+    );
     replace(root, "base/research.nova", |s| {
         s.replace(
             "unlock_recipe(base/steel),",

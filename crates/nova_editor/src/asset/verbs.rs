@@ -53,6 +53,7 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
     match item {
         Content::Section(config) => config.base.id = id.to_string(),
         Content::SectionPresentation(presentation) => presentation.id = id.to_string(),
+        Content::AsteroidPresentation(presentation) => presentation.id = id.to_string(),
         Content::Campaign(config) => config.id = id.to_string(),
         Content::Style(config) => config.id = id.to_string(),
         Content::Palette(config) => config.id = id.into(),

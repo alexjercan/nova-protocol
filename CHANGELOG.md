@@ -163,6 +163,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` declaration overrides a RON one of a dependency, ship parts included. Lint and load refuse other RON and `.nova` pairs with one id, and RON over `.nova`.
 - `.nova` sections now build generated ships, credited to the mod that wins the id. Load refuses one with a socket on its exit face.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.
+- A `.nova` asteroid declares only its kind; a RON `AsteroidPresentation` of its id gives its texture and destroy sound. Lint and load refuse a missing or orphan one.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 
 ### Interface & HUD

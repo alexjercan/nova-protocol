@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_scenario::prelude::AsteroidPresentation;
 use nova_ship::prelude::SectionPresentation;
 
 /// One mod as the cross-format rule sees it.
@@ -123,61 +124,153 @@ fn ancestors<'a>(packs: &[OverridePack<'a>]) -> BTreeMap<&'a str, BTreeSet<Strin
         .collect()
 }
 
-/// A RON section presentation the resolution refuses.
+/// What a RON presentation dresses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PresentationTargetType {
+    /// A `.nova` section, dressed by a [`SectionPresentation`].
+    Section,
+    /// A `.nova` asteroid, dressed by an [`AsteroidPresentation`].
+    Asteroid,
+}
+
+impl PresentationTargetType {
+    /// The word for the dressed declaration in fault messages and codes.
+    pub fn noun(self) -> &'static str {
+        match self {
+            Self::Section => "section",
+            Self::Asteroid => "asteroid",
+        }
+    }
+
+    /// The presentation of this target type, if `item` is one.
+    pub fn presentation_id(self, item: &Content) -> Option<&str> {
+        match (self, item) {
+            (Self::Section, Content::SectionPresentation(presentation)) => Some(&presentation.id),
+            (Self::Asteroid, Content::AsteroidPresentation(presentation)) => Some(&presentation.id),
+            _ => None,
+        }
+    }
+}
+
+/// A RON presentation the resolution refuses.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresentationFault {
     /// The mod that declares the refused presentation. Of colliding mods,
     /// the first in load order.
     pub pack: String,
-    /// The section id it dresses.
+    /// What the presentation dresses.
+    pub target: PresentationTargetType,
+    /// The section or asteroid id it dresses.
     pub id: String,
     /// `ERR[<code>]: <message>`.
     pub message: String,
 }
 
-/// The effective RON presentation of each `.nova` section, keyed by section
-/// id.
+/// The `.nova` declarations a RON presentation may dress.
+#[derive(Default)]
+pub struct NovaDressable<'w> {
+    /// `.nova` section ids.
+    pub sections: BTreeSet<&'w str>,
+    /// `.nova` asteroid ids.
+    pub asteroids: BTreeSet<&'w str>,
+}
+
+/// The effective RON presentation of each `.nova` section and asteroid, keyed
+/// by its id.
+#[derive(Default)]
+pub struct Presentations<'a> {
+    /// Section presentations by section id.
+    pub sections: BTreeMap<&'a str, &'a SectionPresentation>,
+    /// Asteroid presentations by asteroid id.
+    pub asteroids: BTreeMap<&'a str, &'a AsteroidPresentation>,
+}
+
+/// Resolves the RON presentation of each `.nova` section and asteroid.
 ///
 /// A presentation resolves in dependency order like any RON item: of the
 /// mods that dress one id, the one that depends on all the others wins.
+/// Absence is the projection's fault (`missing_<target>_presentation`), not
+/// this one's.
 ///
 /// # Errors
-/// Every presentation fault:
-/// - One mod dresses an id twice: `duplicate_section_presentation`.
+/// Every presentation fault, with `<target>` `section` or `asteroid`:
+/// - One mod dresses an id twice: `duplicate_<target>_presentation`.
 /// - A mod dresses an id in a namespace it neither owns nor depends on:
-///   `foreign_section_presentation`.
+///   `foreign_<target>_presentation`.
 /// - No mod that dresses an id depends on all the others:
-///   `section_presentation_collision`.
-/// - No `.nova` section has the id: `orphan_section_presentation`.
-pub fn section_presentations<'a>(
+///   `<target>_presentation_collision`.
+/// - No `.nova` declaration has the id: `orphan_<target>_presentation`.
+pub fn presentations<'a>(
     packs: &[OverridePack<'a>],
-    nova_sections: &BTreeSet<&str>,
-) -> Result<BTreeMap<&'a str, &'a SectionPresentation>, Vec<PresentationFault>> {
+    nova: &NovaDressable<'_>,
+) -> Result<Presentations<'a>, Vec<PresentationFault>> {
     let ancestors = ancestors(packs);
-    let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
     let mut faults = Vec::new();
+    let sections = resolve(
+        packs,
+        &ancestors,
+        PresentationTargetType::Section,
+        &nova.sections,
+        |item| match item {
+            Content::SectionPresentation(presentation) => Some(&**presentation),
+            _ => None,
+        },
+        &mut faults,
+    );
+    let asteroids = resolve(
+        packs,
+        &ancestors,
+        PresentationTargetType::Asteroid,
+        &nova.asteroids,
+        |item| match item {
+            Content::AsteroidPresentation(presentation) => Some(presentation),
+            _ => None,
+        },
+        &mut faults,
+    );
+    if faults.is_empty() {
+        Ok(Presentations {
+            sections,
+            asteroids,
+        })
+    } else {
+        Err(faults)
+    }
+}
+
+/// Resolves the presentations of one target type; see [`presentations`].
+fn resolve<'a, T>(
+    packs: &[OverridePack<'a>],
+    ancestors: &BTreeMap<&'a str, BTreeSet<String>>,
+    target: PresentationTargetType,
+    nova_ids: &BTreeSet<&str>,
+    presentation: impl Fn(&'a Content) -> Option<&'a T>,
+    faults: &mut Vec<PresentationFault>,
+) -> BTreeMap<&'a str, &'a T> {
+    let noun = target.noun();
+    let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
     let mut fault = |pack: &str, id: &str, message: String| {
         faults.push(PresentationFault {
             pack: pack.to_owned(),
+            target,
             id: id.to_owned(),
             message,
         });
     };
-    let mut declared: BTreeMap<&'a str, Vec<(&'a str, &'a SectionPresentation)>> = BTreeMap::new();
+    let mut declared: BTreeMap<&'a str, Vec<(&'a str, &'a T)>> = BTreeMap::new();
     for pack in packs {
         let mut own = BTreeSet::new();
-        for item in &pack.ron {
-            let Content::SectionPresentation(presentation) = item else {
+        for &item in &pack.ron {
+            let Some(dressing) = presentation(item) else {
                 continue;
             };
-            let id = presentation.id.as_str();
+            let id = item.id();
             if !own.insert(id) {
                 fault(
                     pack.id,
                     id,
                     format!(
-                        "ERR[duplicate_section_presentation]: mod `{}` dresses section `{id}` \
-                         twice",
+                        "ERR[duplicate_{noun}_presentation]: mod `{}` dresses {noun} `{id}` twice",
                         pack.id
                     ),
                 );
@@ -189,30 +282,27 @@ pub fn section_presentations<'a>(
                         pack.id,
                         id,
                         format!(
-                            "ERR[foreign_section_presentation]: mod `{}` dresses section `{id}` \
-                             of namespace `{namespace}` but does not depend on mod `{namespace}`",
+                            "ERR[foreign_{noun}_presentation]: mod `{}` dresses {noun} `{id}` of \
+                             namespace `{namespace}` but does not depend on mod `{namespace}`",
                             pack.id
                         ),
                     );
                     continue;
                 }
             }
-            if !nova_sections.contains(id) {
+            if !nova_ids.contains(id) {
                 fault(
                     pack.id,
                     id,
                     format!(
-                        "ERR[orphan_section_presentation]: mod `{}` dresses section `{id}`, which \
-                         no .nova section declares",
+                        "ERR[orphan_{noun}_presentation]: mod `{}` dresses {noun} `{id}`, which \
+                         no .nova {noun} declares",
                         pack.id
                     ),
                 );
                 continue;
             }
-            declared
-                .entry(id)
-                .or_default()
-                .push((pack.id, presentation));
+            declared.entry(id).or_default().push((pack.id, dressing));
         }
     }
     let mut resolved = BTreeMap::new();
@@ -223,14 +313,14 @@ pub fn section_presentations<'a>(
                 .all(|(other, _)| other == pack || depends(pack, other))
         });
         match winner {
-            Some((_, presentation)) => {
-                resolved.insert(id, *presentation);
+            Some((_, dressing)) => {
+                resolved.insert(id, *dressing);
             }
             None => fault(
                 declarers[0].0,
                 id,
                 format!(
-                    "ERR[section_presentation_collision]: section `{id}` is dressed by unrelated \
+                    "ERR[{noun}_presentation_collision]: {noun} `{id}` is dressed by unrelated \
                      mods {} (add a dependency to override)",
                     // The mods no other declarer depends on: the ones a
                     // dependency would have to order.
@@ -248,9 +338,5 @@ pub fn section_presentations<'a>(
             ),
         }
     }
-    if faults.is_empty() {
-        Ok(resolved)
-    } else {
-        Err(faults)
-    }
+    resolved
 }

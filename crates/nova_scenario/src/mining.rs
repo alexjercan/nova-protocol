@@ -1448,7 +1448,7 @@ mod tests {
         let file = parse_nova(
             r#"
 item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
-asteroid demo/rock { kind = rock, texture = "rock.png" }
+asteroid demo/rock { kind = rock }
 cargo demo/drop { items = [{ item = demo/ore, qty = 4 }] }
 on OnAsteroidMined {
   filter asteroid(id = demo/rock)

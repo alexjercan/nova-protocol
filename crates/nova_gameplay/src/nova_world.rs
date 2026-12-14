@@ -305,7 +305,7 @@ mod tests {
             r#"
 item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
 item demo/gem { name = "Gem", description = "Gem", mass_g = 300 }
-asteroid demo/rock { kind = metal, texture = "rock.png" }
+asteroid demo/rock { kind = metal }
 cargo demo/drop {
   rolls = 2
   items = [{ item = demo/ore, qty = 4 }, { item = demo/gem, qty = 3, weight = 1 }]

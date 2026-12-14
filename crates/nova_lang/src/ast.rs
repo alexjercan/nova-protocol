@@ -274,7 +274,7 @@ pub enum Decl {
     Research(ResearchDecl),
     /// Unified single-list cargo table (`items + credits`).
     Cargo(CargoDecl),
-    /// Pure visual/physical asteroid rock definition.
+    /// Asteroid rock gameplay definition.
     Asteroid(AsteroidDecl),
     /// Global event handler (`on <Event> [once] { ... }`).
     GlobalEvent(EventHandler),
@@ -826,7 +826,8 @@ pub enum CargoSpec {
     Inline(CargoBody),
 }
 
-/// Pure visual/physical asteroid definition (mining drops come from global `on OnAsteroidMined`).
+/// Asteroid gameplay definition (mining drops come from global `on OnAsteroidMined`).
+/// The RON `AsteroidPresentation` of its id gives the texture and sound.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AsteroidDecl {
@@ -834,10 +835,6 @@ pub struct AsteroidDecl {
     pub id: SlashId,
     /// Shading kind (`rock`, `metal`, `ice`, `carbon`, `plain`).
     pub kind: String,
-    /// Crevice grain texture asset reference.
-    pub texture: String,
-    /// Optional destruction sound asset reference.
-    pub destroy_sound: Option<String>,
     /// Source span.
     pub span: Span,
 }

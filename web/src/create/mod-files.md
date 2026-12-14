@@ -643,7 +643,9 @@ be a loaded RON style such as `base/industrial`, else it fails as
 A `.nova` section declares gameplay only. Its meshes, sounds, effects and
 turret rig come from a RON `SectionPresentation` with the same id, which
 resolves in dependency order. [Sections](../sections/#nova-sections) lists
-the fields and the faults that refuse the `.nova` world.
+the fields and the faults that refuse the `.nova` world. A `.nova` asteroid
+takes its texture and sound from a RON `AsteroidPresentation` the same way;
+see [Asteroid](../objects/#asteroid).
 
 One id in RON and in `.nova` resolves in dependency order. A `.nova`
 declaration replaces the RON declaration of a mod that yours depends on, and

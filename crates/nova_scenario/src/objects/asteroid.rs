@@ -36,9 +36,9 @@ pub mod prelude {
     pub use super::{
         asteroid_scenario_object, asteroid_scenario_object_prepared, asteroid_seed_from_id,
         freeze_asteroid, prepare_asteroid_geometry, prepare_frozen_asteroid, thaw_asteroid,
-        AsteroidConfig, AsteroidDesignId, AsteroidMarker, AsteroidPlugin, AsteroidRadius,
-        AsteroidRenderMesh, AsteroidSeed, AsteroidTexture, FrozenAsteroid, PlanetHeight,
-        PlanetHeightNoise, PreparedAsteroid, ASTEROID_GEOMETRIC_FACTOR_MAX,
+        AsteroidConfig, AsteroidDesignId, AsteroidMarker, AsteroidPlugin, AsteroidPresentation,
+        AsteroidRadius, AsteroidRenderMesh, AsteroidSeed, AsteroidTexture, FrozenAsteroid,
+        PlanetHeight, PlanetHeightNoise, PreparedAsteroid, ASTEROID_GEOMETRIC_FACTOR_MAX,
         ASTEROID_GEOMETRIC_FACTOR_MIN,
     };
 }
@@ -430,6 +430,25 @@ pub fn asteroid_scenario_object_prepared(
             CollisionEventsEnabled,
         ));
     });
+}
+
+/// The RON look of a `.nova` asteroid, keyed by its id: what the `.nova`
+/// gameplay declaration leaves out. The `.nova` lowering of `spawn_asteroid`
+/// copies it into [`AsteroidConfig`].
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct AsteroidPresentation {
+    /// The `.nova` asteroid id it dresses.
+    pub id: String,
+    /// Surface texture; see [`AsteroidConfig::texture`].
+    pub texture: AssetRef<Image>,
+    /// Destruction sound, or silence; see [`AsteroidConfig::destroy_sound`].
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub destroy_sound: Option<AssetRef<AudioSource>>,
 }
 
 /// Marks an asteroid root (a `RigidBody` parent whose collider/field live on a

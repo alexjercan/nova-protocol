@@ -651,14 +651,13 @@ pub fn register_bundles(
             })
             .and_then(|compiled| {
                 let mut sections = Vec::new();
-                let nova_ids = compiled.sections.keys().map(|id| id.as_str()).collect();
-                let presentations =
-                    overrides::section_presentations(&packs, &nova_ids).map_err(|faults| {
-                        faults
-                            .into_iter()
-                            .map(|fault| fault.message)
-                            .collect::<Vec<_>>()
-                    })?;
+                let presentations = overrides::presentations(&packs, &nova::dressable(&compiled))
+                    .map_err(|faults| {
+                    faults
+                        .into_iter()
+                        .map(|fault| fault.message)
+                        .collect::<Vec<_>>()
+                })?;
                 let projection = nova::project(&compiled, &presentations)
                     .map_err(|error| vec![error.message])?;
                 let overlays: Vec<overrides::NovaOverlay<'_>> = projection
@@ -745,12 +744,12 @@ pub fn register_bundles(
             }
         }
     } else {
-        // With no `.nova` section, every RON section presentation is an orphan.
+        // With no `.nova` file, every RON presentation is an orphan.
         if !missing_nova_file {
             if let Err(faults) =
-                overrides::section_presentations(&packs, &std::collections::BTreeSet::new())
+                overrides::presentations(&packs, &overrides::NovaDressable::default())
             {
-                nova_gameplay = Err("a section presentation has no .nova section".to_string());
+                nova_gameplay = Err("a presentation has no .nova declaration".to_string());
                 for message in faults.into_iter().map(|fault| fault.message) {
                     error!("register_bundles: .nova world error: {message}");
                     content_issues
@@ -1628,7 +1627,7 @@ fn compiled_catalog(
 fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
     match item {
         // Read by the `.nova` projection, which composes it into its section.
-        Content::SectionPresentation(_) => {}
+        Content::SectionPresentation(_) | Content::AsteroidPresentation(_) => {}
         Content::Section(cfg) => {
             match into.sections.iter_mut().find(|s| s.base.id == cfg.base.id) {
                 Some(existing) => *existing = cfg.as_ref().clone(),

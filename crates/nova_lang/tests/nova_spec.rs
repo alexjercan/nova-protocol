@@ -340,8 +340,6 @@ cargo base/ore_drop {
 
 asteroid base/iron_rock {
   kind = metal
-  texture = "textures/iron_rock.png"
-  destroy_sound = "audio/rock_shatter.ogg"
 }
 
 on OnItemUsed {
@@ -1615,7 +1613,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
             "no engine `OnItemUsed` handler makes `base/steel` usable",
         ),
         (
-            "on OnAsteroidMined {\n  filter asteroid(id = base/ice_rock)\n  narrative_cue(text = \"Cut.\")\n}\nasteroid base/ice_rock {\n  kind = ice\n  texture = \"textures/ice_rock.png\"\n}",
+            "on OnAsteroidMined {\n  filter asteroid(id = base/ice_rock)\n  narrative_cue(text = \"Cut.\")\n}\nasteroid base/ice_rock {\n  kind = ice\n}",
             "unreachable_global_handler",
             "no engine `OnAsteroidMined` handler drops cargo for `base/ice_rock`",
         ),
@@ -1830,16 +1828,25 @@ fn parser_rejects_removed_legacy_fields() {
             r#"ship base/s { name = "S", style = base/ind, sections = [] }"#,
         ),
         (
+            "texture on asteroid",
+            r#"asteroid base/r { kind = rock, texture = "t.png" }"#,
+        ),
+        (
+            "destroy_sound on asteroid",
+            r#"asteroid base/r { kind = rock, destroy_sound = "s.ogg" }"#,
+        ),
+        (
             "split credits on start_role",
             r#"start_role base/r { name = "R", icon = drill, description = "D", lore = "L", ship = base/s, style = base/st, credits = 100, cargo = base/c, goal { title = "T", steps = [] } }"#,
         ),
     ];
 
-    // The section cases differ from these by one field or argument.
+    // The section and asteroid cases differ from these by one field or argument.
     for valid in [
         r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = hull() }"#,
         r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10, steering_lag = 0.5s) }"#,
         r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1) }"#,
+        r#"asteroid base/r { kind = rock }"#,
     ] {
         parse_nova(valid).unwrap_or_else(|error| panic!("{valid}: {error}"));
     }

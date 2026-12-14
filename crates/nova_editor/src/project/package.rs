@@ -270,6 +270,7 @@ fn lint_judged(
             // which the editor does not compile: `content lint` and the load
             // judge it.
             Content::SectionPresentation(_)
+            | Content::AsteroidPresentation(_)
             | Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)

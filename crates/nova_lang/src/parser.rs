@@ -987,15 +987,11 @@ impl Parser {
         let id = self.expect_slash_id()?;
         self.expect(&TokenKind::LBrace, "`{`")?;
         let mut kind = None;
-        let mut texture = None;
-        let mut destroy_sound = None;
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
             let (field, fsp) = self.expect_ident("asteroid field")?;
             self.expect(&TokenKind::Eq, "`=`")?;
             match field.as_str() {
                 "kind" => kind = Some(self.expect_ident("asteroid kind")?.0),
-                "texture" => texture = Some(self.expect_str()?),
-                "destroy_sound" => destroy_sound = Some(self.expect_str()?),
                 other => {
                     return Err(ParseError {
                         span: fsp,
@@ -1012,11 +1008,6 @@ impl Parser {
                 span,
                 message: "`asteroid` requires `kind`".to_string(),
             })?,
-            texture: texture.ok_or_else(|| ParseError {
-                span,
-                message: "`asteroid` requires `texture`".to_string(),
-            })?,
-            destroy_sound,
             span,
         })
     }

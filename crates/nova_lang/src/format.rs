@@ -708,10 +708,6 @@ fn write_decl(out: &mut String, decl: &Decl) {
         Decl::Asteroid(ast) => {
             let _ = writeln!(out, "asteroid {} {{", ast.id);
             let _ = writeln!(out, "  kind = {}", ast.kind);
-            let _ = writeln!(out, "  texture = {}", quote_str(&ast.texture));
-            if let Some(snd) = &ast.destroy_sound {
-                let _ = writeln!(out, "  destroy_sound = {}", quote_str(snd));
-            }
             out.push_str("}\n");
         }
         Decl::GlobalEvent(handler) => {

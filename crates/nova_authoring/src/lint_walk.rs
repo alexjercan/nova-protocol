@@ -202,8 +202,8 @@ impl WalkedBundle {
         match &item {
             Content::Item(design) => self.items.push(design.clone()),
             Content::Section(section) => self.sections.push(section.as_ref().clone()),
-            // Composed into its `.nova` section by the projection.
-            Content::SectionPresentation(_) => {}
+            // Composed into its `.nova` section or asteroid by the projection.
+            Content::SectionPresentation(_) | Content::AsteroidPresentation(_) => {}
             Content::Ship(ship) => self.ships.push(ship.clone()),
             Content::Station(station) => self.stations.push(station.clone()),
             Content::StartRole(role) => self.start_roles.push(role.clone()),
@@ -250,14 +250,16 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
         .map(|(walked, len)| (walked.id.clone(), *len))
         .collect();
     let dresses = |walked: &WalkedBundle| {
-        walked
-            .content
-            .iter()
-            .any(|(_, item)| matches!(item, Content::SectionPresentation(_)))
+        walked.content.iter().any(|(_, item)| {
+            matches!(
+                item,
+                Content::SectionPresentation(_) | Content::AsteroidPresentation(_)
+            )
+        })
     };
     for index in 0..all.len() {
         let bundle = &all[index];
-        // A bundle that only dresses sections still resolves its presentations
+        // A bundle that only dresses `.nova` content still resolves its presentations
         // against the `.nova` world it sees, or each one is an orphan.
         if bundle.nova.is_empty() && !dresses(bundle) {
             continue;
@@ -327,8 +329,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 .find(|walked| walked.id == fault.pack)
                 .and_then(|walked| {
                     walked.content.iter().find(|(_, item)| {
-                        matches!(item, Content::SectionPresentation(presentation)
-                            if presentation.id == fault.id)
+                        fault.target.presentation_id(item) == Some(fault.id.as_str())
                     })
                 })
                 .map_or_else(String::new, |(file, _)| file.clone());
@@ -341,8 +342,8 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
         let mut content = Vec::new();
         if errors.is_empty() {
             let projected = compile_world(&packages).map(|world| {
-                let nova_ids = world.sections.keys().map(|id| id.as_str()).collect();
-                let presentations = nova_assets::section_presentations(&packs, &nova_ids);
+                let presentations =
+                    nova_assets::presentations(&packs, &nova_assets::nova_dressable(&world));
                 (world, presentations)
             });
             match projected {
@@ -2344,6 +2345,52 @@ section base/plate {
                 "art.content.ron".to_owned(),
                 "art/art.content.ron: ERR[orphan_section_presentation]: mod `art` dresses section \
                  `art/ghost`, which no .nova section declares"
+                    .to_owned()
+            )]
+        );
+    }
+
+    #[test]
+    fn nova_lint_refuses_a_missing_or_orphan_asteroid_presentation_like_the_load() {
+        let (_base_dir, base) = nova_bundle(
+            "base",
+            &[],
+            &[(
+                "rock.nova",
+                "mod \"base\"\nasteroid base/rock {\n  kind = rock\n}\n",
+            )],
+        );
+        let (_art_dir, art) = nova_bundle(
+            "art",
+            &[],
+            &[(
+                "art.content.ron",
+                r#"[AsteroidPresentation((id: "art/ice", texture: "self://ice.png"))]"#,
+            )],
+        );
+        let mut bundles = vec![base, art];
+        super::project_nova_bundles(&mut bundles);
+        let errors = |id: &str| {
+            bundles
+                .iter()
+                .find(|bundle| bundle.id == id)
+                .map(|bundle| bundle.nova_errors.clone())
+                .unwrap_or_default()
+        };
+        assert!(
+            matches!(errors("base").as_slice(), [(_, file, message)]
+                if file == "rock.nova"
+                    && message.contains("ERR[missing_asteroid_presentation]: asteroid 'base/rock'")),
+            "{:?}",
+            errors("base")
+        );
+        assert_eq!(
+            errors("art"),
+            [(
+                "art".to_owned(),
+                "art.content.ron".to_owned(),
+                "art/art.content.ron: ERR[orphan_asteroid_presentation]: mod `art` dresses \
+                 asteroid `art/ice`, which no .nova asteroid declares"
                     .to_owned()
             )]
         );

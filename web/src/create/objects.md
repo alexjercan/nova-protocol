@@ -59,6 +59,24 @@ In `.nova`, `spawn_asteroid` names both a placed object (`id`) and an
 asteroid blueprint (`asteroid`). An `OnAsteroidMined` filter for
 `asteroid(id = mod/blueprint)` matches the blueprint, not the placed name.
 
+A `.nova` asteroid declares only its `kind`. Its `texture` and
+`destroy_sound` come from a RON `AsteroidPresentation` with the same id:
+
+```ron
+AsteroidPresentation((
+    id: "my_mod/iron_rock",
+    texture: "dep://base/textures/asteroid.png",
+    destroy_sound: Some("dep://base/sounds/destroy_rock.wav"),
+)),
+```
+
+It resolves in dependency order like a
+[section presentation](../sections/#nova-sections), and the same faults with
+`asteroid` in the code refuse the whole `.nova` world at lint and at load:
+`missing_asteroid_presentation`, `orphan_asteroid_presentation`,
+`duplicate_asteroid_presentation`, `foreign_asteroid_presentation` and
+`asteroid_presentation_collision`.
+
 A noise-generated destructible rock. `radius` drives the mesh, collider
 and radar signature together. Every asteroid can be carved and
 destroyed. An asteroid never sources a gravity well - only a [planet](#planet)

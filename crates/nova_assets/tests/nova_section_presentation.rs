@@ -1,24 +1,52 @@
-//! A `.nova` section is gameplay only: the load dresses it with the RON
-//! `SectionPresentation` of its id, and refuses the `.nova` world when the two
-//! do not fit or the presentations do not resolve.
+//! A `.nova` section or asteroid is gameplay only: the load dresses it with
+//! the RON `SectionPresentation` or `AsteroidPresentation` of its id, and
+//! refuses the `.nova` world when the two do not fit or the presentations do
+//! not resolve.
 
 use std::path::Path;
 
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameNovaWorld;
-use nova_scenario::prelude::ContentIssues;
+use nova_scenario::prelude::{
+    ContentIssues, EventActionConfig, GameScenarios, ScenarioObjectConfig, ScenarioObjectKind,
+};
 use nova_ship::prelude::{default_joint_speed, GameSections, SectionKind};
 use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
 mod fixture;
-use fixture::{load_catalog_and_merge, write_asset, write_base_and_frontier};
+use fixture::{
+    add_base_art, asteroid_art, load_catalog_and_merge, write_asset, write_base_and_frontier,
+};
 
 const FRONTIER_ART: &str = "mods/frontier/section_art.content.ron";
 
 fn edit(root: &Path, rel: &str, change: impl FnOnce(String) -> String) {
     let text = std::fs::read_to_string(root.join(rel)).expect("read fixture file");
     write_asset(root, rel, &change(text));
+}
+
+/// A base `.nova` asteroid, dressed by the base art, and a scenario that
+/// spawns it.
+fn add_base_rock(root: &Path) {
+    edit(root, "base/world.nova", |nova| {
+        nova + r#"
+asteroid base/rock {
+  kind = rock
+}
+scenario base/belt {
+  name = "Belt"
+  description = "A rock."
+  role = chapter
+  cubemap = "skyboxes/belt.ktx2"
+  world = void(interface = [map, inventory, hull])
+  on OnStart once {
+    spawn_asteroid(id = "rock", asteroid = base/rock, radius_m = 30, pos = (0, 0, -85))
+  }
+}
+"#
+    });
+    add_base_art(root, &asteroid_art("base/rock"));
 }
 
 /// Writes the `refit` mod, which depends on nothing but the base game.
@@ -157,6 +185,45 @@ fn a_nova_section_and_its_presentation_must_fit_or_the_load_refuses_the_nova_wor
             "ERR[section_presentation_collision]: section `base/hull` is dressed by unrelated \
              mods `frontier`, `refit` (add a dependency to override)",
         ),
+        (
+            "missing asteroid",
+            Box::new(|root| {
+                add_base_rock(root);
+                edit(root, "base/section_art.content.ron", |art| {
+                    art.replace(&asteroid_art("base/rock"), "")
+                });
+            }),
+            both,
+            "ERR[missing_asteroid_presentation]: asteroid 'base/rock' has no RON \
+             `AsteroidPresentation` with its id",
+        ),
+        (
+            "orphan asteroid",
+            Box::new(|root| {
+                edit(root, FRONTIER_ART, |art| {
+                    art.replacen("[", &format!("[{}", asteroid_art("frontier/ghost")), 1)
+                });
+            }),
+            both,
+            "ERR[orphan_asteroid_presentation]: mod `frontier` dresses asteroid \
+             `frontier/ghost`, which no .nova asteroid declares",
+        ),
+        (
+            "foreign asteroid",
+            Box::new(|root| {
+                add_base_rock(root);
+                edit(root, "mods/frontier/frontier.nova", |nova| {
+                    nova + "\nasteroid frontier/ice {\n  kind = ice\n}\n"
+                });
+                edit(root, FRONTIER_ART, |art| {
+                    art.replacen("[", &format!("[{}", asteroid_art("frontier/ice")), 1)
+                });
+                write_refit(root, &format!("[{}]", asteroid_art("frontier/ice")));
+            }),
+            all,
+            "ERR[foreign_asteroid_presentation]: mod `refit` dresses asteroid `frontier/ice` \
+             of namespace `frontier` but does not depend on mod `frontier`",
+        ),
     ];
     for (label, change, enabled, expected) in cases {
         let errors = refusal(change, enabled);
@@ -217,4 +284,47 @@ fn a_dependent_mod_redresses_a_base_nova_section_and_the_tuned_turret_reaches_th
     assert_eq!((muzzle.id.as_str(), muzzle.fire_rate), ("main", 4.0));
     assert_eq!(turret.root.speed, default_joint_speed());
     assert_eq!(turret.projectile_lifetime, 0.6);
+}
+
+#[test]
+fn a_dependent_mod_redresses_a_base_nova_asteroid_and_the_spawn_wears_its_presentation() {
+    let tmp = TempDir::new().expect("create temp asset dir");
+    write_base_and_frontier(tmp.path());
+    add_base_rock(tmp.path());
+    edit(tmp.path(), FRONTIER_ART, |art| {
+        art.replacen(
+            "[",
+            r#"[AsteroidPresentation((
+                id: "base/rock",
+                texture: "dep://base/textures/iron.png",
+                destroy_sound: Some("dep://base/sounds/hull_break.ogg"),
+            )),"#,
+            1,
+        )
+    });
+    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    let errors = app
+        .world()
+        .resource::<ContentIssues>()
+        .errors(NOVA_WORLD_ISSUES_KEY);
+    assert!(errors.is_empty(), "{errors:?}");
+    let scenario = &app.world().resource::<GameScenarios>().0["base/belt"];
+    let rock = scenario
+        .events
+        .iter()
+        .flat_map(|event| &event.actions)
+        .find_map(|action| match action {
+            EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+                kind: ScenarioObjectKind::Asteroid(rock),
+                ..
+            }) => Some(rock),
+            _ => None,
+        })
+        .expect("the scenario spawns the rock");
+    // The frontier presentation wins over the base one, which has no sound.
+    assert_eq!(rock.texture.path(), Some("base/textures/iron.png"));
+    assert_eq!(
+        rock.destroy_sound.as_ref().and_then(|sound| sound.path()),
+        Some("base/sounds/hull_break.ogg")
+    );
 }

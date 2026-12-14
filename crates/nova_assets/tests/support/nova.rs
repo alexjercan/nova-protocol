@@ -515,7 +515,13 @@ const BASE_RESOURCES: &str = r#"[
     "sounds/intake_door.wav",
     "sounds/intake_eject.wav",
     "sounds/intake_take.wav",
+    "textures/iron.png",
 ]"#;
+
+/// The presentation of `.nova` asteroid `id`: the base iron texture.
+pub(super) fn asteroid_art(id: &str) -> String {
+    format!(r#"AsteroidPresentation((id: "{id}", texture: "self://textures/iron.png")),"#)
+}
 
 /// A cargo intake presentation for `.nova` section `id`, with the door track
 /// the intake lint requires.
@@ -576,7 +582,8 @@ pub(super) fn mining_art(id: &str) -> String {
 
 /// Adds presentation `items` (comma-terminated RON) to the base fixture's
 /// section art, for a `.nova` section a test adds to the base.
-pub(super) fn add_base_section_art(root: &Path, items: &str) {
+/// Appends RON presentations to the base art file.
+pub(super) fn add_base_art(root: &Path, items: &str) {
     let path = root.join("base/section_art.content.ron");
     let art = fs::read_to_string(&path).expect("read the base section art");
     let body = art.trim_end().strip_suffix(']').expect("a RON list");
@@ -624,7 +631,7 @@ pub(super) fn write_base_nova_bundle(root: &Path) {
     write_asset(root, "base/world.nova", BASE_WORLD_NOVA);
     write_asset(root, "base/styles.content.ron", BASE_STYLES_RON);
     write_asset(root, "base/section_art.content.ron", BASE_SECTION_ART_RON);
-    add_base_section_art(root, &intake_art("base/intake"));
+    add_base_art(root, &intake_art("base/intake"));
 }
 
 fn headless_app_for_dir(root: &Path) -> App {

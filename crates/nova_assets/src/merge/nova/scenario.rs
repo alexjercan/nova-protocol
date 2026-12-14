@@ -16,11 +16,12 @@ pub(super) fn events(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
+    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
     decl: &ast::ScenarioDecl,
 ) -> Result<Vec<ScenarioEventConfig>, String> {
     decl.handlers
         .iter()
-        .map(|handler| lower(world, stations, cargo, Some(decl), handler))
+        .map(|handler| lower(world, stations, cargo, asteroids, Some(decl), handler))
         .collect()
 }
 
@@ -31,9 +32,10 @@ pub(super) fn global_event(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
+    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
-    lower(world, stations, cargo, None, handler)
+    lower(world, stations, cargo, asteroids, None, handler)
         .map_err(|message| format!("global `on {}`: {message}", handler.event))
 }
 
@@ -41,6 +43,7 @@ fn lower(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
+    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
     scenario: Option<&ast::ScenarioDecl>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
@@ -68,7 +71,7 @@ fn lower(
         actions: handler
             .actions
             .iter()
-            .map(|call| action(world, stations, cargo, scenario, call))
+            .map(|call| action(world, stations, cargo, asteroids, scenario, call))
             .collect::<Result<_, _>>()?,
     })
 }
@@ -185,6 +188,7 @@ fn action(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
+    asteroids: &BTreeMap<&str, &AsteroidPresentation>,
     scenario: Option<&ast::ScenarioDecl>,
     call: &ast::CallExpr,
 ) -> Result<EventActionConfig, String> {
@@ -322,6 +326,9 @@ fn action(
                 .asteroids
                 .get(id)
                 .ok_or_else(|| args.unknown("asteroid", id))?;
+            // The projection refuses a `.nova` asteroid with no presentation
+            // before it lowers a scenario.
+            let presentation = asteroids[id.as_str()];
             let radius = args.number("radius_m")?;
             if radius <= 0.0 {
                 return Err(args.bad("radius_m", "a positive radius in meters"));
@@ -340,8 +347,8 @@ fn action(
                     radius: Meters(radius),
                     initial_velocity: default(),
                     kind,
-                    texture: AssetRef::from(asteroid.texture.clone()),
-                    destroy_sound: asteroid.destroy_sound.clone().map(AssetRef::from),
+                    texture: presentation.texture.clone(),
+                    destroy_sound: presentation.destroy_sound.clone(),
                     lock_signature: None,
                     seed: None,
                 }),

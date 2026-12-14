@@ -24,12 +24,13 @@ mod merge;
 
 #[doc(inline)]
 pub use merge::nova::{
-    project as project_nova_content, ProjectedContent, Projection, ProjectionError,
+    dressable as nova_dressable, project as project_nova_content, ProjectedContent, Projection,
+    ProjectionError,
 };
 #[doc(inline)]
 pub use merge::overrides::{
-    cross_format_faults, section_presentations, CrossFormatFault, NovaOverlay, OverridePack,
-    PresentationFault,
+    cross_format_faults, presentations, CrossFormatFault, NovaDressable, NovaOverlay, OverridePack,
+    PresentationFault, PresentationTargetType, Presentations,
 };
 mod mod_set;
 mod plugin;

@@ -239,8 +239,6 @@ fn asteroid(decl: &AsteroidDecl) -> AsteroidDecl {
     let AsteroidDecl {
         id: _,
         kind: _,
-        texture: _,
-        destroy_sound: _,
         span,
     } = &mut decl;
     *span = Span::default();
