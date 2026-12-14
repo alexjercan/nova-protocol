@@ -6,7 +6,7 @@ use bevy::{a11y::AccessibilityNode, prelude::*, ui::InteractionDisabled, ui_widg
 use nova_gameplay::prelude::*;
 use nova_interface::prelude::InterfaceIcons;
 use nova_scenario::prelude::{GameStartRoles, OpenWorldSession};
-use nova_ui::widget::{TextFieldError, TextFieldValue};
+use nova_ui::widget::{Selected, TextFieldError, TextFieldValue};
 use nova_world_base::{
     prelude::{create_world, start_session, WorldSaveSession},
     test_support::{fixture_loaded, fixture_styles},
@@ -19,7 +19,8 @@ use crate::{
     preview::{MenuChartPreview, MenuHullPreview},
     scenarios::NewGameScenario,
     world_setup::{
-        parse_world_seed, SeedDraw, SeedStart, WorldSeedField, WorldSetupOverlay, WorldsRoot,
+        parse_world_seed, SeedDraw, SeedStart, SelectedStartRole, StartRoleButton, WorldSeedField,
+        WorldSetupOverlay, WorldsRoot,
     },
 };
 
@@ -589,4 +590,82 @@ fn each_role_row_rates_its_difficulty_in_stars_and_names_the_count() {
             "Difficulty: 3 stars out of 3".to_string(),
         ]
     );
+}
+
+/// Tap `key`: down for one frame, then up.
+fn tap(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    app.update();
+    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+    keys.release(key);
+    keys.clear();
+    app.update();
+}
+
+/// The selected role's id and the ids of the highlighted rows.
+fn role_selection(app: &mut App) -> (Option<String>, Vec<String>) {
+    let selected = app
+        .world_mut()
+        .query::<&SelectedStartRole>()
+        .single(app.world())
+        .expect("the modal holds one role selection")
+        .0
+        .as_ref()
+        .map(ToString::to_string);
+    let highlighted = app
+        .world_mut()
+        .query_filtered::<&StartRoleButton, With<Selected>>()
+        .iter(app.world())
+        .map(|row| row.0.to_string())
+        .collect();
+    (selected, highlighted)
+}
+
+/// Keyboard role selection: Up and Down step the selection and its
+/// highlight through the list on the role step only, stop at either end,
+/// and neither they nor Enter or Space start a world.
+#[test]
+fn arrow_keys_step_the_role_selection_on_the_role_step_and_start_nothing() {
+    let mut app = menu();
+    let _root = worlds_at(&mut app);
+    press(&mut app, "New Game Button");
+    let first = (
+        Some(TEST_ROLE_IDS[0].to_string()),
+        vec![TEST_ROLE_IDS[0].to_string()],
+    );
+    let second = (
+        Some(TEST_ROLE_IDS[1].to_string()),
+        vec![TEST_ROLE_IDS[1].to_string()],
+    );
+
+    tap(&mut app, KeyCode::ArrowDown);
+    assert_eq!(
+        role_selection(&mut app),
+        first,
+        "the world step ignores Down"
+    );
+
+    type_seed(&mut app, "12345");
+    settle_draw(&mut app);
+    press(&mut app, "World Next Button");
+    for (key, expected) in [
+        (KeyCode::ArrowDown, &second),
+        (KeyCode::ArrowDown, &second),
+        (KeyCode::ArrowUp, &first),
+        (KeyCode::ArrowUp, &first),
+        (KeyCode::ArrowDown, &second),
+    ] {
+        tap(&mut app, key);
+        assert_eq!(role_selection(&mut app), *expected, "after {key:?}");
+    }
+
+    tap(&mut app, KeyCode::Enter);
+    tap(&mut app, KeyCode::Space);
+    assert_eq!(role_selection(&mut app), second);
+    assert_eq!(overlays(&mut app), 1, "the modal stays open");
+    assert_eq!(state(&app), GameStates::MainMenu);
+    assert!(app.world().get_resource::<OpenWorldSession>().is_none());
+    assert_eq!(app.world().resource::<LoadedScenario>().0, None);
 }

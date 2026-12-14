@@ -1148,6 +1148,55 @@ pub(crate) fn on_start_role_select(
     selection.0 = Some(button.0.clone());
 }
 
+/// Select the role above on Up and the role below on Down, stopping at the
+/// ends of the list, while the role step is shown. The step activates the
+/// row as a click does, so the highlight, the details and the cue follow
+/// the one select path.
+///
+/// It moves no `InputFocus`. The game installs no pointer focus, so a click
+/// would leave focus on a keyed row. Enter or Space typed later into the
+/// world step's fields would then activate that hidden row. Enter and Space
+/// on the role step do nothing, and only Create starts the world.
+pub(crate) fn step_start_role_with_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    roles: Res<GameStartRoles>,
+    role_step: Query<&Node, With<RoleStep>>,
+    panels: Query<&Visibility, With<WorldSetupPanel>>,
+    selection: Query<&SelectedStartRole>,
+    rows: Query<(Entity, &StartRoleButton)>,
+    mut commands: Commands,
+) {
+    let up = keys.just_pressed(KeyCode::ArrowUp);
+    if !(up || keys.just_pressed(KeyCode::ArrowDown)) {
+        return;
+    }
+    // The expanded hull view hides the panel and answers its own keys.
+    let shown = role_step.iter().any(|node| node.display != Display::None)
+        && panels.iter().all(|panel| *panel != Visibility::Hidden);
+    if !shown {
+        return;
+    }
+    let roles = &roles.0;
+    let Some(at) = selection
+        .iter()
+        .find_map(|selection| selection.0.as_ref())
+        .and_then(|selected| roles.iter().position(|role| role.id == *selected))
+    else {
+        return;
+    };
+    let to = if up {
+        at.saturating_sub(1)
+    } else {
+        (at + 1).min(roles.len() - 1)
+    };
+    if to == at {
+        return;
+    }
+    if let Some((entity, _)) = rows.iter().find(|(_, row)| row.0 == roles[to].id) {
+        commands.trigger(Activate { entity });
+    }
+}
+
 /// A role's hull as its catalog names it.
 ///
 /// The lint refuses a role whose hull is not in the catalog; the id stands

@@ -29,6 +29,7 @@ use nova_input::prelude::MouseInvertY;
 use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
 use nova_ui::{
+    prelude::{in_input_mode, InputMode},
     theme::SelectedUiTheme,
     widget::{button_on_setting, TextFieldSystems},
 };
@@ -332,6 +333,10 @@ impl Plugin for NovaMenuPlugin {
                     .after(TextFieldSystems)
                     .before(world_setup::read_world_setup),
                 world_setup::read_world_setup.after(TextFieldSystems),
+                // A keyed role lands in the details on its own frame.
+                world_setup::step_start_role_with_keys
+                    .run_if(in_input_mode(InputMode::Normal))
+                    .before(world_setup::refresh_start_role_details),
                 world_setup::refresh_start_role_details,
                 world_setup::sync_world_setup_tag,
                 world_setup::gate_new_game,
