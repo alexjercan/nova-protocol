@@ -138,8 +138,8 @@ mod walk {
     /// a line here.
     const ROLES: [&str; 6] = [
         "industrial",
-        "scavenger",
         "transport",
+        "scavenger",
         "bounty_hunter",
         "military",
         "pirate",

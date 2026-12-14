@@ -168,6 +168,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
 - Recipe hovers show authored batches. A live step's time hovers Crafting time: its base time, the craft-time modifier and the result.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
+- New Game lists Transport before Scavenger. Each role's description adds one practical line on its starting gear or charter objectives.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
 - The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.
 - The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.

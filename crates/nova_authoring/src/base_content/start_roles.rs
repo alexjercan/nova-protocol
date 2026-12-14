@@ -76,7 +76,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Industrial",
             RoleIconType::Drill,
             "A mining tug with a bow mining beam and a cargo intake, unarmed. Cut ore from \
-             rocks and sell it.",
+             rocks and sell it. Use the fitted mining beam to supply ore for raw-material \
+             Delivery jobs.",
             MINING_TUG_SHIP_ID,
             2_200,
             &[
@@ -94,32 +95,12 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              it pays.",
         ),
         role(
-            "scavenger",
-            "Scavenger",
-            RoleIconType::Claw,
-            "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
-             beam and one point-defense mount. Pick wrecks clean and sell what you take.",
-            SALVAGE_HAULER_SHIP_ID,
-            1_500,
-            &[
-                (ItemRoleType::PdcRound.id(), 3_000),
-                (ItemRoleType::HullPlate.id(), 10),
-                (FRAME, 1),
-                (PANEL, 2),
-                (REPAIR_KIT, 3),
-            ],
-            JobMixType::Salvage,
-            charter("A salvage run", RoleGoalType::Recoveries { jobs: 3 }),
-            &["base/refit_cost_1"],
-            &[],
-            "Every fight leaves wrecks behind. Scavengers take what still has a price.",
-        ),
-        role(
             "transport",
             "Transport",
             RoleIconType::Container,
             "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at \
-             one station and sell it at another.",
+             one station and sell it at another. Hand in Delivery or Supply jobs if you want \
+             to skip escorts.",
             LIGHT_FREIGHTER_SHIP_ID,
             2_200,
             &[
@@ -138,11 +119,33 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
              between stations.",
         ),
         role(
+            "scavenger",
+            "Scavenger",
+            RoleIconType::Claw,
+            "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
+             beam and one point-defense mount. Pick wrecks clean and sell what you take. Hand \
+             in three Salvage jobs; loose salvage sales do not count.",
+            SALVAGE_HAULER_SHIP_ID,
+            1_500,
+            &[
+                (ItemRoleType::PdcRound.id(), 3_000),
+                (ItemRoleType::HullPlate.id(), 10),
+                (FRAME, 1),
+                (PANEL, 2),
+                (REPAIR_KIT, 3),
+            ],
+            JobMixType::Salvage,
+            charter("A salvage run", RoleGoalType::Recoveries { jobs: 3 }),
+            &["base/refit_cost_1"],
+            &[],
+            "Every fight leaves wrecks behind. Scavengers take what still has a price.",
+        ),
+        role(
             "bounty_hunter",
             "Bounty Hunter",
             RoleIconType::Star,
             "An interceptor with two point-defense mounts. Hunt armed ships for the price \
-             on them.",
+             on them. Hand in bounties on three distinct ships.",
             INTERCEPTOR_SHIP_ID,
             1_800,
             &[
@@ -163,7 +166,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Military",
             RoleIconType::Shield,
             "A patrol picket with two point-defense mounts and a torpedo bay on light \
-             plate. Answer distress calls and escort haulers past the raiders.",
+             plate. Answer distress calls and escort haulers past the raiders. Your starting kit \
+             has just two torpedoes for the fitted bay.",
             PATROL_PICKET_SHIP_ID,
             1_800,
             &[
@@ -188,7 +192,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Pirate",
             RoleIconType::Blades,
             "A raider with two point-defense mounts. Attack cargo ships and take their \
-             cargo.",
+             cargo. Neutralize three ships; taking cargo alone does not count.",
             RAIDER_SHIP_ID,
             1_800,
             &[
