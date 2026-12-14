@@ -1278,7 +1278,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         &[
             "the charter opens standing with its steps at zero",
             "three neutralize hand-ins ready goal step 1",
-            "the goal step 1 hand-in pays 3,000 cr in flight",
+            "the goal step 1 hand-in pays 3,200 cr in flight",
             "buying a station readies goal step 2",
             "the goal step 2 hand-in meets the charter",
             "the Jobs Goal shows the charter met",
