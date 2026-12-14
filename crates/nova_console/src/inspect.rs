@@ -658,7 +658,8 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
         .get_resource::<RunCheats>()
         .copied()
         .unwrap_or_default();
-    CommandResult::ok("cheats status", CLASS, cheats.banner()).with_rows(vec![
+    let locked = world.contains_resource::<CheatsLockedAtLaunch>();
+    let mut rows = vec![
         TerminalRow::output(format!(
             "ARMED ........ {}",
             if cheats.is_armed() { "yes" } else { "no" }
@@ -678,7 +679,13 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
                 }
             ),
         ),
-    ])
+    ];
+    if locked {
+        rows.push(TerminalRow::warn(
+            "LOCKED ....... this session refuses cheats - launch with --cheats",
+        ));
+    }
+    CommandResult::ok("cheats status", CLASS, cheats.banner()).with_rows(rows)
 }
 
 /// Rows under a header, every column padded to its widest cell.

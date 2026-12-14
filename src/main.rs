@@ -54,6 +54,12 @@ struct Cli {
     #[cfg(feature = "debug")]
     #[arg(long, value_name = "DIR", requires = "channel")]
     record: Option<std::path::PathBuf>,
+    /// With `--channel`: allow cheat commands in this session. Without it,
+    /// every cheat, `cheats enable` included, is refused from the `command`
+    /// lane and the in-game prompt alike. Arms and marks nothing by itself.
+    #[cfg(feature = "debug")]
+    #[arg(long, requires = "channel")]
+    cheats: bool,
 }
 
 /// The dev tools behind the game binary. Each variant forwards its raw
@@ -173,6 +179,7 @@ fn main() -> ExitCode {
         app.add_plugins(nova_channel::NovaChannelPlugin {
             mode,
             record: cli.record.clone(),
+            cheats: cli.cheats,
         });
     }
 

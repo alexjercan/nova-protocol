@@ -23,9 +23,11 @@ the run from the game's own snapshots. An agent cannot grade itself, because
 the referee reads the world, not the agent's report.
 
 The game side is the process channel (`nova_channel`, see
-[Architecture](architecture.md)) in `--norender --channel step` mode: the
-world moves only inside a step, so an agent may think for a minute and its
-observation never goes stale.
+[Architecture](architecture.md)) in `--norender --channel step --cheats` mode:
+the world moves only inside a step, so an agent may think for a minute and its
+observation never goes stale. `--cheats` lets the agent arm cheats with
+`cheats enable`, which marks the run as in a player's game; the referee scores
+that mark. A channel launched without it refuses every cheat.
 
 `nova_bench` depends on no `nova_*` crate. It speaks JSON over pipes and a
 socket, so its tests link neither Bevy nor the game.

@@ -120,13 +120,22 @@ pub fn parse_line(raw: &str) -> Result<Envelope, String> {
         "text" => Lane::Text(as_string(value, "text")?),
         "key" => Lane::Key(as_string(value, "key")?),
         "pointer" => Lane::Pointer(parse_pointer(value)?),
-        "command" => Lane::Command(as_string(value, "command")?),
+        "command" => Lane::Command(strip_prompt_key(&as_string(value, "command")?)),
         _ => return Err(format!("unknown lane [{key:?}]")),
     };
     Ok(Envelope {
         tick,
         lane: Some(lane),
     })
+}
+
+/// A `command` line may open with `;`, the key a player presses to open the
+/// prompt. It names the route, not part of the command, so exactly one is
+/// stripped here and the rest goes to the shared parser unchanged: `;;status`
+/// reaches it as `;status` and is answered as an unknown command.
+fn strip_prompt_key(line: &str) -> String {
+    let line = line.trim_start();
+    line.strip_prefix(';').unwrap_or(line).to_string()
 }
 
 fn as_string(value: &serde_json::Value, lane: &str) -> Result<String, String> {
@@ -253,6 +262,20 @@ mod tests {
                 .unwrap()
                 .lane,
             Some(Lane::Command("graphics low".to_string()))
+        );
+    }
+
+    #[test]
+    fn a_command_line_may_open_with_the_prompt_key() {
+        let lane = |raw| parse_line(raw).unwrap().lane;
+        assert_eq!(
+            lane(r#"{"tick":1,"command":";cheats status"}"#),
+            lane(r#"{"tick":1,"command":"cheats status"}"#)
+        );
+        assert_eq!(
+            lane(r#"{"tick":1,"command":";;status"}"#),
+            Some(Lane::Command(";status".to_string())),
+            "only one prompt key is stripped"
         );
     }
 

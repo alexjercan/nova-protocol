@@ -7,7 +7,9 @@
 //! merged in: `applied` (every consumed line, echoed back with its tick - an
 //! echo, never a verdict: see [`apply::AppliedEntry`]),
 //! `input` (what may be pressed THIS tick) and - inside the snapshot itself -
-//! `ui` (the screen a GUI player sees, as data). THIS module doc is the wire
+//! `ui` (the screen a GUI player sees, as data). The `command` lane takes one
+//! Command-shell line; a leading `;`, the key that opens the prompt in game,
+//! is stripped there and never sent as a key. THIS module doc is the wire
 //! reference; `docs/keeping-docs-in-sync.md` routes the crate to
 //! `docs/architecture.md` for the crate map and to `web/src/wiki/commands.md`
 //! for the `command` lane's vocabulary, and deliberately names no second wire
@@ -27,6 +29,14 @@
 //! `--channel <mode>` (debug-only, requires `--norender`): its runner replaces
 //! the `ScheduleRunnerPlugin` one the headless builder set, and its writer
 //! systems pin to fixed schedule slots.
+//!
+//! ## Cheats
+//!
+//! A channel session refuses every cheat command unless it was launched with
+//! `--cheats`: the plugin inserts [`CheatsLockedAtLaunch`], which the
+//! dispatcher checks before arming, for the `command` lane and the CRT prompt
+//! the `text`/`key` lanes can type into alike. `--cheats` arms nothing and
+//! marks nothing; `cheats enable` still does both.
 #![warn(missing_docs)]
 
 pub mod apply;
@@ -39,6 +49,7 @@ use bevy::{
     time::TimeUpdateStrategy, window::PrimaryWindow,
 };
 use bevy_enhanced_input::prelude::EnhancedInputSystems;
+use nova_gameplay::prelude::CheatsLockedAtLaunch;
 
 use crate::{
     apply::{channel_input_writer, channel_pointer_writer, ChannelAck, ChannelFrame},
@@ -78,6 +89,9 @@ pub struct NovaChannelPlugin {
     /// (`AppBuilder::offscreen`) - on the plain headless one there is no GPU
     /// and the screenshots have nothing to read.
     pub record: Option<std::path::PathBuf>,
+    /// `--cheats`: whether cheat commands may run in this session at all.
+    /// `false` locks them for the whole process.
+    pub cheats: bool,
 }
 
 /// The channel's writer systems, for anything that must order against them.
@@ -88,6 +102,9 @@ impl Plugin for NovaChannelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ChannelFrame>();
         app.init_resource::<ChannelAck>();
+        if !self.cheats {
+            app.insert_resource(CheatsLockedAtLaunch);
+        }
 
         // One virtual window buys the whole pointer: picking walks
         // window -> camera -> UI exactly as if a real one existed. A headless

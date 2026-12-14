@@ -119,6 +119,9 @@ impl GameConfig {
             "--mute".to_string(),
             "--channel".to_string(),
             "step".to_string(),
+            // The bench lets an agent cheat and scores the mark the run
+            // carries, so it opts in; arming stays the agent's own act.
+            "--cheats".to_string(),
         ];
         if let PlayTarget::Scenario(scenario) = &self.target {
             args.extend(scenario.args());
@@ -386,6 +389,7 @@ mod tests {
                 "--mute",
                 "--channel",
                 "step",
+                "--cheats",
                 "--scenario",
                 "tutorial",
                 "--record",

@@ -16,11 +16,18 @@ use crate::{cheats, inspect, lookup::answered, movement, settings};
 /// The single execution point: the CRT prompt and the process channel both
 /// arrive here, so neither can grow a command the other does not have.
 pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResult {
-    // Arming is checked once, here, rather than in each cheat: a class is the
-    // permission model, and a cheat that forgot to ask would be a silent hole.
-    if invocation.class == CommandClass::Cheat && invocation.name != "cheats enable" {
-        if let Some(refusal) = cheats::refuse_unarmed(world, invocation.name) {
+    // The launch lock and arming are checked once, here, rather than in each
+    // cheat: a class is the permission model, and a cheat that forgot to ask
+    // would be a silent hole. The lock comes first and covers the arming
+    // command itself, so no front end in a locked process can arm.
+    if invocation.class == CommandClass::Cheat {
+        if let Some(refusal) = cheats::refuse_locked(world, invocation.name) {
             return refusal;
+        }
+        if invocation.name != "cheats enable" {
+            if let Some(refusal) = cheats::refuse_unarmed(world, invocation.name) {
+                return refusal;
+            }
         }
     }
     let given = |at: usize| invocation.args.get(at).map(String::as_str);
@@ -222,6 +229,52 @@ mod tests {
                 "0003 SYS ! Combat lock lost: target behind cover.",
             ]
         );
+    }
+
+    /// A launch lock refuses every cheat, the arming one included, and leaves
+    /// the run unmarked. An armed run, as a Load of an armed save restores it,
+    /// does not lift the lock.
+    #[test]
+    fn a_launch_lock_refuses_every_cheat_even_on_an_armed_run() {
+        use nova_gameplay::prelude::{CheatsLockedAtLaunch, RunCheats};
+
+        let mut world = bare_world();
+        world.insert_resource(CheatsLockedAtLaunch);
+        let run = |world: &mut World, spec: &CommandSpec| {
+            execute(
+                world,
+                &CommandInvocation {
+                    name: spec.name,
+                    class: spec.class,
+                    args: vec!["player_ship".to_string(), "on".to_string()],
+                },
+            )
+        };
+        let enable = COMMAND_CATALOG
+            .iter()
+            .find(|spec| spec.name == "cheats enable")
+            .expect("the arming command is in the catalog");
+        let refused = run(&mut world, enable);
+        assert_eq!(refused.status, CommandStatus::Refused);
+        assert!(refused.detail.contains("--cheats"), "{}", refused.detail);
+        assert_eq!(
+            *world.resource::<RunCheats>(),
+            RunCheats::default(),
+            "a locked `cheats enable` must not arm or mark the run"
+        );
+
+        world.resource_mut::<RunCheats>().arm();
+        for spec in COMMAND_CATALOG
+            .iter()
+            .filter(|spec| spec.class == CommandClass::Cheat)
+        {
+            assert_eq!(
+                run(&mut world, spec).status,
+                CommandStatus::Refused,
+                "{} ran under the launch lock",
+                spec.name
+            );
+        }
     }
 
     /// Arming is the one cheat that needs no arming, and it marks the run.

@@ -351,6 +351,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
 
+### Internals & Tooling
+
+- A `--channel` session refuses every cheat, `cheats enable` and typed prompt lines included, unless launched with `--cheats`. A `command` line may start with `;`. Agent Bench opts in.
+
 ## [0.18.0] - 2026-11-15
 
 ### Gameplay & Flight

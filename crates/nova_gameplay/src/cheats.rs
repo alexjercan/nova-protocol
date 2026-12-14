@@ -13,13 +13,28 @@
 //! A fresh scenario is a fresh run, so loading one clears both the arming and
 //! the mark. A Load of a saved open world is the same run: the save keeps
 //! both and the Load puts them back.
+//!
+//! [`CheatsLockedAtLaunch`] is a third, separate fact: about the PROCESS, not
+//! the run. A process-channel session launched without `--cheats` refuses
+//! every cheat command, `cheats enable` included, whatever the run says.
 
 use bevy::prelude::*;
 
 /// Glob-import surface: `use nova_gameplay::cheats::prelude::*`.
 pub mod prelude {
-    pub use super::RunCheats;
+    pub use super::{CheatsLockedAtLaunch, RunCheats};
 }
+
+/// Present when this process refuses every cheat command: a process-channel
+/// session launched without `--cheats`. Absent in a player's game, where
+/// `cheats enable` arms cheats in session.
+///
+/// Inserted once at launch and never removed. It is not saved and a fresh run
+/// does not clear it, so neither a Load of an armed save nor `scenario load`
+/// lifts it. It never touches [`RunCheats`]: launching with `--cheats` arms and
+/// marks nothing until `cheats enable` runs.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct CheatsLockedAtLaunch;
 
 /// Whether cheats are armed for this run, and whether the run is marked.
 ///
