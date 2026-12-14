@@ -268,7 +268,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists its recipes; a set one, its item's description and Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
-- Research: a picked node's full-width Research, or red Cancel, sits under its packs and progress. A Done node lists its packs and a full bar in the Done colour under Research.
+- Research: a picked node's full-width Research, or red Cancel, sits under its packs, its work time on the first pack row, and progress. A Done node lists its packs and a full bar in the Done colour.
 - Research: a tier or bonus effect hovers a titled sheet: its name over the node's description.
 - Research effects show the icon of the item or section they open and hover its card and recipe; other effects hover the node's description. A pack hovers its item card and recipe.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.

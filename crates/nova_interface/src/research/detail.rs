@@ -3,9 +3,10 @@
 //! full-width `xN` need row per pack for what the queue still spends, short
 //! where the controlled hull's hold, the hold every unit pays from, has
 //! less. A picked node shows its name with its state at the head's right
-//! end and its level. Research lists the pack rows and progress above a
-//! full-width Research or Cancel and the queue moves, then Effects. A Done
-//! node lists the packs it took under Research, read only.
+//! end and its level. Research lists the pack rows, the node's work time
+//! on the first row alone, and progress above a full-width Research or
+//! Cancel and the queue moves, then Effects. A Done node lists the packs it
+//! took under Research, read only.
 //!
 //! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
@@ -212,16 +213,17 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
     });
 }
 
-/// The remaining packs and work time, the progress, then Research or
-/// Cancel across the block and the moves. A Done node shows the packs it
-/// took and its full bar in the Done tone, with no time and no action.
+/// The remaining packs, the node's work time on the first pack row only,
+/// the progress, then Research or Cancel across the block and the moves.
+/// A Done node shows the packs it took and its full bar in the Done tone,
+/// with no time and no action.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     let done = row.state == NodeStateType::Done;
     let queued = row.state.place().is_some();
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Research", ""));
-        for pack in &view.packs {
+        for (index, pack) in view.packs.iter().enumerate() {
             if done {
                 block.spawn(recipe_plan_need(RecipeNeed::carded(
                     pack.card.clone(),
@@ -240,13 +242,18 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                 })
                 .with_children(|line| {
                     line.spawn(recipe_plan_need(pack_need(pack)));
-                    line.spawn((
-                        Node {
-                            min_width: px(54),
-                            justify_content: JustifyContent::FlexEnd,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
+                    let mut cell = line.spawn(Node {
+                        min_width: px(54),
+                        justify_content: JustifyContent::FlexEnd,
+                        flex_shrink: 0.0,
+                        ..default()
+                    });
+                    // Every row reads the node's one time left, so the
+                    // first row carries it and later cells stay blank.
+                    if index > 0 {
+                        return;
+                    }
+                    cell.insert((
                         Tooltip(row.work_time_tip()),
                         Pickable {
                             should_block_lower: false,

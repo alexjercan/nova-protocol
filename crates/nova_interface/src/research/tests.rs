@@ -319,6 +319,118 @@ fn pack_rows_show_work_left_in_the_node_not_just_the_current_unit() {
     assert_eq!(speed.left_secs(0.4), speed.total as f32 * 30.0);
 }
 
+/// Each pack line of `view` spawned at `progress`, in order, with the text
+/// of its time cell, if any, and the count of live work times.
+fn pack_line_times(view: &ResearchDetailView, progress: f32) -> (Vec<Option<String>>, usize) {
+    let mut app = App::new();
+    app.add_message::<ResearchCommand>();
+    let world = app.world_mut();
+    let root = world.spawn(Node::default()).id();
+    world
+        .commands()
+        .entity(root)
+        .with_children(|panel| spawn_research_detail(panel, view, progress));
+    world.flush();
+    let texts = |entity: Entity| -> Vec<String> {
+        let mut found = Vec::new();
+        let mut stack = vec![entity];
+        while let Some(each) = stack.pop() {
+            found.extend(world.get::<Text>(each).map(|text| text.0.clone()));
+            stack.extend(world.get::<Children>(each).into_iter().flatten());
+        }
+        found
+    };
+    // Only a pack line lays out as a grid in the detail panel.
+    let mut lines = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if world
+            .get::<Node>(entity)
+            .is_some_and(|node| node.display == Display::Grid)
+        {
+            let cells: Vec<Entity> = world.get::<Children>(entity).unwrap().to_vec();
+            assert_eq!(cells.len(), 2, "a pack line holds its need and a time cell");
+            let time = texts(cells[1]);
+            assert!(time.len() <= 1);
+            lines.push(time.into_iter().next());
+            continue;
+        }
+        let children = world.get::<Children>(entity).into_iter().flatten().rev();
+        stack.extend(children);
+    }
+    let timed = world.query::<&ResearchPackTime>().iter(world).count();
+    (lines, timed)
+}
+
+/// A node's pack rows all read the node's one time left, so the first row
+/// alone carries it, whichever pack needs the most; a Done node and the
+/// player's Packs rows read no time.
+#[test]
+fn only_the_first_pack_row_reads_the_node_time_left() {
+    let tree = tree();
+    let (items, recipes, sections, icons) = (
+        test_items(),
+        GameRecipes::new([]),
+        GameSections(Vec::new()),
+        InterfaceIcons::blank(),
+    );
+    let content = ResearchContent {
+        tree: &tree,
+        items: &items,
+        recipes: &recipes,
+        sections: &sections,
+        icons: &icons,
+    };
+    let packs = |needs: &[u32]| -> Vec<PackNeed> {
+        needs
+            .iter()
+            .map(|need| PackNeed {
+                card: content.pack_card(&pack()),
+                need: *need,
+                have: 3,
+            })
+            .collect()
+    };
+    let view = player_research(
+        &tree,
+        Some(&hold(9)),
+        &player(&["root"], &["bays", "speed"], &[("bays", 1)]),
+    );
+    let detail = |node: &str, needs: &[u32]| {
+        let row = view
+            .node(&id(node))
+            .expect("the node is in the tree")
+            .clone();
+        ResearchDetailView::Node(NodeDetail {
+            row,
+            moves: [false; 3],
+            effects: Vec::new(),
+            packs: packs(needs),
+        })
+    };
+    let bays = view.node(&id("bays")).unwrap();
+    assert_eq!(bays.state, NodeStateType::Running);
+    assert_eq!(bays.left_secs(0.4), 78.0);
+    assert_eq!(
+        pack_line_times(&detail("bays", &[2, 8, 6]), 0.4),
+        (vec![Some("1:18".to_string()), None, None], 1),
+        "the first row is not the largest need and still carries the one time"
+    );
+    assert_eq!(
+        pack_line_times(&detail("speed", &[4]), 0.4),
+        (vec![Some("1:00".to_string())], 1),
+        "a queued single row carries its whole time"
+    );
+    assert_eq!(pack_line_times(&detail("t2", &[]), 0.4), (Vec::new(), 0));
+    assert_eq!(view.node(&id("root")).unwrap().state, NodeStateType::Done);
+    assert_eq!(
+        pack_line_times(&detail("root", &[2, 5]), 0.4),
+        (Vec::new(), 0)
+    );
+    let player_view = ResearchDetailView::Player(view.clone(), packs(&[6, 8]));
+    assert_eq!(pack_line_times(&player_view, 0.4), (Vec::new(), 0));
+}
+
 #[test]
 fn a_queued_research_time_explains_the_duration_it_inherits_from_the_queue() {
     let tree = GameResearchTree::new([
