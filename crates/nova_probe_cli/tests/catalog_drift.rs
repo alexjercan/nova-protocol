@@ -1274,16 +1274,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        &[
-            "a profiled ship binds a visit to a living station",
-            "a docked visit's receipt conserves credits and goods",
-            "a docked visit posts its jobs under visit ids",
-            "a visit ends with its ship released",
-            "pending visits stay within the living stations",
-            "a docked player accepts a visit job from the board",
-        ],
-    ),
-    (
         "system_role_goals",
         &[
             "the charter opens standing with its steps at zero",
@@ -1394,7 +1384,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 687;
+const SYSTEMS_INVARIANTS: usize = 681;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

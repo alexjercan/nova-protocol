@@ -3378,7 +3378,7 @@ mod reserve_tests {
     /// The rounds every finite magazine of `item` holds across `hull`.
     fn mounted_rounds(hull: &ResolvedShipDesign, item: &str) -> u32 {
         mounted_ammo(hull)
-            .get(&item.into())
+            .get(item)
             .map_or(0, |&(rounds, _)| rounds)
     }
 
