@@ -177,7 +177,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
-- Hull > Sections shows Repair progress and pending Rebuild with Cancel on the affected section. In progress lists only craft steps, including Rebuild parts. The flight HUD tracks and reports jobs.
+- Hull > Sections shows Repair progress and pending Rebuild with Cancel on the affected section. In progress lists only craft steps, including Rebuild parts. The flight HUD tracks jobs.
 - Craft completion and sector entry no longer post HUD notices or play their beeps.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.

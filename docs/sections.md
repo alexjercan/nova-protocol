@@ -76,13 +76,13 @@ section leaves the design. A section with no code takes the lowest free index
 of its class. The codes are not saved: a loaded or thawed ship codes its
 design in id order (`ShipDesignSections::class_index`), and a root with no
 design codes its live sections. A job row shows its section's current code.
-The code a repair job or an SOS call stored stays, and its events, report and
-HUD notice show it.
+The code a repair job or an SOS call stored stays, and its events and report
+show it.
 
 Known limitation: after a Load or a thaw codes a ship again in id order, a
-code stored before it can name another section's badge. This affects the job
-end notice (`nova_hud`), `OnRepaired` (`nova_ship`), and the SOS `Rebuilt`
-report and `OnRebuilt` (`nova_world_base`). These crates cannot read
+code stored before it can name another section's badge. This affects
+`OnRepaired` (`nova_ship`), and the SOS `Rebuilt` report and `OnRebuilt`
+(`nova_world_base`). These crates cannot read
 `ShipSectionCodes` in `nova_interface`, and the codes are not saved. The jobs
 and the SOS chain act by section id, so only the label is wrong.
 
@@ -184,7 +184,7 @@ plates no other job has queued, spends nothing at the start, and at the end of
 each `PLATE_REPAIR_SECS` interval fits one plate by `plan_plate_step`: one
 plate leaves the cargo, `HULL_PLATE_HEALTH` is added. It stops when the section
 is destroyed or disabled, full, or the cargo has no plate. Every end writes one
-`RepairJobEnded` (the HUD notice reads it) and, for a plate job that fitted a
+`RepairJobEnded` and, for a plate job that fitted a
 plate, one `ShipInventoryReport::Repaired` naming every plate (`OnRepaired`).
 Hull > Sections reads the selected section's job from `ShipRepairJobs`.
 A live section matches by entity; a lost section matches by design id, even
