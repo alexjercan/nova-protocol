@@ -214,7 +214,7 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
 
 /// The remaining packs and work time, the progress, then Research or
 /// Cancel across the block and the moves. A Done node shows the packs it
-/// took and its full bar, with no time and no action.
+/// took and its full bar in the Done tone, with no time and no action.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     let done = row.state == NodeStateType::Done;
@@ -277,12 +277,23 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                 ..default()
             })
             .with_children(|line| {
-                line.spawn(Node {
+                let mut track = line.spawn(Node {
                     flex_grow: 1.0,
                     flex_basis: px(0),
                     ..default()
-                })
-                .with_child((
+                });
+                // A Done node no longer moves: its full bar and figure take
+                // the Done chip's tone and no live update.
+                if done {
+                    track.with_child(bar(1.0, UiColorType::Nav));
+                    line.spawn(text_toned(
+                        percent_done(1.0),
+                        TextRole::Value,
+                        UiColorType::Nav,
+                    ));
+                    return;
+                }
+                track.with_child((
                     super::ResearchBar(row.id.clone()),
                     time_bar_slim(row.time_bar(progress)),
                 ));
