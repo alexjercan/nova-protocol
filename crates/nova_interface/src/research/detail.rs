@@ -5,7 +5,7 @@
 //! less. A picked node shows its name with its state at the head's right
 //! end and its level. Research lists the pack rows and progress above a
 //! full-width Research or Cancel and the queue moves, then Effects. A Done
-//! node lists the packs it took under Research requirements, read only.
+//! node lists the packs it took under Research, read only.
 //!
 //! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
@@ -220,14 +220,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
     let done = row.state == NodeStateType::Done;
     let queued = row.state.place().is_some();
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header(
-            if done {
-                "Research requirements"
-            } else {
-                "Research"
-            },
-            "",
-        ));
+        block.spawn(block_header("Research", ""));
         for pack in &view.packs {
             if done {
                 block.spawn(recipe_plan_need(RecipeNeed::carded(
