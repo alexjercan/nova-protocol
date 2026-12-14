@@ -717,6 +717,18 @@ pub fn register_bundles(
         commands.remove_resource::<GlobalEventHandlers>();
     }
 
+    // Fail loud where content issues are read, not only in the log.
+    if let Some(clash) = section_clash(&bundle_items, &nova_sections) {
+        content_issues
+            .0
+            .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+            .or_default()
+            .push(nova_scenario::prelude::LintIssue {
+                severity: nova_scenario::prelude::LintSeverity::Error,
+                scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                message: clash,
+            });
+    }
     // No packs rather than empty packs: an open world arms only over a catalog
     // that really loaded, and refuses to arm without one.
     let loaded = match (catalog, nova_gameplay) {
@@ -1281,13 +1293,33 @@ struct NovaSection {
     config: SectionConfig,
 }
 
+/// The refusal for the first `.nova` section whose id a RON section also has,
+/// given `(id, mod)` pairs of each.
+///
+/// The registries let `.nova` win that clash because it merges last, while the
+/// open-world snapshot resolves a shared id by dependency order, so the two
+/// could disagree about which section is effective. Lint and load both refuse
+/// through this until the merge resolves both formats in one dependency order.
+pub fn nova_ron_section_clash<'a>(
+    nova: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ron: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Option<String> {
+    let mut ron_sections: HashMap<&str, &str> = HashMap::new();
+    for (id, ron_mod) in ron {
+        ron_sections.entry(id).or_insert(ron_mod);
+    }
+    nova.into_iter().find_map(|(id, nova_mod)| {
+        ron_sections.get(id).map(|ron_mod| {
+            format!("section '{id}' is declared in .nova by mod '{nova_mod}' and in RON by mod '{ron_mod}'")
+        })
+    })
+}
+
 /// The section packs of `bundles` and `nova_sections` and the digest of
 /// `bundles` and `nova`.
 ///
-/// Refuses a `.nova` section whose id a RON section also has. The registries
-/// let `.nova` win that clash because it merges last, while the open-world
-/// snapshot resolves a shared id by dependency order, so the two could
-/// disagree about which section is effective.
+/// Refuses a `.nova` section whose id a RON section also has
+/// ([`nova_ron_section_clash`]).
 fn loaded_section_packs(
     bundles: &[LoadedBundle<'_>],
     nova: Option<&nova_lang::gameplay::CompiledGameplay>,
@@ -1298,22 +1330,8 @@ fn loaded_section_packs(
         .map(|section| (section.config.base.id.as_str(), section.package.as_str()))
         .collect();
     let digest = content_catalog_digest(bundles, nova, &credits)?;
-    let mut ron_sections: HashMap<&str, &str> = HashMap::new();
-    for (id, _, items) in bundles {
-        for item in items {
-            if let Content::Section(config) = item {
-                ron_sections.entry(config.base.id.as_str()).or_insert(id);
-            }
-        }
-    }
-    for section in &nova_sections {
-        let id = section.config.base.id.as_str();
-        if let Some(ron_mod) = ron_sections.get(id) {
-            return Err(format!(
-                "section '{id}' is declared in .nova by mod '{}' and in RON by mod '{ron_mod}'",
-                section.package
-            ));
-        }
+    if let Some(clash) = section_clash(bundles, &nova_sections) {
+        return Err(clash);
     }
     nova_sections
         .sort_by(|a, b| (&a.package, a.file, a.offset).cmp(&(&b.package, b.file, b.offset)));
@@ -1351,6 +1369,21 @@ fn loaded_section_packs(
         pack.sections.push(section.config);
     }
     Ok(LoadedSectionPacks { packs, digest })
+}
+
+/// [`nova_ron_section_clash`] over the merged bundles and `.nova` sections.
+fn section_clash(bundles: &[LoadedBundle<'_>], nova_sections: &[NovaSection]) -> Option<String> {
+    nova_ron_section_clash(
+        nova_sections
+            .iter()
+            .map(|section| (section.config.base.id.as_str(), section.package.as_str())),
+        bundles.iter().flat_map(|(id, _, items)| {
+            items.iter().filter_map(move |item| match item {
+                Content::Section(config) => Some((config.base.id.as_str(), *id)),
+                _ => None,
+            })
+        }),
+    )
 }
 
 /// FNV-1a 64 over the version, then every bundle's metadata in mod id order,

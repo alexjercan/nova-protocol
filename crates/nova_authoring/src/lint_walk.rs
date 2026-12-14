@@ -238,6 +238,15 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             (walked.id.clone(), declarations)
         })
         .collect();
+    let ron_sections: Vec<(String, String)> = all
+        .iter()
+        .flat_map(|walked| {
+            walked.content.iter().filter_map(|(_, item)| match item {
+                Content::Section(config) => Some((config.base.id.clone(), walked.id.clone())),
+                _ => None,
+            })
+        })
+        .collect();
     for index in 0..all.len() {
         let bundle = &all[index];
         if bundle.nova.is_empty() {
@@ -294,9 +303,21 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 Ok(world) => match nova_assets::project_nova_content(&world) {
                     Ok(projected) => {
                         for entry in projected.content {
-                            if entry.source.package == bundle.id {
-                                content.push((path(entry.source).to_owned(), entry.content));
+                            if entry.source.package != bundle.id {
+                                continue;
                             }
+                            if let Content::Section(config) = &entry.content {
+                                let id = config.base.id.as_str();
+                                if let Some(clash) = nova_assets::nova_ron_section_clash(
+                                    [(id, bundle.id.as_str())],
+                                    ron_sections
+                                        .iter()
+                                        .map(|(id, ron_mod)| (id.as_str(), ron_mod.as_str())),
+                                ) {
+                                    errors.push(diagnostic(entry.source, clash));
+                                }
+                            }
+                            content.push((path(entry.source).to_owned(), entry.content));
                         }
                     }
                     Err(error) => errors.push(diagnostic(
@@ -2120,6 +2141,59 @@ mod tests {
                 "{code}: {errors:?}"
             );
         }
+    }
+
+    /// A RON-only base with the hull section `base/plate`, and `refit`, which
+    /// overrides it in `.nova`.
+    fn ron_base_and_nova_plate_override() -> [(tempfile::TempDir, WalkedBundle); 2] {
+        let plate = r#"[
+    Section((
+        base: (
+            id: "base/plate",
+            name: "Plate",
+            description: "A RON hull plate.",
+            health: 100.0,
+            density: 1.0,
+            link_points: [
+                (id: "positive_x", position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0)),
+                (id: "negative_x", position: (-0.5, 0.0, 0.0), normal: (-1.0, 0.0, 0.0)),
+            ],
+        ),
+        kind: Hull((render_mesh: None)),
+    )),
+]"#;
+        let refit = r#"mod "refit"
+
+section base/plate {
+  name = "Refit Plate"
+  description = "A .nova hull plate."
+  health = 140
+  density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+"#;
+        [
+            nova_bundle("base", &[], &[("sections.content.ron", plate)]),
+            nova_bundle("refit", &["base"], &[("refit.nova", refit)]),
+        ]
+    }
+
+    #[test]
+    fn nova_lint_refuses_a_nova_override_of_a_ron_section_like_the_load() {
+        let [(_base_dir, base), (_refit_dir, refit)] = ron_base_and_nova_plate_override();
+        let mut bundles = [base, refit];
+        super::project_nova_bundles(&mut bundles);
+        let errors: Vec<&str> = bundles[1]
+            .nova_errors
+            .iter()
+            .map(|(_, _, message)| message.as_str())
+            .collect();
+        assert_eq!(
+            errors,
+            ["refit/refit.nova:3:1: section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
+        );
     }
 
     #[test]

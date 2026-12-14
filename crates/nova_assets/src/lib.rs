@@ -26,6 +26,8 @@ mod merge;
 pub use merge::nova::{
     project as project_nova_content, ProjectedContent, Projection, ProjectionError,
 };
+#[doc(inline)]
+pub use merge::nova_ron_section_clash;
 mod mod_set;
 mod plugin;
 mod reload;
