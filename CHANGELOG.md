@@ -251,8 +251,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
 - Map: a body a held job marks reads `JOB-n`; its detail keeps its name over a Job block: code, kind, state, objective, reward, hand-in. Sector job rows read the code; Show on map lights the row.
 - A generated ship or station reads `Faction / Ship` or `Faction / Station`, as `Halurmar / Scavenger`, on Map, lock lines, `DOCKED`, Inventory and Ships, not `Halurmar derelict, former scavenger`.
-- Map: a ship or station detail reads Status, Live or Wreck. A loaded pick, a wreck or rock too, reads Closing or Opening speed. No Wreck badge or relation word; relation stays a color.
+- Map: a ship or station detail reads Status, Live or Wreck. A loaded pick, wreck or rock too, reads Closing or Opening speed, `+0.0` at rest. No Wreck badge or relation word; relation is a color.
 - Map Sectors: a sector pick lists the stations you charted there above its jobs, `STN-n` and the known name. A row selects the station as its label does; only Go to flies.
+- Map Sectors: a loaded station picked by its label or sector row reads Status and Closing or Opening as on Local. A station outside the loaded sectors reads Distance alone.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.

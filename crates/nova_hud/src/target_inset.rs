@@ -132,8 +132,8 @@ const INSET_LINES_FILL_ALPHA: f32 = 0.85;
 const HULL_BAR_SIZE: Vec2 = Vec2::new(96.0, 3.0);
 
 /// The closing speed (m/s) under which the line prints `+0.0`: half the
-/// shared policy's last printed digit. The Map shows no Closing or Opening
-/// under it.
+/// shared policy's last printed digit. The Map reads `Closing +0.0` under
+/// it.
 pub const CLOSING_ZERO_MPS: f32 = 0.05;
 
 /// The least the hull bar shrinks to (px) when a long name and status need

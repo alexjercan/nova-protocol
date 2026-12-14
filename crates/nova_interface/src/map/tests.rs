@@ -2985,6 +2985,260 @@ fn a_panel_with_nothing_picked_is_empty_in_either_view_and_a_held_selection_writ
     assert_eq!(take_churn(app), NodeChurn::default());
 }
 
+/// A Local pick reads `Closing +0.0 m/s` while its measured closing speed
+/// prints as zero, from either sign; a nonzero speed keeps its signed
+/// Closing or Opening; a pick with no measured velocity reads no motion.
+#[test]
+fn a_local_pick_reads_closing_zero_when_its_speed_prints_as_zero_and_no_motion_without_velocity() {
+    use avian3d::prelude::LinearVelocity;
+
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<MapRuntime>();
+    app.init_resource::<Chart>();
+    app.init_resource::<Jobs>();
+    app.init_resource::<Encounters>();
+    detail_resources(app);
+    app.add_systems(
+        Update,
+        (assign_map_contact_codes, update_map_detail).chain(),
+    );
+    let content = rig.content_root;
+    app.world_mut()
+        .commands()
+        .entity(content)
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        GlobalTransform::default(),
+        LinearVelocity(Vec3::ZERO),
+        Name::new("NOVA"),
+    ));
+    // Each ship sits ahead on -Z: a +Z velocity closes on the player. An
+    // engine unit is 10 m, so 0.004 units/s is 0.04 m/s and prints as zero.
+    let mut ship = |name: &str, velocity: Option<f32>| {
+        let mut ship = app.world_mut().spawn((
+            SpaceshipRootMarker,
+            Allegiance::Enemy,
+            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
+            Name::new(name.to_string()),
+        ));
+        if let Some(z) = velocity {
+            ship.insert(LinearVelocity(Vec3::new(0.0, 0.0, z)));
+        }
+        ship.id()
+    };
+    let cases = [
+        (ship("STILL", Some(0.0)), Some(("Closing", "+0.0"))),
+        (ship("CREEP", Some(0.004)), Some(("Closing", "+0.0"))),
+        (ship("DRIFT", Some(-0.004)), Some(("Closing", "+0.0"))),
+        (ship("CLOSER", Some(1.0)), Some(("Closing", "+10.0"))),
+        (ship("OPENER", Some(-1.0)), Some(("Opening", "-10.0"))),
+        (ship("UNMEASURED", None), None),
+    ];
+    app.world_mut().resource_mut::<MapRuntime>().active = true;
+    for (target, want) in cases {
+        app.world_mut().resource_mut::<MapRuntime>().selected = Some(target);
+        settle(app);
+        let texts = detail_texts(app.world_mut());
+        let motion: Vec<&str> = texts
+            .iter()
+            .map(String::as_str)
+            .filter(|text| matches!(*text, "Closing" | "Opening"))
+            .collect();
+        match want {
+            Some((label, figure)) => {
+                assert_eq!(motion, [label], "{texts:?}");
+                assert!(
+                    texts.iter().any(|text| text == figure),
+                    "{figure} in {texts:?}"
+                );
+            }
+            None => assert!(motion.is_empty(), "no motion without velocity: {texts:?}"),
+        }
+    }
+}
+
+/// The Status and the Closing or Opening a pick's detail reads, each with
+/// its figure, in order, and whether it reads a Distance.
+fn live_detail_facts(world: &mut World) -> (Vec<(String, String)>, bool) {
+    let texts = detail_texts(world);
+    let facts = texts
+        .iter()
+        .enumerate()
+        .filter(|(_, text)| matches!(text.as_str(), "Status" | "Closing" | "Opening"))
+        .map(|(at, label)| (label.clone(), texts[at + 1].clone()))
+        .collect();
+    (facts, texts.iter().any(|text| text == "Distance"))
+}
+
+/// A charted station the stream holds reads the same Status and Closing or
+/// Opening in Sectors, picked by its cell's row or by its label, as its
+/// Local pick: Live or Wreck, `Closing +0.0` at a speed that prints as
+/// zero, a signed speed, and Status with no motion while it has no measured
+/// velocity. A charted station the stream does not hold reads its Distance
+/// alone in Sectors.
+#[test]
+fn a_sectors_station_pick_reads_its_local_status_and_motion_and_a_chart_only_station_reads_neither()
+{
+    use avian3d::prelude::LinearVelocity;
+
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.add_plugins(nova_ui::NovaUiPlugin);
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(CHART_EDGE);
+    app.init_resource::<MapRuntime>();
+    app.init_resource::<Chart>();
+    app.init_resource::<Jobs>();
+    app.init_resource::<Encounters>();
+    app.init_resource::<crate::jobs::JobsRuntime>();
+    app.insert_resource(InterfacePaneType::Map);
+    detail_resources(app);
+    app.add_systems(
+        Update,
+        (assign_map_contact_codes, update_map_detail).chain(),
+    );
+    let content = rig.content_root;
+    app.world_mut()
+        .commands()
+        .entity(content)
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        GlobalTransform::default(),
+        LinearVelocity(Vec3::ZERO),
+        Name::new("NOVA"),
+    ));
+    let cell = SectorCoord::ORIGIN;
+    let fact = |label: &str, figure: &str| (label.to_string(), figure.to_string());
+    // Each station sits ahead on -Z: a +Z velocity closes on the player. An
+    // engine unit is 10 m, so 0.004 units/s is 0.04 m/s and prints as zero.
+    let cases = [
+        (
+            "STILL",
+            Some(0.0),
+            false,
+            vec![fact("Status", "Live"), fact("Closing", "+0.0")],
+        ),
+        (
+            "CREEP",
+            Some(-0.004),
+            false,
+            vec![fact("Status", "Live"), fact("Closing", "+0.0")],
+        ),
+        (
+            "CLOSER",
+            Some(1.0),
+            false,
+            vec![fact("Status", "Live"), fact("Closing", "+10.0")],
+        ),
+        (
+            "HULK",
+            Some(-1.0),
+            true,
+            vec![fact("Status", "Wreck"), fact("Opening", "-10.0")],
+        ),
+        ("ADRIFT", None, false, vec![fact("Status", "Live")]),
+    ];
+    let mut stations = Vec::new();
+    for (slot, (name, velocity, wreck, want)) in cases.into_iter().enumerate() {
+        let id = GeneratedBodyId::new(cell, "cluster_0_0_0_station", slot as u32);
+        app.world_mut()
+            .resource_mut::<Chart>()
+            .find_station(&id, false, false, None, 0.0);
+        let mut station = app.world_mut().spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
+            Name::new(name),
+            id.clone(),
+        ));
+        if let Some(z) = velocity {
+            station.insert(LinearVelocity(Vec3::new(0.0, 0.0, z)));
+        }
+        if wreck {
+            station.insert(NeutralizedMarker);
+        }
+        stations.push((station.id(), id, want));
+    }
+    let far = GeneratedBodyId::new(cell, "cluster_0_0_0_station", 9);
+    app.world_mut()
+        .resource_mut::<Chart>()
+        .find_station(&far, false, false, None, 0.0);
+    app.world_mut().resource_mut::<MapRuntime>().active = true;
+
+    for (entity, id, want) in stations {
+        let code = app
+            .world()
+            .resource::<Chart>()
+            .station_code(&id)
+            .expect("a charted station has a code");
+        {
+            let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+            runtime.chart = false;
+            runtime.selected = Some(entity);
+        }
+        settle(app);
+        let local = live_detail_facts(app.world_mut());
+        assert_eq!(local, (want.clone(), true), "{code} on Local");
+
+        {
+            let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+            runtime.chart = true;
+            runtime.chart_selected = Some(MapChartMarkType::Cell(cell));
+        }
+        settle(app);
+        let row = named(app.world_mut(), &format!("{MAP_MARK_STATION_PREFIX}{code}"))
+            .unwrap_or_else(|| panic!("{code}'s row stands"));
+        app.world_mut().trigger(Activate { entity: row });
+        settle(app);
+        assert_eq!(
+            app.world().resource::<MapRuntime>().chart_selected,
+            Some(MapChartMarkType::Station(id.clone()))
+        );
+        assert_eq!(
+            live_detail_facts(app.world_mut()),
+            local,
+            "{code} from its row"
+        );
+
+        app.world_mut().resource_mut::<MapRuntime>().chart_selected = None;
+        let label = app
+            .world_mut()
+            .spawn(MapChartLabel {
+                anchor: Vec3::ZERO,
+                mark: Some(MapChartMarkType::Station(id.clone())),
+            })
+            .observe(on_map_chart_label_click)
+            .id();
+        app.world_mut().trigger(Activate { entity: label });
+        settle(app);
+        assert_eq!(
+            app.world().resource::<MapRuntime>().chart_selected,
+            Some(MapChartMarkType::Station(id.clone()))
+        );
+        assert_eq!(
+            live_detail_facts(app.world_mut()),
+            local,
+            "{code} from its label"
+        );
+        app.world_mut().despawn(label);
+    }
+
+    app.world_mut().resource_mut::<MapRuntime>().chart_selected =
+        Some(MapChartMarkType::Station(far));
+    settle(app);
+    assert_eq!(
+        live_detail_facts(app.world_mut()),
+        (Vec::new(), true),
+        "a chart-only station reads its Distance alone"
+    );
+}
+
 /// A Sectors cell's detail lists every held job of the cell: each row reads
 /// its `JOB-n`, its title and its state, with no reward, and no Jobs here row
 /// stands; a job of another cell stays off it. Show on map's job lights its

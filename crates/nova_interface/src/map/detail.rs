@@ -11,10 +11,13 @@
 //! `Wreck` (neutralized or derelict). Every Local pick reads its Distance,
 //! then `Closing` or `Opening` with the signed speed the lock HUD shows
 //! ([`sight_closing_speed`]) while it and the player's ship both have a
-//! physics velocity and the speed does not print as zero: a wreck, a rock
-//! and a station too. A charted station the stream does not hold reads only
-//! its Distance from the chart: no Status and no motion, as the chart holds
-//! no velocity. A Sectors cell heads with its coordinates and its class
+//! physics velocity: a wreck, a rock and a station too. A speed that prints
+//! as zero reads `Closing +0.0`. A Sectors station pick, from its label or
+//! its cell's row, reads the same Status and motion as its Local pick while
+//! the stream holds the station ([`LiveReading`]), and its Distance to its
+//! cell's centre. A charted station the stream does not hold reads only
+//! that Distance: no Status and no motion, as the chart holds no live state
+//! and no velocity. A Sectors cell heads with its coordinates and its class
 //! ([`SectorVisitType`]), or Not visited, reads its Distance, lists the
 //! stations the player charted there (icon in the map's station tone,
 //! `STN-n` and the name the chart knows, or the code alone), then the jobs
@@ -257,22 +260,49 @@ fn status_fact(dead: bool) -> Fact {
     )
 }
 
-/// The `Closing` or `Opening` key value of a body closing at `closing`
-/// world units per second, signed as the lock HUD prints it;
-/// none while it prints as zero.
-fn motion_fact(closing: f32) -> Option<Fact> {
-    let closing = MetersPerSecond::from_engine(closing);
-    if closing.get().abs() < CLOSING_ZERO_MPS {
-        return None;
+/// What the stream measures of a live body, which its Local pick and, for a
+/// station, its Sectors pick read alike.
+#[derive(Clone, Copy, Debug)]
+struct LiveReading {
+    /// A hull's wreck state ([`MapContact::wreck`]); none for a body that is
+    /// no hull: it reads no Status.
+    wreck: Option<bool>,
+    /// Its closing speed in world units per second
+    /// ([`sight_closing_speed`]); none while it or the player's ship has no
+    /// measured velocity: it reads no motion.
+    closing: Option<f32>,
+}
+
+impl LiveReading {
+    /// A live body's key values: its Status, then `distance`, then its
+    /// Closing or Opening.
+    fn facts(self, distance: Vec<Fact>) -> Vec<Fact> {
+        let mut facts: Vec<Fact> = self.wreck.map(status_fact).into_iter().collect();
+        facts.extend(distance);
+        facts.extend(self.closing.map(motion_fact));
+        facts
     }
-    let label = if closing.get() > 0.0 {
+}
+
+/// The `Closing` or `Opening` key value of a body closing at `closing`
+/// world units per second, signed as the lock HUD prints it. A speed that
+/// prints as zero, from either sign, reads `Closing +0.0`, never
+/// `Opening -0.0`.
+fn motion_fact(closing: f32) -> Fact {
+    let closing = MetersPerSecond::from_engine(closing);
+    let closing = if closing.get().abs() < CLOSING_ZERO_MPS {
+        MetersPerSecond(0.0)
+    } else {
+        closing
+    };
+    let label = if closing.get() >= 0.0 {
         "Closing"
     } else {
         "Opening"
     };
     let shown = nova_ui::units::closing_speed(closing);
     let figure = shown.strip_suffix(" m/s").unwrap_or(&shown).to_string();
-    Some((label, figure, "m/s"))
+    (label, figure, "m/s")
 }
 
 /// The Distance key value of every pick, split into the figure and its
@@ -287,14 +317,13 @@ fn distance_fact(shown: String) -> Fact {
 }
 
 impl DetailFacts<'_> {
-    /// The Distance of a thing in `cell`, at `at` when it is known live,
-    /// else at the cell's centre; none while the player or the cell edge is
-    /// unknown.
-    fn distance(&self, cell: SectorCoord, at: Option<Vec3>) -> Vec<Fact> {
+    /// The Distance of a Sectors pick in `cell`, to the cell's centre;
+    /// none while the player or the cell edge is unknown.
+    fn distance(&self, cell: SectorCoord) -> Vec<Fact> {
         let (Some(from), Some(edge)) = (self.from, self.edge) else {
             return Vec::new();
         };
-        let to = at.unwrap_or_else(|| cell.centre(edge).to_engine());
+        let to = cell.centre(edge).to_engine();
         vec![distance_fact(nova_ui::units::distance(
             Meters::from_engine(from.distance(to)),
         ))]
@@ -305,9 +334,10 @@ impl DetailFacts<'_> {
         self.jobs.mark_code(id).expect("a held job has a mark code")
     }
 
-    /// A charted station's pick: its name as the chart knows it, its code
-    /// and its Distance.
-    fn station(&self, id: &GeneratedBodyId, code: String, at: Option<Vec3>) -> PickView {
+    /// A charted station's pick: its name as the chart knows it, its code,
+    /// its Distance to its cell's centre and, while the stream holds it,
+    /// its `live` Status and motion.
+    fn station(&self, id: &GeneratedBodyId, code: String, live: Option<LiveReading>) -> PickView {
         let station = self.chart.station(id);
         PickView {
             icon: (
@@ -320,7 +350,10 @@ impl DetailFacts<'_> {
                 name: station.and_then(chart_station_name),
                 code: Some(code),
             },
-            facts: self.distance(id.origin, at),
+            facts: match live {
+                Some(live) => live.facts(self.distance(id.origin)),
+                None => self.distance(id.origin),
+            },
             job: None,
             stations: Vec::new(),
             jobs: Vec::new(),
@@ -328,11 +361,15 @@ impl DetailFacts<'_> {
         }
     }
 
-    /// A Sectors mark's pick.
-    fn mark(&self, mark: &MapChartMarkType) -> Option<PickView> {
+    /// A Sectors mark's pick; `live` reads a station the stream holds.
+    fn mark(
+        &self,
+        mark: &MapChartMarkType,
+        live: impl FnOnce(&GeneratedBodyId) -> Option<LiveReading>,
+    ) -> Option<PickView> {
         let code = chart_mark_code(self.chart, mark)?;
         Some(match mark {
-            MapChartMarkType::Station(id) => self.station(id, code, None),
+            MapChartMarkType::Station(id) => self.station(id, code, live(id)),
             MapChartMarkType::Cell(cell) => self.cell(*cell),
         })
     }
@@ -387,7 +424,7 @@ impl DetailFacts<'_> {
                     .is_none()
                     .then_some(("Not visited", StateChipType::Off)),
             },
-            facts: self.distance(cell, None),
+            facts: self.distance(cell),
             job: None,
             stations,
             jobs,
@@ -395,30 +432,22 @@ impl DetailFacts<'_> {
         }
     }
 
-    /// A Local contact's pick: its live name and code, a hull's Status, its
-    /// Distance and, from `closing` (world units per second,
-    /// [`sight_closing_speed`]; none with no measured velocity), its Closing
-    /// or Opening. A body a
-    /// held job marks reads no code in its head and shows the first job in
-    /// its own block; a charted station lists no job.
+    /// A Local contact's pick: its live name and code, its `live` Status,
+    /// its Distance and its `live` Closing or Opening. A body a held job
+    /// marks reads no code in its head and shows the first job in its own
+    /// block; a charted station lists no job.
     fn contact(
         &self,
         contact: &MapContact,
         body: Option<&GeneratedBodyId>,
-        closing: Option<f32>,
+        live: LiveReading,
     ) -> PickView {
         let station = body.filter(|id| self.chart.station(id).is_some());
         let held = match (station, body) {
             (None, Some(id)) => body_jobs(self.jobs, self.hold, id),
             _ => Vec::new(),
         };
-        let hull = matches!(contact.body, BodyIconType::Ship | BodyIconType::Station);
-        let mut facts = Vec::new();
-        if hull {
-            facts.push(status_fact(contact.wreck));
-        }
-        facts.push(distance_fact(contact.range_text()));
-        facts.extend(closing.and_then(motion_fact));
+        let facts = live.facts(vec![distance_fact(contact.range_text())]);
         let job = held.first().map(|job| HeldJobView {
             code: self.code(&job.id),
             kind: job.kind.display_name(),
@@ -470,7 +499,8 @@ fn chart_station_name(station: &ChartStation) -> Option<ContactName> {
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the player's
 /// hold, the relations, the body the well films or the play second. A
-/// Local pick's Closing or Opening reads its and the player's velocities.
+/// Local pick and a Sectors station the stream holds read their Status and
+/// their Closing or Opening off the same contact and velocities.
 /// With no pick the body is empty (`None`). Respawns the body only on a
 /// difference.
 #[expect(
@@ -541,11 +571,36 @@ pub(crate) fn update_map_detail(
         hold,
         lit: runtime.chart_job.as_ref(),
     };
+    let read = |contact: &MapContact| LiveReading {
+        wreck: matches!(contact.body, BodyIconType::Ship | BodyIconType::Station)
+            .then_some(contact.wreck),
+        closing: player.and_then(|(player, _)| {
+            let (ship_at, ship_vel) = q_motion.get(player).ok()?;
+            let (target_at, target_vel) = q_motion.get(contact.entity).ok()?;
+            sight_closing_speed(
+                ship_at.translation(),
+                **ship_vel,
+                target_at.translation(),
+                **target_vel,
+            )
+        }),
+    };
     let pick = if runtime.chart {
-        runtime
-            .chart_selected
-            .as_ref()
-            .and_then(|mark| facts.mark(mark))
+        runtime.chart_selected.as_ref().and_then(|mark| {
+            facts.mark(mark, |id| {
+                contacts
+                    .collect()
+                    .iter()
+                    .find(|contact| {
+                        contact.body == BodyIconType::Station
+                            && contacts
+                                .generated
+                                .get(contact.entity)
+                                .is_ok_and(|each| each == id)
+                    })
+                    .map(read)
+            })
+        })
     } else {
         runtime.selected.and_then(|selected| {
             let contact = contacts
@@ -553,17 +608,7 @@ pub(crate) fn update_map_detail(
                 .into_iter()
                 .find(|contact| contact.entity == selected)?;
             let body = contacts.generated.get(selected).ok();
-            let closing = player.and_then(|(player, _)| {
-                let (ship_at, ship_vel) = q_motion.get(player).ok()?;
-                let (target_at, target_vel) = q_motion.get(selected).ok()?;
-                sight_closing_speed(
-                    ship_at.translation(),
-                    **ship_vel,
-                    target_at.translation(),
-                    **target_vel,
-                )
-            });
-            Some(facts.contact(&contact, body, closing))
+            Some(facts.contact(&contact, body, read(&contact)))
         })
     };
     let view = pick.map(|pick| PickView {
