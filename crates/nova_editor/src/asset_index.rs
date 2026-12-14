@@ -11,16 +11,20 @@ pub(crate) mod prelude {
     pub(crate) use super::{AssetIndex, AssetSort};
 }
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::{
+    lift_nova_file,
     mod_cache::prelude::MODS_SOURCE,
     mod_refs::prelude::{rewrite_refs, DepRef, RefScope, SELF_SCHEME},
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, BASE_MOD_ID,
+    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, BASE_MOD_ID,
 };
 use nova_scenario::prelude::ScenarioConfig;
 
@@ -87,6 +91,7 @@ pub(crate) struct AssetIndex<'w> {
     catalogs: Option<Res<'w, Assets<InstalledCatalog>>>,
     bundles: Option<Res<'w, Assets<BundleAsset>>>,
     contents: Option<Res<'w, Assets<ContentAsset>>>,
+    nova_files: Option<Res<'w, Assets<NovaFileAsset>>>,
     project: Option<Res<'w, ModProject>>,
 }
 
@@ -96,8 +101,16 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) id: &'a str,
     /// What it declares.
     pub(crate) dependencies: &'a [String],
-    /// Its content, in load order.
-    pub(crate) items: Vec<&'a Content>,
+    /// Its content, in load order: RON as loaded, then what its `.nova`
+    /// files lift to.
+    pub(crate) items: Vec<Cow<'a, Content>>,
+}
+
+impl VisiblePack<'_> {
+    /// Its content, borrowed, for a rule that reads `&Content`.
+    pub(crate) fn contents(&self) -> Vec<&Content> {
+        self.items.iter().map(|item| &**item).collect()
+    }
 }
 
 impl AssetIndex<'_> {
@@ -264,7 +277,7 @@ impl AssetIndex<'_> {
         for (id, bundle) in self.bundles() {
             let ships_it = self
                 .items_of(bundle)
-                .any(|item| matches!(item, Content::Section(_)) && item.id() == part);
+                .any(|item| matches!(&*item, Content::Section(_)) && item.id() == part);
             if !ships_it {
                 continue;
             }
@@ -325,14 +338,22 @@ impl AssetIndex<'_> {
             .collect()
     }
 
-    /// Every item of `bundle`, in file order.
-    fn items_of<'a>(&'a self, bundle: &'a BundleAsset) -> impl Iterator<Item = &'a Content> {
+    /// Every item of `bundle`: its RON content in file order, then what its
+    /// `.nova` files lift to, as the editor holds a mod's own.
+    fn items_of<'a>(&'a self, bundle: &'a BundleAsset) -> impl Iterator<Item = Cow<'a, Content>> {
         let contents = self.contents.as_deref();
-        bundle
+        let nova_files = self.nova_files.as_deref();
+        let ron = bundle
             .content
             .iter()
             .filter_map(move |handle| contents?.get(handle))
-            .flat_map(|content| content.0.iter())
+            .flat_map(|content| content.0.iter().map(Cow::Borrowed));
+        let nova = bundle
+            .nova_files
+            .iter()
+            .filter_map(move |handle| nova_files?.get(handle))
+            .flat_map(|file| lift_nova_file(&file.0).content.into_iter().map(Cow::Owned));
+        ron.chain(nova)
     }
 
     /// Whether the index knows anything at all. A rig with no bundles loaded

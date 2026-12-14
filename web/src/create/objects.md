@@ -72,7 +72,7 @@ AsteroidPresentation((
 
 It resolves in dependency order like a
 [section presentation](../sections/#nova-sections), and the same faults with
-`asteroid` in the code refuse the whole `.nova` world at lint and at load:
+`asteroid` in the code refuse the mod at lint and at load:
 `missing_asteroid_presentation`, `orphan_asteroid_presentation`,
 `duplicate_asteroid_presentation`, `foreign_asteroid_presentation` and
 `asteroid_presentation_collision`.

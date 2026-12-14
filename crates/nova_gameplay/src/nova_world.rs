@@ -303,8 +303,8 @@ mod tests {
     fn global_handlers_match_mined_asteroids_and_destroyed_ships() {
         let file = parse_nova(
             r#"
-item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
-item demo/gem { name = "Gem", description = "Gem", mass_g = 300 }
+item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600 }
+item demo/gem { name = "Gem", description = "Gem", category = material, mass_g = 300 }
 asteroid demo/rock { kind = metal }
 cargo demo/drop {
   rolls = 2
@@ -324,6 +324,7 @@ on OnDestroyed {
         let world = GameNovaWorld(
             compile_world(&[ModPackage {
                 id: "demo".into(),
+                namespace: "demo".into(),
                 dependencies: vec![],
                 external: Vec::new(),
                 files: vec![file],

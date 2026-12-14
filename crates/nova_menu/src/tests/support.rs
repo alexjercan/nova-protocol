@@ -799,6 +799,7 @@ pub(crate) fn downloaded_set(records: &[(&str, &str)]) -> DownloadedMods {
             .iter()
             .map(|(id, version)| DownloadedMod {
                 record: InstalledModRecord {
+                    namespace: None,
                     id: id.to_string(),
                     version: version.to_string(),
                     bundle: format!("{id}.bundle.ron"),

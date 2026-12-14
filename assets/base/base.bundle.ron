@@ -20,7 +20,9 @@
         // than a thing a scenario names, and the Settings picker reads this
         // order, so the shipped default has to stand first in it.
         "ui_themes/base.content.ron",
-        "items/base.content.ron",
+        "items/base.nova",
+        // The global `on <Event>` rules: a destroyed ship drops its hold.
+        "events/base.nova",
         "recipes/base.content.ron",
         "consumables/base.content.ron",
         "encounters/base.content.ron",

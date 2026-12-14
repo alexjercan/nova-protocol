@@ -939,6 +939,7 @@ mod tests {
 item base/iron_ore {
   name = "Iron Ore"
   description = "Unrefined ferric asteroid rock."
+  category = material
   mass_g = 500
   target_price_cr = 18
 }

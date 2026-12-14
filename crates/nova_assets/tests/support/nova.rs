@@ -49,6 +49,7 @@ mod "base"
 item base/iron_ore {
   name = "Iron Ore"
   description = "Unrefined ferric asteroid rock."
+  category = material
   mass_g = 500
   target_price_cr = 18
 }
@@ -56,6 +57,7 @@ item base/iron_ore {
 item base/carbon {
   name = "Carbon"
   description = "Graphite and hydrocarbon dust."
+  category = material
   mass_g = 400
   target_price_cr = 22
 }
@@ -63,30 +65,35 @@ item base/carbon {
 item base/iron_plate {
   name = "Iron Plate"
   description = "Rolled structural iron sheet."
+  category = parts
   mass_g = 900
 }
 
 item base/steel {
   name = "Steel"
   description = "Alloyed iron-carbon hull plate."
+  category = parts
   mass_g = 1100
 }
 
 item base/thruster_nozzle {
   name = "Thruster Nozzle"
   description = "Reaction-chamber bell forged from steel."
-  mass_g = 4500
+  category = parts
+  mass_g = 2000
 }
 
 item base/research_pack {
   name = "Research Pack"
   description = "Standardized engineering telemetry cartridge."
+  category = material
   mass_g = 1500
 }
 
 item base/repair_kit {
   name = "Repair Kit"
   description = "Emergency nanite hull patch."
+  category = material
   mass_g = 2000
   target_price_cr = 120
 }
@@ -94,6 +101,7 @@ item base/repair_kit {
 item base/ammo_slug {
   name = "Autocannon Slug"
   description = "Tungsten-jacketed ballistic round."
+  category = ammo
   mass_g = 150
   target_price_cr = 8
 }
@@ -397,6 +405,7 @@ mod "frontier"
 item frontier/ion_core {
   name = "Ion Core"
   description = "Electrostatic propellant core."
+  category = parts
   mass_g = 3200
   target_price_cr = 420
 }
@@ -749,6 +758,26 @@ pub(super) fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
         .run_system_once(nova_assets::register_bundles_for_test)
         .expect("register_bundles runs");
     app
+}
+
+/// The mods the load refused, each with its reason, in refusal order.
+pub(super) fn refused(app: &App) -> Vec<(String, String)> {
+    app.world()
+        .resource::<ModQuarantine>()
+        .disabled
+        .iter()
+        .map(|refused| (refused.id.clone(), refused.reason.clone()))
+        .collect()
+}
+
+/// Asserts the load refused exactly `mod_id`, for a reason that names
+/// `code`.
+pub(super) fn assert_refused(app: &App, mod_id: &str, code: &str) {
+    let refused = refused(app);
+    assert!(
+        matches!(refused.as_slice(), [(id, reason)] if id == mod_id && reason.contains(code)),
+        "expected only `{mod_id}` refused for `{code}`, got: {refused:?}"
+    );
 }
 
 pub(super) fn write_base_and_frontier(root: &Path) {

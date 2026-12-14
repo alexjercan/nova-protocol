@@ -1,0 +1,244 @@
+item base/HullPlate {
+  name = "Hull plate"
+  description = "Structural plating. A Hull pane repair fits one at a time on a damaged section. A lost section needs a station to rebuild it."
+  category = repair
+  mass_g = 10000
+  target_price_cr = 28
+}
+
+item base/PdcRound {
+  name = "PDC round"
+  description = "Point-defense round. Kinetic and Pierce mounts reload from it."
+  category = ammo
+  mass_g = 200
+  target_price_cr = 1
+}
+
+item base/RailSlug {
+  name = "Rail slug"
+  description = "Railgun slug. Railgun mounts reload from it."
+  category = ammo
+  mass_g = 20000
+  target_price_cr = 35
+}
+
+item base/Torpedo {
+  name = "Torpedo"
+  description = "Torpedo. Every torpedo bay reloads from it."
+  category = ammo
+  mass_g = 150000
+  target_price_cr = 304
+}
+
+item base/StoneOre {
+  name = "Stone ore"
+  description = "Silicate rock, mined from rock asteroids."
+  category = raw
+  mass_g = 10000
+  target_price_cr = 3
+}
+
+item base/IronOre {
+  name = "Iron ore"
+  description = "Metal-rich ore, mined from metal asteroids."
+  category = raw
+  mass_g = 10000
+  target_price_cr = 14
+}
+
+item base/WaterIce {
+  name = "Water ice"
+  description = "Frozen volatiles, mined from ice asteroids."
+  category = raw
+  mass_g = 10000
+  target_price_cr = 10
+}
+
+item base/CarbonOre {
+  name = "Carbon ore"
+  description = "Carbon-rich ore, mined from carbon asteroids."
+  category = raw
+  mass_g = 10000
+  target_price_cr = 7
+}
+
+item base/Rations {
+  name = "Rations"
+  description = "Packed crew food. Traders buy and sell it."
+  category = food
+  mass_g = 2000
+  target_price_cr = 7
+}
+
+item base/SalvagedParts {
+  name = "Salvaged parts"
+  description = "Reusable ship components. Traders buy and sell them."
+  category = parts
+  mass_g = 25000
+  target_price_cr = 105
+}
+
+item base/Medkit {
+  name = "Medkit"
+  description = "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard."
+  category = medical
+  mass_g = 2000
+  target_price_cr = 34
+}
+
+item base/IronPlate {
+  name = "Iron plate"
+  description = "Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it."
+  category = material
+  mass_g = 16000
+  target_price_cr = 28
+}
+
+item base/Graphite {
+  name = "Graphite"
+  description = "Pure carbon, refined from carbon ore on your ship or at a station."
+  category = material
+  mass_g = 16000
+  target_price_cr = 14
+}
+
+item base/Water {
+  name = "Water"
+  description = "Melted and filtered water ice, from your ship or a station."
+  category = material
+  mass_g = 10000
+  target_price_cr = 10
+}
+
+item base/Ceramic {
+  name = "Ceramic"
+  description = "Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it."
+  category = material
+  mass_g = 20000
+  target_price_cr = 16
+}
+
+item base/Silicon {
+  name = "Silicon"
+  description = "Stone ore reduced with graphite on your ship or at a station. Circuits take it."
+  category = material
+  mass_g = 12000
+  target_price_cr = 20
+}
+
+item base/Steel {
+  name = "Steel"
+  description = "Iron plate alloyed with graphite at a T2 station."
+  category = material
+  mass_g = 40000
+  target_price_cr = 70
+}
+
+item base/CarbonFibre {
+  name = "Carbon fibre"
+  description = "Graphite spun into fibre at a T3 station."
+  category = material
+  mass_g = 20000
+  target_price_cr = 42
+}
+
+item base/Frame {
+  name = "Frame"
+  description = "Structural members. Most sections take some."
+  category = parts
+  mass_g = 30000
+  target_price_cr = 56
+}
+
+item base/Panel {
+  name = "Panel"
+  description = "Skin plating. Nearly every section and the repair kit take it."
+  category = parts
+  mass_g = 30000
+  target_price_cr = 44
+}
+
+item base/Mechanism {
+  name = "Mechanism"
+  description = "Motors and gearing for turrets, bays, ports, intakes and beams."
+  category = parts
+  mass_g = 40000
+  target_price_cr = 70
+}
+
+item base/Circuit {
+  name = "Circuit"
+  description = "Control electronics for controllers, bays and solar panels."
+  category = parts
+  mass_g = 10000
+  target_price_cr = 48
+}
+
+item base/Nozzle {
+  name = "Nozzle"
+  description = "Thrust chamber and bell for thrusters and torpedoes."
+  category = parts
+  mass_g = 50000
+  target_price_cr = 46
+}
+
+item base/Capacitor {
+  name = "Capacitor"
+  description = "Energy store for mining beams and railguns."
+  category = parts
+  mass_g = 40000
+  target_price_cr = 44
+}
+
+item base/ArmorPlate {
+  name = "Armor plate"
+  description = "Steel and ceramic plate from a T2 station. Every second-tier section takes one."
+  category = parts
+  mass_g = 50000
+  target_price_cr = 86
+}
+
+item base/Composite {
+  name = "Composite"
+  description = "Carbon fibre over steel from a T3 station. Every third-tier section takes some."
+  category = parts
+  mass_g = 60000
+  target_price_cr = 154
+}
+
+item base/UnmarkedCores {
+  name = "Unmarked cores"
+  description = "Flight cores with the registry marks ground off. Lawful stations do not buy or sell them."
+  category = contraband
+  mass_g = 10000
+  target_price_cr = 270
+}
+
+item base/RepairKit {
+  name = "Repair kit"
+  description = "Patch foam and plate cut to size. Heals the most damaged sections over 10 s."
+  category = repair
+  mass_g = 20000
+  target_price_cr = 100
+}
+
+item base/ResearchPack {
+  name = "Research pack"
+  description = "Basic research pack"
+  category = material
+  mass_g = 1000
+}
+
+item base/AdvancedResearchPack {
+  name = "Advanced research pack"
+  description = "Advanced research pack"
+  category = material
+  mass_g = 1000
+}
+
+item base/ExpertResearchPack {
+  name = "Expert research pack"
+  description = "Expert research pack"
+  category = material
+  mass_g = 1000
+}

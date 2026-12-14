@@ -196,8 +196,8 @@ rule, and the editor's Generate refuses a plan that names it.
 
 A `.nova` `section` joins this catalog as part of the mod whose declaration
 wins its id. A `.nova` section may replace a RON section of a mod it depends
-on; [Mod files](../mod-files/) lists the RON and `.nova` pairs that refuse the
-`.nova` world.
+on; [Mod files](../mod-files/) lists the RON and `.nova` pairs that refuse a
+mod.
 
 A `.nova` section holds gameplay only: `name`, `description`, `health`,
 `density`, `collider`, `link_points`, the optional `strip_yield` and
@@ -271,8 +271,8 @@ SectionPresentation((
 
 A presentation resolves like a RON section: of the mods that dress one id, the
 one that depends on all the others wins. Every section rule on this page
-applies to the composed section. These fail `content lint` and refuse the
-whole `.nova` world at load:
+applies to the composed section. These fail `content lint` and refuse the mod
+at load:
 
 - `missing_section_presentation`: a `.nova` section has no presentation.
 - `orphan_section_presentation`: no `.nova` section has the presentation's id.
@@ -286,8 +286,8 @@ whole `.nova` world at load:
 
 A `.nova` socket list names its sockets `socket_0`, `socket_1` and so on, in
 order; `all_six_faces()` names the six faces. A `.nova` section with a socket
-on the face it fires, opens or docks through refuses the whole `.nova` world
-at load, and the error names the section. That face is `+Y` for a turret, `+Z`
+on the face it fires, opens or docks through refuses its mod at load, and the
+error names the section. That face is `+Y` for a turret, `+Z`
 for a thruster, and `-Z` for a railgun, docking port, cargo intake or mining
 beam. So do not give these kinds `link_points = all_six_faces()`; list their
 sockets and leave that face out.

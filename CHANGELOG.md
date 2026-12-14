@@ -152,14 +152,15 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built health, a station at 50%.
-- Mods may list `.nova` files in the bundle manifest: the game compiles them and loads them beside RON content, and reports each compile error at load. Base content is still RON.
+- Mods may list `.nova` files in the bundle manifest, loaded beside RON content. A `.nova` fault refuses only its mod and dependents. Base items and global handlers are `.nova`.
+- **(breaking)** A `.nova` `item` needs a `category`, `raw` to `contraband`. The Mod Editor writes new items to the mod's `.nova` file as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. A `once` handler fires once per run, kept across Load.
 - New `OnItemUsed` scenario event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
 - `OnMined` from a `.nova` asteroid carries `asteroid` in place of `item`, and fires per pulse that cuts the rock.
 - A `.nova` `faction_profile` names a RON style per ship role and for stations, worn by its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
-- A `.nova` id outside the mod's namespace must override a same-kind id, in `.nova` or RON, of the dependency that owns it. Lint and load refuse other cases and a `mod` header naming another mod.
+- A mod owns the `.nova` namespace of its id, `-` as `_`; an editor mod owns its publish id's. Another namespace may only override a dependency's same-kind id. Lint and load refuse the rest.
 - A `.nova` declaration overrides a RON one of a dependency, ship parts included. Lint and load refuse other RON and `.nova` pairs with one id, and RON over `.nova`.
 - `.nova` sections now build generated ships, credited to the mod that wins the id. Load refuses one with a socket on its exit face.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.

@@ -21,7 +21,7 @@ use crate::{
     inspect::{set_item_text, AssetTextType},
     node::{EditContext, NodeId},
     project::{
-        ids::{scenario_id, slug},
+        ids::{asset_id, id_prefix, slug},
         store,
         verbs::{
             absorb_document, lower_open_document, note, project_step, rebuild_open_document, refuse,
@@ -76,11 +76,11 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
     }
 }
 
-/// The id a new item takes: `<namespace>__<slug>`, the one spelling a mod's
-/// own ids have, free among the items of every kind. A string does not say which
-/// kind it means, so a rename could not move one of two that shared an id.
-fn mint_id(project: &ModProject, stem: &str) -> String {
-    scenario_id(&project.namespace, stem, &project.data.all_ids())
+/// The id a new item of `kind` takes: its [`id_prefix`] and a slug, free among
+/// the items of every kind. A string does not say which kind it means, so a
+/// rename could not move one of two that shared an id.
+fn mint_id(project: &ModProject, kind: &str, stem: &str) -> String {
+    asset_id(&project.namespace, kind, stem, &project.data.all_ids())
 }
 
 /// Add `item` to the mod and open it, as one step.
@@ -88,7 +88,7 @@ pub(crate) fn add_and_open(world: &mut World, label: String, item: Content) {
     project_step(world, label, move |world| {
         crate::project::trail::leave_stop(world);
         let mut project = world.resource_mut::<ModProject>();
-        let file = project.default_file();
+        let file = project.file_for(item.kind());
         let open = OpenAsset {
             kind: item.kind(),
             id: item.id().to_string(),
@@ -153,7 +153,7 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
     if let Content::UiTheme(theme) = &mut item {
         theme.inherit = Some(PHOSPHOR_THEME_ID.to_string());
     }
-    let id = mint_id(world.resource::<ModProject>(), &name);
+    let id = mint_id(world.resource::<ModProject>(), kind, &name);
     with_id(&mut item, &id);
     with_name(&mut item, &name);
     add_and_open(world, format!("Add {}", word(kind)), item);
@@ -168,16 +168,17 @@ pub(crate) fn duplicate_asset(world: &mut World, kind: &str, id: &str) {
     let Some(mut item) = project.data.item(kind, id).cloned() else {
         return;
     };
-    let stem = format!("{}_copy", id.rsplit("__").next().unwrap_or(id));
-    let copy = mint_id(project, &stem);
+    let own = id_prefix(&project.namespace, kind);
+    let stem = format!("{}_copy", id.strip_prefix(&own).unwrap_or(id));
+    let copy = mint_id(project, kind, &stem);
     with_id(&mut item, &copy);
     add_and_open(world, format!("Duplicate {}", word(kind)), item);
 }
 
-/// The id `typed` asks for: the mod's namespace on the front, whether or not it
-/// was typed, and the one spelling mod ids have.
-fn typed_id(namespace: &str, typed: &str) -> Option<String> {
-    let prefix = format!("{}__", namespace.replace('-', "_"));
+/// The id of `kind` that `typed` asks for: the mod's [`id_prefix`] on the
+/// front, whether or not it was typed, and the one spelling mod ids have.
+fn typed_id(namespace: &str, kind: &str, typed: &str) -> Option<String> {
+    let prefix = id_prefix(namespace, kind);
     let stem = slug(typed.trim().strip_prefix(&prefix).unwrap_or(typed.trim())).replace('-', "_");
     (!stem.is_empty()).then(|| format!("{prefix}{stem}"))
 }
@@ -193,7 +194,7 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
     let Some(project) = world.get_resource::<ModProject>() else {
         return;
     };
-    let Some(new) = typed_id(&project.namespace, typed) else {
+    let Some(new) = typed_id(&project.namespace, kind, typed) else {
         refuse(world, "an id needs a letter or a digit");
         return;
     };

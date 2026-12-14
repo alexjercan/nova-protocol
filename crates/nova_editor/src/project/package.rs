@@ -148,7 +148,7 @@ fn lint_judged(
     let own_items: Vec<&Content> = data.items().collect();
     let lists: Vec<Vec<&Content>> = packs
         .iter()
-        .map(|pack| pack.items.clone())
+        .map(|pack| pack.contents())
         .chain(std::iter::once(own_items.clone()))
         .collect();
     let outcome = merge_bundles(lists.iter().map(|items| items.iter().copied()));
@@ -330,7 +330,7 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         .map(|pack| ShipPartPack {
             id: pack.id.to_string(),
             dependencies: with_base(pack.dependencies, pack.id),
-            sections: sections_of(&pack.items),
+            sections: sections_of(&pack.contents()),
         })
         .collect();
     // The palettes the merge would hold, overlaid last-wins by id: the world
@@ -361,8 +361,8 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     let mut palettes = Vec::new();
     let mut nodes = Vec::new();
     for pack in packs {
-        overlay(&mut palettes, &pack.items);
-        overlay_research(&mut nodes, &pack.items);
+        overlay(&mut palettes, &pack.contents());
+        overlay_research(&mut nodes, &pack.contents());
     }
     let recipes = |items: &[&Content]| -> Vec<_> {
         items
@@ -373,7 +373,10 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
             })
             .collect()
     };
-    let mut recipe_designs: Vec<_> = packs.iter().flat_map(|pack| recipes(&pack.items)).collect();
+    let mut recipe_designs: Vec<_> = packs
+        .iter()
+        .flat_map(|pack| recipes(&pack.contents()))
+        .collect();
     let faults = |parts: &[ShipPartPack],
                   palettes: &[FactionPaletteConfig],
                   nodes: &[ResearchNodeDesign],
@@ -471,7 +474,7 @@ pub(crate) fn asset_faults(world: &mut World) -> Vec<String> {
 fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Problem> {
     let held: Vec<(&str, &[String], Vec<&Content>)> = packs
         .iter()
-        .map(|pack| (pack.id, pack.dependencies, pack.items.clone()))
+        .map(|pack| (pack.id, pack.dependencies, pack.contents()))
         .chain(std::iter::once((
             own,
             data.meta.dependencies.as_slice(),
@@ -712,8 +715,8 @@ mod native {
 
     use nova_assets::{
         mod_cache::prelude::{
-            exports_dir, install_local, is_safe_rel_path, list_mod_files, read_mod_file,
-            replace_local,
+            exports_dir, install_editor_project, is_safe_rel_path, list_mod_files,
+            package_namespace, read_mod_file, replace_editor_project,
         },
         mod_refs::prelude::{map_string_leaves, string_leaves},
     };
@@ -724,7 +727,8 @@ mod native {
 
     use super::{
         super::{
-            ids::{is_taken, local_id, project_id},
+            ids::{is_taken, local_id, namespace_of, project_id},
+            is_nova_file,
             store::{self, bundle_file, file_bytes, is_declared, manifest_of},
             verbs::{lower_open_document, note, refuse},
             ModProject, PendingMods,
@@ -928,7 +932,9 @@ mod native {
             }
         }
         for (path, bytes) in &mut files {
-            if !manifest.content.contains(path) {
+            // A `.nova` file names no file: its ids stay in the namespace the
+            // published id owns, which the local record keeps.
+            if !manifest.content.contains(path) || is_nova_file(path) {
                 continue;
             }
             let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
@@ -980,9 +986,14 @@ mod native {
     /// Install what [`adopted_from`] made. `over` puts it in the place of the
     /// mod of that id, which stands as it was if the install fails.
     fn install_adopted(world: &mut World, adopted: &Adopted, over: bool) {
-        let install = if over { replace_local } else { install_local };
+        let install = if over {
+            replace_editor_project
+        } else {
+            install_editor_project
+        };
         match install(
             &adopted.id,
+            &package_namespace(namespace_of(&adopted.id)),
             &adopted.version,
             &adopted.bundle,
             &adopted.files,

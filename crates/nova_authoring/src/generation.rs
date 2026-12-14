@@ -32,8 +32,8 @@ pub mod prelude {
     pub use super::{
         build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
         build_consumable_content, build_consumables, build_encounter_content, build_encounters,
-        build_item_content, build_items, build_jobs, build_lesson_content, build_lessons,
-        build_palette_content, build_palettes, build_recipe_content, build_recipes,
+        build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
+        build_lessons, build_palette_content, build_palettes, build_recipe_content, build_recipes,
         build_research_content, build_research_nodes, build_scenario_contents, build_scenarios,
         build_section_catalog, build_section_content, build_ship_content, build_ships,
         build_start_role_content, build_start_roles, build_station_content, build_stations,
@@ -82,13 +82,31 @@ pub fn build_items() -> Vec<ItemDesign> {
     base_content::build().items
 }
 
-/// The item catalog wrapped as one `Vec<Content>` of `Content::Item` items -
-/// the shape the committed `assets/base/items/base.content.ron` file carries.
+/// The item catalog as the `.nova` source of the committed
+/// `assets/base/items/base.nova` file.
 ///
-/// ONE file for every item, like the styles: an item is a few numbers, and a
-/// price or a mass is read against the others.
-pub fn build_item_content() -> Vec<Content> {
-    build_items().into_iter().map(Content::Item).collect()
+/// ONE file for every item: an item is a few numbers, and a price or a mass
+/// is read against the others.
+pub fn build_item_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_items()
+            .iter()
+            .map(|item| nova_lang::ast::Decl::Item(nova_assets::nova_item_decl(item)))
+            .collect(),
+    })
+}
+
+/// The base game's global event handlers as the `.nova` source of the
+/// committed `assets/base/events/base.nova` file.
+pub fn build_event_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: base_content::events::global_handlers()
+            .into_iter()
+            .map(nova_lang::ast::Decl::GlobalEvent)
+            .collect(),
+    })
 }
 
 /// The base game's skin styles, in a stable order - the look a ship's derived
@@ -351,10 +369,8 @@ pub fn serialize_content(content: &[Content]) -> String {
 /// what it contains.
 pub fn content_files() -> Vec<(String, String)> {
     let mut files = vec![
-        (
-            "base/items/base.content.ron".to_string(),
-            serialize_content(&build_item_content()),
-        ),
+        ("base/items/base.nova".to_string(), build_item_nova()),
+        ("base/events/base.nova".to_string(), build_event_nova()),
         (
             "base/recipes/base.content.ron".to_string(),
             serialize_content(&build_recipe_content()),

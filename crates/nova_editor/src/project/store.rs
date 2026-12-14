@@ -11,14 +11,21 @@
 use std::{collections::HashMap, sync::Arc};
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::{map_prototype_refs, map_strings_and_keys};
+use nova_assets::{
+    lift_nova_file, lower_nova_file,
+    mod_refs::prelude::{map_prototype_refs, map_strings_and_keys},
+};
+use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
 use super::{
-    ids::{is_taken, namespace_of, project_id, scenario_id, slug, NameProblem, EDITOR_ID_PREFIX},
-    ContentFile, ModProject, OpenAsset, ProjectData,
+    ids::{
+        id_prefix, is_nova_kind, is_taken, namespace_of, project_id, scenario_id, slug,
+        NameProblem, EDITOR_ID_PREFIX,
+    },
+    is_nova_file, ContentFile, ModProject, OpenAsset, ProjectData,
 };
 
 /// The key the hub's opened-at times are remembered under.
@@ -49,9 +56,14 @@ pub(crate) fn bundle_file(id: &str) -> String {
     format!("{id}.bundle.ron")
 }
 
-/// The one content file a mod first written by the editor lists.
+/// The RON content file a mod first written by the editor lists.
 pub(crate) fn content_file(id: &str) -> String {
     format!("{id}.content.ron")
+}
+
+/// The `.nova` file the editor writes a mod's first item to.
+pub(crate) fn nova_file(id: &str) -> String {
+    format!("{id}.nova")
 }
 
 /// The manifest `data` writes, listing its content files.
@@ -66,10 +78,35 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
 
 /// The bytes of one content file.
 pub(crate) fn file_bytes(file: &ContentFile) -> Result<Vec<u8>, String> {
+    if is_nova_file(&file.path) {
+        let source = lower_nova_file(file.items.iter().map(|item| &**item), &file.kept)
+            .map_err(|error| format!("{}: {error}", file.path))?;
+        return Ok(format_nova(&source).into_bytes());
+    }
     let items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
     serialize_content(&items)
         .map(String::into_bytes)
         .map_err(|error| format!("{}: {error}", file.path))
+}
+
+/// The content file at `path`, read from `bytes`.
+fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
+    if is_nova_file(&path) {
+        let text = std::str::from_utf8(bytes).map_err(|error| format!("{path}: {error}"))?;
+        let parsed = parse_nova(text).map_err(|error| format!("{path}: {error}"))?;
+        let lifted = lift_nova_file(&parsed);
+        return Ok(ContentFile {
+            path,
+            items: lifted.content.into_iter().map(Arc::new).collect(),
+            kept: Arc::new(lifted.kept),
+        });
+    }
+    let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
+    Ok(ContentFile {
+        path,
+        items: items.into_iter().map(Arc::new).collect(),
+        kept: Arc::default(),
+    })
 }
 
 /// What a manifest and its content files read back into.
@@ -82,11 +119,7 @@ pub(crate) fn project_of(
         // Refused rather than skipped: a save after a skip would write the
         // manifest without the file, and the items in it would be gone.
         let bytes = read(&path).ok_or_else(|| format!("{path} is missing"))?;
-        let items = parse_content(&bytes).map_err(|error| format!("{path}: {error}"))?;
-        files.push(ContentFile {
-            path,
-            items: items.into_iter().map(Arc::new).collect(),
-        });
+        files.push(read_file(path, &bytes)?);
     }
     let mut data = ProjectData {
         meta: manifest.meta,
@@ -125,14 +158,24 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
         taken.insert(id.clone());
         renames.insert(scenario.id.clone(), id);
     }
-    let new_prefix = format!("{}__", namespace.replace('-', "_"));
     for item in data.items() {
-        if let Some(tail) = item.id().strip_prefix(&old_prefix) {
+        let (old, new) = if is_nova_kind(item.kind()) {
+            (
+                id_prefix(namespace_of(of), item.kind()),
+                id_prefix(namespace, item.kind()),
+            )
+        } else {
+            (
+                old_prefix.clone(),
+                format!("{}__", namespace.replace('-', "_")),
+            )
+        };
+        if let Some(tail) = item.id().strip_prefix(&old) {
             if !matches!(
                 item,
                 Content::Scenario(_) | Content::Ship(_) | Content::Station(_)
             ) {
-                renames.insert(item.id().to_string(), format!("{new_prefix}{tail}"));
+                renames.insert(item.id().to_string(), format!("{new}{tail}"));
             }
         }
     }
@@ -263,8 +306,9 @@ mod native {
 
     use nova_assets::{
         mod_cache::prelude::{
-            install_local, list_mod_files, mod_file_modified, read_index, read_mod_file,
-            remove_index_record, remove_mod, remove_mod_files, store_mod_files,
+            install_editor_project, list_mod_files, mod_file_modified, package_namespace,
+            read_index, read_mod_file, remove_index_record, remove_mod, remove_mod_files,
+            store_mod_files,
         },
         persist,
     };
@@ -327,8 +371,14 @@ mod native {
             }
         }
         files.push((project.bundle.clone(), manifest.into_bytes()));
-        install_local(id, &project.data.meta.version, &project.bundle, &files)
-            .map_err(|error| error.to_string())
+        install_editor_project(
+            id,
+            &package_namespace(&project.namespace),
+            &project.data.meta.version,
+            &project.bundle,
+            &files,
+        )
+        .map_err(|error| error.to_string())
     }
 
     /// Write `data` as the new mod `id`: its content under a manifest of its own,
@@ -350,7 +400,14 @@ mod native {
             files.push((path, bytes));
         }
         files.push((bundle.clone(), manifest.into_bytes()));
-        install_local(id, &data.meta.version, &bundle, &files).map_err(|error| error.to_string())
+        install_editor_project(
+            id,
+            &package_namespace(namespace_of(id)),
+            &data.meta.version,
+            &bundle,
+            &files,
+        )
+        .map_err(|error| error.to_string())
     }
 
     /// Copy one binary file into the mod `id`.

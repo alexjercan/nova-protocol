@@ -296,6 +296,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             files_by_package.insert(dependency.id.as_str(), paths);
             packages.push(ModPackage {
                 id: dependency.id.clone(),
+                namespace: nova_assets::mod_cache::package_namespace(&dependency.id),
                 dependencies,
                 files,
                 external: external[&dependency.id].clone(),
@@ -2078,7 +2079,7 @@ mod tests {
 
     #[test]
     fn nova_consumable_and_diagnostics_point_to_the_handler_file() {
-        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", mass_g = 100 }"#;
+        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
         let handler = r#"on OnItemUsed {
   filter item(id = demo/kit)
   repair_section(target = most_damaged, amount = 40)
@@ -2136,7 +2137,7 @@ mod tests {
 
     #[test]
     fn nova_overrides_and_diagnostics_point_to_the_dependent_file() {
-        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", mass_g = 100 }"#;
+        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
         let repair = "hull_repair * { item = dep/kit, health = 20, duration = 1s }";
         let (dep_dir, dep) =
             nova_bundle("dep", &[], &[("items.nova", item), ("repair.nova", repair)]);
@@ -2199,7 +2200,7 @@ mod tests {
 ]"#;
         let item = |header: &str, keyword: &str, id: &str| {
             format!(
-                "mod \"{header}\"\n{keyword} {id} {{ name = \"Refit Plate\", description = \"A plate\", mass_g = 1200, target_price_cr = 30 }}\n"
+                "mod \"{header}\"\n{keyword} {id} {{ name = \"Refit Plate\", description = \"A plate\", category = material, mass_g = 1200, target_price_cr = 30 }}\n"
             )
         };
         let check = |source: &str| {
@@ -2614,12 +2615,12 @@ section base/plate {
             dep.path(),
             vec![],
             r#"
-item ore/raw { name = "Ore", description = "Raw ore", mass_g = 100, target_price_cr = 10 }
+item ore/raw { name = "Ore", description = "Raw ore", category = material, mass_g = 100, target_price_cr = 10 }
 section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
 "#,
         );
         let valid = r#"
-item works/plate { name = "Plate", description = "Metal plate", mass_g = 200 }
+item works/plate { name = "Plate", description = "Metal plate", category = material, mass_g = 200 }
 recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, duration = 1s }
 "#;
         let check = |source| {

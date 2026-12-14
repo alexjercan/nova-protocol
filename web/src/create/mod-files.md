@@ -252,7 +252,7 @@ nineteen item kinds:
         about: "A sealed sensor core.",
         category: Parts,
         mass_g: 5000,
-        market: Traded(lot: 1, ask_cr: 60, bid_cr: 45),
+        target_price_cr: Some(60),
     )),
     Recipe((
         id: "my_mod/survey_core",
@@ -296,6 +296,22 @@ A lawful market does not deal in `Contraband`; see [Stations](../stations/).
 `mass_g` must be above 0 and no greater than `1000000`, so one item fits a
 canister. `target_price_cr` is a positive credit anchor or `None` for an item
 that is not traded.
+
+A `.nova` `item` takes the same fields: `name`, `description`, `category` in
+lower case (`raw` to `contraband`), `mass_g`, and an optional
+`target_price_cr`. Every field but the price is required, so a missing or
+unknown `category` fails to parse. The base items are `.nova`, and the Mod
+Editor writes a new item to the mod's `.nova` file.
+
+```nova
+item my_mod/survey_core {
+  name = "Survey core"
+  description = "A sealed sensor core."
+  category = parts
+  mass_g = 5000
+  target_price_cr = 60
+}
+```
 
 Content references item IDs directly. A weapon authors its `ammo` ID, a RON
 asteroid kind names an [asteroid cargo table](../cargo/), and a hull repair
@@ -623,17 +639,26 @@ with every mod that depends on it, as for a failing section, and an error in
 too.
 
 A `.nova` file follows a namespace rule. Its `mod "<id>"` header, when it has
-one, must name the mod that lists the file. A declaration in your namespace,
-`<your-id>/name`, defines that id. A declaration `X/name` in another namespace
-overrides a declaration of the same kind that mod `X` makes, in `.nova` or in
-RON, and `X` must be a dependency of your mod, directly or through others (base
-counts). A RON bare id such as `HullPlate` is not `base/HullPlate`. These fail
-`content lint` and refuse the whole `.nova` world at load:
+one, must name the mod that lists the file. Your namespace is your mod id with
+each `-` written `_`: mod `red-run` owns `red_run`. A mod from the Mod Editor
+owns the namespace of the id it publishes under, so `editor_red-run` owns
+`red_run` too; the game reads that from its install record, never from the
+mod's files. Two enabled mods may not own one namespace. A declaration in your
+namespace, `<namespace>/name`, defines that id. A declaration `X/name` in
+another namespace overrides a declaration of the same kind that the mod owning
+`X` makes, in `.nova` or in RON, and that mod must be a dependency of yours,
+directly or through others (base counts). A RON bare id such as `HullPlate` is
+not `base/HullPlate`. These fail `content lint` and refuse your mod at load:
 
 - `missing_override_target`: `X` declares no `X/name` of that kind.
 - `wrong_override_kind`: `X` declares `X/name` as another kind.
 - `foreign_namespace`: `X` is neither your mod nor a dependency.
 - `mod_header_mismatch`: the header names another mod.
+- `namespace_collision`: two enabled mods own one namespace.
+
+At load, each enabled mod's `.nova` files compile with its dependencies, as
+`content lint` does. A fault refuses that mod and every mod that depends on
+it; the other mods load. A fault in `base` stops the game.
 
 Styles are RON only: `.nova` has no `style` declaration. A style id that a
 `.nova` `faction_profile`, `start_role`, `encounter` or `spawn_ship` names must
@@ -643,7 +668,7 @@ be a loaded RON style such as `base/industrial`, else it fails as
 A `.nova` section declares gameplay only. Its meshes, sounds, effects and
 turret rig come from a RON `SectionPresentation` with the same id, which
 resolves in dependency order. [Sections](../sections/#nova-sections) lists
-the fields and the faults that refuse the `.nova` world. A `.nova` asteroid
+the fields and the faults that refuse a mod. A `.nova` asteroid
 takes its texture and sound from a RON `AsteroidPresentation` the same way;
 see [Asteroid](../objects/#asteroid). A `.nova` ship or station takes its
 sounds and hull alarm from a RON `ShipPresentation`; see
@@ -653,7 +678,7 @@ One id in RON and in `.nova` resolves in dependency order. A `.nova`
 declaration replaces the RON declaration of a mod that yours depends on, and
 the game uses the `.nova` one everywhere, generated ship parts included. Only
 `.nova` may override `.nova`. These pairs also fail `content lint` and refuse
-the whole `.nova` world at load:
+the mods that declare them at load:
 
 - `cross_format_duplicate`: one mod declares the id in RON and in `.nova`.
 - `ron_overrides_nova`: a RON declaration in a mod that depends on yours

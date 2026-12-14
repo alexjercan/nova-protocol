@@ -685,6 +685,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "missing.bundle.ron".to_string(),
@@ -807,6 +808,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "missing.bundle.ron".to_string(),
@@ -920,6 +922,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "late.bundle.ron".to_string(),

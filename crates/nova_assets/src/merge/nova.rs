@@ -116,7 +116,6 @@ pub fn project<'w>(
         )?);
     }
     let mut assembly = BTreeSet::new();
-    let mut parts = BTreeSet::new();
     for recipe in world.recipes.values() {
         let source = world.named_source("recipe", recipe.id.as_str());
         content.push(wrap(
@@ -167,7 +166,6 @@ pub fn project<'w>(
                         output.id
                     ));
                         }
-                        parts.extend(recipe.inputs.iter().map(|(item, _)| item));
                         Content::Recipe(RecipeDesign {
                             id: recipe.id.as_str().into(),
                             inputs,
@@ -181,25 +179,8 @@ pub fn project<'w>(
         )?);
     }
 
-    let ammo: BTreeSet<_> = world
-        .sections
-        .values()
-        .filter_map(|decl| match &decl.kind {
-            ast::SectionKind::Turret { ammo, .. }
-            | ast::SectionKind::Torpedo { ammo, .. }
-            | ast::SectionKind::Railgun { ammo, .. } => Some(ammo),
-            _ => None,
-        })
-        .collect();
     for item in world.items.values() {
-        let mut design = super::nova_item_design(item, &world.anchor_prices);
-        design.category = if parts.contains(&item.id) {
-            ItemCategoryType::Parts
-        } else if ammo.contains(&item.id) {
-            ItemCategoryType::Ammo
-        } else {
-            ItemCategoryType::Material
-        };
+        let design = super::nova_item_design(item, &world.anchor_prices);
         let source = world.named_source("item", item.id.as_str());
         content.push(ProjectedContent {
             content: Content::Item(design),

@@ -596,6 +596,7 @@ mod tests {
         data.files.push(ContentFile {
             path: "jobs.content.ron".to_string(),
             items: items.into_iter().map(Arc::new).collect(),
+            kept: Default::default(),
         });
         data.open = Some(OpenAsset::scenario(JOBS));
         open(app, project);

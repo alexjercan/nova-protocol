@@ -23,6 +23,11 @@ mod collections;
 mod merge;
 
 #[doc(inline)]
+pub use merge::lift::{
+    authored_item_design, lift_nova_file, lower_nova_file, nova_item_category, nova_item_decl,
+    LiftedNovaFile,
+};
+#[doc(inline)]
 pub use merge::nova::{
     dressable as nova_dressable, project as project_nova_content, ProjectedContent, Projection,
     ProjectionError,

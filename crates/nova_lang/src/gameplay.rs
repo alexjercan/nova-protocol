@@ -163,6 +163,7 @@ fn item(decl: &ItemDecl) -> ItemDecl {
         id: _,
         name: _,
         description,
+        category: _,
         mass_g: _,
         target_price_cr: _,
         span,

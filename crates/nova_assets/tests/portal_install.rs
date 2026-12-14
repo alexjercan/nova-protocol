@@ -438,6 +438,7 @@ fn portal_fetch_install_enable_uninstall_over_the_wire() {
     assert_eq!(
         mod_cache::read_index(),
         Some(vec![mod_cache::InstalledModRecord {
+            namespace: None,
             id: FIXTURE_ID.to_string(),
             version: "1.0.0".to_string(),
             bundle: "fixture-slalom.bundle.ron".to_string(),

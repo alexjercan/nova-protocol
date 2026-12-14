@@ -267,6 +267,7 @@ on OnDestroyed {
         app.insert_resource(GameNovaWorld(
             compile_world(&[ModPackage {
                 id: "demo".into(),
+                namespace: "demo".into(),
                 dependencies: vec![],
                 external: Vec::new(),
                 files: vec![parse_nova(&source).unwrap()],

@@ -417,12 +417,71 @@ pub struct ItemDecl {
     pub name: String,
     /// Player-facing description.
     pub description: String,
+    /// The item's role in markets, holds and panes.
+    pub category: ItemCategoryType,
     /// Mass of one unit in grams (`1..=canister_max_mass_g`).
     pub mass_g: u64,
     /// Optional desired equilibrium credit price at 100% station stock.
     pub target_price_cr: Option<u64>,
     /// Source span.
     pub span: Span,
+}
+
+/// The role of an [`ItemDecl`] (`category = <name>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ItemCategoryType {
+    /// `raw`: mined ore and ice.
+    Raw,
+    /// `material`: refined stock.
+    Material,
+    /// `repair`: hull repair stock.
+    Repair,
+    /// `ammo`: weapon reload stock.
+    Ammo,
+    /// `medical`: medical supplies.
+    Medical,
+    /// `food`: crew supplies.
+    Food,
+    /// `parts`: assembled components.
+    Parts,
+    /// `contraband`: a lawful market neither buys nor sells it.
+    Contraband,
+}
+
+impl ItemCategoryType {
+    /// Every category, in authoring order.
+    pub const ALL: [Self; 8] = [
+        Self::Raw,
+        Self::Material,
+        Self::Repair,
+        Self::Ammo,
+        Self::Medical,
+        Self::Food,
+        Self::Parts,
+        Self::Contraband,
+    ];
+
+    /// The `.nova` keyword.
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Self::Raw => "raw",
+            Self::Material => "material",
+            Self::Repair => "repair",
+            Self::Ammo => "ammo",
+            Self::Medical => "medical",
+            Self::Food => "food",
+            Self::Parts => "parts",
+            Self::Contraband => "contraband",
+        }
+    }
+
+    /// The category a `.nova` keyword names.
+    pub fn from_keyword(keyword: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|category| category.keyword() == keyword)
+    }
 }
 
 /// Physics collider shape for a 3D [`SectionDecl`] (in build cells; 1 cell = 10 m).

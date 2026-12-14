@@ -575,6 +575,7 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "item {} {{", item.id);
             let _ = writeln!(out, "  name = {}", quote_str(&item.name));
             let _ = writeln!(out, "  description = {}", quote_str(&item.description));
+            let _ = writeln!(out, "  category = {}", item.category.keyword());
             let _ = writeln!(out, "  mass_g = {}", item.mass_g);
             if let Some(price) = item.target_price_cr {
                 let _ = writeln!(out, "  target_price_cr = {price}");

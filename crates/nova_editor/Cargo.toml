@@ -26,6 +26,8 @@ nova_gameplay = { path = "../nova_gameplay" }
 nova_sound = { path = "../nova_sound" }
 # The save file IS the mod format: `Content`, its RON writer and its reader.
 nova_modding = { path = "../nova_modding" }
+# The `.nova` source a mod's items are read from and written as.
+nova_lang = { path = "../nova_lang" }
 # The dependency graph the Mod Settings window refuses a cycle against.
 nova_mod_format = { path = "../nova_mod_format" }
 # Package lints a mod's lessons as the merge does.

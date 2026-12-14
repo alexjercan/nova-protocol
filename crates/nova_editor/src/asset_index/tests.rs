@@ -81,6 +81,7 @@ fn download(world: &mut World, id: &str, resources: &[&str]) {
     let bundle = world.resource_mut::<Assets<BundleAsset>>().add(asset);
     world.insert_resource(DownloadedMods(vec![DownloadedMod {
         record: InstalledModRecord {
+            namespace: None,
             id: id.to_string(),
             version: "1.0.0".to_string(),
             bundle: format!("{id}.bundle.ron"),

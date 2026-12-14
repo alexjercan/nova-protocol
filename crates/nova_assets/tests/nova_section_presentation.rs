@@ -17,7 +17,7 @@ use tempfile::TempDir;
 #[path = "support/nova.rs"]
 mod fixture;
 use fixture::{
-    add_base_art, asteroid_art, load_catalog_and_merge, ship_art, write_asset,
+    add_base_art, asteroid_art, load_catalog_and_merge, refused, ship_art, write_asset,
     write_base_and_frontier,
 };
 
@@ -76,21 +76,27 @@ fn refusal(change: impl FnOnce(&Path), enabled: &[&str]) -> Vec<String> {
     write_base_and_frontier(tmp.path());
     change(tmp.path());
     let app = load_catalog_and_merge(tmp.path(), enabled);
+    // A base fault ends the load; a mod fault refuses that mod alone.
+    if let Some(fatal) = app.world().get_resource::<FatalAssetFailure>() {
+        assert!(!app.world().contains_resource::<LoadedSectionPacks>());
+        return vec![fatal.detail.clone()];
+    }
+    let refused = refused(&app);
     assert!(
-        !app.world().contains_resource::<GameNovaWorld>(),
-        "a refused presentation refuses the .nova world"
+        !refused.is_empty(),
+        "a refused presentation refuses its mod"
     );
-    assert!(!app.world().contains_resource::<LoadedSectionPacks>());
-    app.world()
+    assert!(app.world().contains_resource::<GameNovaWorld>());
+    assert!(app
+        .world()
         .resource::<ContentIssues>()
         .errors(NOVA_WORLD_ISSUES_KEY)
-        .iter()
-        .map(|issue| issue.message.clone())
-        .collect()
+        .is_empty());
+    refused.into_iter().map(|(_, reason)| reason).collect()
 }
 
 #[test]
-fn a_nova_section_and_its_presentation_must_fit_or_the_load_refuses_the_nova_world() {
+fn a_nova_section_and_its_presentation_must_fit_or_the_load_refuses_their_mod() {
     let both = &["base", "frontier"][..];
     let all = &["base", "frontier", "refit"][..];
     let thruster_art =

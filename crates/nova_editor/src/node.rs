@@ -1581,6 +1581,7 @@ mod tests {
         project.edit().files.push(crate::project::ContentFile {
             path: "ships.content.ron".to_string(),
             items: vec![std::sync::Arc::new(Content::Ship(design))],
+            kept: Default::default(),
         });
 
         let (ships, _) = drawn_designs(None, None, Some(&project));

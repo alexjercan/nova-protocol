@@ -26,7 +26,8 @@ use tempfile::TempDir;
 #[path = "support/nova.rs"]
 mod fixture;
 use fixture::{
-    load_catalog_and_merge, write_asset, write_base_and_frontier, write_base_nova_bundle,
+    assert_refused, load_catalog_and_merge, refused, write_asset, write_base_and_frontier,
+    write_base_nova_bundle,
 };
 
 #[test]
@@ -138,7 +139,7 @@ scenario frontier/belt_convoy {
 }
 
 #[test]
-fn a_timed_section_recipe_refuses_the_nova_world() {
+fn a_timed_section_recipe_refuses_its_mod() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_and_frontier(tmp.path());
     let path = "mods/frontier/frontier.nova";
@@ -153,15 +154,12 @@ fn a_timed_section_recipe_refuses_the_nova_world() {
     );
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
-    let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors(NOVA_WORLD_ISSUES_KEY);
-    assert!(
-        errors
-            .iter()
-            .any(|issue| issue.message.contains("timed_section_recipe")),
-        "{errors:?}"
-    );
-    assert!(!app.world().contains_resource::<GameNovaWorld>());
+    assert_refused(&app, "frontier", "timed_section_recipe");
+    let world = app.world().resource::<GameNovaWorld>();
+    assert!(world
+        .sections
+        .keys()
+        .all(|id| id.as_str().starts_with("base/")));
 }
 
 #[test]
@@ -507,7 +505,7 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
 }
 
 #[test]
-fn a_broken_nova_mod_with_unpriced_stock_reports_diagnostics_and_omits_game_nova_world() {
+fn a_nova_mod_with_unpriced_stock_is_refused_and_the_base_world_loads() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_nova_bundle(tmp.path());
     write_asset(
@@ -527,6 +525,7 @@ mod "broken"
 item broken/mystery_orb {
   name = "Mystery Orb"
   description = "No explicit price and no crafting recipe."
+  category = material
   mass_g = 250
 }
 
@@ -578,30 +577,26 @@ faction_profile broken/market {
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "broken"]);
 
-    assert!(
-        app.world().get_resource::<GameNovaWorld>().is_none(),
-        "failed .nova compilation must not insert GameNovaWorld"
-    );
-    assert!(!app.world().contains_resource::<GameHullRepairs>());
+    assert_refused(&app, "broken", "unpriced_stock");
+    let world = app.world().resource::<GameNovaWorld>();
+    assert!(world
+        .items
+        .keys()
+        .all(|id| id.as_str().starts_with("base/")));
     assert!(app
         .world()
         .resource::<GameCargoTables>()
         .get(&"broken/broken_stock".into())
         .is_none());
-    assert_eq!(
-        app.world().resource::<GamePricingConsts>(),
-        &GamePricingConsts::default()
-    );
-    let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors(NOVA_WORLD_ISSUES_KEY);
-    assert!(
-        matches!(errors.as_slice(), [issue] if issue.message.contains("unpriced_stock")),
-        "expected only an unpriced_stock diagnostic, got: {errors:?}"
-    );
+    assert!(app
+        .world()
+        .resource::<ContentIssues>()
+        .errors(NOVA_WORLD_ISSUES_KEY)
+        .is_empty());
 }
 
 #[test]
-fn conflicting_unrelated_nova_mods_report_id_collision_and_omit_game_nova_world() {
+fn unrelated_nova_mods_that_override_one_item_are_both_refused() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_nova_bundle(tmp.path());
     write_asset(
@@ -621,6 +616,7 @@ mod "mod_a"
 item base/iron_ore {
   name = "Mod A Iron Ore"
   description = "Overrides base/iron_ore without coordinating with mod_b."
+  category = material
   mass_g = 500
   target_price_cr = 20
 }
@@ -643,6 +639,7 @@ mod "mod_b"
 item base/iron_ore {
   name = "Mod B Iron Ore"
   description = "Also overrides base/iron_ore with no dependency on mod_a."
+  category = material
   mass_g = 500
   target_price_cr = 25
 }
@@ -660,16 +657,12 @@ item base/iron_ore {
 
     let app = load_catalog_and_merge(tmp.path(), &["base", "mod_a", "mod_b"]);
 
-    assert!(
-        app.world().get_resource::<GameNovaWorld>().is_none(),
-        "id_collision must prevent GameNovaWorld from being inserted"
-    );
-    let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors(NOVA_WORLD_ISSUES_KEY);
-    assert!(
-        errors
-            .iter()
-            .any(|issue| issue.message.contains("id_collision")),
-        "expected an id_collision diagnostic, got: {errors:?}"
-    );
+    let refused: Vec<String> = refused(&app).into_iter().map(|(id, _)| id).collect();
+    assert_eq!(refused, ["mod_a", "mod_b"]);
+    let ore = app
+        .world()
+        .resource::<GameItems>()
+        .design(&ItemDesignId::from("base/iron_ore"))
+        .clone();
+    assert_eq!(ore.target_price_cr, Some(18), "the base item stays");
 }

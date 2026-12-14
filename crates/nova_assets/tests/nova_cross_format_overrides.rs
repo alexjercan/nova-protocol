@@ -12,7 +12,7 @@ use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
 mod fixture;
-use fixture::{load_catalog_and_merge, write_asset};
+use fixture::{assert_refused, load_catalog_and_merge, refused, write_asset};
 
 /// A RON-only base with the hull section `base/plate`.
 const BASE_PLATE_RON: &str = r#"[
@@ -126,14 +126,14 @@ fn nova_world_errors(app: &App) -> Vec<String> {
 }
 
 #[test]
-fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the_nova_world() {
+fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_their_mods() {
     let base = Plate {
         id: "base",
         deps: &[],
         ron: Some("Plate"),
         nova: None,
     };
-    for (mods, code) in [
+    for (mods, refused_mods, code) in [
         (
             vec![
                 Plate {
@@ -149,6 +149,7 @@ fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the
                     nova: Some("Refit Plate"),
                 },
             ],
+            &["relay", "refit"][..],
             "ERR[id_collision]: section `base/plate` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
         ),
         (
@@ -166,6 +167,7 @@ fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the
                     nova: None,
                 },
             ],
+            &["later"][..],
             "ERR[ron_overrides_nova]: RON section `base/plate` of mod `later` overrides the .nova declaration of mod `refit`",
         ),
         (
@@ -175,19 +177,30 @@ fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the
                 ron: Some("Refit RON Plate"),
                 nova: Some("Refit Plate"),
             }],
+            &["refit"][..],
             "ERR[cross_format_duplicate]: mod `refit` declares section `base/plate` in both .nova and RON",
         ),
     ] {
         let tmp = TempDir::new().expect("create temp asset dir");
         let all: Vec<Plate<'_>> = std::iter::once(base).chain(mods).collect();
         let app = load_plates(tmp.path(), &all);
-        assert!(!app.world().contains_resource::<GameNovaWorld>(), "{code}");
-        assert!(!app.world().contains_resource::<LoadedSectionPacks>(), "{code}");
-        let errors = nova_world_errors(&app);
-        assert!(
-            matches!(errors.as_slice(), [error] if error.starts_with(code)),
-            "{code}: {errors:?}"
+        let refused = refused(&app);
+        assert_eq!(
+            refused.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+            refused_mods,
+            "{code}"
         );
+        assert!(
+            refused.iter().all(|(_, reason)| reason.contains(code)),
+            "{code}: {refused:?}"
+        );
+        assert!(nova_world_errors(&app).is_empty(), "{code}");
+        // A refused mod's plate is gone; an unrefused `.nova` override stays.
+        let mut expected = vec![("base".to_string(), "Plate".to_string())];
+        if !refused_mods.contains(&"refit") {
+            expected.push(("refit".to_string(), "Refit Plate".to_string()));
+        }
+        assert_eq!(plate_packs(&app), expected, "{code}");
     }
 }
 
@@ -287,7 +300,7 @@ fn a_nova_section_override_of_a_ron_dependency_wins_the_registry_in_dependency_o
 }
 
 #[test]
-fn a_section_presentation_in_a_world_without_nova_sections_refuses_the_load() {
+fn a_section_presentation_in_a_world_without_nova_sections_refuses_its_mod() {
     let tmp = TempDir::new().expect("create temp asset dir");
     let root = tmp.path();
     write_asset(root, "base/plate.content.ron", &ron_plate("Plate"));
@@ -311,12 +324,7 @@ fn a_section_presentation_in_a_world_without_nova_sections_refuses_the_load() {
         ])"#,
     );
     let app = load_catalog_and_merge(root, &["base", "refit"]);
-    assert_eq!(
-        nova_world_errors(&app),
-        [
-            "ERR[orphan_section_presentation]: mod `refit` dresses section `base/plate`, which no \
-          .nova section declares"
-        ]
-    );
-    assert!(!app.world().contains_resource::<LoadedSectionPacks>());
+    assert_refused(&app, "refit", "ERR[orphan_section_presentation]");
+    assert!(nova_world_errors(&app).is_empty());
+    assert!(app.world().contains_resource::<LoadedSectionPacks>());
 }

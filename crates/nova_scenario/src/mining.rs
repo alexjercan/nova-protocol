@@ -1447,7 +1447,7 @@ mod tests {
         };
         let file = parse_nova(
             r#"
-item demo/ore { name = "Ore", description = "Ore", mass_g = 600 }
+item demo/ore { name = "Ore", description = "Ore", category = material, mass_g = 600 }
 asteroid demo/rock { kind = rock }
 cargo demo/drop { items = [{ item = demo/ore, qty = 4 }] }
 on OnAsteroidMined {
@@ -1482,6 +1482,7 @@ on OnAsteroidMined {
         world.insert_resource(GameNovaWorld(
             compile_world(&[ModPackage {
                 id: "demo".into(),
+                namespace: "demo".into(),
                 dependencies: vec![],
                 external: Vec::new(),
                 files: vec![file],
@@ -1547,6 +1548,7 @@ on OnAsteroidMined {
         app.insert_resource(GameNovaWorld(
             compile_world(&[ModPackage {
                 id: "demo".into(),
+                namespace: "demo".into(),
                 dependencies: vec![],
                 external: Vec::new(),
                 files: vec![file],

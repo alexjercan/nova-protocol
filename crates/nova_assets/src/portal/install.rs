@@ -610,6 +610,7 @@ pub(super) fn on_uninstall_portal_mod(
 pub(super) fn start_commit(tx: &Sender<PortalMsg>, install: ActiveInstall, _dir: ()) {
     let ActiveInstall { entry, files, .. } = install;
     let record = InstalledModRecord {
+        namespace: None,
         id: entry.id,
         version: entry.version,
         bundle: entry.bundle,
@@ -646,6 +647,7 @@ pub(super) fn start_commit(
         .spawn(async move {
             let ActiveInstall { entry, files, .. } = install;
             let record = InstalledModRecord {
+                namespace: None,
                 id: entry.id,
                 version: entry.version,
                 bundle: entry.bundle,

@@ -5038,6 +5038,7 @@ dependencies = [
  "nova_gameplay",
  "nova_hud",
  "nova_input",
+ "nova_lang",
  "nova_mod_format",
  "nova_modding",
  "nova_scenario",

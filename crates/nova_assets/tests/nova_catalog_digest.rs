@@ -113,6 +113,7 @@ const IRON_ORE_OVERLAY: &str = r#"
 item base/iron_ore {
   name = "Iron Ore"
   description = "Frontier ore."
+  category = material
   mass_g = 600
   target_price_cr = 18
 }
@@ -152,7 +153,18 @@ fn only_the_effective_nova_declaration_moves_the_catalog_digest() {
 }
 
 #[test]
-fn a_nova_world_that_does_not_compile_publishes_no_catalog_digest() {
+fn a_base_nova_world_that_does_not_compile_publishes_no_catalog_digest() {
+    let broken = digest_after(|root| {
+        replace(root, "base/items.nova", "mass_g = 500", "mass_g = 0");
+    });
+    assert_eq!(
+        broken, None,
+        "no save may pin a catalog that did not compile"
+    );
+}
+
+#[test]
+fn a_mod_whose_nova_does_not_compile_is_refused_and_the_digest_covers_the_rest() {
     let broken = digest_after(|root| {
         replace(
             root,
@@ -160,11 +172,15 @@ fn a_nova_world_that_does_not_compile_publishes_no_catalog_digest() {
             "item = base/steel",
             "item = base/no_such_item",
         );
-    });
-    assert_eq!(
-        broken, None,
-        "no save may pin a catalog that did not compile"
-    );
+    })
+    .expect("the base still publishes a digest");
+    let tmp = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).expect("create temp asset dir");
+    write_base_and_frontier(tmp.path());
+    let base_only = load_catalog_and_merge(tmp.path(), &["base"])
+        .world()
+        .resource::<LoadedSectionPacks>()
+        .digest;
+    assert_eq!(broken, base_only, "the refused mod plays no part");
 }
 
 /// Append to the frontier mod an exact copy of the base declaration that

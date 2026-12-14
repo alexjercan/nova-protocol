@@ -29,7 +29,7 @@ fn generates_default_metas_for_every_loader() {
         ("scenarios/level.content.ron", "[]"),
         (
             "mods/demo.nova",
-            r#"item demo/ore { name = "Ore", description = "Raw ore", mass_g = 100 }"#,
+            r#"item demo/ore { name = "Ore", description = "Raw ore", category = material, mass_g = 100 }"#,
         ),
         ("mods/base.bundle.ron", r#"(content: ["demo.nova"])"#),
         ("mods.catalog.ron", "[]"),

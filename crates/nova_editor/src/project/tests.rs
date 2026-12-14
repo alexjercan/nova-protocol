@@ -130,15 +130,15 @@ fn open_id(app: &App) -> String {
     data(app).open.clone().expect("a scenario is open").id
 }
 
-/// The whole mod, as text, by file.
+/// The whole mod, as the text a save writes, by file.
 pub(crate) fn written(data: &ProjectData) -> BTreeMap<String, String> {
     data.files
         .iter()
         .map(|file| {
-            let items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+            let bytes = store::file_bytes(file).expect("the file writes");
             (
                 file.path.clone(),
-                serialize_content(&items).expect("the items serialize"),
+                String::from_utf8(bytes).expect("a content file is text"),
             )
         })
         .collect()
@@ -184,6 +184,12 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
                 for item in parse_content(&bytes).expect("a shipped file parses") {
                     found.entry(item.kind()).or_insert(item);
                 }
+            } else if path.to_string_lossy().ends_with(".nova") {
+                let text = std::fs::read_to_string(&path).expect("a .nova file reads");
+                let parsed = nova_lang::prelude::parse_nova(&text).expect("a shipped file parses");
+                for item in nova_assets::lift_nova_file(&parsed).content {
+                    found.entry(item.kind()).or_insert(item);
+                }
             }
         }
     }
@@ -196,6 +202,37 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     );
     found.remove("scenario");
     found.into_values().collect()
+}
+
+/// A new item is a `.nova` item in the publish namespace, saved to the mod's
+/// `.nova` file, and the index record names that namespace for the load.
+#[test]
+fn a_new_item_saves_as_nova_in_its_publish_namespace_and_reads_back() {
+    let _disk = disk();
+    let mut app = project_app();
+    new_mod(&mut app, "editor_red-run");
+    crate::asset::verbs::add_asset(app.world_mut(), "item", None);
+    app.update();
+    let id = data(&app)
+        .items()
+        .find(|item| item.kind() == "item")
+        .expect("an item was added")
+        .id()
+        .to_string();
+    assert!(id.starts_with("red_run/"), "{id}");
+    write_project(app.world().resource::<ModProject>()).expect("the mod writes");
+
+    let source = read_mod_file("editor_red-run", "editor_red-run.nova").expect("the .nova file");
+    let source = String::from_utf8(source).expect("a .nova file is text");
+    assert!(source.contains(&format!("item {id} {{")), "{source}");
+    let record = mod_cache::read_index()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|record| record.id == "editor_red-run")
+        .expect("the record");
+    assert_eq!(record.namespace.as_deref(), Some("red_run"));
+    let back = read_project("editor_red-run").expect("the mod reads back");
+    assert_eq!(written(&back.data), written(&data(&app)));
 }
 
 /// Kinds the editor cannot edit ride through a save untouched: a mod holding one
@@ -216,6 +253,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
         project.edit().files.push(ContentFile {
             path: "packs/kept.content.ron".to_string(),
             items: kept.into_iter().map(Arc::new).collect(),
+            kept: Default::default(),
         });
     }
     let before = written(&data(&app));
@@ -1148,6 +1186,7 @@ fn old_layout(app: &mut App, bare: bool) -> ProjectData {
     old.files = vec![ContentFile {
         path: content_file("editor_old"),
         items: items.into_iter().map(Arc::new).collect(),
+        kept: Default::default(),
     }];
     old
 }
@@ -1335,6 +1374,7 @@ fn a_failed_save_keeps_the_old_manifest() {
     let extra = ContentFile {
         path: "blocked.content.ron".to_string(),
         items: vec![],
+        kept: Default::default(),
     };
     Arc::make_mut(&mut project.data).files.push(extra);
     mod_cache::prelude::store_mod_files(

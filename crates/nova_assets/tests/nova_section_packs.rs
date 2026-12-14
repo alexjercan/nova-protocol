@@ -5,7 +5,6 @@ use std::path::Path;
 
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameNovaWorld;
-use nova_scenario::prelude::ContentIssues;
 use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
@@ -122,16 +121,11 @@ fn a_nova_section_with_a_socket_on_its_exit_face_refuses_the_load() {
     let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
     assert!(!app.world().contains_resource::<LoadedSectionPacks>());
     assert!(!app.world().contains_resource::<GameNovaWorld>());
-    let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors(NOVA_WORLD_ISSUES_KEY);
+    let fatal = &app.world().resource::<FatalAssetFailure>().detail;
     assert!(
-        errors.iter().any(|issue| {
-            issue.message.contains("base/turret")
-                && issue
-                    .message
-                    .contains("carries a socket on the face it fires through")
-        }),
-        "{errors:?}"
+        fatal.contains("base/turret")
+            && fatal.contains("carries a socket on the face it fires through"),
+        "{fatal}"
     );
 }
 

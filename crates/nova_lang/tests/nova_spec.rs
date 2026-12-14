@@ -41,6 +41,7 @@ mod "base"
 item base/iron_ore {
   name = "Iron Ore"
   description = "Unrefined ferric asteroid rock."
+  category = material
   mass_g = 500
   target_price_cr = 18
 }
@@ -48,6 +49,7 @@ item base/iron_ore {
 item base/carbon {
   name = "Carbon"
   description = "Graphite and hydrocarbon dust."
+  category = material
   mass_g = 400
   target_price_cr = 22
 }
@@ -55,30 +57,35 @@ item base/carbon {
 item base/iron_plate {
   name = "Iron Plate"
   description = "Rolled structural iron sheet."
+  category = parts
   mass_g = 900
 }
 
 item base/steel {
   name = "Steel"
   description = "Alloyed iron-carbon hull plate."
+  category = parts
   mass_g = 1100
 }
 
 item base/thruster_nozzle {
   name = "Thruster Nozzle"
   description = "Reaction-chamber bell forged from steel."
+  category = parts
   mass_g = 4500
 }
 
 item base/research_pack {
   name = "Research Pack"
   description = "Standardized engineering telemetry cartridge."
+  category = material
   mass_g = 1500
 }
 
 item base/repair_kit {
   name = "Repair Kit"
   description = "Emergency nanite hull patch."
+  category = material
   mass_g = 2000
   target_price_cr = 120
 }
@@ -86,6 +93,7 @@ item base/repair_kit {
 item base/ammo_slug {
   name = "Autocannon Slug"
   description = "Tungsten-jacketed ballistic round."
+  category = ammo
   mass_g = 150
   target_price_cr = 8
 }
@@ -475,6 +483,7 @@ mod "frontier"
 item frontier/ion_core {
   name = "Ion Core"
   description = "Electrostatic propellant core."
+  category = parts
   mass_g = 3200
   target_price_cr = 420
 }
@@ -549,6 +558,7 @@ fn parse_files(sources: &[&str]) -> Vec<NovaFile> {
 fn compile_base_and_frontier() -> CompiledWorld {
     let base = ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: ron_styles(&["base/industrial"]),
         files: parse_files(&[
@@ -563,6 +573,7 @@ fn compile_base_and_frontier() -> CompiledWorld {
     };
     let frontier = ModPackage {
         id: "frontier".to_string(),
+        namespace: "frontier".to_string(),
         dependencies: vec!["base".to_string()],
         external: Vec::new(),
         files: parse_files(&[FRONTIER_MOD_NOVA]),
@@ -921,6 +932,7 @@ on OnAsteroidMined {
     );
     let world = compile_world(&[ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: ron_styles(&["base/industrial"]),
         files,
@@ -983,6 +995,7 @@ mod "{header}"
 item shared/widget {{
   name = "{name}"
   description = "A widget"
+  category = material
   mass_g = 100
   target_price_cr = 10
 }}
@@ -993,6 +1006,7 @@ item shared/widget {{
 fn package(id: &str, dependencies: &[&str], sources: &[&str]) -> ModPackage {
     ModPackage {
         id: id.to_owned(),
+        namespace: id.to_owned(),
         dependencies: dependencies.iter().map(|dep| (*dep).to_owned()).collect(),
         external: Vec::new(),
         files: parse_files(sources),
@@ -1074,6 +1088,7 @@ fn an_override_targets_external_declarations_of_the_namespace_owner() {
     };
     let base = ModPackage {
         id: "base".to_owned(),
+        namespace: "base".to_owned(),
         dependencies: Vec::new(),
         external: vec![
             target(DeclarationType::Item, "base/widget"),
@@ -1132,16 +1147,19 @@ mod "base"
 item base/dup {
   name = "First"
   description = "A"
+  category = material
   mass_g = 100
 }
 item base/dup {
   name = "Second"
   description = "B"
+  category = material
   mass_g = 100
 }
 "#;
     let pkg = ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[src]),
@@ -1160,12 +1178,14 @@ mod "base"
 item base/ore {
   name = "Ore"
   description = "Raw"
+  category = material
   mass_g = 500
   target_price_cr = 10
 }
 item base/alloy {
   name = "Alloy"
   description = "Two recipes, no explicit target_price_cr"
+  category = material
   mass_g = 500
 }
 recipe base/alloy_a {
@@ -1219,6 +1239,7 @@ faction_profile base/f {
 "##;
     let pkg = ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: ron_styles(&["base/s"]),
         files: parse_files(&[src]),
@@ -1237,6 +1258,7 @@ mod "base"
 item base/plate {
   name = "Plate"
   description = "Structural plate."
+  category = parts
   mass_g = 900
 }
 section base/hull {
@@ -1256,6 +1278,7 @@ recipe base/assemble_hull {
     let compile = |src: &str| {
         compile_world(&[ModPackage {
             id: "base".to_string(),
+            namespace: "base".to_string(),
             dependencies: vec![],
             external: Vec::new(),
             files: parse_files(&[src]),
@@ -1299,6 +1322,7 @@ station base/bad_station {
 "#;
     let pkg = ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[src]),
@@ -1320,6 +1344,7 @@ mod "base"
 item base/heavy_ingot {
   name = "Heavy Ingot"
   description = "Dense ingot"
+  category = material
   mass_g = 60000
   target_price_cr = 100
 }
@@ -1374,6 +1399,7 @@ start_role base/overloaded {
 "##;
     let pkg = ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: ron_styles(&["base/s"]),
         files: parse_files(&[src]),
@@ -1398,6 +1424,7 @@ job base/outlaw_raid {
 "#;
     let package = |source: &str| ModPackage {
         id: "base".to_owned(),
+        namespace: "base".to_owned(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[source]),
@@ -1421,6 +1448,7 @@ mod "base"
 item base/pack {
   name = "Pack"
   description = "Pack"
+  category = material
   mass_g = 100
   target_price_cr = 10
 }
@@ -1441,6 +1469,7 @@ research base/b {
 "#;
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[cycle_src]),
@@ -1456,12 +1485,14 @@ mod "base"
 item base/ore {
   name = "Ore"
   description = "Ore"
+  category = material
   mass_g = 100
   target_price_cr = 10
 }
 item base/secret_pack {
   name = "Secret Pack"
   description = "Deadlocked pack"
+  category = material
   mass_g = 100
 }
 recipe base/make_secret {
@@ -1478,6 +1509,7 @@ research base/self_locked {
 "#;
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[lock_src]),
@@ -1657,6 +1689,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         files.push(parse_nova(handler).expect("the handler parses"));
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
+            namespace: "base".to_string(),
             dependencies: vec![],
             external: ron_styles(&["base/industrial"]),
             files,
@@ -1705,6 +1738,7 @@ fn faction_profile_pools_the_world_does_not_read_fail_at_their_declaration() {
         files.push(parse_nova(profile).expect("the profile parses"));
         let errs = compile_world(&[ModPackage {
             id: "base".to_string(),
+            namespace: "base".to_string(),
             dependencies: vec![],
             external: ron_styles(&["base/industrial"]),
             files,
@@ -1753,6 +1787,7 @@ start_role base/bad_role {
 "#;
     let errs = compile_world(&[ModPackage {
         id: "base".to_string(),
+        namespace: "base".to_string(),
         dependencies: vec![],
         external: Vec::new(),
         files: parse_files(&[src]),
@@ -1781,7 +1816,15 @@ fn parser_rejects_removed_legacy_fields() {
     let legacy_cases = [
         (
             "stack on item",
-            r#"item base/x { name = "X", description = "X", mass_g = 10, stack = 99 }"#,
+            r#"item base/x { name = "X", description = "X", category = material, mass_g = 10, stack = 99 }"#,
+        ),
+        (
+            "item without category",
+            r#"item base/x { name = "X", description = "X", mass_g = 10 }"#,
+        ),
+        (
+            "unknown item category",
+            r#"item base/x { name = "X", description = "X", category = trade_good, mass_g = 10 }"#,
         ),
         (
             "tier on recipe",
@@ -1843,6 +1886,7 @@ fn parser_rejects_removed_legacy_fields() {
 
     // The section and asteroid cases differ from these by one field or argument.
     for valid in [
+        r#"item base/x { name = "X", description = "X", category = contraband, mass_g = 10 }"#,
         r#"section base/h { name = "H", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = hull() }"#,
         r#"section base/c { name = "C", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = controller(torque = 10, steering_lag = 0.5s) }"#,
         r#"section base/m { name = "M", description = "D", health = 1, density = 1, collider = cuboid(1, 1, 1), link_points = all_six_faces(), kind = mining(range_m = 1, pulse_interval = 1s, carve_radius_cells = 1) }"#,
@@ -1896,6 +1940,7 @@ mod "base"
 item base/a {
   name = "Alpha \"One\"\nLine 2"
   description = "Tab\tand\\slash"
+  category = material
   mass_g = 1_500 // trailing comment
   target_price_cr = 100
 }

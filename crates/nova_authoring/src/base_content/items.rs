@@ -2,7 +2,7 @@
 //! repairs and mining use.
 //!
 //! An item is content like a section is content, so this file is a builder -
-//! `content gen` serializes it into `assets/base/items/base.content.ron`. A
+//! `content gen` writes it as `.nova` into `assets/base/items/base.nova`. A
 //! mod adds items under its own ids, and a mod that depends on another pack
 //! may replace that pack's whole item.
 //!

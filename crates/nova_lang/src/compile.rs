@@ -14,8 +14,12 @@ use crate::{
 /// A single mod package consisting of its mod ID, declared dependencies, and parsed `.nova` files.
 #[derive(Clone, Debug)]
 pub struct ModPackage {
-    /// Mod namespace ID (e.g. `"base"`, `"frontier"`).
+    /// Mod ID (e.g. `"base"`, `"frontier"`).
     pub id: String,
+    /// The ID namespace the mod owns: a declaration `<namespace>/<name>`
+    /// defines, any other namespace overrides. The loader sets it from
+    /// install metadata the mod does not author, never from its content.
+    pub namespace: String,
     /// Direct dependencies (e.g. `["base"]`).
     pub dependencies: Vec<String>,
     /// Parsed `.nova` files belonging to this mod, in manifest order.
@@ -423,6 +427,49 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         }
         dep_map.insert(pkg.id.clone(), transitive);
     }
+    // The namespaces each mod's dependencies own. Two mods may not own one.
+    let mut namespace_owner: BTreeMap<&str, &str> = BTreeMap::new();
+    for pkg in packages {
+        if let Some(other) = namespace_owner.insert(&pkg.namespace, &pkg.id) {
+            errors.push(CompileError::new(
+                "namespace_collision",
+                format!(
+                    "mods `{other}` and `{}` both own namespace `{}`",
+                    pkg.id, pkg.namespace
+                ),
+            ));
+            locate_errors(
+                &mut errors[..],
+                &DeclarationSource {
+                    package: pkg.id.clone(),
+                    file: 0,
+                    span: Span::default(),
+                },
+            );
+            return Err(errors);
+        }
+    }
+    let namespace_of: BTreeMap<&str, &str> = packages
+        .iter()
+        .map(|pkg| (pkg.id.as_str(), pkg.namespace.as_str()))
+        .collect();
+    let dep_namespaces: BTreeMap<String, BTreeSet<String>> = dep_map
+        .iter()
+        .map(|(id, deps)| {
+            let owned = deps
+                .iter()
+                .map(|dep| {
+                    namespace_of
+                        .get(dep.as_str())
+                        .copied()
+                        .unwrap_or(dep)
+                        .to_owned()
+                })
+                .collect();
+            (id.clone(), owned)
+        })
+        .collect();
+    let own_namespace = |id: &str| namespace_of.get(id).copied().unwrap_or(id).to_owned();
 
     let mut pricing = PricingConsts::default();
     let mut salvage = SalvageConsts::default();
@@ -460,7 +507,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     let mut defined: BTreeMap<String, BTreeSet<&'static str>> = BTreeMap::new();
     for pkg in packages {
         for decl in &pkg.external {
-            if SlashId::new(decl.id.as_str()).namespace() == pkg.id {
+            if SlashId::new(decl.id.as_str()).namespace() == pkg.namespace {
                 defined
                     .entry(decl.id.clone())
                     .or_default()
@@ -480,16 +527,17 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         if owned {
             let start = errs.len();
             let namespace = SlashId::new(id).namespace().to_owned();
-            if namespace == *mod_id {
+            let owned = own_namespace(mod_id);
+            if namespace == owned {
                 defined.entry(id.to_owned()).or_default().insert(kind);
-            } else if !dep_map
+            } else if !dep_namespaces
                 .get(mod_id)
                 .is_some_and(|deps| deps.contains(&namespace))
             {
                 errs.push(CompileError::new(
                     "foreign_namespace",
                     format!(
-                        "mod `{mod_id}` declares {kind} `{id}`, but namespace `{namespace}` is neither `{mod_id}` nor one of its dependencies"
+                        "mod `{mod_id}` declares {kind} `{id}`, but namespace `{namespace}` is neither `{owned}` nor one of its dependencies"
                     ),
                 ));
             } else {

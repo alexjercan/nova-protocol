@@ -40,8 +40,8 @@ use nova_scenario::prelude::{
 };
 
 use self::{
-    ids::{namespace_of, scenario_id},
-    store::{bundle_file, content_file, new_meta},
+    ids::{is_nova_kind, namespace_of, scenario_id},
+    store::{bundle_file, content_file, new_meta, nova_file},
 };
 use crate::{bundle::is_layout, config::EditorViewType, template::ScenarioTemplate};
 
@@ -126,12 +126,34 @@ impl KindRow {
 ///
 /// Items are shared with every snapshot that holds them, and an unchanged item
 /// stays the same `Arc`, which is how a save knows a file needs no rewrite.
+///
+/// A `.nova` file ([`is_nova_file`]) holds only the kinds [`is_nova_kind`]
+/// names, lifted into `items`; its other declarations ride in `kept`.
 #[derive(Debug, Clone)]
 pub(crate) struct ContentFile {
     /// Relative to the mod's directory.
     pub(crate) path: String,
-    /// The items, of any kind.
+    /// The items, of any kind a file of this format holds.
     pub(crate) items: Vec<Arc<Content>>,
+    /// The `.nova` declarations the editor does not lift, written back after
+    /// the items. Empty for a RON file.
+    pub(crate) kept: Arc<Vec<nova_lang::ast::Decl>>,
+}
+
+impl ContentFile {
+    /// An empty file at `path`.
+    pub(crate) fn new(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            items: vec![],
+            kept: Arc::default(),
+        }
+    }
+}
+
+/// Whether the content file at `path` is `.nova` source rather than RON.
+pub(crate) fn is_nova_file(path: &str) -> bool {
+    path.ends_with(".nova")
 }
 
 /// Everything about a mod an undo step can change.
@@ -334,15 +356,26 @@ impl ProjectData {
         }
     }
 
-    /// Add `item` at the end of the first file, or of a new `file`.
+    /// Add `item` at the end of the first file of `file`'s format, or of a
+    /// new `file`.
     pub(crate) fn add_item(&mut self, item: Content, file: &str) {
-        if self.files.is_empty() {
-            self.files.push(ContentFile {
-                path: file.to_string(),
-                items: vec![],
-            });
+        let at = self.file_of_format(file);
+        self.files[at].items.push(Arc::new(item));
+    }
+
+    /// The first file of `file`'s format (`.nova` or RON), made at `file`
+    /// when the mod holds none.
+    fn file_of_format(&mut self, file: &str) -> usize {
+        let nova = is_nova_file(file);
+        if let Some(at) = self
+            .files
+            .iter()
+            .position(|held| is_nova_file(&held.path) == nova)
+        {
+            return at;
         }
-        self.files[0].items.push(Arc::new(item));
+        self.files.push(ContentFile::new(file));
+        self.files.len() - 1
     }
 
     /// Remove the item of this kind and id.
@@ -451,15 +484,10 @@ impl ProjectData {
         let (at_file, at_place) = match self.locate(SCENARIO_KIND, id) {
             Some(found) => found,
             None => {
-                if self.files.is_empty() {
-                    self.files.push(ContentFile {
-                        path: file.to_string(),
-                        items: vec![],
-                    });
-                }
-                let items = &mut self.files[0].items;
+                let at = self.file_of_format(file);
+                let items = &mut self.files[at].items;
                 items.push(Arc::new(Content::Scenario(scenario.clone())));
-                (0, items.len() - 1)
+                (at, items.len() - 1)
             }
         };
         // An item that came back the same keeps its `Arc`, and so its file keeps
@@ -626,6 +654,17 @@ impl ModProject {
         content_file(self.id.as_deref().unwrap_or(&self.namespace))
     }
 
+    /// The file a new item of `kind` goes in, when the mod holds no file of
+    /// its format.
+    pub(crate) fn file_for(&self, kind: &str) -> String {
+        let stem = self.id.as_deref().unwrap_or(&self.namespace);
+        if is_nova_kind(kind) {
+            nova_file(stem)
+        } else {
+            content_file(stem)
+        }
+    }
+
     /// Whether `file` is on disk as it stands.
     #[cfg_attr(
         target_arch = "wasm32",
@@ -637,6 +676,7 @@ impl ModProject {
         };
         disk.files.iter().any(|held| {
             held.path == file.path
+                && Arc::ptr_eq(&held.kept, &file.kept)
                 && held.items.len() == file.items.len()
                 && held
                     .items

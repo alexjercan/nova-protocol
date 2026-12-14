@@ -104,13 +104,33 @@ pub(crate) fn local_id(published: &str) -> String {
     format!("{EDITOR_ID_PREFIX}{published}")
 }
 
+/// Whether a mod writes content `kind` as `.nova`. Its ids are then
+/// `<namespace>/<name>`, which the compiler checks against the namespace the
+/// install record says the mod owns.
+pub(crate) fn is_nova_kind(kind: &str) -> bool {
+    kind == "item"
+}
+
+/// What the ids of `kind` in mod `namespace` start with: `<namespace>/` for a
+/// `.nova` kind, `<namespace>__` for a RON kind. The namespace is the publish
+/// id's, `-` spelled `_`, so a local save and its package own one namespace.
+pub(crate) fn id_prefix(namespace: &str, kind: &str) -> String {
+    let separator = if is_nova_kind(kind) { "/" } else { "__" };
+    format!("{}{separator}", namespace.replace('-', "_"))
+}
+
 /// A new scenario id under `namespace`, past every id in `taken`.
 pub(crate) fn scenario_id(namespace: &str, name: &str, taken: &HashSet<String>) -> String {
+    asset_id(namespace, "scenario", name, taken)
+}
+
+/// A new id of `kind` under `namespace`, past every id in `taken`.
+pub(crate) fn asset_id(namespace: &str, kind: &str, name: &str, taken: &HashSet<String>) -> String {
     let stem = match slug(name) {
-        slug if slug.is_empty() => "scenario".to_string(),
+        slug if slug.is_empty() => kind.to_string(),
         slug => slug.replace('-', "_"),
     };
-    let first = format!("{}__{stem}", namespace.replace('-', "_"));
+    let first = format!("{}{stem}", id_prefix(namespace, kind));
     if !taken.contains(&first) {
         return first;
     }
@@ -184,6 +204,13 @@ mod tests {
 
         assert!(is_taken("editor_a-b", &known));
         assert!(!is_taken("editor_a-c", &known));
+    }
+
+    #[test]
+    fn a_minted_item_id_is_a_nova_id_in_the_publish_namespace() {
+        let id = asset_id("red-run", "item", "Hull Plate", &HashSet::new());
+
+        assert_eq!(id, "red_run/hull_plate");
     }
 
     #[test]

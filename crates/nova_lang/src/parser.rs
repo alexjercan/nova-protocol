@@ -445,6 +445,7 @@ impl Parser {
         self.expect(&TokenKind::LBrace, "`{`")?;
         let mut name = None;
         let mut description = None;
+        let mut category = None;
         let mut mass_g = None;
         let mut target_price_cr = None;
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
@@ -453,12 +454,26 @@ impl Parser {
             match field.as_str() {
                 "name" => name = Some(self.expect_str()?),
                 "description" => description = Some(self.expect_str()?),
+                "category" => {
+                    let (keyword, ksp) = self.expect_ident("item category")?;
+                    category = Some(ItemCategoryType::from_keyword(&keyword).ok_or_else(|| {
+                        ParseError {
+                            span: ksp,
+                            message: format!(
+                                "unknown item category `{keyword}` (expected one of {})",
+                                ItemCategoryType::ALL
+                                    .map(|category| format!("`{}`", category.keyword()))
+                                    .join(", ")
+                            ),
+                        }
+                    })?);
+                }
                 "mass_g" => mass_g = Some(self.expect_u64()?),
                 "target_price_cr" => target_price_cr = Some(self.expect_u64()?),
                 other => {
                     return Err(ParseError {
                         span: fsp,
-                        message: format!("unknown `item` field `{other}` (items carry only name, description, mass_g, target_price_cr)"),
+                        message: format!("unknown `item` field `{other}` (items carry only name, description, category, mass_g, target_price_cr)"),
                     });
                 }
             }
@@ -474,6 +489,10 @@ impl Parser {
             description: description.ok_or_else(|| ParseError {
                 span,
                 message: "`item` requires `description`".to_string(),
+            })?,
+            category: category.ok_or_else(|| ParseError {
+                span,
+                message: "`item` requires `category`".to_string(),
             })?,
             mass_g: mass_g.ok_or_else(|| ParseError {
                 span,

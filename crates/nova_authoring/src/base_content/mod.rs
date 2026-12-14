@@ -23,6 +23,7 @@ pub(crate) mod campaigns;
 pub(crate) mod cargo;
 pub(crate) mod consumables;
 pub(crate) mod encounters;
+pub(crate) mod events;
 pub(crate) mod items;
 pub(crate) mod jobs;
 pub(crate) mod lessons;

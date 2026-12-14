@@ -977,12 +977,13 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
     let _disk = disk();
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_original");
-    let part = "original__plate";
+    let part = "original/plate";
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
         let file = project.default_file();
+        let item_file = project.file_for("item");
         let held = project.edit();
-        held.add_item(item_named(part), &file);
+        held.add_item(item_named(part), &item_file);
         held.add_item(
             Content::Recipe(RecipeDesign {
                 id: "original__assembly".into(),
@@ -1003,7 +1004,7 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
             _ => None,
         })
         .expect("the assembly came");
-    assert_eq!(recipe.inputs, [("copied__plate".into(), 2)]);
+    assert_eq!(recipe.inputs, [("copied/plate".into(), 2)]);
 }
 
 /// A mod id may hold `-`, and a content id never does.

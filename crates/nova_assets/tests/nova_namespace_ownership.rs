@@ -1,7 +1,7 @@
 //! A `.nova` declaration outside its mod namespace overrides a declaration of
 //! a dependency, including a transitional RON one, through the production
 //! `register_bundles` merge. Every other foreign-namespace declaration and a
-//! header that names another mod refuse the `.nova` world.
+//! header that names another mod refuse that mod.
 
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::{GameItems, GameNovaWorld, ItemDesignId};
@@ -10,7 +10,7 @@ use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
 mod fixture;
-use fixture::{load_catalog_and_merge, write_asset};
+use fixture::{load_catalog_and_merge, refused, write_asset};
 
 /// A RON-only base with the item `base/plate`, a RON-only `relay` mod that
 /// depends on it, and the `.nova` mod `refit` that depends on `relay` and
@@ -73,6 +73,7 @@ fn item(header: &str, keyword: &str, id: &str) -> String {
 {keyword} {id} {{
   name = "Refit Plate"
   description = "A .nova plate."
+  category = material
   mass_g = 1200
   target_price_cr = 30
 }}
@@ -80,25 +81,23 @@ fn item(header: &str, keyword: &str, id: &str) -> String {
     )
 }
 
-/// The `.nova` world diagnostics after loading `refit_nova`, or `None` when
-/// the world compiled.
-fn nova_errors(refit_nova: &str) -> Option<Vec<String>> {
+/// Why the load refused `refit` after loading `refit_nova`, or `None` when
+/// every mod loaded.
+fn refit_refusal(refit_nova: &str) -> Option<String> {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_world(tmp.path(), refit_nova);
     let app = load_catalog_and_merge(tmp.path(), &["base", "relay", "refit"]);
-    let errors: Vec<String> = app
+    assert!(app
         .world()
         .resource::<ContentIssues>()
         .errors(NOVA_WORLD_ISSUES_KEY)
-        .iter()
-        .map(|issue| issue.message.clone())
-        .collect();
-    assert_eq!(
-        errors.is_empty(),
-        app.world().contains_resource::<GameNovaWorld>(),
-        "GameNovaWorld exists exactly when the world has no error: {errors:?}"
+        .is_empty());
+    let refused = refused(&app);
+    assert!(
+        refused.iter().all(|(id, _)| id == "refit"),
+        "only refit may be refused: {refused:?}"
     );
-    (!errors.is_empty()).then_some(errors)
+    refused.into_iter().next().map(|(_, reason)| reason)
 }
 
 #[test]
@@ -122,7 +121,7 @@ fn a_nova_item_overrides_a_ron_base_item_through_a_ron_only_dependency() {
 }
 
 #[test]
-fn a_foreign_namespace_declaration_without_a_dependency_target_refuses_the_world() {
+fn a_foreign_namespace_declaration_without_a_dependency_target_refuses_its_mod() {
     for (nova, code) in [
         (item("refit", "item", "base/ghost"), "missing_override_target"),
         (item("refit", "item", "nobody/plate"), "foreign_namespace"),
@@ -133,11 +132,8 @@ fn a_foreign_namespace_declaration_without_a_dependency_target_refuses_the_world
             "wrong_override_kind",
         ),
     ] {
-        let errors = nova_errors(&nova).unwrap_or_else(|| panic!("{code}: the world compiled"));
-        assert!(
-            matches!(errors.as_slice(), [error] if error.contains(&format!("ERR[{code}]"))),
-            "{code}: {errors:?}"
-        );
+        let reason = refit_refusal(&nova).unwrap_or_else(|| panic!("{code}: refit loaded"));
+        assert!(reason.contains(&format!("ERR[{code}]")), "{code}: {reason}");
     }
-    assert_eq!(nova_errors(&item("refit", "item", "refit/plate")), None);
+    assert_eq!(refit_refusal(&item("refit", "item", "refit/plate")), None);
 }

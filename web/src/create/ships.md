@@ -89,7 +89,7 @@ ShipPresentation((
 It resolves in dependency order like a
 [section presentation](../sections/#nova-sections). An id that is both a
 `.nova` ship and a `.nova` station takes one presentation for both. These
-faults refuse the whole `.nova` world at lint and at load:
+faults refuse the mod at lint and at load:
 `missing_ship_presentation`, `orphan_ship_presentation`,
 `duplicate_ship_presentation`, `foreign_ship_presentation` and
 `ship_presentation_collision`.

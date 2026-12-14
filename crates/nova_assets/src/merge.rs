@@ -20,7 +20,9 @@ pub mod prelude {
 pub const NOVA_WORLD_ISSUES_KEY: &str = "nova_world";
 
 mod canonical;
+pub(crate) mod lift;
 pub(crate) mod nova;
+mod nova_gate;
 pub(crate) mod overrides;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -142,6 +144,19 @@ pub fn register_bundles(
     // The walk reads a snapshot of the enabled set, because the section gate
     // below takes refused mods out of the live one.
     let enabled_now = enabled.clone();
+    // The `.nova` namespace each mod owns, from install metadata, never from
+    // the mod's own files.
+    let namespaces: HashMap<&str, String> = downloaded
+        .0
+        .iter()
+        .map(|m| (m.record.id.as_str(), m.record.owned_namespace()))
+        .collect();
+    let namespace_of = |id: &str| {
+        namespaces
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| crate::mod_cache::package_namespace(id))
+    };
     let mut ordered: Vec<(&str, &Handle<BundleAsset>)> = Vec::new();
     for active in enabled_bundles(
         catalog,
@@ -189,11 +204,41 @@ pub fn register_bundles(
         1 => errors[0].message.clone(),
         n => format!("{} (+{} more)", errors[0].message, n - 1),
     };
-    // A bundle that ships only `.nova` files and no legacy `*.content.ron`
-    // files is validated by `nova_lang::compile_world` below rather than by the
-    // legacy RON item gate.
-    let is_pure_nova_bundle =
-        |bundle: &BundleAsset| bundle.content.is_empty() && !bundle.nova_files.is_empty();
+    // The `.nova` gate: each bundle's dependency closure compiles on its own,
+    // as `content lint` does. Its faults join the bundle's errors below, and
+    // its projected `.nova` content joins the item rule.
+    let gate_packages: Vec<nova_gate::GatePackage<'_>> = ordered
+        .iter()
+        .filter_map(|(mod_id, handle)| {
+            let bundle = bundles.get(*handle)?;
+            let mut nova = Vec::with_capacity(bundle.nova_files.len());
+            let mut missing = Vec::new();
+            for nova_handle in &bundle.nova_files {
+                match nova_files.get(nova_handle) {
+                    Some(asset) => nova.push(asset.0.clone()),
+                    None => missing.push(
+                        nova_handle
+                            .path()
+                            .map_or_else(|| "<unknown>".to_string(), ToString::to_string),
+                    ),
+                }
+            }
+            Some(nova_gate::GatePackage {
+                id: mod_id,
+                namespace: namespace_of(mod_id),
+                dependencies: &bundle.meta.dependencies,
+                nova,
+                missing,
+                ron: bundle
+                    .content
+                    .iter()
+                    .filter_map(|handle| contents.get(handle))
+                    .flat_map(|content| content.0.iter())
+                    .collect(),
+            })
+        })
+        .collect();
+    let mut gate = nova_gate::gate(&gate_packages);
     // The item rule judges every loaded bundle at once: whether two packs may
     // define one item depends on both, never on which loaded first.
     // Recipes are judged with the items: a pack that replaces an item can
@@ -202,14 +247,12 @@ pub fn register_bundles(
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
-            if is_pure_nova_bundle(bundle) {
-                return None;
-            }
             let content: Vec<&Content> = bundle
                 .content
                 .iter()
                 .filter_map(|handle| contents.get(handle))
                 .flat_map(|content| content.0.iter())
+                .chain(gate.projected.get(*mod_id).into_iter().flatten())
                 .collect();
             Some(crate::items::ItemPack {
                 id: mod_id,
@@ -280,6 +323,17 @@ pub fn register_bundles(
             continue;
         };
         let mut errors = section_errors(mod_id, bundle, &contents);
+        errors.extend(
+            gate.faults
+                .remove(*mod_id)
+                .into_iter()
+                .flatten()
+                .map(|message| nova_scenario::prelude::LintIssue {
+                    severity: nova_scenario::prelude::LintSeverity::Error,
+                    scenario: mod_id.to_string(),
+                    message,
+                }),
+        );
         errors.extend(
             item_faults
                 .remove(*mod_id)
@@ -609,6 +663,7 @@ pub fn register_bundles(
         }
         nova_packages.push(nova_lang::compile::ModPackage {
             id: (*mod_id).to_string(),
+            namespace: namespace_of(mod_id),
             dependencies,
             files,
             external: items
@@ -1141,11 +1196,26 @@ fn nova_item_design(
         id: ItemDesignId::from(decl.id.as_str()),
         name: decl.name.clone(),
         about: decl.description.clone(),
-        category: ItemCategoryType::Material,
+        category: item_category(decl.category),
         mass_g: decl.mass_g.min(u64::from(u32::MAX)) as u32,
         target_price_cr: anchor_prices
             .get(&decl.id)
             .map(|&cr| cr.min(u64::from(u32::MAX)) as u32),
+    }
+}
+
+/// The runtime category of a `.nova` item category.
+pub(crate) fn item_category(category: nova_lang::ast::ItemCategoryType) -> ItemCategoryType {
+    use nova_lang::ast::ItemCategoryType as Nova;
+    match category {
+        Nova::Raw => ItemCategoryType::Raw,
+        Nova::Material => ItemCategoryType::Material,
+        Nova::Repair => ItemCategoryType::Repair,
+        Nova::Ammo => ItemCategoryType::Ammo,
+        Nova::Medical => ItemCategoryType::Medical,
+        Nova::Food => ItemCategoryType::Food,
+        Nova::Parts => ItemCategoryType::Parts,
+        Nova::Contraband => ItemCategoryType::Contraband,
     }
 }
 

@@ -368,7 +368,8 @@ skin styles, `ships/` owns the block hulls,
 `lessons.rs` owns the handbook screens, `start_roles.rs` owns the New Game
 start roles (generated into `assets/base/roles/base.content.ron`), and
 `items.rs` owns the item catalog (generated into
-`assets/base/items/base.content.ron`). The two UI themes are
+`assets/base/items/base.nova`), and `events.rs` owns the global handlers
+(generated into `assets/base/events/base.nova`). The two UI themes are
 built one level down, in `crates/nova_ui/src/theme/base.rs`, beside their
 format. If this page and the generated RON ever disagree, the RON is the
 truth and this page has a bug - the `content_ron_parity` test pins the RON to
