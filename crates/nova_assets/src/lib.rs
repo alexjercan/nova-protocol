@@ -28,6 +28,8 @@ pub use merge::nova::{
 };
 #[doc(inline)]
 pub use merge::nova_ron_section_clash;
+#[doc(inline)]
+pub use merge::overrides::{cross_format_faults, CrossFormatFault, NovaOverlay, OverridePack};
 mod mod_set;
 mod plugin;
 mod reload;

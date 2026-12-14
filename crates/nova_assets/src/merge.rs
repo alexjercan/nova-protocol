@@ -21,6 +21,7 @@ pub const NOVA_WORLD_ISSUES_KEY: &str = "nova_world";
 
 mod canonical;
 pub(crate) mod nova;
+pub(crate) mod overrides;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -643,6 +644,26 @@ pub fn register_bundles(
             .and_then(|compiled| {
                 let mut sections = Vec::new();
                 let projection = nova::project(&compiled).map_err(|error| vec![error.message])?;
+                let packs: Vec<overrides::OverridePack<'_>> = bundle_items
+                    .iter()
+                    .map(|(id, bundle, items)| overrides::OverridePack {
+                        id,
+                        dependencies: &bundle.meta.dependencies,
+                        ron: items.iter().collect(),
+                    })
+                    .collect();
+                let overlays: Vec<overrides::NovaOverlay<'_>> = projection
+                    .content
+                    .iter()
+                    .map(|entry| overrides::NovaOverlay {
+                        package: &entry.source.package,
+                        content: &entry.content,
+                    })
+                    .collect();
+                let faults = overrides::cross_format_faults(&packs, &overlays);
+                if !faults.is_empty() {
+                    return Err(faults.into_iter().map(|fault| fault.message).collect());
+                }
                 let global_events = projection.global_events;
                 let content = projection
                     .content
@@ -689,7 +710,6 @@ pub fn register_bundles(
                 for item in &content {
                     merge_content_item(item, &mut outcome);
                 }
-                outcome.hull_repairs.0.extend(compiled.hull_repairs.clone());
                 nova_gameplay = Ok(Some(compiled.gameplay()));
                 commands.insert_resource(GameNovaWorld(compiled));
                 commands.insert_resource(GlobalEventHandlers(global_events));

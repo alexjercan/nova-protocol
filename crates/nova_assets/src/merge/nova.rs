@@ -359,6 +359,12 @@ pub fn project(world: &CompiledWorld) -> Result<Projection<'_>, ProjectionError<
             source,
         });
     }
+    for (target, rule) in &world.hull_repairs {
+        content.push(ProjectedContent {
+            content: Content::HullRepair(rule.clone()),
+            source: world.named_source("hull_repair", &target.to_string()),
+        });
+    }
     Ok(Projection {
         content,
         global_events,

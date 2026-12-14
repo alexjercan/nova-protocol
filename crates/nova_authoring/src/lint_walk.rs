@@ -247,6 +247,10 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             })
         })
         .collect();
+    let ron_len: Vec<usize> = all.iter().map(|walked| walked.content.len()).collect();
+    // Each bundle's own effective `.nova` items, located, for the cross-format
+    // rule below: (bundle index, file, span, item).
+    let mut overlays: Vec<(usize, String, String, Content)> = Vec::new();
     for index in 0..all.len() {
         let bundle = &all[index];
         if bundle.nova.is_empty() {
@@ -317,6 +321,12 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                                     errors.push(diagnostic(entry.source, clash));
                                 }
                             }
+                            overlays.push((
+                                index,
+                                path(entry.source).to_owned(),
+                                entry.source.span.to_string(),
+                                entry.content.clone(),
+                            ));
                             content.push((path(entry.source).to_owned(), entry.content));
                         }
                     }
@@ -336,6 +346,49 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
         for (file, item) in content {
             all[index].add_content(file, item);
         }
+    }
+
+    // The cross-format rule over every walked bundle, as the item rule is:
+    // stricter than the load, which sees only the enabled mods. A fault is
+    // reported to the `.nova` bundle and to the RON bundle, at the `.nova`
+    // declaration.
+    let faults = {
+        let packs: Vec<nova_assets::OverridePack<'_>> = all
+            .iter()
+            .zip(&ron_len)
+            .map(|(walked, len)| nova_assets::OverridePack {
+                id: &walked.id,
+                dependencies: &walked.manifest.meta.dependencies,
+                ron: walked.content[..*len]
+                    .iter()
+                    .map(|(_, item)| item)
+                    .collect(),
+            })
+            .collect();
+        let nova: Vec<nova_assets::NovaOverlay<'_>> = overlays
+            .iter()
+            .map(|(index, _, _, item)| nova_assets::NovaOverlay {
+                package: &all[*index].id,
+                content: item,
+            })
+            .collect();
+        nova_assets::cross_format_faults(&packs, &nova)
+    };
+    for fault in faults {
+        let (index, file, span, _) = &overlays[fault.nova];
+        let owner = all[*index].id.clone();
+        let error = (
+            owner.clone(),
+            file.clone(),
+            format!("{owner}/{file}:{span}: {}", fault.message),
+        );
+        if let Some(ron) = all
+            .iter_mut()
+            .find(|walked| walked.id == fault.ron_pack && walked.id != owner)
+        {
+            ron.nova_errors.push(error.clone());
+        }
+        all[*index].nova_errors.push(error);
     }
 }
 
@@ -2143,10 +2196,7 @@ mod tests {
         }
     }
 
-    /// A RON-only base with the hull section `base/plate`, and `refit`, which
-    /// overrides it in `.nova`.
-    fn ron_base_and_nova_plate_override() -> [(tempfile::TempDir, WalkedBundle); 2] {
-        let plate = r#"[
+    const PLATE_RON: &str = r#"[
     Section((
         base: (
             id: "base/plate",
@@ -2162,7 +2212,8 @@ mod tests {
         kind: Hull((render_mesh: None)),
     )),
 ]"#;
-        let refit = r#"mod "refit"
+
+    const PLATE_NOVA: &str = r#"mod "refit"
 
 section base/plate {
   name = "Refit Plate"
@@ -2174,17 +2225,141 @@ section base/plate {
   kind = hull()
 }
 "#;
-        [
-            nova_bundle("base", &[], &[("sections.content.ron", plate)]),
-            nova_bundle("refit", &["base"], &[("refit.nova", refit)]),
-        ]
+
+    /// One fixture mod: its id, dependencies, and the name of the
+    /// `base/plate` it declares in RON and in `.nova`, if any. The same shape
+    /// as the AssetServer fixture in
+    /// `crates/nova_assets/tests/nova_cross_format_overrides.rs`.
+    #[derive(Clone, Copy)]
+    struct Plate<'a> {
+        id: &'a str,
+        deps: &'a [&'a str],
+        ron: Option<&'a str>,
+        nova: Option<&'a str>,
+    }
+
+    /// Walks and projects `mods`; the temp dirs live as long as the bundles.
+    fn walk_plates(mods: &[Plate<'_>]) -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
+        let mut dirs = Vec::new();
+        let mut bundles = Vec::new();
+        for plate in mods {
+            let ron = plate
+                .ron
+                .map(|name| PLATE_RON.replace("name: \"Plate\"", &format!("name: \"{name}\"")));
+            let nova = plate.nova.map(|name| {
+                PLATE_NOVA
+                    .replace("mod \"refit\"", &format!("mod \"{}\"", plate.id))
+                    .replace("Refit Plate", name)
+            });
+            let mut files = Vec::new();
+            if let Some(ron) = &ron {
+                files.push(("plate.content.ron", ron.as_str()));
+            }
+            if let Some(nova) = &nova {
+                files.push(("plate.nova", nova.as_str()));
+            }
+            let (dir, bundle) = nova_bundle(plate.id, plate.deps, &files);
+            dirs.push(dir);
+            bundles.push(bundle);
+        }
+        super::project_nova_bundles(&mut bundles);
+        (dirs, bundles)
+    }
+
+    fn base_plate() -> Plate<'static> {
+        Plate {
+            id: "base",
+            deps: &[],
+            ron: Some("Plate"),
+            nova: None,
+        }
+    }
+
+    /// A RON-only base with the hull section `base/plate`, and `refit`, which
+    /// overrides it in `.nova`.
+    fn ron_base_and_nova_plate_override() -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
+        walk_plates(&[
+            base_plate(),
+            Plate {
+                id: "refit",
+                deps: &["base"],
+                ron: None,
+                nova: Some("Refit Plate"),
+            },
+        ])
+    }
+
+    #[test]
+    fn nova_lint_refuses_a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve() {
+        for (mods, code, reported) in [
+            (
+                vec![
+                    Plate {
+                        id: "relay",
+                        deps: &[],
+                        ron: Some("Relay Plate"),
+                        nova: None,
+                    },
+                    Plate {
+                        id: "refit",
+                        deps: &[],
+                        ron: None,
+                        nova: Some("Refit Plate"),
+                    },
+                ],
+                "refit/plate.nova:3:1: ERR[id_collision]: section `base/plate` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
+                &["relay", "refit"][..],
+            ),
+            (
+                vec![
+                    Plate {
+                        id: "refit",
+                        deps: &[],
+                        ron: None,
+                        nova: Some("Refit Plate"),
+                    },
+                    Plate {
+                        id: "later",
+                        deps: &["refit"],
+                        ron: Some("Later Plate"),
+                        nova: None,
+                    },
+                ],
+                "refit/plate.nova:3:1: ERR[ron_overrides_nova]: RON section `base/plate` of mod `later` overrides the .nova declaration of mod `refit`",
+                &["refit", "later"][..],
+            ),
+            (
+                vec![Plate {
+                    id: "refit",
+                    deps: &[],
+                    ron: Some("Refit RON Plate"),
+                    nova: Some("Refit Plate"),
+                }],
+                "refit/plate.nova:3:1: ERR[cross_format_duplicate]: mod `refit` declares section `base/plate` in both .nova and RON",
+                &["refit"][..],
+            ),
+        ] {
+            let all: Vec<Plate<'_>> = std::iter::once(base_plate()).chain(mods).collect();
+            let (_dirs, bundles) = walk_plates(&all);
+            for bundle in &bundles {
+                let refused = bundle
+                    .nova_errors
+                    .iter()
+                    .any(|(_, _, message)| message.starts_with(code));
+                assert_eq!(
+                    refused,
+                    reported.contains(&bundle.id.as_str()),
+                    "{code}: {}: {:?}",
+                    bundle.id,
+                    bundle.nova_errors
+                );
+            }
+        }
     }
 
     #[test]
     fn nova_lint_refuses_a_nova_override_of_a_ron_section_like_the_load() {
-        let [(_base_dir, base), (_refit_dir, refit)] = ron_base_and_nova_plate_override();
-        let mut bundles = [base, refit];
-        super::project_nova_bundles(&mut bundles);
+        let (_dirs, bundles) = ron_base_and_nova_plate_override();
         let errors: Vec<&str> = bundles[1]
             .nova_errors
             .iter()
@@ -2192,7 +2367,7 @@ section base/plate {
             .collect();
         assert_eq!(
             errors,
-            ["refit/refit.nova:3:1: section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
+            ["refit/plate.nova:3:1: section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
         );
     }
 

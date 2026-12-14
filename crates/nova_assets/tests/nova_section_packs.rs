@@ -184,7 +184,7 @@ fn write_refit_mod(root: &Path, section_id: &str) {
 }
 
 #[test]
-fn a_ron_section_and_a_nova_section_with_one_id_publish_no_section_packs() {
+fn a_ron_section_with_its_own_id_lands_in_its_mod_pack_beside_nova_sections() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_and_frontier(tmp.path());
     write_refit_mod(tmp.path(), "refit/plate");
@@ -194,14 +194,4 @@ fn a_ron_section_and_a_nova_section_with_one_id_publish_no_section_packs() {
         .get_resource::<LoadedSectionPacks>()
         .expect("a RON section with its own id publishes section packs");
     assert_eq!(pack_section_ids(loaded, "refit"), ["refit/plate"]);
-
-    let tmp = TempDir::new().expect("create temp asset dir");
-    write_base_and_frontier(tmp.path());
-    write_refit_mod(tmp.path(), "frontier/ion_thruster");
-    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier", "refit"]);
-    assert!(
-        app.world().contains_resource::<GameNovaWorld>(),
-        "the .nova world itself compiled"
-    );
-    assert!(!app.world().contains_resource::<LoadedSectionPacks>());
 }

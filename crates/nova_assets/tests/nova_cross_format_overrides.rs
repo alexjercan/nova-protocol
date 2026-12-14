@@ -1,6 +1,9 @@
 //! `.nova` declarations that override RON declarations of a dependency,
 //! through the production `register_bundles` merge.
 
+use std::path::Path;
+
+use bevy::prelude::App;
 use nova_assets::prelude::*;
 use nova_gameplay::prelude::GameNovaWorld;
 use nova_scenario::prelude::ContentIssues;
@@ -80,4 +83,145 @@ fn a_nova_override_of_a_ron_base_section_refuses_the_open_world_loudly() {
         errors,
         ["section 'base/plate' is declared in .nova by mod 'refit' and in RON by mod 'base'"]
     );
+}
+
+/// One fixture mod: its id, dependencies, and the name of the `base/plate`
+/// it declares in RON and in `.nova`, if any.
+#[derive(Clone, Copy)]
+struct Plate<'a> {
+    id: &'a str,
+    deps: &'a [&'a str],
+    ron: Option<&'a str>,
+    nova: Option<&'a str>,
+}
+
+fn ron_plate(name: &str) -> String {
+    BASE_PLATE_RON.replace("name: \"Plate\"", &format!("name: \"{name}\""))
+}
+
+fn nova_plate(id: &str, name: &str) -> String {
+    REFIT_PLATE_NOVA
+        .replace("mod \"refit\"", &format!("mod \"{id}\""))
+        .replace("Refit Plate", name)
+}
+
+/// Writes `mods` (the first is the base game) and loads them all.
+fn load_plates(root: &Path, mods: &[Plate<'_>]) -> App {
+    let mut catalog = String::from("(mods: [\n");
+    for (index, plate) in mods.iter().enumerate() {
+        let dir = if index == 0 {
+            plate.id.to_owned()
+        } else {
+            format!("mods/{}", plate.id)
+        };
+        let mut files = Vec::new();
+        if let Some(name) = plate.ron {
+            write_asset(root, &format!("{dir}/plate.content.ron"), &ron_plate(name));
+            files.push("\"plate.content.ron\"".to_owned());
+        }
+        if let Some(name) = plate.nova {
+            write_asset(
+                root,
+                &format!("{dir}/plate.nova"),
+                &nova_plate(plate.id, name),
+            );
+            files.push("\"plate.nova\"".to_owned());
+        }
+        let deps: Vec<String> = plate.deps.iter().map(|dep| format!("\"{dep}\"")).collect();
+        write_asset(
+            root,
+            &format!("{dir}/{}.bundle.ron", plate.id),
+            &format!(
+                "(content: [{}], meta: (name: \"{}\", version: \"0.1.0\", dependencies: [{}]))",
+                files.join(", "),
+                plate.id,
+                deps.join(", ")
+            ),
+        );
+        catalog.push_str(&format!(
+            "(id: \"{}\", bundle: \"{dir}/{}.bundle.ron\", base: {}),\n",
+            plate.id,
+            plate.id,
+            index == 0
+        ));
+    }
+    catalog.push_str("])");
+    write_asset(root, "mods.catalog.ron", &catalog);
+    let enabled: Vec<&str> = mods.iter().map(|plate| plate.id).collect();
+    load_catalog_and_merge(root, &enabled)
+}
+
+fn nova_world_errors(app: &App) -> Vec<String> {
+    app.world()
+        .resource::<ContentIssues>()
+        .errors(NOVA_WORLD_ISSUES_KEY)
+        .iter()
+        .map(|issue| issue.message.clone())
+        .collect()
+}
+
+#[test]
+fn a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve_refuse_the_nova_world() {
+    let base = Plate {
+        id: "base",
+        deps: &[],
+        ron: Some("Plate"),
+        nova: None,
+    };
+    for (mods, code) in [
+        (
+            vec![
+                Plate {
+                    id: "relay",
+                    deps: &[],
+                    ron: Some("Relay Plate"),
+                    nova: None,
+                },
+                Plate {
+                    id: "refit",
+                    deps: &[],
+                    ron: None,
+                    nova: Some("Refit Plate"),
+                },
+            ],
+            "ERR[id_collision]: section `base/plate` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
+        ),
+        (
+            vec![
+                Plate {
+                    id: "refit",
+                    deps: &[],
+                    ron: None,
+                    nova: Some("Refit Plate"),
+                },
+                Plate {
+                    id: "later",
+                    deps: &["refit"],
+                    ron: Some("Later Plate"),
+                    nova: None,
+                },
+            ],
+            "ERR[ron_overrides_nova]: RON section `base/plate` of mod `later` overrides the .nova declaration of mod `refit`",
+        ),
+        (
+            vec![Plate {
+                id: "refit",
+                deps: &[],
+                ron: Some("Refit RON Plate"),
+                nova: Some("Refit Plate"),
+            }],
+            "ERR[cross_format_duplicate]: mod `refit` declares section `base/plate` in both .nova and RON",
+        ),
+    ] {
+        let tmp = TempDir::new().expect("create temp asset dir");
+        let all: Vec<Plate<'_>> = std::iter::once(base).chain(mods).collect();
+        let app = load_plates(tmp.path(), &all);
+        assert!(!app.world().contains_resource::<GameNovaWorld>(), "{code}");
+        assert!(!app.world().contains_resource::<LoadedSectionPacks>(), "{code}");
+        let errors = nova_world_errors(&app);
+        assert!(
+            matches!(errors.as_slice(), [error] if error.starts_with(code)),
+            "{code}: {errors:?}"
+        );
+    }
 }
