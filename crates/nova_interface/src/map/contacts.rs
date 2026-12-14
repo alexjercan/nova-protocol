@@ -121,18 +121,15 @@ pub struct MapContact {
     pub entity: Entity,
     /// What the contact is.
     pub kind: MapContactKind,
-    /// How the contact stands to the player apart from any objective: the
-    /// kind it reads once its marker and its jobs are gone. The detail's
-    /// `Wreck` tag takes its tone.
-    pub(crate) relation: MapContactKind,
     /// What the contact is drawn as.
     pub(crate) body: BodyIconType,
     /// The label (`SELF`, `ENEMY-1`, ...), as `assign_map_contact_codes`
     /// minted it, or a station's chart code. Unique except the bare `STN` of
     /// every station the chart has not found.
     pub code: String,
-    /// The contact's display name.
-    pub name: String,
+    /// The contact's name: `Faction / Ship` for a generated hull, else
+    /// its own name ([`ContactName`]).
+    pub name: ContactName,
     /// The contact's live world position, in engine units.
     pub world_pos: Vec3,
     /// Range from the player ship in world units - it is measured off live
@@ -165,6 +162,7 @@ pub struct MapContacts<'w, 's> {
             Option<&'static Name>,
             Has<NeutralizedMarker>,
             Has<DerelictShipMarker>,
+            Option<&'static HullIdentity>,
         ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
@@ -181,6 +179,7 @@ pub struct MapContacts<'w, 's> {
             Has<StationMarker>,
             Has<NeutralizedMarker>,
             Has<DerelictShipMarker>,
+            Option<&'static HullIdentity>,
         ),
         (With<SpaceshipRootMarker>, Without<PlayerSpaceshipMarker>),
     >,
@@ -374,17 +373,17 @@ impl MapContacts<'_, '_> {
             .unwrap_or((Entity::PLACEHOLDER, Vec3::ZERO));
 
         let mut contacts = Vec::new();
-        if let Some((_, _, name, neutralized, derelict)) = self.player.iter().next() {
-            let name = name
-                .map(|n| n.as_str().to_string())
-                .unwrap_or_else(|| "NOVA".to_string());
+        if let Some((_, _, name, neutralized, derelict, identity)) = self.player.iter().next() {
+            let name = ContactName::of(name, identity).unwrap_or_else(|| ContactName {
+                faction: None,
+                body: "NOVA".to_string(),
+            });
             let code = self
                 .code_for(player_entity, MapContactKind::OwnShip)
                 .expect("the own ship is always SELF");
             contacts.push(MapContact {
                 entity: player_entity,
                 kind: MapContactKind::OwnShip,
-                relation: MapContactKind::OwnShip,
                 body: BodyIconType::Ship,
                 code,
                 name,
@@ -403,6 +402,7 @@ impl MapContacts<'_, '_> {
             station,
             neutralized,
             derelict,
+            identity,
         ) in &self.ships
         {
             let world_pos = gt.translation();
@@ -440,13 +440,13 @@ impl MapContacts<'_, '_> {
                 };
                 code
             };
-            let name = name
-                .map(|n| n.as_str().to_string())
-                .unwrap_or_else(|| "CONTACT".to_string());
+            let name = ContactName::of(name, identity).unwrap_or_else(|| ContactName {
+                faction: None,
+                body: "CONTACT".to_string(),
+            });
             contacts.push(MapContact {
                 entity,
                 kind,
-                relation,
                 body: if station {
                     BodyIconType::Station
                 } else {
@@ -468,11 +468,13 @@ impl MapContacts<'_, '_> {
                 continue;
             };
             let range = world_pos.distance(player_pos);
-            let name = marker.label.to_uppercase();
+            let name = ContactName {
+                faction: None,
+                body: marker.label.to_uppercase(),
+            };
             contacts.push(MapContact {
                 entity,
                 kind: MapContactKind::Objective,
-                relation: MapContactKind::Objective,
                 body: BodyIconType::Objective,
                 code,
                 name,
@@ -500,14 +502,16 @@ impl MapContacts<'_, '_> {
             // The body's own name, as the target inset captions it: a
             // streamed rock reads its kind (`Ice asteroid`), a world its
             // name. A body spawned without one reads its kind word.
-            let name = name.map_or_else(
-                || terrain_name(type_name).to_string(),
-                |name| name.as_str().to_string(),
-            );
+            let name = ContactName {
+                faction: None,
+                body: name.map_or_else(
+                    || terrain_name(type_name).to_string(),
+                    |name| name.as_str().to_string(),
+                ),
+            };
             contacts.push(MapContact {
                 entity,
                 kind,
-                relation,
                 body: if type_name.0 == PLANET_TYPE_NAME {
                     BodyIconType::Planet
                 } else {

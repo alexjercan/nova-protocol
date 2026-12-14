@@ -707,10 +707,11 @@ fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
     lines
 }
 
-/// What a root is called, or its id when it has no name.
+/// What a root is called, its [`ContactName`], or its id when it has no
+/// name.
 fn name_line(root: EntityRef, id: &str) -> String {
-    root.get::<Name>()
-        .map_or_else(|| id.to_string(), ToString::to_string)
+    ContactName::of(root.get::<Name>(), root.get::<HullIdentity>())
+        .map_or_else(|| id.to_string(), |name| name.to_string())
 }
 
 /// One section's listing line: kind, integrity and magazine.

@@ -563,6 +563,8 @@ pub(crate) struct ShipHulls<'w, 's> {
         (With<SpaceshipRootMarker>, Without<StationMarker>),
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
+    /// The generated identity a ship the player does not own reads by.
+    identities: Query<'w, 's, &'static HullIdentity>,
 }
 
 impl ShipHulls<'_, '_> {
@@ -1106,16 +1108,22 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The name of the dock partner `partner`: a station or a ship docked
-    /// to the controlled one.
+    /// The name of the ship `ship` the player does not own, named `name`:
+    /// its [`ContactName`], `Faction / Ship` for a hull that keeps its
+    /// generated identity, else its own name; none with neither.
+    fn foreign_name(&self, ship: Entity, name: Option<&Name>) -> Option<String> {
+        ContactName::of(name, self.hulls.identities.get(ship).ok()).map(|name| name.to_string())
+    }
+
+    /// The name of the dock partner `partner`: a station, or a ship docked
+    /// to the controlled one by its [`ContactName`], `Faction / Ship` for a
+    /// generated hull or wreck.
     fn partner_name(&self, partner: Entity) -> String {
         if self.stations.contains(partner) {
             return self.station_name(partner);
         }
-        self.hulls
-            .get(partner)
-            .and_then(|ship| ship.1)
-            .map_or_else(String::new, ToString::to_string)
+        let name = self.hulls.get(partner).and_then(|ship| ship.1);
+        self.foreign_name(partner, name).unwrap_or_default()
     }
 
     /// The name of the live station `station` and how far `at` stands from
@@ -1226,9 +1234,15 @@ impl ShipsReads<'_, '_> {
                 (station, jobs)
             });
             let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
+            // A hired escort is a station's worker and reads its maker; an
+            // escort the player owns reads the name it carries.
+            let name = match contract {
+                Some(_) => self.foreign_name(entity, name),
+                None => name.map(ToString::to_string),
+            };
             rows.push(ShipRow {
                 key: ShipKeyType::Ship(entity),
-                name: name.map_or_else(|| "Escort".to_string(), ToString::to_string),
+                name: name.unwrap_or_else(|| "Escort".to_string()),
                 hull,
                 station: None,
                 job: ShipJobType::Fleet,
@@ -1357,9 +1371,9 @@ impl ShipsReads<'_, '_> {
             let docked = self.hulls.docked_at(entity, ship.2).is_some();
             Some(ShipRow {
                 key: ShipKeyType::Ship(entity),
-                name: ship
-                    .1
-                    .map_or_else(|| "Hull".to_string(), ToString::to_string),
+                name: self
+                    .foreign_name(entity, ship.1)
+                    .unwrap_or_else(|| "Hull".to_string()),
                 hull,
                 station: Some(shop.clone()),
                 job,

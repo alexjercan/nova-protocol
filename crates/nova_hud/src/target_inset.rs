@@ -54,12 +54,12 @@ use crate::{
 /// and `TargetInsetHudPlugin`.
 pub mod prelude {
     pub use super::{
-        lock_lines, target_inset_hud, InsetSlotType, InsetZoomable, LockLines, LockStatusType,
-        LockTimerType, TargetInsetArmedTickMarker, TargetInsetCameraMarker,
+        lock_lines, sight_closing_speed, target_inset_hud, InsetSlotType, InsetZoomable, LockLines,
+        LockStatusType, LockTimerType, TargetInsetArmedTickMarker, TargetInsetCameraMarker,
         TargetInsetDestroyedFlashMarker, TargetInsetHighlightAssets, TargetInsetHighlightMarker,
         TargetInsetHudMarker, TargetInsetHudPlugin, TargetInsetKillCam, TargetInsetLastFramed,
         TargetInsetLockLines, TargetInsetLockPartType, TargetInsetNeutralizedFlashMarker,
-        TargetInsetNoSignalMarker, TargetInsetRenderTarget,
+        TargetInsetNoSignalMarker, TargetInsetRenderTarget, CLOSING_ZERO_MPS,
     };
 }
 
@@ -132,8 +132,9 @@ const INSET_LINES_FILL_ALPHA: f32 = 0.85;
 const HULL_BAR_SIZE: Vec2 = Vec2::new(96.0, 3.0);
 
 /// The closing speed (m/s) under which the line prints `+0.0`: half the
-/// shared policy's last printed digit.
-const CLOSING_ZERO_MPS: f32 = 0.05;
+/// shared policy's last printed digit. The Map shows no Closing or Opening
+/// under it.
+pub const CLOSING_ZERO_MPS: f32 = 0.05;
 
 /// The least the hull bar shrinks to (px) when a long name and status need
 /// the room: still a readable share.
@@ -1169,7 +1170,7 @@ pub struct LockFacts {
     pub slot: InsetSlotType,
     /// The target entity, matched against the GOTO's goal.
     pub target: Entity,
-    /// The target's name. `None` reads `CONTACT`.
+    /// The target's [`ContactName`]. `None` reads `CONTACT`.
     pub name: Option<String>,
     /// The short status, from [`lock_status`].
     pub status: Option<LockStatusType>,
@@ -1287,6 +1288,7 @@ fn hull_share(health: &Health) -> Option<f32> {
 #[derive(QueryData)]
 struct LockTargetQuery {
     name: Option<&'static Name>,
+    identity: Option<&'static HullIdentity>,
     allegiance: Option<&'static Allegiance>,
     retaliation: Option<&'static RetaliationTarget>,
     health: Option<&'static Health>,
@@ -1363,14 +1365,14 @@ fn drive_lock_lines(
             let target_pos = item.transform.translation();
             let closing = match (ship_vel, item.velocity) {
                 (Some(ship_vel), Some(target_vel)) => {
-                    closing_speed(ship_pos, **ship_vel, target_pos, **target_vel)
+                    sight_closing_speed(ship_pos, **ship_vel, target_pos, **target_vel)
                 }
                 _ => None,
             };
             Some(lock_lines(LockFacts {
                 slot,
                 target,
-                name: item.name.map(ToString::to_string),
+                name: ContactName::of(item.name, item.identity).map(|name| name.to_string()),
                 status: lock_status(slot, kind, hostility),
                 hull: item.health.and_then(hull_share),
                 range: ship_pos.distance(target_pos),
@@ -1392,9 +1394,10 @@ fn drive_lock_lines(
 }
 
 /// Closing speed (positive when approaching) of `target` relative to `ship`
-/// along the line of sight, or `None` when the two positions coincide (no
-/// line of sight to project onto).
-fn closing_speed(
+/// along the line of sight, in world units per second, or `None` when the
+/// two positions coincide (no line of sight to project onto). The Map's
+/// Closing and Opening read it too.
+pub fn sight_closing_speed(
     ship_pos: Vec3,
     ship_vel: Vec3,
     target_pos: Vec3,
@@ -1950,21 +1953,21 @@ mod tests {
         let target = Vec3::new(0.0, 0.0, -100.0);
         // Target flying toward the ship (+z): closing, positive.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, 50.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, 50.0)),
             Some(50.0)
         );
         // Target flying away (-z): opening, negative.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, -50.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(0.0, 0.0, -50.0)),
             Some(-50.0)
         );
         // Pure crossing motion: no closing component.
         assert_eq!(
-            closing_speed(ship, Vec3::ZERO, target, Vec3::new(50.0, 0.0, 0.0)),
+            sight_closing_speed(ship, Vec3::ZERO, target, Vec3::new(50.0, 0.0, 0.0)),
             Some(0.0)
         );
         // Coincident bodies have no line of sight.
-        assert_eq!(closing_speed(ship, Vec3::ZERO, ship, Vec3::Z), None);
+        assert_eq!(sight_closing_speed(ship, Vec3::ZERO, ship, Vec3::Z), None);
     }
 
     /// The painter writes words and inks from the theme, collapses the parts

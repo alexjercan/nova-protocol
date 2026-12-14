@@ -260,7 +260,12 @@ pub(crate) fn apply_station_buy_commands(
         station: station_id.0.clone(),
         price_cr: plan.price_cr,
     });
-    commands.entity(docked.station).insert(owned_station());
+    // A bought station drops its civilization's name, so its generated
+    // identity goes with it.
+    commands
+        .entity(docked.station)
+        .insert(owned_station())
+        .remove::<HullIdentity>();
     runtime.cue.raise(ActionOutcomeType::Done);
     info!(
         "station buy: {} ({:?}) is the player's for {} cr",

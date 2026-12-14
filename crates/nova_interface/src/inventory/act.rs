@@ -75,6 +75,8 @@ pub(crate) struct InventoryShips<'w, 's> {
     /// trader without a market deals at reference.
     price_table: Option<Res<'w, GamePriceTable>>,
     markets: Query<'w, 's, &'static TraderMarket>,
+    /// The generated identity a hull's name reads by ([`ContactName`]).
+    identities: Query<'w, 's, &'static HullIdentity>,
 }
 
 /// The own side and its docked partner ([`InventoryShips::pair`]), both
@@ -152,11 +154,11 @@ impl InventoryShips<'_, '_> {
         Some(InventoryPair { own, partner })
     }
 
-    /// A ship's name, or `fallback` for a ship that has none.
+    /// A ship's [`ContactName`], `Faction / Ship` for a generated hull, or
+    /// `fallback` for a ship that has neither.
     pub(crate) fn name_or(&self, ship: Entity, fallback: &str) -> String {
-        self.ship(ship)
-            .0
-            .map_or_else(|| fallback.to_string(), ToString::to_string)
+        ContactName::of(self.ship(ship).0, self.identities.get(ship).ok())
+            .map_or_else(|| fallback.to_string(), |name| name.to_string())
     }
 
     /// The player's own ships whose holds the storage column lists, lowest

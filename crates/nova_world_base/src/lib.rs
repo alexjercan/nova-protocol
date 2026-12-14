@@ -487,6 +487,9 @@ impl Plugin for NovaWorldBasePlugin {
                     jobs::announce_ready_item_jobs,
                     // After the boards, so a renewal's despawns land first.
                     jobs::mark_held_job_targets,
+                    // After the boards, so a renewal's bodies are gone and a
+                    // fresh accept's bodies stand.
+                    jobs::identify_job_bodies,
                     // A started leg orders a hauler that stands with no
                     // order: just spawned, thawed or loaded this frame.
                     jobs::fly_escort_legs,

@@ -62,7 +62,10 @@
 //! world, the live ones and the ones a frozen cell holds
 //! ([`retire_dropped_job_bodies`]).
 //! Every standing body a held job sends the player to wears the HUD's
-//! objective chip as `JOB-n` ([`mark_held_job_targets`]).
+//! objective chip as `JOB-n` ([`mark_held_job_targets`]). Every standing
+//! body a posting put in the world reads as its poster's civilization and
+//! its hull's role while it keeps the name the accept gave it, after a thaw
+//! and a Load too ([`identify_job_bodies`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -77,14 +80,14 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, unit_sphere_point, Allegiance,
-    ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable,
-    ItemsTransferred, Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull,
-    JobHullFit, JobId, JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs,
-    NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker,
-    SectionInactiveMarker, SectionMarker, SeedStream, ShipInventory, ShipInventoryStock,
-    ShipRoleType, ShipSizeType, SlotPosting, SpaceshipRootMarker, StarterBoardMarker,
-    StationMarker, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
-    JOBS_PER_BOARD,
+    ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, HullIdentity,
+    HullIdentityType, ItemsTransferred, Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField,
+    JobHull, JobHullFit, JobId, JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType,
+    JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker,
+    RailgunSectionMarker, SectionInactiveMarker, SectionMarker, SeedStream, ShipInventory,
+    ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting, SpaceshipRootMarker,
+    StarterBoardMarker, StationMarker, SupplyRefused, TorpedoSectionMarker, TraderMarket,
+    TurretSectionMarker, JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -1043,7 +1046,7 @@ pub(crate) fn spawn_job_bodies(
                 .spawn((
                     base_scenario_object(&BaseScenarioObjectConfig {
                         id: hauler.to_string(),
-                        name: format!("{} hauler", civilization.id.name()),
+                        name: hauler_name(&civilization),
                         position: start,
                         rotation: facing,
                     }),
@@ -1334,6 +1337,93 @@ pub(crate) fn raider_bundle(
 /// What a raider of `civilization` is called.
 pub(crate) fn raider_name(civilization: &Civilization) -> String {
     format!("{} raider", civilization.id.name())
+}
+
+/// What an escort's hauler of `civilization` is called.
+fn hauler_name(civilization: &Civilization) -> String {
+    format!("{} hauler", civilization.id.name())
+}
+
+/// The [`HullIdentity`] the accept builds the body `id` of `job` with
+/// ([`spawn_job_bodies`]) when its poster is of `civilization`, and the name
+/// it gives the body: the hauler an industrial hull, every raider a
+/// scavenger, the caller and a recovery's own wreck a civilian hull. `None`
+/// for a body the job does not put in the world ([`Job::spawned_bodies`]),
+/// such as a hail's caller or a field body.
+fn job_body_identity(
+    job: &Job,
+    id: &GeneratedBodyId,
+    civilization: &Civilization,
+) -> Option<(HullIdentity, String)> {
+    if !job.spawned_bodies().contains(id) {
+        return None;
+    }
+    let (role, name) = match &job.kind {
+        JobType::Escort { hauler, .. } if hauler == id => {
+            (ShipRoleType::Industrial, hauler_name(civilization))
+        }
+        JobType::Escort { .. } | JobType::Neutralize { .. } => {
+            (ShipRoleType::Scavenger, raider_name(civilization))
+        }
+        JobType::Distress { .. } | JobType::Supply { .. } => {
+            (ShipRoleType::Civilian, caller_name(civilization))
+        }
+        JobType::Recover { .. } => (ShipRoleType::Civilian, derelict_name(civilization)),
+        JobType::Procure { .. } => unreachable!("a procurement puts no body in the world"),
+    };
+    let identity = HullIdentity {
+        civilization: civilization.id,
+        kind: HullIdentityType::Ship(role),
+    };
+    Some((identity, name))
+}
+
+/// Give each standing body a live station's posting put in the world
+/// ([`Job::spawned_bodies`]) the [`HullIdentity`] its accept built it with
+/// ([`job_body_identity`]), while it carries the name the accept gave it.
+/// The posting stands until the slot renews and takes its bodies out of the
+/// world ([`retire_job_bodies`]), and a save keeps the postings and each
+/// poster's market, so a thaw or a Load identifies the body again. A body
+/// the player renamed reads its own name. A body whose poster is frozen
+/// waits for the poster to thaw: the job's mark stays in the poster's cell.
+/// Runs again when the postings change or a generated body spawns or thaws.
+pub(crate) fn identify_job_bodies(
+    mut commands: Commands,
+    postings: Res<JobPostings>,
+    added: Query<(), Added<GeneratedBodyId>>,
+    stations: Query<(&GeneratedBodyId, Option<&TraderMarket>), With<StationMarker>>,
+    bodies: Query<
+        (Entity, &GeneratedBodyId, &Name),
+        (With<SpaceshipRootMarker>, Without<HullIdentity>),
+    >,
+) {
+    if !postings.is_changed() && added.is_empty() {
+        return;
+    }
+    let mut built: BTreeMap<GeneratedBodyId, (HullIdentity, String)> = BTreeMap::new();
+    for (station, market) in &stations {
+        let Some(board) = postings.board(station) else {
+            continue;
+        };
+        let civilization = poster_civilization(station, market, "identify_job_bodies");
+        for posting in board {
+            for id in posting.offer.spawned_bodies() {
+                if let Some(entry) = job_body_identity(&posting.offer, &id, &civilization) {
+                    built.insert(id, entry);
+                }
+            }
+        }
+    }
+    for (entity, id, name) in &bodies {
+        let Some((identity, generated)) = built.get(id) else {
+            continue;
+        };
+        if name.as_str() == generated {
+            // A body frozen on this frame is gone by the time the command
+            // lands; its thaw identifies it again.
+            commands.entity(entity).try_insert(*identity);
+        }
+    }
 }
 
 /// The hold a caller of `kind` spawns with: `stock` as drawn, less every

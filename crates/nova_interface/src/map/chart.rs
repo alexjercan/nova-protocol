@@ -872,7 +872,21 @@ pub(crate) fn toggle_chart_mark(
     }
 }
 
-/// Toggle a mark's selection when its label is activated, with one click.
+/// The press of a Sectors mark's label or of a station row of the detail
+/// panel: toggle the mark ([`toggle_chart_mark`]) with one click. It sets
+/// no flight; only Go to does.
+pub(crate) fn press_chart_mark(
+    runtime: &mut MapRuntime,
+    q_camera: &mut Query<&mut MapOrbit, With<MapCameraMarker>>,
+    mark: &MapChartMarkType,
+    commands: &mut Commands,
+    bank: Option<&SoundBank<UiSfx>>,
+) {
+    toggle_chart_mark(runtime, q_camera.single_mut().ok(), mark);
+    play_menu_select(commands, bank);
+}
+
+/// Toggle a mark's selection when its label is activated.
 pub(crate) fn on_map_chart_label_click(
     activate: On<Activate>,
     q_label: Query<&MapChartLabel>,
@@ -887,8 +901,13 @@ pub(crate) fn on_map_chart_label_click(
     else {
         return;
     };
-    toggle_chart_mark(&mut runtime, q_camera.single_mut().ok(), mark);
-    play_menu_select(&mut commands, bank.as_deref());
+    press_chart_mark(
+        &mut runtime,
+        &mut q_camera,
+        mark,
+        &mut commands,
+        bank.as_deref(),
+    );
 }
 
 /// The ray into the map scene under the window point `pointer`, in logical

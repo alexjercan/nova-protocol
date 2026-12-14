@@ -32,14 +32,16 @@ use bevy::prelude::*;
 use crate::{
     hash::prelude::{Fnv32, SeedStream},
     hostility::Allegiance,
+    market::ShipRoleType,
 };
 
 /// Glob-import surface: `use nova_gameplay::civilization::prelude::*`.
 pub mod prelude {
     pub use super::{
-        seeded_name, CivilizationHostility, CivilizationId, CivilizationRelations, RelationChanged,
-        RelationRecord, RelationStep, RelationType, SetRelationRequest, ENEMY_DECAY_SECONDS,
-        MERIT_STEP, OFFENCE_STEP, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+        seeded_name, CivilizationHostility, CivilizationId, CivilizationRelations, ContactName,
+        HullIdentity, HullIdentityType, RelationChanged, RelationRecord, RelationStep,
+        RelationType, SetRelationRequest, ENEMY_DECAY_SECONDS, MERIT_STEP, OFFENCE_STEP,
+        OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
     };
 }
 
@@ -164,6 +166,92 @@ impl CivilizationHostility {
     /// never are.
     pub fn hostile_to(&self, other: &Self) -> bool {
         self.enemies.contains(&other.civilization) || other.enemies.contains(&self.civilization)
+    }
+}
+
+/// What a generated hull is: the civilization that built it and what it
+/// was built as. Every readout names the hull by it ([`ContactName`]).
+///
+/// The generator puts it on a ship or station root beside the generated
+/// `Name`. A Rename and a station buy take it off, so a hull the player
+/// named reads that name. Never saved: a thaw puts it back from the cell's
+/// regenerated entry while the body still carries the name the generator
+/// gave it, and a station job's body takes it from its standing posting
+/// and its poster. A hire keeps it on the escort it spawns again, but a
+/// Load thaws a hired escort without it. A wreck keeps it: its state reads
+/// apart from its identity.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[reflect(Component)]
+pub struct HullIdentity {
+    /// The civilization that built the hull.
+    pub civilization: CivilizationId,
+    /// What it was built as.
+    pub kind: HullIdentityType,
+}
+
+/// What a generated hull was built as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+pub enum HullIdentityType {
+    /// A ship of a role. A wreck keeps the role it was built for.
+    Ship(ShipRoleType),
+    /// A station.
+    Station,
+}
+
+impl HullIdentityType {
+    /// The word a readout names the hull by: `Scavenger`, `Station`.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Ship(ShipRoleType::Civilian) => "Civilian",
+            Self::Ship(ShipRoleType::Industrial) => "Industrial",
+            Self::Ship(ShipRoleType::Scavenger) => "Scavenger",
+            Self::Ship(ShipRoleType::Armored) => "Armored",
+            Self::Station => "Station",
+        }
+    }
+}
+
+/// A body's name as a readout shows it: `Faction / Body` for a hull with a
+/// [`HullIdentity`], else the body's own name. No status and no relation:
+/// a readout shows those apart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactName {
+    /// The civilization that built the hull; `None` for a body with no
+    /// generated identity.
+    pub faction: Option<String>,
+    /// What the hull is, or the body's own name.
+    pub body: String,
+}
+
+impl ContactName {
+    /// The name of a body with `name` and `identity`: the identity when it
+    /// has one, else its name. `None` for a body with neither.
+    pub fn of(name: Option<&Name>, identity: Option<&HullIdentity>) -> Option<Self> {
+        match identity {
+            Some(identity) => Some(Self::generated(identity.civilization, identity.kind)),
+            None => name.map(|name| Self {
+                faction: None,
+                body: name.as_str().to_string(),
+            }),
+        }
+    }
+
+    /// The name of a hull `civilization` built as `kind`.
+    pub fn generated(civilization: CivilizationId, kind: HullIdentityType) -> Self {
+        Self {
+            faction: Some(civilization.name()),
+            body: kind.title().to_string(),
+        }
+    }
+}
+
+impl fmt::Display for ContactName {
+    /// `Halurmar / Scavenger`, or the body's own name.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.faction {
+            Some(faction) => write!(formatter, "{faction} / {}", self.body),
+            None => formatter.write_str(&self.body),
+        }
     }
 }
 

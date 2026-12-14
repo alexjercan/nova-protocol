@@ -6,14 +6,17 @@
 //! lists its DISCLOSED FIXTURE STATE, with this example's chart on top, landed
 //! once the player docks at SHOP and HOME is the player's:
 //!
-//! - the chart holds four visited cells: the origin, where SHOP and HOME
+//! - the chart holds five visited cells: the origin, where SHOP and HOME
 //!   stand, [`ROCK_CELL`] with an asteroid field, [`STONE_CELL`] with
-//!   rocks only and [`FAR_CELL`], an asteroid field with two planetoids.
+//!   rocks only, [`FAR_CELL`], an asteroid field with two planetoids, and
+//!   [`UNNAMED_CELL`], sparse.
 //!   They draw on the focused layer with the unvisited cells round them;
 //! - the chart holds SHOP, kept by a civilization the seed reads Neutral,
 //!   found first (`STN-1`), HOME, owned (`STN-2`), and FAR in
 //!   [`FAR_CELL`] (`STN-3`), out of the streamed window: no body stands
-//!   for it;
+//!   for it. Last, `STN-4` in [`UNNAMED_CELL`], which sensors found with
+//!   no keeper and no dock: the chart knows no name for it and no body
+//!   stands for it;
 //! - the chart holds a found wreck in [`STONE_CELL`], which the Sectors view
 //!   does not draw;
 //! - the player holds a recovery of SHOP's, `JOB-1`, on the Drifting spar,
@@ -43,13 +46,20 @@
 //!    selects its cell, whose detail lists both held jobs by `JOB-n`,
 //!    Assigned, with no button. Click the job glyph by SHOP: the
 //!    recovery, Assigned, alone: SHOP's two posted jobs mark nothing. Click
-//!    `STN-3`: FAR's well shows the station icon, as no body streams for it.
-//!    Click `STN-1`: SHOP's detail reads its Distance and no Relation, its
-//!    well a still of SHOP;
+//!    `STN-3`: FAR's head reads `STN-3 Faction / Station`, the name its
+//!    civilization gives it, not `FAR`, and its well shows the station icon,
+//!    as no body streams for it. Click `STN-1`: SHOP's detail reads
+//!    `Faction / Station`, its Distance and no Relation, its well a still of
+//!    SHOP. Click the origin cell: its Stations list
+//!    `STN-1 Faction / Station` and `STN-2 HOME` above its Jobs; click a
+//!    row and the same station's detail shows as for its label, with no
+//!    flight. FAR's cell lists `STN-3`, [`UNNAMED_CELL`] lists `STN-4` by
+//!    its code alone, and the cell north of SHOP lists no Stations;
 //! 3. in the Local view click the wreck's blip, `JOB-1`: the head names the
-//!    recovery and the wreck's name stands in its Target row with no
-//!    relation. In the Jobs tab, the recovery row's Map opens Sectors on
-//!    SHOP's cell with the recovery's row lit.
+//!    wreck, and a Job block under its Distance reads `JOB-1`, `SALVAGE`,
+//!    Assigned, the recovery's title, its Reward and Hand in at. In the
+//!    Jobs tab, the recovery row's Map opens Sectors on SHOP's cell with
+//!    the recovery's row lit.
 //!
 //! ```text
 //! nix develop --command cargo run --example map_sectors_sandbox --features debug
@@ -63,9 +73,10 @@
 //! [`ROCK_CELL`] and reads its coordinates, class and Distance; clicks
 //! [`FAR_CELL`] and reads Planets; clicks the job mark of [`STONE_CELL`] and reads its cell with both held jobs by code
 //! and no reward; reads the recovery alone in SHOP's cell, with no
-//! posted offer; picks `STN-3`; picks `STN-1` and reads its Distance and no Relation.
-//! Back in the Local view it picks `JOB-1` and reads the job head and its
-//! Target row; on the Jobs page it clicks the recovery row's Map and finds
+//! posted offer; picks `STN-3` and reads its civilization's generated name;
+//! picks `STN-1` and reads that name, its Distance and no Relation.
+//! Back in the Local view it picks `JOB-1` and reads the wreck's head and
+//! its Job block; on the Jobs page it clicks the recovery row's Map and finds
 //! SHOP's cell in Sectors with the recovery's row lit. No pick shows Open
 //! in, and no job row a button. At each pick it
 //! asserts the image well's source: a still from the pick camera, which
@@ -123,6 +134,9 @@ const POSTED_JOBS: [(&str, u32, u32); 2] = [("Rations", 6, 88), ("CarbonOre", 9,
 /// A visited cell west of the origin, an asteroid field with two planetoids,
 /// where FAR stands out of the streamed window.
 const FAR_CELL: SectorCoord = SectorCoord::new(-1, 0, 0);
+/// A visited sparse cell north-east of the origin, where `STN-4` stands
+/// alone: a second label in a smoke-picked cell would cover its point.
+const UNNAMED_CELL: SectorCoord = SectorCoord::new(1, 0, -1);
 /// Where the asteroid floats off SHOP, its radius and its shape.
 const ROCK_AT: Meters3 = Meters3::new(1_500.0, 0.0, 1_200.0);
 const ROCK_RADIUS: Meters = Meters(60.0);
@@ -278,6 +292,7 @@ fn stage_the_chart(world: &mut World) {
     chart.visit(ROCK_CELL, vec![ClusterType::AsteroidRich], 1, now);
     chart.visit(STONE_CELL, vec![ClusterType::RockOnly], 0, now);
     chart.visit(FAR_CELL, vec![ClusterType::AsteroidRich], 2, now);
+    chart.visit(UNNAMED_CELL, Vec::new(), 0, now);
     for (id, name, owned, civilization) in [
         (body_id(SHOP_ID), "SHOP", false, Some(civilization)),
         (body_id(HOME_ID), "HOME", true, None),
@@ -296,6 +311,7 @@ fn stage_the_chart(world: &mut World) {
             now,
         );
     }
+    chart.find_station(&unnamed_station(), false, false, None, now);
     chart.find_wreck(
         &GeneratedBodyId::new(STONE_CELL, "cluster_0_0_n1_wreck", 0),
         now,
@@ -339,6 +355,12 @@ fn stage_the_chart(world: &mut World) {
 /// FAR's generated id: a station of [`FAR_CELL`] no body stands for.
 fn far_station() -> GeneratedBodyId {
     GeneratedBodyId::new(FAR_CELL, "cluster_n1_0_0_station", 0)
+}
+
+/// `STN-4`'s generated id: a station of [`UNNAMED_CELL`] the chart knows
+/// no name for, with no body.
+fn unnamed_station() -> GeneratedBodyId {
+    GeneratedBodyId::new(UNNAMED_CELL, "cluster_1_0_n1_station", 0)
 }
 
 mod smoke {
@@ -424,6 +446,26 @@ mod smoke {
             words
                 .iter()
                 .all(|word| shown.iter().any(|text| text == word))
+        })
+    }
+
+    /// The head words of a station the neutral civilization keeps: its chart
+    /// code, `Faction /` and `Station`, as `ContactName::generated` names it.
+    fn civil_station_head(code: &str) -> Vec<String> {
+        let name = ContactName::generated(neutral_civilization(), HullIdentityType::Station);
+        let faction = name
+            .faction
+            .expect("map_sectors_sandbox: a generated name has a faction");
+        vec![code.to_string(), format!("{faction} /"), name.body]
+    }
+
+    /// The detail panel names the civil station `code` by its generated
+    /// identity, and not by `kept`, the name its chart summary keeps.
+    fn the_detail_names_civil_station(code: &'static str, kept: &'static str) -> Arc<Predicate> {
+        let head = civil_station_head(code);
+        when(move |world| {
+            let shown = texts_under(world, MAP_PANEL_BODY);
+            head.iter().all(|word| shown.contains(word)) && !shown.iter().any(|text| text == kept)
         })
     }
 
@@ -1086,7 +1128,7 @@ mod smoke {
         .click_named(
             "map sandbox: pick FAR in the Sectors view",
             &format!("MapChartMark{FAR_CODE}"),
-            the_detail_reads(&[FAR_CODE, "FAR"]),
+            the_detail_names_civil_station(FAR_CODE, "FAR"),
             BEAT_SECS,
         )
         .step("map sandbox: settle FAR's detail")
@@ -1118,7 +1160,7 @@ mod smoke {
         .click_named(
             "map sandbox: pick SHOP in the Sectors view",
             &format!("MapChartMark{SHOP_CODE}"),
-            the_detail_reads(&[SHOP_CODE, "SHOP"]),
+            the_detail_names_civil_station(SHOP_CODE, "SHOP"),
             BEAT_SECS,
         )
         .step("map sandbox: settle SHOP's detail")
@@ -1130,12 +1172,18 @@ mod smoke {
         .add()
         .step("map sandbox: check SHOP's detail docked")
         .on_enter(|world: &mut World| {
+            let head = civil_station_head(SHOP_CODE);
+            let words: Vec<&str> = head
+                .iter()
+                .map(String::as_str)
+                .chain(["Distance"])
+                .collect();
             assert_the_detail(
                 world,
                 "SHOP, docked, in the Sectors view",
-                &[SHOP_CODE, "SHOP", "Distance"],
+                &words,
                 &[
-                    "STATION", "Living", "Sector", "Route", "Found", "Relation", "NEUTRAL",
+                    "SHOP", "STATION", "Living", "Sector", "Route", "Found", "Relation", "NEUTRAL",
                 ],
             );
             assert_the_well(
@@ -1171,7 +1219,7 @@ mod smoke {
             .on_enter(|world: &mut World| pick_the_blip(world, "JOB-1"))
             .until(and(
                 and(
-                    the_detail_reads(&["JOB-1", "Target", "Drifting spar"]),
+                    the_detail_reads(&["Drifting spar", "Job", "JOB-1"]),
                     the_well_settles(WellSourceType::Render),
                 ),
                 frames(SETTLE_FRAMES),
@@ -1185,23 +1233,24 @@ mod smoke {
                     world,
                     "the wreck a held recovery marks",
                     &[
+                        "Drifting spar",
+                        "Distance",
+                        "Job",
                         "JOB-1",
                         "SALVAGE",
                         "Assigned",
-                        "Target",
-                        "Drifting spar",
-                        "Distance",
+                        "Recover 3 Hull plate from Drifting spar",
                         "Reward",
                         "420",
                         "Hand in at",
                         "SHOP",
                     ],
-                    &["Bearing", "Objective", "NEUTRAL"],
+                    &["Target", "Bearing", "Objective", "NEUTRAL"],
                 );
                 assert_the_well(world, "the wreck", WellSourceType::Render, Some(WRECK_ID));
                 info!(
-                    "map_sectors_sandbox: PASS the wreck's blip reads JOB-1, its head names the \
-                     recovery, the wreck's name stands in its Target row with no relation"
+                    "map_sectors_sandbox: PASS the wreck's blip heads with the wreck's name, its Job \
+                     block reads JOB-1, SALVAGE, Assigned, the title, Reward and Hand in at"
                 );
             })
             .until(frames(1))

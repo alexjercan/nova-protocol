@@ -615,12 +615,13 @@ fn player_dock_partner(
 }
 
 /// Post `DOCKED <NAME>` when the player's clamp closes, naming the other hull
-/// in the refusal lines' register. A hull with no name posts `DOCKED`.
+/// by its [`ContactName`] in the refusal lines' register. A hull with no name
+/// posts `DOCKED`.
 fn post_dock_clamped_notice(
     clamped: On<DockClamped>,
     q_child_of: Query<&ChildOf>,
     q_player: Query<(), With<PlayerSpaceshipMarker>>,
-    q_names: Query<&Name>,
+    q_names: Query<(Option<&Name>, Option<&HullIdentity>)>,
     mut notices: MessageWriter<HudNotice>,
 ) {
     let Some(partner) =
@@ -628,9 +629,13 @@ fn post_dock_clamped_notice(
     else {
         return;
     };
-    let line = match q_names.get(partner) {
-        Ok(name) => format!("DOCKED {}", name.as_str().to_uppercase()),
-        Err(_) => "DOCKED".to_string(),
+    let name = q_names
+        .get(partner)
+        .ok()
+        .and_then(|(name, identity)| ContactName::of(name, identity));
+    let line = match name {
+        Some(name) => format!("DOCKED {}", name.to_string().to_uppercase()),
+        None => "DOCKED".to_string(),
     };
     debug!("hud_notice: {line}");
     notices.write(HudNotice::new(line));

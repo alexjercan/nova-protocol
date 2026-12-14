@@ -26,8 +26,8 @@ use nova_events::prelude::{
     ScenarioAddressableMarker, SectorEnteredEventInfo,
 };
 use nova_gameplay::prelude::{
-    ClusterType, DerelictShipMarker, IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker,
-    TempEntity, UnsettledBody,
+    CivilizationId, ClusterType, DerelictShipMarker, HullIdentity, HullIdentityType,
+    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, TempEntity, UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
@@ -412,11 +412,46 @@ fn spawn_sector_station(commands: &mut Commands, root: Entity, station: SectorSt
             rotation,
         }),
         id,
+        HullIdentity {
+            civilization,
+            kind: HullIdentityType::Station,
+        },
         ChildOf(root),
     ));
     station_scenario_object(&mut entity, &design, &spawn);
     if let Some(market) = market {
         entity.insert(market);
+    }
+}
+
+/// The names the generator gives `station`: living and dead. A living
+/// station turns dead in place ([`rename_dead_generated_station`]).
+pub(crate) fn generated_station_names(station: &SectorStation) -> [String; 2] {
+    let civilization = station.civilization.name();
+    [
+        generated_station_name(&civilization, false),
+        generated_station_name(&civilization, true),
+    ]
+}
+
+/// The name the generator gives `ship`, by its condition at spawn. A ship
+/// that dies keeps it.
+pub(crate) fn generated_ship_name(ship: &SectorShip) -> String {
+    ship_name(ship.civilization, ship.role.label(), ship.condition)
+}
+
+/// The name of a ship of `civilization` built as `role`, spawned in
+/// `condition`.
+fn ship_name(
+    civilization: CivilizationId,
+    role: &str,
+    condition: SectorShipConditionType,
+) -> String {
+    match condition {
+        SectorShipConditionType::Intact => format!("{} {role}", civilization.name()),
+        SectorShipConditionType::Derelict => {
+            format!("{} derelict, former {role}", civilization.name())
+        }
     }
 }
 
@@ -512,12 +547,7 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         market,
         assignment,
     } = ship;
-    let name = match condition {
-        SectorShipConditionType::Intact => format!("{} {}", civilization.name(), role.label()),
-        SectorShipConditionType::Derelict => {
-            format!("{} derelict, former {}", civilization.name(), role.label())
-        }
-    };
+    let name = ship_name(civilization, role.label(), condition);
     let ship = (
         base_scenario_object(&BaseScenarioObjectConfig {
             id: id.to_string(),
@@ -526,6 +556,10 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
             rotation,
         }),
         id,
+        HullIdentity {
+            civilization,
+            kind: HullIdentityType::Ship(role),
+        },
         spaceship_scenario_object(spawn),
         ChildOf(root),
     );

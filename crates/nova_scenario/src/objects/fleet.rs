@@ -5,7 +5,9 @@
 //! moved the credits: the station's worker spawns again where it stood as
 //! the player's escort, under its name, with [`PlayerFleetMarker`] and an
 //! [`AIFollow`] order on the player. It keeps its [`StationAssignment`] and
-//! carries its [`HireContract`], whose shifts `nova_world_base` runs. An
+//! its [`HullIdentity`], and carries its [`HireContract`], whose shifts
+//! `nova_world_base` runs. A Load thaws a hired escort with no identity:
+//! the fleet record keeps none, so it reads its name. An
 //! escort the player owns ([`OwnedShipMarker`]) is a hull it left by a
 //! Switch or a worker of a station it bought. The player keeps control of
 //! the hull it controls: it takes another one only by a Switch
@@ -195,8 +197,8 @@ fn join_station_ship(join: On<FleetJoinRequest>, mut commands: Commands) {
 /// stood, at its velocity, under its name: Player-sided, every capability
 /// on, an AI with an [`ESCORT_LEASH`] leash, its hold and damage as they
 /// were. The worker keeps its own id, its run and market
-/// ([`FrozenShip::hired`]) and carries the contract. A dock it held is let
-/// go with the despawned port.
+/// ([`FrozenShip::hired`]) and its [`HullIdentity`], and carries the
+/// contract. A dock it held is let go with the despawned port.
 ///
 /// # Panics
 ///
@@ -245,6 +247,8 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
     );
     let velocity = body.get::<LinearVelocity>().copied().unwrap_or_default();
     let spin = body.get::<AngularVelocity>().copied().unwrap_or_default();
+    // The frozen record keeps no identity; the hire keeps the hull it was.
+    let identity = body.get::<HullIdentity>().copied();
     let ship = freeze_ship(world, hull)
         .unwrap_or_else(|reason| panic!("join_station_ship: '{name}' cannot freeze: {reason}"));
     world.entity_mut(hull).despawn();
@@ -258,7 +262,11 @@ fn make_joined_escort(world: &mut World, join: FleetJoinRequest) {
         AIFollow { leader, side },
         Some(contract),
     );
-    world.entity_mut(joined).insert((velocity, spin));
+    let mut joined = world.entity_mut(joined);
+    joined.insert((velocity, spin));
+    if let Some(identity) = identity {
+        joined.insert(identity);
+    }
 }
 
 /// Spawn the ship record `ship` as an escort of the player's fleet under

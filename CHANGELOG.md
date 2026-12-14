@@ -236,7 +236,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The lock dwell ring keeps one 39 px size on any target and draws smooth edges. A root UiTheme now sets `progress_ring`: its `color` and `stroke` width.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, for a helmed docked pair or a beacon too, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, code and name, then key values; Go to and Stop sit at its foot.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, name and code, then key values; Go to and Stop sit at its foot.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
 - Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
@@ -245,7 +245,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
-- Map: a body a held job marks reads `JOB-n` and heads its detail with the job and its Target. A sector's job rows read the code; Show on map lights the row.
+- Map: a body a held job marks reads `JOB-n`; its detail keeps its name over a Job block: code, kind, state, objective, reward, hand-in. Sector job rows read the code; Show on map lights the row.
+- A generated ship or station reads `Faction / Ship` or `Faction / Station`, as `Halurmar / Scavenger`, on Map, lock lines, `DOCKED`, Inventory and Ships, not `Halurmar derelict, former scavenger`.
+- Map: a ship or station detail reads Status, Live or Wreck. A loaded pick, a wreck or rock too, reads Closing or Opening speed. No Wreck badge or relation word; relation stays a color.
+- Map Sectors: a sector pick lists the stations you charted there above its jobs, `STN-n` and the known name. A row selects the station as its label does; only Go to flies.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.

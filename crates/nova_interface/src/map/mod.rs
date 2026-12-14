@@ -19,8 +19,9 @@
 //! a head led by the icon the map draws the pick with, an image well with a
 //! still of the picked body from the pick camera ([`film_map_pick`]) or the
 //! pick's icon when it has no live body to film, a few key values, and a
-//! Sectors cell's held jobs. With nothing picked the body is empty in either
-//! view. The Map holds no diplomacy verb; the Factions pane does.
+//! Sectors cell's charted stations and held jobs. A station row selects its
+//! station as its Sectors label does. With nothing picked the body is empty
+//! in either view. The Map holds no diplomacy verb; the Factions pane does.
 //!
 //! `map_goto` or Go to sets a flight
 //! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
@@ -84,7 +85,10 @@ pub mod prelude {
     pub use super::{
         chart::{map_sectors_cell_point, map_sectors_cells, stack_chart_labels},
         contacts::{MapContactKind, MapContacts},
-        detail::{MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX},
+        detail::{
+            MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_HELD_JOB, MAP_MARK_JOBS,
+            MAP_MARK_JOB_PREFIX,
+        },
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         picture::MAP_PICTURE_CAMERA,
         MAP_RADIUS_MIN,
