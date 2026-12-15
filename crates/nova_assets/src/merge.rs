@@ -706,6 +706,7 @@ pub fn register_bundles(
             Ok(None)
         };
     let mut nova_sections = Vec::new();
+    let mut hull_repairs = None;
     let packs: Vec<overrides::OverridePack<'_>> = bundle_items
         .iter()
         .map(|(id, bundle, items)| overrides::OverridePack {
@@ -804,6 +805,9 @@ pub fn register_bundles(
                     merge_content_item(item, &mut outcome);
                 }
                 nova_gameplay = Ok(Some(compiled.gameplay()));
+                if !compiled.hull_repairs.is_empty() {
+                    hull_repairs = Some(GameHullRepairs(compiled.hull_repairs.clone()));
+                }
                 known_asteroids =
                     nova_scenario::prelude::KnownAsteroidDesigns::from_world(&compiled);
                 commands.insert_resource(GameNovaWorld(compiled));
@@ -1239,26 +1243,9 @@ pub fn register_bundles(
     commands.insert_resource(GameStationDesigns(outcome.stations));
     commands.insert_resource(GameStartRoles(outcome.start_roles));
     commands.insert_resource(GameJobDesigns(outcome.job_designs));
-    let mut valid_repairs = true;
-    for rule in outcome.hull_repairs.0.values() {
-        let faults = crate::items::hull_repair_faults(rule, &merged_items);
-        for message in faults {
-            valid_repairs = false;
-            error!("register_bundles: {message}");
-            content_issues
-                .0
-                .entry("hull repairs".into())
-                .or_default()
-                .push(nova_scenario::prelude::LintIssue {
-                    severity: nova_scenario::prelude::LintSeverity::Error,
-                    scenario: "hull repairs".into(),
-                    message,
-                });
-        }
-    }
     commands.insert_resource(content_issues);
-    if valid_repairs && !outcome.hull_repairs.0.is_empty() {
-        commands.insert_resource(outcome.hull_repairs);
+    if let Some(hull_repairs) = hull_repairs {
+        commands.insert_resource(hull_repairs);
     } else {
         commands.remove_resource::<GameHullRepairs>();
     }
@@ -1586,8 +1573,6 @@ pub struct MergeOutcome {
     pub job_designs: std::collections::BTreeMap<nova_gameplay::prelude::JobDesignId, JobDesign>,
     /// Cargo tables in registration order, overlaid last-wins by ID.
     pub cargo_tables: Vec<CargoDesign>,
-    /// Authored repair rules, overlaid by pattern.
-    pub hull_repairs: GameHullRepairs,
     /// Recipes in registration order, overlaid last-wins by id - so a mod
     /// replaces a base recipe by declaring the same id.
     pub recipes: Vec<RecipeDesign>,
@@ -1796,11 +1781,6 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
             Some(existing) => *existing = role.clone(),
             None => into.start_roles.push(role.clone()),
         },
-        Content::HullRepair(rule) => {
-            into.hull_repairs
-                .0
-                .insert(rule.target.clone(), rule.clone());
-        }
         Content::Cargo(profile) => {
             match into.cargo_tables.iter_mut().find(|p| p.id == profile.id) {
                 Some(existing) => *existing = profile.clone(),

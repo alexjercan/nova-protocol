@@ -31,6 +31,69 @@ use fixture::{
 };
 
 #[test]
+fn remerging_refused_or_empty_hull_repairs_clears_the_rules() {
+    use bevy::ecs::system::RunSystemOnce;
+    use nova_lang::ast::Decl;
+    use nova_modding::prelude::NovaFileAsset;
+
+    let tmp = TempDir::new_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    write_base_and_frontier(tmp.path());
+    let mut app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    let mut files = app.world_mut().resource_mut::<Assets<NovaFileAsset>>();
+    // Leave only the optional mod's rules, so refusing it has nothing to publish.
+    let mut frontier = None;
+    for (id, asset) in files.iter_mut() {
+        if asset.0.decls.iter().any(|decl| {
+            matches!(decl, Decl::HullRepair(rule)
+            if rule.target.to_string() == "frontier/*")
+        }) {
+            frontier = Some((id, asset.0.clone()));
+        } else {
+            asset
+                .0
+                .decls
+                .retain(|decl| !matches!(decl, Decl::HullRepair(_)));
+        }
+    }
+    let (id, good) = frontier.expect("frontier authors repair rules");
+    let remerge = |app: &mut App, file| {
+        app.world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .get_mut(id)
+            .expect("the loaded .nova file")
+            .0 = file;
+        app.world_mut()
+            .run_system_once(nova_assets::register_bundles_for_test)
+            .unwrap();
+    };
+    assert!(app.world().contains_resource::<GameHullRepairs>());
+    let mut empty = good.clone();
+    empty
+        .decls
+        .retain(|decl| !matches!(decl, Decl::HullRepair(_)));
+    remerge(&mut app, empty);
+    assert!(app.world().contains_resource::<GameNovaWorld>());
+    assert!(!app.world().contains_resource::<GameHullRepairs>());
+
+    remerge(&mut app, good.clone());
+    assert!(app.world().contains_resource::<GameHullRepairs>());
+    let mut invalid = good;
+    invalid
+        .decls
+        .iter_mut()
+        .find_map(|decl| match decl {
+            Decl::HullRepair(rule) => Some(rule),
+            _ => None,
+        })
+        .expect("a frontier rule")
+        .item = SlashId::new("base/missing_plate");
+    remerge(&mut app, invalid);
+    assert_refused(&app, "frontier", "unknown_item");
+    assert!(app.world().contains_resource::<GameNovaWorld>());
+    assert!(!app.world().contains_resource::<GameHullRepairs>());
+}
+
+#[test]
 fn research_effects_and_scenario_handlers_reach_the_live_catalogs() {
     let tmp = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).expect("create temp asset dir");
     write_base_and_frontier(tmp.path());

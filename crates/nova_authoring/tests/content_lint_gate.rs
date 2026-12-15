@@ -113,6 +113,32 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
     );
 }
 
+#[test]
+fn an_unknown_hull_repair_item_is_refused_at_the_declaration() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let dir = tmp.path().join("bad-repair");
+    write_mod(
+        &dir,
+        r#"hull_repair bad_repair/* {
+  item = bad_repair/missing_plate
+  health = 35
+  duration = 2s
+}"#,
+        None,
+    );
+    let report = nova_authoring::lint_walk::collect_target(&dir);
+    let errors: Vec<_> = report
+        .findings
+        .iter()
+        .filter(|finding| finding.severity == nova_authoring::content_report::Severity::Error)
+        .collect();
+    assert_eq!(errors.len(), 1, "{report:?}");
+    assert_eq!(errors[0].bundle, "bad-repair");
+    assert!(errors[0].message.contains("unknown_item"));
+    assert!(errors[0].message.contains("bad_repair/missing_plate"));
+    assert_eq!(errors[0].file.as_deref(), Some("mod.nova"));
+}
+
 /// A mod from before `.nova` keeps its gameplay in RON. Lint reports that file
 /// as one Error that names the kind and `content migrate`, as the load refuses
 /// it, rather than stop the walk.

@@ -432,7 +432,6 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
             Decl::Recipe(recipe) => super::nova::recipe_design(recipe).ok().map(Content::Recipe),
             Decl::Cargo(cargo) => super::nova::cargo_design(cargo).ok().map(Content::Cargo),
             Decl::Research(node) => super::nova::research(node).ok().map(Content::ResearchNode),
-            Decl::HullRepair(rule) => Some(Content::HullRepair(rule.clone())),
             Decl::FactionProfile(profile) if is_palette(profile) => {
                 super::nova::palette(profile).ok().map(Content::Palette)
             }
@@ -530,7 +529,6 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::Recipe(recipe) => Decl::Recipe(nova_recipe_decl(recipe)),
         Content::Cargo(cargo) => Decl::Cargo(nova_cargo_decl(cargo)),
         Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
-        Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
         Content::Palette(palette) => Decl::FactionProfile(nova_faction_profile_decl(palette)),
         Content::Job(job) => Decl::Job(nova_job_decl(job)),
         Content::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),

@@ -53,6 +53,7 @@ use crate::{
     placement::place_design,
     problems::Problems,
     project::{
+        hull_repair_id,
         ship::{is_ship_kind, owner_scenario},
         store,
         verbs::{
@@ -223,27 +224,7 @@ pub(crate) fn asset_entries(
             .then(|| owner_scenario(data, item.id()))
             .flatten()
     };
-    let mut items: Vec<(&Content, &KindRow, Option<String>)> = Vec::new();
-    for row in &KINDS {
-        for item in data
-            .items()
-            .filter(|item| item.kind() == row.kind && owner(item).is_none())
-        {
-            items.push((item, row, None));
-            if row.kind != SCENARIO_KIND {
-                continue;
-            }
-            for owned in KINDS.iter().filter(|owned| is_ship_kind(owned.kind)) {
-                for design in data.items().filter(|design| {
-                    design.kind() == owned.kind && owner(design).as_deref() == Some(item.id())
-                }) {
-                    items.push((design, owned, Some(item.id().to_string())));
-                }
-            }
-        }
-    }
-    let mut entries = Vec::new();
-    for (item, row, scenario) in items {
+    let entry = |item: &Content, row: &KindRow, scenario| {
         let parts = match (item, catalog) {
             // The catalog's copy has its `self://` refs resolved by
             // `sync_project_sections`; the document's would reach the asset
@@ -256,7 +237,7 @@ pub(crate) fn asset_entries(
             (Content::Ship(ship), Some(catalog)) => design_parts(&ship.design, catalog),
             _ => Vec::new(),
         };
-        entries.push(AssetEntry {
+        AssetEntry {
             kind: row.kind,
             label: short_name(item, &project.namespace),
             full: item.id().to_string(),
@@ -269,7 +250,42 @@ pub(crate) fn asset_entries(
             parts,
             file: None,
             scenario,
-        });
+        }
+    };
+    let mut entries = Vec::new();
+    for row in &KINDS {
+        if row.kind == "hull repair" {
+            entries.extend(data.hull_repairs().map(|rule| {
+                let id = hull_repair_id(rule);
+                AssetEntry {
+                    kind: row.kind,
+                    label: short_id(id, &project.namespace).to_owned(),
+                    full: id.to_owned(),
+                    name: String::new(),
+                    note: String::new(),
+                    id: None,
+                    parts: Vec::new(),
+                    file: None,
+                    scenario: None,
+                }
+            }));
+        }
+        for item in data
+            .items()
+            .filter(|item| item.kind() == row.kind && owner(item).is_none())
+        {
+            entries.push(entry(item, row, None));
+            if row.kind != SCENARIO_KIND {
+                continue;
+            }
+            for owned in KINDS.iter().filter(|owned| is_ship_kind(owned.kind)) {
+                for design in data.items().filter(|design| {
+                    design.kind() == owned.kind && owner(design).as_deref() == Some(item.id())
+                }) {
+                    entries.push(entry(design, owned, Some(item.id().to_owned())));
+                }
+            }
+        }
     }
     entries.extend(mod_files(project, on_disk).into_iter().map(|file| {
         let kind = file_kind(&file.path);

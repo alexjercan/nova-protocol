@@ -79,7 +79,6 @@ struct WalkedBundle {
     start_roles: Vec<StartRole>,
     job_designs: Vec<JobDesign>,
     cargo_tables: Vec<CargoDesign>,
-    hull_repairs: Vec<nova_lang::ast::HullRepairDecl>,
     recipes: Vec<RecipeDesign>,
     consumables: Vec<ConsumableDesign>,
     research_nodes: Vec<ResearchNodeDesign>,
@@ -186,7 +185,6 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         start_roles: Vec::new(),
         job_designs: Vec::new(),
         cargo_tables: Vec::new(),
-        hull_repairs: Vec::new(),
         recipes: Vec::new(),
         consumables: Vec::new(),
         research_nodes: Vec::new(),
@@ -226,7 +224,6 @@ impl WalkedBundle {
             Content::Station(station) => self.stations.push(station.clone()),
             Content::StartRole(role) => self.start_roles.push(role.clone()),
             Content::Job(job) => self.job_designs.push(job.clone()),
-            Content::HullRepair(rule) => self.hull_repairs.push(rule.clone()),
             Content::Cargo(profile) => self.cargo_tables.push(profile.clone()),
             Content::Recipe(recipe) => self.recipes.push(recipe.clone()),
             Content::Consumable(consumable) => self.consumables.push(consumable.clone()),
@@ -820,15 +817,6 @@ fn lint_bundle<'a>(
 
     // Cargo tables: the faults the merge reports, against the items this
     // bundle sees with what it depends on.
-    for rule in &bundle.hull_repairs {
-        for fault in nova_assets::items::hull_repair_faults(rule, &known_items) {
-            issues.push((
-                bundle.id.clone(),
-                bundle.file_of("hull repair", "*"),
-                LintIssue::error("hull repairs", fault),
-            ));
-        }
-    }
     for profile in &bundle.cargo_tables {
         for message in nova_assets::items::cargo_faults(profile, &known_items) {
             issues.push((
@@ -2627,7 +2615,6 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             start_roles: Vec::new(),
             job_designs: Vec::new(),
             cargo_tables: Vec::new(),
-            hull_repairs: Vec::new(),
             recipes,
             consumables: Vec::new(),
             research_nodes,

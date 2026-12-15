@@ -107,6 +107,8 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) items: Vec<Cow<'a, Content>>,
     /// The `.nova` asteroids it declares, which lift to no content item.
     pub(crate) asteroids: Vec<&'a nova_lang::ast::AsteroidDecl>,
+    /// Patterns of its authored hull repair declarations, in file order.
+    pub(crate) hull_repairs: Vec<&'a nova_lang::ast::HullRepairDecl>,
 }
 
 impl VisiblePack<'_> {
@@ -337,26 +339,35 @@ impl AssetIndex<'_> {
                 id,
                 dependencies: &bundle.meta.dependencies,
                 items: self.items_of(bundle).collect(),
-                asteroids: self.asteroids_of(bundle).collect(),
+                asteroids: self
+                    .declarations_of(bundle)
+                    .filter_map(|decl| match decl {
+                        nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
+                        _ => None,
+                    })
+                    .collect(),
+                hull_repairs: self
+                    .declarations_of(bundle)
+                    .filter_map(|decl| match decl {
+                        nova_lang::ast::Decl::HullRepair(rule) => Some(rule),
+                        _ => None,
+                    })
+                    .collect(),
             })
             .collect()
     }
 
-    /// Every `.nova` asteroid `bundle` declares, in file order.
-    fn asteroids_of<'a>(
+    /// Every `.nova` declaration in `bundle`, in file order.
+    fn declarations_of<'a>(
         &'a self,
         bundle: &'a BundleAsset,
-    ) -> impl Iterator<Item = &'a nova_lang::ast::AsteroidDecl> {
+    ) -> impl Iterator<Item = &'a nova_lang::ast::Decl> {
         let nova_files = self.nova_files.as_deref();
         bundle
             .nova_files
             .iter()
             .filter_map(move |handle| nova_files?.get(handle))
             .flat_map(|file| &file.0.decls)
-            .filter_map(|decl| match decl {
-                nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
-                _ => None,
-            })
     }
 
     /// Every item of `bundle`: its RON content in file order, then what its

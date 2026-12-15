@@ -1181,21 +1181,3 @@ pub fn cargo_faults(
     }
     faults
 }
-
-/// Checks item and positive finite engine values for an authored repair rule.
-pub fn hull_repair_faults(rule: &nova_lang::ast::HullRepairDecl, items: &GameItems) -> Vec<String> {
-    let mut faults = Vec::new();
-    if items.get(&rule.item.as_str().into()).is_none() {
-        faults.push(format!("hull repair names unknown item {}", rule.item));
-    }
-    for (field, value) in [("health", rule.health), ("duration", rule.duration_secs)] {
-        let value = value as f32;
-        if !value.is_finite() || value <= 0.0 {
-            faults.push(format!(
-                "hull repair for {} needs positive finite {field}",
-                rule.item
-            ));
-        }
-    }
-    faults
-}

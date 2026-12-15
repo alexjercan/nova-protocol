@@ -21,6 +21,8 @@ use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 use serde::Deserialize;
 
+use super::MigrationItem;
+
 /// One item of an old RON content file. The variant names are the file's
 /// tags; each maps to the [`Content`] kind of the same name.
 #[derive(Deserialize)]
@@ -49,9 +51,9 @@ enum LegacyContent {
     MusicTrack(MusicTrackDesign),
 }
 
-impl From<LegacyContent> for Content {
+impl From<LegacyContent> for MigrationItem {
     fn from(item: LegacyContent) -> Self {
-        match item {
+        Self::Content(match item {
             LegacyContent::Section(payload) => Content::Section(payload),
             LegacyContent::SectionPresentation(payload) => Content::SectionPresentation(payload),
             LegacyContent::AsteroidPresentation(payload) => Content::AsteroidPresentation(payload),
@@ -68,18 +70,18 @@ impl From<LegacyContent> for Content {
             LegacyContent::StartRole(payload) => Content::StartRole(payload),
             LegacyContent::Job(payload) => Content::Job(payload),
             LegacyContent::Cargo(payload) => Content::Cargo(payload),
-            LegacyContent::HullRepair(payload) => Content::HullRepair(payload),
+            LegacyContent::HullRepair(payload) => return Self::HullRepair(payload),
             LegacyContent::Recipe(payload) => Content::Recipe(payload),
             LegacyContent::Consumable(payload) => Content::Consumable(payload),
             LegacyContent::ResearchNode(payload) => Content::ResearchNode(payload),
             LegacyContent::Encounter(payload) => Content::Encounter(payload),
             LegacyContent::MusicTrack(payload) => Content::MusicTrack(payload),
-        }
+        })
     }
 }
 
 /// Decode an old RON content file.
-pub(super) fn read(source: &str) -> Result<Vec<Content>, ron::error::SpannedError> {
+pub(super) fn read(source: &str) -> Result<Vec<MigrationItem>, ron::error::SpannedError> {
     let items: Vec<LegacyContent> = ron::de::from_str(source)?;
-    Ok(items.into_iter().map(Content::from).collect())
+    Ok(items.into_iter().map(MigrationItem::from).collect())
 }

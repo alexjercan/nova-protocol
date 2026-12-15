@@ -34,6 +34,7 @@ use nova_assets::{
     prelude::EnabledMods,
 };
 use nova_events::units::prelude::Meters3;
+use nova_lang::ast::{Decl, HullRepairDecl, IdPattern};
 use nova_modding::prelude::{Content, ModMeta};
 use nova_scenario::prelude::{
     EventActionConfig, ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig,
@@ -349,9 +350,24 @@ impl ProjectData {
             .collect()
     }
 
+    /// Authored hull repairs stay in the document as declarations, not editable assets.
+    pub(crate) fn hull_repairs(&self) -> impl Iterator<Item = &HullRepairDecl> {
+        self.files
+            .iter()
+            .flat_map(|file| file.kept.iter())
+            .filter_map(|decl| match decl {
+                Decl::HullRepair(rule) => Some(rule),
+                _ => None,
+            })
+    }
+
     /// Every id the mod's items hold, of any kind.
     pub(crate) fn all_ids(&self) -> HashSet<String> {
-        self.items().map(|item| item.id().to_string()).collect()
+        self.items()
+            .map(Content::id)
+            .chain(self.hull_repairs().map(hull_repair_id))
+            .map(str::to_owned)
+            .collect()
     }
 
     /// Put `item` where the item of its kind and `id` stands.
@@ -417,6 +433,15 @@ impl ProjectData {
     pub(crate) fn remove_item(&mut self, kind: &str, id: &str) {
         for file in &mut self.files {
             file.items.retain(|item| !same_item(item, kind, id));
+            if kind == "hull repair"
+                && file.kept.iter().any(
+                    |decl| matches!(decl, Decl::HullRepair(rule) if hull_repair_id(rule) == id),
+                )
+            {
+                Arc::make_mut(&mut file.kept).retain(
+                    |decl| !matches!(decl, Decl::HullRepair(rule) if hull_repair_id(rule) == id),
+                );
+            }
         }
     }
 
@@ -428,6 +453,12 @@ impl ProjectData {
             .filter(|item| !same_item(item, kind, id))
             .filter(|item| names_string(item, id))
             .map(|item| format!("{} {}", item.kind(), item.id()))
+            .chain(
+                self.hull_repairs()
+                    .filter(|rule| kind != "hull repair" || hull_repair_id(rule) != id)
+                    .filter(|rule| hull_repair_names(rule, id))
+                    .map(|rule| format!("hull repair {}", hull_repair_id(rule))),
+            )
             .collect();
         users.sort();
         users
@@ -453,6 +484,10 @@ impl ProjectData {
                 None => counts.push((item.kind(), 1)),
             }
         }
+        let hull_repairs = self.hull_repairs().count();
+        if hull_repairs != 0 {
+            counts.push(("hull repair", hull_repairs));
+        }
         counts
     }
 
@@ -473,6 +508,9 @@ impl ProjectData {
             // A design names itself: it keeps the node's id as its display name.
             .filter(|item| !matches!(item, Content::Ship(_)))
             .any(|item| string_leaves(item).iter().any(|held| held == leaf))
+            || self
+                .hull_repairs()
+                .any(|rule| hull_repair_id(rule) != except && hull_repair_names(rule, leaf))
     }
 
     /// Put `lowered`, the designs and scenario of `id`, into the mod.
@@ -601,6 +639,20 @@ impl ProjectData {
                 .insert(place + 1 + offset, Arc::new(item));
         }
     }
+}
+
+/// The repair pattern key shown by the Assets tab and editor diagnostics.
+pub(crate) fn hull_repair_id(rule: &HullRepairDecl) -> &str {
+    match &rule.target {
+        IdPattern::Any => "*",
+        IdPattern::Namespace(id) => id,
+        IdPattern::Exact(id) => id.as_str(),
+    }
+}
+
+fn hull_repair_names(rule: &HullRepairDecl, id: &str) -> bool {
+    rule.item.as_str() == id
+        || (!matches!(rule.target, IdPattern::Any) && hull_repair_id(rule) == id)
 }
 
 fn same_item(item: &Content, kind: &str, id: &str) -> bool {

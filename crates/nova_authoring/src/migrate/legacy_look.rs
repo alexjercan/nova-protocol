@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::ShipVoice;
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
+
+use super::MigrationItem;
 
 #[derive(Default)]
 pub(super) struct Looks {
@@ -16,7 +17,7 @@ pub(super) struct Looks {
 /// RON's parentheses, brackets and literals have the same token boundaries
 /// as Rust here. Walk the groups so a comment, string or nested field cannot
 /// be mistaken for a hull field. RON still decodes every value after the move.
-pub(super) fn read(bytes: &[u8], looks: &mut Looks) -> Result<Vec<Content>, String> {
+pub(super) fn read(bytes: &[u8], looks: &mut Looks) -> Result<Vec<MigrationItem>, String> {
     let source = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     let tokens: TokenStream = source
         .parse::<TokenStream>()

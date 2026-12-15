@@ -494,6 +494,49 @@ fn a_rename_updates_the_references_inside_the_project() {
     assert!(!data(&app).users_of("section", &id).is_empty());
 }
 
+#[test]
+fn a_repair_rule_follows_the_item_rename_and_still_prevents_deletion() {
+    let _disk = disk();
+    let mut app = project_app();
+    new_mod(&mut app, "editor_rename_plate");
+    let old = "rename_plate/old_plate";
+    let mut item = one_of_every_other_kind()
+        .into_iter()
+        .find_map(|item| match item {
+            Content::Item(item) => Some(item),
+            _ => None,
+        })
+        .expect("base authors items");
+    item.id = old.into();
+    let rule = nova_lang::prelude::parse_nova(
+        "hull_repair * { item = rename_plate/old_plate health = 12 duration = 1s }",
+    )
+    .expect("the repair rule parses");
+    {
+        let mut project = app.world_mut().resource_mut::<ModProject>();
+        let data = project.edit();
+        data.add_item(Content::Item(item), "repairs.nova");
+        let file = data
+            .files
+            .iter_mut()
+            .find(|file| file.items.iter().any(|item| item.id() == old))
+            .expect("the file with the item");
+        Arc::make_mut(&mut file.kept).extend(rule.decls);
+    }
+    crate::history::commit_project_now(app.world_mut(), "Add repair fixture");
+    assert_eq!(data(&app).users_of("item", old), ["hull repair *"]);
+    rename_asset(app.world_mut(), "item", old, "New Plate");
+    let new = "rename_plate/new_plate";
+    assert!(data(&app).users_of("item", old).is_empty());
+    assert_eq!(
+        delete_asset(app.world_mut(), "item", new),
+        ["hull repair *"]
+    );
+    assert!(data(&app).item("item", new).is_some());
+    undo(&mut app);
+    assert_eq!(data(&app).users_of("item", old), ["hull repair *"]);
+}
+
 /// Renaming the item on the bench moves the bench with it.
 #[test]
 fn a_rename_on_the_bench_keeps_it_open() {

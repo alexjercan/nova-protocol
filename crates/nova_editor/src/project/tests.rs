@@ -225,8 +225,8 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     walk(Path::new("../../assets/base"), &mut found);
     assert_eq!(
         found.len(),
-        KINDS.len(),
-        "the shipped content holds every kind the table names"
+        KINDS.iter().filter(|row| row.kind != "hull repair").count(),
+        "the shipped content holds every lifted kind the table names"
     );
     found.remove("scenario");
     found.into_values().collect()
@@ -330,7 +330,13 @@ fn a_project_round_trip_keeps_every_content_kind() {
         project.edit().files.push(ContentFile {
             path: "packs/kept.nova".to_string(),
             items: nova,
-            kept: Default::default(),
+            kept: Arc::new(
+                nova_lang::prelude::parse_nova(
+                    "hull_repair * { item = base/RepairKit health = 12 duration = 1s }",
+                )
+                .expect("the repair rule parses")
+                .decls,
+            ),
         });
         project.edit().files.push(ContentFile {
             path: "packs/kept.content.ron".to_string(),
@@ -358,6 +364,15 @@ fn a_project_round_trip_keeps_every_content_kind() {
 
     let project = read_project("editor_kept").expect("the mod reads back");
     assert_eq!(written(&project.data), before, "nothing was dropped");
+    assert_eq!(
+        project
+            .data
+            .users_of("item", "base/RepairKit")
+            .iter()
+            .filter(|user| user.as_str() == "hull repair *")
+            .count(),
+        1
+    );
     assert_eq!(
         project.data.kind_counts().len(),
         KINDS.len(),

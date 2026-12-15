@@ -153,6 +153,22 @@ fn lint_judged(
         .collect();
     let outcome = merge_content_bundles(lists.iter().map(|items| items.iter().copied()));
     let mut found: Vec<Problem> = outcome.conflicts.iter().map(error).collect();
+    for rules in packs
+        .iter()
+        .map(|pack| pack.hull_repairs.clone())
+        .chain(std::iter::once(data.hull_repairs().collect()))
+    {
+        let mut seen = HashSet::new();
+        for rule in rules {
+            let id = super::hull_repair_id(rule);
+            if !seen.insert(id) {
+                found.push(error(format!(
+                    "hull repair id '{id}' appears more than once in one bundle; \
+                     keeping the first, skipping the duplicate"
+                )));
+            }
+        }
+    }
 
     let sections = KnownSections::from_configs(outcome.sections.iter());
     let ships = KnownShipDesigns::from_configs(outcome.ships.iter());
@@ -281,7 +297,6 @@ fn lint_judged(
             | Content::Item(_)
             | Content::Recipe(_)
             | Content::Consumable(_)
-            | Content::HullRepair(_)
             | Content::ResearchNode(_)
             | Content::Encounter(_)
             | Content::MusicTrack(_) => {}

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use nova_assets::mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME};
 use nova_gameplay::prelude::ItemDesignId;
+use nova_lang::ast::{Decl, SlashId};
 use nova_modding::prelude::Content;
 use nova_ship::prelude::LinkPoint;
 use nova_ui::theme::PHOSPHOR_THEME_ID;
@@ -21,6 +22,7 @@ use crate::{
     inspect::{set_item_text, AssetTextType},
     node::{EditContext, NodeId},
     project::{
+        hull_repair_id,
         ids::{asset_id, id_prefix, slug},
         store,
         verbs::{
@@ -71,7 +73,6 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
         Content::Scenario(_)
         | Content::Station(_)
         | Content::Lesson(_)
-        | Content::HullRepair(_)
         | Content::ResearchNode(_) => {}
     }
 }
@@ -209,7 +210,14 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
         .data
         .items()
         .find(|item| item.id() == id && item.kind() != kind)
-        .map(Content::kind);
+        .map(Content::kind)
+        .or_else(|| {
+            project
+                .data
+                .hull_repairs()
+                .any(|rule| hull_repair_id(rule) == id)
+                .then_some("hull repair")
+        });
     if let Some(other) = also {
         refuse(
             world,
@@ -230,6 +238,21 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
         let data = project.edit();
         for (file, place, item) in renamed {
             data.files[file].items[place] = Arc::new(item);
+        }
+        for file in &mut data.files {
+            if file
+                .kept
+                .iter()
+                .any(|decl| matches!(decl, Decl::HullRepair(rule) if rule.item.as_str() == from))
+            {
+                for decl in Arc::make_mut(&mut file.kept) {
+                    if let Decl::HullRepair(rule) = decl {
+                        if rule.item.as_str() == from {
+                            rule.item = SlashId::new(&new);
+                        }
+                    }
+                }
+            }
         }
         if let Some(open) = data.open.as_mut() {
             if open.kind == kind && open.id == from {

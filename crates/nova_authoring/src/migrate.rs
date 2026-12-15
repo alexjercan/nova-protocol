@@ -38,7 +38,7 @@ use nova_assets::{
     mod_refs::{map_prototype_refs, map_strings_and_keys, string_leaves},
     nova_decl, split_hull, split_section,
 };
-use nova_lang::ast::{Decl, NovaFile};
+use nova_lang::ast::{Decl, HullRepairDecl, IdPattern, NovaFile, SlashId};
 use nova_modding::prelude::{
     parse_manifest, serialize_content, serialize_manifest, Content, RonAssetType,
 };
@@ -47,6 +47,45 @@ use serde_json::Value;
 
 mod legacy_content;
 mod legacy_look;
+
+enum MigrationItem {
+    Content(Content),
+    HullRepair(HullRepairDecl),
+}
+
+impl MigrationItem {
+    fn content(&self) -> Option<&Content> {
+        match self {
+            Self::Content(item) => Some(item),
+            Self::HullRepair(_) => None,
+        }
+    }
+
+    fn kind(&self) -> &str {
+        match self {
+            Self::Content(item) => item.kind(),
+            Self::HullRepair(_) => "hull repair",
+        }
+    }
+
+    fn id(&self) -> &str {
+        match self {
+            Self::Content(item) => item.id(),
+            Self::HullRepair(rule) => match &rule.target {
+                IdPattern::Any => "*",
+                IdPattern::Namespace(namespace) => namespace,
+                IdPattern::Exact(id) => id.as_str(),
+            },
+        }
+    }
+
+    fn is_gameplay(&self) -> bool {
+        match self {
+            Self::Content(item) => item.clone().into_ron().is_err(),
+            Self::HullRepair(_) => true,
+        }
+    }
+}
 
 /// The id prefix of a local editor project.
 const EDITOR_PREFIX: &str = "editor_";
@@ -124,46 +163,83 @@ pub fn plan(
     manifest: nova_mod_format::BundleManifest,
     files: Vec<(String, Vec<Content>)>,
 ) -> Result<Planned, String> {
+    let files = files
+        .into_iter()
+        .map(|(path, items)| {
+            (
+                path,
+                items.into_iter().map(MigrationItem::Content).collect(),
+            )
+        })
+        .collect();
     plan_with_legacy_looks(id, manifest, files, &legacy_look::Looks::default())
 }
 
 fn plan_with_legacy_looks(
     id: &str,
     mut manifest: nova_mod_format::BundleManifest,
-    files: Vec<(String, Vec<Content>)>,
+    files: Vec<(String, Vec<MigrationItem>)>,
     looks: &legacy_look::Looks,
 ) -> Result<Planned, String> {
     let editor = id.starts_with(EDITOR_PREFIX);
     let namespace = package_namespace(id.strip_prefix(EDITOR_PREFIX).unwrap_or(id));
     let mut notes = looks.notes.clone();
-    let all: Vec<&Content> = files.iter().flat_map(|(_, items)| items).collect();
-    let spawn_ids = spawn_ids(&all)?;
+    let all: Vec<&MigrationItem> = files.iter().flat_map(|(_, items)| items).collect();
+    let spawn_ids = spawn_ids(
+        &all.iter()
+            .filter_map(|item| item.content())
+            .collect::<Vec<_>>(),
+    )?;
     let renames = renames(id, &namespace, editor, &all, &spawn_ids)?;
 
-    let mut migrated: Vec<(String, Vec<Content>)> = Vec::new();
+    let mut migrated: Vec<(String, Vec<MigrationItem>)> = Vec::new();
     for (path, items) in files {
         let mut out = Vec::new();
         for item in items {
-            out.push(renamed(
-                &style_legacy_spawns(item, looks)?,
-                &renames,
-                &spawn_ids,
-            )?);
+            out.push(match item {
+                MigrationItem::Content(item) => MigrationItem::Content(renamed(
+                    &style_legacy_spawns(item, looks)?,
+                    &renames,
+                    &spawn_ids,
+                )?),
+                MigrationItem::HullRepair(mut rule) => {
+                    let change = |id: &str| renames.get(id).filter(|_| !spawn_ids.contains(id));
+                    if let Some(item) = change(rule.item.as_str()) {
+                        rule.item = SlashId::new(item);
+                    }
+                    match &mut rule.target {
+                        IdPattern::Exact(id) => {
+                            if let Some(target) = change(id.as_str()) {
+                                *id = SlashId::new(target);
+                            }
+                        }
+                        IdPattern::Namespace(id) => {
+                            if let Some(target) = change(id) {
+                                id.clone_from(target);
+                            }
+                        }
+                        IdPattern::Any => {}
+                    }
+                    MigrationItem::HullRepair(rule)
+                }
+            });
         }
         migrated.push((path, out));
     }
     // An editor save's stations go inline into their spawns.
     let stations: BTreeMap<String, Content> = migrated
         .iter()
-        .flat_map(|(_, items)| items)
+        .flat_map(|(_, items)| items.iter().filter_map(MigrationItem::content))
         .filter(|item| editor && matches!(item, Content::Station(_)))
         .map(|item| (item.id().to_string(), item.clone()))
         .collect();
     if !stations.is_empty() {
         for (_, items) in &mut migrated {
-            items.retain(|item| !matches!(item, Content::Station(_)));
+            items.retain(|item| !matches!(item.content(), Some(Content::Station(_))));
             for item in items.iter_mut() {
-                *item = inline_stations(item, &stations)?;
+                if let MigrationItem::Content(item) = item {
+                    *item = inline_stations(item, &stations)?;
+                }
             }
         }
     }
@@ -172,7 +248,7 @@ fn plan_with_legacy_looks(
     // holds it inline, as the `.nova` scenario vocabulary takes it.
     let hulls: BTreeMap<String, ShipDesign> = migrated
         .iter()
-        .flat_map(|(_, items)| items)
+        .flat_map(|(_, items)| items.iter().filter_map(MigrationItem::content))
         .filter_map(|item| match item {
             Content::Ship(ship) if !is_blueprint(&ship.design) => {
                 Some((ship.id.as_str().to_string(), ship.design.clone()))
@@ -182,10 +258,17 @@ fn plan_with_legacy_looks(
         .collect();
     if !hulls.is_empty() {
         for item in migrated.iter().flat_map(|(_, items)| items) {
-            if matches!(item, Content::Scenario(_) | Content::Ship(_)) {
-                continue;
-            }
-            let leaves = string_leaves(item);
+            let leaves = match item {
+                MigrationItem::Content(Content::Scenario(_) | Content::Ship(_)) => continue,
+                MigrationItem::Content(item) => string_leaves(item),
+                MigrationItem::HullRepair(rule) => {
+                    let mut leaves = vec![rule.item.to_string()];
+                    if !matches!(rule.target, IdPattern::Any) {
+                        leaves.push(item.id().to_owned());
+                    }
+                    leaves
+                }
+            };
             if let Some(hull) = hulls.keys().find(|hull| leaves.contains(hull)) {
                 return Err(format!(
                     "ship '{hull}' patches or inlines a section, so it has no .nova blueprint, \
@@ -201,10 +284,13 @@ fn plan_with_legacy_looks(
             ));
         }
         for (_, items) in &mut migrated {
-            items
-                .retain(|item| !hulls.contains_key(item.id()) || !matches!(item, Content::Ship(_)));
+            items.retain(|item| {
+                !hulls.contains_key(item.id()) || !matches!(item.content(), Some(Content::Ship(_)))
+            });
             for item in items.iter_mut() {
-                *item = inline_hulls(item, &hulls)?;
+                if let MigrationItem::Content(item) = item {
+                    *item = inline_hulls(item, &hulls)?;
+                }
             }
         }
     }
@@ -221,9 +307,14 @@ fn plan_with_legacy_looks(
         let mut decls = Vec::new();
         let mut ron = Vec::new();
         for item in items {
-            let (decl, asset) = lowered(item, &mut notes)?;
-            decls.extend(decl);
-            ron.extend(asset);
+            match item {
+                MigrationItem::Content(item) => {
+                    let (decl, asset) = lowered(item, &mut notes)?;
+                    decls.extend(decl);
+                    ron.extend(asset);
+                }
+                MigrationItem::HullRepair(rule) => decls.push(Decl::HullRepair(rule.clone())),
+            }
         }
         if decls.is_empty() {
             let bytes = serialize_content(&ron).map_err(|error| format!("{path}: {error}"))?;
@@ -350,7 +441,7 @@ fn renames(
     mod_id: &str,
     namespace: &str,
     editor: bool,
-    items: &[&Content],
+    items: &[&MigrationItem],
     spawn_ids: &BTreeSet<String>,
 ) -> Result<BTreeMap<String, String>, String> {
     let local = |id: &str| {
@@ -367,7 +458,7 @@ fn renames(
     let mut renames = BTreeMap::new();
     let scenarios: Vec<&str> = items
         .iter()
-        .filter(|item| matches!(item, Content::Scenario(_)))
+        .filter(|item| matches!(item.content(), Some(Content::Scenario(_))))
         .map(|item| item.id())
         .collect();
     for id in &scenarios {
@@ -385,7 +476,7 @@ fn renames(
     if editor {
         for item in items
             .iter()
-            .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
+            .filter(|item| matches!(item.content(), Some(Content::Ship(_) | Content::Station(_))))
         {
             let id = item.id();
             // `<scenario>.<node>`, as a resave of the one-scenario layout wrote.
@@ -407,7 +498,7 @@ fn renames(
             }
         }
     }
-    for item in items.iter().filter(|item| is_gameplay(item)) {
+    for item in items.iter().filter(|item| item.is_gameplay()) {
         let id = item.id();
         if renames.contains_key(id) {
             continue;
@@ -652,11 +743,6 @@ fn inlined(
     Ok(design)
 }
 
-/// Whether `item` is a kind `.nova` declares. Every other kind stays RON.
-fn is_gameplay(item: &Content) -> bool {
-    item.clone().into_ron().is_err()
-}
-
 /// The payload of `item` as JSON, for the string and spawn walks.
 fn json(item: &Content) -> Result<Value, String> {
     item.to_json()
@@ -747,6 +833,39 @@ mod tests {
                 .collect()
         });
         (nova.decls, ron)
+    }
+
+    #[test]
+    fn legacy_hull_repairs_migrate_with_the_item_id_and_pattern() {
+        use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
+
+        let rule = HullRepairDecl {
+            target: IdPattern::Exact(SlashId::new("base/light_hull_section")),
+            item: SlashId::new("plate"),
+            health: 35.0,
+            duration_secs: 2.0,
+            span: Default::default(),
+        };
+        let (decls, ron) = migrated(
+            "old-mod",
+            &[
+                format!(
+                    "HullRepair({})",
+                    ron::to_string(&rule).expect("serialize legacy rule")
+                ),
+                r#"Item((id: "plate", name: "Plate", about: "Repair stock", category: Repair,
+                mass_g: 100, target_price_cr: Some(5), craft_only: false))"#
+                    .to_owned(),
+            ],
+        );
+        assert!(ron.is_empty());
+        let [Decl::HullRepair(repair), Decl::Item(item)] = decls.as_slice() else {
+            panic!("the rule and item must keep their order in .nova: {decls:?}");
+        };
+        assert_eq!(repair.target, rule.target);
+        assert_eq!(repair.item, item.id);
+        assert_eq!(item.id.as_str(), "old_mod/plate");
+        assert_eq!((repair.health, repair.duration_secs), (35.0, 2.0));
     }
 
     fn lifted_scenario(decls: &[Decl]) -> ScenarioConfig {

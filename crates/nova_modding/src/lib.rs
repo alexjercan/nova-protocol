@@ -180,8 +180,6 @@ pub enum Content {
     Job(JobDesign),
     /// A named table of starting items and credits.
     Cargo(CargoDesign),
-    /// A repair rule keyed by section pattern.
-    HullRepair(nova_lang::ast::HullRepairDecl),
     /// A [`RecipeDesign`] - registers into `GameRecipes` keyed by its id.
     /// What one craft batch takes from the hold, what it makes, how long it
     /// runs and where: on the ship, or docked at a living station
@@ -263,7 +261,6 @@ impl Content {
             Content::StartRole(_) => "start role",
             Content::Job(_) => "job",
             Content::Cargo(_) => "cargo",
-            Content::HullRepair(_) => "hull repair",
             Content::Recipe(_) => "recipe",
             Content::Consumable(_) => "consumable",
             Content::ResearchNode(_) => "research node",
@@ -292,11 +289,6 @@ impl Content {
             Content::StartRole(role) => role.id.as_str(),
             Content::Job(job) => job.id.as_str(),
             Content::Cargo(table) => table.id.as_str(),
-            Content::HullRepair(rule) => match &rule.target {
-                nova_lang::ast::IdPattern::Exact(id) => id.as_str(),
-                nova_lang::ast::IdPattern::Namespace(id) => id,
-                nova_lang::ast::IdPattern::Any => "*",
-            },
             Content::Recipe(recipe) => recipe.id.as_str(),
             Content::Consumable(consumable) => consumable.item.as_str(),
             Content::ResearchNode(node) => node.id.as_str(),
@@ -329,7 +321,6 @@ impl Content {
             | Content::StartRole(_)
             | Content::Job(_)
             | Content::Cargo(_)
-            | Content::HullRepair(_)
             | Content::Recipe(_)
             | Content::Consumable(_)
             | Content::ResearchNode(_)
@@ -359,7 +350,6 @@ impl Content {
             Content::StartRole(payload) => serde_json::to_value(payload),
             Content::Job(payload) => serde_json::to_value(payload),
             Content::Cargo(payload) => serde_json::to_value(payload),
-            Content::HullRepair(payload) => serde_json::to_value(payload),
             Content::Recipe(payload) => serde_json::to_value(payload),
             Content::Consumable(payload) => serde_json::to_value(payload),
             Content::ResearchNode(payload) => serde_json::to_value(payload),
@@ -394,7 +384,6 @@ impl Content {
             Content::StartRole(_) => Content::StartRole(payload(value)?),
             Content::Job(_) => Content::Job(payload(value)?),
             Content::Cargo(_) => Content::Cargo(payload(value)?),
-            Content::HullRepair(_) => Content::HullRepair(payload(value)?),
             Content::Recipe(_) => Content::Recipe(payload(value)?),
             Content::Consumable(_) => Content::Consumable(payload(value)?),
             Content::ResearchNode(_) => Content::ResearchNode(payload(value)?),

@@ -208,7 +208,6 @@ pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
         | Content::Station(_)
         | Content::Lesson(_)
         | Content::Job(_)
-        | Content::HullRepair(_)
         | Content::ResearchNode(_) => return None,
     })
 }
@@ -236,7 +235,6 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
         | Content::Station(_)
         | Content::Lesson(_)
         | Content::Job(_)
-        | Content::HullRepair(_)
         | Content::ResearchNode(_) => return None,
     })
 }
