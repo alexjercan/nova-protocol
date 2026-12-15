@@ -116,18 +116,27 @@ pub(crate) fn hull_style(id: &str) -> &'static str {
         .style
 }
 
-/// A spawn of one CATALOG design, by id, with nothing patched.
+/// A spawn of one CATALOG design, by id, with nothing patched, in the style
+/// its block hull names ([`hull_style`]).
+///
+/// # Panics
+/// `id` is not a shipped ship.
 pub fn design(id: &str) -> ShipDesignSource {
-    ShipDesignSource::prototype(id)
+    ShipDesignSource::styled_prototype(id, hull_style(id))
 }
 
-/// A spawn of one CATALOG design with this spawn's own section patches.
+/// A spawn of one CATALOG design with this spawn's own section patches, in
+/// the style its block hull names ([`hull_style`]).
+///
+/// # Panics
+/// `id` is not a shipped ship.
 pub(crate) fn patched_design(
     id: &str,
     patches: impl IntoIterator<Item = (SectionId, SpaceshipSectionConfigPatch)>,
 ) -> ShipDesignSource {
     ShipDesignSource::Prototype {
         id: id.into(),
+        style: Some(hull_style(id).to_string()),
         section_patches: patches.into_iter().collect(),
     }
 }
@@ -188,11 +197,13 @@ pub(crate) fn patched_section(
     match design {
         ShipDesignSource::Prototype {
             id,
+            style,
             mut section_patches,
         } => {
             section_patches.insert(section.to_string(), patch);
             ShipDesignSource::Prototype {
                 id,
+                style,
                 section_patches,
             }
         }

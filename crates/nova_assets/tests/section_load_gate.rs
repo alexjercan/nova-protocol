@@ -217,6 +217,7 @@ fn scenario_spawning(id: &str, ship: &str) -> Content {
                     kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                         design: ShipDesignSource::Prototype {
                             id: ship.into(),
+                            style: None,
                             section_patches: default(),
                         },
                         ..default()

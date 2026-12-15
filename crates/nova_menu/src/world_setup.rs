@@ -1071,6 +1071,7 @@ fn role_hull_preview(
     designs.get_design(&role.hull)?;
     let source = ShipDesignSource::Prototype {
         id: role.hull.clone(),
+        style: Some(role.style.clone()),
         section_patches: Default::default(),
     };
     let (resolved, _) = resolve_ship_design(&source, designs, sections);

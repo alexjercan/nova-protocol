@@ -276,6 +276,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/mining_tug",
+                                style: Some("base/industrial"),
                             ),
                             controller: AI((
                                 patrol: [

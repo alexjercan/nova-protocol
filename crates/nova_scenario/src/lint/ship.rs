@@ -1526,6 +1526,7 @@ mod tests {
                 kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                     design: ShipDesignSource::Prototype {
                         id: "interceptor".into(),
+                        style: None,
                         section_patches: [(
                             section.to_string(),
                             SpaceshipSectionConfigPatch {

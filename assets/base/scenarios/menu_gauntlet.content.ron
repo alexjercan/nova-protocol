@@ -473,6 +473,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/line_warship",
+                                style: Some("base/armoured"),
                                 section_patches: {
                                     "pdc_aft_port": (
                                         config: (

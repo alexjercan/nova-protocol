@@ -1434,8 +1434,10 @@ hull's cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. `lootable: true` permits Take while docked even when
 the ship was not neutralized; `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a
-`Prototype` naming a catalog design by id with this spawn's own
-`section_patches` over it. The design carries the `presentation` (the
+`Prototype` naming a catalog design by id, an optional `style` and this
+spawn's own `section_patches` over it. A `.nova` hull carries no style, so a
+spawn of one names the `style` it wears; with none, the design keeps its own.
+The design carries the `presentation` (the
 [derived cladding](#the-derived-skin), the style and the cockpit voice) and a
 list of `SpaceshipSectionConfig`, each placing one section at a `position` +
 `rotation` relative to the ship root. That `position` is the one authored vector

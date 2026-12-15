@@ -54,6 +54,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/light_freighter",
+                                style: Some("base/civilian"),
                             ),
                             controller: AI((
                                 orbit: Some(Authored("menu_planetoid")),
@@ -87,6 +88,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/light_freighter",
+                                style: Some("base/civilian"),
                             ),
                             controller: AI((
                                 orbit: Some(Authored("menu_planetoid")),

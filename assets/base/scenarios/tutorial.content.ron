@@ -36,6 +36,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/training_picket",
+                                style: Some("base/armoured"),
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -708,6 +709,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/training_picket",
+                                style: Some("base/armoured"),
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -852,6 +854,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/training_picket",
+                                style: Some("base/armoured"),
                                 section_patches: {
                                     "bridge": (
                                         config: (

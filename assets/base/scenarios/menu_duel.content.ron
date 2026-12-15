@@ -499,6 +499,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/interceptor",
+                                style: Some("base/armoured"),
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -577,6 +578,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/raider",
+                                style: Some("base/scrap"),
                                 section_patches: {
                                     "bridge": (
                                         config: (

@@ -1538,18 +1538,22 @@ fn owned_ship_design(
     designs: &GameShipDesigns,
     resolved: &ShipDesignSections,
 ) -> ShipDesign {
-    let (id, patches) = match source {
+    let (id, style, patches) = match source {
         ShipDesignSource::Inline(design) => return design.clone(),
         ShipDesignSource::Prototype {
             id,
+            style,
             section_patches,
-        } => (id, section_patches),
+        } => (id, style, section_patches),
     };
     let mut design = designs
         .get_design(id)
         .unwrap_or_else(|| panic!("owned_ship_design: no loaded ship design '{id}'"))
         .design
         .clone();
+    if let Some(style) = style {
+        design.presentation.style = Some(style.clone());
+    }
     for section in &mut design.sections {
         if !patches.contains_key(&section.id) {
             continue;
@@ -3906,6 +3910,7 @@ mod tests {
                 spaceship_scenario_object(SpaceshipConfig {
                     design: ShipDesignSource::Prototype {
                         id: "corvette".into(),
+                        style: None,
                         section_patches: [(
                             "fuselage".to_string(),
                             SpaceshipSectionConfigPatch {

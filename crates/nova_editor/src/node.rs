@@ -1121,6 +1121,7 @@ pub(crate) fn spawn_design_node(
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             design: ShipDesignSource::Prototype {
                 id: design.id.clone(),
+                style: None,
                 section_patches: default(),
             },
             inventory: ShipInventoryStock::new([]),

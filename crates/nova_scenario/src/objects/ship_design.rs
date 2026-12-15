@@ -468,6 +468,14 @@ pub enum ShipDesignSource {
     Prototype {
         /// The catalog id, resolved against [`GameShipDesigns`].
         id: ShipDesignId,
+        /// The style this spawn wears over the design's own, or `None` for
+        /// the design's own. A `.nova` hull names no style, so a spawn of one
+        /// with `None` wears the undressed derivation.
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        style: Option<String>,
         /// Per-section patches keyed by the design's own section ids. Empty by
         /// default, which authored files omit; an id no section carries is a
         /// content lint error.
@@ -490,6 +498,16 @@ impl ShipDesignSource {
     pub fn prototype(id: impl Into<ShipDesignId>) -> Self {
         Self::Prototype {
             id: id.into(),
+            style: None,
+            section_patches: BTreeMap::new(),
+        }
+    }
+
+    /// A prototype reference with nothing patched that wears `style`.
+    pub fn styled_prototype(id: impl Into<ShipDesignId>, style: impl Into<String>) -> Self {
+        Self::Prototype {
+            id: id.into(),
+            style: Some(style.into()),
             section_patches: BTreeMap::new(),
         }
     }
@@ -679,16 +697,17 @@ pub fn resolve_ship_design(
 ) -> (ResolvedShipDesign, Vec<ShipDesignError>) {
     let mut errors = Vec::new();
     let empty = BTreeMap::new();
-    let (design, patches) = match source {
-        ShipDesignSource::Inline(design) => (Some(design), &empty),
+    let (design, style, patches) = match source {
+        ShipDesignSource::Inline(design) => (Some(design), None, &empty),
         ShipDesignSource::Prototype {
             id,
+            style,
             section_patches,
         } => match designs.get_design(id) {
-            Some(prototype) => (Some(&prototype.design), section_patches),
+            Some(prototype) => (Some(&prototype.design), style.as_ref(), section_patches),
             None => {
                 errors.push(ShipDesignError::UnknownDesign(id.clone()));
-                (None, section_patches)
+                (None, style.as_ref(), section_patches)
             }
         },
     };
@@ -706,6 +725,9 @@ pub fn resolve_ship_design(
         sections: Vec::with_capacity(design.sections.len()),
         presentation: design.presentation.clone(),
     };
+    if let Some(style) = style {
+        resolved.presentation.style = Some(style.clone());
+    }
 
     for section in &design.sections {
         let Some(mut config) = section.source.resolve(Some(sections)).cloned() else {

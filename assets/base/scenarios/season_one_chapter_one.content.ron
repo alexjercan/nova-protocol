@@ -36,6 +36,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/mining_tug",
+                                style: Some("base/industrial"),
                                 section_patches: {
                                     "bridge": (
                                         config: (
@@ -86,6 +87,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/freighter_derelict",
+                                style: Some("base/civilian"),
                                 section_patches: {
                                     "port_collar": (
                                         config: (
@@ -125,6 +127,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/debris_plate",
+                                style: Some("base/industrial"),
                             ),
                             controller: r#None,
                             initial_velocity: (
@@ -157,6 +160,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/debris_plate",
+                                style: Some("base/industrial"),
                             ),
                             controller: r#None,
                             initial_velocity: (
@@ -189,6 +193,7 @@
                         kind: Spaceship((
                             design: Prototype(
                                 id: "base/debris_plate",
+                                style: Some("base/industrial"),
                             ),
                             controller: r#None,
                             initial_velocity: (
