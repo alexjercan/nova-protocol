@@ -1,5 +1,5 @@
-//! The candidate planet surface: a faceted height field over the game's own
-//! biome field, painted one flat colour per face.
+//! Rocky and icy candidates use flat-shaded relief over the game's biome
+//! field. The gas candidate uses the separate cloud deck builder.
 //!
 //! Pure data: no ECS, no assets, no clock. One [`Recipe`] (body type, seed,
 //! authored radius) gives the same bits on every run and thread.
@@ -62,7 +62,7 @@ const SOFT_EDGE: f32 = 0.1;
 /// The shader's cap warp (`CAP_WARP`).
 const CAP_WARP: f32 = 0.06;
 
-/// The three representative bodies.
+/// Example-local art recipes, not production planet types.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BodyType {
     /// Temperate: ocean, coasts, mountains, ice caps, a thin atmosphere.
@@ -71,15 +71,29 @@ pub enum BodyType {
     Volcanic,
     /// Barren rock: terraced highlands, maria, seeded craters. No air.
     Barren,
+    /// Airless ice plates, crevasses, and raised glacier shelves.
+    Ice,
+    /// Ochre wind fields with steep, layered mesas.
+    Arid,
+    /// Tilted cloud belts and storms, without terrain.
+    Gas,
 }
 
 impl BodyType {
-    pub fn planet_type(self) -> PlanetType {
+    /// The scenario planet supplies flight and targeting. Gas only uses a proxy.
+    pub fn fixture_type(self) -> PlanetType {
         match self {
             Self::Ocean => PlanetType::Temperate,
             Self::Volcanic => PlanetType::Volcanic,
             Self::Barren => PlanetType::BarrenRock,
+            Self::Ice => PlanetType::IceWorld,
+            Self::Arid => PlanetType::DustWorld,
+            Self::Gas => PlanetType::Greenhouse,
         }
+    }
+
+    pub fn has_comparison(self) -> bool {
+        !matches!(self, Self::Gas)
     }
 
     pub fn label(self) -> &'static str {
@@ -87,6 +101,9 @@ impl BodyType {
             Self::Ocean => "OCEAN (temperate)",
             Self::Volcanic => "VOLCANIC",
             Self::Barren => "BARREN ROCK",
+            Self::Ice => "ICE (ice world)",
+            Self::Arid => "ARID (dust world)",
+            Self::Gas => "GAS GIANT (example scale)",
         }
     }
 
@@ -109,7 +126,7 @@ pub struct Recipe {
 impl Recipe {
     /// The game config for this recipe. `mass` only feeds the well.
     pub fn config(&self, mass: f32) -> PlanetConfig {
-        PlanetConfig::new(self.body.planet_type(), self.radius, self.seed, mass)
+        PlanetConfig::new(self.body.fixture_type(), self.radius, self.seed, mass)
     }
 }
 
@@ -152,7 +169,7 @@ pub struct Stats {
     pub radius_max: f32,
     /// The game's collider radius (`1 + relief`), mean radii.
     pub collider: f32,
-    /// Vertex buffer bytes (positions, normals, colours) for land + liquid.
+    /// Vertex buffer bytes (positions, normals, colours) for the visual meshes.
     pub bytes: usize,
     pub digest: u64,
 }
@@ -184,7 +201,7 @@ struct Sample {
     crater_rim: f32,
 }
 
-/// The height and paint function of one candidate.
+/// The terrain height and paint functions. Gas dispatches to its cloud builder.
 pub struct Field {
     recipe: Recipe,
     surface: PlanetSurface,
@@ -228,7 +245,7 @@ impl Field {
             // so the band's outer ring reads as cooled crust round each lake
             // and the glow stays an accent.
             BodyType::Volcanic => Some(surface.bands[1].floor - LAVA_CRUST_RING),
-            BodyType::Barren => None,
+            BodyType::Barren | BodyType::Ice | BodyType::Arid | BodyType::Gas => None,
         };
         let radius_m = recipe.radius.get();
         let landform_seed = surface.shape_seed ^ 0x51a7_e0f1;
@@ -350,7 +367,32 @@ impl Field {
                 height += 0.18 * ridge * ridge * highland - 0.09 * highland;
                 terrace(height, 6.0, 0.4 * smoothstep(0.45, 0.7, biome))
             }
+            BodyType::Ice => {
+                let glacier = smoothstep(0.43, 0.68, biome);
+                let shelves = terrace(0.42 + 0.49 * glacier, 6.0, 0.68);
+                let rift = self.glacial_rift(direction);
+                shelves - (0.32 + glacier * 0.13) * rift + 0.055 * self.ridged(direction) * glacier
+            }
+            BodyType::Arid => {
+                let mesa = smoothstep(0.51, 0.70, biome);
+                let warp = sample(&self.region, direction * 2.6);
+                let wind = Vec3::new(0.73, 0.54, 0.42).normalize();
+                // The crest rises slowly windward and drops on the lee side.
+                let phase = (direction.dot(wind) * 13.0 + warp * 1.65).rem_euclid(1.0);
+                let dune = smoothstep(0.03, 0.79, phase) * (1.0 - smoothstep(0.79, 1.0, phase));
+                let field = smoothstep(-0.4, 0.20, sample(&self.tone, direction * 2.1));
+                let sand = 0.23 + 0.21 * dune * field + 0.14 * biome;
+                lerp(sand, terrace(0.56 + 0.42 * biome, 7.0, 0.72), mesa)
+            }
+            BodyType::Gas => unreachable!("gas builds cloud tops, not terrain"),
         }
+    }
+
+    fn glacial_rift(&self, direction: Vec3) -> f32 {
+        let main = self.line(direction, 22.0);
+        let tributaries = self.line(direction * 1.5, 39.0);
+        let reach = smoothstep(-0.10, 0.36, sample(&self.region, direction * 1.9));
+        main.max(0.85 * reach * tributaries)
     }
 
     /// Sharp crests where noise crosses zero, about 0..1, on a warped domain
@@ -469,8 +511,11 @@ impl Field {
         }
     }
 
-    /// Build the land and liquid meshes.
+    /// Build the primary mesh and, where present, its liquid shell.
     pub fn build(&self) -> Built {
+        if self.recipe.body == BodyType::Gas {
+            return crate::gas::build(self.recipe);
+        }
         let body_radius_m = self.recipe.radius.get() * (1.0 + self.surface.relief);
         let segments = ((body_radius_m * ICOSAHEDRON_EDGE_ARC / FACET.get()).round() as u32)
             .clamp(8, SEGMENTS_MAX);
@@ -655,6 +700,34 @@ impl Field {
                     painted_steep = true;
                 }
             }
+            BodyType::Ice => {
+                let rift = self.glacial_rift(face.centre);
+                color = if rift > 0.83 && face.height < 0.53 {
+                    srgb(0.22, 0.40, 0.53)
+                } else if rift > 0.54 {
+                    srgb(0.43, 0.65, 0.76)
+                } else if face.biome > 0.62 || face.latitude > 0.70 {
+                    srgb(0.85, 0.91, 0.92)
+                } else {
+                    srgb(0.69, 0.83, 0.86)
+                };
+                return (color, true, steep);
+            }
+            BodyType::Arid => {
+                color = if face.height > 0.78 {
+                    srgb(0.58, 0.33, 0.19)
+                } else if face.height > 0.65 {
+                    srgb(0.67, 0.41, 0.24)
+                } else if face.height > 0.48 {
+                    srgb(0.76, 0.53, 0.30)
+                } else if face.biome > 0.38 {
+                    srgb(0.83, 0.65, 0.40)
+                } else {
+                    srgb(0.91, 0.75, 0.51)
+                };
+                return (color, true, steep);
+            }
+            BodyType::Gas => unreachable!("gas builds cloud tops, not terrain"),
         }
         color *= self.tone(face.centre);
         // Hollows darker, crests a touch lighter, against the facet scale.
@@ -679,7 +752,7 @@ impl Field {
         let kind = match self.recipe.body {
             BodyType::Ocean => Liquid::Water,
             BodyType::Volcanic => Liquid::Lava,
-            BodyType::Barren => return None,
+            BodyType::Barren | BodyType::Ice | BodyType::Arid | BodyType::Gas => return None,
         };
         let radius = self.radius(level);
         let cap = self.surface.bands.len() - 1;
@@ -777,12 +850,15 @@ impl Field {
             .into_iter()
             .filter(|direction| direction.dot(around) > 0.8)
             .map(|direction| {
-                let height = self.sample(direction).height;
+                let s = self.sample(direction);
+                let height = s.height;
                 let score = match feature {
                     Feature::Peak => height,
                     // Land just above the level: a coast or a lava shore.
                     Feature::Shore if height > level => -(height - level - 0.02).abs(),
                     Feature::Shore => f32::MIN,
+                    Feature::Fissure => self.glacial_rift(direction) * 0.8 + s.biome * 0.2,
+                    Feature::Mesa => -(height - 0.61).abs(),
                     Feature::Crater => unreachable!("handled above"),
                 };
                 (direction, score)
@@ -799,6 +875,8 @@ pub enum Feature {
     Peak,
     Shore,
     Crater,
+    Fissure,
+    Mesa,
 }
 
 /// Vertex alpha that marks a sea-ice face for the liquid shader.
@@ -844,7 +922,7 @@ struct FaceInput {
 
 /// FNV-1a over f32 bits.
 #[derive(Clone, Copy)]
-struct Digest(u64);
+pub(crate) struct Digest(pub(crate) u64);
 
 impl Default for Digest {
     fn default() -> Self {
@@ -853,7 +931,7 @@ impl Default for Digest {
 }
 
 impl Digest {
-    fn floats<'a>(&mut self, values: impl Iterator<Item = &'a f32>) {
+    pub(crate) fn floats<'a>(&mut self, values: impl Iterator<Item = &'a f32>) {
         for value in values {
             self.0 = (self.0 ^ u64::from(value.to_bits())).wrapping_mul(0x100_0000_01b3);
         }
@@ -1028,8 +1106,7 @@ fn srgb(r: f32, g: f32, b: f32) -> Vec3 {
     Color::srgb(r, g, b).to_linear().to_vec3()
 }
 
-/// The recipes the audit and the measurement run: the example's three
-/// bodies, at their authored seed and the alternate seed.
+/// Check bounds and determinism at each candidate's two seeds.
 pub fn audit(recipes: &[(Recipe, u32)]) {
     for &(recipe, alternate) in recipes {
         let first = Field::new(recipe, Options { craters: true }).build();
@@ -1078,7 +1155,6 @@ pub fn audit(recipes: &[(Recipe, u32)]) {
             assert!(first.stats.craters > 0, "the barren world drew no craters");
             assert_ne!(bare.stats.digest, first.stats.digest);
         }
-        let surface = Field::new(recipe, Options { craters: true });
         let r_m = recipe.radius.get();
         for (label, built) in [("seed", &first), ("alternate", &other)] {
             let s = built.stats;
@@ -1087,7 +1163,11 @@ pub fn audit(recipes: &[(Recipe, u32)]) {
                  craters {}, steep {:.1}% of land, radius {:.4}..{:.4} (collider {:.4}; \
                  {:.1} m..{:.1} m from mean, collider +{:.1} m), {:.1} MB, digest {:016x}",
                 recipe.body.label(),
-                if label == "seed" { recipe.seed } else { alternate },
+                if label == "seed" {
+                    recipe.seed
+                } else {
+                    alternate
+                },
                 s.segments,
                 s.faces,
                 s.facet_m,
@@ -1105,10 +1185,16 @@ pub fn audit(recipes: &[(Recipe, u32)]) {
                 s.digest
             );
         }
-        println!(
-            "  bands {}; repeat digest identical",
-            surface.surface().summary()
-        );
+        if recipe.body.has_comparison() {
+            println!(
+                "  bands {}; repeat digest identical",
+                Field::new(recipe, Options { craters: true })
+                    .surface()
+                    .summary()
+            );
+        } else {
+            println!("  no current equivalent; flight proxy only; repeat digest identical");
+        }
     }
 }
 
@@ -1130,6 +1216,11 @@ pub fn measure(recipes: &[(Recipe, u32)]) {
     for &(recipe, _) in recipes {
         let config = recipe.config(1.0);
         let subdivisions = planet_subdivisions(config.body_radius());
+        let reference = if recipe.body.has_comparison() {
+            recipe.body.fixture_type().name()
+        } else {
+            "Greenhouse size-matched proxy, cost only; no visual equivalent"
+        };
         let (mut current, mut candidate) = (Vec::new(), Vec::new());
         let mut current_vertices = 0;
         let mut stats = Stats::default();
@@ -1144,8 +1235,8 @@ pub fn measure(recipes: &[(Recipe, u32)]) {
             stats = built.stats;
         }
         println!(
-            "{} r {} m: current PlanetVisual::build {} ms ({} subdivisions, {} vertices, {} faces, \
-             smooth) | candidate {} ms ({} faces, {} land vertices, {} liquid faces, {:.1} MB vertex data)",
+            "{} r {} m: PlanetVisual::build [{reference}] {} ms ({} subdivisions, {} vertices, {} faces) \
+             | candidate {} ms ({} faces, {} primary vertices, {} liquid faces, {:.1} MB vertex data)",
             recipe.body.label(),
             recipe.radius.get(),
             micros(&mut current),

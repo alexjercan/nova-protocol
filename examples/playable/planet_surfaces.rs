@@ -1,12 +1,10 @@
-//! planet_surfaces: fly a real ship past three candidate planet surfaces and
-//! flip each one against the current game planet in place.
+//! Fly the interceptor past six Chunky Facet planet candidates.
 //!
-//! The three worlds are game planets, spawned through the real scenario path
-//! at Nova's own sizes: gravity well, sphere collider, lock signature and
-//! radar all come from `PlanetConfig` unchanged. The candidate is a second,
-//! visual-only mesh on each planet root, no collider. `T` hides one and shows
-//! the other, so a before/after pair has the same seed, radius, light, ship
-//! and camera. Design and evidence:
+//! Five worlds compare against their current planet type in place: the seed,
+//! radius, light, ship and camera match. Their visual-only meshes share the
+//! scenario planet's gravity well, sphere collider, lock signature and radar.
+//! Gas has no current visual equivalent and never switches to the hidden
+//! Greenhouse fixture used for flight, collision and targeting. Design and evidence:
 //! `tasks/20261215-154624/planet-surface-prototype.html`.
 //!
 //! - Port: an ocean world (temperate, 900 m, seed 7, the menu world's
@@ -14,6 +12,8 @@
 //! - Ahead: a volcanic world (700 m) with lava lakes and channels.
 //! - Starboard: a barren airless world (600 m, the tutorial range planetoid's
 //!   seed) with terraced highlands and seeded craters.
+//! - Beyond the starting trio: glacial ice, arid dunes and mesas, and a gas
+//!   giant with cloud belts and storms.
 //!
 //! The candidate stays inside the game's relief band, so every vertex is
 //! inside the sphere collider (`1 + relief`). Valleys and sea floors sit
@@ -26,19 +26,21 @@
 //! - Y: atmosphere on/off. U: craters on/off. I: liquids on/off.
 //! - M: seed A / seed B (both surfaces rebuild at the new seed).
 //! - P: liquid motion on/off.
-//! - 1, 2, 3: jump to the matched standoff of the ocean, volcanic or barren
-//!   world: at rest, three radii out, on the lit three-quarter side.
+//! - 1 through 6: select Ocean, Volcanic, Barren, Ice, Arid or Gas and jump
+//!   to its standoff: at rest, three radii out, on the lit three-quarter side.
 //!
 //! ```text
 //! cargo run --example planet_surfaces
 //! cargo run --example planet_surfaces -- --verify
 //! cargo run --example planet_surfaces -- --measure
-//! NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 cargo run --example planet_surfaces --features debug
+//! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=240 NOVA_CAPTURE=1 cargo run --example planet_surfaces --features debug
 //! ```
 
 #[cfg(feature = "debug")]
 #[path = "planet_surfaces/capture.rs"]
 mod capture;
+#[path = "planet_surfaces/gas.rs"]
+mod gas;
 #[path = "../screenshots/shared/kit.rs"]
 mod kit;
 #[path = "planet_surfaces/materials.rs"]
@@ -55,12 +57,12 @@ use terrain::{BodyType, Field, Options, Recipe, Stats};
 
 #[derive(Parser)]
 #[command(name = "planet_surfaces")]
-#[command(about = "Fly past candidate planet surfaces and compare each with the current game planet", long_about = None)]
+#[command(about = "Fly past six planet candidates and compare five with the current game", long_about = None)]
 struct Cli {
     /// Run the headless determinism and bounds audit, then exit.
     #[arg(long)]
     verify: bool,
-    /// Time the candidate build against the current planet build, then exit.
+    /// Measure candidate mesh builds against named CPU references, then exit.
     #[arg(long)]
     measure: bool,
 }
@@ -79,7 +81,7 @@ pub struct BodySpec {
     pub centre: Vec3,
 }
 
-pub const BODIES: [BodySpec; 3] = [
+pub const BODIES: [BodySpec; 6] = [
     BodySpec {
         id: "ocean",
         body: BodyType::Ocean,
@@ -106,6 +108,39 @@ pub const BODIES: [BodySpec; 3] = [
         radius: Meters(600.0),
         centre: Vec3::new(5200.0, 200.0, -6500.0),
     },
+    BodySpec {
+        id: "ice",
+        body: BodyType::Ice,
+        seed: 31,
+        alternate: 32,
+        radius: Meters(800.0),
+        centre: Vec3::new(-14400.0, 400.0, -3500.0),
+    },
+    BodySpec {
+        id: "arid",
+        body: BodyType::Arid,
+        seed: 19,
+        alternate: 20,
+        radius: Meters(850.0),
+        centre: Vec3::new(14300.0, -500.0, -2500.0),
+    },
+    BodySpec {
+        id: "gas",
+        body: BodyType::Gas,
+        seed: 53,
+        alternate: 54,
+        radius: Meters(1100.0),
+        centre: Vec3::new(0.0, 700.0, 16200.0),
+    },
+];
+
+const BODY_KEYS: [KeyCode; BODIES.len()] = [
+    KeyCode::Digit1,
+    KeyCode::Digit2,
+    KeyCode::Digit3,
+    KeyCode::Digit4,
+    KeyCode::Digit5,
+    KeyCode::Digit6,
 ];
 
 impl BodySpec {
@@ -144,7 +179,7 @@ pub fn standoff_direction() -> Vec3 {
     Vec3::new(0.15, 0.35, 1.0).normalize()
 }
 
-/// The middle of the three worlds, meters: the light rig's target.
+/// Keep the approved light rig aimed at the original trio, meters.
 const SCENE_CENTRE: Vec3 = Vec3::new(0.0, 0.0, -7800.0);
 
 /// Atmosphere shell top above the highest terrain, as a fraction of the mean
@@ -180,6 +215,7 @@ fn planets_plugin(app: &mut App) {
     materials::add(app);
     app.init_resource::<Toggles>()
         .init_resource::<PanelClock>()
+        .init_resource::<SelectedBody>()
         .add_systems(
             OnEnter(GameAssetsStates::Loaded),
             (load_scene, build_candidates, spawn_panel),
@@ -219,6 +255,15 @@ impl Default for Toggles {
 
 #[derive(Resource, Default)]
 struct PanelClock(f32);
+
+#[derive(Resource, Default, PartialEq, Eq)]
+struct SelectedBody(usize);
+
+fn select_body(world: &mut World, index: usize) {
+    world
+        .resource_mut::<SelectedBody>()
+        .set_if_neq(SelectedBody(index));
+}
 
 /// The candidate assets, built before the planets exist.
 #[derive(Resource)]
@@ -286,7 +331,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         })
     });
     commands.trigger(LoadScenario(ScenarioConfig {
-        description: "Fly past three candidate planet surfaces".to_string(),
+        description: "Fly past six candidate planets".to_string(),
         events: vec![ScenarioEventConfig {
             label: None,
             position: None,
@@ -390,10 +435,10 @@ fn attach_candidates(
     let mut entries: Vec<Entry> = Vec::new();
     for ((spec, root, current), assets) in found.into_iter().zip(pending.0.drain(..)) {
         let radius = spec.radius.to_engine();
-        let shown = visibility(toggles.candidate);
+        let shown = visibility(toggles.candidate || !spec.body.has_comparison());
         let candidate = commands
             .spawn((
-                Name::new(format!("Candidate surface {}", spec.id)),
+                Name::new(format!("Candidate visual {}", spec.id)),
                 Mesh3d(assets.land.clone()),
                 MeshMaterial3d(land_material.clone()),
                 Transform::from_scale(Vec3::splat(radius)),
@@ -429,7 +474,7 @@ fn attach_candidates(
         });
         commands
             .entity(current)
-            .insert(visibility(!toggles.candidate));
+            .insert(visibility(!toggles.candidate && spec.body.has_comparison()));
         entries.push(Entry {
             spec,
             root,
@@ -509,11 +554,7 @@ fn keys(keys: Res<ButtonInput<KeyCode>>, mut toggles: ResMut<Toggles>, mut comma
     if before != after {
         commands.queue(move |world: &mut World| apply_toggles(world, after));
     }
-    for (key, index) in [
-        (KeyCode::Digit1, 0),
-        (KeyCode::Digit2, 1),
-        (KeyCode::Digit3, 2),
-    ] {
+    for (index, key) in BODY_KEYS.into_iter().enumerate() {
         if keys.just_pressed(key) {
             commands.queue(move |world: &mut World| jump_to_standoff(world, index));
         }
@@ -526,11 +567,12 @@ pub fn apply_toggles(world: &mut World, toggles: Toggles) {
     let Some(worlds) = world.get_resource::<Worlds>() else {
         return;
     };
-    let mut writes: Vec<(Entity, Visibility)> = Vec::with_capacity(12);
+    let mut writes: Vec<(Entity, Visibility)> = Vec::with_capacity(worlds.entries.len() * 4);
     let mut meshes: Vec<(Entity, Handle<Mesh>)> = Vec::new();
     for entry in &worlds.entries {
-        writes.push((entry.current, visibility(!toggles.candidate)));
-        writes.push((entry.candidate, visibility(toggles.candidate)));
+        let matched = entry.spec.body.has_comparison();
+        writes.push((entry.current, visibility(!toggles.candidate && matched)));
+        writes.push((entry.candidate, visibility(toggles.candidate || !matched)));
         if let Some(liquid) = entry.liquid {
             writes.push((liquid, visibility(toggles.candidate && toggles.liquids)));
         }
@@ -578,9 +620,8 @@ pub fn apply_toggles(world: &mut World, toggles: Toggles) {
     }
 }
 
-/// Rebuild both surfaces of every world at seed A or B, into the same asset
-/// handles. The gameplay planet (well, collider, signature) does not change:
-/// those depend on radius and mass, not on the seed.
+/// Rebuild candidates and matched current surfaces into the same handles.
+/// The gas proxy and all flight properties stay at their startup values.
 pub fn reseed(world: &mut World, alternate: bool) {
     let Some(worlds) = world.remove_resource::<Worlds>() else {
         return;
@@ -588,34 +629,9 @@ pub fn reseed(world: &mut World, alternate: bool) {
     let mut worlds = worlds;
     for entry in &mut worlds.entries {
         let spec = entry.spec;
-        let config = spec.config(alternate);
-        let visual = PlanetVisual::build(&config, planet_subdivisions(config.body_radius()));
-        let (mesh, material) = {
-            let current = world.entity(entry.current);
-            (
-                current
-                    .get::<Mesh3d>()
-                    .expect("the game's render child has its mesh")
-                    .0
-                    .clone(),
-                current
-                    .get::<MeshMaterial3d<PlanetSurfaceMaterial>>()
-                    .expect("the game's render child has its material")
-                    .0
-                    .clone(),
-            )
-        };
-        world
-            .resource_mut::<Assets<Mesh>>()
-            .insert(&mesh, visual.mesh.clone())
-            .expect("a live mesh handle is a valid id");
-        world
-            .resource_mut::<Assets<PlanetSurfaceMaterial>>()
-            .insert(&material, visual.material.clone())
-            .expect("a live material handle is a valid id");
-        world
-            .entity_mut(entry.current)
-            .insert(PlanetRenderBody(visual));
+        if spec.body.has_comparison() {
+            reseed_current(world, entry.current, spec.config(alternate));
+        }
 
         let recipe = spec.recipe(alternate);
         let built = Field::new(recipe, Options { craters: true }).build();
@@ -641,9 +657,34 @@ pub fn reseed(world: &mut World, alternate: bool) {
     world.insert_resource(worlds);
 }
 
+fn reseed_current(world: &mut World, entity: Entity, config: PlanetConfig) {
+    let visual = PlanetVisual::build(&config, planet_subdivisions(config.body_radius()));
+    let (mesh, material) = {
+        let current = world.entity(entity);
+        (
+            current.get::<Mesh3d>().expect("planet mesh").0.clone(),
+            current
+                .get::<MeshMaterial3d<PlanetSurfaceMaterial>>()
+                .expect("planet material")
+                .0
+                .clone(),
+        )
+    };
+    world
+        .resource_mut::<Assets<Mesh>>()
+        .insert(&mesh, visual.mesh.clone())
+        .expect("a live mesh handle is a valid id");
+    world
+        .resource_mut::<Assets<PlanetSurfaceMaterial>>()
+        .insert(&material, visual.material.clone())
+        .expect("a live material handle is a valid id");
+    world.entity_mut(entity).insert(PlanetRenderBody(visual));
+}
+
 /// Put the player ship at a world's matched standoff, at rest, bow and look
 /// rig on the planet centre.
 pub fn jump_to_standoff(world: &mut World, index: usize) {
+    select_body(world, index);
     let spec = &BODIES[index];
     let Some(ship) = world
         .query_filtered::<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>()
@@ -680,23 +721,29 @@ fn show_panel(
     mut clock: ResMut<PanelClock>,
     worlds: Res<Worlds>,
     toggles: Res<Toggles>,
+    selected: Res<SelectedBody>,
     camera: Query<&GlobalTransform, With<ScenarioCameraMarker>>,
     mut text: Query<&mut Text, With<PanelText>>,
 ) {
     clock.0 -= time.delta_secs();
-    if clock.0 > 0.0 && !toggles.is_changed() {
+    if clock.0 > 0.0 && !toggles.is_changed() && !selected.is_changed() {
         return;
     }
     clock.0 = PANEL_INTERVAL;
     let Ok(mut text) = text.single_mut() else {
         return;
     };
+    let entry = &worlds.entries[selected.0];
+    let spec = entry.spec;
     let mut lines = vec![
-        "PLANET SURFACE CANDIDATE".to_string(),
-        "faceted height field  /  flat palette per face  /  water, lava, air, craters".to_string(),
+        "PLANET ART COMPARISON".to_string(),
+        "1 Ocean  2 Volcanic  3 Barren  4 Ice  5 Arid  6 Gas".to_string(),
+        "Select + jump to standoff   Radar lock + O: orbit".to_string(),
         format!(
             "T {}   Y air {}   U craters {}   I liquids {}   M seed {}   P motion {}",
-            if toggles.candidate {
+            if !spec.body.has_comparison() {
+                "NO MATCH"
+            } else if toggles.candidate {
                 "CANDIDATE"
             } else {
                 "CURRENT GAME"
@@ -707,35 +754,36 @@ fn show_panel(
             if toggles.alternate { "B" } else { "A" },
             on_off(toggles.moving),
         ),
-        "1 ocean  2 volcanic  3 barren: jump to matched standoff   radar lock + O: orbit"
-            .to_string(),
         String::new(),
     ];
-    let position = camera.single().map(GlobalTransform::translation).ok();
-    let nearest = position.and_then(|at| {
-        worlds.entries.iter().min_by(|a, b| {
-            let da = at.distance(a.spec.centre / 10.0) / a.spec.radius.to_engine();
-            let db = at.distance(b.spec.centre / 10.0) / b.spec.radius.to_engine();
-            da.total_cmp(&db)
-        })
-    });
-    match (nearest, position) {
-        (Some(entry), Some(at)) => {
-            let spec = entry.spec;
-            let s = entry.assets.stats;
-            let r = spec.radius.get();
-            let distance = Meters::from_engine(at.distance(spec.centre / 10.0)).get();
+    if let Ok(camera) = camera.single() {
+        let at = camera.translation();
+        let s = entry.assets.stats;
+        let r = spec.radius.get();
+        let distance = Meters::from_engine(at.distance(spec.centre / 10.0)).get();
+        lines.push(format!(
+            "selected  {}  seed {}  r {:.0} m",
+            spec.body.label(),
+            spec.recipe(toggles.alternate).seed,
+            r
+        ));
+        let boundary = if spec.body.has_comparison() {
+            "collider"
+        } else {
+            "proxy"
+        };
+        lines.push(format!(
+            "view  {:.0} m over the {boundary}  ({:.0} m from centre)",
+            distance - s.collider * r,
+            distance
+        ));
+        if !spec.body.has_comparison() {
+            lines.push("Cloud tops only. No solid surface or landing.".to_string());
             lines.push(format!(
-                "nearest  {}  seed {}  r {:.0} m",
-                spec.body.label(),
-                spec.recipe(toggles.alternate).seed,
-                r
+                "Example flight/scale proxy: sphere at {:.0} m",
+                s.collider * r
             ));
-            lines.push(format!(
-                "view  {:.0} m over the collider  ({:.0} m from centre)",
-                distance - s.collider * r,
-                distance
-            ));
+        } else {
             lines.push(format!(
                 "candidate  {} faces  facet {:.1} m  surface {:+.0}..{:+.0} m  collider {:+.0} m",
                 s.faces,
@@ -756,19 +804,14 @@ fn show_panel(
                         "   no air"
                     }
                 ),
-                None => format!(
+                None if spec.body == BodyType::Barren => format!(
                     "craters {}   steep rock {:.1}% of land   no air",
                     s.craters,
                     100.0 * s.steep_share
                 ),
+                None => "Dry relief only; no atmosphere layer in this view".to_string(),
             });
         }
-        _ => lines.extend([
-            "nearest  -".to_string(),
-            String::new(),
-            String::new(),
-            String::new(),
-        ]),
     }
     let joined = lines.join("\n");
     if text.0 != joined {

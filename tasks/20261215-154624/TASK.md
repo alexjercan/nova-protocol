@@ -1,4 +1,4 @@
-# Migrate game graphics to the Chunky Facet art style
+# Overhaul in-game visuals in the Chunky Facet art style
 
 - STATUS: OPEN
 - PRIORITY: 60
@@ -8,13 +8,17 @@
 - The Chunky Facet art direction is approved. Use it as the project convention for new and changed in-game objects, meshes, textures, and materials.
 - Bring existing visuals into line where needed, including geometry, detail density, palette, materials, and textures. Keep assets that already fit.
 
-## Delivery
-- Use `docs/art-direction.md` as the standing convention. The illustrated review at `docs/art-direction-design.html` contains private reference images with unknown licences. Do not publish those images.
-- Audit representative ships, stations, asteroids, planets, and other world objects in the current build. Record what already fits and what should change, with rendered evidence. Group changes by asset family.
-- Use the approved faceted asteroid prototype as a reference. Its production port is separate; do not duplicate it. Planet terrain, water, and atmosphere generation are separate design work.
-- Preserve gameplay, collision, scale, placement, targeting, and existing faction and hazard cues. Do not change asset IDs or save formats as part of this visual migration.
+## Completed prerequisite: playable planet prototype
+- The ocean, volcanic, and barren comparison is checkpointed in `1ed4c5672`. The [approved six-world report](planet-surface-prototype.html) adds ice, arid, and gas giant variants, with inspected near and far captures and [repeatability and build measurements](design/extension-proof.txt).
+- The gas giant has no current visual equivalent or solid surface. Its collision sphere is an example flight proxy. Approval covers the playable example, not a production renderer or planet roster.
+
+## Production delivery
+- Use [the Chunky Facet convention](../../docs/art-direction.md). The [illustrated review](../../docs/art-direction-design.html) includes private reference images with unknown licences. Do not publish those images.
+- Audit representative ships, stations, asteroids, planets, and other world objects under matched lighting. Record what fits, what needs work, and what can be deferred by asset family.
+- Port the approved [faceted asteroid look](../20261215-121601/TASK.md) and selected planet looks from the completed example. Both ports belong here. Choose production detail levels, material and atmosphere budgets, and the planet roster from evidence before porting. Correct other scoped style mismatches; keep assets that already fit.
+- Preserve mining, voxel carving, collision, gravity, placement, scale, targeting, save formats, durable IDs, and faction and hazard cues. Keep planet relief visual; do not add landing or destructibility. Resolve the superseded [asteroid impact effect issue](../20261215-121606/TASK.md). Verify that off-centre hits on translated and rotated asteroids show effects at the contact point and that ship hit effects stay unchanged.
 
 ## Done when
-- Existing visuals are reviewed and mismatches are corrected or explicitly deferred.
-- Matched in-game before/after views show that the changed assets fit the convention at flight distance and close up, under the same lighting. Capture on isolated Xvfb with audio muted from startup.
-- New and changed assets are reviewed against the standing art convention.
+- Asteroids and selected planet styles are in the game. Other audited mismatches are corrected or explicitly deferred.
+- Matched in-game before/after views show the changed assets at flight distance and close up under the same lighting. Capture on isolated Xvfb with audio muted from startup. Record asset and build costs and any visual limits.
+- Focused gameplay checks show that visual changes preserve the affected interactions. Review all new and changed assets against the standing convention.

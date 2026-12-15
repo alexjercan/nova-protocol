@@ -1,0 +1,2 @@
+# The standalone report also needs its source frames to be reproducible.
+!/*.jpg

@@ -18,7 +18,7 @@ use nova_protocol::{
 use super::{
     apply_toggles, jump_to_standoff,
     materials::AtmosphereMaterial,
-    reseed, standoff_direction,
+    reseed, select_body, standoff_direction,
     terrain::{BodyType, Feature, Field, Options},
     BodySpec, Toggles, Worlds, BODIES,
 };
@@ -64,11 +64,12 @@ fn script() -> Script {
             ("orbit", orbit),
             ("near", near),
         ] {
-            for candidate in [false, true] {
+            for candidate in variants(spec) {
                 script = frame(
                     script,
                     move |world: &mut World| {
                         set(world, |t| t.candidate = candidate);
+                        select_body(world, index);
                         pose(world, index);
                     },
                     shot_name(spec, range, if candidate { "candidate" } else { "current" }),
@@ -180,7 +181,7 @@ fn script() -> Script {
         .until(elapsed(0.2))
         .add();
     for (index, spec) in BODIES.iter().enumerate() {
-        for candidate in [false, true] {
+        for candidate in variants(spec) {
             script = frame(
                 script,
                 move |world: &mut World| {
@@ -212,11 +213,13 @@ fn script() -> Script {
         })
         .until(elapsed(0.5))
         .add();
-    script = frame(
-        script,
-        |world: &mut World| orbit(world, 0),
-        "ocean-orbit-candidate-again.png",
-    );
+    for index in [0, 3, 4, 5] {
+        script = frame(
+            script,
+            move |world: &mut World| orbit(world, index),
+            shot_name(&BODIES[index], "orbit", "candidate-again"),
+        );
+    }
 
     // The ship in frame under the same light: the chase camera at the
     // matched standoff of each world.
@@ -306,6 +309,13 @@ fn frame(
         .add()
 }
 
+fn variants(spec: &BodySpec) -> impl Iterator<Item = bool> {
+    let matched = spec.body.has_comparison();
+    [false, true]
+        .into_iter()
+        .filter(move |&candidate| candidate || matched)
+}
+
 fn shot_name(spec: &BodySpec, range: &str, which: &str) -> &'static str {
     Box::leak(format!("{}-{range}-{which}.png", spec.id).into_boxed_str())
 }
@@ -324,6 +334,23 @@ fn set(world: &mut World, change: impl FnOnce(&mut Toggles)) {
         reseed(world, after.alternate);
     }
     apply_toggles(world, after);
+    if before != after && world.contains_resource::<AssetBaseline>() {
+        check_in_place(world);
+        let gas = world
+            .resource::<Worlds>()
+            .entries
+            .iter()
+            .find(|entry| entry.spec.body == BodyType::Gas)
+            .expect("gas fixture spawned");
+        assert_eq!(
+            world.get::<Visibility>(gas.current),
+            Some(&Visibility::Hidden)
+        );
+        assert_eq!(
+            world.get::<Visibility>(gas.candidate),
+            Some(&Visibility::Inherited)
+        );
+    }
 }
 
 fn pin_and_hold(world: &mut World) {
@@ -400,6 +427,7 @@ fn far(world: &mut World, index: usize) {
 
 /// The matched standoff: three mean radii out on the lit three-quarter side.
 fn orbit(world: &mut World, index: usize) {
+    select_body(world, index);
     let at = centre(index) + standoff_direction() * radius(index) * 3.0;
     pose_camera(world, Meters3(at), Meters3(centre(index)));
 }
@@ -412,6 +440,18 @@ fn near(world: &mut World, index: usize) {
         BodyType::Ocean => Feature::Peak,
         BodyType::Volcanic => Feature::Shore,
         BodyType::Barren => Feature::Crater,
+        BodyType::Ice => Feature::Fissure,
+        BodyType::Arid => Feature::Mesa,
+        BodyType::Gas => {
+            let (c, r) = (centre(index), radius(index));
+            let seed = BODIES[index]
+                .recipe(world.resource::<Toggles>().alternate)
+                .seed;
+            let up = crate::gas::storm_direction(seed);
+            let at = c + (up * 1.65 + key_light() * 0.22) * r;
+            pose_camera(world, Meters3(at), Meters3(c + up * r));
+            return;
+        }
     };
     close_up(world, index, feature);
 }
@@ -424,13 +464,19 @@ fn coast(world: &mut World) {
 /// About 200 m up and 450 m back from a seeded feature, looking down at it,
 /// with the horizon in the top of the frame.
 fn close_up(world: &mut World, index: usize, feature: Feature) {
+    select_body(world, index);
     let (c, r) = (centre(index), radius(index));
     let alternate = world.resource::<Toggles>().alternate;
     let lit = (standoff_direction() + key_light()).normalize();
     let up = Field::new(BODIES[index].recipe(alternate), Options { craters: true })
         .feature(feature, lit);
     let back = (standoff_direction() - up * standoff_direction().dot(up)).normalize();
-    let at = c + up * r * 1.22 + back * r * 0.5;
+    let (height, offset) = if matches!(feature, Feature::Fissure | Feature::Mesa) {
+        (1.29, 0.20)
+    } else {
+        (1.22, 0.50)
+    };
+    let at = c + up * r * height + back * r * offset;
     info!(
         "planet_surfaces: close-up on {} {feature:?} at direction {up}",
         BODIES[index].id
@@ -441,6 +487,7 @@ fn close_up(world: &mut World, index: usize, feature: Feature) {
 /// Side-on to the terminator, so the lit limb and the night limb are both in
 /// frame: the air's whole job.
 fn limb(world: &mut World, index: usize) {
+    select_body(world, index);
     let (c, r) = (centre(index), radius(index));
     let light = key_light();
     let side = light.cross(Vec3::Y).normalize();
