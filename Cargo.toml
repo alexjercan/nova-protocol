@@ -786,6 +786,13 @@ path = "examples/playable/asteroid_kinds.rs"
 name = "asteroid_surface_craters"
 path = "examples/playable/asteroid_surface_craters.rs"
 
+# Three candidate planet surfaces you fly past and orbit: a faceted height
+# field with water, lava, a thin atmosphere and seeded craters, as a visual
+# mesh on real game planets. T flips each one to the current game surface.
+[[example]]
+name = "planet_surfaces"
+path = "examples/playable/planet_surfaces.rs"
+
 # The compare_* rigs frame art candidates for human judgment, with the owner's
 # eyes on them rather than the website's: number keys re-dress the focus
 # subject and the arrows cycle. Under NOVA_AUTOPILOT they walk the same swaps,
