@@ -91,7 +91,6 @@ use crate::{
     civilizations::Civilization,
     ship_layout::{draw_parts, placed_part, shuffled, signed, tier_floor, Grid, STEPS},
     ship_parts::{is_structural_cube, ShipPart, ShipPartFamilyType, ShipPartSnapshot},
-    ARMOURED_STYLE_ID, INDUSTRIAL_STYLE_ID, STATION_STYLE_ID,
 };
 
 /// The families every generated station carries: structure, flight
@@ -211,15 +210,6 @@ impl StationArchetypeType {
             Self::Ring => "ring",
             Self::Spire => "spire",
             Self::Yard => "yard",
-        }
-    }
-
-    /// The style a station of this archetype wears.
-    pub fn style_id(self) -> &'static str {
-        match self {
-            Self::Ring => STATION_STYLE_ID,
-            Self::Spire => ARMOURED_STYLE_ID,
-            Self::Yard => INDUSTRIAL_STYLE_ID,
         }
     }
 }
@@ -1372,7 +1362,7 @@ impl<'a> StationDraw<'a> {
                 presentation: ShipPresentationConfig {
                     style: Some(
                         self.parts
-                            .station_style(self.request.civilization, self.request.archetype)
+                            .station_style(self.request.civilization)
                             .to_string(),
                     ),
                     palette: Some(ShipPaletteConfig {
@@ -2306,7 +2296,7 @@ mod tests {
             let station = generate_station(&parts, request_of(civilization, 3, archetype, 0.5))
                 .expect("the station generates");
             let presentation = &station.design.presentation;
-            assert_eq!(presentation.style.as_deref(), Some(archetype.style_id()));
+            assert_eq!(presentation.style.as_deref(), Some(styles.station.as_str()));
             assert_eq!(
                 presentation.palette,
                 Some(ShipPaletteConfig {

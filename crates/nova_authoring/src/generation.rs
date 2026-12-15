@@ -35,7 +35,7 @@ pub mod prelude {
         build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
         build_cargo_nova, build_consumables, build_encounter_content, build_encounters,
         build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
-        build_lessons, build_palette_content, build_palettes, build_recipe_nova, build_recipes,
+        build_lessons, build_palette_nova, build_palettes, build_recipe_nova, build_recipes,
         build_repair_nova, build_research_nodes, build_research_nova, build_scenario_contents,
         build_scenarios, build_section_catalog, build_section_content, build_section_nova,
         build_ship_content, build_ship_nova, build_ships, build_start_role_content,
@@ -179,11 +179,20 @@ pub fn build_style_content() -> Vec<Content> {
     build_styles().into_iter().map(Content::Style).collect()
 }
 
-/// The palette catalog wrapped as one `Vec<Content>` of `Content::Palette`
-/// items - the shape the committed `assets/base/palettes/base.content.ron`
-/// file carries. One file for every palette, like the styles.
-pub fn build_palette_content() -> Vec<Content> {
-    build_palettes().into_iter().map(Content::Palette).collect()
+/// The palette catalog as the `faction_profile` source of the committed
+/// `assets/base/palettes/base.nova` file. One file for every palette.
+pub fn build_palette_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_palettes()
+            .iter()
+            .map(|palette| {
+                nova_lang::ast::Decl::FactionProfile(nova_assets::nova_faction_profile_decl(
+                    palette,
+                ))
+            })
+            .collect(),
+    })
 }
 
 /// The section list one authored spawn flies: its inline design's, or that of
@@ -495,6 +504,7 @@ pub fn content_files() -> Vec<(String, String)> {
         ("base/repairs/base.nova".to_string(), build_repair_nova()),
         ("base/ships/base.nova".to_string(), build_ship_nova()),
         ("base/stations/base.nova".to_string(), build_station_nova()),
+        ("base/palettes/base.nova".to_string(), build_palette_nova()),
         (
             "base/encounters/base.content.ron".to_string(),
             serialize_content(&build_encounter_content()),
@@ -510,10 +520,6 @@ pub fn content_files() -> Vec<(String, String)> {
         (
             "base/styles/base.content.ron".to_string(),
             serialize_content(&build_style_content()),
-        ),
-        (
-            "base/palettes/base.content.ron".to_string(),
-            serialize_content(&build_palette_content()),
         ),
         (
             "base/ships/base.content.ron".to_string(),

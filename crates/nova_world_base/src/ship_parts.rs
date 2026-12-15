@@ -42,7 +42,7 @@ use nova_ship::prelude::{
     GRID_EPSILON, MIN_FACTION_PALETTES,
 };
 
-use crate::{ship_layout::ShipMiningType, station_layout::StationArchetypeType};
+use crate::ship_layout::ShipMiningType;
 
 /// The version of the canonical form [`ShipPartSnapshot::content_hash`]
 /// reads. Change it with any change to what the hash covers or how it is
@@ -267,13 +267,6 @@ pub enum ShipPartFault {
         /// The style id the palette names for its stations.
         style: String,
     },
-    /// No loaded style has the id an archetype's generated stations wear.
-    MissingStationStyle {
-        /// The archetype.
-        archetype: StationArchetypeType,
-        /// Its [`StationArchetypeType::style_id`].
-        style: &'static str,
-    },
     /// The research every civilization holds opens no part of a family
     /// every generated station carries, so a civilization that holds only
     /// that could not build one.
@@ -344,10 +337,6 @@ impl fmt::Display for ShipPartFault {
                 f,
                 "palette '{palette}' dresses stations in style '{style}', and no loaded content \
                  authors it"
-            ),
-            Self::MissingStationStyle { archetype, style } => write!(
-                f,
-                "{archetype} stations wear style '{style}', and no loaded content authors it"
             ),
             Self::MissingStationPart { family } => write!(
                 f,
@@ -579,18 +568,10 @@ impl ShipPartSnapshot {
         self.palettes[self.palette(civilization)].get(role)
     }
 
-    /// The style id a station of `archetype` that `civilization` keeps
-    /// wears: its palette's station style when the palette names one, else
-    /// the archetype's own ([`StationArchetypeType::style_id`]).
-    pub fn station_style(
-        &self,
-        civilization: CivilizationId,
-        archetype: StationArchetypeType,
-    ) -> &str {
-        self.palettes[self.palette(civilization)]
-            .station
-            .as_deref()
-            .unwrap_or(archetype.style_id())
+    /// The style id a station that `civilization` keeps wears: its palette's
+    /// station style, whatever the archetype.
+    pub fn station_style(&self, civilization: CivilizationId) -> &str {
+        &self.palettes[self.palette(civilization)].station
     }
 
     /// Every pack id, sorted. Each is one source a generator weighs equally.

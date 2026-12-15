@@ -37,7 +37,7 @@
         "styles/base.content.ron",
         // The hull colours the world generator deals to civilizations; read
         // after the styles, whose fixtures their accents name.
-        "palettes/base.content.ron",
+        "palettes/base.nova",
         // Hull blueprints; each RON file holds the voices of its `.nova` hulls.
         "ships/base.nova",
         "ships/base.content.ron",

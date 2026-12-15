@@ -24,7 +24,7 @@ use crate::{
     clusters::{plan_sector, validate_cluster_geometry},
     environment::EnvironmentFields,
     ship_parts::{station_carries, ShipPartFault, ShipPartPack, ShipPartSnapshot},
-    station_layout::{StationArchetypeType, STATION_FAMILIES},
+    station_layout::STATION_FAMILIES,
 };
 
 /// Extra room this generator keeps between every pair of clearance spheres
@@ -100,9 +100,7 @@ impl NovaLayeredWorld {
     /// [`ShipPartFault::MissingRoleStyle`] for each palette role style
     /// `styles` does not hold,
     /// [`ShipPartFault::MissingPaletteStationStyle`] for each palette
-    /// station style it does not hold,
-    /// [`ShipPartFault::MissingStationStyle`] for each station archetype
-    /// whose [`StationArchetypeType::style_id`] it does not hold, and
+    /// station style it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
     /// carries with no part the universal research opens
     /// (`GameResearchTree::universal`), and
@@ -145,13 +143,7 @@ impl NovaLayeredWorld {
             styles
                 .palettes
                 .iter()
-                .filter_map(|palette| {
-                    palette
-                        .styles
-                        .station
-                        .as_ref()
-                        .map(|style| (palette, style))
-                })
+                .map(|palette| (palette, &palette.styles.station))
                 .filter(|(_, style)| styles.get_style(style).is_none())
                 .map(
                     |(palette, style)| ShipPartFault::MissingPaletteStationStyle {
@@ -159,15 +151,6 @@ impl NovaLayeredWorld {
                         style: style.clone(),
                     },
                 ),
-        );
-        faults.extend(
-            StationArchetypeType::ALL
-                .into_iter()
-                .filter(|archetype| styles.get_style(archetype.style_id()).is_none())
-                .map(|archetype| ShipPartFault::MissingStationStyle {
-                    archetype,
-                    style: archetype.style_id(),
-                }),
         );
         match ShipPartSnapshot::build(&packs, &styles.palettes, research, recipes) {
             Ok(parts) => {

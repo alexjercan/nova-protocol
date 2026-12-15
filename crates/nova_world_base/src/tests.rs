@@ -164,36 +164,25 @@ fn the_open_world_describes_the_same_sectors_in_any_visit_order() {
     assert_eq!(forward, strided, "a strided walk changed a sector");
 }
 
-/// A generated station wears the station style its civilization's palette
-/// names, and its archetype's own style when the palette names none, as the
-/// streamed sector spawns it. Arming refuses a palette station style that no
-/// loaded style authors.
+/// A generated station wears the station style its
+/// civilization's palette names, as the streamed sector spawns it. Arming
+/// refuses a palette station style that no loaded style authors.
 #[test]
-fn a_generated_station_wears_its_palette_station_style_else_its_archetype_style() {
+fn a_generated_station_wears_its_palette_station_style() {
     use nova_scenario::prelude::StationDesignSource;
-    use nova_ship::prelude::ShipStyleConfig;
 
-    let armed_with = |station_style: &dyn Fn(usize) -> Option<String>, authored: bool| {
+    let armed_with = |authored: bool| {
         let fixture = styles();
-        let palettes: Vec<_> = fixture
-            .palettes
+        let palettes = fixture.palettes.clone();
+        let station_styles = palettes
             .iter()
+            .map(|palette| palette.styles.station.clone());
+        let authored_styles: Vec<_> = fixture
+            .styles
+            .iter()
+            .filter(|style| authored || !station_styles.clone().any(|id| id == style.id))
             .cloned()
-            .enumerate()
-            .map(|(index, mut palette)| {
-                palette.styles.station = station_style(index);
-                palette
-            })
             .collect();
-        let mut authored_styles = fixture.styles.clone();
-        if authored {
-            authored_styles.extend(
-                palettes
-                    .iter()
-                    .filter_map(|palette| palette.styles.station.clone())
-                    .map(|id| ShipStyleConfig { id, ..default() }),
-            );
-        }
         NovaLayeredWorld::from_loaded(
             &loaded(),
             &GameStyles::new(authored_styles, palettes),
@@ -204,65 +193,37 @@ fn a_generated_station_wears_its_palette_station_style_else_its_archetype_style(
             WorldExtentType::Unbounded,
         )
     };
-    let stations = |generator: NovaLayeredWorld| {
-        let config = WorldConfig {
-            generator,
-            ..session_config()
-        };
-        let mut worn = Vec::new();
-        for coord in desired_sectors(SectorCoord::ORIGIN, config.active_radius) {
-            let description = generate_sector(&config, coord)
-                .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
-            for station in description.stations() {
-                let StationDesignSource::Inline(design) = &station.spawn.design else {
-                    panic!("station {} spawns an inline design", station.id);
-                };
-                let palette = config
-                    .generator
-                    .parts()
-                    .palette(station.civilization)
-                    .clone();
-                worn.push((
-                    station.id.to_string(),
-                    palette,
-                    design.hull.presentation.style.clone(),
-                ));
-            }
-        }
-        assert!(!worn.is_empty(), "the window must hold a generated station");
-        worn
+
+    let config = WorldConfig {
+        generator: armed_with(true).expect("every palette station style is authored"),
+        ..session_config()
     };
-    let archetype_styles: Vec<&str> = StationArchetypeType::ALL
-        .into_iter()
-        .map(StationArchetypeType::style_id)
-        .collect();
-
-    let named = armed_with(&|index| Some(format!("station_{index}")), true)
-        .expect("every palette station style is authored");
-    for (id, palette, style) in stations(named) {
-        let index = palette
-            .as_str()
-            .strip_prefix("palette_")
-            .expect("a fixture palette id");
-        assert_eq!(
-            style.as_deref(),
-            Some(format!("station_{index}").as_str()),
-            "station {id} of {palette} wears its palette's station style"
-        );
+    let mut worn = 0;
+    for coord in desired_sectors(SectorCoord::ORIGIN, config.active_radius) {
+        let description = generate_sector(&config, coord)
+            .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
+        for station in description.stations() {
+            let StationDesignSource::Inline(design) = &station.spawn.design else {
+                panic!("station {} spawns an inline design", station.id);
+            };
+            let palette = config.generator.parts().palette(station.civilization);
+            let index = palette
+                .as_str()
+                .strip_prefix("palette_")
+                .expect("a fixture palette id");
+            assert_eq!(
+                design.hull.presentation.style.as_deref(),
+                Some(format!("station_{index}").as_str()),
+                "station {} of {palette} wears its palette's station style",
+                station.id
+            );
+            worn += 1;
+        }
     }
+    assert!(worn > 0, "the window must hold a generated station");
 
-    let unnamed = armed_with(&|_| None, true).expect("the fixture arms");
-    for (id, palette, style) in stations(unnamed) {
-        assert!(
-            style
-                .as_deref()
-                .is_some_and(|style| archetype_styles.contains(&style)),
-            "station {id} of {palette} wears an archetype style, not {style:?}"
-        );
-    }
-
-    let faults = armed_with(&|index| Some(format!("station_{index}")), false)
-        .expect_err("an unauthored palette station style refuses the world");
+    let faults =
+        armed_with(false).expect_err("an unauthored palette station style refuses the world");
     assert!(
         faults.iter().any(|fault| matches!(
             fault,

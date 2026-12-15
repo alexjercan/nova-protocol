@@ -11,8 +11,8 @@ use std::{
 
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
-    build_cargo, build_consumables, build_items, build_recipes, build_research_nodes,
-    build_section_catalog, build_ships, build_stations,
+    build_cargo, build_consumables, build_items, build_palettes, build_recipes,
+    build_research_nodes, build_section_catalog, build_ships, build_stations,
 };
 use nova_gameplay::prelude::{
     GameCargoTables, GameConsumables, GameHullRepairs, GameItems, GameNovaWorld, GameRecipes,
@@ -20,7 +20,7 @@ use nova_gameplay::prelude::{
 };
 use nova_lang::ast::SlashId;
 use nova_scenario::prelude::{ContentIssues, GameShipDesigns, GameStationDesigns, ShipDesign};
-use nova_ship::prelude::{GameSections, SectionCollider, SectionConfig};
+use nova_ship::prelude::{GameSections, GameStyles, SectionCollider, SectionConfig};
 use serde_json::Value;
 
 #[path = "../../nova_assets/tests/support/nova.rs"]
@@ -286,6 +286,21 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
                 .expect("serialize"),
             &serde_json::to_value(one_sign_per_turn(loaded.design.hull.clone()))
                 .expect("serialize"),
+            &mut found,
+        );
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+
+    // The faction palettes load from `.nova` profiles; a builder colour is
+    // 8-bit sRGB, so it reads back the same.
+    let palettes = &world.resource::<GameStyles>().palettes;
+    let built = build_palettes();
+    assert_eq!(palettes.len(), built.len());
+    for (built, loaded) in built.iter().zip(palettes) {
+        differences(
+            built.id.as_str(),
+            &serde_json::to_value(built).expect("serialize"),
+            &serde_json::to_value(loaded).expect("serialize"),
             &mut found,
         );
     }

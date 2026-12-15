@@ -17,9 +17,14 @@ palette from the catalog. Its civilians, industrials, scavengers, armored
 ships, wrecks and stations all wear it, so a ship's colour says whose it is.
 
 A palette changes the plate finish and names a [style](../styles/) per ship
-role, and may name one for its stations. The style controls which greebles a
-hull carries and where they go. A generated station wears the palette's
-station style, or its archetype's style when the palette names none.
+role and one for its stations. The style controls which greebles a hull
+carries and where they go. A generated station of every archetype wears the
+palette's station style.
+
+The base palettes are `.nova` `faction_profile`s in
+`assets/base/palettes/base.nova`. A profile with no role `blueprints` or
+`cargo` is a palette: each role holds `colors` (a `top` and a `wall` finish,
+each `("<hex sRGB>", roughness, metallic)`) and a `style`.
 
 For RON spelling rules such as double parentheses and tagged colours, see
 [RON spelling rules](../reference/#how-ron-content-is-written).
@@ -87,7 +92,7 @@ editor builds wear their style's own palette.
             industrial: "base/industrial",
             scavenger: "base/salvage",
             armored: "base/armoured",
-            station: None,
+            station: "base/station",
         ),
     )),
 ]
@@ -98,7 +103,7 @@ editor builds wear their style's own palette.
 | `id` | string | what a design names this palette by. A base id REPLACES that palette |
 | `name` | string | display name |
 | `roles` | roles | one plate finish per role and one for stations, all five required |
-| `styles` | role styles | one style id per ship role and an optional station style, all five fields required |
+| `styles` | role styles | one style id per ship role and one for stations, all five required |
 
 Every field is required. There is no default palette and no default finish.
 
@@ -122,11 +127,9 @@ palette may break that order, but a player reads the role by it.
 loaded style. A generated ship and its wreck wear the style of their role. The
 base palettes all name the base styles shown above.
 
-`station` is `Some("<style id>")` or `None`. With a style, every station the
-palette's civilization generates wears it. With `None`, a station wears its
-archetype's style: `base/station` for a ring, `base/armoured` for a spire
-and `base/industrial` for a yard. A `.nova` `faction_profile` always names a station
-style, so its stations wear it. Every base palette writes `None`.
+`station` is the style id every station the palette's civilization
+generates wears, ring, spire or yard. Every base palette names
+`base/station`.
 
 A `.nova` `faction_profile` may not yet list role `blueprints` or
 `name_variants`: the compiler refuses either at the profile. Generated hulls

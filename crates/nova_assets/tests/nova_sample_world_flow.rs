@@ -330,8 +330,7 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
         Color::LinearRgba(Srgba::hex("#5c6d7a").unwrap().into())
     );
     assert_eq!(
-        guild.styles.station.as_deref(),
-        Some("base/industrial"),
+        guild.styles.station, "base/industrial",
         "a profile's station role style dresses its generated stations"
     );
 

@@ -444,11 +444,14 @@ chance each, and builds one design from it at its advancement `a`. All of
 its stations share that design, so a cluster shows the same station from
 every cell.
 
-| archetype | shape | style |
-|---|---|---|
-| ring | a solid hub, one to three rings round it and four spokes, eight from `a` 0.5 | `station` |
-| spire | two to five solid decks on columns, with wings: struts below `a` 0.5, solar panels from it | `armoured` |
-| yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it | `industrial` |
+| archetype | shape |
+|---|---|
+| ring | a solid hub, one to three rings round it and four spokes, eight from `a` 0.5 |
+| spire | two to five solid decks on columns, with wings: struts below `a` 0.5, solar panels from it |
+| yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it |
+
+Every archetype wears the station style of its civilization's
+[palette](../palettes/#styles); the base palettes name `base/station`.
 
 | what | at `a` 0 | at `a` 1 |
 |---|---|---|
@@ -498,8 +501,8 @@ them. A balance over them is left alone, and a station the player owns
 regains none. A station a scenario places regains none either: only a
 generated station's spawn credits follow from its advancement.
 
-The open world refuses to arm when no loaded style authors an archetype's
-style, or when no station hull, flight computer, docking port or turret part
+The open world refuses to arm when no loaded style authors a palette's
+station style, or when no station hull, flight computer, docking port or turret part
 is open at advancement 0. A station that no layout fits fails its sector
 with the seed, civilization, archetype, advancement and failed constraint.
 A station whose opening stock, PDC floor included, weighs more than its

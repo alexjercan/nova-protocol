@@ -1,8 +1,8 @@
 //! Built-in FACTION PALETTE content: the hull colours the world generator deals
 //! to its civilizations.
 //!
-//! `content gen` serializes this into `assets/base/palettes/base.content.ron`
-//! and a mod overlays it by id. The generator gives each civilization one
+//! `content gen` writes this as the `faction_profile`s of
+//! `assets/base/palettes/base.nova`, and a mod overlays it by id. The generator gives each civilization one
 //! palette from the catalog by its lattice node, so eight is the floor: below
 //! that two neighbours could share one.
 //!
@@ -20,13 +20,16 @@
 //! No hue sits within 20 degrees of the greeble key magenta (300): lint refuses
 //! that band, and plum and the reds keep more than 30 degrees from it.
 
-use bevy::prelude::Color;
+use bevy::{
+    color::ColorToPacked,
+    prelude::{Color, Srgba},
+};
 use nova_ship::prelude::{
     FactionPaletteConfig, PaletteRoleStylesConfig, PaletteRoleType, PaletteRolesConfig,
     StylePalette, SurfaceFinish,
 };
 use nova_world_base::prelude::{
-    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID,
+    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID, STATION_STYLE_ID,
 };
 /// One role's tone: sRGB HSL saturation and lightness scales for the top
 /// surface, and its roughness and metallic.
@@ -89,8 +92,13 @@ fn finish(hue: Hue, role: PaletteRoleType) -> StylePalette {
     let tone = tone(role);
     let saturation = hue.saturation * tone.saturation;
     let top = tone.lightness * hue.lightness;
-    let colour =
-        |lightness: f32| Color::LinearRgba(Color::hsl(hue.hue, saturation, lightness).into());
+    // `.nova` authors a colour as 8-bit sRGB hex, so the builder rounds to
+    // it and the generated file loads back to the same colour.
+    let colour = |lightness: f32| {
+        let [red, green, blue, _] =
+            Srgba::from(Color::hsl(hue.hue, saturation, lightness)).to_u8_array();
+        Color::LinearRgba(Srgba::rgb_u8(red, green, blue).into())
+    };
     StylePalette {
         top: SurfaceFinish {
             color: colour(top),
@@ -140,8 +148,7 @@ fn shaded_palette(
             industrial: INDUSTRIAL_STYLE_ID.to_string(),
             scavenger: SALVAGE_STYLE_ID.to_string(),
             armored: ARMOURED_STYLE_ID.to_string(),
-            // Base stations keep their archetype's style.
-            station: None,
+            station: STATION_STYLE_ID.to_string(),
         },
     }
 }

@@ -95,7 +95,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Industrial plating is now ochre, armoured plating dark blue-grey and salvage plating rust, on every ship, wreck and station in those styles.
 - A cargo intake's tractor beam pulls a canister its cargo has room for through any hull: 120 m, up to 8 m/s (wide: 160 m, 10 m/s). Outrun it and it lags out of reach. A tag and line mark each.
 - Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one.
-- A civilization's palette also names the style each of its ship roles wears. Civilian stripes, fins and doors now match their hull.
+- A civilization's palette also names the style its ship roles and stations wear. Civilian stripes, fins and doors match their hull; every base station wears the station style.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.
 - Generated ships open their docking ports on the outermost flank, so no part of the hull stands past a port. Before, up to 55 m of a hull stood past its port, toward what it docked at.
 
@@ -116,7 +116,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted.
 - `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry the parts taken from cargo and each section's share.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
-- New content kind `Palette`: finishes per role and station, a style per ship role, an optional station style. Lint refuses a hue near magenta, unknown styles, under 8 palettes. The editor makes them.
+- New content kind `Palette`: finishes and a style per ship role and for stations. Lint refuses a hue near magenta, unknown styles, under 8 palettes. The editor makes them.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
 - A ship design may name `palette: Some((id, role))` in its presentation; lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.

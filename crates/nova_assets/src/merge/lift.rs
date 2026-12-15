@@ -75,6 +75,46 @@ pub fn nova_cargo_decl(cargo: &CargoDesign) -> ast::CargoDecl {
     }
 }
 
+/// The `.nova` declaration of a faction palette: a profile whose roles name
+/// no blueprints or cargo. A colour lifts as its 8-bit sRGB hex, the
+/// precision the projection reads.
+pub fn nova_faction_profile_decl(palette: &FactionPaletteConfig) -> ast::FactionProfileDecl {
+    let surface = |finish: &SurfaceFinish| ast::SurfaceFinish {
+        color: Srgba::from(finish.color).to_hex(),
+        roughness: num(finish.roughness),
+        metallic: num(finish.metallic),
+    };
+    let role = |colors: &StylePalette, style: &str| ast::FactionRoleProfile {
+        top: surface(&colors.top),
+        wall: surface(&colors.wall),
+        style: SlashId::new(style),
+        blueprints: Vec::new(),
+        cargo: Vec::new(),
+    };
+    let FactionPaletteConfig {
+        id,
+        name,
+        roles,
+        styles,
+    } = palette;
+    ast::FactionProfileDecl {
+        id: SlashId::new(id.as_str()),
+        name: name.clone(),
+        name_variants: Vec::new(),
+        roles: [
+            ("civilian", role(&roles.civilian, &styles.civilian)),
+            ("industrial", role(&roles.industrial, &styles.industrial)),
+            ("scavenger", role(&roles.scavenger, &styles.scavenger)),
+            ("armored", role(&roles.armored, &styles.armored)),
+            ("station", role(&roles.station, &styles.station)),
+        ]
+        .into_iter()
+        .map(|(name, role)| (name.to_string(), role))
+        .collect(),
+        span: Span::default(),
+    }
+}
+
 /// The `.nova` declaration of a recipe design.
 pub fn nova_recipe_decl(recipe: &RecipeDesign) -> ast::RecipeDecl {
     let output = match &recipe.output {
@@ -226,8 +266,9 @@ pub struct LiftedNovaFile {
 /// Splits `file` into what an authoring tool edits and what it keeps. The
 /// `mod` header is dropped: the package that loads the file names it.
 ///
-/// A recipe or research node lifts only as the projection reads it, so one
-/// the load refuses stays kept as written. A global `on OnItemUsed` handler
+/// A recipe, research node or faction profile lifts only as the projection
+/// reads it, so one the load refuses stays kept as written. A profile with
+/// role cargo stays kept: a palette has none. A global `on OnItemUsed` handler
 /// lifts as the consumable it makes; it lowers back in its canonical form.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
@@ -238,6 +279,9 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
             Decl::Cargo(cargo) => super::nova::cargo_design(cargo).ok().map(Content::Cargo),
             Decl::Research(node) => super::nova::research(node).ok().map(Content::ResearchNode),
             Decl::HullRepair(rule) => Some(Content::HullRepair(rule.clone())),
+            Decl::FactionProfile(profile) if is_palette(profile) => {
+                super::nova::palette(profile).ok().map(Content::Palette)
+            }
             Decl::GlobalEvent(handler) => {
                 super::repair_consumable(handler).map(Content::Consumable)
             }
@@ -249,6 +293,16 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
         }
     }
     lifted
+}
+
+/// Whether `profile` is a palette: no name pool and no role blueprints or
+/// cargo, so [`nova_faction_profile_decl`] lowers its palette back to it.
+fn is_palette(profile: &ast::FactionProfileDecl) -> bool {
+    profile.name_variants.is_empty()
+        && profile
+            .roles
+            .values()
+            .all(|role| role.blueprints.is_empty() && role.cargo.is_empty())
 }
 
 /// Lifts the kept section declarations of `lifted` that `presentation` dresses
@@ -310,6 +364,7 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::Cargo(cargo) => Decl::Cargo(nova_cargo_decl(cargo)),
         Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
         Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
+        Content::Palette(palette) => Decl::FactionProfile(nova_faction_profile_decl(palette)),
         Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
         Content::Section(config) => Decl::Section(split_section(config)?.0),
         Content::Ship(ship) => {

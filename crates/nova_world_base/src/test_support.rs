@@ -33,10 +33,7 @@ use nova_world::prelude::{
     CurrentSector, FrozenSectors, SectorCoord, WorldClock, WorldConfig, WorldObserver,
 };
 
-use crate::{
-    save, GameStyles, NovaLayeredWorld, StationArchetypeType, OPEN_WORLD_ACTIVE_RADIUS,
-    OPEN_WORLD_SECTOR_EDGE,
-};
+use crate::{save, GameStyles, NovaLayeredWorld, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE};
 
 /// A small, explicit cargo catalog for the generated-world fixture.
 pub fn fixture_cargo() -> GameCargoTables {
@@ -214,8 +211,7 @@ pub fn fixture_recipes() -> nova_gameplay::prelude::GameRecipes {
 }
 
 /// The fixture palettes a generated hull names, one style for each role
-/// style they name and one for each station archetype's
-/// [`StationArchetypeType::style_id`].
+/// and station style they name.
 pub fn fixture_styles() -> GameStyles {
     let palettes = crate::ship_layout::fixture::palettes();
     let mut ids: Vec<String> = palettes
@@ -224,12 +220,8 @@ pub fn fixture_styles() -> GameStyles {
             ShipRoleType::ALL
                 .into_iter()
                 .map(move |role| palette.styles.get(role).to_string())
+                .chain([palette.styles.station.clone()])
         })
-        .chain(
-            StationArchetypeType::ALL
-                .into_iter()
-                .map(|archetype| archetype.style_id().to_string()),
-        )
         .collect();
     ids.sort_unstable();
     ids.dedup();

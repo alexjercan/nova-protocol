@@ -9,8 +9,8 @@ name), **scenario ids** (what `NextScenario` and campaigns can target), **UI
 theme ids** (what a theme's `inherit:` can name), and
 **base asset paths** (what `dep://base/<path>` can reach). All of it is generated from the Rust builders
 by `cargo run content gen` into `assets/base/**/*.nova` (items, sections,
-recipes, research, repairs, ships, stations, ship and station cargo, and global
-handlers) and
+recipes, research, repairs, ships, stations, faction palettes, ship and station
+cargo, and global handlers) and
 `assets/base/**/*.content.ron` (presentations and the rest). The generated
 files are the shipped truth, and `content -- lint` checks your references
 against them.

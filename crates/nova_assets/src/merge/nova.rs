@@ -480,7 +480,7 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
     })
 }
 
-fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, String> {
+pub(crate) fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, String> {
     let spec = |name| {
         decl.roles
             .get(name)
@@ -509,7 +509,7 @@ fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteConfig, Strin
             industrial: style("industrial")?,
             scavenger: style("scavenger")?,
             armored: style("armored")?,
-            station: Some(style("station")?),
+            station: style("station")?,
         },
     })
 }

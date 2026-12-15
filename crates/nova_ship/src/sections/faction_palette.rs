@@ -165,9 +165,8 @@ pub struct PaletteRoleStylesConfig {
     pub scavenger: String,
     /// Armored hulls.
     pub armored: String,
-    /// Generated stations. `None` keeps each station archetype's own style;
-    /// a `.nova` `faction_profile` always names one.
-    pub station: Option<String>,
+    /// Generated stations, of every archetype.
+    pub station: String,
 }
 
 impl PaletteRoleStylesConfig {
