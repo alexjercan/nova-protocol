@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Save compatibility | Nova Protocol #833</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #03060b;
+  --text: #e2ebe5;
+  --muted: #a2b8ab;
+  --ink: #b9ffc9;
+  --accent: #36ff79;
+  --focus: #4de6ff;
+  --rule: #284637;
+  --review: #0d1914;
+  --mono: ui-monospace, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: var(--ink); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.report { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+.prose { max-width: 70ch; }
+:is(h1, h2, h3, p) { margin: 0 0 .65rem; }
+h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.04; letter-spacing: -.05em; }
+h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+h3 { font-size: 1.05rem; }
+section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.2rem; padding-top: .85rem; border-top: 1px solid var(--rule); font-size: .9rem; }
+:is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+li + li { margin-top: .45rem; }
+.eyebrow, .label { font: 13px/1.3 var(--mono); }
+.eyebrow { color: var(--accent); }
+.label { color: var(--ink); }
+.aside, caption { color: var(--muted); font-size: .89rem; }
+.rule { border-left: 3px solid #267a48; padding-left: .85rem; font-size: 1.08rem; }
+code { color: var(--ink); font: .85em/1.4 var(--mono); }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1.4rem; margin: .8rem 0; }
+.note { min-width: 0; border-top: 1px solid var(--rule); padding: .6rem 0 0; }
+.note :last-child { margin-bottom: 0; }
+.review { margin: .9rem 0; padding: .7rem .85rem; border: 1px solid var(--rule); background: var(--review); }
+.review h2 { font-size: 1.05rem; }
+.review ol { margin-bottom: 0; }
+.flow { padding: .7rem .9rem; background: var(--review); border-top: 1px solid var(--rule); }
+.flow ol { margin-bottom: 0; }
+details { margin-top: .75rem; border: 1px solid var(--rule); background: var(--review); }
+summary { padding: .55rem .8rem; color: var(--ink); cursor: pointer; }
+summary:focus-visible { outline-offset: -2px; }
+.details-body { padding: .35rem .8rem .55rem; }
+.evidence { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.evidence caption { caption-side: top; text-align: left; padding-bottom: .5rem; }
+.evidence :is(th, td) { border-top: 1px solid var(--rule); padding: .5rem; text-align: left; vertical-align: top; }
+.evidence th { color: var(--ink); }
+.evidence th:first-child { width: 27%; }
+.evidence td .aside { display: block; margin-top: .2rem; }
+.ref { white-space: nowrap; }
+.refs li { padding-left: .18rem; scroll-margin-top: 1rem; }
+:target:not(body) { scroll-margin-block: 1rem; }
+@media (max-width: 43rem) {
+  .report { padding-top: 1rem; }
+  h1 { font-size: 1.8rem; }
+  .cols { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  header .cols, header .review { margin-block: .6rem; }
+  header .note h3 { margin-bottom: .28rem; }
+  .rule { font-size: 1rem; }
+  .evidence { font-size: .9rem; }
+  .evidence :is(th, td) { padding: .45rem .25rem; }
+  .evidence th:first-child { width: 39%; }
+}
+</style>
+</head>
+<body>
+<main class="report" id="top">
+  <header>
+    <p class="eyebrow">Nova Protocol / #833 / Design review</p>
+    <h1>Save compatibility</h1>
+    <p class="rule prose"><strong>Save the world, not the catalog.</strong> Use current content. Keep saved state. No hash, mod-list or game-release gate.</p>
+    <p class="aside">Source audit and proposal. No runtime proof.</p>
+    <div class="cols" role="group" aria-label="Proposed Load examples">
+      <div class="note"><h3>Loads in the same schema</h3><p>Text edits, mass or price tuning, new spawn rules, unused mod disabled.</p></div>
+      <div class="note"><h3>Refuses with a reason</h3><p>Missing item, dock port or role. Corrupt state or unsupported schema.</p></div>
+    </div>
+    <div class="review" aria-labelledby="review-title">
+      <h2 id="review-title">Two review decisions</h2>
+      <ol>
+        <li><a href="#terms">In-flight work</a>: keep accepted terms and progress.</li>
+        <li><a href="#topology">Topology</a>: refuse broken required links; rebuild only proven derived caches.</li>
+      </ol>
+      <p class="aside" style="margin:.4rem 0 0">Recommendations, not approvals.</p>
+    </div>
+    <nav aria-label="Report sections"><a href="#flow">Load flow</a><a href="#schema">Schema</a><a href="#examples">Examples</a><a href="#failures">Failures</a><a href="#proof">Proof plan</a><a href="#sources">Sources</a></nav>
+  </header>
+
+  <section id="flow" aria-labelledby="flow-title">
+    <h2 id="flow-title">One state check for preview and open</h2>
+    <div class="cols">
+      <div class="flow">
+        <h3>Current / Source evidence</h3>
+        <ol>
+          <li>List: read header, release tag, catalog hash and start role. Check the full payload off the main thread.</li>
+          <li>Load or Continue: lock and reread. Retry drops its own lock first and opens directly. A successful read already sweeps orphan files.</li>
+          <li>Resume the scenario, arm the world, then stream and apply under cover. Some references resolve here or on later thaw. A late error can wait, log only or panic.</li>
+        </ol>
+      </div>
+      <div class="flow">
+        <h3>Proposed / Not implemented</h3>
+        <ol>
+          <li>Read the schema first. Decode the header and its named state file. Require the same schema and generation in both.</li>
+          <li>Preview and locked reopen use the same record check: validate intrinsic state and resolve required references against the effective catalogs and all saved records, including unloaded cells.</li>
+          <li>Resolve live prerequisites under cover. Wait only for real readiness. Hand back control after restore succeeds. On refusal, release locks and clocks, cancel queued saves and leave the committed pair intact.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="prose">Preview has no lock and cannot prove live restore. Reopen checks again. Clean up orphan files only after successful handback or during a normal save. Make the writer honor the same record rules so a world that loads after tuning can save again. <a class="ref" href="#s-disk">[1]</a> <a class="ref" href="#s-apply">[2]</a></p>
+    <p class="prose">Remove the saved hash and mod-list gate, not boot-time lint or mod quarantine. Keep the digest for in-process generator identity and its guard against catalog changes while armed. Load disarms before using the current catalog. <a class="ref" href="#s-digest">[3]</a></p>
+  </section>
+
+  <section id="schema" aria-labelledby="schema-title">
+    <h2 id="schema-title">Version the saved layout, not the release</h2>
+    <ul class="prose">
+      <li><strong>Cutover:</strong> Both records use independent schema <code>v1</code>. A release-tagged <code>v0.19.0</code> save is unsupported. No old reader, alias, migration, other-generation search or fresh-start fallback. <code>game_version</code> is display metadata. <a class="ref" href="#s-disk">[1]</a></li>
+      <li><strong>Same schema:</strong> A newer reader may accept an absent additive field only when absence has a defined meaning. An absent optional UI selection means no selection. Validate the field when present. This does not require the old reader to accept new fields.</li>
+      <li><strong>Required data:</strong> Missing clock or play RNG does not mean zero or a fresh stream. An active work record must carry its required payload. Use an explicit feature state or tagged variant when absent and active need different rules. Do not default the whole record.</li>
+      <li><strong>Bump to v2</strong> when a required shape, interpretation or identity rule breaks and there is no safe absence. The policy for reading older independent schemas at a future break is not set here. <a class="ref" href="#s-schema">[4]</a></li>
+    </ul>
+    <p class="aside prose">If valid absence and accidental deletion make identical bytes, a decoder cannot distinguish them. Strict decode is not tamper detection. A catalog hash says nothing about either.</p>
+  </section>
+
+  <section id="examples" aria-labelledby="examples-title">
+    <h2 id="examples-title">What changes on Load?</h2>
+    <h3>Visited sector vs pristine sector</h3>
+    <p class="prose">Fixture: the save holds a planetoid, a mined rock and a pending ship in a visited cell. New spawn rules remove the ship slot, or reuse its ID for a different ship. An unvisited neighboring cell contains a saved arrival.</p>
+    <div class="cols">
+      <div class="note"><p class="label">Current / Source evidence</p><p>The worker runs the current manifest even for visited cells. It regenerates planetoids and looks up the pending ship by ID. A missing slot panics; a reused slot can bind the wrong ship. <a class="ref" href="#s-sector">[5]</a></p></div>
+      <div class="note"><p class="label">Proposed / Fixture outcome</p><p>Thaw the saved planetoid, mined rock and pending descriptor. Use current definitions for their references. Generate the pristine neighbor with today's rules and place the saved arrival alongside it, without reusing its identity.</p></div>
+    </div>
+    <p class="prose">The saved play RNG continues its own stream. Generation uses the world seed plus current code and content. Saving play RNG cannot recover a prior manifest. Validate all saved cell records without preparing their meshes. <a class="ref" href="#s-sector">[5]</a></p>
+    <h3>Heavier items in the same hold</h3>
+    <p class="prose"><strong>Fixture:</strong> Six units at 10 kg fit in a 70 kg hold. After tuning to 15 kg per unit, the same six units weigh 90 kg.</p>
+    <div class="cols">
+      <div class="note"><p class="label">Current / Source evidence</p><p>The read gate compares 90 kg with the saved 70 kg cap and refuses. Simply deleting that check leaves unsigned free-space subtraction in the runtime. <a class="ref" href="#s-hold">[6]</a></p></div>
+      <div class="note"><p class="label">Proposed / Fixture outcome</p><p>Load all six units. Report 90 kg used and 0 kg free. Allow unloading; block additions that do not fit. After unloading two units, 60 kg remains and 10 kg is free.</p></div>
+    </div>
+    <details>
+      <summary>Capacity and stack details</summary>
+      <div class="details-body prose"><p>The current hold stores one count per item, not an authored stack-size field. Keep positive counts and checked wide mass arithmetic. A changed prototype capacity is not the cap on an existing frozen hold today: thaw puts back the saved cap. If an applicable cap can decrease, use the same zero-free-space rule. Never trim cargo to pass Load. A missing item ID still refuses. <a class="ref" href="#s-hold">[6]</a></p></div>
+    </details>
+  </section>
+
+  <section id="decisions" aria-labelledby="decisions-title">
+    <h2 id="decisions-title">Decisions in detail</h2>
+    <div class="cols">
+      <div class="note" id="terms"><h3>1. Preserve in-flight terms</h3><p><strong>Recommendation:</strong> For accepted craft, repair or other committed work, keep reserved inputs, promised output and earned progress. Use the current recipe or rules for the next commitment. Keep earned grants and paid milestones. Repricing an active job can strand paid inputs or change what the player receives.</p><p class="aside">A deleted required recipe still refuses. A deleted posting template does not invalidate a self-contained held job; a missing reference in that job does. The current reader checks today's recipe rules, role grants and encounter offer rules. <a class="ref" href="#s-work">[7]</a></p></div>
+      <div class="note" id="topology"><h3>2. Refuse required topology failures</h3><p><strong>Recommendation:</strong> Refuse a missing required port, section or other link with its owner and path. Rebuild only a cache whose loss is safe and tested. An obsolete forecast or contact cache is a candidate, not an approved exception.</p><p class="aside">A socket used only to place a part is not necessarily a saved reference. An unused socket can go; a mated socket can change the derived graph. Do not silently detach a section, undock, retarget a saved anchor or regenerate the cell. Keep unchanged-content continuation exact. <a class="ref" href="#s-shape">[8]</a> <a class="ref" href="#s-apply">[2]</a></p></div>
+    </div>
+  </section>
+
+  <section id="failures" aria-labelledby="failures-title">
+    <h2 id="failures-title">Failure taxonomy</h2>
+    <table class="evidence">
+      <caption>Proposed classifications; source anchors show where the current paths differ.</caption>
+      <thead><tr><th scope="col">Class</th><th scope="col">Outcome and example</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Schema not supported</th><td>Refuse at the header. Name the saved and accepted tags. Example: release-tagged save at cutover. <a class="ref" href="#s-disk">[1]</a></td></tr>
+        <tr><th scope="row">Damaged save / integrity</th><td>Refuse a truncated record, missing required field or named state file, or header/state mismatch. Do not search another generation. <a class="ref" href="#s-disk">[1]</a></td></tr>
+        <tr><th scope="row">Unresolved required reference</th><td>Refuse with the owner and missing typed ID. A disabled mod matters only if a required ID stops resolving. Check roles, recipes, styles and references nested in docked or parked hulls, not just the current window. <a class="ref" href="#s-records">[9]</a></td></tr>
+        <tr><th scope="row">Impossible state</th><td>Refuse duplicate or unminted IDs, two occupants on one port, a non-finite clock or an active work record with no required progress. These checks do not depend on what today's authoring would spawn. <a class="ref" href="#s-records">[9]</a></td></tr>
+        <tr><th scope="row">System / setup</th><td>Report lock contention, access denied, failed assets or renderer/generator setup separately. A slow window can wait; a known missing reference should not time out. <a class="ref" href="#s-disk">[1]</a> <a class="ref" href="#s-apply">[2]</a></td></tr>
+        <tr><th scope="row">Accidental tuning gate</th><td>Remove hash and grant equality. Replace current mass/cap, recipe duration and positional-goal checks with rules that preserve legal saved state. Use valid new generation only for new space. <a class="ref" href="#s-hold">[6]</a> <a class="ref" href="#s-work">[7]</a></td></tr>
+      </tbody>
+    </table>
+    <details>
+      <summary>Where checks still need work</summary>
+      <div class="details-body prose">
+        <p>Use owners' resolvers for saved ship and station designs, sections, patches and port kinds. Walk active and frozen state, including ledger and market IDs, research, jobs, orders, and transient bay, style and collider references. Not every historical label or optional AI target is a required reference. <a class="ref" href="#s-records">[9]</a> <a class="ref" href="#s-shape">[8]</a></p>
+        <p>Keep scenario start failures distinct from stale save references. The current scenario mismatch branch can fall through to fresh start. Contacts can fail after apply and only log; some transient paths resolve after spawn. Do not treat either as proof that a successful disk read can resume. <a class="ref" href="#s-apply">[2]</a></p>
+      </div>
+    </details>
+  </section>
+
+  <section id="proof" aria-labelledby="proof-title">
+    <h2 id="proof-title">Production verification matrix</h2>
+    <p class="prose"><strong>Not run.</strong> Use the real writer and a fresh app with the Load menu. Also exercise paused Retry. Keep the original committed pair. Inspect state, first playable frame, UI/error reason, clocks, later thaw and disk bytes. Do not accept exit status alone.</p>
+    <table class="evidence">
+      <caption>Planned proofs, not runtime evidence. The citations point to current tests or the owning path.</caption>
+      <thead><tr><th scope="col">Fixture</th><th scope="col">Required result</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Unchanged catalog</th><td>Match continuation on the first and later ticks: controlled hull or station, fleet, dock, transients, physics and RNG. <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Text and mod edits</th><td>Real save opens after wording change, unused mod disable or valid same-ID overlay. Confirm preview and full Load agree; use current definitions. <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Balance edits</th><td>Retune mass across cap, recipe cost/duration, research and posting rules. Preserve counts and earned/committed state, then save and reopen normally. <a class="ref" href="#s-work">[7]</a> <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Generation edits</th><td>Remove and reuse generated slots. Check initial and distant visited cells, planetoid references, and a pristine cell with an arrival. No lost or duplicate identities. <a class="ref" href="#s-sector">[5]</a></td></tr>
+        <tr><th scope="row">Missing references</th><td>Cut one required ID at a time: item in a far parked hold, role, recipe, section/port or transient style. Name the reference; do not panic or silently retarget. Include unused socket and removed posting rule as positive controls. <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Schema and state</th><td>Old release and unsupported future tags refuse as unsupported. Valid old <code>v1</code> absence loads. Broken generation, missing RNG, duplicate IDs and invalid active payload refuse for their own reasons. <a class="ref" href="#s-schema">[4]</a> <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Environment and late failure</th><td>Lock contention, unavailable storage or window/assets not ready produce the right phase and reason. Release the clock and lock. Leave the committed pair byte-identical and cancel a queued re-arm save. <a class="ref" href="#s-proof">[10]</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title">Source notes and limits</h2>
+    <p class="prose">Based on <code>tasks/20261213-150425/TASK.md</code> and <code>tasks/20261213-150425/research.md</code> (source audit on <code>master</code>, <code>f85f76ef5</code>). These are repository citations, not external links. The original save was deleted. Commit <code>1ec8372b8</code> and the hash gate explain a plausible failure, not a reproduced one.</p>
+    <ol class="refs aside">
+      <li id="s-disk"><strong>Disk and menu:</strong> <code>crates/nova_world_base/src/save/mod.rs:149-157,621-795,2338-2370,2695-2786</code>; <code>crates/nova_menu/src/load_screen.rs:165-225,403-489,620-694</code>; <code>crates/nova_menu/src/leave.rs:135-211</code>; <code>RELEASE.md:19</code>.</li>
+      <li id="s-apply"><strong>Resume and live prerequisites:</strong> <code>crates/nova_world_base/src/save/session.rs:341-432,453-497,905-950</code>; <code>crates/nova_world_base/src/save/transients.rs:597-748,948-1165,1190-1385</code>; <code>crates/nova_world_base/src/save/contacts.rs:176-216</code>; <code>crates/nova_scenario/src/loader/lifecycle.rs:435-501</code>; <code>crates/nova_menu/src/load_screen.rs:702-771</code>.</li>
+      <li id="s-digest"><strong>Effective catalog and generator identity:</strong> <code>crates/nova_assets/src/merge.rs:987-1099</code>; <code>crates/nova_assets/src/safe_mode.rs:267-338</code>; <code>crates/nova_world_base/src/layered.rs:82-85,181-183</code>; <code>crates/nova_world_base/src/lib.rs:729-760</code>; <code>crates/nova_world_base/src/save/mod.rs:2750-2781</code>.</li>
+      <li id="s-schema"><strong>Strict records and conditional state:</strong> <code>crates/nova_world_base/src/save/mod.rs:351-451,784-795,1225-1238,2725-2781</code>; <code>crates/nova_scenario/src/objects/spaceship.rs:593-773</code>.</li>
+      <li id="s-sector"><strong>Generation and RNG:</strong> <code>crates/nova_world/src/generation.rs:1238-1313</code>; <code>crates/nova_world/src/frozen.rs:423-451,504-579</code>; <code>crates/nova_world/src/streaming.rs:1005-1048</code>; <code>crates/nova_world_base/src/save/transients.rs:684-694</code>; <code>crates/nova_world_base/src/clusters.rs:1371-1451</code>.</li>
+      <li id="s-hold"><strong>Stock and math:</strong> <code>crates/nova_world_base/src/save/mod.rs:1656-1725</code>; <code>crates/nova_gameplay/src/inventory.rs:475-565,590-684</code>; <code>crates/nova_scenario/src/objects/spaceship.rs:2120-2129</code>.</li>
+      <li id="s-work"><strong>Terms and progress:</strong> <code>crates/nova_world_base/src/save/mod.rs:840-876,1605-1648,1780-1930</code>; <code>crates/nova_ship/src/sections/craft_job.rs:251-344</code>; <code>crates/nova_gameplay/src/jobs.rs:2321-2395</code>; <code>crates/nova_gameplay/src/encounter.rs:366-466</code>; <code>crates/nova_gameplay/src/goal.rs:80-100</code>.</li>
+      <li id="s-shape"><strong>Topology and section restore:</strong> <code>crates/nova_scenario/src/objects/ship_design.rs:539-625</code>; <code>crates/nova_scenario/src/objects/spaceship.rs:1627-1646,1965-1987,2032-2053,2109-2118</code>; <code>crates/nova_ship/src/sections/integrity.rs:963-1000</code>; <code>crates/nova_world/src/frozen.rs:1312-1398</code>.</li>
+      <li id="s-records"><strong>State and reference checks:</strong> <code>crates/nova_world_base/src/save/mod.rs:797-887,895-997,1099-1514,1521-1591,2082-2328</code>; <code>crates/nova_scenario/src/objects/station.rs:765-779</code>; <code>crates/nova_world_base/src/save/transients.rs:948-1165</code>.</li>
+      <li id="s-proof"><strong>Closest existing tests, not run:</strong> <code>crates/nova_core/tests/save_continuity.rs:1744-1848,1883-1934</code>; <code>crates/nova_core/tests/world_resume_refusal.rs:156-400,560-631</code>; <code>crates/nova_world_base/src/save/tests.rs:473-579,699,6122,6680,7244,8101</code>.</li>
+    </ol>
+    <p class="prose">Still unproven: overflow-safe stock consumers, resumed work under edited definitions, the full nested reference walk, new generated identity collisions, and which topology caches can safely rebuild. No game UI mock is included. This report does not promise exact replay across changed tuning.</p>
+    <p><a href="#top">Back to summary</a></p>
+  </section>
+</main>
+</body>
+</html>
