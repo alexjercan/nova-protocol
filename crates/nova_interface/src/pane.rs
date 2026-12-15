@@ -1691,6 +1691,7 @@ pub(crate) fn spawn_part_tile(
     items: &GameItems,
     item: &ItemDesignId,
     count: &str,
+    count_tone: UiColorType,
 ) {
     let design = items.design(item);
     row.spawn(Node {
@@ -1705,7 +1706,7 @@ pub(crate) fn spawn_part_tile(
             18.0,
         ));
         tile.spawn((
-            text(count, TextRole::Value),
+            text_toned(count, TextRole::Value, count_tone),
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
         ));
         tile.spawn((

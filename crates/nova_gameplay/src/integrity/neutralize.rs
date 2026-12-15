@@ -317,6 +317,7 @@ fn detect_neutralized(
             Has<HadFlightComputer>,
             Has<HadThruster>,
             Has<StationMarker>,
+            Has<DefeatedMarker>,
         ),
         (
             With<SpaceshipRootMarker>,
@@ -330,7 +331,9 @@ fn detect_neutralized(
     // leaf section is despawned and so is simply absent from the children.
     q_section: NeutralizeSectionQuery,
 ) {
-    for (root, children, id, type_name, was_armed, had_computer, had_thruster, station) in &q_root {
+    for (root, children, id, type_name, was_armed, had_computer, had_thruster, station, defeated) in
+        &q_root
+    {
         let WorkingSections {
             weapon: working_weapon,
             computer: working_computer,
@@ -364,7 +367,7 @@ fn detect_neutralized(
             working_computer,
             working_thruster,
         }) {
-            neutralize(&mut commands, root, id, type_name);
+            neutralize(&mut commands, root, id, type_name, defeated);
         }
     }
 }
@@ -378,6 +381,7 @@ fn neutralize(
     root: Entity,
     id: Option<&EntityId>,
     type_name: Option<&EntityTypeName>,
+    already_defeated: bool,
 ) {
     // The integrity root can be destroyed later in this same command flush.
     // A stale neutralization reaction must not turn that valid race into a panic.
@@ -394,7 +398,9 @@ fn neutralize(
             id: id.to_string(),
             type_name: type_name.to_string(),
         };
-        commands.fire::<OnDefeatedEvent>(defeated.clone());
+        if !already_defeated {
+            commands.fire::<OnDefeatedEvent>(defeated.clone());
+        }
         commands.fire::<OnNeutralizedEvent>(OnNeutralizedEventInfo {
             id: defeated.id,
             type_name: defeated.type_name,

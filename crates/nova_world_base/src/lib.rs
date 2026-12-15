@@ -84,6 +84,7 @@ mod layered;
 mod pdc_reserve;
 mod player_research;
 mod rcs_reserve;
+mod refurbishment;
 mod relation;
 mod rescue;
 #[cfg(not(target_arch = "wasm32"))]
@@ -248,6 +249,9 @@ pub mod prelude {
         WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
         WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
+    pub use crate::refurbishment::{
+        press_refurbishment, refurbishment_quote, RefurbishmentJob, RefurbishmentQuote,
+    };
 }
 
 /// The id of the base bootstrap New Game launches: the player's start role
@@ -342,6 +346,11 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_plugins(EncounterPlugin);
         app.add_plugins(WaypointPlugin);
         app.add_plugins(StationFleetPlugin);
+        app.add_systems(
+            PostUpdate,
+            refurbishment::advance_refurbishment
+                .run_if(any_with_component::<refurbishment::RefurbishmentJob>),
+        );
         // After the visits, so a worker the visits leave alone takes its
         // run's order in the same frame; before the boards, as the visits.
         app.configure_sets(

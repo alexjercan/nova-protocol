@@ -36,6 +36,8 @@ pub mod planet_surface;
 /// What KIND of world a planetoid is: the authored types, the biomes each may
 /// draw from, and the seeded draw that turns one into the other.
 pub mod planet_type;
+/// Minimum-fit restoration of an existing authored hull.
+pub mod refurbishment;
 /// The SHIP DESIGN content kind: an assembled section list authored once and
 /// spawned by id.
 pub mod ship_design;
@@ -55,9 +57,9 @@ pub mod prelude {
         anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_carve::prelude::*,
         asteroid_kind::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
         fleet::prelude::*, light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
-        planet_surface::prelude::*, planet_type::prelude::*, ship_design::prelude::*,
-        spaceship::prelude::*, start_role::prelude::*, station::prelude::*, switch::prelude::*,
-        ScenarioObjectsPlugin,
+        planet_surface::prelude::*, planet_type::prelude::*, refurbishment::prelude::*,
+        ship_design::prelude::*, spaceship::prelude::*, start_role::prelude::*,
+        station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
     };
 }
 

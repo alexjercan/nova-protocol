@@ -65,6 +65,7 @@
 //! Touch this module when changing what the strip block shows or what Strip
 //! does.
 
+mod refurbishment;
 #[cfg(test)]
 mod tests;
 
@@ -83,6 +84,9 @@ use nova_ui::{
         ThemedText, Tooltip,
     },
 };
+use nova_world_base::prelude::RefurbishmentJob;
+pub(crate) use refurbishment::{read_refurbishment, update_refurbishment, RefurbishmentRead};
+pub use refurbishment::{INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS};
 
 use super::{
     items::TAKE_CREDITS_LABEL, loot_text, take_loot, InventoryLayoutType, InventoryListType,
@@ -124,6 +128,8 @@ pub(crate) enum StripBlockField {
     Sections,
     /// The narrow Cargo figure: the hold after the strip over its capacity.
     Cargo,
+    /// Total refurbishment work.
+    Refurbishment,
 }
 
 /// A meter fill of the strip block.
@@ -132,6 +138,7 @@ pub(crate) enum StripBlockFill {
     Total,
     Step,
     Sections,
+    Refurbishment,
 }
 
 /// A part of the Cargo meter: a segment of its bar, and the legend weight
@@ -685,6 +692,13 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &Interf
                     Tooltip::default(),
                 ))
                 .observe(on_strip_button);
+                slot.spawn((
+                    StripStopButton,
+                    button(ButtonSpec::control("Stop strip")),
+                    VerbGate::Hidden,
+                    ButtonCueType::Owned,
+                ))
+                .observe(stop_strip);
             });
             spawn_meter_cells(block, "Total", StripBlockFill::Total, StripBlockField::Time);
             block.spawn((StripStepRow, Node::default()));
@@ -742,6 +756,7 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &Interf
                     ..default()
                 },
             ));
+            refurbishment::spawn_refurbishment(block);
         });
 }
 
@@ -1100,7 +1115,8 @@ pub(crate) fn update_strip_block(
     ships: InventoryShips,
     mut commands: Commands,
     mut q_button: Query<(&mut VerbGate, &mut Tooltip), With<StripBlockButton>>,
-    q_job: Query<&HullStripJob, With<PlayerSpaceshipMarker>>,
+    q_job: Query<(Option<&HullStripJob>, Has<RefurbishmentJob>), With<PlayerSpaceshipMarker>>,
+    mut q_stop: Query<&mut VerbGate, (With<StripStopButton>, Without<StripBlockButton>)>,
     mut q_field: Query<(&StripBlockField, &mut Text, &mut ThemedText)>,
     mut q_fill: Query<(&StripBlockFill, &mut Node, &mut ThemedFill)>,
     mut q_shown: Query<
@@ -1121,16 +1137,29 @@ pub(crate) fn update_strip_block(
         return;
     };
     let player = site.player();
-    let job = player.and_then(|player| q_job.get(player).ok());
+    let (job, refurbishing) = player
+        .and_then(|player| q_job.get(player).ok())
+        .unwrap_or_default();
     let partner = site.partner().filter(StripPartner::recyclable);
     let recovery = job.map_or_else(|| site.recovery(), |job| job.recovery.clone());
     let (hull, verdict) =
         plan_strip_press(&items, &ships, partner.as_ref(), job.is_some(), recovery);
     let no_room = matches!(verdict, Err(HullStripRefusalType::NoRoom));
-    let gate = verdict
-        .as_ref()
-        .err()
-        .map_or(VerbGate::Ready, |refusal| strip_gate(*refusal));
+    let gate = if refurbishing {
+        VerbGate::Disabled
+    } else {
+        verdict
+            .as_ref()
+            .err()
+            .map_or(VerbGate::Ready, |refusal| strip_gate(*refusal))
+    };
+    for mut stop in &mut q_stop {
+        stop.set_if_neq(if job.is_some() && partner.is_some() {
+            VerbGate::Ready
+        } else {
+            VerbGate::Hidden
+        });
+    }
     // Each meter as (fill share, fill colour, text, text colour).
     let empty = (0.0, UiColorType::Accent, String::new(), UiColorType::Text);
     let (mut total, mut step, mut sections, mut cargo) =
@@ -1260,6 +1289,7 @@ pub(crate) fn update_strip_block(
             StripBlockField::Step => &step,
             StripBlockField::Sections => &sections,
             StripBlockField::Cargo => &cargo,
+            StripBlockField::Refurbishment => continue,
         };
         if text.0 != *line {
             text.0.clone_from(line);
@@ -1273,6 +1303,7 @@ pub(crate) fn update_strip_block(
             StripBlockFill::Total => &total,
             StripBlockFill::Step => &step,
             StripBlockFill::Sections => &sections,
+            StripBlockFill::Refurbishment => continue,
         };
         let width = Val::Percent(share.clamp(0.0, 1.0) * 100.0);
         if node.width != width {
@@ -1309,7 +1340,7 @@ pub(crate) fn update_strip_block(
                         Some(yielded) => format!("{yielded}/{}", tile.planned),
                         None => tile.planned.to_string(),
                     };
-                    spawn_part_tile(row, &icons, &items, &tile.item, &count);
+                    spawn_part_tile(row, &icons, &items, &tile.item, &count, UiColorType::Text);
                 }
             });
         drawn.0.clone_from(&tiles);
@@ -1530,6 +1561,15 @@ pub(crate) fn place_loot_row(
     }
 }
 
+#[derive(Component)]
+pub(crate) struct StripStopButton;
+
+fn stop_strip(_: On<Activate>, site: StripSite, mut commands: Commands) {
+    if let Some(player) = site.player() {
+        commands.entity(player).try_remove::<HullStripJob>();
+    }
+}
+
 /// Raise a [`HullStripCommand`] when the Strip button is clicked.
 fn on_strip_button(_activate: On<Activate>, mut strips: MessageWriter<HullStripCommand>) {
     strips.write(HullStripCommand);
@@ -1547,7 +1587,7 @@ pub(crate) fn apply_hull_strip_commands(
     items: Option<Res<GameItems>>,
     site: StripSite,
     mut ships: InventoryShips,
-    q_player: Query<Has<HullStripJob>, With<PlayerSpaceshipMarker>>,
+    q_player: Query<(Has<HullStripJob>, Has<RefurbishmentJob>), With<PlayerSpaceshipMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     if messages.is_empty() {
@@ -1559,7 +1599,8 @@ pub(crate) fn apply_hull_strip_commands(
     let (Some(player), Some(items)) = (site.player(), items) else {
         return;
     };
-    let busy = q_player.get(player).expect("the player ship has a root");
+    let (stripping, refurbishing) = q_player.get(player).expect("the player ship has a root");
+    let busy = stripping || refurbishing;
     let partner = site.partner();
     let (hull, verdict) = plan_strip_press(&items, &ships, partner.as_ref(), busy, site.recovery());
     let strip = match verdict {

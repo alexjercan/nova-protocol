@@ -52,10 +52,11 @@ use nova_events::prelude::{
     LIVING_STATION_TYPE_NAME,
 };
 use nova_gameplay::prelude::{
-    circular_orbit_speed, well_accel, Allegiance, DerelictShipMarker, GameResearchTree,
-    GravitySettings, GravityWell, ItemDesignId, LootableShipMarker, NeutralizedMarker,
-    OwnedStationMarker, ResearchNodeDesignId, ResearchStatType, RetaliationTarget,
-    SectionInactiveMarker, SectionMarker, ShipInventory, ShipInventoryStock, StationResearch,
+    circular_orbit_speed, well_accel, Allegiance, CivilizationId, DerelictDormantMarker,
+    DerelictShipMarker, GameResearchTree, GravitySettings, GravityWell, ItemDesignId,
+    LootableShipMarker, NeutralizedMarker, OwnedStationMarker, ResearchNodeDesignId,
+    ResearchStatType, RetaliationTarget, SectionInactiveMarker, SectionMarker, ShipInventory,
+    ShipInventoryStock, SpaceshipRootMarker, StationPosterCivilization, StationResearch,
     UnsettledBody,
 };
 pub use nova_gameplay::prelude::{
@@ -81,11 +82,11 @@ use crate::objects::{
 /// Glob-import surface for the station content kind and object.
 pub mod prelude {
     pub use super::{
-        derive_station_post, freeze_station, queue_station_builds, station_orbit_velocity,
-        station_scenario_object, station_well, thaw_station, FrozenStation, GameStationDesigns,
-        StationAdvancement, StationBuilds, StationConfig, StationDesign, StationDesignId,
-        StationDesignPrototype, StationDesignSource, StationKeptPort, StationMarker,
-        StationStorage, STATION_COLLAPSE_THRESHOLD, STATION_LEVEL_TOLERANCE_RAD,
+        derive_station_post, freeze_station, queue_station_builds, refurbishment_post,
+        station_orbit_velocity, station_scenario_object, station_well, thaw_station, FrozenStation,
+        GameStationDesigns, StationAdvancement, StationBuilds, StationConfig, StationDesign,
+        StationDesignId, StationDesignPrototype, StationDesignSource, StationKeptPort,
+        StationMarker, StationStorage, STATION_COLLAPSE_THRESHOLD, STATION_LEVEL_TOLERANCE_RAD,
         STATION_POST_CIRCULAR_TOLERANCE,
     };
 }
@@ -275,6 +276,42 @@ pub(crate) fn assign_station_post(
                     .unwrap_or_else(|| station.to_string());
                 panic!("assign_station_post: station '{label}' {fault}");
             }
+        }
+    }
+}
+
+/// Keep a valid station post. A wreck towed into a different well, or out
+/// of its old well, needs a post the resumed keeper can actually hold.
+pub fn refurbishment_post(world: &mut World, station: Entity) -> Option<StationPost> {
+    let position = world.get::<Position>(station)?.0;
+    let rotation = world.get::<Rotation>(station)?.0;
+    let centre = position + rotation * world.get::<ComputedCenterOfMass>(station)?.0;
+    let post = *world.get::<StationPost>(station)?;
+    if !(centre.is_finite() && position != Position::PLACEHOLDER.0) {
+        return None;
+    }
+    let wells = world
+        .query_filtered::<(&Position, &GravityWell), Without<SpaceshipRootMarker>>()
+        .iter(world)
+        .map(|(at, well)| (at.0, well.clone()))
+        .collect::<Vec<_>>();
+    let well = station_well(centre, &wells, world.resource::<GravitySettings>());
+    match (post, well) {
+        (StationPost::Fixed { position }, None) if position.is_finite() => Some(post),
+        (
+            StationPost::Orbit {
+                centre: old,
+                radius,
+                normal,
+            },
+            Some((centre, _)),
+        ) if old == centre && radius.is_finite() && radius > 0.0 && normal.is_normalized() => {
+            Some(post)
+        }
+        (_, None) => Some(StationPost::Fixed { position: centre }),
+        (_, Some((at, mu))) => {
+            let motion = station_orbit_velocity(mu, at, centre)?.to_engine();
+            derive_station_post(centre, motion, well).ok()
         }
     }
 }
@@ -591,7 +628,7 @@ fn queue_station_storage(entity: &mut EntityCommands, cap_g: u32, held: &Station
 /// The type name a station wears: a living one and a dead one are two kinds
 /// to an event filter, where a ship of any state is one. Inserted after the
 /// spaceship bundle, which names every hull `spaceship`.
-fn station_type_name(living: bool) -> EntityTypeName {
+pub(crate) fn station_type_name(living: bool) -> EntityTypeName {
     EntityTypeName::new(if living {
         LIVING_STATION_TYPE_NAME
     } else {
@@ -633,7 +670,9 @@ pub(crate) fn on_station_neutralized_turn_derelict(
     for child in children.into_iter().flatten() {
         if let Ok(config) = q_section.get(*child) {
             if !derelict_keeps_live(&config.0.kind) {
-                commands.entity(*child).insert(SectionInactiveMarker);
+                commands
+                    .entity(*child)
+                    .insert((SectionInactiveMarker, DerelictDormantMarker));
             }
         }
     }
@@ -687,6 +726,11 @@ pub struct FrozenStation {
     storage: StationStorage,
     parked: Vec<FrozenParkedHull>,
     owned: bool,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    poster: Option<CivilizationId>,
     post: StationPost,
     pdc_reserve: StationPdcReserve,
 }
@@ -821,6 +865,9 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
         storage: storage.clone(),
         parked: freeze_parked_hulls(world, station)?,
         owned: root.contains::<OwnedStationMarker>(),
+        poster: root
+            .get::<StationPosterCivilization>()
+            .map(|poster| poster.0),
         post: *post,
         pdc_reserve: *pdc_reserve,
     })
@@ -843,6 +890,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         storage,
         parked,
         owned,
+        poster,
         post,
         pdc_reserve,
     } = frozen;
@@ -864,6 +912,9 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
     }
     if owned {
         entity.insert(OwnedStationMarker);
+    }
+    if let Some(poster) = poster {
+        entity.insert(StationPosterCivilization(poster));
     }
 }
 

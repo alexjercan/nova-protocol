@@ -27,7 +27,8 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     CivilizationId, ClusterType, DerelictShipMarker, HullIdentity, HullIdentityType,
-    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, TempEntity, UnsettledBody,
+    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, RefurbishedHullMarker, TempEntity,
+    UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
@@ -571,7 +572,17 @@ fn spawn_sector_ship(commands: &mut Commands, root: Entity, ship: SectorShip) {
         entity.insert(market);
     }
     if let Some(assignment) = assignment {
-        entity.insert(assignment);
+        let worker = entity.id();
+        // A berth-clearance hold is a manifest entry, not a frozen worker.
+        // Its old assignment must not appear after its station was adopted.
+        commands.queue(move |world: &mut World| {
+            let id = &assignment.station;
+            let adopted = world.query_filtered::<&GeneratedBodyId, (With<StationMarker>, With<RefurbishedHullMarker>)>().iter(world).any(|station| station == id)
+                || world.get_resource::<FrozenSectors>().and_then(|frozen| frozen.station(&id.to_string())).is_some_and(|(_, station)| station.ship().refurbished());
+            if !adopted {
+                world.entity_mut(worker).insert(assignment);
+            }
+        });
     }
 }
 
@@ -1102,11 +1113,10 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
         panic!("nova_world: {}", SectorFault::AbsentObserver);
     };
     let observer = ObserverBody::read(transform, envelope);
-    // The job read the record when it started. A body its owner retired
-    // since is off the record and does not thaw.
+    // The ledger may have retired a body or released a worker while the
+    // sector job was preparing its snapshot.
     if let Some(record) = frozen.get(coord) {
-        let on_record: BTreeSet<&str> = record.each_body().filter_map(FrozenBody::id).collect();
-        prepared.retain_frozen(|id| on_record.contains(id));
+        prepared.refresh_frozen(record);
     }
     // The job carried the record's bodies; the ledger's copy is spent.
     frozen.consume(coord);

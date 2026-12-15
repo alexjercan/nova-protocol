@@ -26,15 +26,24 @@ use crate::{
 /// The whole module - every marker is part of the shared vocabulary.
 pub mod prelude {
     pub use super::{
-        ControllerSectionMarker, DerelictShipMarker, GunRoundMarker, LawfulStationMarker,
-        OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch, PlayerFleetMarker,
-        PlayerSpaceshipMarker, RailgunSectionMarker, RailgunSlugProjectileMarker,
-        SectionInactiveMarker, SectionMarker, SpaceshipRootMarker, StationAdvancement,
-        StationBuilds, StationDesignId, StationKeptPort, StationMarker, SwitchedHulls,
-        ThrusterSectionMarker, TorpedoProjectileMarker, TorpedoSectionMarker,
-        TurretBulletProjectileMarker, TurretSectionMarker,
+        ControllerSectionMarker, DerelictDormantMarker, DerelictShipMarker, GunRoundMarker,
+        LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch,
+        PlayerFleetMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
+        RailgunSlugProjectileMarker, RefurbishedHullMarker, SectionInactiveMarker, SectionMarker,
+        SpaceshipRootMarker, StationAdvancement, StationBuilds, StationDesignId, StationKeptPort,
+        StationMarker, SwitchedHulls, ThrusterSectionMarker, TorpedoProjectileMarker,
+        TorpedoSectionMarker, TurretBulletProjectileMarker, TurretSectionMarker,
     };
 }
+
+/// A system switched off by wreck dormancy rather than section damage.
+#[derive(Component)]
+pub struct DerelictDormantMarker;
+
+/// The wreck was adopted in place. Temporary job cleanup no longer owns it,
+/// including when a later Switch temporarily removes its explicit title marker.
+#[derive(Component)]
+pub struct RefurbishedHullMarker;
 
 /// The root component for an entire spaceship. Every section is a child of the
 /// entity carrying this.

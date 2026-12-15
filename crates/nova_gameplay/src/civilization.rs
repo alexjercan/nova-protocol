@@ -40,8 +40,8 @@ pub mod prelude {
     pub use super::{
         seeded_name, CivilizationHostility, CivilizationId, CivilizationRelations, ContactName,
         HullIdentity, HullIdentityType, RelationChanged, RelationRecord, RelationStep,
-        RelationType, SetRelationRequest, ENEMY_DECAY_SECONDS, MERIT_STEP, OFFENCE_STEP,
-        OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+        RelationType, SetRelationRequest, StationPosterCivilization, ENEMY_DECAY_SECONDS,
+        MERIT_STEP, OFFENCE_STEP, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
     };
 }
 
@@ -188,6 +188,10 @@ pub struct HullIdentity {
     /// What it was built as.
     pub kind: HullIdentityType,
 }
+
+/// A station's board still uses its original civilization after public trade closes.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct StationPosterCivilization(pub CivilizationId);
 
 /// What a generated hull was built as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]

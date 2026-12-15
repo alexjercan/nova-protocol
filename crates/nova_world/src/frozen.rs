@@ -181,19 +181,18 @@ impl FrozenSectors {
     /// taken out, in cell order. A record a body leaves stays, empty or
     /// not: a visited cell with no body left is still a visited cell.
     ///
-    /// Only a body with a record of its own is taken out. A ship frozen
-    /// docked at a station is part of the station's record
-    /// ([`FrozenDockedShip`]) and stays.
+    /// Adopted hulls are permanent, including ships nested under a station.
     ///
     /// A cell whose job already read its record ([`Self::shared`]) still
     /// holds the record until it materializes, and spawns only the bodies
     /// the record then names (`materialize_ready_sector`).
     pub fn retire_bodies(&mut self, ids: &BTreeSet<String>) -> Vec<String> {
-        let named = |body: &FrozenBody| body.id().is_some_and(|id| ids.contains(id));
+        let named =
+            |body: &FrozenBody| !body.refurbished() && body.id().is_some_and(|id| ids.contains(id));
         let mut retired = Vec::new();
         for record in self.0.values_mut() {
             // Read first: changing a shared record copies it.
-            if !record.bodies().iter().any(named) {
+            if !record.each_body().any(named) {
                 continue;
             }
             let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
@@ -205,8 +204,51 @@ impl FrozenSectors {
                 }
                 !gone
             });
+            for body in bodies {
+                if let FrozenBodyType::Station(_, docked) = &mut body.body {
+                    docked.retain(|ship| {
+                        let gone = named(&ship.body);
+                        if gone {
+                            retired.extend(ship.body.id().map(str::to_string));
+                        }
+                        !gone
+                    });
+                }
+            }
         }
         retired
+    }
+
+    /// Clear former worker assignments wherever the records stand, including
+    /// nested visitors. A prepared thaw refreshes its hull records before spawn.
+    pub fn release_station_workers(&mut self, station: &GeneratedBodyId) {
+        let assigned = |body: &FrozenBody| match &body.body {
+            FrozenBodyType::Ship(ship) => ship
+                .assignment()
+                .is_some_and(|work| &work.station == station),
+            _ => false,
+        };
+        let release = |body: &mut FrozenBody| {
+            if let FrozenBodyType::Ship(ship) = &mut body.body {
+                ship.leave_refurbished_station(station);
+            }
+        };
+        for record in self
+            .0
+            .values_mut()
+            .filter(|record| record.each_body().any(assigned))
+        {
+            let (FrozenSector::Visited(bodies) | FrozenSector::Arrivals(bodies)) =
+                Arc::make_mut(record);
+            for body in bodies {
+                release(body);
+                if let FrozenBodyType::Station(_, docked) = &mut body.body {
+                    for ship in docked {
+                        release(&mut ship.body);
+                    }
+                }
+            }
+        }
     }
 
     /// The station whose id is `id` and its body record, as the Stations
@@ -482,6 +524,19 @@ pub enum PreparedFrozenBody {
 }
 
 impl PreparedFrozenBody {
+    /// Replace the mutable hull record with the ledger's current copy, keeping
+    /// worker-prepared assets and generated identity data.
+    pub(crate) fn refresh_hull(&mut self, current: &FrozenBody) {
+        if let Self::Body(prepared) = self {
+            if matches!(
+                current.body(),
+                FrozenBodyType::Ship(_) | FrozenBodyType::Station(..)
+            ) {
+                prepared.0 = current.clone();
+            }
+        }
+    }
+
     /// The id the body's record carries, if it carries one.
     pub(crate) fn id(&self) -> Option<String> {
         match self {
@@ -640,6 +695,15 @@ mod visibility_serde {
 }
 
 impl FrozenBody {
+    /// Whether this hull can no longer be deleted by temporary-body cleanup.
+    pub fn refurbished(&self) -> bool {
+        match self.body() {
+            FrozenBodyType::Ship(ship) => ship.refurbished(),
+            FrozenBodyType::Station(station, _) => station.ship().refurbished(),
+            _ => false,
+        }
+    }
+
     /// The body's id: a scenario id, a generated id, or the id a wreck's
     /// sever minted. A canister has none, nor a wreck whose sever could not
     /// mint one.

@@ -836,6 +836,7 @@ fn read_state(
         .and_then(|()| check_saved_assignments(&state))
         .and_then(|()| check_saved_ledgers(&state))
         .and_then(|()| check_saved_ledger_catalogs(&state, items, recipes))
+        .and_then(|()| check_saved_refurbishment(&state, designs, items))
         .and_then(|()| check_saved_markets(&state, profiles))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
@@ -1366,8 +1367,8 @@ fn check_saved_ledger_catalogs(
 
 /// Every saved market can drive a visit: each pending visit's trade profile
 /// and each saved trader ship's is in `profiles`, a station runs no
-/// profile, and every living station carries a market
-/// (`check_saved_clock` already refused one that prices nothing). A profile
+/// profile, and every living faction station carries a market. An owned
+/// station can run owner services without trade data. A profile
 /// the catalog lost is a save this build cannot drive, and a living station
 /// with no market has no prices for a visit to trade at, so the Load
 /// refuses either rather than fail in play.
@@ -1403,7 +1404,7 @@ pub(crate) fn check_saved_markets(
                 FrozenBodyType::Station(station, _) => {
                     let living = !station.ship().is_derelict();
                     match station.ship().market() {
-                        None if living => {
+                        None if living && !station.owned() => {
                             return Err(format!("the living station '{id}' prices by no market"));
                         }
                         None => {}
@@ -1760,6 +1761,40 @@ fn design_section_ids(
         }
     };
     Ok(sections.iter().map(|section| section.id.clone()).collect())
+}
+
+/// Validate authored references on open. Runtime readiness and affordability
+/// are checked after restoring the joint, not trusted from the record.
+fn check_saved_refurbishment(
+    state: &WorldSaveState,
+    designs: &GameShipDesigns,
+    items: &GameItems,
+) -> Result<(), String> {
+    let Some(job) = &state.player.controls.refurbishment else {
+        return Ok(());
+    };
+    if let Some(item) = job.fit.parts.keys().find(|item| items.get(item).is_none()) {
+        return Err(format!("refurbishment names unknown item '{item}'"));
+    }
+    let target = &job.dock.target;
+    let ship = state
+        .sectors
+        .ship(target)
+        .map(|(_, ship)| ship)
+        .or_else(|| {
+            state
+                .sectors
+                .station(target)
+                .map(|(_, station)| station.ship())
+        })
+        .ok_or_else(|| format!("refurbishment target '{target}' is not a saved wreck"))?;
+    let ids = design_section_ids(ship.design(), designs)?;
+    if let Some(id) = job.fit.systems.iter().find(|id| !ids.contains(id)) {
+        return Err(format!(
+            "refurbishment of '{target}' names unknown section '{id}'"
+        ));
+    }
+    Ok(())
 }
 
 /// Every saved repair job, rescue call, craft queue and consumable effect

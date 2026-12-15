@@ -641,8 +641,8 @@ the wreck's whole `ShipSalvage` pool, planned together by `plan_strip_step`
 and held under `HoldFull` until both fit, end the strip: the job triggers
 `DockingReleaseRequest` for the player and
 despawns the wreck, its cargo, storage and balance empty; a retiring cell freezes
-only the bodies still live in it, so the wreck stays gone. An undock, or a
-dock with another hull, stops the job and keeps what it took. The player's
+only the bodies still live in it, so the wreck stays gone. Stop strip or
+an undock stops the job and keeps what it took. The player's
 saved controls keep the job (`SavedHullStrip`), with its recovery.
 
 Salvage Recovery pays only on this strip, not on Remove or wreck drops.
@@ -660,14 +660,39 @@ the share again and counts only the sections still on the hull. The plan
 (`HullStripPartner::plan`) adds `StripRecovery::plan` of the live sections
 to the parts the block shows.
 
+### Refurbishing a docked wreck
+
+With a live dock to an unowned derelict or neutralized hull, Inventory
+shows Refurbish alongside Strip. The item list shows the whole cost;
+a short quantity reads `have/need`. No credits change hands. When you
+start, close Inventory to let the work run on the play clock. The wreck
+stays unowned until completion. Cancel, losing materials, undocking,
+destruction of either hull, or a change to the required work stops it
+without spending parts or repairing the wreck. Stop a partial strip
+before you refurbish. Its yield and its prior removals stay.
+
+Refurbish restores the minimum working fit, not a factory hull. A ship
+needs a controller and enough thrust. A station needs a controller and
+serviceable berths. Missing required sections use their build parts;
+needed patches use plates. A sound abandoned fit takes a service part
+to commission. Unneeded damage, missing weapons, cargo, credits, and
+salvage history stay. The hull keeps its identity and ports. An existing
+job still needs its original objective and hand-in, but job cleanup no
+longer removes the claimed hull.
+
+Save/Load keeps the remaining work, keyed by both hulls and ports. It
+resumes unpaid only when the dock and the same plan still hold and the
+materials are present. A claimed station opens the usual owner services
+and counts for progression. It gains no public market, stock, credits,
+or workers. Its former workers leave the assignment on their own side
+with their own holds and balances.
+
 ### Parked hulls and Switch
 
-No station sells a ship: a hire (below) is the one way a ship joins the
-player's fleet. The player flies another ship of its own or of its fleet
-only by a Switch. A ship the player owns and does not fly is a fleet escort
-(a hull it left by a Switch, or a worker released from an owned station's
-books), a worker of an owned station (by Assign, or a hull it left by a
-Switch onto that station) or a hull parked at a station port.
+No station sells a ship. A docked wreck can become yours by refurbishment.
+The player flies another ship of its own or of its fleet only by a Switch.
+A ship the player owns and does not fly may be a claimed hull, a fleet
+escort, a worker of an owned station, or a hull parked at a station port.
 
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the

@@ -88,6 +88,7 @@ use crate::{
 /// magazine, no dock, no strip.
 fn free_flight() -> SavedControls {
     SavedControls {
+        refurbishment: None,
         autopilot: None,
         waypoint: None,
         travel_lock: None,

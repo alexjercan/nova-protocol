@@ -197,8 +197,10 @@ impl OwnedHulls<'_, '_> {
                 let sectors = self.sectors.as_deref()?;
                 let key = id.to_string();
                 let station = self.own_station(id) && sectors.station(&key).is_some();
-                let worker = self.own_worker(id) && sectors.ship(&key).is_some();
-                (station || worker).then(|| target.clone())
+                let ship = sectors
+                    .ship(&key)
+                    .is_some_and(|(_, ship)| ship.titled_ship() || self.own_worker(id));
+                (station || ship).then(|| target.clone())
             }
             HullRenameTargetType::Parked { station, at } => self
                 .sectors
@@ -245,7 +247,14 @@ impl OwnedHulls<'_, '_> {
                 }
             }
         }
-        for body in sectors.iter().flat_map(|(_, sector)| sector.bodies()) {
+        for body in sectors.iter().flat_map(|(_, sector)| sector.each_body()) {
+            if let (FrozenBodyType::Ship(ship), Some(id)) = (body.body(), body.id()) {
+                if ship.titled_ship() {
+                    if let Ok(id) = id.parse() {
+                        names.push((HullRenameTargetType::Body(id), frozen_name(body.name())));
+                    }
+                }
+            }
             let (FrozenBodyType::Station(station, _), Some(id)) = (body.body(), body.id()) else {
                 continue;
             };

@@ -118,7 +118,8 @@ pub use self::{
     },
     layout::INVENTORY_LIST_PREFIX,
     strip::{
-        HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
+        HullStripCommand, INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS,
+        INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
     },
     use_item::INVENTORY_USE_BUTTON,
 };
@@ -137,8 +138,8 @@ pub mod prelude {
         },
         layout::INVENTORY_LIST_PREFIX,
         strip::{
-            HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON,
-            INVENTORY_STRIP_PROGRESS,
+            HullStripCommand, INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS,
+            INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
         },
         use_item::INVENTORY_USE_BUTTON,
         InventoryRuntime,
@@ -165,6 +166,7 @@ impl Plugin for InventoryPanePlugin {
             InventoryPaneSystems.run_if(resource_exists::<GameItems>),
         );
         app.init_resource::<OwnedStocks>();
+        app.init_resource::<RefurbishmentRead>();
         app.add_systems(
             Update,
             (
@@ -182,6 +184,8 @@ impl Plugin for InventoryPanePlugin {
                 read_use_gate.pipe(update_inventory_use_button),
                 scroll_inventory_pane,
                 update_strip_block,
+                read_refurbishment,
+                update_refurbishment,
                 place_loot_row,
                 crate::ships::close_pane_popups(crate::pane::InterfacePaneType::Inventory),
             )

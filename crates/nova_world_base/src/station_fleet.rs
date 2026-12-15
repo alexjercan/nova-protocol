@@ -1395,6 +1395,50 @@ fn unload(
     moved
 }
 
+/// Release workers before a restored station can open its owner ledger.
+/// The market is worker provenance; its cargo and balance never enter the
+/// new station's books, even when a worker was temporarily hired.
+pub(crate) fn release_refurbished_station_workers(world: &mut World, station: &GeneratedBodyId) {
+    use nova_gameplay::prelude::{Allegiance, CivilizationRelations, HireContract};
+    use nova_world::prelude::FrozenSectors;
+
+    let workers: Vec<_> = world
+        .query::<(Entity, &StationAssignment, Option<&TraderMarket>)>()
+        .iter(world)
+        .filter(|(_, job, _)| &job.station == station)
+        .map(|(entity, _, market)| (entity, market.map(|market| market.civilization)))
+        .collect();
+    let now = world
+        .get_resource::<WorldClock>()
+        .map_or(0.0, |clock| clock.play_seconds);
+    for (worker, civilization) in workers {
+        let side = civilization.map(|id| {
+            let seeded = crate::relation::seeded_relation(&id);
+            world
+                .get_resource::<CivilizationRelations>()
+                .map_or(seeded, |relations| relations.effective(&id, seeded, now))
+                .side()
+        });
+        cancel_ship_order(world, worker);
+        let mut hull = world.entity_mut(worker);
+        hull.remove::<(
+            StationAssignment,
+            WorkerRunProgress,
+            HireContract,
+            PlayerFleetMarker,
+            nova_ship::prelude::AIFollow,
+        )>();
+        if let Some(side) = side {
+            hull.insert(side);
+        } else if hull.get::<Allegiance>() == Some(&Allegiance::Player) {
+            hull.insert(Allegiance::Neutral);
+        }
+    }
+    if let Some(mut frozen) = world.get_resource_mut::<FrozenSectors>() {
+        frozen.release_station_workers(station);
+    }
+}
+
 /// Drop the assignment of every live worker of a station on the station's
 /// `ondestroyed`: the worker stays in the world as an ordinary generated
 /// ship. A neutralized station stays, and the driver unassigns its workers
