@@ -70,7 +70,7 @@ use nova_ui::{
 use nova_wfc::prelude::{WfcPlan, WfcZone};
 
 use crate::{
-    asset::{item_name, AssetNode, AssetPartType, SocketNode},
+    asset::{item_name, AssetNode, AssetPartType, ItemUseNode, SocketNode},
     bundle::{ask_to_save, ask_to_save_copy},
     camera::EditorRig,
     clipboard::{copy_item, duplicate_item, paste_item},
@@ -1422,6 +1422,7 @@ fn wanted_rows(
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct BenchTree<'w, 's> {
     assets: Query<'w, 's, &'static AssetNode>,
+    item_uses: Query<'w, 's, &'static ItemUseNode>,
     parts: Query<'w, 's, (Entity, &'static AssetPartType, &'static ChildOf)>,
     sockets: Query<
         'w,
@@ -1439,6 +1440,25 @@ impl BenchTree<'_, '_> {
     /// The rows of the item under `root`: the item, then a section's collider,
     /// mesh and sockets. `None` when `root` holds a scenario.
     fn rows(&self, root: Entity) -> Option<Vec<WantedRow>> {
+        if let Some((id, _)) = self
+            .item_uses
+            .get(root)
+            .ok()
+            .and_then(|held| held.0.item_use_repair())
+        {
+            return Some(vec![WantedRow {
+                node: root,
+                depth: 0,
+                open: None,
+                count: 0,
+                lead: SCENARIO.to_string(),
+                id: id.to_string(),
+                label: elide(id.as_str(), label_budget(0)),
+                full: id.to_string(),
+                trail: String::new(),
+                kind: "CONSUMABLE".to_string(),
+            }]);
+        }
         let item = &self.assets.get(root).ok()?.0;
         let leaf = |node: Entity, lead: &str, id: &str, label: &str, kind: &str| WantedRow {
             node,

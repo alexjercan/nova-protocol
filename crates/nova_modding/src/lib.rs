@@ -32,8 +32,7 @@ use bevy::{
     reflect::TypePath,
 };
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign,
-    ResearchNodeDesign,
+    CargoDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign,
 };
 // The pure serde format types live in the engine-free `nova_mod_format`
 // crate so the portal generator builds without bevy; re-exported here so game
@@ -192,16 +191,6 @@ pub enum Content {
     /// rules judge the merged item catalog, so a mod that replaces an item
     /// until a recipe of another pack pays is the mod refused.
     Recipe(RecipeDesign),
-    /// A [`ConsumableDesign`] - registers into `GameConsumables` keyed by its
-    /// item id. Makes an item usable from the Inventory pane: one use takes
-    /// one item and starts a repair over time.
-    ///
-    /// A mod makes any item usable by declaring a consumable for it, and
-    /// replaces a base one by declaring the same item, like a recipe. An
-    /// unknown item, an item engine code spends, a bad number and a second
-    /// consumable of one item in a pack fail at lint and refuse the owning
-    /// mod at load.
-    Consumable(ConsumableDesign),
     /// A [`ResearchNodeDesign`] - registers into `GameResearchTree` keyed by
     /// its id, in merge order. One node of the station research tree: what
     /// it needs, what a unit costs and what it opens.
@@ -262,7 +251,6 @@ impl Content {
             Content::Job(_) => "job",
             Content::Cargo(_) => "cargo",
             Content::Recipe(_) => "recipe",
-            Content::Consumable(_) => "consumable",
             Content::ResearchNode(_) => "research node",
             Content::Encounter(_) => "encounter",
             Content::MusicTrack(_) => "music track",
@@ -290,7 +278,6 @@ impl Content {
             Content::Job(job) => job.id.as_str(),
             Content::Cargo(table) => table.id.as_str(),
             Content::Recipe(recipe) => recipe.id.as_str(),
-            Content::Consumable(consumable) => consumable.item.as_str(),
             Content::ResearchNode(node) => node.id.as_str(),
             Content::Encounter(encounter) => encounter.id.as_str(),
             Content::MusicTrack(track) => track.id.as_str(),
@@ -322,7 +309,6 @@ impl Content {
             | Content::Job(_)
             | Content::Cargo(_)
             | Content::Recipe(_)
-            | Content::Consumable(_)
             | Content::ResearchNode(_)
             | Content::Encounter(_)) => return Err(gameplay),
         })
@@ -351,7 +337,6 @@ impl Content {
             Content::Job(payload) => serde_json::to_value(payload),
             Content::Cargo(payload) => serde_json::to_value(payload),
             Content::Recipe(payload) => serde_json::to_value(payload),
-            Content::Consumable(payload) => serde_json::to_value(payload),
             Content::ResearchNode(payload) => serde_json::to_value(payload),
             Content::Encounter(payload) => serde_json::to_value(payload),
             Content::MusicTrack(payload) => serde_json::to_value(payload),
@@ -385,7 +370,6 @@ impl Content {
             Content::Job(_) => Content::Job(payload(value)?),
             Content::Cargo(_) => Content::Cargo(payload(value)?),
             Content::Recipe(_) => Content::Recipe(payload(value)?),
-            Content::Consumable(_) => Content::Consumable(payload(value)?),
             Content::ResearchNode(_) => Content::ResearchNode(payload(value)?),
             Content::Encounter(_) => Content::Encounter(payload(value)?),
             Content::MusicTrack(_) => Content::MusicTrack(payload(value)?),

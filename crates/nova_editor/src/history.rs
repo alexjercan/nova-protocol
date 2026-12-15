@@ -30,7 +30,7 @@ use std::{
 use bevy::{ecs::system::RunSystemOnce, prelude::*, ui_widgets::Activate};
 
 use crate::{
-    asset::{session::sync_project_sections, AssetNode, AssetPartType, SocketNode},
+    asset::{session::sync_project_sections, AssetNode, AssetPartType, ItemUseNode, SocketNode},
     clipboard::id_stem,
     config::{EditorSays, SelectedNode},
     event::{
@@ -121,6 +121,7 @@ document_parts! {
     step: StepNode,
     gate: GateNode,
     asset: AssetNode,
+    item_use: ItemUseNode,
     asset_part: AssetPartType,
     socket: SocketNode,
 }

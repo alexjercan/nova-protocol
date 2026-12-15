@@ -18,7 +18,7 @@ use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, GameStyles, TargetingSettings};
 
 use crate::{
-    asset::{lower_bench, AssetNode, AssetPartType, SocketNode},
+    asset::{lower_bench, AssetNode, AssetPartType, ItemUseNode, SocketNode},
     asset_index::AssetIndex,
     event::ScriptNodes,
     history::EditHistory,
@@ -189,6 +189,7 @@ pub(crate) struct ProblemSources<'w, 's> {
     styles: Option<Res<'w, GameStyles>>,
     nova: Option<Res<'w, nova_gameplay::prelude::GameNovaWorld>>,
     bench: Query<'w, 's, &'static AssetNode>,
+    item_uses: Query<'w, 's, &'static ItemUseNode>,
     q_sockets: Query<'w, 's, (&'static NodeId, &'static Transform, &'static SocketNode)>,
     q_parts: Query<'w, 's, (Entity, &'static AssetPartType)>,
 }
@@ -197,10 +198,14 @@ impl ProblemSources<'_, '_> {
     /// What the project holds, with the bench's item as it stands right now.
     fn live_data(&self, project: &ModProject) -> Option<(ProjectData, Entity)> {
         let root = self.context.scenario()?;
-        let node = self.bench.get(root).ok()?;
         let open = project.data.open_bench()?;
         let mut data = project.data.as_ref().clone();
-        data.replace_item(&open.id, lower_bench(node, self.q_sockets.iter()));
+        if let Ok(held) = self.item_uses.get(root) {
+            data.replace_item_use(&open.id, held.0.clone());
+        } else {
+            let node = self.bench.get(root).ok()?;
+            data.replace_item(&open.id, lower_bench(node, self.q_sockets.iter()));
+        }
         Some((data, root))
     }
 

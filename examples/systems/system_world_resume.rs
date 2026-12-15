@@ -1312,7 +1312,7 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
         &RegisteredScenarios::of(world),
         world.resource::<GameShipDesigns>(),
         world.resource::<GameRecipes>(),
-        world.resource::<GameConsumables>(),
+        world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     )

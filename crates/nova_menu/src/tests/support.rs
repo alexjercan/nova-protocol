@@ -202,7 +202,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.insert_resource(nova_world_base::test_support::fixture_cargo());
     app.insert_resource(nova_world_base::test_support::fixture_rocks());
     app.insert_resource(nova_world_base::test_support::fixture_recipes());
-    app.init_resource::<nova_gameplay::prelude::GameConsumables>();
+    app.insert_resource(nova_gameplay::test_support::test_nova_world());
     app.init_resource::<nova_gameplay::prelude::GameEncounters>();
     app.init_resource::<nova_ship::prelude::GameSections>();
     // Headless: no TimePlugin, so provide the clocks the pause systems and the

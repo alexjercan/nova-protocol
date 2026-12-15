@@ -308,7 +308,6 @@ pub fn project<'w>(
     for (decl, source) in authored(world, "encounter", &world.encounters) {
         content.push(wrap(source, encounter(decl).map(Content::Encounter))?);
     }
-    let mut consumables = BTreeSet::new();
     let mut global_events = Vec::new();
     for (index, handler) in world.global_events.iter().enumerate() {
         let source = world.global_event_source(index);
@@ -316,33 +315,7 @@ pub fn project<'w>(
             let config = scenario::global_event(&designs, handler)
                 .map_err(|message| ProjectionError { source, message })?;
             global_events.push(GlobalEventHandler { index, config });
-            continue;
         }
-        if handler.event != "OnItemUsed" {
-            continue;
-        }
-        // The compiler refuses every `OnItemUsed` handler this cannot
-        // project (`global_handler_errors`), so a miss here is a compiler
-        // and projection mismatch, never authoring to drop.
-        let Some(design) = super::repair_consumable(handler) else {
-            return Err(ProjectionError {
-                source,
-                message: "global `on OnItemUsed` is not a repair the runtime runs".to_string(),
-            });
-        };
-        if !consumables.insert((&source.package, design.item.clone())) {
-            return Err(ProjectionError {
-                source,
-                message: format!("the consumable '{}' is defined more than once", design.item),
-            });
-        }
-        if let Some(message) = consumable_faults(&design, &items).into_iter().next() {
-            return Err(ProjectionError { source, message });
-        }
-        content.push(ProjectedContent {
-            content: Content::Consumable(design),
-            source,
-        });
     }
     Ok(Projection {
         content,

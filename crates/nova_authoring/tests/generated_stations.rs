@@ -10,14 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::math::{Quat, Vec3};
 use nova_authoring::{
     generation::{
-        build_consumables, build_items, build_palettes, build_recipes, build_section_catalog,
-        build_styles,
+        build_item_nova, build_items, build_palettes, build_recipes, build_repair_nova,
+        build_section_catalog, build_styles,
     },
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_events::prelude::{Meters3, MetersPerSecond3};
 use nova_gameplay::prelude::{
-    Allegiance, CivilizationId, GameConsumables, GameItems, GameRecipes, ItemCategoryType,
+    Allegiance, CivilizationId, GameItems, GameRecipes, ItemCategoryType, ItemUseRules,
     RelationType,
 };
 use nova_scenario::prelude::{
@@ -54,6 +54,25 @@ const CIVILIZATIONS: [CivilizationId; 3] = [
 /// three civilizations, lays out from the base parts inside its ceiling and
 /// passes the station design lint and, spawned as the world spawns it, the
 /// station spawn lint (advancement, priced stock, hold) with no error.
+fn item_uses() -> ItemUseRules {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    compile_world(&[ModPackage {
+        id: "base".into(),
+        namespace: "base".into(),
+        dependencies: vec![],
+        external: vec![],
+        files: [build_item_nova(), build_repair_nova()]
+            .iter()
+            .map(|text| parse_nova(text).expect("shipped repair inputs parse"))
+            .collect(),
+    }])
+    .expect("shipped repair inputs compile")
+    .item_uses
+}
+
 #[test]
 fn every_base_station_passes_the_station_lint_at_every_advancement() {
     let parts = ShipPartSnapshot::build(
@@ -98,7 +117,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                     let station = generated_station(
                         &parts,
                         &items,
-                        &GameConsumables::new(build_consumables()),
+                        &item_uses(),
                         &GameRecipes::new(build_recipes()),
                         &layout,
                         &civilization,
@@ -196,7 +215,7 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                     let station = generated_station(
                         &parts,
                         &items,
-                        &GameConsumables::new(build_consumables()),
+                        &item_uses(),
                         &GameRecipes::new(build_recipes()),
                         &layout,
                         &civilization,
@@ -288,7 +307,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                     let station = generated_station(
                         &parts,
                         &items,
-                        &GameConsumables::new(build_consumables()),
+                        &item_uses(),
                         &recipes,
                         &layout,
                         &civilization,
@@ -362,7 +381,7 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
         generated_station(
             &parts,
             &items,
-            &GameConsumables::new(build_consumables()),
+            &item_uses(),
             &GameRecipes::new(build_recipes()),
             &layout,
             &civilization,
@@ -498,7 +517,7 @@ fn generated_stations_build_second_tier_sections_that_fit_their_base_cell() {
         let station = generated_station(
             &parts,
             &items,
-            &GameConsumables::new(build_consumables()),
+            &item_uses(),
             &GameRecipes::new(build_recipes()),
             &layout,
             &civilization,

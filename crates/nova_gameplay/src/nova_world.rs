@@ -29,6 +29,8 @@ use crate::inventory::ItemDesignId;
 /// Glob-import surface: `use nova_gameplay::nova_world::prelude::*` brings
 /// [`GameNovaWorld`] into scope.
 pub mod prelude {
+    pub use nova_lang::compile::{ItemUseRules, RepairOnUse};
+
     pub use super::{
         GameCargoConsts, GameHullRepairs, GameNovaWorld, GameSalvageConsts, SpentGlobalHandlers,
     };
@@ -194,9 +196,14 @@ impl GameNovaWorld {
         Ok(eval_expr(&job.reward_cr, vars)?.max(0.0).round() as u64)
     }
 
-    /// Returns true if `item_id` is matched by a global `on OnItemUsed` handler.
-    pub fn is_usable_item(&self, item_id: &SlashId) -> bool {
-        self.0.usable_items.contains(item_id)
+    /// The effective repair rule that makes `item` usable from Inventory.
+    pub fn item_use(&self, item: &ItemDesignId) -> Option<&nova_lang::compile::RepairOnUse> {
+        self.0.item_uses.get(item.as_str())
+    }
+
+    /// The rules used by Load to validate a frozen effect before thaw.
+    pub fn item_use_rules(&self) -> &nova_lang::compile::ItemUseRules {
+        &self.0.item_uses
     }
 
     /// Returns true if `recipe_id` is locked at New Game (at least one unlocker targets it).

@@ -9,7 +9,7 @@
 //! helpers, lint, and serialization tooling stay outside it.
 
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
+    CargoDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
@@ -21,7 +21,6 @@ pub(crate) mod assets;
 pub(crate) mod asteroids;
 pub(crate) mod campaigns;
 pub(crate) mod cargo;
-pub(crate) mod consumables;
 pub(crate) mod encounters;
 pub(crate) mod events;
 pub(crate) mod items;
@@ -54,7 +53,6 @@ pub(crate) fn base_local_name(id: &str) -> &str {
 pub(crate) struct BaseContent {
     pub(crate) items: Vec<ItemDesign>,
     pub(crate) recipes: Vec<RecipeDesign>,
-    pub(crate) consumables: Vec<ConsumableDesign>,
     pub(crate) research_nodes: Vec<ResearchNodeDesign>,
     pub(crate) encounters: Vec<EncounterDesign>,
     pub(crate) music_tracks: Vec<MusicTrackDesign>,
@@ -77,7 +75,6 @@ pub(crate) fn build() -> BaseContent {
     BaseContent {
         items: items::item_catalog(),
         recipes: recipes::recipe_catalog(),
-        consumables: consumables::consumable_catalog(),
         research_nodes: research::research_node_catalog(),
         encounters: encounters::encounter_catalog(),
         music_tracks: music::music_catalog(),

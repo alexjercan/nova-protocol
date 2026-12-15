@@ -53,7 +53,7 @@ pub(crate) use self::{
     items::{append_item, remove_item, ADD},
 };
 use crate::{
-    asset::{AssetNode, AssetPartType, SocketNode},
+    asset::{AssetNode, AssetPartType, ItemUseNode, SocketNode},
     asset_index::prelude::AssetSort,
     config::SelectedNode,
     event::{
@@ -70,6 +70,7 @@ use crate::{
 };
 
 mod asset;
+pub(crate) use asset::{edit_item_use, item_use_rows};
 mod fresh;
 mod items;
 
@@ -89,6 +90,7 @@ pub(crate) type NodeKinds<'w, 's> = Query<
         Has<StepNode>,
         Has<GateNode>,
         Has<AssetNode>,
+        Has<ItemUseNode>,
         Has<AssetPartType>,
         Has<SocketNode>,
     ),
@@ -175,11 +177,24 @@ pub(crate) fn inspected(
     kinds: &NodeKinds,
 ) -> Option<InspectTarget> {
     let node = selected.primary().or_else(|| context.current())?;
-    let (scenario, ship, section, object, event, filter, action, step, gate, asset, part, socket) =
-        kinds.get(node).ok()?;
+    let (
+        scenario,
+        ship,
+        section,
+        object,
+        event,
+        filter,
+        action,
+        step,
+        gate,
+        asset,
+        item_use,
+        part,
+        socket,
+    ) = kinds.get(node).ok()?;
     // Before the scenario: the bench's root is both, and what it holds is the
     // item.
-    if asset {
+    if asset || item_use {
         return Some(InspectTarget::Asset(node));
     }
     if part {

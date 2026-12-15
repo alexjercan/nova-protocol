@@ -8,11 +8,10 @@ use bevy::prelude::*;
 use nova_assets::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::{
-    ClusterType, ConsumableType, EncounterPlayerType, EncounterSpawnOverrides, EncounterType,
-    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
-    GameNovaWorld, GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, Job, JobId,
-    JobReward, JobType, RecipeOutput, ResearchCostLine, ResearchEffectType, ResearchStatType,
-    TraderMarket,
+    ClusterType, EncounterPlayerType, EncounterSpawnOverrides, EncounterType, GameCargoTables,
+    GameEncounters, GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld, GamePricingConsts,
+    GameRecipes, GameResearchTree, ItemDesignId, Job, JobId, JobReward, JobType, RecipeOutput,
+    RepairOnUse, ResearchCostLine, ResearchEffectType, ResearchStatType, TraderMarket,
 };
 use nova_lang::prelude::{SlashId, UnlockerSource};
 use nova_scenario::prelude::{
@@ -91,6 +90,33 @@ fn remerging_refused_or_empty_hull_repairs_clears_the_rules() {
     assert_refused(&app, "frontier", "unknown_item");
     assert!(app.world().contains_resource::<GameNovaWorld>());
     assert!(!app.world().contains_resource::<GameHullRepairs>());
+}
+
+#[test]
+fn a_refused_item_use_does_not_replace_the_base_repair() {
+    let tmp = TempDir::new_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    write_base_and_frontier(tmp.path());
+    let path = "mods/frontier/frontier.nova";
+    let mut source = std::fs::read_to_string(tmp.path().join(path)).unwrap();
+    source.push_str(
+        r#"
+on OnItemUsed {
+  filter item(id = base/repair_kit)
+  repair_section(target = most_damaged, health = 50, duration = 61s)
+}
+"#,
+    );
+    write_asset(tmp.path(), path, &source);
+    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    assert_refused(&app, "frontier", "unsupported_global_action");
+    let world = app.world().resource::<GameNovaWorld>();
+    assert_eq!(
+        world.item_use(&"base/repair_kit".into()),
+        Some(&RepairOnUse {
+            health: 40.0,
+            duration_secs: 1.0,
+        })
+    );
 }
 
 #[test]
@@ -575,19 +601,14 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
         glut.price.ask_cr < eq.price.ask_cr && glut.price.bid_cr < eq.price.bid_cr,
         "excess stock lowers prices: glut={glut:?} eq={eq:?}"
     );
-    let consumables = app.world().resource::<GameConsumables>();
     assert_eq!(
-        consumables.design(&"base/repair_kit".into()).effect,
-        ConsumableType::Repair {
+        nova_world.item_use(&"base/repair_kit".into()),
+        Some(&RepairOnUse {
             health: 40.0,
-            duration_secs: 1.0,
-        }
+            duration_secs: 1.0
+        })
     );
-    assert!(consumables.get(&"base/iron_ore".into()).is_none());
-
-    // Derived usable_items from global `on OnItemUsed` handler.
-    assert!(nova_world.is_usable_item(&SlashId::new("base/repair_kit")));
-    assert!(!nova_world.is_usable_item(&SlashId::new("base/iron_plate")));
+    assert!(nova_world.item_use(&"base/iron_ore".into()).is_none());
 
     let repairs = app.world().resource::<GameHullRepairs>();
     // Wildcard hull_repair specificity: exact > mod/* > *.

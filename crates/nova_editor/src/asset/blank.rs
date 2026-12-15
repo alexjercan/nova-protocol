@@ -136,7 +136,6 @@ fn blank_content(kind: &str, section: Option<&str>) -> Result<Content, String> {
         "start role" => Content::StartRole(blank()?),
         "cargo" => Content::Cargo(blank()?),
         "recipe" => Content::Recipe(blank()?),
-        "consumable" => Content::Consumable(blank()?),
         "encounter" => Content::Encounter(blank()?),
         "music track" => Content::MusicTrack(blank()?),
         other => return Err(format!("a {other} has no blank")),
@@ -264,7 +263,10 @@ mod tests {
     #[test]
     fn every_addable_kind_has_a_blank_a_file_can_hold() {
         let mut blanks = Vec::new();
-        for row in KINDS.iter().filter(|row| row.add && row.kind != "scenario") {
+        for row in KINDS
+            .iter()
+            .filter(|row| row.add && !matches!(row.kind, "scenario" | "consumable"))
+        {
             if row.kind == "section" {
                 for kind in section_kinds() {
                     blanks.push(

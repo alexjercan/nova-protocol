@@ -22,9 +22,9 @@ use nova_gameplay::prelude::{
     nova_blast, resumed_lifetime, station_job_offers, AssetRef, CargoCanister,
     CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationId, CivilizationRelations,
     ClockFreeze, ClusterType, DamageLevel, DamageMarks, DamageType, Encounters, FreezeOwner,
-    FrozenRoundFlight, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
-    GoalLine, GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin,
-    ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, Job,
+    FrozenRoundFlight, GameEncounters, GameItems, GameRecipes, GameResearchTree, GoalLine,
+    GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin, ImpactSparks,
+    IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemUseRules, Job,
     JobField, JobId, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker,
     PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput,
     PresentationClock, ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker,
@@ -413,7 +413,7 @@ fn a_world_another_game_holds_open_is_refused() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -430,7 +430,7 @@ fn a_world_another_game_holds_open_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research()
     )
@@ -537,7 +537,7 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -553,7 +553,7 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
                 &items(),
                 &scenarios(),
                 &designs(), &recipes(),
-                &GameConsumables::default(), &GameEncounters::default()
+                &ItemUseRules::default(), &GameEncounters::default()
             , &fixture_research()),
             Err(WorldRefusal::Format { found: refused }) if refused == found
         ));
@@ -572,7 +572,7 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -635,7 +635,7 @@ fn a_written_world_opens_as_it_was_saved() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -683,7 +683,7 @@ fn a_state_of_another_release_than_its_header_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     ) else {
@@ -718,7 +718,7 @@ fn a_saved_spent_global_handler_must_be_a_loaded_once_handler() {
             scenarios,
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -832,7 +832,7 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -867,7 +867,7 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         ) else {
@@ -895,7 +895,7 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -927,7 +927,7 @@ fn a_failed_write_leaves_the_last_good_save() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -960,7 +960,7 @@ fn opening_a_world_removes_the_files_its_header_does_not_name() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1189,7 +1189,7 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1393,7 +1393,7 @@ fn saved_autopilot(root: &Path, digest: u64) -> String {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1605,7 +1605,7 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -1710,7 +1710,7 @@ fn a_save_on_the_frame_a_docking_ship_is_despawned_writes_and_keeps_no_forecast(
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1874,7 +1874,7 @@ fn saved_strip(root: &Path, digest: u64) -> String {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2216,7 +2216,7 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -2306,7 +2306,7 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2452,7 +2452,7 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2493,7 +2493,7 @@ fn a_saved_clock_resumes_at_the_play_time_it_was_written_with() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2557,7 +2557,7 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2599,7 +2599,7 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     );
@@ -2838,7 +2838,7 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -2997,7 +2997,7 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             designs_,
             &fixture_research(),
         )
@@ -3159,7 +3159,7 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &designs_,
         &fixture_research(),
     )
@@ -3255,7 +3255,7 @@ fn a_job_s_own_wreck_and_raider_ride_the_save_and_load_with_their_jobs() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3345,7 +3345,7 @@ fn a_held_hail_job_with_no_live_encounter_fails_the_save_and_is_refused_on_open(
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3396,7 +3396,7 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3517,7 +3517,7 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3564,7 +3564,7 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3674,7 +3674,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3785,7 +3785,7 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3819,7 +3819,7 @@ fn saved_jobs(root: &Path, digest: u64) -> Jobs {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3978,7 +3978,7 @@ fn a_world_that_disarms_and_rearms_never_overwrites_its_save() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -4172,7 +4172,7 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4272,7 +4272,7 @@ fn load_in(mut app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> Wo
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4457,7 +4457,7 @@ fn a_load_saves_nothing_until_its_transients_are_back() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4546,7 +4546,7 @@ fn a_save_waits_out_a_live_blast_and_a_dying_torpedo_part() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4625,7 +4625,7 @@ fn a_damage_spark_does_not_fail_the_save() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4735,7 +4735,7 @@ fn saved_transients(root: &Path, digest: u64) -> String {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -5556,7 +5556,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -5591,7 +5591,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -5627,7 +5627,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -5654,7 +5654,7 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -5737,7 +5737,7 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -5763,7 +5763,7 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -6139,7 +6139,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -6156,7 +6156,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -6197,7 +6197,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             ),
@@ -6214,7 +6214,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6256,7 +6256,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -6272,7 +6272,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -6289,7 +6289,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -6447,7 +6447,7 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6471,7 +6471,7 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -6617,7 +6617,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6757,7 +6757,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6786,7 +6786,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6854,7 +6854,7 @@ fn a_load_refuses_a_living_station_with_no_market_or_an_unpriceable_one() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6918,7 +6918,7 @@ fn a_world_whose_clock_is_not_finite_or_negative_is_refused_on_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6959,7 +6959,7 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6987,7 +6987,7 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7048,7 +7048,7 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7075,7 +7075,7 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7155,7 +7155,7 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7182,7 +7182,7 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7330,7 +7330,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7375,7 +7375,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &gated
         )
@@ -7444,7 +7444,7 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7464,19 +7464,19 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
 /// or past its duration, refuses the load, naming the ship and the item.
 #[test]
 fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
-    use nova_gameplay::prelude::{ConsumableDesign, ConsumableType};
+    use nova_gameplay::prelude::RepairOnUse;
     use nova_ship::prelude::ShipConsumableEffect;
 
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Effects").unwrap();
     drop(lock);
-    let consumables = GameConsumables::new([ConsumableDesign {
-        item: "base/RepairKit".into(),
-        effect: ConsumableType::Repair {
+    let consumables = ItemUseRules::from([(
+        nova_lang::ast::SlashId::new("base/RepairKit"),
+        RepairOnUse {
             health: 80.0,
             duration_secs: 10.0,
         },
-    }]);
+    )]);
     let player_with = |item: &str, elapsed_secs: f32| {
         let mut world = World::new();
         let ship = world
@@ -7535,6 +7535,32 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
             "case at generation {generation}"
         );
     }
+    let saved_state = WorldSaveState {
+        player: player_with("base/RepairKit", 4.0),
+        ..state(3, 750)
+    };
+    write_world(&folder, &header("Effects", 3), &saved_state).unwrap();
+    let (_, _, _, read_back) = open_world(
+        root.path(),
+        "effects",
+        &catalog(7),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &recipes(),
+        &consumables,
+        &GameEncounters::default(),
+        &fixture_research(),
+    )
+    .expect("a running repair on the same loaded rule opens");
+    assert_eq!(
+        flown(&read_back.player).ship.consumable_effect(),
+        Some(&ShipConsumableEffect {
+            item: "base/RepairKit".into(),
+            elapsed_secs: 4.0,
+        })
+    );
 }
 
 /// Every frozen ship's RCS magazine is a reading a session wrote: finite,
@@ -7605,7 +7631,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
                 &scenarios(),
                 &designs(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7631,7 +7657,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7685,7 +7711,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -7711,7 +7737,7 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7847,7 +7873,7 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8178,7 +8204,7 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         ),
@@ -8212,7 +8238,7 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     );
@@ -8359,7 +8385,7 @@ fn saved_fleet_orders(root: &Path, digest: u64) -> String {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8458,7 +8484,7 @@ fn a_fleet_escort_s_undrained_order_report_loads_queued() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8614,7 +8640,7 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8694,7 +8720,7 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8882,7 +8908,7 @@ fn a_save_mid_sequence_writes_with_the_sequence_on_its_step() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8914,7 +8940,7 @@ fn saved_music(root: &Path, digest: u64) -> String {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9137,7 +9163,7 @@ fn saved_controls(root: &Path, digest: u64) -> SavedControls {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9511,7 +9537,7 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9623,7 +9649,7 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -9747,7 +9773,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             research,
         )
@@ -9769,7 +9795,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         &scenarios(),
         &designs(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &modded,
     )
@@ -9801,7 +9827,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &base,
         )
@@ -10117,7 +10143,7 @@ fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_
             &scenarios(),
             &designs(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )

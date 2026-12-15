@@ -148,7 +148,7 @@ fn the_save_notice_shows_new_saves_for_three_real_seconds_and_keeps_failures() {
         &RegisteredScenarios::of(app.world()),
         app.world().resource::<GameShipDesigns>(),
         app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameConsumables>(),
+        app.world().resource::<GameNovaWorld>().item_use_rules(),
         app.world().resource::<GameEncounters>(),
         app.world().resource::<GameResearchTree>(),
     )
@@ -269,7 +269,7 @@ fn leaving_a_saved_world_waits_for_the_leave_save_with_the_world_held() {
         &RegisteredScenarios::of(app.world()),
         app.world().resource::<GameShipDesigns>(),
         app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameConsumables>(),
+        app.world().resource::<GameNovaWorld>().item_use_rules(),
         app.world().resource::<GameEncounters>(),
         app.world().resource::<GameResearchTree>(),
     )
@@ -519,7 +519,7 @@ fn entering_the_menu_after_a_death_releases_the_world() {
         &RegisteredScenarios::of(app.world()),
         app.world().resource::<GameShipDesigns>(),
         app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameConsumables>(),
+        app.world().resource::<GameNovaWorld>().item_use_rules(),
         app.world().resource::<GameEncounters>(),
         app.world().resource::<GameResearchTree>(),
     )
@@ -600,7 +600,7 @@ fn a_write_in_flight_keeps_the_world_locked_after_a_death_exit() {
             &RegisteredScenarios::of(app.world()),
             app.world().resource::<GameShipDesigns>(),
             app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameConsumables>(),
+            app.world().resource::<GameNovaWorld>().item_use_rules(),
             app.world().resource::<GameEncounters>(),
             app.world().resource::<GameResearchTree>(),
         )

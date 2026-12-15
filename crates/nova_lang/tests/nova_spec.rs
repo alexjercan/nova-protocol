@@ -994,14 +994,68 @@ fn hull_repair_resolves_exact_before_namespace_before_wildcard() {
 fn usable_items_derive_from_global_on_item_used_and_cargo_adv_scales() {
     let world = compile_base_and_frontier();
     assert!(world
-        .usable_items
-        .contains(&SlashId::new("base/repair_kit")));
-    assert!(!world.usable_items.contains(&SlashId::new("base/iron_ore")));
-    assert!(!world.usable_items.contains(&SlashId::new("base/steel")));
+        .item_uses
+        .contains_key(&SlashId::new("base/repair_kit")));
+    assert!(!world.item_uses.contains_key(&SlashId::new("base/iron_ore")));
+    assert!(!world.item_uses.contains_key(&SlashId::new("base/steel")));
 
     assert_eq!(world.cargo_adv_multipliers(0.0).unwrap(), (1.0, 1.0));
     assert_eq!(world.cargo_adv_multipliers(0.5).unwrap(), (2.5, 1.5));
     assert_eq!(world.cargo_adv_multipliers(1.0).unwrap(), (4.0, 2.0));
+}
+
+#[test]
+fn item_use_rules_keep_the_later_packages_winner_and_refuse_invalid_repairs() {
+    use nova_lang::compile::RepairOnUse;
+
+    let pack = |id: &str, text: &str| ModPackage {
+        id: id.into(),
+        namespace: id.into(),
+        dependencies: if id == "base" {
+            vec![]
+        } else {
+            vec!["base".into()]
+        },
+        files: vec![parse_nova(text).expect("repair fixture parses")],
+        external: vec![],
+    };
+    let rule = r#"on OnItemUsed {
+  filter item(id = base/kit)
+  repair_section(target = most_damaged, health = 40)
+}"#;
+    let base = pack(
+        "base",
+        &format!("item base/kit {{ name = \"Kit\", description = \"Repair stock\", category = repair, mass_g = 100 }}\n{rule}"),
+    );
+    let baseline = compile_world(&[base.clone()]).expect("base rule compiles");
+    assert_eq!(
+        baseline.item_uses["base/kit"],
+        RepairOnUse {
+            health: 40.0,
+            duration_secs: 1.0
+        }
+    );
+    let later = rule.replace("health = 40", "health = 80, duration = 60s");
+    let compiled = compile_world(&[base.clone(), pack("later", &later)]).expect("dependent wins");
+    assert_eq!(
+        compiled.item_uses["base/kit"],
+        RepairOnUse {
+            health: 80.0,
+            duration_secs: 60.0
+        }
+    );
+    assert_eq!(compiled.global_events.len(), 2);
+    assert_eq!(compiled.global_event_source(0).package, "base");
+    assert_eq!(compiled.global_event_source(1).package, "later");
+    for (text, code) in [
+        (format!("{later}\n{later}"), "duplicate_item_use"),
+        (later.replace("60s", "61s"), "unsupported_global_action"),
+    ] {
+        let errors = compile_world(&[base.clone(), pack("later", &text)]).unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].code, code);
+        assert_eq!(errors[0].location().package, "later");
+    }
 }
 
 /// A dispatched `OnItemUsed` or `OnAsteroidMined` beside the engine form
@@ -1062,7 +1116,7 @@ on OnAsteroidMined {
         ]
     );
     assert_eq!(
-        world.usable_items,
+        world.item_uses.keys().cloned().collect::<BTreeSet<_>>(),
         BTreeSet::from([SlashId::new("base/repair_kit")])
     );
 }

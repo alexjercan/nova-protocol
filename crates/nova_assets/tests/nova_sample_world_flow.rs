@@ -432,8 +432,7 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
         "round trip sold for {sell} after buying for {buy}"
     );
 
-    let consumables = world.resource::<GameConsumables>();
-    assert!(consumables.get(&ore.id).is_none());
+    assert!(nova.item_use(&ore.id).is_none());
     let hold = ShipInventory::new(
         items,
         capacity,
@@ -447,13 +446,10 @@ fn a_pure_nova_world_supplies_live_player_flow_planners() {
         damaged: true,
         running: false,
     };
-    assert_eq!(
-        plan_consumable_use(consumables.design(&kit), &use_facts),
-        Ok(())
-    );
+    assert_eq!(plan_consumable_use(&use_facts), Ok(()));
     use_facts.damaged = false;
     assert_eq!(
-        plan_consumable_use(consumables.design(&kit), &use_facts),
+        plan_consumable_use(&use_facts),
         Err(ConsumableRefusalType::NothingToRepair)
     );
 

@@ -24,10 +24,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, ConsumableType, EncounterDesign, Fnv64, GameCargoConsts,
-    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
-    GameNovaWorld, GamePricingConsts, GameRecipes, GameResearchTree, GameSalvageConsts, GameStates,
-    ItemCategoryType, ItemDesign, ItemDesignId, JobDesign, RecipeDesign, ResearchNodeDesign,
+    CargoDesign, EncounterDesign, Fnv64, GameCargoConsts, GameCargoTables, GameEncounters,
+    GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld, GamePricingConsts, GameRecipes,
+    GameResearchTree, GameSalvageConsts, GameStates, ItemCategoryType, ItemDesign, ItemDesignId,
+    JobDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::{
     BundleAsset, Content, ContentAsset, InstalledCatalog, NovaFileAsset, RonAssetType, BASE_MOD_ID,
@@ -263,13 +263,6 @@ pub fn register_bundles(
                     .iter()
                     .filter_map(|item| match item {
                         Content::Recipe(design) => Some(design),
-                        _ => None,
-                    })
-                    .collect(),
-                consumables: content
-                    .iter()
-                    .filter_map(|item| match item {
-                        Content::Consumable(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -1251,7 +1244,6 @@ pub fn register_bundles(
     }
     commands.insert_resource(merged_cargo);
     commands.insert_resource(GameRecipes::new(outcome.recipes));
-    commands.insert_resource(GameConsumables::new(outcome.consumables));
     commands.insert_resource(merged_research);
     commands.insert_resource(GameEncounters::new(outcome.encounters));
     commands.insert_resource(GameMusicTracks::new(outcome.music_tracks));
@@ -1288,57 +1280,6 @@ pub(crate) fn item_category(category: nova_lang::ast::ItemCategoryType) -> ItemC
         Nova::Parts => ItemCategoryType::Parts,
         Nova::Contraband => ItemCategoryType::Contraband,
     }
-}
-
-fn repair_consumable(handler: &nova_lang::ast::EventHandler) -> Option<ConsumableDesign> {
-    use nova_lang::ast::CallArgValue;
-
-    if handler.event != "OnItemUsed" {
-        return None;
-    }
-    let named = |arg: &nova_lang::ast::CallArg, name| arg.name.as_deref() == Some(name);
-    let item = handler
-        .filters
-        .iter()
-        .filter(|filter| filter.name == "item")
-        .find_map(|filter| {
-            filter.args.iter().find_map(|arg| match &arg.value {
-                CallArgValue::SlashId(id) if named(arg, "id") => Some(id),
-                _ => None,
-            })
-        })?;
-    let action = handler
-        .actions
-        .iter()
-        .find(|action| action.name == "repair_section")?;
-    let get = |name| {
-        action
-            .args
-            .iter()
-            .find(|arg| named(arg, name))
-            .map(|arg| &arg.value)
-    };
-    let positive = |value: f64| {
-        let value = value as f32;
-        (value.is_finite() && value > 0.0).then_some(value)
-    };
-    let health = match get("health").or_else(|| get("amount"))? {
-        CallArgValue::Int(value) => positive(*value as f64)?,
-        CallArgValue::Float(value) => positive(*value)?,
-        _ => return None,
-    };
-    let duration_secs = match get("duration") {
-        None => 1.0,
-        Some(CallArgValue::DurationSecs(value)) => positive(*value)?,
-        _ => return None,
-    };
-    Some(ConsumableDesign {
-        item: item.as_str().into(),
-        effect: ConsumableType::Repair {
-            health,
-            duration_secs,
-        },
-    })
 }
 
 /// The version of the canonical form [`ContentCatalogDigest`] hashes. Change
@@ -1576,9 +1517,6 @@ pub struct MergeOutcome {
     /// Recipes in registration order, overlaid last-wins by id - so a mod
     /// replaces a base recipe by declaring the same id.
     pub recipes: Vec<RecipeDesign>,
-    /// Consumables in registration order, overlaid last-wins by item - so a
-    /// mod replaces a base consumable by declaring the same item.
-    pub consumables: Vec<ConsumableDesign>,
     /// Research nodes in registration order, overlaid last-wins by id in
     /// the place of the node replaced - so a mod replaces a base node by
     /// declaring the same id, and the tree keeps its row order.
@@ -1791,16 +1729,6 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
             Some(existing) => *existing = recipe.clone(),
             None => into.recipes.push(recipe.clone()),
         },
-        Content::Consumable(consumable) => {
-            match into
-                .consumables
-                .iter_mut()
-                .find(|c| c.item == consumable.item)
-            {
-                Some(existing) => *existing = consumable.clone(),
-                None => into.consumables.push(consumable.clone()),
-            }
-        }
         Content::ResearchNode(node) => {
             match into
                 .research_nodes

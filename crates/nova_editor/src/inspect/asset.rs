@@ -195,7 +195,6 @@ pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
         Content::Item(config) => config,
         Content::Cargo(config) => config,
         Content::Recipe(config) => config,
-        Content::Consumable(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_ref(),
@@ -222,7 +221,6 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
         Content::Item(config) => config,
         Content::Cargo(config) => config,
         Content::Recipe(config) => config,
-        Content::Consumable(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_mut(),
@@ -720,6 +718,93 @@ pub(crate) fn asset_rows(item: &Content, inherited: &UiPalette) -> Vec<Inspector
         other => form_rows(other, inherited, &mut rows),
     }
     rows
+}
+
+/// The repair form edits one authored action, never a reconstructed handler.
+pub(crate) fn item_use_rows(handler: &nova_lang::ast::EventHandler) -> Option<Vec<InspectorRow>> {
+    use nova_lang::ast::CallArgValue;
+    let (id, repair) = handler.item_use_repair()?;
+    let id_row = InspectorRow {
+        root: FieldRoot::AssetId,
+        ..name_row(id.to_string())
+    }
+    .labelled("Id")
+    .saying("The item this handler repairs with.");
+    let health = repair.arg("health", 0).or_else(|| repair.arg("amount", 0));
+    let duration = repair
+        .args
+        .iter()
+        .find(|arg| arg.name.as_deref() == Some("duration"))
+        .map(|arg| &arg.value);
+    let number = |name, field: &str, value: Option<&CallArgValue>| InspectorRow {
+        value: RowValue::Number(match value {
+            Some(CallArgValue::Int(value)) => value.to_string(),
+            Some(CallArgValue::Float(value) | CallArgValue::DurationSecs(value)) => {
+                value.to_string()
+            }
+            _ => String::new(),
+        }),
+        path: vec![PathStep::Field(field.into())],
+        ..fixed(FieldRoot::Asset, name, "")
+    };
+    Some(vec![
+        id_row,
+        number("Health", "health", health),
+        number("Duration", "duration", duration),
+    ])
+}
+
+/// Write the edited numeric field into its original argument, keeping its spelling and position.
+pub(crate) fn edit_item_use(
+    handler: &mut nova_lang::ast::EventHandler,
+    path: &[PathStep],
+    edit: impl FnOnce(&mut dyn PartialReflect, &[PathStep], bool) -> Result<(), String>,
+) -> Result<(), String> {
+    use nova_lang::ast::{CallArg, CallArgValue};
+    let [PathStep::Field(field)] = path else {
+        return Err("not a repair field".into());
+    };
+    let duration = field == "duration";
+    if !(duration || field == "health") {
+        return Err("not a repair field".into());
+    }
+    let action = handler
+        .actions
+        .iter_mut()
+        .find(|action| action.name == "repair_section")
+        .ok_or("the repair action is missing")?;
+    let index = action.args.iter().position(|arg| {
+        if duration {
+            arg.name.as_deref() == Some("duration")
+        } else {
+            matches!(arg.name.as_deref(), Some("health" | "amount"))
+        }
+    });
+    let old = index.map(|index| &action.args[index].value);
+    let mut value = match old {
+        Some(CallArgValue::Int(value)) => *value as f64,
+        Some(CallArgValue::Float(value) | CallArgValue::DurationSecs(value)) => *value,
+        _ => 0.0,
+    };
+    let before = value;
+    edit(&mut value, &[], false)?;
+    if old.is_some() && value == before {
+        return Ok(());
+    }
+    let value = if duration {
+        CallArgValue::DurationSecs(value)
+    } else {
+        CallArgValue::Float(value)
+    };
+    if let Some(index) = index {
+        action.args[index].value = value;
+    } else {
+        action.args.push(CallArg {
+            name: Some(field.clone()),
+            value,
+        });
+    }
+    Ok(())
 }
 
 /// The rows of a collider part. They write to `root`, which holds the config.

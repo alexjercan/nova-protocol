@@ -225,7 +225,10 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     walk(Path::new("../../assets/base"), &mut found);
     assert_eq!(
         found.len(),
-        KINDS.iter().filter(|row| row.kind != "hull repair").count(),
+        KINDS
+            .iter()
+            .filter(|row| !matches!(row.kind, "hull repair" | "consumable"))
+            .count(),
         "the shipped content holds every lifted kind the table names"
     );
     found.remove("scenario");
@@ -332,7 +335,8 @@ fn a_project_round_trip_keeps_every_content_kind() {
             items: nova,
             kept: Arc::new(
                 nova_lang::prelude::parse_nova(
-                    "hull_repair * { item = base/RepairKit health = 12 duration = 1s }",
+                    "hull_repair * { item = base/RepairKit health = 12 duration = 1s }
+                     on OnItemUsed { filter item(id = base/RepairKit) repair_section(target = most_damaged, health = 40) }",
                 )
                 .expect("the repair rule parses")
                 .decls,
@@ -1140,6 +1144,121 @@ pub(crate) fn merged(enabled: &[&str]) -> App {
     ));
     app.update();
     app
+}
+
+#[test]
+fn mixed_item_use_handlers_keep_order_omissions_and_digest_through_the_editor() {
+    use nova_assets::prelude::LoadedSectionPacks;
+    use nova_gameplay::prelude::GameNovaWorld;
+    use nova_lang::{ast::CallArgValue, parser::parse_nova};
+
+    let _disk = disk();
+    let id = "editor_item_use";
+    let manifest = br#"(content: ["mixed.nova"], meta: (name: "Mixed", version: "0.1.0"))"#;
+    let source = r#"
+item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100 }
+item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100 }
+on OnItemUsed once {
+  filter item(id = item_use/kit)
+  narrative_cue(text = "Patched.")
+}
+on OnItemUsed {
+  filter item(id = item_use/kit)
+  repair_section(target = most_damaged, amount = 40)
+}
+on OnItemUsed {
+  filter item(id = item_use/patch)
+  consume_item(item_use/patch, 1)
+  repair_section(target = most_damaged, health = 12, duration = 2s)
+}
+"#;
+    let install = |source: Vec<u8>| {
+        mod_cache::install_editor_project(
+            id,
+            "item_use",
+            "0.1.0",
+            "editor_item_use.bundle.ron",
+            &[
+                ("editor_item_use.bundle.ron".to_owned(), manifest.to_vec()),
+                ("mixed.nova".to_owned(), source),
+            ],
+        )
+        .expect("the mod installs");
+    };
+    let digest = || {
+        let game = merged(&[id]);
+        let quarantine = game.world().resource::<ModQuarantine>();
+        assert!(quarantine.disabled.is_empty(), "{:?}", quarantine.disabled);
+        let nova = game.world().resource::<GameNovaWorld>();
+        let ordered = &nova.global_events[nova.global_events.len() - 3..];
+        assert!(ordered[0].once);
+        assert_eq!(
+            ordered[1].item_use_repair().unwrap().0.as_str(),
+            "item_use/kit"
+        );
+        assert_eq!(
+            ordered[2].item_use_repair().unwrap().0.as_str(),
+            "item_use/patch"
+        );
+        assert_eq!(
+            nova.item_use(&"item_use/kit".into()).unwrap().duration_secs,
+            1.0
+        );
+        game.world().resource::<LoadedSectionPacks>().digest
+    };
+    install(source.as_bytes().to_vec());
+    let before = digest();
+    let held = read_project(id).expect("the mod opens");
+    write_project(&held).expect("the no-op save succeeds");
+    assert_eq!(read_mod_file(id, "mixed.nova").unwrap(), source.as_bytes());
+    assert_eq!(digest(), before);
+    let file = &held.data.files[0];
+    // Force the same writer a changed file uses; an ordinary no-op save skips it.
+    let written = super::store::file_bytes(&held.data, file).expect("the editor writes");
+    let text = std::str::from_utf8(&written).unwrap();
+    assert_eq!(
+        nova_lang::format::format_nova(&parse_nova(source).unwrap()),
+        text
+    );
+    install(written);
+    assert_eq!(digest(), before);
+
+    let mut app = project_app();
+    open(&mut app, read_project(id).unwrap());
+    open_asset(app.world_mut(), "consumable", "item_use/kit");
+    let root = app
+        .world()
+        .resource::<crate::node::EditContext>()
+        .scenario()
+        .unwrap();
+    let mut held = app
+        .world_mut()
+        .get_mut::<crate::asset::ItemUseNode>(root)
+        .expect("the form opens");
+    crate::inspect::edit_item_use(
+        &mut held.0,
+        &[crate::inspect::PathStep::Field("health".into())],
+        |value, _, _| {
+            *value.try_downcast_mut::<f64>().unwrap() = 50.0;
+            Ok(())
+        },
+    )
+    .expect("the form edits the chosen action");
+    crate::history::commit_edit_now(app.world_mut(), "Edit repair amount");
+    lower_open_document(app.world_mut());
+    let held = data(&app);
+    let changed = super::store::file_bytes(&held, &held.files[0]).expect("the edit writes");
+    let expected = parse_nova(&source.replace("amount = 40", "amount = 50")).unwrap();
+    assert_eq!(
+        nova_lang::format::format_nova(&expected),
+        std::str::from_utf8(&changed).unwrap()
+    );
+    let repair = held.item_use("item_use/kit").unwrap();
+    assert_eq!(repair.actions.len(), 1);
+    assert!(!repair.actions[0]
+        .args
+        .iter()
+        .any(|arg| matches!(arg.value, CallArgValue::DurationSecs(_))));
 }
 
 /// The whole point of Package: the zip, extracted, is a mod the production merge

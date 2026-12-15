@@ -1108,7 +1108,7 @@ mod walk {
             &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

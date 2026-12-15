@@ -165,7 +165,7 @@ pub(crate) fn drive_pending_leave(
                         let roles = world.resource::<GameStartRoles>();
                         let designs = world.resource::<GameShipDesigns>();
                         let recipes = world.resource::<GameRecipes>();
-                        let consumables = world.resource::<GameConsumables>();
+                        let consumables = world.resource::<GameNovaWorld>().item_use_rules();
                         let encounters = world.resource::<GameEncounters>();
                         let research = world.resource::<GameResearchTree>();
                         open_world(

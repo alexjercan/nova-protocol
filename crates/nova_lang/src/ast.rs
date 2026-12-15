@@ -1,6 +1,6 @@
 //! Strongly-typed AST for `.nova` modding files (v5 specification).
 
-use std::{collections::BTreeMap, fmt};
+use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use crate::lexer::Span;
 
@@ -28,6 +28,12 @@ impl SlashId {
     /// Returns the namespace prefix before `/`.
     pub fn namespace(&self) -> &str {
         self.split().map(|(ns, _)| ns).unwrap_or("")
+    }
+}
+
+impl Borrow<str> for SlashId {
+    fn borrow(&self) -> &str {
+        self.as_str()
     }
 }
 
@@ -931,6 +937,101 @@ pub struct EventHandler {
     pub actions: Vec<CallExpr>,
     /// Source span.
     pub span: Span,
+}
+
+impl EventHandler {
+    /// A new repair handler for an item, with an explicit debit and duration.
+    pub fn repair_item_use(item: SlashId, health: f64, duration_secs: f64) -> Self {
+        let named = |name: &str, value| CallArg {
+            name: Some(name.into()),
+            value,
+        };
+        let call = |name: &str, args| CallExpr {
+            name: name.into(),
+            args,
+            span: Span::default(),
+        };
+        Self {
+            event: "OnItemUsed".into(),
+            once: false,
+            label: None,
+            at: None,
+            filters: vec![call(
+                "item",
+                vec![named("id", CallArgValue::SlashId(item.clone()))],
+            )],
+            actions: vec![
+                call(
+                    "consume_item",
+                    vec![
+                        CallArg {
+                            name: None,
+                            value: CallArgValue::SlashId(item),
+                        },
+                        CallArg {
+                            name: None,
+                            value: CallArgValue::Int(1),
+                        },
+                    ],
+                ),
+                call(
+                    "repair_section",
+                    vec![
+                        named("target", CallArgValue::Ident("most_damaged".into())),
+                        named("health", CallArgValue::Float(health)),
+                        named("duration", CallArgValue::DurationSecs(duration_secs)),
+                    ],
+                ),
+            ],
+            span: Span::default(),
+        }
+    }
+
+    /// Rename the item of a repair handler, including its explicit debit if present.
+    /// A handler that does not make an item usable is unchanged.
+    pub fn rename_repair_item(&mut self, item: SlashId) {
+        let Some((old, _)) = self.item_use_repair() else {
+            return;
+        };
+        let old = old.clone();
+        for call in self
+            .filters
+            .iter_mut()
+            .filter(|call| call.name == "item")
+            .chain(
+                self.actions
+                    .iter_mut()
+                    .filter(|call| call.name == "consume_item"),
+            )
+        {
+            for arg in &mut call.args {
+                if matches!(&arg.value, CallArgValue::SlashId(id) if *id == old) {
+                    arg.value = CallArgValue::SlashId(item.clone());
+                }
+            }
+        }
+    }
+
+    /// The filtered item and repair call of a repair handler, before numeric or catalog checks.
+    pub fn item_use_repair(&self) -> Option<(&SlashId, &CallExpr)> {
+        if self.event != "OnItemUsed" {
+            return None;
+        }
+        let item = self
+            .filters
+            .iter()
+            .filter(|filter| filter.name == "item")
+            .find_map(|filter| match filter.arg("id", 0)? {
+                CallArgValue::SlashId(id) => Some(id),
+                _ => None,
+            })?;
+        Some((
+            item,
+            self.actions
+                .iter()
+                .find(|action| action.name == "repair_section")?,
+        ))
+    }
 }
 
 /// PBR finish for a cladding surface (`top` or `wall`).

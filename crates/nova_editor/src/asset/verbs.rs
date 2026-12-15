@@ -7,7 +7,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use nova_assets::mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME};
 use nova_gameplay::prelude::ItemDesignId;
-use nova_lang::ast::{Decl, SlashId};
+use nova_lang::ast::{Decl, EventHandler, SlashId};
 use nova_modding::prelude::Content;
 use nova_ship::prelude::LinkPoint;
 use nova_ui::theme::PHOSPHOR_THEME_ID;
@@ -66,7 +66,6 @@ pub(crate) fn with_id(item: &mut Content, id: &str) {
         Content::Job(job) => job.id = id.into(),
         Content::Cargo(profile) => profile.id = id.into(),
         Content::Recipe(recipe) => recipe.id = id.into(),
-        Content::Consumable(consumable) => consumable.item = ItemDesignId::from(id),
         Content::Encounter(encounter) => encounter.id = id.into(),
         Content::MusicTrack(track) => track.id = id.into(),
         Content::Ship(design) => design.id = id.into(),
@@ -100,6 +99,26 @@ pub(crate) fn add_and_open(world: &mut World, label: String, item: Content) {
         data.open = Some(open);
         rebuild_open_document(world);
         note(world, format!("added {name}"));
+    });
+}
+
+fn add_item_use_and_open(world: &mut World, label: &'static str, handler: EventHandler) {
+    project_step(world, label, move |world| {
+        crate::project::trail::leave_stop(world);
+        let mut project = world.resource_mut::<ModProject>();
+        let file = project.file_for("consumable");
+        let id = handler
+            .item_use_repair()
+            .expect("repair form")
+            .0
+            .to_string();
+        let data = project.edit();
+        data.add_item_use(handler, &file);
+        data.open = Some(OpenAsset {
+            kind: "consumable",
+            id,
+        });
+        rebuild_open_document(world);
     });
 }
 
@@ -141,6 +160,16 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
     if !world.contains_resource::<ModProject>() {
         return;
     }
+    if kind == "consumable" {
+        let name = new_name(kind, section);
+        let id = mint_id(world.resource::<ModProject>(), kind, &name);
+        add_item_use_and_open(
+            world,
+            "Add Consumable",
+            EventHandler::repair_item_use(SlashId::new(id), 0.0, 0.0),
+        );
+        return;
+    }
     let mut item = match blank_item(kind, section) {
         Ok(item) => item,
         Err(fault) => {
@@ -166,6 +195,17 @@ pub(crate) fn duplicate_asset(world: &mut World, kind: &str, id: &str) {
     let Some(project) = world.get_resource::<ModProject>() else {
         return;
     };
+    if kind == "consumable" {
+        let Some(mut handler) = project.data.item_use(id).cloned() else {
+            return;
+        };
+        let own = id_prefix(&project.namespace, kind);
+        let stem = format!("{}_copy", id.strip_prefix(&own).unwrap_or(id));
+        let copy = mint_id(project, kind, &stem);
+        handler.rename_repair_item(SlashId::new(copy));
+        add_item_use_and_open(world, "Duplicate Consumable", handler);
+        return;
+    }
     let Some(mut item) = project.data.item(kind, id).cloned() else {
         return;
     };
@@ -218,6 +258,9 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
                 .any(|rule| hull_repair_id(rule) == id)
                 .then_some("hull repair")
         });
+    let also = also.or_else(|| {
+        (kind != "consumable" && project.data.item_use(id).is_some()).then_some("consumable")
+    });
     if let Some(other) = also {
         refuse(
             world,
@@ -249,6 +292,24 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
                     if let Decl::HullRepair(rule) = decl {
                         if rule.item.as_str() == from {
                             rule.item = SlashId::new(&new);
+                        }
+                    }
+                }
+            }
+        }
+        for file in &mut data.files {
+            if file
+                .kept
+                .iter()
+                .any(|decl| crate::project::item_use_decl(decl).is_some_and(|(id, _)| id == from))
+            {
+                for decl in Arc::make_mut(&mut file.kept) {
+                    if let Decl::GlobalEvent(handler) = decl {
+                        if handler
+                            .item_use_repair()
+                            .is_some_and(|(id, _)| id.as_str() == from)
+                        {
+                            handler.rename_repair_item(SlashId::new(&new));
                         }
                     }
                 }

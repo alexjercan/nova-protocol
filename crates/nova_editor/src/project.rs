@@ -34,7 +34,7 @@ use nova_assets::{
     prelude::EnabledMods,
 };
 use nova_events::units::prelude::Meters3;
-use nova_lang::ast::{Decl, HullRepairDecl, IdPattern};
+use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern};
 use nova_modding::prelude::{Content, ModMeta};
 use nova_scenario::prelude::{
     EventActionConfig, ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig,
@@ -324,6 +324,9 @@ impl ProjectData {
         if ship::is_ship_kind(open.kind) {
             return ship::ship_document_name(self, open);
         }
+        if open.kind == "consumable" {
+            return self.item_use(&open.id).map(|_| open.id.clone());
+        }
         Some(match self.item(open.kind, &open.id)? {
             Content::Scenario(scenario) => scenario.name.clone(),
             Content::Section(config) => config.base.name.clone(),
@@ -347,7 +350,48 @@ impl ProjectData {
         self.items()
             .filter(|item| item.kind() == kind)
             .map(|item| item.id().to_string())
+            .chain(
+                self.item_uses()
+                    .filter(|_| kind == "consumable")
+                    .map(|(id, _)| id.to_owned()),
+            )
             .collect()
+    }
+
+    /// Repair handlers are held in place among all other global declarations.
+    pub(crate) fn item_uses(&self) -> impl Iterator<Item = (&str, &EventHandler)> {
+        self.files
+            .iter()
+            .flat_map(|file| file.kept.iter())
+            .filter_map(item_use_decl)
+    }
+
+    /// The repair handler opened by its filtered item's ID.
+    pub(crate) fn item_use(&self, id: &str) -> Option<&EventHandler> {
+        self.item_uses()
+            .find(|(held, _)| *held == id)
+            .map(|(_, handler)| handler)
+    }
+
+    /// Replace the selected handler in its current declaration slot.
+    pub(crate) fn replace_item_use(&mut self, id: &str, handler: EventHandler) {
+        for file in &mut self.files {
+            if let Some((at, before)) = file.kept.iter().enumerate().find_map(|(at, decl)| {
+                let (held, before) = item_use_decl(decl)?;
+                (held == id).then_some((at, before))
+            }) {
+                if before != &handler {
+                    Arc::make_mut(&mut file.kept)[at] = Decl::GlobalEvent(handler);
+                }
+                return;
+            }
+        }
+    }
+
+    /// Append a new form to the mod's first `.nova` file.
+    pub(crate) fn add_item_use(&mut self, handler: EventHandler, file: &str) {
+        let at = self.file_of_format(file);
+        Arc::make_mut(&mut self.files[at].kept).push(Decl::GlobalEvent(handler));
     }
 
     /// Authored hull repairs stay in the document as declarations, not editable assets.
@@ -366,6 +410,7 @@ impl ProjectData {
         self.items()
             .map(Content::id)
             .chain(self.hull_repairs().map(hull_repair_id))
+            .chain(self.item_uses().map(|(id, _)| id))
             .map(str::to_owned)
             .collect()
     }
@@ -433,6 +478,16 @@ impl ProjectData {
     pub(crate) fn remove_item(&mut self, kind: &str, id: &str) {
         for file in &mut self.files {
             file.items.retain(|item| !same_item(item, kind, id));
+            if kind == "consumable"
+                && file
+                    .kept
+                    .iter()
+                    .any(|decl| item_use_decl(decl).is_some_and(|(held, _)| held == id))
+            {
+                Arc::make_mut(&mut file.kept)
+                    .retain(|decl| !item_use_decl(decl).is_some_and(|(held, _)| held == id));
+            }
+
             if kind == "hull repair"
                 && file.kept.iter().any(
                     |decl| matches!(decl, Decl::HullRepair(rule) if hull_repair_id(rule) == id),
@@ -458,6 +513,11 @@ impl ProjectData {
                     .filter(|rule| kind != "hull repair" || hull_repair_id(rule) != id)
                     .filter(|rule| hull_repair_names(rule, id))
                     .map(|rule| format!("hull repair {}", hull_repair_id(rule))),
+            )
+            .chain(
+                self.item_uses()
+                    .filter(|(held, _)| *held == id && kind != "consumable")
+                    .map(|(held, _)| format!("consumable {held}")),
             )
             .collect();
         users.sort();
@@ -487,6 +547,10 @@ impl ProjectData {
         let hull_repairs = self.hull_repairs().count();
         if hull_repairs != 0 {
             counts.push(("hull repair", hull_repairs));
+        }
+        let item_uses = self.item_uses().count();
+        if item_uses != 0 {
+            counts.push(("consumable", item_uses));
         }
         counts
     }
@@ -639,6 +703,15 @@ impl ProjectData {
                 .insert(place + 1 + offset, Arc::new(item));
         }
     }
+}
+
+/// A repair form's ID and handler, taken directly from the authored AST.
+pub(crate) fn item_use_decl(decl: &Decl) -> Option<(&str, &EventHandler)> {
+    let Decl::GlobalEvent(handler) = decl else {
+        return None;
+    };
+    let (id, _) = handler.item_use_repair()?;
+    Some((id.as_str(), handler))
 }
 
 /// The repair pattern key shown by the Assets tab and editor diagnostics.

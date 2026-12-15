@@ -181,6 +181,21 @@ impl fmt::Display for CompileError {
 
 impl std::error::Error for CompileError {}
 
+/// The repair executed by a successful engine `OnItemUsed` handler.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RepairOnUse {
+    /// Total health restored.
+    pub health: f32,
+    /// Duration on the game clock.
+    pub duration_secs: f32,
+}
+
+/// The longest an authored item-use repair may run, in game seconds.
+pub const MAX_ITEM_USE_SECS: f32 = 60.0;
+
+/// Effective item-use rules, in item ID order. Derived from the ordered handlers.
+pub type ItemUseRules = BTreeMap<SlashId, RepairOnUse>;
+
 /// Fully validated, merged `.nova` world with all derived indexes precomputed.
 #[derive(Clone, Debug)]
 pub struct CompiledWorld {
@@ -239,8 +254,8 @@ pub struct CompiledWorld {
     pub research_bands: Vec<ResearchBand>,
     /// Resolved equilibrium anchor prices (explicit `target_price_cr` or unambiguous single-recipe derivation).
     pub anchor_prices: BTreeMap<SlashId, u64>,
-    /// Items that automatically display an Inventory "Use" button (matched by global `on OnItemUsed`).
-    pub usable_items: BTreeSet<SlashId>,
+    /// Repairs that make their items usable from Inventory.
+    pub item_uses: ItemUseRules,
 }
 
 impl CompiledWorld {
@@ -1452,35 +1467,40 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
     // ---- 13. Refuse Global Handlers the Runtime Does Not Run; Derive Usable Items ----
     // Only engine forms make an item usable or a rock yield: a dispatched
     // handler runs after a use or a pulse the engine forms committed.
-    let mut usable_items = BTreeSet::new();
+    let mut item_uses = ItemUseRules::new();
+    let mut seen_item_uses = BTreeSet::new();
     let mut mined = MinedAsteroids::default();
     // A handler refused on its own gets no reachability refusal on top.
     let mut refused = BTreeSet::new();
     for (index, (handler, location)) in global_events.iter().zip(&global_event_sources).enumerate()
     {
         let start = errors.len();
-        errors.extend(global_handler_errors(
-            handler,
-            &items,
-            &asteroids,
-            &cargo_tables,
-        ));
-        if errors.len() == start
-            && global_handler_runner(handler) == GlobalHandlerRunnerType::Engine
-        {
-            match handler.event.as_str() {
-                "OnItemUsed" => {
-                    if let Some(item_id) = engine_filter_id(handler, "item") {
-                        usable_items.insert(item_id.clone());
-                    }
+        let engine = global_handler_runner(handler) == GlobalHandlerRunnerType::Engine;
+        if engine && handler.event == "OnItemUsed" {
+            match compile_item_use(handler, |item| items.contains_key(item)) {
+                Ok((item, repair)) if seen_item_uses.insert((&location.package, item)) => {
+                    item_uses.insert(item.clone(), repair);
                 }
-                "OnAsteroidMined" => match engine_filter_id(handler, "asteroid") {
+                Ok((item, _)) => errors.push(CompileError::new(
+                    "duplicate_item_use",
+                    format!("the consumable '{item}' is defined more than once"),
+                )),
+                Err(faults) => errors.extend(faults),
+            }
+        } else {
+            errors.extend(global_handler_errors(
+                handler,
+                &items,
+                &asteroids,
+                &cargo_tables,
+            ));
+            if errors.len() == start && engine && handler.event == "OnAsteroidMined" {
+                match engine_filter_id(handler, "asteroid") {
                     Some(asteroid) => {
                         mined.ids.insert(asteroid.clone());
                     }
                     None => mined.any = true,
-                },
-                _ => {}
+                }
             }
         }
         if errors.len() != start {
@@ -1498,7 +1518,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         let start = errors.len();
         let reached = match handler.event.as_str() {
             "OnItemUsed" => engine_filter_id(handler, "item")
-                .filter(|item| !usable_items.contains(*item))
+                .filter(|item| !item_uses.contains_key(*item))
                 .map(|item| format!("no engine `OnItemUsed` handler makes `{item}` usable")),
             "OnAsteroidMined" => engine_filter_id(handler, "asteroid")
                 .filter(|asteroid| !mined.any && !mined.ids.contains(*asteroid))
@@ -1552,7 +1572,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         research_advancement,
         research_bands,
         anchor_prices,
-        usable_items,
+        item_uses,
     })
 }
 
@@ -1608,9 +1628,7 @@ const ON_DAMAGE_VARS: [&str; 1] = ["hp_fraction"];
 /// The runtime that runs an accepted global handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlobalHandlerRunnerType {
-    /// An engine system reads the handler's shape directly: `nova_assets`
-    /// `repair_consumable` (`OnItemUsed`) and
-    /// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy}`.
+    /// An engine system runs the compiled repair, mining drop or wreck drop.
     Engine,
     /// `nova_assets` lowers the handler into a scenario event handler, and the
     /// scenario dispatcher runs it in every scenario.
@@ -1635,6 +1653,125 @@ pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType 
         "OnItemUsed" | "OnAsteroidMined" if !dispatches_only => GlobalHandlerRunnerType::Engine,
         "OnDestroyed" if has("spawn_canister") => GlobalHandlerRunnerType::Engine,
         _ => GlobalHandlerRunnerType::Dispatcher,
+    }
+}
+
+/// Compile an engine item-use handler with the same checks as package linking.
+///
+/// # Errors
+/// Refuses unsupported filters and actions, unknown items, and numbers the
+/// ship clock cannot run. A dispatched handler is not an engine item use.
+pub fn compile_item_use(
+    handler: &EventHandler,
+    known_item: impl Fn(&SlashId) -> bool,
+) -> Result<(&SlashId, RepairOnUse), Vec<CompileError>> {
+    let mut found = Vec::new();
+    let unsupported_filter = |filter: &CallExpr, why: &str| {
+        (
+            "unsupported_global_filter",
+            format!("filter `{}` at {}: {why}", filter.name, filter.span),
+        )
+    };
+    let unsupported_action = |action: &CallExpr, why: &str| {
+        (
+            "unsupported_global_action",
+            format!("action `{}` at {}: {why}", action.name, action.span),
+        )
+    };
+    if handler.event != "OnItemUsed"
+        || global_handler_runner(handler) != GlobalHandlerRunnerType::Engine
+    {
+        return Err(vec![CompileError::new(
+            "unsupported_global_event",
+            "expected an engine OnItemUsed repair",
+        )]);
+    }
+    if handler.once {
+        found.push((
+            "unsupported_global_once",
+            "`once` is only run for dispatched global handlers".to_string(),
+        ));
+    }
+    let item = match handler.filters.as_slice() {
+        [filter] if filter.name == "item" => match filter.args.as_slice() {
+            [CallArg {
+                name: Some(name),
+                value: CallArgValue::SlashId(id),
+            }] if name == "id" => {
+                if !known_item(id) {
+                    found.push((
+                        "unknown_item",
+                        format!("filter `item` at {} names unknown item `{id}`", filter.span),
+                    ));
+                }
+                Some(id)
+            }
+            _ => {
+                found.push(unsupported_filter(
+                    filter,
+                    "expects exactly `item(id = <item>)`",
+                ));
+                None
+            }
+        },
+        _ => {
+            found.push((
+                "unsupported_global_filter",
+                "needs exactly one `filter item(id = <item>)`".to_string(),
+            ));
+            None
+        }
+    };
+    let mut repairs = 0;
+    let mut plan = None;
+    for action in &handler.actions {
+        match action.name.as_str() {
+            "repair_section" => {
+                repairs += 1;
+                match repair_section_signature(action) {
+                    Ok(repair) => plan = Some(repair),
+                    Err(why) => found.push(unsupported_action(action, &why)),
+                }
+            }
+            "consume_item" => {
+                let used = matches!(
+                    (action.arg("item", 0), action.arg("count", 1), item),
+                    (Some(CallArgValue::SlashId(id)), Some(CallArgValue::Int(1)), Some(item))
+                        if id == item
+                ) && action.args.len() == 2;
+                if !used {
+                    found.push(unsupported_action(
+                        action,
+                        "a use takes exactly one of the filtered item; write \
+                         `consume_item(<filtered item>, 1)` or leave it out",
+                    ));
+                }
+            }
+            _ => found.push(unsupported_action(
+                action,
+                "the runtime runs only `repair_section` and `consume_item` for \
+                 `OnItemUsed`; a dispatched action runs in its own handler",
+            )),
+        }
+    }
+    if repairs != 1 {
+        found.push((
+            "unsupported_global_action",
+            format!("needs exactly one `repair_section(...)`, found {repairs}"),
+        ));
+    }
+    if found.is_empty() {
+        Ok((
+            item.expect("validated item filter"),
+            plan.expect("validated repair action"),
+        ))
+    } else {
+        Err(found
+            .into_iter()
+            .map(|(code, message)| {
+                CompileError::new(code, format!("global `on OnItemUsed`: {message}"))
+            })
+            .collect())
     }
 }
 
@@ -1775,77 +1912,6 @@ fn global_handler_errors(
         return errors;
     }
     match event {
-        "OnItemUsed" => {
-            let item = match handler.filters.as_slice() {
-                [filter] if filter.name == "item" => match filter.args.as_slice() {
-                    [CallArg {
-                        name: Some(name),
-                        value: CallArgValue::SlashId(id),
-                    }] if name == "id" => {
-                        if !items.contains_key(id) {
-                            found.push((
-                                "unknown_item",
-                                format!(
-                                    "filter `item` at {} names unknown item `{id}`",
-                                    filter.span
-                                ),
-                            ));
-                        }
-                        Some(id)
-                    }
-                    _ => {
-                        found.push(unsupported_filter(
-                            filter,
-                            "expects exactly `item(id = <item>)`",
-                        ));
-                        None
-                    }
-                },
-                _ => {
-                    found.push((
-                        "unsupported_global_filter",
-                        "needs exactly one `filter item(id = <item>)`".to_string(),
-                    ));
-                    None
-                }
-            };
-            let mut repairs = 0;
-            for action in &handler.actions {
-                match action.name.as_str() {
-                    "repair_section" => {
-                        repairs += 1;
-                        if let Err(why) = repair_section_signature(action) {
-                            found.push(unsupported_action(action, &why));
-                        }
-                    }
-                    "consume_item" => {
-                        let used = matches!(
-                            (action.arg("item", 0), action.arg("count", 1), item),
-                            (Some(CallArgValue::SlashId(id)), Some(CallArgValue::Int(1)), Some(item))
-                                if id == item
-                        ) && action.args.len() == 2;
-                        if !used {
-                            found.push(unsupported_action(
-                                action,
-                                "a use takes exactly one of the filtered item; write \
-                                 `consume_item(<filtered item>, 1)` or leave it out",
-                            ));
-                        }
-                    }
-                    _ => found.push(unsupported_action(
-                        action,
-                        "the runtime runs only `repair_section` and `consume_item` for \
-                         `OnItemUsed`; a dispatched action runs in its own handler",
-                    )),
-                }
-            }
-            if repairs != 1 {
-                found.push((
-                    "unsupported_global_action",
-                    format!("needs exactly one `repair_section(...)`, found {repairs}"),
-                ));
-            }
-        }
         "OnAsteroidMined" => {
             match handler.filters.as_slice() {
                 [] => {}
@@ -2092,7 +2158,7 @@ fn expr_vars<'a>(expr: &'a Expr, out: &mut BTreeSet<&'a str>) {
 /// Checks a global `repair_section` against what the runtime repair reads:
 /// `target = most_damaged`, a positive `amount` (or `health`), and an
 /// optional positive `duration`, nothing else.
-fn repair_section_signature(action: &CallExpr) -> Result<(), String> {
+fn repair_section_signature(action: &CallExpr) -> Result<RepairOnUse, String> {
     let mut target = false;
     let mut amount = 0;
     for arg in &action.args {
@@ -2127,7 +2193,48 @@ fn repair_section_signature(action: &CallExpr) -> Result<(), String> {
         }
     }
     match (target, amount) {
-        (true, 1) => Ok(()),
+        (true, 1) => {
+            let health = action
+                .args
+                .iter()
+                .find_map(|arg| {
+                    if !matches!(arg.name.as_deref(), Some("amount" | "health")) {
+                        return None;
+                    }
+                    match arg.value {
+                        CallArgValue::Int(value) => Some(value as f64 as f32),
+                        CallArgValue::Float(value) => Some(value as f32),
+                        _ => None,
+                    }
+                })
+                .expect("one validated amount");
+            // Omission means one second in the language, not in the runtime.
+            let duration_secs = action
+                .args
+                .iter()
+                .find_map(|arg| {
+                    if arg.name.as_deref() != Some("duration") {
+                        return None;
+                    }
+                    match arg.value {
+                        CallArgValue::DurationSecs(value) => Some(value as f32),
+                        _ => None,
+                    }
+                })
+                .unwrap_or(1.0);
+            if !health.is_finite() || health <= 0.0 {
+                return Err("`amount` must be positive and finite in the engine".into());
+            }
+            if !(duration_secs > 0.0 && duration_secs <= MAX_ITEM_USE_SECS) {
+                return Err(format!(
+                    "`duration` must be above 0 and at most {MAX_ITEM_USE_SECS} s"
+                ));
+            }
+            Ok(RepairOnUse {
+                health,
+                duration_secs,
+            })
+        }
         (false, _) => Err("needs `target = most_damaged`".to_string()),
         (true, _) => Err("needs exactly one positive `amount`".to_string()),
     }

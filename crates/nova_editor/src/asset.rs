@@ -53,6 +53,10 @@ const NORMAL_GRID: f32 = 1.0e5;
 #[derive(Component, Clone, Debug)]
 pub(crate) struct AssetNode(pub(crate) Content);
 
+/// The chosen item-use handler on the bench, with its authored arguments intact.
+#[derive(Component, Clone, Debug)]
+pub(crate) struct ItemUseNode(pub(crate) nova_lang::ast::EventHandler);
+
 /// Which part of a section a handle under the root stands for.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AssetPartType {
@@ -207,7 +211,9 @@ pub(crate) fn on_bench(world: &World) -> bool {
     world
         .resource::<EditContext>()
         .scenario()
-        .is_some_and(|root| world.get::<AssetNode>(root).is_some())
+        .is_some_and(|root| {
+            world.get::<AssetNode>(root).is_some() || world.get::<ItemUseNode>(root).is_some()
+        })
 }
 
 /// Face the editor's camera at the section under `root`: a section is about one

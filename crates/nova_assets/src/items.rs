@@ -9,7 +9,7 @@
 //! whatever order they load in. The merge then refuses every pack that
 //! depends on a refused one. The base game is a dependency of every other pack.
 //!
-//! Recipes, consumables and research nodes are judged against the merged item
+//! Recipes and research nodes are judged against the merged item
 //! catalog. Sections must name known ammo items. Encounters and music tracks
 //! are judged on their own.
 //!
@@ -19,10 +19,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nova_gameplay::prelude::{
-    consumable_faults, encounter_faults, recipe_output_faults, recipe_shape_faults,
-    recipe_value_faults, research_tree_faults, section_parts_value_cr, section_strip_value_cr,
-    ConsumableDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree, GameSalvageConsts,
-    ItemDesign, RecipeDesign, RecipeOutput, ResearchNodeDesign, CARGO_CANISTER_MAX_MASS_G,
+    encounter_faults, recipe_output_faults, recipe_shape_faults, recipe_value_faults,
+    research_tree_faults, section_parts_value_cr, section_strip_value_cr, EncounterDesign,
+    GameItems, GameRecipes, GameResearchTree, GameSalvageConsts, ItemDesign, RecipeDesign,
+    RecipeOutput, ResearchNodeDesign, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::BASE_MOD_ID;
@@ -46,8 +46,6 @@ pub struct ItemPack<'a> {
     pub items: Vec<&'a ItemDesign>,
     /// Every recipe it defines, in authored order.
     pub recipes: Vec<&'a RecipeDesign>,
-    /// Every consumable it defines, in authored order.
-    pub consumables: Vec<&'a ConsumableDesign>,
     /// Every research node it defines, in authored order, repeats included.
     pub research_nodes: Vec<&'a ResearchNodeDesign>,
     /// Every encounter it defines, in authored order, repeats included.
@@ -76,10 +74,6 @@ pub struct ItemPack<'a> {
 /// Each output has one recipe: of the recipes the merge keeps, the pack
 /// that set one making an output an earlier one makes is refused
 /// ([`recipe_output_faults`]).
-///
-/// A consumable is judged against the same catalog: the pack that set the
-/// consumable the merge keeps is refused for each [`consumable_faults`]
-/// finding, and a pack is refused for a second consumable of one item.
 ///
 /// A craft-only item a kept section takes as a build
 /// part refuses the last pack that set the section or the item, since a
@@ -424,28 +418,6 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
         }
     }
 
-    // The consumables the merge keeps: the last definition of each item in
-    // load order, as a recipe overlay.
-    let mut kept: BTreeMap<&str, (&str, &ConsumableDesign)> = BTreeMap::new();
-    for pack in packs {
-        let mut seen = HashSet::new();
-        for consumable in &pack.consumables {
-            let item = consumable.item.as_str();
-            if !seen.insert(item) {
-                fault(
-                    pack.id,
-                    format!("the consumable '{item}' is defined more than once"),
-                );
-            }
-            kept.insert(item, (pack.id, consumable));
-        }
-    }
-    for (owner, consumable) in kept.values() {
-        for message in consumable_faults(consumable, &catalog) {
-            fault(owner, message);
-        }
-    }
-
     let default_yield = GameSalvageConsts::default().0.default_strip_yield as f32;
     for (owner, section) in sections.values() {
         let id = section.base.id.as_str();
@@ -574,8 +546,8 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::{
-        ConsumableType, ItemCategoryType, ItemDesignId, RecipeDesignId, ResearchEffectType,
-        ResearchNodeDesignId, ResearchStatType,
+        ItemCategoryType, ItemDesignId, RecipeDesignId, ResearchEffectType, ResearchNodeDesignId,
+        ResearchStatType,
     };
 
     use super::*;
@@ -651,7 +623,6 @@ mod tests {
             dependencies: deps,
             items: items.iter().collect(),
             recipes: Vec::new(),
-            consumables: Vec::new(),
             research_nodes: Vec::new(),
             encounters: Vec::new(),
             music_tracks: Vec::new(),
@@ -929,51 +900,6 @@ mod tests {
                 ..Default::default()
             }),
         }
-    }
-
-    fn kit(item: &str, health: f32) -> ConsumableDesign {
-        ConsumableDesign {
-            item: ItemDesignId::from(item),
-            effect: ConsumableType::Repair {
-                health,
-                duration_secs: 10.0,
-            },
-        }
-    }
-
-    /// A mod that depends on the base game may replace the base kit by its
-    /// item; a pack that defines one consumable twice, or one that heals
-    /// nothing, is the pack refused.
-    #[test]
-    fn a_mod_consumable_replaces_by_item_and_a_bad_one_refuses_its_pack() {
-        let mut base_items = base_items();
-        base_items.push(item("Kit", 1_000));
-        let base_kit = kit("Kit", 80.0);
-        let none: [String; 0] = [];
-        let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.consumables = vec![&base_kit];
-        assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
-
-        let bigger = kit("Kit", 120.0);
-        let mut replace = pack("bigger", &none, &[]);
-        replace.consumables = vec![&bigger];
-        assert!(catalog_faults(&[base.clone(), replace]).is_empty());
-
-        let mut twice = pack("twice", &none, &[]);
-        twice.consumables = vec![&bigger, &bigger];
-        let faults = catalog_faults(&[base.clone(), twice]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["twice"]);
-        assert!(
-            faults["twice"][0].contains("defined more than once"),
-            "{faults:?}"
-        );
-
-        let empty = kit("Kit", 0.0);
-        let mut broken = pack("broken", &none, &[]);
-        broken.consumables = vec![&empty];
-        let faults = catalog_faults(&[base, broken]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["broken"]);
-        assert!(faults["broken"][0].contains("heals 0"), "{faults:?}");
     }
 
     /// A pack with no encounter loads. A mod replaces a base encounter by

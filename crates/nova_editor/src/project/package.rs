@@ -285,7 +285,7 @@ fn lint_judged(
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
             ),
-            // The item rule judges recipes, consumables and
+            // The item rule judges recipes and
             // nodes, encounters and music tracks with every visible pack.
             // A presentation is judged against the `.nova` section it dresses,
             // which the editor does not compile: `content lint` and the load
@@ -296,7 +296,6 @@ fn lint_judged(
             | Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)
-            | Content::Consumable(_)
             | Content::ResearchNode(_)
             | Content::Encounter(_)
             | Content::MusicTrack(_) => {}
@@ -321,6 +320,30 @@ fn lint_judged(
         LintSeverity::Error => error(issue.message),
         LintSeverity::Warn => warning(issue.message),
     }));
+    let mut effective_uses = std::collections::BTreeMap::new();
+    let mut merge_uses = |pack: &str, rules: &[(&str, &nova_lang::ast::EventHandler)]| {
+        let mut seen = HashSet::new();
+        for (id, handler) in rules {
+            if seen.insert(*id) {
+                effective_uses.insert((*id).to_owned(), (pack == own, (*handler).clone()));
+            } else {
+                found.push(error(format!("consumable id '{id}' appears more than once in one bundle; keeping the first, skipping the duplicate")));
+            }
+        }
+    };
+    for pack in packs {
+        merge_uses(pack.id, &pack.item_uses);
+    }
+    merge_uses(own, &data.item_uses().collect::<Vec<_>>());
+    for (_, (local, handler)) in effective_uses {
+        if local {
+            if let Err(faults) = nova_lang::compile::compile_item_use(&handler, |id| {
+                items.get(&id.as_str().into()).is_some()
+            }) {
+                found.extend(faults.into_iter().map(|fault| error(fault.to_string())));
+            }
+        }
+    }
     found.extend(item_findings(own, data, packs));
     found
 }
@@ -517,13 +540,6 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
                 .iter()
                 .filter_map(|item| match item {
                     Content::Recipe(design) => Some(design),
-                    _ => None,
-                })
-                .collect(),
-            consumables: content
-                .iter()
-                .filter_map(|item| match item {
-                    Content::Consumable(design) => Some(design),
                     _ => None,
                 })
                 .collect(),

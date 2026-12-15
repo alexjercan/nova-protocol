@@ -28,7 +28,7 @@ use super::{
     ModProject, OpenAsset, PendingMods,
 };
 use crate::{
-    asset::{frame_bench, lift_item, lowered_item, session::sync_project_sections},
+    asset::{frame_bench, lift_item, lowered_item, session::sync_project_sections, ItemUseNode},
     asset_index::AssetIndex,
     bundle::{
         document_content, fill_document, lift_scenario, spawned_in_layout, FileWindowKind,
@@ -169,6 +169,16 @@ fn unsigned_beacons(held: &ScenarioConfig, world: &[ScenarioObjectConfig]) -> Ve
 /// Write the item on the bench back where it stands in the mod.
 fn absorb_bench(world: &mut World, id: &str) {
     let root = world.resource::<EditContext>().scenario();
+    if let Some(held) = root
+        .and_then(|root| world.get::<ItemUseNode>(root))
+        .cloned()
+    {
+        world
+            .resource_mut::<ModProject>()
+            .edit()
+            .replace_item_use(id, held.0);
+        return;
+    }
     let Some(item) = root.and_then(|root| lowered_item(world, root)) else {
         return;
     };
@@ -305,6 +315,15 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
             let project = world.get_resource::<ModProject>()?;
             project.data.item(open.kind, &open.id).cloned()
         });
+    let item_use = open
+        .filter(|open| open.kind == "consumable")
+        .and_then(|open| {
+            world
+                .get_resource::<ModProject>()?
+                .data
+                .item_use(&open.id)
+                .cloned()
+        });
     let mut context = world.resource_mut::<EditContext>();
     let mut held = std::mem::take(&mut *context);
     let scenario = {
@@ -322,6 +341,9 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
     if let Some(item) = bench {
         lift_item(world, scenario, &item);
         frame_bench(world, scenario);
+    }
+    if let Some(handler) = item_use {
+        world.entity_mut(scenario).insert(ItemUseNode(handler));
     }
     conform_view_now(world);
 }
@@ -480,6 +502,12 @@ pub(crate) fn open_asset(world: &mut World, kind: &'static str, id: &str) {
     let project = world.resource::<ModProject>();
     let fault = if is_ship_kind(kind) {
         lift_ship_document(&project.data, &wanted).err()
+    } else if kind == "consumable" {
+        project
+            .data
+            .item_use(id)
+            .is_none()
+            .then(|| format!("{id} is not in this mod"))
     } else {
         project
             .data
@@ -536,6 +564,8 @@ pub(crate) fn go_back(world: &mut World) {
         }
         let gone = if is_ship_kind(open.kind) {
             lift_ship_document(&project.data, &open).is_err()
+        } else if open.kind == "consumable" {
+            project.data.item_use(&open.id).is_none()
         } else {
             project.data.item(open.kind, &open.id).is_none()
         };

@@ -64,7 +64,7 @@ pub fn generated_station_design(
     let station = generated_station(
         &snapshot,
         items,
-        &GameConsumables::default(),
+        &Default::default(),
         &GameRecipes::default(),
         &layout,
         &civilization,

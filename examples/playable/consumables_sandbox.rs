@@ -183,7 +183,7 @@ fn stage_the_damage(world: &mut World) {
 /// The panel: the held kits, the running effect and each section.
 fn draw_the_consumables(
     mut panel: ResMut<DiagnosticsPanel>,
-    consumables: Res<GameConsumables>,
+    consumables: Res<GameNovaWorld>,
     q_player: Query<
         (&ShipInventory, Option<&ShipConsumableEffect>, &Children),
         With<PlayerSpaceshipMarker>,
@@ -198,7 +198,11 @@ fn draw_the_consumables(
         Some(effect) => format!(
             "Running: {} {:.1} s",
             effect.item,
-            effect.remaining_secs(&consumables)
+            effect.remaining_secs(
+                consumables
+                    .item_use(&effect.item)
+                    .expect("the compiled item use")
+            )
         ),
         None => "Running: none".to_string(),
     });

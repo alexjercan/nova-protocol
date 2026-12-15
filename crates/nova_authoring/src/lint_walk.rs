@@ -12,8 +12,8 @@ use std::{
 use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree,
-    ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign, SectionClass, ShipRoleType,
+    CargoDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree, ItemDesign, JobDesign,
+    RecipeDesign, ResearchNodeDesign, SectionClass, ShipRoleType,
 };
 use nova_input::prelude::InputSource;
 use nova_lang::{
@@ -80,7 +80,6 @@ struct WalkedBundle {
     job_designs: Vec<JobDesign>,
     cargo_tables: Vec<CargoDesign>,
     recipes: Vec<RecipeDesign>,
-    consumables: Vec<ConsumableDesign>,
     research_nodes: Vec<ResearchNodeDesign>,
     encounters: Vec<EncounterDesign>,
     music_tracks: Vec<MusicTrackDesign>,
@@ -186,7 +185,6 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         job_designs: Vec::new(),
         cargo_tables: Vec::new(),
         recipes: Vec::new(),
-        consumables: Vec::new(),
         research_nodes: Vec::new(),
         encounters: Vec::new(),
         music_tracks: Vec::new(),
@@ -226,7 +224,6 @@ impl WalkedBundle {
             Content::Job(job) => self.job_designs.push(job.clone()),
             Content::Cargo(profile) => self.cargo_tables.push(profile.clone()),
             Content::Recipe(recipe) => self.recipes.push(recipe.clone()),
-            Content::Consumable(consumable) => self.consumables.push(consumable.clone()),
             Content::ResearchNode(node) => self.research_nodes.push(node.clone()),
             Content::Encounter(encounter) => self.encounters.push(encounter.clone()),
             Content::MusicTrack(track) => self.music_tracks.push(track.clone()),
@@ -1797,7 +1794,7 @@ fn build_report(
         });
     }
 
-    // 1c. Items, recipes, consumables, research packs, encounters and the ammo floor of recipes:
+    // 1c. Items, recipes, research packs, encounters and the ammo floor of recipes:
     // the rule the merge applies, over every walked pack at once, since a player may enable any of them together and the
     // merge then refuses both packs of an unrelated duplicate, or the mod
     // that cheapens a base recipe input. A fault is reported against
@@ -1819,7 +1816,6 @@ fn build_report(
             dependencies: walked.manifest.meta.dependencies.as_slice(),
             items: walked.items.iter().collect(),
             recipes: walked.recipes.iter().collect(),
-            consumables: walked.consumables.iter().collect(),
             research_nodes: walked.research_nodes.iter().collect(),
             encounters: walked.encounters.iter().collect(),
             music_tracks: walked.music_tracks.iter().collect(),
@@ -2103,11 +2099,6 @@ mod tests {
             "{:?}",
             bundles[0].nova_errors
         );
-        assert!(bundles[0]
-            .content
-            .iter()
-            .any(|(file, item)| file == "handlers.nova"
-                && matches!(item, Content::Consumable(kit) if kit.item.as_str() == "demo/kit")));
         for (invalid, diagnostic) in [
             (
                 handler.replace("demo/kit", "demo/missing"),
@@ -2115,7 +2106,7 @@ mod tests {
             ),
             (
                 format!("{handler}\n{handler}"),
-                "5:1: ERR[nova_projection]: the consumable 'demo/kit' is defined more than once",
+                "5:1: ERR[duplicate_item_use]: the consumable 'demo/kit' is defined more than once",
             ),
         ] {
             let (_dir, bundle) = nova_bundle(
@@ -2616,7 +2607,6 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             job_designs: Vec::new(),
             cargo_tables: Vec::new(),
             recipes,
-            consumables: Vec::new(),
             research_nodes,
             encounters: Vec::new(),
             music_tracks: Vec::new(),

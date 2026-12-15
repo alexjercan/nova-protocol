@@ -72,9 +72,8 @@ use std::{
 use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
-    market_deals_in, CivilizationId, CraftStationAt, Fnv32, GameConsumables, GameItems,
-    GameRecipes, ItemCategoryType, ItemDesign, ItemDesignId, SeedStream, ShipInventoryStock,
-    StationResearch,
+    market_deals_in, CivilizationId, CraftStationAt, Fnv32, GameItems, GameRecipes,
+    ItemCategoryType, ItemDesign, ItemDesignId, SeedStream, ShipInventoryStock, StationResearch,
 };
 use nova_scenario::prelude::{
     SectionSource, ShipDesign, ShipLook, ShipVoice, SpaceshipSectionConfig, StationDesign,
@@ -173,7 +172,7 @@ const fn visitor(radius: f32, front: f32, back: f32, reach: f32) -> PortExtent {
 /// composite to nothing, and a station that lists a part must sell it.
 const STOCK_SHARE: (f32, f32) = (0.04, 0.08);
 
-/// The goods weight of each usable item ([`GameConsumables`]): a station
+/// The goods weight of each usable item : a station
 /// sells every consumable a ship uses in flight, the base repair kit and mod
 /// consumables alike, unless its market does not deal in one.
 const CONSUMABLE_GOODS_WEIGHT: f32 = 1.0;
@@ -662,7 +661,7 @@ pub struct GeneratedStation {
 pub fn generated_station(
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
+    item_uses: &nova_gameplay::prelude::ItemUseRules,
     recipes: &GameRecipes,
     layout: &StationLayout,
     civilization: &Civilization,
@@ -706,9 +705,7 @@ pub fn generated_station(
                 _ => return None,
             };
             (market_deals_in(item, civilization.lawful)
-                && consumables
-                    .iter()
-                    .all(|consumable| consumable.item != item.id))
+                && !item_uses.contains_key(item.id.as_str()))
             .then_some((item, false, false, weight))
         })
         .collect();
@@ -717,8 +714,8 @@ pub fn generated_station(
             .into_iter()
             .map(|(item, turret)| (items.design(item), true, turret, 2.0)),
     );
-    goods.extend(consumables.iter().filter_map(|consumable| {
-        let design = items.design(&consumable.item);
+    goods.extend(item_uses.keys().filter_map(|item| {
+        let design = items.design(&item.as_str().into());
         market_deals_in(design, civilization.lawful).then_some((
             design,
             false,
@@ -2443,7 +2440,7 @@ mod tests {
         let station = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             &recipes,
             &layout,
             &living,
@@ -2554,7 +2551,7 @@ mod tests {
         let station = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             &recipes,
             &layout,
             &living,
@@ -2644,7 +2641,7 @@ mod tests {
             let station = generated_station(
                 &parts,
                 &items,
-                &GameConsumables::default(),
+                &Default::default(),
                 &recipes,
                 &layout,
                 &civilization,
@@ -2736,7 +2733,7 @@ mod tests {
         let failure = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             &GameRecipes::default(),
             &layout,
             &living,
@@ -2812,7 +2809,7 @@ mod tests {
             let station = generated_station(
                 &parts,
                 &items,
-                &GameConsumables::default(),
+                &Default::default(),
                 &GameRecipes::default(),
                 &layout,
                 &living,
@@ -2877,7 +2874,7 @@ mod tests {
         generated_station(
             parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             recipes,
             &layout,
             &living,

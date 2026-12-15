@@ -38,7 +38,7 @@ use nova_assets::{
     mod_refs::{map_prototype_refs, map_strings_and_keys, string_leaves},
     nova_decl, split_hull, split_section,
 };
-use nova_lang::ast::{Decl, HullRepairDecl, IdPattern, NovaFile, SlashId};
+use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern, NovaFile, SlashId};
 use nova_modding::prelude::{
     parse_manifest, serialize_content, serialize_manifest, Content, RonAssetType,
 };
@@ -51,13 +51,14 @@ mod legacy_look;
 enum MigrationItem {
     Content(Content),
     HullRepair(HullRepairDecl),
+    ItemUse(EventHandler),
 }
 
 impl MigrationItem {
     fn content(&self) -> Option<&Content> {
         match self {
             Self::Content(item) => Some(item),
-            Self::HullRepair(_) => None,
+            Self::HullRepair(_) | Self::ItemUse(_) => None,
         }
     }
 
@@ -65,6 +66,7 @@ impl MigrationItem {
         match self {
             Self::Content(item) => item.kind(),
             Self::HullRepair(_) => "hull repair",
+            Self::ItemUse(_) => "consumable",
         }
     }
 
@@ -76,13 +78,18 @@ impl MigrationItem {
                 IdPattern::Namespace(namespace) => namespace,
                 IdPattern::Exact(id) => id.as_str(),
             },
+            Self::ItemUse(handler) => handler
+                .item_use_repair()
+                .expect("migrated repair")
+                .0
+                .as_str(),
         }
     }
 
     fn is_gameplay(&self) -> bool {
         match self {
             Self::Content(item) => item.clone().into_ron().is_err(),
-            Self::HullRepair(_) => true,
+            Self::HullRepair(_) | Self::ItemUse(_) => true,
         }
     }
 }
@@ -202,6 +209,17 @@ fn plan_with_legacy_looks(
                     &renames,
                     &spawn_ids,
                 )?),
+                MigrationItem::ItemUse(mut handler) => {
+                    let old = handler
+                        .item_use_repair()
+                        .expect("migrated repair")
+                        .0
+                        .as_str();
+                    if let Some(to) = renames.get(old).filter(|_| !spawn_ids.contains(old)) {
+                        handler.rename_repair_item(SlashId::new(to));
+                    }
+                    MigrationItem::ItemUse(handler)
+                }
                 MigrationItem::HullRepair(mut rule) => {
                     let change = |id: &str| renames.get(id).filter(|_| !spawn_ids.contains(id));
                     if let Some(item) = change(rule.item.as_str()) {
@@ -261,6 +279,7 @@ fn plan_with_legacy_looks(
             let leaves = match item {
                 MigrationItem::Content(Content::Scenario(_) | Content::Ship(_)) => continue,
                 MigrationItem::Content(item) => string_leaves(item),
+                MigrationItem::ItemUse(_) => vec![item.id().to_owned()],
                 MigrationItem::HullRepair(rule) => {
                     let mut leaves = vec![rule.item.to_string()];
                     if !matches!(rule.target, IdPattern::Any) {
@@ -314,6 +333,7 @@ fn plan_with_legacy_looks(
                     ron.extend(asset);
                 }
                 MigrationItem::HullRepair(rule) => decls.push(Decl::HullRepair(rule.clone())),
+                MigrationItem::ItemUse(handler) => decls.push(Decl::GlobalEvent(handler.clone())),
             }
         }
         if decls.is_empty() {
@@ -866,6 +886,29 @@ mod tests {
         assert_eq!(repair.item, item.id);
         assert_eq!(item.id.as_str(), "old_mod/plate");
         assert_eq!((repair.health, repair.duration_secs), (35.0, 2.0));
+    }
+
+    #[test]
+    fn legacy_consumable_migrates_to_an_explicit_item_use_handler() {
+        let (decls, ron) = migrated(
+            "old-mod",
+            &[
+                r#"Item((id: "kit", name: "Kit", about: "Repair stock", category: Repair,
+                mass_g: 100, target_price_cr: Some(5), craft_only: false))"#
+                    .to_owned(),
+                r#"Consumable((item: "kit", effect: Repair(health: 80.0, duration_secs: 10.0)))"#
+                    .to_owned(),
+            ],
+        );
+        assert!(ron.is_empty());
+        let [Decl::Item(item), Decl::GlobalEvent(handler)] = decls.as_slice() else {
+            panic!("{decls:?}");
+        };
+        let (filter, repair) =
+            nova_lang::compile::compile_item_use(handler, |id| id == &item.id).unwrap();
+        assert_eq!(filter.as_str(), "old_mod/kit");
+        assert_eq!(handler.actions[0].name, "consume_item");
+        assert_eq!((repair.health, repair.duration_secs), (80.0, 10.0));
     }
 
     fn lifted_scenario(decls: &[Decl]) -> ScenarioConfig {

@@ -11,13 +11,13 @@ use std::{
 
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
-    build_asteroid_ore_tables, build_cargo, build_consumables, build_encounters, build_items,
-    build_jobs, build_palettes, build_recipes, build_research_nodes, build_scenarios,
-    build_section_catalog, build_ships, build_start_roles, build_stations,
+    build_asteroid_ore_tables, build_cargo, build_encounters, build_items, build_jobs,
+    build_palettes, build_recipes, build_research_nodes, build_scenarios, build_section_catalog,
+    build_ships, build_start_roles, build_stations,
 };
 use nova_gameplay::prelude::{
-    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
-    GameNovaWorld, GameRecipes, GameResearchTree, ItemCategoryType, ItemDesignId,
+    GameCargoTables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld,
+    GameRecipes, GameResearchTree, ItemCategoryType, ItemDesignId, RepairOnUse,
 };
 use nova_lang::ast::SlashId;
 use nova_scenario::prelude::{
@@ -208,12 +208,15 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         .collect();
     assert_eq!(world.resource::<GameCargoTables>().tables, built);
 
-    let consumables: Vec<_> = world
-        .resource::<GameConsumables>()
-        .iter()
-        .cloned()
-        .collect();
-    assert_eq!(consumables, build_consumables());
+    assert_eq!(
+        world
+            .resource::<GameNovaWorld>()
+            .item_use(&"base/RepairKit".into()),
+        Some(&RepairOnUse {
+            health: 80.0,
+            duration_secs: 10.0
+        })
+    );
     let hull_repairs = world.resource::<GameHullRepairs>();
     let rule = hull_repairs
         .resolve("base/light_hull_section")

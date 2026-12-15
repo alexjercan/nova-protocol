@@ -49,11 +49,11 @@ use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameCargoTables,
-    GameConsumables, GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree,
-    GameStates, GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs,
-    OwnedStationMarker, PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker,
-    ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
+    GameEncounters, GameItems, GameMode, GameNovaWorld, GameRecipes, GameResearchTree, GameStates,
+    GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker,
+    PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
+    ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAssignment, StationMarker, StationVisits,
 };
 use nova_hud::prelude::{
     hud_notice_lines, HudNotice, HudNoticeLineType, HudNoticeText, HudNoticeType,
@@ -291,7 +291,7 @@ fn load_game(app: &mut App, worlds: &Path, slug: &str) {
         &RegisteredScenarios::of(world),
         world.resource::<GameShipDesigns>(),
         world.resource::<GameRecipes>(),
-        world.resource::<GameConsumables>(),
+        world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     );
@@ -1340,7 +1340,6 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_ship::prelude::GameSections,
         GameItems,
         GameRecipes,
-        GameConsumables,
         GameEncounters,
         GameResearchTree,
         GameCargoTables,

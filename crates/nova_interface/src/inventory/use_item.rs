@@ -10,7 +10,7 @@
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::{
-    plan_consumable_use, GameConsumables, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
+    plan_consumable_use, GameNovaWorld, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
 };
 use nova_ship::prelude::{ConsumableFactsQuery, ConsumableUseRequest};
 use nova_ui::prelude::{ButtonSpec, VerbGate};
@@ -42,27 +42,26 @@ pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
 /// and the item has a consumable.
 pub(crate) fn selected_consumable<'a>(
     runtime: &'a InventoryRuntime,
-    consumables: &GameConsumables,
+    consumables: &GameNovaWorld,
 ) -> Option<&'a ItemDesignId> {
     let (side, item) = runtime.picked_item()?;
-    (*side == InventorySideType::Own && consumables.get(item).is_some()).then_some(item)
+    (*side == InventorySideType::Own && consumables.item_use(item).is_some()).then_some(item)
 }
 
 /// Show the Use verb while the selected row is the player's own row of a
 /// consumable item, and enable it while a use would pass.
 pub(crate) fn update_inventory_use_button(
     runtime: Res<InventoryRuntime>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
     player: Option<Single<(Entity, &ShipInventory), With<PlayerSpaceshipMarker>>>,
     q_facts: ConsumableFactsQuery,
     mut q_button: Query<&mut VerbGate, With<InventoryUseButton>>,
 ) {
     let usable = consumables.as_deref().and_then(|consumables| {
         let item = selected_consumable(&runtime, consumables)?;
-        let design = consumables.design(item);
         let (ship, hold) = *player.as_deref()?;
-        let facts = q_facts.facts(ship, design, hold)?;
-        Some(plan_consumable_use(design, &facts).is_ok())
+        let facts = q_facts.facts(ship, item, hold)?;
+        Some(plan_consumable_use(&facts).is_ok())
     });
     let wanted = match usable {
         None => VerbGate::Hidden,
@@ -82,7 +81,7 @@ fn on_inventory_use_button(
     activate: On<Activate>,
     q_button: Query<&VerbGate, With<InventoryUseButton>>,
     runtime: Res<InventoryRuntime>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
     player: Option<Single<Entity, With<PlayerSpaceshipMarker>>>,
     mut requests: MessageWriter<ConsumableUseRequest>,
 ) {

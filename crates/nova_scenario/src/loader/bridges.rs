@@ -295,13 +295,11 @@ mod tests {
         use nova_ship::prelude::{use_consumables, ConsumableUseRequest};
 
         let mut app = bridge_app();
-        app.insert_resource(GameConsumables::new([ConsumableDesign {
-            item: ItemDesignId::from("base/RepairKit"),
-            effect: ConsumableType::Repair {
-                health: 80.0,
-                duration_secs: 10.0,
-            },
-        }]));
+        app.insert_resource(nova_gameplay::test_support::item_use_world(
+            "base/RepairKit",
+            80.0,
+            10.0,
+        ));
         app.add_message::<ConsumableUseRequest>();
         app.add_systems(Update, use_consumables.in_set(ConsumableSystems));
         let damaged = spawn_kit_ship(&mut app, 2, 10.0, true);

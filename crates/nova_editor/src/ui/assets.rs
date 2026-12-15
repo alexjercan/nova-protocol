@@ -270,6 +270,22 @@ pub(crate) fn asset_entries(
                 }
             }));
         }
+        if row.kind == "consumable" {
+            entries.extend(data.item_uses().map(|(id, _)| AssetEntry {
+                kind: row.kind,
+                label: short_id(id, &project.namespace).to_owned(),
+                full: id.to_owned(),
+                name: String::new(),
+                note: String::new(),
+                id: Some(OpenAsset {
+                    kind: row.kind,
+                    id: id.to_owned(),
+                }),
+                parts: Vec::new(),
+                file: None,
+                scenario: None,
+            }));
+        }
         for item in data
             .items()
             .filter(|item| item.kind() == row.kind && owner(item).is_none())

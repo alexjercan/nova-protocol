@@ -27,7 +27,7 @@
 use avian3d::prelude::*;
 use bevy::{prelude::*, ui_render::prelude::MaterialNode};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{GameConsumables, GameRecipes, HullStripPauseType};
+use nova_gameplay::prelude::{GameNovaWorld, GameRecipes, HullStripPauseType};
 use nova_ship::{
     flight::prelude::*,
     prelude::{
@@ -665,7 +665,7 @@ fn running_ship_jobs(
         Option<&HullStripJob>,
     ),
     recipes: Option<&GameRecipes>,
-    consumables: Option<&GameConsumables>,
+    consumables: Option<&GameNovaWorld>,
 ) -> Vec<RunningShipJob> {
     let plain = |kind, ring| RunningShipJob {
         kind,
@@ -680,13 +680,13 @@ fn running_ship_jobs(
         });
     }
     if let Some((effect, consumables)) = effect.zip(consumables) {
-        let duration = consumables.design(&effect.item).effect.duration_secs();
-        let left = if duration > 0.0 {
-            effect.remaining_secs(consumables) / duration
-        } else {
-            0.0
-        };
-        running.push(plain(ShipJobType::Kit, left));
+        let repair = consumables
+            .item_use(&effect.item)
+            .unwrap_or_else(|| panic!("item '{}' has no compiled item-use rule", effect.item));
+        running.push(plain(
+            ShipJobType::Kit,
+            effect.remaining_secs(repair) / repair.duration_secs,
+        ));
     }
     // A rebuild job runs no clock and is instant once it runs: the strip
     // shows timed work only.
@@ -753,7 +753,7 @@ fn drive_speed_chip(
     )>,
     q_connections: Query<&DockingConnection>,
     recipes: Option<Res<GameRecipes>>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
 ) {
     for (mut anchor, mut state, mut chip, &ChildOf(parent)) in &mut q_chip {
         let Ok(ship) = q_hud.get(parent) else {

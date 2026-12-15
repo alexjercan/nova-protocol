@@ -73,8 +73,8 @@ use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
-    Encounters, GameConsumables, GameEncounters, GameItems, GameNovaWorld, GameRecipes,
-    GameResearchTree, GoalRecord, ItemDesignId, JobPostings, Jobs, MineOreType, PlayerResearch,
+    Encounters, GameEncounters, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
+    GoalRecord, ItemDesignId, ItemUseRules, JobPostings, Jobs, MineOreType, PlayerResearch,
     RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef,
     SavedTargetRef, StationVisits, RESCUE_SECS,
 };
@@ -723,7 +723,7 @@ pub fn open_world(
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
     encounters: &GameEncounters,
     research: &GameResearchTree,
 ) -> Result<(WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState), WorldRefusal> {
@@ -773,7 +773,7 @@ pub fn check_world(
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
     encounters: &GameEncounters,
     research: &GameResearchTree,
 ) -> Result<(), WorldRefusal> {
@@ -804,7 +804,7 @@ fn read_state(
     scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
     encounters: &GameEncounters,
     research: &GameResearchTree,
 ) -> Result<WorldSaveState, WorldRefusal> {
@@ -1741,7 +1741,7 @@ fn check_saved_jobs(
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
     aboard: &BTreeSet<RecipeDesignId>,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
 ) -> Result<(), String> {
     let check = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
         if let Some(queue) = ship.craft_queue() {
@@ -1754,13 +1754,13 @@ fn check_saved_jobs(
             }
         }
         if let Some(running) = ship.consumable_effect() {
-            let Some(design) = consumables.get(&running.item) else {
+            let Some(design) = consumables.get(running.item.as_str()) else {
                 return Err(format!(
                     "{owner} runs a consumable effect of '{}', which no consumable takes",
                     running.item
                 ));
             };
-            let duration = design.effect.duration_secs();
+            let duration = design.duration_secs;
             if !running.elapsed_secs.is_finite()
                 || running.elapsed_secs < 0.0
                 || running.elapsed_secs >= duration

@@ -756,7 +756,7 @@ pub(crate) fn update_inventory_view(
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
-        Option<Res<GameConsumables>>,
+        Option<Res<GameNovaWorld>>,
     ),
     q_style: Query<&ShipStyle>,
     mut q_parts: ParamSet<(
@@ -1145,7 +1145,7 @@ fn detail_view(
     stocks: &OwnedStocks,
     own_name: &str,
     icons: &InterfaceIcons,
-    consumables: Option<&GameConsumables>,
+    consumables: Option<&GameNovaWorld>,
 ) -> ItemDetailView {
     let items = ships.items();
     let design = items.design(item);

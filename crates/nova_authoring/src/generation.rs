@@ -12,7 +12,7 @@
 //! Cargo feature unification carries it here.
 
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
+    CargoDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::RonAssetType;
 use nova_scenario::prelude::{
@@ -33,7 +33,7 @@ use crate::base_content;
 pub mod prelude {
     pub use super::{
         build_asteroid_content, build_asteroid_nova, build_asteroid_ore_tables,
-        build_campaign_content, build_campaigns, build_cargo, build_cargo_nova, build_consumables,
+        build_campaign_content, build_campaigns, build_cargo, build_cargo_nova,
         build_encounter_nova, build_encounters, build_event_nova, build_item_nova, build_items,
         build_jobs, build_lesson_content, build_lessons, build_palette_nova, build_palettes,
         build_recipe_nova, build_recipes, build_repair_nova, build_research_nodes,
@@ -343,11 +343,6 @@ pub fn build_recipe_nova() -> String {
     })
 }
 
-/// The base game's consumables.
-pub fn build_consumables() -> Vec<ConsumableDesign> {
-    base_content::build().consumables
-}
-
 /// The base game's research tree, in row order.
 pub fn build_research_nodes() -> Vec<ResearchNodeDesign> {
     base_content::build().research_nodes
@@ -455,7 +450,7 @@ pub fn build_asteroid_content() -> Vec<RonAssetType> {
 /// the committed `assets/base/repairs/base.nova` file: every way the base
 /// game mends a section.
 pub fn build_repair_nova() -> String {
-    use nova_lang::ast::{Decl, HullRepairDecl, IdPattern, SlashId};
+    use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern, SlashId};
     let hull = Decl::HullRepair(HullRepairDecl {
         target: IdPattern::Any,
         item: SlashId::new(base_content::items::HULL_PLATE),
@@ -465,11 +460,14 @@ pub fn build_repair_nova() -> String {
     });
     nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
         mod_header: None,
-        decls: std::iter::once(hull)
-            .chain(build_consumables().iter().map(|consumable| {
-                Decl::GlobalEvent(nova_assets::nova_consumable_handler(consumable))
-            }))
-            .collect(),
+        decls: vec![
+            hull,
+            Decl::GlobalEvent(EventHandler::repair_item_use(
+                SlashId::new(base_content::items::REPAIR_KIT),
+                80.0,
+                10.0,
+            )),
+        ],
     })
 }
 

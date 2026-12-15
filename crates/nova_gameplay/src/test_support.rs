@@ -149,6 +149,46 @@ pub fn settle(app: &mut App) {
     }
 }
 
+/// A compiled world with no authored content, for systems tests without the asset merge.
+pub fn test_nova_world() -> crate::nova_world::GameNovaWorld {
+    crate::nova_world::GameNovaWorld(
+        nova_lang::compile::compile_world(&[]).expect("empty fixture compiles"),
+    )
+}
+
+/// One authored item and its compiled repair, for use-system tests without the asset merge.
+pub fn item_use_world(
+    item: &str,
+    health: f32,
+    duration_secs: f32,
+) -> crate::nova_world::GameNovaWorld {
+    use nova_lang::{
+        ast::{Decl, EventHandler, SlashId},
+        compile::{compile_world, ModPackage},
+    };
+    let (namespace, _) = item.split_once('/').expect("fixture id is namespaced");
+    let mut file = nova_lang::parser::parse_nova(&format!(
+        "item {item} {{ name = \"Repair fixture\" description = \"Repair stock\" category = repair mass_g = 100 }}"
+    ))
+    .expect("fixture item parses");
+    file.decls
+        .push(Decl::GlobalEvent(EventHandler::repair_item_use(
+            SlashId::new(item),
+            f64::from(health),
+            f64::from(duration_secs),
+        )));
+    crate::nova_world::GameNovaWorld(
+        compile_world(&[ModPackage {
+            id: namespace.into(),
+            namespace: namespace.into(),
+            dependencies: vec![],
+            files: vec![file],
+            external: vec![],
+        }])
+        .expect("fixture item use compiles"),
+    )
+}
+
 /// An item catalog with the base game's items and their base values, for
 /// tests that move stock without merging content. Mirrors the base content
 /// builder (`nova_authoring`'s `base_content::items`); a test that reads a

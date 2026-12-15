@@ -6,9 +6,10 @@
 //! so this enum stays private to the offline tool.
 
 use nova_gameplay::prelude::{
-    CargoDesign, ConsumableDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign,
+    CargoDesign, EncounterDesign, ItemDesign, ItemDesignId, JobDesign, RecipeDesign,
     ResearchNodeDesign,
 };
+use nova_lang::ast::{EventHandler, SlashId};
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
@@ -23,8 +24,20 @@ use serde::Deserialize;
 
 use super::MigrationItem;
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyConsumable {
+    item: ItemDesignId,
+    effect: LegacyEffect,
+}
+
+#[derive(Deserialize)]
+enum LegacyEffect {
+    Repair { health: f32, duration_secs: f32 },
+}
+
 /// One item of an old RON content file. The variant names are the file's
-/// tags; each maps to the [`Content`] kind of the same name.
+/// tags. Repair rules and item uses go directly to `.nova` declarations.
 #[derive(Deserialize)]
 enum LegacyContent {
     Section(Box<SectionConfig>),
@@ -45,7 +58,7 @@ enum LegacyContent {
     Cargo(CargoDesign),
     HullRepair(nova_lang::ast::HullRepairDecl),
     Recipe(RecipeDesign),
-    Consumable(ConsumableDesign),
+    Consumable(LegacyConsumable),
     ResearchNode(ResearchNodeDesign),
     Encounter(EncounterDesign),
     MusicTrack(MusicTrackDesign),
@@ -72,7 +85,18 @@ impl From<LegacyContent> for MigrationItem {
             LegacyContent::Cargo(payload) => Content::Cargo(payload),
             LegacyContent::HullRepair(payload) => return Self::HullRepair(payload),
             LegacyContent::Recipe(payload) => Content::Recipe(payload),
-            LegacyContent::Consumable(payload) => Content::Consumable(payload),
+            LegacyContent::Consumable(payload) => {
+                let LegacyEffect::Repair {
+                    health,
+                    duration_secs,
+                } = payload.effect;
+                let num = |value: f32| value.to_string().parse().unwrap_or(f64::from(value));
+                return Self::ItemUse(EventHandler::repair_item_use(
+                    SlashId::new(payload.item.as_str()),
+                    num(health),
+                    num(duration_secs),
+                ));
+            }
             LegacyContent::ResearchNode(payload) => Content::ResearchNode(payload),
             LegacyContent::Encounter(payload) => Content::Encounter(payload),
             LegacyContent::MusicTrack(payload) => Content::MusicTrack(payload),

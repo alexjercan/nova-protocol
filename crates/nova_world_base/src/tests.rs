@@ -103,7 +103,6 @@ fn world(on: ScenarioWorldType) -> World {
     world.insert_resource(loaded());
     world.insert_resource(styles());
     world.insert_resource(nova_gameplay::test_support::test_items());
-    world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.insert_resource(crate::test_support::fixture_recipes());
     world.insert_resource(crate::test_support::fixture_cargo());
     world.insert_resource(crate::test_support::fixture_rocks());

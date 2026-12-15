@@ -359,7 +359,6 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     if !world.contains_resource::<nova_gameplay::prelude::GameRecipes>() {
         world.insert_resource(fixture_recipes());
     }
-    world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.init_resource::<nova_gameplay::prelude::GameEncounters>();
     world.init_resource::<nova_gameplay::prelude::Encounters>();
     world.init_resource::<CivilizationRelations>();

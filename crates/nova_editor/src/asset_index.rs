@@ -109,6 +109,8 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) asteroids: Vec<&'a nova_lang::ast::AsteroidDecl>,
     /// Patterns of its authored hull repair declarations, in file order.
     pub(crate) hull_repairs: Vec<&'a nova_lang::ast::HullRepairDecl>,
+    /// Repair forms that stayed in the bundle's AST.
+    pub(crate) item_uses: Vec<(&'a str, &'a nova_lang::ast::EventHandler)>,
 }
 
 impl VisiblePack<'_> {
@@ -345,6 +347,10 @@ impl AssetIndex<'_> {
                         nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
                         _ => None,
                     })
+                    .collect(),
+                item_uses: self
+                    .declarations_of(bundle)
+                    .filter_map(crate::project::item_use_decl)
                     .collect(),
                 hull_repairs: self
                     .declarations_of(bundle)

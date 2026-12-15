@@ -674,7 +674,7 @@ fn generate_row(
         let station = match generated_station(
             snapshot,
             items,
-            &GameConsumables::default(),
+            &Default::default(),
             &GameRecipes::default(),
             &layout,
             &keeper,

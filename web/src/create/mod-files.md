@@ -429,11 +429,8 @@ enough. A mod may replace a research node from a dependency by ID.
 
 ### Consumables
 
-<!-- Format and rules: crates/nova_gameplay/src/consumable.rs
-     (`ConsumableDesign`, `ConsumableType`, `consumable_faults`,
-     CONSUMABLE_DURATION_MAX_SECS 60); merged-catalog rules:
-     crates/nova_assets/src/items.rs `item_pack_faults`; base:
-     assets/base/repairs/base.nova. -->
+<!-- Format and rules: crates/nova_lang/src/compile.rs
+     (`compile_item_use`, `MAX_ITEM_USE_SECS`); base: assets/base/repairs/base.nova. -->
 
 A global `on OnItemUsed` handler makes an item usable from the Inventory
 pane's **Use** button: one use takes one item and starts its effect. There is
@@ -450,6 +447,9 @@ on OnItemUsed {
 `repair_section` heals `health` over `duration` on the game clock, each tick
 to the live, enabled section with the lowest health share. Never a lost
 section. It ends early when nothing is damaged, and the rest is lost.
+If you omit `duration`, the compiler uses one second. A use takes one item
+with or without the explicit `consume_item` action.
+
 A consumable for an item another pack already made usable replaces it whole,
 as the example above does. A mod may make several items repair consumables;
 a ship runs one repair at a time.
@@ -464,10 +464,8 @@ Lint, then load, refuse a pack whose consumable:
 The rules run on the merged catalog, so a refused pack is switched off with
 every pack that depends on it, as for an item error.
 
-Generated stations stock every consumable item as a trade good where the
-market deals in it, mod consumables included: a lawful station does not
-stock a `Contraband` item. A running repair is saved with the ship by item,
-and resumes on Load. Load refuses a save whose running repair names an item
+Station cargo tables still decide what generated stations stock. A running
+repair is saved with the ship by item and resumes on Load. Load refuses a save whose running repair names an item
 the catalog does not make usable, or whose clock is outside its duration.
 
 ### Encounters

@@ -365,45 +365,6 @@ pub fn nova_research_decl(node: &ResearchNodeDesign) -> ast::ResearchDecl {
     }
 }
 
-/// The global `on OnItemUsed` handler that makes `consumable` usable: it
-/// takes one of the item and runs its effect.
-pub fn nova_consumable_handler(consumable: &ConsumableDesign) -> ast::EventHandler {
-    use ast::CallArgValue::{DurationSecs, Float, Ident, Int};
-    let item = || ast::CallArgValue::SlashId(SlashId::new(consumable.item.as_str()));
-    let named = |name: &str, value| ast::CallArg {
-        name: Some(name.to_owned()),
-        value,
-    };
-    let ConsumableType::Repair {
-        health,
-        duration_secs,
-    } = consumable.effect;
-    ast::EventHandler {
-        event: "OnItemUsed".to_owned(),
-        once: false,
-        label: None,
-        at: None,
-        filters: vec![ast::CallExpr {
-            name: "item".to_owned(),
-            args: vec![named("id", item())],
-            span: Span::default(),
-        }],
-        actions: vec![
-            call("consume_item", [item(), Int(1)]),
-            ast::CallExpr {
-                name: "repair_section".to_owned(),
-                args: vec![
-                    named("target", Ident("most_damaged".to_owned())),
-                    named("health", Float(num(health))),
-                    named("duration", DurationSecs(num(duration_secs))),
-                ],
-                span: Span::default(),
-            },
-        ],
-        span: Span::default(),
-    }
-}
-
 /// A `.nova` file as an authoring tool holds it: the declarations it edits as
 /// content, and every other declaration, kept as parsed.
 #[derive(Clone, Debug, Default)]
@@ -422,8 +383,7 @@ pub struct LiftedNovaFile {
 /// A recipe, research node, faction profile, start role or encounter lifts
 /// only as the projection reads it, so one the load refuses stays kept as
 /// written. A profile with role cargo stays kept: a palette has none. A start
-/// role that names a cargo table stays kept: the lift holds no other file. A global `on OnItemUsed` handler
-/// lifts as the consumable it makes; it lowers back in its canonical form.
+/// role that names a cargo table stays kept: the lift holds no other file. Global handlers stay in the AST.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
     for decl in &file.decls {
@@ -448,9 +408,6 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
             Decl::Scenario(scenario) => super::nova::scenario(None, scenario)
                 .ok()
                 .map(Content::Scenario),
-            Decl::GlobalEvent(handler) => {
-                super::repair_consumable(handler).map(Content::Consumable)
-            }
             _ => None,
         };
         match content {
@@ -534,7 +491,6 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),
         Content::Encounter(encounter) => Decl::Encounter(nova_encounter_decl(encounter)),
         Content::Scenario(scenario) => Decl::Scenario(nova_scenario_decl(scenario)?),
-        Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
         Content::Section(config) => Decl::Section(split_section(config)?.0),
         Content::Ship(ship) => {
             Decl::Ship(split_hull(ship.id.as_str(), &ship.name, &ship.design)?.0)
