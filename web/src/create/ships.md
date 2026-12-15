@@ -177,7 +177,8 @@ Every base design is BUILT: cells on a build grid, clad by the derived skin and
 painted by a [style](../styles/). Nothing in the base game is a modelled mesh.
 The base ships are `.nova` ships in `assets/base/ships/base.nova`, voiced by
 `assets/base/ships/base.content.ron`. They carry no style: each start role
-names the style of its hull, and each spawn of a base ship names its own.
+names the style of its hull, and a spawn of a base ship may name one. A spawn
+that names none wears no decoration.
 
 | id | what it is |
 |---|---|

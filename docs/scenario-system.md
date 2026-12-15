@@ -725,8 +725,8 @@ scanned with the authored ones. A gate waiting on `OnUpdate` that was not a
 reason to wake would stall its chain forever.
 
 The Ledger's field trials show both patterns. In
-`webmods/the-ledger/ledger_05_freight_lane.content.ron`, the victory gate reads
-`arrived` and `stage`. In `ledger_03_blue_survey.content.ron`, an active scan
+`webmods/the-ledger/ledger_05_freight_lane.nova`, the victory gate reads
+`arrived` and `stage`. In `ledger_03_blue_survey.nova`, an active scan
 writes `scan_left` for its HUD countdown. That write keeps the pulse awake
 until the scan ends or the player leaves its area. Neither pattern needs
 an authored wake list.
@@ -737,7 +737,7 @@ The engine holds three facts for content - `once`, keyed timers, and a
 `Sequence` cursor - and everything past those is one numeric variable plus
 `Expression` filters. Two variable idioms recur; both are worked end to end in
 the [Gauntlet worked example](#the-gauntlet-worked-example) below. Excerpts
-here are verbatim from `webmods/gauntlet/gauntlet.content.ron`.
+here are verbatim from `webmods/gauntlet/gauntlet.nova`.
 
 `once` and `Sequence` are what a variable is NOT for. A flag whose only reader
 is its own filter - seeded in `OnStart`, read by one gate, written by that
@@ -758,42 +758,27 @@ does nothing.
 Gauntlet's variable is `gate` (the index of the gate to thread next, `1..=7`).
 `OnStart` seeds it:
 
-```ron
-VariableSet((
-    key: "gate",
-    expression: Term(Factor(Literal(Number(1.0)))),
-)),
+```text
+variable_set(key = "gate", expression = term(factor(literal(number(1)))))
 ```
 
-Each gate's `OnEnter` handler carries two filters - an `Entity` filter that
-matches the area/body, and an `Expression` filter that pins the counter - so
+Each gate's `OnEnter` handler carries two filters - an `entity` filter that
+matches the area/body, and an `expression` filter that pins the counter - so
 only the in-order entry fires:
 
-```ron
-(
-    name: OnEnter,
-    filters: [
-        Entity((
-            id: Some("gauntlet_gate_1"),
-            other_id: Some("player_spaceship"),
-        )),
-        Expression((Equal(
-            Term(Factor(Name("gate"))),
-            Term(Factor(Literal(Number(1.0)))),
-        ))),
-    ],
-    actions: [
-        ObjectiveComplete((id: "gate_1")),
-        VariableSet((
-            key: "gate",
-            expression: Term(Factor(Literal(Number(2.0)))),
-        )),
-        // ... re-point the objective marker at gate 2 ...
-    ],
-),
+```text
+on OnEnter {
+  filter entity(id = "gauntlet_gate_1", other_id = "player_spaceship"),
+         expression(equal(term(factor(name("gate"))), term(factor(literal(number(1))))))
+  objective_complete(id = "gate_1")
+  variable_set(key = "gate", expression = term(factor(literal(number(2)))))
+  objective_marker_detach(target_id = "gauntlet_gate_1")
+  objective_marker_attach(target_id = "gauntlet_gate_2", label = "GATE 2")
+  ...
+}
 ```
 
-Because gate 2's handler filters `Equal(gate, 2.0)`, flying through gate 3
+Because gate 2's handler filters `gate == 2`, flying through gate 3
 early - or back through gate 1 again - matches no live handler and is inert. The
 `scenario_gate_course` rig's
 `gates_advance_only_in_order_and_only_for_the_named_ship` test pins exactly
@@ -810,49 +795,34 @@ a wreck normally means Defeat, but a wreck that drifts into a rock AFTER the win
 must not overwrite the earned Victory. The fix is to guard the Defeat handler on
 the same counter, past a terminal value the winning handler sets.
 
-The FINISH handler bumps `gate` one past the last real gate (to `8.0`, the
-terminal done-state) as it declares Victory:
+The FINISH handler bumps `gate` one past the last real gate (to `8`, the
+terminal done-state). No gate handler matches `8`, and the Victory handlers
+are keyed on it:
 
-```ron
-// Terminal: bump past the last gate so no OnEnter re-fires
-// AND the player-death Defeat handler (gated gate < 8) can
-// never flip an earned Victory to Defeat.
-VariableSet((
-    key: "gate",
-    expression: Term(Factor(Literal(Number(8.0)))),
-)),
-Outcome((
-    outcome: Victory,
-    message: Some("You ran the gauntlet clean. ..."),
-)),
+```text
+on OnEnter {
+  filter entity(id = "gauntlet_finish", other_id = "player_spaceship"),
+         expression(equal(term(factor(name("gate"))), term(factor(literal(number(7))))))
+  objective_complete(id = "finish")
+  ...
+  variable_set(key = "gate", expression = term(factor(literal(number(8)))))
+  objective(id = "course_done", text = "Course complete - check your time.")
+}
 ```
 
 The `OnDestroyed` Defeat handler is then guarded `gate < 8`, so a death blast
 after the course is finished declares nothing:
 
-```ron
-(
-    name: OnDestroyed,
-    filters: [
-        Entity((
-            id: Some("player_spaceship"),
-        )),
-        Expression((LessThan(
-            Term(Factor(Name("gate"))),
-            Term(Factor(Literal(Number(8.0)))),
-        ))),
-    ],
-    actions: [
-        Outcome((
-            outcome: Defeat,
-            message: Some("You wore your hull down to nothing ..."),
-        )),
-        NextScenario((
-            scenario_id: "gauntlet_run",
-            linger: true,
-        )),
-    ],
-),
+```text
+on OnDestroyed {
+  filter entity(id = "player_spaceship"),
+         expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+  outcome(
+    kind = defeat,
+    message = "You wore your hull down to nothing on the belt. Line it up and run it again.",
+  )
+  next_scenario(scenario_id = "gauntlet/run", linger = true)
+}
 ```
 
 The rig's `a_wreck_after_the_finish_declares_nothing` test seeds `gate` to
@@ -868,15 +838,15 @@ value the winning handler sets, and guard every outcome handler against it.
 `webmods/gauntlet` is the reference implementation for both patterns. Trace it
 end to end:
 
-- The content file `webmods/gauntlet/gauntlet.content.ron` - one NEW scenario,
-  no base overrides; the gate-counter and act-gating idioms above live here with
-  header comments explaining the two geometric invariants.
+- The content file `webmods/gauntlet/gauntlet.nova` - one NEW scenario,
+  `gauntlet/run`, with no base overrides; the gate-counter and act-gating
+  idioms above live here.
 - The time-trial wiring: `OnStart` fires one `HudReadout` on `scenario_elapsed`
   (`Time` format) for a live `mm:ss.s` clock, and seeds a `crash` counter that
   hazard-zone `OnEnter` handlers bump on each graze. Crossing FINISH bumps `gate`
-  to its terminal `8.0`, then TWO `crash`-gated `Outcome(Victory)` handlers fire
-  in the same pulse (exactly one matches): `crash == 0` earns the CLEAN RUN
-  banner, `crash > 0` the plain finish. The final time is shown by the frozen
+  to its terminal `8`, then TWO `crash`-gated `outcome(kind = victory)` handlers
+  keyed on `gate == 8` fire in the same pulse (exactly one matches):
+  `crash == 0` earns the CLEAN RUN banner, `crash > 0` the plain finish. The final time is shown by the frozen
   readout behind the banner (the clock stops on the outcome pause), so the banner
   text only has to vary the clean-run line - no message interpolation needed.
 - The test rig `crates/nova_assets/tests/scenario_gate_course.rs` - authors a
@@ -1051,10 +1021,11 @@ New Game start (the player's warship and lights on a
 `pacing.rs` holds the cue and outro spacing. Basic Training is the beat-chain reference: one `beat` counter gates
 every handler, and count milestones run on `OnUpdate` handlers keyed on the
 counter (handler order within one event is not load-bearing). The builders are
-an OFFLINE inventory, not the runtime path: `content -- gen` serializes them to
-the committed `assets/base/scenarios/*.content.ron`, the bundle manifest lists
-them, and `crates/nova_assets/src/merge.rs` merges the parsed RON into
-`GameScenarios` like any mod's. `content_ron_parity` pins builders == RON.
+an OFFLINE inventory, not the runtime path: `content -- gen` writes them to
+the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
+and `crates/nova_assets/src/merge/nova.rs` (`project`, `scenario`) lowers the
+compiled `.nova` into `GameScenarios` like any mod's. `content_ron_parity`
+pins builders == committed files.
 
 The orbit tracker derives lifecycle edges from live autopilot state. Once the
 ship first reaches `Hold` it also sums signed radial-angle changes around the

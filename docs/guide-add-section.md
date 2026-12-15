@@ -211,10 +211,10 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    `BaseContentAssets` and its `from_paths()` in
    `crates/nova_authoring/src/base_content/assets.rs`.
 
-   The builders do not feed the game directly: regenerate the committed RON
-   with `cargo run content gen` and commit
-   `assets/base/sections/base.content.ron` with the code change - the
-   `content_ron_parity` test fails on drift.
+   The builders do not feed the game directly: regenerate the committed files
+   with `cargo run content gen` and commit `assets/base/sections/base.nova`
+   (gameplay) and `assets/base/sections/base.content.ron` (presentation) with
+   the code change - the `content_ron_parity` test fails on drift.
 
 9. **Example.**
    Add `examples/systems/<what it proves>.rs`, modelled on the existing

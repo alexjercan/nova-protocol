@@ -167,10 +167,10 @@ than the nominal figure - the noise silhouette reaches several times the
 authored radius, and that swell is the solid the guns have to chew.
 
 Author the size you want the fight to take. The shipped tutorial targets are
-`radius: 2.5` and `3.0` for exactly this reason: small size, not hidden health,
+`radius = 2.5` and `3` for exactly this reason: small size, not hidden health,
 is what keeps a target brief now that there is no `health` field to turn down.
 
-<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.content.ron (:409, :424). -->
+<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.nova (:229, :244). -->
 
 ## Planet
 
@@ -757,7 +757,7 @@ spawn_scenario_object(
 The shipped scenes all use the same three-point rig - an 11000 lux warm key
 (the only shadow caster), a 16000 lux cold rim from behind, and a 2600 lux cool
 fill from the shadow side. Copy the full light blocks from
-`assets/mods/example/example.content.ron`.
+`assets/mods/example/example.nova`.
 
 ## Radar line of sight
 

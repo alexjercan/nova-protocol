@@ -253,7 +253,7 @@ scenario my_mod/first_mission {
 ```
 
 A `*.content.ron` file is a RON list of asset items: presentations, styles,
-campaigns, lessons, UI themes, music tracks and cargo tables. A `.nova`
+campaigns, lessons, UI themes and music tracks. A `.nova`
 section needs a `SectionPresentation` of its id for its mesh and sounds, and
 a `.nova` ship or station needs a `ShipPresentation` (see
 [Sections](../sections/) and [Ships](../ships/)):
@@ -653,21 +653,13 @@ the [base content catalog](../base-content/) for reusable base ids and assets.
 Content merges by id:
 
 - A new id adds a declaration or an asset item.
-- An id that already exists replaces that whole entry.
+- A `.nova` declaration replaces an existing one whole, only through the
+  namespace rule below.
+- An existing RON asset id is replaced whole.
 - A duplicate RON asset id inside one bundle is a conflict: the load logs it,
   keeps the first entry, and loads the rest of the bundle.
 
 Prefix new RON asset ids with your mod id to avoid accidental collisions.
-
-An item id follows a stricter rule: a new id adds, but an id another pack
-already defines is replaced only when your mod depends on that pack, directly
-or through others (base counts as a dependency of every mod). Two packs that
-share an id with no such one-way chain between them are BOTH refused, in
-either load order. A pack that defines one item id twice is refused too. Any
-item error refuses the WHOLE pack, not only the item: a mod is switched off
-with every mod that depends on it, as for a failing section, and an error in
-`base` stops the game. Research nodes follow this item rule
-too.
 
 A `.nova` file follows a namespace rule. Its `mod "<id>"` header, when it has
 one, must name the mod that lists the file. Your namespace is your mod id with
@@ -677,9 +669,8 @@ owns the namespace of the id it publishes under, so `editor_red-run` owns
 mod's files. Two enabled mods may not own one namespace. A declaration in your
 namespace, `<namespace>/name`, defines that id. A declaration `X/name` in
 another namespace overrides a declaration of the same kind that the mod owning
-`X` makes, in `.nova` or in RON, and that mod must be a dependency of yours,
-directly or through others (base counts). A RON bare id such as `HullPlate` is
-not `base/HullPlate`. These fail `content lint` and refuse your mod at load:
+`X` makes, and that mod must be a dependency of yours, directly or through
+others (base counts). These fail `content lint` and refuse your mod at load:
 
 - `missing_override_target`: `X` declares no `X/name` of that kind.
 - `wrong_override_kind`: `X` declares `X/name` as another kind.

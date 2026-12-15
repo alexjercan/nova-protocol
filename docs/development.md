@@ -549,16 +549,18 @@ subcommand of the game binary, not a separate bin) authors and validates the
 game's content. Two subcommands, run from the repo root:
 
 ```sh
-cargo run content gen                                   # regenerate the base and story-mod *.content.ron
+cargo run content gen                                   # regenerate the base *.nova and *.content.ron
 cargo run content lint                                  # lint the whole content tree
 cargo run content lint --target <mod>                   # lint one mod (dir, id, or `base`)
 cargo run content lint --target <mod> --report r.md     # + write a per-mod report (md|html)
 ```
 
 - `gen` serializes the code-built base content into the committed
-  `assets/base/**/*.content.ron`. The base RON is GENERATED from Rust builders
-  (`nova_authoring::generation`, backed by private `base_content`) - edit the builder and regenerate, never
-  hand-edit the RON, or the `content_ron_parity` test goes red.
+  `assets/base/**/*.nova` (gameplay) and `assets/base/**/*.content.ron`
+  (presentations and other assets). Both are GENERATED from Rust builders
+  (`nova_authoring::generation`, backed by private `base_content`) - edit the
+  builder and regenerate, never hand-edit them, or the `content_ron_parity`
+  test goes red.
 - `lint` runs EVERY content check in one pass (the `audit` subcommand was folded
   in here - balance is a kind of lint):
   - the identifier + geometry + resource checks the load/publish gates cannot

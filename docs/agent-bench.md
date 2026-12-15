@@ -53,23 +53,23 @@ create the required world session.
 
 The bench ships six fixtures under `crates/nova_bench/scenarios/`:
 
-- `hunt.content.ron`: one player Line Warship on point defense only, one
+- `hunt.nova`: one player Line Warship on point defense only, one
   hostile inline raider parked 2600 m ahead, an objective and both outcomes.
   The scenario scores itself.
-- `range.content.ron`: an open range with no objective and no victory. A
+- `range.nova`: an open range with no objective and no victory. A
   600 m planetoid 7 km ahead, two rocks, a nav beacon, and an unarmed hostile
   derelict support navigation, orbit, parking, and PDC goals.
-- `slingshot.content.ron`: an offset gravity well, a distant exit mark, and a
+- `slingshot.nova`: an offset gravity well, a distant exit mark, and a
   hostile pursuer that wakes after 45 seconds support gravity-assist, evasion,
   collision, and route-cheese goals.
-- `arsenal.content.ron`: a player hull authored inline with a railgun, two
+- `arsenal.nova`: a player hull authored inline with a railgun, two
   torpedo bays and two PDC mounts, plus a carvable rock, two inert targets and
   a late picket, supports mixed weapons, asteroid carving, the command shell, cheat, and
   protocol-abuse goals.
-- `docking.content.ron`: the `docking_approach` example as a fixture. A
+- `docking.nova`: the `docking_approach` example as a fixture. A
   tender with a port on its bow and an inert spar 120 m ahead, turned out of
   square, support docking and RCS goals; `me.docking` carries the approach.
-- `docking_warship_tender.content.ron`: the catalog Line Warship and an
+- `docking_warship_tender.nova`: the catalog Line Warship and an
   inert derelict freighter, their collars 115 m apart and 12 degrees out of
   square, support docking captures between real multi-section hulls.
 
