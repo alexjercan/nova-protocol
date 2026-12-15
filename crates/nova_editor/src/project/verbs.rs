@@ -8,9 +8,12 @@
 use std::sync::Arc;
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
-use nova_assets::mod_refs::prelude::{map_string_leaves, string_leaves, DEP_SCHEME};
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{map_string_leaves, string_leaves, DEP_SCHEME},
+};
 use nova_mod_format::deps::{transitive_deps, DepGraph};
-use nova_modding::prelude::{Content, ModMeta, BASE_MOD_ID};
+use nova_modding::prelude::{ModMeta, BASE_MOD_ID};
 use nova_scenario::prelude::{
     RockDesigns, ScenarioConfig, ScenarioObjectConfig, ScenarioObjectKind,
 };
@@ -117,7 +120,7 @@ fn lowered_items(
     project: Option<Res<ModProject>>,
     sections: Option<Res<nova_ship::prelude::GameSections>>,
     rocks: Option<Res<RockDesigns>>,
-) -> Vec<Content> {
+) -> Vec<AssetDraft> {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
     let world = world_objects(&context, &q_objects, sections.as_deref());
     let held = project
@@ -625,7 +628,7 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
         };
         let mut items = Vec::new();
         for item in project.data.items() {
-            let owned = matches!(item, Content::Ship(_)) && owned_node(&id, item.id()).is_some();
+            let owned = matches!(item, AssetDraft::Ship(_)) && owned_node(&id, item.id()).is_some();
             if !owned && item.id() != id {
                 continue;
             }
@@ -638,7 +641,7 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
             }
         }
         for item in &mut items {
-            if let Content::Scenario(scenario) = item {
+            if let AssetDraft::Scenario(scenario) = item {
                 scenario.name.clone_from(&name);
             }
         }

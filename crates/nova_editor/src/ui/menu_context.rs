@@ -8,7 +8,7 @@
 //! its own.
 
 use bevy::{ecs::system::SystemParam, prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_ship::prelude::{GameSections, HeldPart};
 use nova_ui::prelude::Tooltip;
 
@@ -224,8 +224,8 @@ impl MenuFacts<'_, '_> {
 }
 
 /// The parts of `item`, when it is a section.
-pub(crate) fn section_facts(item: &Content) -> Option<SectionFacts> {
-    let Content::Section(config) = item else {
+pub(crate) fn section_facts(item: &AssetDraft) -> Option<SectionFacts> {
+    let AssetDraft::Section(config) = item else {
         return None;
     };
     let mesh = if !has_mesh(&config.kind) {

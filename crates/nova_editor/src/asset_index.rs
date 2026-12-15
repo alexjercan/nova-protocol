@@ -18,14 +18,14 @@ use std::{
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::{
+    draft::prelude::AssetDraft,
     lift_nova_file, lift_nova_sections, lift_nova_ships,
     mod_cache::prelude::MODS_SOURCE,
     mod_refs::prelude::{rewrite_refs, DepRef, RefScope, SELF_SCHEME},
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, RonAssetType,
-    BASE_MOD_ID,
+    BundleAsset, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, RonAssetType, BASE_MOD_ID,
 };
 use nova_scenario::prelude::ScenarioConfig;
 
@@ -104,7 +104,7 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) dependencies: &'a [String],
     /// Its content, in load order: RON as loaded, then what its `.nova`
     /// files lift to.
-    pub(crate) items: Vec<Cow<'a, Content>>,
+    pub(crate) items: Vec<Cow<'a, AssetDraft>>,
     /// The `.nova` asteroids it declares, which lift to no content item.
     pub(crate) asteroids: Vec<&'a nova_lang::ast::AsteroidDecl>,
     /// Patterns of its authored hull repair declarations, in file order.
@@ -114,8 +114,8 @@ pub(crate) struct VisiblePack<'a> {
 }
 
 impl VisiblePack<'_> {
-    /// Its content, borrowed, for a rule that reads `&Content`.
-    pub(crate) fn contents(&self) -> Vec<&Content> {
+    /// Its content, borrowed, for a rule that reads `&AssetDraft`.
+    pub(crate) fn contents(&self) -> Vec<&AssetDraft> {
         self.items.iter().map(|item| &**item).collect()
     }
 }
@@ -178,9 +178,9 @@ impl AssetIndex<'_> {
     /// which is a scenario that comes up with no sky. Resolving here keeps ONE
     /// spelling in the document and lets Play show what a save would.
     pub(crate) fn resolved(&self, scenario: ScenarioConfig) -> ScenarioConfig {
-        let content = Content::Scenario(scenario);
+        let content = AssetDraft::Scenario(scenario);
         match self.scoped(|scope| rewrite_refs(&content, scope)) {
-            Content::Scenario(resolved) => resolved,
+            AssetDraft::Scenario(resolved) => resolved,
             _ => unreachable!("a rewrite keeps the content's kind"),
         }
     }
@@ -284,7 +284,7 @@ impl AssetIndex<'_> {
         for (id, bundle) in self.bundles() {
             let ships_it = self
                 .items_of(bundle)
-                .any(|item| matches!(&*item, Content::Section(_)) && item.id() == part);
+                .any(|item| matches!(&*item, AssetDraft::Section(_)) && item.id() == part);
             if !ships_it {
                 continue;
             }
@@ -380,7 +380,10 @@ impl AssetIndex<'_> {
     /// `.nova` files lift to, as the editor holds a mod's own. A `.nova`
     /// section or ship lifts with the presentation of its id the bundle's RON
     /// holds, as the load composes it.
-    fn items_of<'a>(&'a self, bundle: &'a BundleAsset) -> impl Iterator<Item = Cow<'a, Content>> {
+    fn items_of<'a>(
+        &'a self,
+        bundle: &'a BundleAsset,
+    ) -> impl Iterator<Item = Cow<'a, AssetDraft>> {
         let contents = self.contents.as_deref();
         let nova_files = self.nova_files.as_deref();
         let ron = move || {
@@ -417,7 +420,7 @@ impl AssetIndex<'_> {
                 lifted.content.into_iter().map(Cow::Owned)
             });
         ron()
-            .map(|item| Cow::Owned(Content::from(item.clone())))
+            .map(|item| Cow::Owned(AssetDraft::from(item.clone())))
             .chain(nova)
     }
 

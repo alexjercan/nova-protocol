@@ -34,14 +34,13 @@ use std::{
 };
 
 use nova_assets::{
+    draft::prelude::AssetDraft,
     mod_cache::package_namespace,
     mod_refs::{map_prototype_refs, map_strings_and_keys, string_leaves},
     nova_decl, split_hull, split_section,
 };
 use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern, NovaFile, SlashId};
-use nova_modding::prelude::{
-    parse_manifest, serialize_content, serialize_manifest, Content, RonAssetType,
-};
+use nova_modding::prelude::{parse_manifest, serialize_content, serialize_manifest, RonAssetType};
 use nova_scenario::prelude::{SectionSource, ShipDesign, ShipDesignSource, StationDesignSource};
 use serde_json::Value;
 
@@ -49,13 +48,13 @@ mod legacy_content;
 mod legacy_look;
 
 enum MigrationItem {
-    Content(Content),
+    Content(AssetDraft),
     HullRepair(HullRepairDecl),
     ItemUse(EventHandler),
 }
 
 impl MigrationItem {
-    fn content(&self) -> Option<&Content> {
+    fn content(&self) -> Option<&AssetDraft> {
         match self {
             Self::Content(item) => Some(item),
             Self::HullRepair(_) | Self::ItemUse(_) => None,
@@ -168,7 +167,7 @@ pub struct Planned {
 pub fn plan(
     id: &str,
     manifest: nova_mod_format::BundleManifest,
-    files: Vec<(String, Vec<Content>)>,
+    files: Vec<(String, Vec<AssetDraft>)>,
 ) -> Result<Planned, String> {
     let files = files
         .into_iter()
@@ -245,15 +244,15 @@ fn plan_with_legacy_looks(
         migrated.push((path, out));
     }
     // An editor save's stations go inline into their spawns.
-    let stations: BTreeMap<String, Content> = migrated
+    let stations: BTreeMap<String, AssetDraft> = migrated
         .iter()
         .flat_map(|(_, items)| items.iter().filter_map(MigrationItem::content))
-        .filter(|item| editor && matches!(item, Content::Station(_)))
+        .filter(|item| editor && matches!(item, AssetDraft::Station(_)))
         .map(|item| (item.id().to_string(), item.clone()))
         .collect();
     if !stations.is_empty() {
         for (_, items) in &mut migrated {
-            items.retain(|item| !matches!(item.content(), Some(Content::Station(_))));
+            items.retain(|item| !matches!(item.content(), Some(AssetDraft::Station(_))));
             for item in items.iter_mut() {
                 if let MigrationItem::Content(item) = item {
                     *item = inline_stations(item, &stations)?;
@@ -268,7 +267,7 @@ fn plan_with_legacy_looks(
         .iter()
         .flat_map(|(_, items)| items.iter().filter_map(MigrationItem::content))
         .filter_map(|item| match item {
-            Content::Ship(ship) if !is_blueprint(&ship.design) => {
+            AssetDraft::Ship(ship) if !is_blueprint(&ship.design) => {
                 Some((ship.id.as_str().to_string(), ship.design.clone()))
             }
             _ => None,
@@ -277,7 +276,7 @@ fn plan_with_legacy_looks(
     if !hulls.is_empty() {
         for item in migrated.iter().flat_map(|(_, items)| items) {
             let leaves = match item {
-                MigrationItem::Content(Content::Scenario(_) | Content::Ship(_)) => continue,
+                MigrationItem::Content(AssetDraft::Scenario(_) | AssetDraft::Ship(_)) => continue,
                 MigrationItem::Content(item) => string_leaves(item),
                 MigrationItem::ItemUse(_) => vec![item.id().to_owned()],
                 MigrationItem::HullRepair(rule) => {
@@ -304,7 +303,8 @@ fn plan_with_legacy_looks(
         }
         for (_, items) in &mut migrated {
             items.retain(|item| {
-                !hulls.contains_key(item.id()) || !matches!(item.content(), Some(Content::Ship(_)))
+                !hulls.contains_key(item.id())
+                    || !matches!(item.content(), Some(AssetDraft::Ship(_)))
             });
             for item in items.iter_mut() {
                 if let MigrationItem::Content(item) = item {
@@ -383,7 +383,7 @@ fn plan_with_legacy_looks(
 /// The `.nova` declaration of `item` and the RON asset it leaves: an asset
 /// kind stays RON whole, a section or hull leaves its presentation.
 fn lowered(
-    item: &Content,
+    item: &AssetDraft,
     notes: &mut Vec<String>,
 ) -> Result<(Option<Decl>, Option<RonAssetType>), String> {
     let item = match item.clone().into_ron() {
@@ -391,7 +391,7 @@ fn lowered(
         Err(gameplay) => gameplay,
     };
     Ok(match &item {
-        Content::Section(config) => {
+        AssetDraft::Section(config) => {
             let (decl, presentation) = split_section(config)
                 .map_err(|error| format!("section '{}': {error}", config.base.id))?;
             (
@@ -399,14 +399,14 @@ fn lowered(
                 Some(RonAssetType::SectionPresentation(Box::new(presentation))),
             )
         }
-        Content::Ship(ship) => {
+        AssetDraft::Ship(ship) => {
             let (decl, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)?;
             (
                 Some(Decl::Ship(decl)),
                 Some(RonAssetType::ShipPresentation(Box::new(presentation))),
             )
         }
-        Content::Station(station) => {
+        AssetDraft::Station(station) => {
             let (decl, presentation) =
                 split_hull(station.id.as_str(), &station.name, &station.design.hull)?;
             notes.push(format!(
@@ -429,7 +429,7 @@ fn lowered(
 }
 
 /// Every id a scenario spawns an object under.
-fn spawn_ids(items: &[&Content]) -> Result<BTreeSet<String>, String> {
+fn spawn_ids(items: &[&AssetDraft]) -> Result<BTreeSet<String>, String> {
     fn walk(value: &Value, out: &mut BTreeSet<String>) {
         match value {
             Value::Array(values) => values.iter().for_each(|value| walk(value, out)),
@@ -449,7 +449,7 @@ fn spawn_ids(items: &[&Content]) -> Result<BTreeSet<String>, String> {
     let mut out = BTreeSet::new();
     for item in items
         .iter()
-        .filter(|item| matches!(item, Content::Scenario(_)))
+        .filter(|item| matches!(item, AssetDraft::Scenario(_)))
     {
         walk(&json(item)?, &mut out);
     }
@@ -478,7 +478,7 @@ fn renames(
     let mut renames = BTreeMap::new();
     let scenarios: Vec<&str> = items
         .iter()
-        .filter(|item| matches!(item.content(), Some(Content::Scenario(_))))
+        .filter(|item| matches!(item.content(), Some(AssetDraft::Scenario(_))))
         .map(|item| item.id())
         .collect();
     for id in &scenarios {
@@ -494,10 +494,12 @@ fn renames(
     let scenario_of = |id: &str| renames.get(id).cloned().unwrap_or_else(|| id.to_string());
     let mut owned = BTreeMap::new();
     if editor {
-        for item in items
-            .iter()
-            .filter(|item| matches!(item.content(), Some(Content::Ship(_) | Content::Station(_))))
-        {
+        for item in items.iter().filter(|item| {
+            matches!(
+                item.content(),
+                Some(AssetDraft::Ship(_) | AssetDraft::Station(_))
+            )
+        }) {
             let id = item.id();
             // `<scenario>.<node>`, as a resave of the one-scenario layout wrote.
             if let Some((scenario, node)) = id.split_once('.') {
@@ -552,10 +554,10 @@ fn renames(
 /// `item` under the new ids. An id a scenario also spawns an object under
 /// moves only where a spawn names it as a design, so the object keeps its id.
 fn renamed(
-    item: &Content,
+    item: &AssetDraft,
     renames: &BTreeMap<String, String>,
     spawn_ids: &BTreeSet<String>,
-) -> Result<Content, String> {
+) -> Result<AssetDraft, String> {
     let whole = |leaf: &str| {
         renames
             .get(leaf)
@@ -573,7 +575,7 @@ fn renamed(
 }
 
 /// `item` with its own id set to `id`.
-fn with_id(item: &Content, id: &str) -> Result<Content, String> {
+fn with_id(item: &AssetDraft, id: &str) -> Result<AssetDraft, String> {
     let mut value = json(item)?;
     if let Value::Object(body) = &mut value {
         body.insert("id".to_string(), Value::String(id.to_string()));
@@ -582,7 +584,7 @@ fn with_id(item: &Content, id: &str) -> Result<Content, String> {
 }
 
 /// Apply catalog styles read from the old RON before renaming their design ids.
-fn style_legacy_spawns(item: Content, looks: &legacy_look::Looks) -> Result<Content, String> {
+fn style_legacy_spawns(item: AssetDraft, looks: &legacy_look::Looks) -> Result<AssetDraft, String> {
     fn walk(value: &mut Value, looks: &legacy_look::Looks) {
         match value {
             Value::Array(values) => values.iter_mut().for_each(|value| walk(value, looks)),
@@ -606,7 +608,7 @@ fn style_legacy_spawns(item: Content, looks: &legacy_look::Looks) -> Result<Cont
             _ => {}
         }
     }
-    if matches!(item, Content::Scenario(_))
+    if matches!(item, AssetDraft::Scenario(_))
         && !(looks.ships.is_empty() && looks.stations.is_empty())
     {
         let mut value = json(&item)?;
@@ -619,14 +621,14 @@ fn style_legacy_spawns(item: Content, looks: &legacy_look::Looks) -> Result<Cont
 
 /// `item` with each spawn of an editor station holding that station whole.
 fn inline_stations(
-    item: &Content,
-    stations: &BTreeMap<String, Content>,
-) -> Result<Content, String> {
-    let Content::Scenario(scenario) = item else {
+    item: &AssetDraft,
+    stations: &BTreeMap<String, AssetDraft>,
+) -> Result<AssetDraft, String> {
+    let AssetDraft::Scenario(scenario) = item else {
         return Ok(item.clone());
     };
     let mut value = serde_json::to_value(scenario).map_err(|error| error.to_string())?;
-    fn walk(value: &mut Value, stations: &BTreeMap<String, Content>) -> Result<(), String> {
+    fn walk(value: &mut Value, stations: &BTreeMap<String, AssetDraft>) -> Result<(), String> {
         match value {
             Value::Array(values) => {
                 for value in values {
@@ -640,7 +642,7 @@ fn inline_stations(
                         .and_then(|design| design.get("Prototype"))
                         .and_then(Value::as_str)
                         .and_then(|id| stations.get(id));
-                    if let Some(Content::Station(design)) = named {
+                    if let Some(AssetDraft::Station(design)) = named {
                         let inline = StationDesignSource::Inline(design.design.clone());
                         station.insert(
                             "design".to_string(),
@@ -658,7 +660,7 @@ fn inline_stations(
     }
     walk(&mut value, stations)?;
     let scenario = serde_json::from_value(value).map_err(|error| error.to_string())?;
-    Ok(Content::Scenario(scenario))
+    Ok(AssetDraft::Scenario(scenario))
 }
 
 /// Whether `design` places only catalog sections, each as it is.
@@ -670,7 +672,10 @@ fn is_blueprint(design: &ShipDesign) -> bool {
 
 /// `item` with each spawn of a hull in `hulls` holding it inline,
 /// with its section patches over the hull's own, field by field.
-fn inline_hulls(item: &Content, hulls: &BTreeMap<String, ShipDesign>) -> Result<Content, String> {
+fn inline_hulls(
+    item: &AssetDraft,
+    hulls: &BTreeMap<String, ShipDesign>,
+) -> Result<AssetDraft, String> {
     fn walk(value: &mut Value, hulls: &BTreeMap<String, ShipDesign>) -> Result<(), String> {
         match value {
             Value::Array(values) => {
@@ -702,7 +707,7 @@ fn inline_hulls(item: &Content, hulls: &BTreeMap<String, ShipDesign>) -> Result<
         }
         Ok(())
     }
-    if !matches!(item, Content::Scenario(_)) {
+    if !matches!(item, AssetDraft::Scenario(_)) {
         return Ok(item.clone());
     }
     let mut value = json(item)?;
@@ -764,13 +769,13 @@ fn inlined(
 }
 
 /// The payload of `item` as JSON, for the string and spawn walks.
-fn json(item: &Content) -> Result<Value, String> {
+fn json(item: &AssetDraft) -> Result<Value, String> {
     item.to_json()
         .map_err(|error| format!("{} '{}': {error}", item.kind(), item.id()))
 }
 
 /// `value` decoded as the payload of `item`'s kind.
-fn content(item: &Content, value: Value) -> Result<Content, String> {
+fn content(item: &AssetDraft, value: Value) -> Result<AssetDraft, String> {
     item.with_json(value)
         .map_err(|error| format!("{} '{}': {error}", item.kind(), item.id()))
 }
@@ -782,9 +787,9 @@ pub fn resolve(target: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use nova_assets::draft::prelude::AssetDraft;
     use nova_lang::ast::Decl;
     use nova_mod_format::BundleManifest;
-    use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
         EventActionConfig, EventFilterConfig, ScenarioConfig, ScenarioObjectKind, SectionSource,
         ShipDesign, ShipDesignSource,
@@ -823,7 +828,7 @@ mod tests {
     }
 
     /// The `.nova` declarations and RON items mod `id` migrates to.
-    fn migrated(id: &str, items: &[String]) -> (Vec<Decl>, Vec<Content>) {
+    fn migrated(id: &str, items: &[String]) -> (Vec<Decl>, Vec<AssetDraft>) {
         let path = format!("{id}.content.ron");
         let manifest: BundleManifest = ron::de::from_str(&format!(
             r#"(content: ["{path}"], meta: (name: "Old", version: "0.1.0"))"#
@@ -849,7 +854,7 @@ mod tests {
             nova_modding::prelude::parse_content(text.as_bytes())
                 .expect("the RON file loads")
                 .into_iter()
-                .map(Content::from)
+                .map(AssetDraft::from)
                 .collect()
         });
         (nova.decls, ron)
@@ -920,7 +925,7 @@ mod tests {
             .content
             .into_iter()
             .find_map(|item| match item {
-                Content::Scenario(scenario) => Some(scenario),
+                AssetDraft::Scenario(scenario) => Some(scenario),
                 _ => None,
             })
             .expect("a scenario lifts")

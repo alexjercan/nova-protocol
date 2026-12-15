@@ -5,7 +5,7 @@
 /// public API of this module.
 pub mod prelude {
     pub use super::{
-        merge_bundles, merge_content_bundles, register_bundles, ContentCatalogDigest,
+        merge_bundles, merge_draft_bundles, register_bundles, ContentCatalogDigest,
         LoadedSectionPack, LoadedSectionPacks, MergeOutcome, NOVA_WORLD_ISSUES_KEY,
     };
 }
@@ -30,7 +30,7 @@ use nova_gameplay::prelude::{
     JobDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, NovaFileAsset, RonAssetType, BASE_MOD_ID,
+    BundleAsset, ContentAsset, InstalledCatalog, NovaFileAsset, RonAssetType, BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
@@ -41,8 +41,10 @@ use nova_ship::prelude::*;
 use nova_training::prelude::{Lesson, LessonSeverity, TrainingCatalog};
 use nova_ui::theme::{GameUiThemes, UiThemeConfig};
 
+use self::nova::GameplayAssetType;
 use crate::{
     collections::GameAssets,
+    draft::prelude::AssetDraft,
     mod_refs,
     mod_set::{enabled_bundles, shadows_shipped, DownloadedMods, EnabledMods},
     safe_mode::{catalog_bundle, FatalAssetFailure, ModQuarantine, OptionalBundles},
@@ -255,28 +257,28 @@ pub fn register_bundles(
                 items: content
                     .iter()
                     .filter_map(|item| match item {
-                        Content::Item(design) => Some(design),
+                        GameplayAssetType::Item(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
                 recipes: content
                     .iter()
                     .filter_map(|item| match item {
-                        Content::Recipe(design) => Some(design),
+                        GameplayAssetType::Recipe(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
                 research_nodes: content
                     .iter()
                     .filter_map(|item| match item {
-                        Content::ResearchNode(design) => Some(design),
+                        GameplayAssetType::ResearchNode(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
                 encounters: content
                     .iter()
                     .filter_map(|item| match item {
-                        Content::Encounter(design) => Some(design),
+                        GameplayAssetType::Encounter(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -292,7 +294,7 @@ pub fn register_bundles(
                 sections: content
                     .iter()
                     .filter_map(|item| match item {
-                        Content::Section(config) => Some(config.as_ref()),
+                        GameplayAssetType::Section(config) => Some(config.as_ref()),
                         _ => None,
                     })
                     .collect(),
@@ -435,7 +437,7 @@ pub fn register_bundles(
     }
     ordered.retain(|(mod_id, _)| !refused.contains(mod_id));
 
-    // Dependency-respecting merge order: a mod's Content overlays its
+    // Dependency-respecting merge order: a mod's content overlays its
     // dependencies' (last-wins by id), so a dependency must merge BEFORE its
     // dependents. Build the id->deps graph from the loaded bundles' meta and
     // topologically sort, keeping the catalog-then-download order as the stable
@@ -563,7 +565,7 @@ pub fn register_bundles(
                 continue;
             };
             for asset in &content.0 {
-                let (rewritten, violations) = mod_refs::resolve_ron_refs(asset, &scope);
+                let (rewritten, violations) = mod_refs::resolve_serialized_refs(asset, &scope);
                 for message in violations {
                     error!("register_bundles: content {message}");
                     undeclared_ref_issues.push((asset.id().to_string(), message));
@@ -749,12 +751,14 @@ pub fn register_bundles(
                             declared_deps,
                             deps,
                         };
-                        for message in mod_refs::resource_ref_violations(&entry.content, &scope) {
+                        let id = entry.content.id().to_owned();
+                        let (content, violations) = entry.content.resolve_refs(&scope);
+                        for message in violations {
                             error!("register_bundles: content {message}");
-                            undeclared_ref_issues.push((entry.content.id().to_string(), message));
+                            undeclared_ref_issues.push((id.clone(), message));
                         }
-                        entry.content = mod_refs::rewrite_refs(&entry.content, &scope);
-                        if let Content::Section(config) = &entry.content {
+                        entry.content = content;
+                        if let GameplayAssetType::Section(config) = &entry.content {
                             sections.push(NovaSection {
                                 package: entry.source.package.clone(),
                                 file: entry.source.file,
@@ -794,8 +798,8 @@ pub fn register_bundles(
                     .collect();
                 // RON holds no gameplay, so no RON item merged earlier shares
                 // a kind and id with a `.nova` item.
-                for item in &content {
-                    merge_content_item(item, &mut outcome);
+                for item in content {
+                    item.register(&mut outcome);
                 }
                 nova_gameplay = Ok(Some(compiled.gameplay()));
                 if !compiled.hull_repairs.is_empty() {
@@ -1554,12 +1558,12 @@ where
 
 /// Overlay already composed in-memory content for editor and authoring previews.
 /// Runtime bundles must merge RON assets and link `.nova` packages separately.
-pub fn merge_content_bundles<'a, B, I>(bundles: B) -> MergeOutcome
+pub fn merge_draft_bundles<'a, B, I>(bundles: B) -> MergeOutcome
 where
     B: IntoIterator<Item = I>,
-    I: IntoIterator<Item = &'a Content>,
+    I: IntoIterator<Item = &'a AssetDraft>,
 {
-    merge_ordered(bundles, |item| (item.kind(), item.id()), merge_content_item)
+    merge_ordered(bundles, |item| (item.kind(), item.id()), merge_draft_item)
 }
 
 fn merge_ordered<'a, T: 'a, I: IntoIterator<Item = &'a T>>(
@@ -1658,37 +1662,37 @@ fn compiled_catalog(
 /// bundle) with the same id replaces the earlier one rather than appending a
 /// shadowed duplicate. Sections keep a Vec (order matters for the editor palette)
 /// so overlay is a linear replace-in-place; scenarios and campaigns are maps so
-/// overlay is a plain `insert`. Used for `.nova` projection and editor previews.
-fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
+/// overlay is a plain `insert`. Used for editor previews.
+fn merge_draft_item(item: &AssetDraft, into: &mut MergeOutcome) {
     match item {
         // Read by the `.nova` projection, which composes it into its section.
-        Content::SectionPresentation(_)
-        | Content::AsteroidPresentation(_)
-        | Content::ShipPresentation(_) => {}
-        Content::Section(cfg) => {
+        AssetDraft::SectionPresentation(_)
+        | AssetDraft::AsteroidPresentation(_)
+        | AssetDraft::ShipPresentation(_) => {}
+        AssetDraft::Section(cfg) => {
             match into.sections.iter_mut().find(|s| s.base.id == cfg.base.id) {
                 Some(existing) => *existing = cfg.as_ref().clone(),
                 None => into.sections.push(cfg.as_ref().clone()),
             }
         }
-        Content::Scenario(cfg) => {
+        AssetDraft::Scenario(cfg) => {
             into.scenarios.insert(cfg.id.clone(), cfg.clone());
         }
-        Content::Campaign(cfg) => {
+        AssetDraft::Campaign(cfg) => {
             into.campaigns.insert(cfg.id.clone(), cfg.clone());
         }
         // A Vec like the sections, for the same reason: a style catalog has an
         // order, and overlaying in place keeps a mod's restyle where the base
         // one stood.
-        Content::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
-        Content::Palette(cfg) => match into.palettes.iter_mut().find(|p| p.id == cfg.id) {
+        AssetDraft::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
+        AssetDraft::Palette(cfg) => match into.palettes.iter_mut().find(|p| p.id == cfg.id) {
             Some(existing) => *existing = cfg.clone(),
             None => into.palettes.push(cfg.clone()),
         },
         // A Vec for the same reason again: the ship catalog has an order a
         // picker reads, and overlaying in place keeps a mod's rebuild where the
         // base hull stood.
-        Content::Ship(cfg) => match into.ships.iter_mut().find(|s| s.id == cfg.id) {
+        AssetDraft::Ship(cfg) => match into.ships.iter_mut().find(|s| s.id == cfg.id) {
             Some(existing) => *existing = cfg.clone(),
             None => into.ships.push(cfg.clone()),
         },
@@ -1696,40 +1700,42 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
         // order comes from the lessons' `category`/`order` rather than from
         // this Vec, so an overlay here is about REPLACING a lesson, never
         // about where it draws.
-        Content::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
+        AssetDraft::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
         // A Vec, overlaid in place, because this order IS the Settings picker's
         // order: a mod that restyles `base/phosphor` must leave the default
         // where the player expects to find it.
-        Content::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
-        Content::Item(design) => match into.items.iter_mut().find(|i| i.id == design.id) {
+        AssetDraft::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
+        AssetDraft::Item(design) => match into.items.iter_mut().find(|i| i.id == design.id) {
             Some(existing) => *existing = design.clone(),
             None => into.items.push(design.clone()),
         },
         // A Vec, overlaid in place, like the ships it is spawned beside.
-        Content::Station(design) => match into.stations.iter_mut().find(|s| s.id == design.id) {
+        AssetDraft::Station(design) => match into.stations.iter_mut().find(|s| s.id == design.id) {
             Some(existing) => *existing = design.clone(),
             None => into.stations.push(design.clone()),
         },
         // A Vec, overlaid in place, so a mod's replacement keeps the base
         // role's place in the picker.
-        Content::Job(job) => {
+        AssetDraft::Job(job) => {
             into.job_designs.insert(job.id.clone(), job.clone());
         }
-        Content::StartRole(role) => match into.start_roles.iter_mut().find(|r| r.id == role.id) {
-            Some(existing) => *existing = role.clone(),
-            None => into.start_roles.push(role.clone()),
-        },
-        Content::Cargo(profile) => {
+        AssetDraft::StartRole(role) => {
+            match into.start_roles.iter_mut().find(|r| r.id == role.id) {
+                Some(existing) => *existing = role.clone(),
+                None => into.start_roles.push(role.clone()),
+            }
+        }
+        AssetDraft::Cargo(profile) => {
             match into.cargo_tables.iter_mut().find(|p| p.id == profile.id) {
                 Some(existing) => *existing = profile.clone(),
                 None => into.cargo_tables.push(profile.clone()),
             }
         }
-        Content::Recipe(recipe) => match into.recipes.iter_mut().find(|r| r.id == recipe.id) {
+        AssetDraft::Recipe(recipe) => match into.recipes.iter_mut().find(|r| r.id == recipe.id) {
             Some(existing) => *existing = recipe.clone(),
             None => into.recipes.push(recipe.clone()),
         },
-        Content::ResearchNode(node) => {
+        AssetDraft::ResearchNode(node) => {
             match into
                 .research_nodes
                 .iter_mut()
@@ -1739,13 +1745,13 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
                 None => into.research_nodes.push(node.clone()),
             }
         }
-        Content::Encounter(encounter) => {
+        AssetDraft::Encounter(encounter) => {
             match into.encounters.iter_mut().find(|e| e.id == encounter.id) {
                 Some(existing) => *existing = encounter.clone(),
                 None => into.encounters.push(encounter.clone()),
             }
         }
-        Content::MusicTrack(track) => overlay(&mut into.music_tracks, track, |t| &t.id),
+        AssetDraft::MusicTrack(track) => overlay(&mut into.music_tracks, track, |t| &t.id),
     }
 }
 
@@ -1778,12 +1784,12 @@ mod tests {
         // Base bundle: two sections in palette order. Mod bundle: overlays
         // "hull" with a new health, leaves "thruster" alone.
         let base = [
-            Content::Section(Box::new(section("hull", 100.0))),
-            Content::Section(Box::new(section("thruster", 50.0))),
+            AssetDraft::Section(Box::new(section("hull", 100.0))),
+            AssetDraft::Section(Box::new(section("thruster", 50.0))),
         ];
-        let modded = [Content::Section(Box::new(section("hull", 999.0)))];
+        let modded = [AssetDraft::Section(Box::new(section("hull", 999.0)))];
 
-        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_draft_bundles([base.iter(), modded.iter()]);
 
         // No duplicate appended: still two sections, original order kept.
         let sections = outcome.sections;
@@ -1860,10 +1866,10 @@ mod tests {
         );
         let mut modded = base.clone();
         modded.name = "modded".to_string();
-        let base = [Content::Scenario(base)];
-        let modded = [Content::Scenario(modded)];
+        let base = [AssetDraft::Scenario(base)];
+        let modded = [AssetDraft::Scenario(modded)];
 
-        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_draft_bundles([base.iter(), modded.iter()]);
 
         assert_eq!(outcome.scenarios.len(), 1, "overlay must replace, not add");
         assert_eq!(
@@ -1964,7 +1970,7 @@ mod tests {
     #[test]
     fn a_mod_overlays_a_base_ship_by_id_and_adds_its_own() {
         let ship = |id: &str, name: &str| {
-            Content::Ship(nova_scenario::prelude::ShipDesignPrototype {
+            AssetDraft::Ship(nova_scenario::prelude::ShipDesignPrototype {
                 id: id.into(),
                 name: name.to_string(),
                 design: nova_scenario::prelude::ShipDesign::default(),
@@ -1976,7 +1982,7 @@ mod tests {
             ship("raider", "Raider"),
         ];
 
-        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_draft_bundles([base.iter(), modded.iter()]);
 
         assert!(outcome.conflicts.is_empty(), "{:?}", outcome.conflicts);
         assert_eq!(
@@ -1995,7 +2001,7 @@ mod tests {
         use nova_gameplay::prelude::{EncounterPlayerType, EncounterType};
 
         let encounter = |id: &str, weight: u32| {
-            Content::Encounter(EncounterDesign {
+            AssetDraft::Encounter(EncounterDesign {
                 id: id.into(),
                 weight,
                 player: EncounterPlayerType::Any,
@@ -2005,7 +2011,7 @@ mod tests {
         let base = [encounter("base/ambush", 2), encounter("base/find", 3)];
         let modded = [encounter("base/ambush", 9), encounter("mod/find", 1)];
 
-        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_draft_bundles([base.iter(), modded.iter()]);
 
         assert!(outcome.conflicts.is_empty(), "{:?}", outcome.conflicts);
         let merged = GameEncounters::new(outcome.encounters);

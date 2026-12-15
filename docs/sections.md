@@ -257,7 +257,7 @@ it as a completed dock. See [Save and Load continuity](save-continuity.md).
 
 ### Craft queue
 
-A recipe is content (`Content::Recipe`, `RecipeDesign` in
+A `.nova` recipe projects to a `RecipeDesign` (in
 `nova_gameplay/src/crafting.rs`), merged into `GameRecipes` by id and linted
 against the merged item catalog by `item_pack_faults`
 (`nova_assets/src/items.rs`), which refuses the pack that owns a broken
@@ -1610,7 +1610,7 @@ A `ShipStyleConfig` (`sections/skin_style.rs`) is CONTENT resolved by id out of
 carries a `StylePalette` - a `SurfaceFinish` for the plate `top` and one for its
 `wall`, the hidden floor keeping an engine finish - a list of decoration
 fixtures, each with a model `AssetRef`, a health and a collider, and the
-`greeble_rules` that place them. The mod merge routes `Content::Style` into
+`greeble_rules` that place them. The mod merge routes `RonAssetType::Style` into
 `GameStyles` with the same last-wins overlay every other kind gets, so a mod
 restyles a base look by declaring its id. Physics density is not authored:
 every piece stands at `DECOR_DENSITY`, the same as the cladding it sits on.

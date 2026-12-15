@@ -15,12 +15,12 @@ use std::{
 
 use bevy::prelude::*;
 use nova_assets::{
-    lift_nova_file, lift_nova_sections, lift_nova_ships, lower_nova_file,
-    mod_refs::prelude::map_strings_and_keys, split_hull, split_section,
+    draft::prelude::AssetDraft, lift_nova_file, lift_nova_sections, lift_nova_ships,
+    lower_nova_file, mod_refs::prelude::map_strings_and_keys, split_hull, split_section,
 };
 use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{
-    parse_content, serialize_content, BundleManifest, Content, ModMeta, RonAssetType,
+    parse_content, serialize_content, BundleManifest, ModMeta, RonAssetType,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
@@ -98,7 +98,7 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
         let presented = file
             .items
             .iter()
-            .any(|item| matches!(&**item, Content::Section(_) | Content::Ship(_)));
+            .any(|item| matches!(&**item, AssetDraft::Section(_) | AssetDraft::Ship(_)));
         let paired = presentation_file(&file.path);
         if presented && !data.files.iter().any(|held| held.path == paired) {
             return Err(format!(
@@ -127,13 +127,13 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
     for nova in data.nova_files_paired_with(&file.path) {
         for item in &nova.items {
             match &**item {
-                Content::Section(config) => {
+                AssetDraft::Section(config) => {
                     let (_, presentation) = split_section(config).map_err(|error| {
                         format!("{}: section '{}': {error}", nova.path, config.base.id)
                     })?;
                     items.push(RonAssetType::SectionPresentation(Box::new(presentation)));
                 }
-                Content::Ship(ship) => {
+                AssetDraft::Ship(ship) => {
                     let (_, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)
                         .map_err(|error| format!("{}: ship '{}': {error}", nova.path, ship.id))?;
                     items.push(RonAssetType::ShipPresentation(Box::new(presentation)));
@@ -164,7 +164,7 @@ fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
         path,
         items: items
             .into_iter()
-            .map(|item| Arc::new(Content::from(item)))
+            .map(|item| Arc::new(AssetDraft::from(item)))
             .collect(),
         kept: Arc::default(),
     })
@@ -220,7 +220,7 @@ fn compose_sections(files: &mut [ContentFile]) {
             if let Some(ron) = ron {
                 lift_nova_sections(&mut lifted, |id| {
                     files[ron].items.iter().find_map(|item| match &**item {
-                        Content::SectionPresentation(presentation) if presentation.id == id => {
+                        AssetDraft::SectionPresentation(presentation) if presentation.id == id => {
                             Some(&**presentation)
                         }
                         _ => None,
@@ -228,7 +228,7 @@ fn compose_sections(files: &mut [ContentFile]) {
                 });
                 lift_nova_ships(&mut lifted, |id| {
                     files[ron].items.iter().find_map(|item| match &**item {
-                        Content::ShipPresentation(presentation) if presentation.id == id => {
+                        AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
                             Some(&**presentation)
                         }
                         _ => None,
@@ -241,12 +241,14 @@ fn compose_sections(files: &mut [ContentFile]) {
         if let Some(ron) = ron {
             let composed: BTreeSet<String> = content
                 .iter()
-                .filter(|item| matches!(item, Content::Section(_) | Content::Ship(_)))
+                .filter(|item| matches!(item, AssetDraft::Section(_) | AssetDraft::Ship(_)))
                 .map(|item| item.id().to_string())
                 .collect();
             files[ron].items.retain(|item| match &**item {
-                Content::SectionPresentation(presentation) => !composed.contains(&presentation.id),
-                Content::ShipPresentation(presentation) => !composed.contains(&presentation.id),
+                AssetDraft::SectionPresentation(presentation) => {
+                    !composed.contains(&presentation.id)
+                }
+                AssetDraft::ShipPresentation(presentation) => !composed.contains(&presentation.id),
                 _ => true,
             });
         }
@@ -276,7 +278,7 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
         let owned = data
             .scenarios()
             .any(|scenario| owned_node(scenario.id.as_str(), item.id()).is_some());
-        if matches!(item, Content::Scenario(_)) || owned {
+        if matches!(item, AssetDraft::Scenario(_)) || owned {
             continue;
         }
         let (old, new) = (
@@ -416,7 +418,7 @@ mod native {
     /// Write `project`: every content file that changed, the manifest, and the
     /// index record. A file no edit touched keeps its bytes, comments and all.
     ///
-    /// Content, then manifest, then index, so a failed write never leaves a
+    /// Content files, then manifest, then index, so a failed write never leaves a
     /// manifest naming a file that is not there.
     pub(crate) fn write_project(project: &ModProject) -> Result<(), String> {
         let id = project

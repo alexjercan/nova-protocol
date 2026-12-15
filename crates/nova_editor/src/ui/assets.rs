@@ -17,7 +17,7 @@ use bevy::{
     ui::UiScale,
     ui_widgets::{observe, Activate, Button},
 };
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_ship::prelude::GameSections;
 use nova_ui::{
     prelude::*,
@@ -132,11 +132,11 @@ fn short_id<'a>(id: &'a str, namespace: &str) -> &'a str {
 /// The name a tile prints for `item`. A design id is `<scenario>__<node>`, and
 /// the node is the name: the scenario would fill the line and repeat on every
 /// tile. A scenario has a name of its own.
-pub(crate) fn short_name(item: &Content, namespace: &str) -> String {
+pub(crate) fn short_name(item: &AssetDraft, namespace: &str) -> String {
     let id = short_id(item.id(), namespace);
     match item {
-        Content::Scenario(scenario) => scenario.name.clone(),
-        Content::Ship(_) | Content::Station(_) => id
+        AssetDraft::Scenario(scenario) => scenario.name.clone(),
+        AssetDraft::Ship(_) | AssetDraft::Station(_) => id
             .rsplit_once("__")
             .map_or(id, |(_, node)| node)
             .to_string(),
@@ -219,22 +219,22 @@ pub(crate) fn asset_entries(
     on_disk: &[String],
 ) -> Vec<AssetEntry> {
     let data = &project.data;
-    let owner = |item: &Content| {
+    let owner = |item: &AssetDraft| {
         is_ship_kind(item.kind())
             .then(|| owner_scenario(data, item.id()))
             .flatten()
     };
-    let entry = |item: &Content, row: &KindRow, scenario| {
+    let entry = |item: &AssetDraft, row: &KindRow, scenario| {
         let parts = match (item, catalog) {
             // The catalog's copy has its `self://` refs resolved by
             // `sync_project_sections`; the document's would reach the asset
             // server as an unknown source. Until the catalog holds it, the
             // tile has no picture.
-            (Content::Section(section), Some(catalog)) => catalog
+            (AssetDraft::Section(section), Some(catalog)) => catalog
                 .get_section(&section.base.id)
                 .map(|resolved| vec![(resolved.clone(), Transform::default())])
                 .unwrap_or_default(),
-            (Content::Ship(ship), Some(catalog)) => design_parts(&ship.design, catalog),
+            (AssetDraft::Ship(ship), Some(catalog)) => design_parts(&ship.design, catalog),
             _ => Vec::new(),
         };
         AssetEntry {

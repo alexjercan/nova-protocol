@@ -362,16 +362,16 @@ mod tests {
         test_support::{test_items, test_research_pack_recipes, test_research_tree},
     };
     use nova_modding::prelude::{
-        BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
+        BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
         NovaFileAsset, NovaModdingPlugin,
     };
     use nova_ship::prelude::*;
 
     use super::*;
-    use crate::split_bundle_content;
+    use crate::{draft::prelude::AssetDraft, split_bundle_content};
 
-    fn hull(id: &str) -> Content {
-        Content::Section(Box::new(SectionConfig {
+    fn hull(id: &str) -> AssetDraft {
+        AssetDraft::Section(Box::new(SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 100.0,
@@ -383,8 +383,8 @@ mod tests {
     }
 
     /// A mining section with a NaN reach, which the section gate refuses.
-    fn bad_miner(id: &str) -> Content {
-        Content::Section(Box::new(SectionConfig {
+    fn bad_miner(id: &str) -> AssetDraft {
+        AssetDraft::Section(Box::new(SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 10.0,
@@ -407,8 +407,8 @@ mod tests {
 
     /// The research node mod `id` opens `sections` with: a T1 node under the
     /// base root of [`test_research_tree`], one research pack a unit.
-    fn section_opener(id: &str, sections: &[String]) -> Content {
-        Content::ResearchNode(ResearchNodeDesign {
+    fn section_opener(id: &str, sections: &[String]) -> AssetDraft {
+        AssetDraft::ResearchNode(ResearchNodeDesign {
             id: ResearchNodeDesignId::from(format!("{id}/sections").as_str()),
             name: format!("{id} sections"),
             about: format!("The {id} mod's sections."),
@@ -440,8 +440,8 @@ mod tests {
         format!("{owner}/assemble_{name}")
     }
 
-    fn section_recipe(section: &str) -> Content {
-        Content::Recipe(nova_gameplay::prelude::RecipeDesign {
+    fn section_recipe(section: &str) -> AssetDraft {
+        AssetDraft::Recipe(nova_gameplay::prelude::RecipeDesign {
             id: recipe_id(section).as_str().into(),
             ..nova_gameplay::test_support::test_section_recipe(section, &[("base/Panel", 1)])
         })
@@ -450,7 +450,7 @@ mod tests {
     /// A headless app on the production merge schedules, with an in-memory
     /// `base` and one optional mod `extra`, both enabled. Returns the files
     /// of each, so a test can replace what a restart re-reads.
-    fn merge_app(base: Vec<Content>, extra: Vec<Content>) -> (App, Files, Files) {
+    fn merge_app(base: Vec<AssetDraft>, extra: Vec<AssetDraft>) -> (App, Files, Files) {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -484,7 +484,7 @@ mod tests {
             },
         );
 
-        let mut entry = |id: &str, base: bool, items: Vec<Content>| {
+        let mut entry = |id: &str, base: bool, items: Vec<AssetDraft>| {
             let (nova, ron) = split_bundle_content(items).expect("the rig content splits");
             let files = Files {
                 ron: app
@@ -522,11 +522,11 @@ mod tests {
         // The merge refuses a section no research node opens: the base tree
         // opens the base sections at its root, and one mod node under that
         // root opens the mod's.
-        let sections_of = |items: &[Content]| -> Vec<String> {
+        let sections_of = |items: &[AssetDraft]| -> Vec<String> {
             items
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Section(config) => Some(config.base.id.clone()),
+                    AssetDraft::Section(config) => Some(config.base.id.clone()),
                     _ => None,
                 })
                 .collect()
@@ -543,15 +543,15 @@ mod tests {
             .chain(
                 test_research_tree(&[])
                     .into_iter()
-                    .map(Content::ResearchNode),
+                    .map(AssetDraft::ResearchNode),
             )
             .chain((!base_sections.is_empty()).then(|| section_opener("base", &base_sections)))
             .chain(base_sections.iter().map(|section| section_recipe(section)))
-            .chain(test_items().iter().cloned().map(Content::Item))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
             .collect();
         let (base_entry, base_content) = entry("base", true, base);
@@ -616,7 +616,7 @@ mod tests {
 
     /// What a restart does to a content file: new bytes under the same handle,
     /// and the set change `remerge_on_replaced_content` raises for it.
-    fn replace(app: &mut App, files: &Files, items: Vec<Content>) {
+    fn replace(app: &mut App, files: &Files, items: Vec<AssetDraft>) {
         let (nova, ron) = split_bundle_content(items).expect("the rig content splits");
         app.world_mut()
             .resource_mut::<Assets<ContentAsset>>()

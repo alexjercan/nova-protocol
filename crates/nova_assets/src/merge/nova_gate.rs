@@ -10,9 +10,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use nova_lang::{ast::NovaFile, compile::ModPackage};
 use nova_mod_format::deps::{topological_order, transitive_deps, DepGraph};
-use nova_modding::prelude::{Content, RonAssetType, BASE_MOD_ID};
+use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
 
-use super::{nova, overrides};
+use super::{
+    nova::{self, GameplayAssetType},
+    overrides,
+};
 
 /// One enabled bundle as the gate reads it.
 pub(crate) struct GatePackage<'a> {
@@ -38,14 +41,14 @@ type Fault = (Vec<String>, String);
 #[derive(Default)]
 pub(crate) struct GateOutcome {
     /// Projected `.nova` content, by the mod that declares it.
-    pub projected: BTreeMap<String, Vec<Content>>,
+    pub projected: BTreeMap<String, Vec<GameplayAssetType>>,
     /// Faults, by the mod they are charged to.
     pub faults: BTreeMap<String, Vec<String>>,
 }
 
 /// Compiles, dresses and projects `packages` (in dependency order). Each
 /// entry of the result is credited to the mod that declares it.
-fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, Content)>, Vec<Fault>> {
+fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, GameplayAssetType)>, Vec<Fault>> {
     let missing: Vec<Fault> = packages
         .iter()
         .flat_map(|package| {
@@ -148,7 +151,7 @@ pub(crate) fn gate(packages: &[GatePackage<'_>]) -> GateOutcome {
             .collect();
         match build(&ordered) {
             Ok(content) => {
-                let own: Vec<Content> = content
+                let own: Vec<GameplayAssetType> = content
                     .into_iter()
                     .filter(|(owner, _)| owner == package.id)
                     .map(|(_, content)| content)

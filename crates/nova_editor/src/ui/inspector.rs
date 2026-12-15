@@ -22,8 +22,8 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
     window::PrimaryWindow,
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::units::prelude::*;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::{Names, ScenarioObjectKind};
 use nova_ship::prelude::{GameSections, WellTargetType};
 use nova_ui::{
@@ -542,10 +542,10 @@ impl BenchRead<'_, '_> {
         }
         let item = &self.assets.get(node).ok()?.0;
         let inherited = match item {
-            Content::UiTheme(theme) => inherited_palette(theme, |id| {
+            AssetDraft::UiTheme(theme) => inherited_palette(theme, |id| {
                 let own = self.project.as_deref().and_then(|project| {
                     match project.data.item("ui theme", id)? {
-                        Content::UiTheme(theme) => Some(theme.as_ref()),
+                        AssetDraft::UiTheme(theme) => Some(theme.as_ref()),
                         _ => None,
                     }
                 });
@@ -3149,7 +3149,7 @@ impl EditTargets<'_, '_> {
             FieldRoot::MeshPose => {
                 let mut asset = self.asset_of(field)?;
                 if_it_took(&mut asset, |asset| {
-                    let Content::Section(config) = &mut asset.0 else {
+                    let AssetDraft::Section(config) = &mut asset.0 else {
                         return Err("not a section".to_string());
                     };
                     let held = mesh_pose_mut(&mut config.kind)
@@ -3202,7 +3202,7 @@ impl EditTargets<'_, '_> {
                     .ok_or_else(|| format!("{name} is not a palette colour"))?;
                 let mut asset = self.asset_of(field)?;
                 if_it_took(&mut asset, |asset| {
-                    let Content::UiTheme(theme) = &mut asset.0 else {
+                    let AssetDraft::UiTheme(theme) = &mut asset.0 else {
                         return Err("not a UI theme".to_string());
                     };
                     let slot = theme.palette.slot_mut(color);

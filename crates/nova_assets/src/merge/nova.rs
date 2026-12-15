@@ -12,20 +12,155 @@ use nova_lang::{
         GlobalHandlerRunnerType,
     },
 };
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
-use super::overrides::{NovaDressable, Presentations};
+use super::{
+    overrides::{NovaDressable, Presentations},
+    MergeOutcome,
+};
+use crate::mod_refs::{find_ref_faults, resolve_serialized_refs, RefScope};
 
 mod scenario;
 
 pub(crate) use scenario::SCENARIO_SURFACE;
 
+/// A runtime registry entry produced from compiled `.nova` gameplay. This
+/// is not a wire format and cannot carry a presentation-only asset.
+#[derive(Clone, Debug)]
+pub enum GameplayAssetType {
+    /// Section prototype and its composed presentation.
+    Section(Box<SectionConfig>),
+    /// Launchable scenario or menu backdrop.
+    Scenario(ScenarioConfig),
+    /// Faction palette and role styles.
+    Palette(FactionPaletteConfig),
+    /// Ship blueprint and its presentation.
+    Ship(ShipDesignPrototype),
+    /// Item design.
+    Item(ItemDesign),
+    /// Station blueprint, presentation and initial research.
+    Station(StationDesignPrototype),
+    /// New Game start role.
+    StartRole(StartRole),
+    /// Station board job or charter milestone.
+    Job(JobDesign),
+    /// Named cargo table.
+    Cargo(CargoDesign),
+    /// Craft or assembly recipe.
+    Recipe(RecipeDesign),
+    /// Research node.
+    ResearchNode(ResearchNodeDesign),
+    /// Open-world encounter.
+    Encounter(EncounterDesign),
+}
+
+impl GameplayAssetType {
+    pub(crate) fn resolve_refs(self, scope: &RefScope) -> (Self, Vec<String>) {
+        macro_rules! resolve {
+            ($kind:ident, $value:expr) => {{
+                let (asset, issues) = resolve_serialized_refs(&$value, scope);
+                (Self::$kind(asset), issues)
+            }};
+        }
+        match self {
+            Self::Section(value) => resolve!(Section, value),
+            Self::Scenario(value) => resolve!(Scenario, value),
+            Self::Palette(value) => resolve!(Palette, value),
+            Self::Ship(value) => resolve!(Ship, value),
+            Self::Item(value) => resolve!(Item, value),
+            Self::Station(value) => resolve!(Station, value),
+            Self::StartRole(value) => resolve!(StartRole, value),
+            Self::Job(value) => resolve!(Job, value),
+            Self::Cargo(value) => resolve!(Cargo, value),
+            Self::Recipe(value) => resolve!(Recipe, value),
+            Self::ResearchNode(value) => resolve!(ResearchNode, value),
+            Self::Encounter(value) => resolve!(Encounter, value),
+        }
+    }
+
+    /// The entry's authored ID.
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Section(value) => value.base.id.as_str(),
+            Self::Scenario(value) => value.id.as_str(),
+            Self::Palette(value) => value.id.as_str(),
+            Self::Ship(value) => value.id.as_str(),
+            Self::Item(value) => value.id.as_str(),
+            Self::Station(value) => value.id.as_str(),
+            Self::StartRole(value) => value.id.as_str(),
+            Self::Job(value) => value.id.as_str(),
+            Self::Cargo(value) => value.id.as_str(),
+            Self::Recipe(value) => value.id.as_str(),
+            Self::ResearchNode(value) => value.id.as_str(),
+            Self::Encounter(value) => value.id.as_str(),
+        }
+    }
+
+    /// The kind label used in authoring diagnostics.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Section(_) => "section",
+            Self::Scenario(_) => "scenario",
+            Self::Palette(_) => "palette",
+            Self::Ship(_) => "ship",
+            Self::Item(_) => "item",
+            Self::Station(_) => "station",
+            Self::StartRole(_) => "start role",
+            Self::Job(_) => "job",
+            Self::Cargo(_) => "cargo",
+            Self::Recipe(_) => "recipe",
+            Self::ResearchNode(_) => "research node",
+            Self::Encounter(_) => "encounter",
+        }
+    }
+
+    /// Invalid resource references and bare asset paths in this entry, respectively.
+    pub fn resource_ref_findings(&self, scope: &RefScope) -> (Vec<String>, Vec<String>) {
+        let payload = match self {
+            Self::Section(value) => serde_json::to_value(value),
+            Self::Scenario(value) => serde_json::to_value(value),
+            Self::Palette(value) => serde_json::to_value(value),
+            Self::Ship(value) => serde_json::to_value(value),
+            Self::Item(value) => serde_json::to_value(value),
+            Self::Station(value) => serde_json::to_value(value),
+            Self::StartRole(value) => serde_json::to_value(value),
+            Self::Job(value) => serde_json::to_value(value),
+            Self::Cargo(value) => serde_json::to_value(value),
+            Self::Recipe(value) => serde_json::to_value(value),
+            Self::ResearchNode(value) => serde_json::to_value(value),
+            Self::Encounter(value) => serde_json::to_value(value),
+        };
+        find_ref_faults(payload.as_ref().ok(), scope)
+    }
+
+    pub(crate) fn register(self, into: &mut MergeOutcome) {
+        // The compiler has already selected one declaration per kind and ID.
+        match self {
+            Self::Section(value) => into.sections.push(*value),
+            Self::Scenario(value) => {
+                into.scenarios.insert(value.id.clone(), value);
+            }
+            Self::Palette(value) => into.palettes.push(value),
+            Self::Ship(value) => into.ships.push(value),
+            Self::Item(value) => into.items.push(value),
+            Self::Station(value) => into.stations.push(value),
+            Self::StartRole(value) => into.start_roles.push(value),
+            Self::Job(value) => {
+                into.job_designs.insert(value.id.clone(), value);
+            }
+            Self::Cargo(value) => into.cargo_tables.push(value),
+            Self::Recipe(value) => into.recipes.push(value),
+            Self::ResearchNode(value) => into.research_nodes.push(value),
+            Self::Encounter(value) => into.encounters.push(value),
+        }
+    }
+}
+
 /// A live registry entry paired with the declaration that authored it.
-pub struct ProjectedContent<'a> {
+pub struct ProjectedAsset<'a> {
     /// Registry entry.
-    pub content: Content,
+    pub content: GameplayAssetType,
     /// Declaration that produced the entry.
     pub source: &'a DeclarationSource,
 }
@@ -33,7 +168,7 @@ pub struct ProjectedContent<'a> {
 /// Everything a compiled `.nova` world projects into the live game.
 pub struct Projection<'a> {
     /// Registry entries, each with its declaration.
-    pub content: Vec<ProjectedContent<'a>>,
+    pub content: Vec<ProjectedAsset<'a>>,
     /// Dispatched global handlers, lowered for [`GlobalEventHandlers`] in
     /// declaration order, each with its compiled global handler index.
     pub global_events: Vec<GlobalEventHandler>,
@@ -125,13 +260,16 @@ pub fn project<'w>(
     presentations: &Presentations<'_>,
 ) -> Result<Projection<'w>, ProjectionError<'w>> {
     let mut content = Vec::new();
-    let wrap = |source, entry: Result<Content, String>| {
+    let wrap = |source, entry: Result<GameplayAssetType, String>| {
         entry
-            .map(|content| ProjectedContent { content, source })
+            .map(|content| ProjectedAsset { content, source })
             .map_err(|message| ProjectionError { source, message })
     };
     for (decl, source) in authored(world, "cargo", &world.cargo_tables) {
-        content.push(wrap(source, cargo_design(decl).map(Content::Cargo))?);
+        content.push(wrap(
+            source,
+            cargo_design(decl).map(GameplayAssetType::Cargo),
+        )?);
     }
     let mut assembly = BTreeSet::new();
     for (recipe, source) in authored(world, "recipe", &world.recipes) {
@@ -141,24 +279,24 @@ pub fn project<'w>(
                 RecipeOutput::Section(section) if !assembly.insert(section.clone()) => Err(
                     format!("section '{section}': live assembly requires one recipe producing one section"),
                 ),
-                _ => Ok(Content::Recipe(design)),
+                _ => Ok(GameplayAssetType::Recipe(design)),
             }),
         )?);
     }
 
     for (item, source) in authored(world, "item", &world.items) {
         let design = super::nova_item_design(item, world.anchor_prices.get(&item.id).copied());
-        content.push(ProjectedContent {
-            content: Content::Item(design),
+        content.push(ProjectedAsset {
+            content: GameplayAssetType::Item(design),
             source,
         });
     }
     let items = GameItems::new(content.iter().filter_map(|entry| match &entry.content {
-        Content::Item(item) => Some(item.clone()),
+        GameplayAssetType::Item(item) => Some(item.clone()),
         _ => None,
     }));
     let recipes = GameRecipes::new(content.iter().filter_map(|entry| match &entry.content {
-        Content::Recipe(recipe) => Some(recipe.clone()),
+        GameplayAssetType::Recipe(recipe) => Some(recipe.clone()),
         _ => None,
     }));
     for (decl, source) in authored(world, "section", &world.sections) {
@@ -211,18 +349,21 @@ pub fn project<'w>(
                     }
                     Ok(()) | Err(_) => {}
                 }
-                Ok(Content::Section(Box::new(config)))
+                Ok(GameplayAssetType::Section(Box::new(config)))
             })(),
         )?);
     }
     for (node, source) in authored(world, "research", &world.research) {
-        content.push(wrap(source, research(node).map(Content::ResearchNode))?);
+        content.push(wrap(
+            source,
+            research(node).map(GameplayAssetType::ResearchNode),
+        )?);
     }
     for (decl, source) in authored(world, "ship", &world.ships) {
         content.push(wrap(
             source,
             hull(decl, "ship", &presentations.ships).map(|design| {
-                Content::Ship(ShipDesignPrototype {
+                GameplayAssetType::Ship(ShipDesignPrototype {
                     id: decl.id.as_str().into(),
                     name: decl.name.clone(),
                     design,
@@ -241,7 +382,7 @@ pub fn project<'w>(
             source,
             (|| {
                 let hull = hull(decl, "station", &presentations.ships)?;
-                Ok(Content::Station(StationDesignPrototype {
+                Ok(GameplayAssetType::Station(StationDesignPrototype {
                     id: decl.id.as_str().into(),
                     name: decl.name.clone(),
                     about: String::new(),
@@ -254,31 +395,31 @@ pub fn project<'w>(
         )?);
     }
     for (decl, source) in authored(world, "job", &world.jobs) {
-        content.push(ProjectedContent {
-            content: Content::Job(job_design(decl)),
+        content.push(ProjectedAsset {
+            content: GameplayAssetType::Job(job_design(decl)),
             source,
         });
     }
     for (decl, source) in authored(world, "start_role", &world.start_roles) {
         content.push(wrap(
             source,
-            start_role(world, decl).map(Content::StartRole),
+            start_role(world, decl).map(GameplayAssetType::StartRole),
         )?);
     }
     for (decl, source) in authored(world, "faction_profile", &world.faction_profiles) {
-        content.push(wrap(source, palette(decl).map(Content::Palette))?);
+        content.push(wrap(source, palette(decl).map(GameplayAssetType::Palette))?);
     }
     let stations = GameStationDesigns(
         content
             .iter()
             .filter_map(|entry| match &entry.content {
-                Content::Station(station) => Some(station.clone()),
+                GameplayAssetType::Station(station) => Some(station.clone()),
                 _ => None,
             })
             .collect(),
     );
     let mut cargo = GameCargoTables::new(content.iter().filter_map(|entry| match &entry.content {
-        Content::Cargo(cargo) => Some(cargo.clone()),
+        GameplayAssetType::Cargo(cargo) => Some(cargo.clone()),
         _ => None,
     }));
     cargo.constants = GameCargoConsts(world.cargo_consts.clone());
@@ -302,11 +443,14 @@ pub fn project<'w>(
     for (decl, source) in authored(world, "scenario", &world.scenarios) {
         content.push(wrap(
             source,
-            scenario(Some(&designs), decl).map(Content::Scenario),
+            scenario(Some(&designs), decl).map(GameplayAssetType::Scenario),
         )?);
     }
     for (decl, source) in authored(world, "encounter", &world.encounters) {
-        content.push(wrap(source, encounter(decl).map(Content::Encounter))?);
+        content.push(wrap(
+            source,
+            encounter(decl).map(GameplayAssetType::Encounter),
+        )?);
     }
     let mut global_events = Vec::new();
     for (index, handler) in world.global_events.iter().enumerate() {

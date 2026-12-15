@@ -11,10 +11,6 @@
 //! variant fails the load with [`ModdingLoaderError::NotRonAsset`]; a mod
 //! from before `.nova` runs the offline `content migrate` once.
 //!
-//! [`Content`] is the in-memory union the merge, lint and editor route: every
-//! RON asset kind plus the gameplay kinds the `.nova` compiler projects. It is
-//! not a file format and has no serde form of its own.
-//!
 //! Asset references inside the configs (section render meshes, particle effects,
 //! the skybox cubemap, asteroid textures) are authored as paths and stay as paths
 //! in the loaded config - each is an
@@ -31,9 +27,6 @@ use bevy::{
     prelude::*,
     reflect::TypePath,
 };
-use nova_gameplay::prelude::{
-    CargoDesign, EncounterDesign, ItemDesign, JobDesign, RecipeDesign, ResearchNodeDesign,
-};
 // The pure serde format types live in the engine-free `nova_mod_format`
 // crate so the portal generator builds without bevy; re-exported here so game
 // code keeps importing them from nova_modding.
@@ -42,12 +35,9 @@ pub use nova_mod_format::{
     BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
-    AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
-    ShipPresentation, StartRole, StationDesignPrototype,
+    AsteroidPresentation, CampaignConfig, MusicTrackDesign, ShipPresentation,
 };
-use nova_ship::prelude::{
-    FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
-};
+use nova_ship::prelude::{SectionPresentation, ShipStyleConfig};
 use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 use serde::{Deserialize, Serialize};
@@ -58,335 +48,11 @@ pub mod prelude {
     pub use super::{
         is_nova_content_path, parse_content, parse_manifest, parse_nova_bytes, pretty_config,
         serialize_content, serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader,
-        BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, Content, ContentAsset,
+        BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, ContentAsset,
         ContentAssetLoader, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
         NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, RonAssetType,
         BASE_MOD_ID,
     };
-}
-
-/// One item of a mod's content, as the merge, lint and editor route it: a
-/// RON asset ([`RonAssetType`]) or a gameplay declaration the `.nova`
-/// compiler projects.
-///
-/// In memory only. A `*.content.ron` file holds [`RonAssetType`] items and
-/// gameplay comes from `.nova`, so this enum has no serde form; the ref
-/// walks reach a payload through [`Content::to_json`] and
-/// [`Content::with_json`].
-#[derive(Clone, Debug)]
-pub enum Content {
-    /// A section-prototype ([`SectionConfig`]) the ships reference by id -
-    /// registers into `GameSections`. Boxed so the enum is not sized by its
-    /// largest payload.
-    Section(Box<SectionConfig>),
-    /// A [`SectionPresentation`]: the meshes, sounds, effects and turret rig
-    /// of one `.nova` section, keyed by the section id. `.nova` authors only
-    /// the gameplay; the load composes the two into the section config.
-    ///
-    /// Every `.nova` section needs one. A presentation for an id no `.nova`
-    /// section declares, two in one mod, one in a namespace its mod does not
-    /// depend on, and two unrelated mods that dress one id fail at lint and
-    /// at load. Boxed for the same reason [`Content::Section`] is.
-    SectionPresentation(Box<SectionPresentation>),
-    /// An [`AsteroidPresentation`]: the texture and destruction sound of one
-    /// `.nova` asteroid, keyed by the asteroid id. Every `.nova` asteroid needs
-    /// one; it resolves and fails like a [`Content::SectionPresentation`].
-    AsteroidPresentation(AsteroidPresentation),
-    /// A [`ShipPresentation`]: the cockpit voice and hull-alarm threshold of
-    /// one `.nova` ship or station, keyed by its id. Every `.nova` ship and
-    /// station needs one; it resolves and fails like a
-    /// [`Content::SectionPresentation`]. Boxed for the same reason
-    /// [`Content::Section`] is.
-    ShipPresentation(Box<ShipPresentation>),
-    /// A [`ScenarioConfig`] - registers into `GameScenarios` keyed by its id.
-    Scenario(ScenarioConfig),
-    /// A [`CampaignConfig`] - registers into `GameCampaigns` keyed by its id.
-    /// Carries the campaign's ordered member scenario ids so the picker can
-    /// group and launch them as a unit. Every member is a player-launchable
-    /// chapter; naming a menu backdrop is a content-lint Error.
-    Campaign(CampaignConfig),
-    /// A [`ShipStyleConfig`] - registers into `GameStyles` keyed by its id. A
-    /// ship names one and its derived skin wears it, so a mod can ship a look
-    /// and a scenario can put it on the enemies without any code changing.
-    Style(ShipStyleConfig),
-    /// A [`FactionPaletteConfig`] - registers into `GameStyles` keyed by its
-    /// id. One civilization's hull colours per role;
-    /// the world generator deals one to each civilization.
-    ///
-    /// A mod adds a palette by declaring a new id and recolours a base one by
-    /// declaring its id. A hue in the greeble key magenta band, a greeble
-    /// density out of range and an unknown accent piece fail at lint and drop
-    /// the palette at load.
-    Palette(FactionPaletteConfig),
-    /// A [`ShipDesignPrototype`] - registers into `GameShipDesigns` keyed by its id. A whole
-    /// hull (its section list, its skin and style, its collapse threshold),
-    /// authored once and spawned by id, so a scenario names a corvette instead
-    /// of carrying a copy of one.
-    Ship(ShipDesignPrototype),
-    /// A [`Lesson`] - registers into `TrainingCatalog` keyed by its id. One
-    /// screen of the training handbook: a demonstration, a few lines, the
-    /// actions it is about and, when there is something to fly, the focused
-    /// range its Practice action hands off to.
-    ///
-    /// One item per lesson, in an ordinary content file, because a lesson is
-    /// content like everything else here: a mod adds a lesson to a category by
-    /// declaring a new id and re-teaches a base one by declaring that id. The
-    /// id denotes a learning OUTCOME - persisted progress names it - so an
-    /// overlay may change the presentation and must keep the meaning.
-    Lesson(Lesson),
-    /// A [`UiThemeConfig`] - registers into `GameUiThemes` keyed by its id. One
-    /// complete look for the whole UI: the palette, the metrics and the paint
-    /// for every widget role.
-    ///
-    /// A mod restyles a shipped look by declaring its id and adds a look by
-    /// declaring a new one. The player's choice is persisted as that id, so an
-    /// id is a promise: renaming one drops every player who had it back to
-    /// `base/phosphor`.
-    ///
-    /// Boxed for the same reason [`Content::Section`] is: a whole theme is
-    /// ~8 KB of palette, metrics and per-role paint, and an unboxed variant
-    /// would size every `Content` in every content file by it. `Box<T>`
-    /// serializes exactly like `T`, so the RON wire shape is unchanged.
-    UiTheme(Box<UiThemeConfig>),
-    /// An [`ItemDesign`] - registers into `GameItems` keyed by its id. What a
-    /// ship can carry, trade and drop: its name, category, mass and prices.
-    ///
-    /// A mod adds an item by declaring a new id. Only a mod that depends on
-    /// the item's owner may declare its id again, and then replaces the whole
-    /// item; two packs that declare one id without that are both refused
-    /// (`nova_assets::items`). Stock, cargo and saves name the id, so an id
-    /// is a promise.
-    Item(ItemDesign),
-    /// A [`StationDesignPrototype`] - registers into `GameStationDesigns` keyed by its
-    /// id. A parked hull with a docking port, what it offers, what it holds
-    /// and what it pays with, authored once and spawned by id through a
-    /// `Station` scenario object.
-    ///
-    /// A mod adds a station by declaring a new id and rebuilds a base one by
-    /// declaring its id. A spawn naming an id no bundle declares fails at
-    /// lint and at load.
-    Station(StationDesignPrototype),
-    /// A [`StartRole`] - registers into `GameStartRoles` keyed by its id. One
-    /// New Game start: the catalog hull the player flies and the kit of
-    /// credits and items it starts with.
-    ///
-    /// A mod adds a role by declaring a new id and replaces a base one by
-    /// declaring its id. A hull no visible ship design carries, an unknown
-    /// kit item and a kit heavier than the hull's hold fail at lint and at
-    /// load.
-    StartRole(StartRole),
-    /// A station board job or charter milestone.
-    Job(JobDesign),
-    /// A named table of starting items and credits.
-    Cargo(CargoDesign),
-    /// A [`RecipeDesign`] - registers into `GameRecipes` keyed by its id.
-    /// What one craft batch takes from the hold, what it makes, how long it
-    /// runs and where: on the ship, or docked at a living station
-    /// for a fee.
-    ///
-    /// A mod adds a recipe by declaring a new id and replaces a base one by
-    /// declaring its id, like an item. An unknown item, a bad count
-    /// or duration, a batch that pays or an output heavier than its inputs
-    /// fail at lint and refuse the mod that owns the recipe at load. The
-    /// rules judge the merged item catalog, so a mod that replaces an item
-    /// until a recipe of another pack pays is the mod refused.
-    Recipe(RecipeDesign),
-    /// A [`ResearchNodeDesign`] - registers into `GameResearchTree` keyed by
-    /// its id, in merge order. One node of the station research tree: what
-    /// it needs, what a unit costs and what it opens.
-    ///
-    /// A mod adds a node by declaring a new id and replaces a base one by
-    /// declaring its id, restating the whole node; only a mod that depends
-    /// on the node's owner may declare its id again, and two packs that
-    /// declare one id without that are both refused, like an item. Lint
-    /// judges the merged tree; a fault refuses the pack that last set the
-    /// nodes, section or recipe it names. Saves and authored stations name
-    /// the id, so an id is a promise.
-    ResearchNode(ResearchNodeDesign),
-    /// An [`EncounterDesign`] - registers into `GameEncounters` keyed by its
-    /// id. One thing the open world may put ahead of the player on a long
-    /// flight: a hull that hails with a job, an ambush or a derelict, with
-    /// the weight it is drawn by and the player it may fire for.
-    ///
-    /// A mod adds an encounter by declaring a new id and replaces a base one
-    /// by declaring its id, like a recipe. A weight of zero, a hail line
-    /// that is empty, longer than one line or too long, and a second
-    /// encounter of one id in a pack fail at lint and refuse the owning mod
-    /// at load. A catalog with no encounter is valid: none fires.
-    Encounter(EncounterDesign),
-    /// A [`MusicTrackDesign`] - registers into `GameMusicTracks` keyed by
-    /// its id. One song, the situations whose playlists it joins, and the
-    /// licence record it ships under.
-    ///
-    /// A mod adds a song to a playlist by declaring a new id and replaces a
-    /// base one by declaring its id. A file that is not `.ogg`, an empty or
-    /// unsourced credit, a situation with no playlist, and a second track of
-    /// one id in a pack fail at lint and refuse the owning mod at load.
-    MusicTrack(MusicTrackDesign),
-}
-
-impl Content {
-    /// What kind of item this is, as the word the authoring messages use.
-    ///
-    /// Paired with [`id`](Content::id) it replaces the per-kind match every
-    /// caller used to write out - the merge's duplicate check, its overlay
-    /// router and the resource-ref gate each had their own copy, and a new
-    /// content kind had to be added to all of them or be silently exempt.
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Content::Section(_) => "section",
-            Content::SectionPresentation(_) => "section presentation",
-            Content::AsteroidPresentation(_) => "asteroid presentation",
-            Content::ShipPresentation(_) => "ship presentation",
-            Content::Scenario(_) => "scenario",
-            Content::Campaign(_) => "campaign",
-            Content::Style(_) => "style",
-            Content::Palette(_) => "palette",
-            Content::Ship(_) => "ship",
-            Content::Lesson(_) => "lesson",
-            Content::UiTheme(_) => "ui theme",
-            Content::Item(_) => "item",
-            Content::Station(_) => "station",
-            Content::StartRole(_) => "start role",
-            Content::Job(_) => "job",
-            Content::Cargo(_) => "cargo",
-            Content::Recipe(_) => "recipe",
-            Content::ResearchNode(_) => "research node",
-            Content::Encounter(_) => "encounter",
-            Content::MusicTrack(_) => "music track",
-        }
-    }
-
-    /// The item's own id - the overlay key, and what a duplicate is a duplicate
-    /// OF.
-    pub fn id(&self) -> &str {
-        match self {
-            Content::Section(cfg) => &cfg.base.id,
-            Content::SectionPresentation(presentation) => &presentation.id,
-            Content::AsteroidPresentation(presentation) => &presentation.id,
-            Content::ShipPresentation(presentation) => &presentation.id,
-            Content::Scenario(cfg) => &cfg.id,
-            Content::Campaign(cfg) => &cfg.id,
-            Content::Style(cfg) => &cfg.id,
-            Content::Palette(cfg) => cfg.id.as_str(),
-            Content::Ship(cfg) => cfg.id.as_str(),
-            Content::Lesson(lesson) => &lesson.id,
-            Content::UiTheme(cfg) => &cfg.id,
-            Content::Item(design) => design.id.as_str(),
-            Content::Station(design) => design.id.as_str(),
-            Content::StartRole(role) => role.id.as_str(),
-            Content::Job(job) => job.id.as_str(),
-            Content::Cargo(table) => table.id.as_str(),
-            Content::Recipe(recipe) => recipe.id.as_str(),
-            Content::ResearchNode(node) => node.id.as_str(),
-            Content::Encounter(encounter) => encounter.id.as_str(),
-            Content::MusicTrack(track) => track.id.as_str(),
-        }
-    }
-
-    /// This item as a RON asset, or itself back for a gameplay kind, which
-    /// only `.nova` declares.
-    ///
-    /// # Errors
-    /// The item is gameplay.
-    pub fn into_ron(self) -> Result<RonAssetType, Content> {
-        Ok(match self {
-            Content::SectionPresentation(payload) => RonAssetType::SectionPresentation(payload),
-            Content::AsteroidPresentation(payload) => RonAssetType::AsteroidPresentation(payload),
-            Content::ShipPresentation(payload) => RonAssetType::ShipPresentation(payload),
-            Content::Campaign(payload) => RonAssetType::Campaign(payload),
-            Content::Style(payload) => RonAssetType::Style(payload),
-            Content::Lesson(payload) => RonAssetType::Lesson(payload),
-            Content::UiTheme(payload) => RonAssetType::UiTheme(payload),
-            Content::MusicTrack(payload) => RonAssetType::MusicTrack(payload),
-            gameplay @ (Content::Section(_)
-            | Content::Scenario(_)
-            | Content::Palette(_)
-            | Content::Ship(_)
-            | Content::Item(_)
-            | Content::Station(_)
-            | Content::StartRole(_)
-            | Content::Job(_)
-            | Content::Cargo(_)
-            | Content::Recipe(_)
-            | Content::ResearchNode(_)
-            | Content::Encounter(_)) => return Err(gameplay),
-        })
-    }
-
-    /// The payload's serde form, for a walk over its strings.
-    ///
-    /// # Errors
-    /// The payload does not serialize.
-    pub fn to_json(&self) -> Result<serde_json::Value, serde_json::Error> {
-        match self {
-            Content::Section(payload) => serde_json::to_value(payload),
-            Content::SectionPresentation(payload) => serde_json::to_value(payload),
-            Content::AsteroidPresentation(payload) => serde_json::to_value(payload),
-            Content::ShipPresentation(payload) => serde_json::to_value(payload),
-            Content::Scenario(payload) => serde_json::to_value(payload),
-            Content::Campaign(payload) => serde_json::to_value(payload),
-            Content::Style(payload) => serde_json::to_value(payload),
-            Content::Palette(payload) => serde_json::to_value(payload),
-            Content::Ship(payload) => serde_json::to_value(payload),
-            Content::Lesson(payload) => serde_json::to_value(payload),
-            Content::UiTheme(payload) => serde_json::to_value(payload),
-            Content::Item(payload) => serde_json::to_value(payload),
-            Content::Station(payload) => serde_json::to_value(payload),
-            Content::StartRole(payload) => serde_json::to_value(payload),
-            Content::Job(payload) => serde_json::to_value(payload),
-            Content::Cargo(payload) => serde_json::to_value(payload),
-            Content::Recipe(payload) => serde_json::to_value(payload),
-            Content::ResearchNode(payload) => serde_json::to_value(payload),
-            Content::Encounter(payload) => serde_json::to_value(payload),
-            Content::MusicTrack(payload) => serde_json::to_value(payload),
-        }
-    }
-
-    /// An item of this kind whose payload is `value`: the [`to_json`] form of
-    /// a payload after a walk changed it.
-    ///
-    /// # Errors
-    /// `value` is not a payload of this kind.
-    ///
-    /// [`to_json`]: Content::to_json
-    pub fn with_json(&self, value: serde_json::Value) -> Result<Content, serde_json::Error> {
-        use serde_json::from_value as payload;
-        Ok(match self {
-            Content::Section(_) => Content::Section(payload(value)?),
-            Content::SectionPresentation(_) => Content::SectionPresentation(payload(value)?),
-            Content::AsteroidPresentation(_) => Content::AsteroidPresentation(payload(value)?),
-            Content::ShipPresentation(_) => Content::ShipPresentation(payload(value)?),
-            Content::Scenario(_) => Content::Scenario(payload(value)?),
-            Content::Campaign(_) => Content::Campaign(payload(value)?),
-            Content::Style(_) => Content::Style(payload(value)?),
-            Content::Palette(_) => Content::Palette(payload(value)?),
-            Content::Ship(_) => Content::Ship(payload(value)?),
-            Content::Lesson(_) => Content::Lesson(payload(value)?),
-            Content::UiTheme(_) => Content::UiTheme(payload(value)?),
-            Content::Item(_) => Content::Item(payload(value)?),
-            Content::Station(_) => Content::Station(payload(value)?),
-            Content::StartRole(_) => Content::StartRole(payload(value)?),
-            Content::Job(_) => Content::Job(payload(value)?),
-            Content::Cargo(_) => Content::Cargo(payload(value)?),
-            Content::Recipe(_) => Content::Recipe(payload(value)?),
-            Content::ResearchNode(_) => Content::ResearchNode(payload(value)?),
-            Content::Encounter(_) => Content::Encounter(payload(value)?),
-            Content::MusicTrack(_) => Content::MusicTrack(payload(value)?),
-        })
-    }
-
-    /// The scenario this item is, or `None` for any other kind.
-    ///
-    /// A content file is heterogeneous, so a caller that wants the scenario out
-    /// of one otherwise writes a match over every kind to answer a question
-    /// about one - and has to revisit it each time a kind is added.
-    pub fn into_scenario(self) -> Option<ScenarioConfig> {
-        match self {
-            Content::Scenario(cfg) => Some(cfg),
-            _ => None,
-        }
-    }
 }
 
 /// One item of a `*.content.ron` file: an asset a mod authors beside its
@@ -398,21 +64,21 @@ impl Content {
 /// ([`ModdingLoaderError::NotRonAsset`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum RonAssetType {
-    /// See [`Content::SectionPresentation`].
+    /// Art, sounds, effects and turret rig for a `.nova` section.
     SectionPresentation(Box<SectionPresentation>),
-    /// See [`Content::AsteroidPresentation`].
+    /// Texture and destruction sound for a `.nova` asteroid.
     AsteroidPresentation(AsteroidPresentation),
-    /// See [`Content::ShipPresentation`].
+    /// Voice and hull alarm for a `.nova` ship or station.
     ShipPresentation(Box<ShipPresentation>),
-    /// See [`Content::Campaign`].
+    /// A named, ordered group of playable scenarios.
     Campaign(CampaignConfig),
-    /// See [`Content::Style`].
+    /// Hull cladding style and WFC rules.
     Style(ShipStyleConfig),
-    /// See [`Content::Lesson`].
+    /// One entry in the training handbook.
     Lesson(Lesson),
-    /// See [`Content::UiTheme`].
+    /// A UI palette and its widget paints and metrics.
     UiTheme(Box<UiThemeConfig>),
-    /// See [`Content::MusicTrack`].
+    /// A music asset, its playlist situations and license.
     MusicTrack(MusicTrackDesign),
 }
 
@@ -453,21 +119,6 @@ impl RonAssetType {
                 id: style.id.clone(),
             }),
             _ => None,
-        }
-    }
-}
-
-impl From<RonAssetType> for Content {
-    fn from(asset: RonAssetType) -> Self {
-        match asset {
-            RonAssetType::SectionPresentation(payload) => Content::SectionPresentation(payload),
-            RonAssetType::AsteroidPresentation(payload) => Content::AsteroidPresentation(payload),
-            RonAssetType::ShipPresentation(payload) => Content::ShipPresentation(payload),
-            RonAssetType::Campaign(payload) => Content::Campaign(payload),
-            RonAssetType::Style(payload) => Content::Style(payload),
-            RonAssetType::Lesson(payload) => Content::Lesson(payload),
-            RonAssetType::UiTheme(payload) => Content::UiTheme(payload),
-            RonAssetType::MusicTrack(payload) => Content::MusicTrack(payload),
         }
     }
 }
@@ -733,7 +384,7 @@ impl AssetLoader for NovaAssetLoader {
     }
 }
 
-/// Bevy [`AssetLoader`] for `*.content.ron` files (a RON `Vec<`[`Content`]`>`).
+/// Bevy [`AssetLoader`] for `*.content.ron` files, a RON list of [`RonAssetType`].
 #[derive(Default, TypePath)]
 pub struct ContentAssetLoader;
 

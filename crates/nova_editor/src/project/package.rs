@@ -17,13 +17,14 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*, ui_widgets::Activate};
 use nova_assets::{
+    draft::prelude::AssetDraft,
     items::{item_pack_faults, ItemPack},
-    merge_content_bundles,
+    merge_draft_bundles,
     mod_cache::prelude::is_safe_id,
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
 use nova_gameplay::prelude::{GameItems, GameRecipes, GameResearchTree, ResearchNodeDesign};
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_modding::prelude::BASE_MOD_ID;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{FactionPaletteConfig, GameStyles, SectionConfig};
 use nova_training::prelude::{lint_lessons, LessonSeverity};
@@ -143,15 +144,15 @@ fn lint_judged(
     own: &str,
     data: &ProjectData,
     packs: &[VisiblePack],
-    judged: impl Fn(&Content) -> bool,
+    judged: impl Fn(&AssetDraft) -> bool,
 ) -> Vec<Problem> {
-    let own_items: Vec<&Content> = data.items().collect();
-    let lists: Vec<Vec<&Content>> = packs
+    let own_items: Vec<&AssetDraft> = data.items().collect();
+    let lists: Vec<Vec<&AssetDraft>> = packs
         .iter()
         .map(|pack| pack.contents())
         .chain(std::iter::once(own_items.clone()))
         .collect();
-    let outcome = merge_content_bundles(lists.iter().map(|items| items.iter().copied()));
+    let outcome = merge_draft_bundles(lists.iter().map(|items| items.iter().copied()));
     let mut found: Vec<Problem> = outcome.conflicts.iter().map(error).collect();
     for rules in packs
         .iter()
@@ -211,7 +212,7 @@ fn lint_judged(
     let mut issues: Vec<LintIssue> = Vec::new();
     for item in own_items.iter().filter(|item| judged(item)) {
         match item {
-            Content::Section(config) => {
+            AssetDraft::Section(config) => {
                 issues.extend(lint_section_config(config, own));
                 issues.extend(lint_section_recipe(
                     config,
@@ -229,7 +230,7 @@ fn lint_judged(
                     own,
                 ));
             }
-            Content::Scenario(scenario) => issues.extend(lint_scenario(
+            AssetDraft::Scenario(scenario) => issues.extend(lint_scenario(
                 scenario,
                 &sections,
                 &ships,
@@ -239,8 +240,8 @@ fn lint_judged(
                 &styles,
                 &asteroids,
             )),
-            Content::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
-            Content::Style(style) => {
+            AssetDraft::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
+            AssetDraft::Style(style) => {
                 if let Err(faults) = style.compile_greebles() {
                     found.extend(
                         faults
@@ -249,13 +250,13 @@ fn lint_judged(
                     );
                 }
             }
-            Content::Palette(palette) => found.extend(
+            AssetDraft::Palette(palette) => found.extend(
                 palette
                     .faults()
                     .iter()
                     .map(|fault| error(format!("palette {}: {fault}", palette.id))),
             ),
-            Content::Ship(ship) => issues.extend(lint_ship_design_config(
+            AssetDraft::Ship(ship) => issues.extend(lint_ship_design_config(
                 ship,
                 &sections,
                 &items,
@@ -263,8 +264,8 @@ fn lint_judged(
             )),
             // Project data holds no station design: RON refuses the kind and
             // the `.nova` lift keeps a station a declaration.
-            Content::Station(_) => {}
-            Content::StartRole(role) => issues.extend(lint_start_role(
+            AssetDraft::Station(_) => {}
+            AssetDraft::StartRole(role) => issues.extend(lint_start_role(
                 role,
                 &ships,
                 &sections,
@@ -274,13 +275,13 @@ fn lint_judged(
                 role.id.as_str(),
                 |id| outcome.job_designs.contains_key(id),
             )),
-            Content::Job(job) => found.extend(job.faults(&items).into_iter().map(error)),
-            Content::Cargo(profile) => found.extend(
+            AssetDraft::Job(job) => found.extend(job.faults(&items).into_iter().map(error)),
+            AssetDraft::Cargo(profile) => found.extend(
                 nova_assets::items::cargo_faults(profile, &items)
                     .into_iter()
                     .map(|fault| error(format!("cargo {}: {fault}", profile.id))),
             ),
-            Content::UiTheme(theme) => found.extend(
+            AssetDraft::UiTheme(theme) => found.extend(
                 lint_theme(theme, &outcome.ui_themes)
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
@@ -290,22 +291,22 @@ fn lint_judged(
             // A presentation is judged against the `.nova` section it dresses,
             // which the editor does not compile: `content lint` and the load
             // judge it.
-            Content::SectionPresentation(_)
-            | Content::AsteroidPresentation(_)
-            | Content::ShipPresentation(_)
-            | Content::Lesson(_)
-            | Content::Item(_)
-            | Content::Recipe(_)
-            | Content::ResearchNode(_)
-            | Content::Encounter(_)
-            | Content::MusicTrack(_) => {}
+            AssetDraft::SectionPresentation(_)
+            | AssetDraft::AsteroidPresentation(_)
+            | AssetDraft::ShipPresentation(_)
+            | AssetDraft::Lesson(_)
+            | AssetDraft::Item(_)
+            | AssetDraft::Recipe(_)
+            | AssetDraft::ResearchNode(_)
+            | AssetDraft::Encounter(_)
+            | AssetDraft::MusicTrack(_) => {}
         }
     }
     let lessons = own_items
         .iter()
         .filter(|item| judged(item))
         .filter_map(|item| match item {
-            Content::Lesson(lesson) => Some(lesson),
+            AssetDraft::Lesson(lesson) => Some(lesson),
             _ => None,
         });
     found.extend(
@@ -352,11 +353,11 @@ fn lint_judged(
 /// its catalog has that the catalog without it does not. A generator-only fault
 /// reaches the player as a world that does not arm, so it is said here.
 fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Problem> {
-    let sections_of = |items: &[&Content]| -> Vec<SectionConfig> {
+    let sections_of = |items: &[&AssetDraft]| -> Vec<SectionConfig> {
         items
             .iter()
             .filter_map(|item| match item {
-                Content::Section(config) => Some(config.as_ref().clone()),
+                AssetDraft::Section(config) => Some(config.as_ref().clone()),
                 _ => None,
             })
             .collect()
@@ -378,9 +379,9 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         .collect();
     // The palettes the merge would hold, overlaid last-wins by id: the world
     // arms only over enough of them.
-    let overlay = |palettes: &mut Vec<FactionPaletteConfig>, items: &[&Content]| {
+    let overlay = |palettes: &mut Vec<FactionPaletteConfig>, items: &[&AssetDraft]| {
         for item in items {
-            if let Content::Palette(palette) = item {
+            if let AssetDraft::Palette(palette) = item {
                 match palettes.iter_mut().find(|held| held.id == palette.id) {
                     Some(held) => *held = palette.clone(),
                     None => palettes.push(palette.clone()),
@@ -391,9 +392,9 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     // The research tree the merge would hold, in load order, an override
     // in the place of the node it replaces: its root opens the parts every
     // civilization knows.
-    let overlay_research = |nodes: &mut Vec<ResearchNodeDesign>, items: &[&Content]| {
+    let overlay_research = |nodes: &mut Vec<ResearchNodeDesign>, items: &[&AssetDraft]| {
         for item in items {
-            if let Content::ResearchNode(node) = item {
+            if let AssetDraft::ResearchNode(node) = item {
                 match nodes.iter_mut().find(|held| held.id == node.id) {
                     Some(held) => *held = node.clone(),
                     None => nodes.push(node.clone()),
@@ -407,11 +408,11 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         overlay(&mut palettes, &pack.contents());
         overlay_research(&mut nodes, &pack.contents());
     }
-    let recipes = |items: &[&Content]| -> Vec<_> {
+    let recipes = |items: &[&AssetDraft]| -> Vec<_> {
         items
             .iter()
             .filter_map(|item| match item {
-                Content::Recipe(recipe) => Some(recipe.clone()),
+                AssetDraft::Recipe(recipe) => Some(recipe.clone()),
                 _ => None,
             })
             .collect()
@@ -443,7 +444,7 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         &nodes,
         &GameRecipes::new(recipe_designs.iter().cloned()),
     );
-    let own_items: Vec<&Content> = data.items().collect();
+    let own_items: Vec<&AssetDraft> = data.items().collect();
     parts.push(ShipPartPack {
         id: own.to_string(),
         dependencies: with_base(&data.meta.dependencies, own),
@@ -473,7 +474,10 @@ pub(crate) fn asset_findings(own: &str, data: &ProjectData, index: &AssetIndex) 
     let mut found = lint_judged(own, data, &packs, |item| {
         !matches!(
             item,
-            Content::Scenario(_) | Content::Ship(_) | Content::Station(_) | Content::Lesson(_)
+            AssetDraft::Scenario(_)
+                | AssetDraft::Ship(_)
+                | AssetDraft::Station(_)
+                | AssetDraft::Lesson(_)
         )
     });
     found.extend(ship_part_findings(own, data, &packs));
@@ -515,7 +519,7 @@ pub(crate) fn asset_faults(world: &mut World) -> Vec<String> {
 
 /// What the item rule says about `own` beside `packs`.
 fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Problem> {
-    let held: Vec<(&str, &[String], Vec<&Content>)> = packs
+    let held: Vec<(&str, &[String], Vec<&AssetDraft>)> = packs
         .iter()
         .map(|pack| (pack.id, pack.dependencies, pack.contents()))
         .chain(std::iter::once((
@@ -532,42 +536,42 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
             items: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Item(design) => Some(design),
+                    AssetDraft::Item(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             recipes: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Recipe(design) => Some(design),
+                    AssetDraft::Recipe(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             research_nodes: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::ResearchNode(design) => Some(design),
+                    AssetDraft::ResearchNode(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             encounters: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Encounter(design) => Some(design),
+                    AssetDraft::Encounter(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             music_tracks: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::MusicTrack(design) => Some(design),
+                    AssetDraft::MusicTrack(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             sections: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Section(config) => Some(config.as_ref()),
+                    AssetDraft::Section(config) => Some(config.as_ref()),
                     _ => None,
                 })
                 .collect(),

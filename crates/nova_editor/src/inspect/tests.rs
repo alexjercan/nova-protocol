@@ -2666,7 +2666,7 @@ fn a_spawn_rotation_is_three_degree_boxes_written_one_at_a_time() {
 }
 
 /// The form of `kind` from the stand-in content, as the bench holds it.
-fn form_of(kind: &str) -> nova_modding::prelude::Content {
+fn form_of(kind: &str) -> nova_assets::draft::prelude::AssetDraft {
     crate::project::tests::one_of_every_other_kind()
         .into_iter()
         .find(|item| item.kind() == kind)
@@ -2674,7 +2674,7 @@ fn form_of(kind: &str) -> nova_modding::prelude::Content {
 }
 
 /// The rows of `item`'s form.
-fn form_rows_of(item: &nova_modding::prelude::Content) -> Vec<InspectorRow> {
+fn form_rows_of(item: &nova_assets::draft::prelude::AssetDraft) -> Vec<InspectorRow> {
     asset_rows(item, &Default::default())
 }
 

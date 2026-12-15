@@ -5,10 +5,12 @@
 use std::sync::Arc;
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME};
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME},
+};
 use nova_gameplay::prelude::ItemDesignId;
 use nova_lang::ast::{Decl, EventHandler, SlashId};
-use nova_modding::prelude::Content;
 use nova_ship::prelude::LinkPoint;
 use nova_ui::theme::PHOSPHOR_THEME_ID;
 
@@ -51,28 +53,28 @@ fn word(kind: &str) -> String {
 }
 
 /// `item` under `id`, and nothing else about it changed.
-pub(crate) fn with_id(item: &mut Content, id: &str) {
+pub(crate) fn with_id(item: &mut AssetDraft, id: &str) {
     match item {
-        Content::Section(config) => config.base.id = id.to_string(),
-        Content::SectionPresentation(presentation) => presentation.id = id.to_string(),
-        Content::AsteroidPresentation(presentation) => presentation.id = id.to_string(),
-        Content::ShipPresentation(presentation) => presentation.id = id.to_string(),
-        Content::Campaign(config) => config.id = id.to_string(),
-        Content::Style(config) => config.id = id.to_string(),
-        Content::Palette(config) => config.id = id.into(),
-        Content::UiTheme(config) => config.id = id.to_string(),
-        Content::Item(design) => design.id = ItemDesignId::from(id),
-        Content::StartRole(role) => role.id = id.into(),
-        Content::Job(job) => job.id = id.into(),
-        Content::Cargo(profile) => profile.id = id.into(),
-        Content::Recipe(recipe) => recipe.id = id.into(),
-        Content::Encounter(encounter) => encounter.id = id.into(),
-        Content::MusicTrack(track) => track.id = id.into(),
-        Content::Ship(design) => design.id = id.into(),
-        Content::Scenario(_)
-        | Content::Station(_)
-        | Content::Lesson(_)
-        | Content::ResearchNode(_) => {}
+        AssetDraft::Section(config) => config.base.id = id.to_string(),
+        AssetDraft::SectionPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::AsteroidPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::ShipPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::Campaign(config) => config.id = id.to_string(),
+        AssetDraft::Style(config) => config.id = id.to_string(),
+        AssetDraft::Palette(config) => config.id = id.into(),
+        AssetDraft::UiTheme(config) => config.id = id.to_string(),
+        AssetDraft::Item(design) => design.id = ItemDesignId::from(id),
+        AssetDraft::StartRole(role) => role.id = id.into(),
+        AssetDraft::Job(job) => job.id = id.into(),
+        AssetDraft::Cargo(profile) => profile.id = id.into(),
+        AssetDraft::Recipe(recipe) => recipe.id = id.into(),
+        AssetDraft::Encounter(encounter) => encounter.id = id.into(),
+        AssetDraft::MusicTrack(track) => track.id = id.into(),
+        AssetDraft::Ship(design) => design.id = id.into(),
+        AssetDraft::Scenario(_)
+        | AssetDraft::Station(_)
+        | AssetDraft::Lesson(_)
+        | AssetDraft::ResearchNode(_) => {}
     }
 }
 
@@ -84,7 +86,7 @@ fn mint_id(project: &ModProject, kind: &str, stem: &str) -> String {
 }
 
 /// Add `item` to the mod and open it, as one step.
-pub(crate) fn add_and_open(world: &mut World, label: String, item: Content) {
+pub(crate) fn add_and_open(world: &mut World, label: String, item: AssetDraft) {
     project_step(world, label, move |world| {
         crate::project::trail::leave_stop(world);
         let mut project = world.resource_mut::<ModProject>();
@@ -123,16 +125,16 @@ fn add_item_use_and_open(world: &mut World, label: &'static str, handler: EventH
 }
 
 /// `item` under the name `name`, for the kinds that carry one.
-fn with_name(item: &mut Content, name: &str) {
+fn with_name(item: &mut AssetDraft, name: &str) {
     let held = match item {
-        Content::Section(config) => &mut config.base.name,
-        Content::Campaign(config) => &mut config.name,
-        Content::Style(config) => &mut config.name,
-        Content::Palette(config) => &mut config.name,
-        Content::UiTheme(config) => &mut config.name,
-        Content::Item(design) => &mut design.name,
-        Content::StartRole(role) => &mut role.name,
-        Content::Ship(design) => &mut design.name,
+        AssetDraft::Section(config) => &mut config.base.name,
+        AssetDraft::Campaign(config) => &mut config.name,
+        AssetDraft::Style(config) => &mut config.name,
+        AssetDraft::Palette(config) => &mut config.name,
+        AssetDraft::UiTheme(config) => &mut config.name,
+        AssetDraft::Item(design) => &mut design.name,
+        AssetDraft::StartRole(role) => &mut role.name,
+        AssetDraft::Ship(design) => &mut design.name,
         _ => return,
     };
     *held = name.to_string();
@@ -180,7 +182,7 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
     let name = new_name(kind, section);
     // A root theme must set every role, and the form cannot write roles, so
     // a new theme derives from the stock one and overrides what it changes.
-    if let Content::UiTheme(theme) = &mut item {
+    if let AssetDraft::UiTheme(theme) = &mut item {
         theme.inherit = Some(PHOSPHOR_THEME_ID.to_string());
     }
     let id = mint_id(world.resource::<ModProject>(), kind, &name);
@@ -250,7 +252,7 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
         .data
         .items()
         .find(|item| item.id() == id && item.kind() != kind)
-        .map(Content::kind)
+        .map(AssetDraft::kind)
         .or_else(|| {
             project
                 .data
@@ -341,7 +343,7 @@ fn renamed_items(
     data: &ProjectData,
     id: &str,
     new: &str,
-) -> Result<Vec<(usize, usize, Content)>, String> {
+) -> Result<Vec<(usize, usize, AssetDraft)>, String> {
     let change = |leaf: &str| (leaf == id).then(|| new.to_string());
     let mut renamed = Vec::new();
     let mut keyed = Vec::new();
@@ -418,7 +420,7 @@ pub(crate) fn add_socket(world: &mut World) {
     let Some(root) = world.resource::<EditContext>().scenario() else {
         return;
     };
-    let Some(Content::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
+    let Some(AssetDraft::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
         refuse(world, "only a section has sockets");
         return;
     };
@@ -460,13 +462,13 @@ pub(crate) fn set_collider(world: &mut World, shape: &str) {
         return;
     };
     let mut held = match world.get::<AssetNode>(root) {
-        Some(node @ AssetNode(Content::Section(_))) => node.clone(),
+        Some(node @ AssetNode(AssetDraft::Section(_))) => node.clone(),
         _ => {
             refuse(world, "open a section to set its collider");
             return;
         }
     };
-    let had = matches!(&held.0, Content::Section(config) if config.base.collider.is_some());
+    let had = matches!(&held.0, AssetDraft::Section(config) if config.base.collider.is_some());
     if let Err(fault) = set_item_text(&mut held.0, AssetTextType::ColliderShape, shape) {
         refuse(world, fault);
         return;
@@ -544,7 +546,7 @@ pub(crate) fn import_mesh(world: &mut World, path: &str) {
     let bench = root.filter(|root| {
         world
             .get::<AssetNode>(*root)
-            .is_some_and(|node| matches!(node.0, Content::Section(_)))
+            .is_some_and(|node| matches!(node.0, AssetDraft::Section(_)))
     });
     let Some(root) = bench else {
         refuse(world, "open a section to import a mesh");
@@ -571,7 +573,7 @@ pub(crate) fn import_mesh(world: &mut World, path: &str) {
     let Some(mut held) = world.get::<AssetNode>(root).cloned() else {
         return;
     };
-    if let Content::Section(config) = &mut held.0 {
+    if let AssetDraft::Section(config) = &mut held.0 {
         if let Err(fault) = set_mesh(&mut config.kind, &mesh) {
             refuse(world, fault);
             return;

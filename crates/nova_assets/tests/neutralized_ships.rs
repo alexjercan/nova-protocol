@@ -46,7 +46,7 @@ fn scenario_from(nova: &str) -> ScenarioConfig {
         .content
         .into_iter()
         .find_map(|c| match c {
-            nova_modding::prelude::Content::Scenario(s) => Some(s),
+            nova_assets::draft::prelude::AssetDraft::Scenario(s) => Some(s),
             _ => None,
         })
         .expect("content contains a Scenario")

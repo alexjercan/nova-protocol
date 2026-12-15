@@ -44,7 +44,7 @@ for responsibilities and the dependency graph.
 | `nova_events` | Shared game-event kinds + entity identity components (gameplay <-> scenario). |
 | `nova_events_macros` | The `EventKind` derive behind `nova_events`' engine events. Its only consumer is `nova_events`. |
 | `nova_assets` | `bevy_asset_loader` setup; loads glb/textures/shaders/sounds; owns the mod merge, safe mode (a broken optional mod is disabled, not fatal, except during a scenario) + prefs. |
-| `nova_modding` | Bundle/content/catalog asset loaders, the `RonAssetType` content-file enum and the in-memory `Content` union. |
+| `nova_modding` | Bundle/content/catalog asset loaders, the `RonAssetType` presentation file enum. |
 | `nova_mod_format` | Pure serde types for the mod formats (engine-free); re-exported by `nova_modding`. The static mod portal is built by `scripts/gen-portal.py`. |
 | `nova_editor` | The Mod Editor (`NovaEditorPlugin`), shown in `GameMode::Sandbox`. |
 | `nova_menu` | Main menu + the ESC pause overlay; hands off to `Playing`. New Game opens the world seed modal first. |

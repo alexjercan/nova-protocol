@@ -4,12 +4,11 @@
 use std::sync::Arc;
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
-use nova_assets::{mod_cache, prelude::ModQuarantine};
+use nova_assets::{draft::prelude::AssetDraft, mod_cache, prelude::ModQuarantine};
 use nova_gameplay::prelude::{
     ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType,
     ResearchNodeDesign, ResearchNodeDesignId,
 };
-use nova_modding::prelude::Content;
 use nova_ship::prelude::{
     GameSections, LinkPoint, SectionCollider, SectionConfig, SectionKind, ThrusterSectionConfig,
 };
@@ -62,7 +61,7 @@ const FACES: [(Vec3, &str); 6] = [
 ];
 
 /// A one-cell hull with a socket on each face.
-fn test_hull(app: &mut App) -> Content {
+fn test_hull(app: &mut App) -> AssetDraft {
     let mut config = blank_section("Hull").expect("a hull has a blank");
     let namespace = app
         .world()
@@ -82,7 +81,7 @@ fn test_hull(app: &mut App) -> Content {
             normal: *normal,
         })
         .collect();
-    Content::Section(Box::new(config))
+    AssetDraft::Section(Box::new(config))
 }
 
 /// Put a research node that opens `hull` in the file that holds it: the merge
@@ -133,7 +132,7 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
         .find(|file| file.items.iter().any(|item| item.id() == hull))
         .expect("a file holds the hull");
     if parent.is_none() {
-        file.items.push(Arc::new(Content::Item(ItemDesign {
+        file.items.push(Arc::new(AssetDraft::Item(ItemDesign {
             id: item_id,
             name: "Plain Plate".to_string(),
             about: "A plain plate.".to_string(),
@@ -143,8 +142,8 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
             craft_only: false,
         })));
     }
-    file.items.push(Arc::new(Content::Recipe(recipe)));
-    file.items.push(Arc::new(Content::ResearchNode(node)));
+    file.items.push(Arc::new(AssetDraft::Recipe(recipe)));
+    file.items.push(Arc::new(AssetDraft::ResearchNode(node)));
 }
 
 /// Open a new mod `id` holding the test hull on the bench, and say its id.
@@ -165,7 +164,7 @@ fn root(app: &App) -> Entity {
 }
 
 /// The item on the bench as the file will hold it.
-fn lowered(app: &App) -> Content {
+fn lowered(app: &App) -> AssetDraft {
     lowered_item(app.world(), root(app)).expect("an item is on the bench")
 }
 
@@ -185,7 +184,7 @@ fn socket(app: &mut App, id: &str) -> Entity {
 }
 
 /// Change the item on the bench and commit it, as an Inspector row does.
-fn edit(app: &mut App, label: &'static str, change: impl FnOnce(&mut Content)) {
+fn edit(app: &mut App, label: &'static str, change: impl FnOnce(&mut AssetDraft)) {
     let node = root(app);
     let mut held = app
         .world_mut()
@@ -204,7 +203,7 @@ fn a_built_section_round_trips_through_save_and_reopen_equal() {
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_bench");
     edit(&mut app, "Edit Section", |item| {
-        if let Content::Section(config) = item {
+        if let AssetDraft::Section(config) = item {
             config.base.name = "Long Spar".to_string();
             config.base.health = 250.0;
             config.base.collider = Some(SectionCollider::Cuboid {
@@ -260,7 +259,7 @@ fn an_item_nobody_edited_lowers_equal_to_what_was_lifted() {
     let mut app = project_app();
     new_mod(&mut app, "editor_lift");
     let shipped = one_of_every_other_kind();
-    let held: Vec<&Content> = shipped.iter().collect();
+    let held: Vec<&AssetDraft> = shipped.iter().collect();
     let mut oblique = held
         .iter()
         .find_map(|item| section_of(item))
@@ -270,7 +269,7 @@ fn an_item_nobody_edited_lowers_equal_to_what_was_lifted() {
     for item in held
         .into_iter()
         .cloned()
-        .chain([Content::Section(Box::new(oblique))])
+        .chain([AssetDraft::Section(Box::new(oblique))])
     {
         // A ship opens as a ship's document, not on the bench: see
         // `an_unedited_ship_design_writes_back_unchanged`.
@@ -503,7 +502,7 @@ fn a_repair_rule_follows_the_item_rename_and_still_prevents_deletion() {
     let mut item = one_of_every_other_kind()
         .into_iter()
         .find_map(|item| match item {
-            Content::Item(item) => Some(item),
+            AssetDraft::Item(item) => Some(item),
             _ => None,
         })
         .expect("base authors items");
@@ -515,7 +514,7 @@ fn a_repair_rule_follows_the_item_rename_and_still_prevents_deletion() {
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
         let data = project.edit();
-        data.add_item(Content::Item(item), "repairs.nova");
+        data.add_item(AssetDraft::Item(item), "repairs.nova");
         let file = data
             .files
             .iter_mut()
@@ -648,7 +647,7 @@ fn an_error_in_a_section_stops_save() {
     save_project(app.world_mut());
 
     edit(&mut app, "Edit Health", |item| {
-        if let Content::Section(config) = item {
+        if let AssetDraft::Section(config) = item {
             config.base.health = -5.0;
         }
     });
@@ -695,7 +694,7 @@ fn a_ship_part_fault_is_a_problem_at_edit_time() {
     load_bundle(&mut app, "base", &[]);
     section_mod(&mut app, "editor_lanes");
     edit(&mut app, "Edit Kind", |item| {
-        if let Content::Section(config) = item {
+        if let AssetDraft::Section(config) = item {
             config.kind = SectionKind::Thruster(ThrusterSectionConfig {
                 magnitude: 1.0,
                 ..default()
@@ -809,7 +808,7 @@ fn each_form_kind_round_trips_equal() {
 fn the_text_rows_read_back_what_was_typed() {
     let mut item = one_of_every_other_kind()
         .into_iter()
-        .find(|item| matches!(item, Content::Section(_)))
+        .find(|item| matches!(item, AssetDraft::Section(_)))
         .expect("the shipped content holds a section");
 
     set_item_text(&mut item, AssetTextType::ColliderShape, "Sphere").expect("it takes");
@@ -818,7 +817,7 @@ fn the_text_rows_read_back_what_was_typed() {
 }
 
 /// The first shipped item of `kind`.
-fn shipped(kind: &str) -> Content {
+fn shipped(kind: &str) -> AssetDraft {
     one_of_every_other_kind()
         .into_iter()
         .find(|item| item.kind() == kind)
@@ -828,7 +827,7 @@ fn shipped(kind: &str) -> Content {
 /// `item`'s `list` after `edits`, each written back; the first refusal stops
 /// it.
 fn list_after(
-    item: &mut Content,
+    item: &mut AssetDraft,
     list: AssetListType,
     known: &[&str],
     edits: &[ListEditType],
@@ -1019,12 +1018,12 @@ fn an_import_of_the_same_bytes_keeps_the_file_on_disk() {
 }
 
 /// The first item of `kind` the shipped content holds, under `id`.
-fn item_named(id: &str) -> Content {
+fn item_named(id: &str) -> AssetDraft {
     let mut item = one_of_every_other_kind()
         .into_iter()
         .find(|item| item.kind() == "item")
         .expect("the base content holds an item");
-    if let Content::Item(design) = &mut item {
+    if let AssetDraft::Item(design) = &mut item {
         design.id = ItemDesignId::from(id);
     }
     item
@@ -1042,7 +1041,7 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
         let held = project.edit();
         held.add_item(item_named(part), &file);
         held.add_item(
-            Content::Recipe(RecipeDesign {
+            AssetDraft::Recipe(RecipeDesign {
                 id: "original/assembly".into(),
                 inputs: vec![(part.into(), 2)],
                 output: RecipeOutput::Section(id),
@@ -1057,7 +1056,7 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
     let recipe = copy
         .items()
         .find_map(|item| match item {
-            Content::Recipe(recipe) => Some(recipe),
+            AssetDraft::Recipe(recipe) => Some(recipe),
             _ => None,
         })
         .expect("the assembly came");
@@ -1235,7 +1234,7 @@ fn a_file_in_use_is_not_deleted_and_the_refusal_names_the_user() {
 }
 
 /// `text` typed into the form field at `path` of `item`.
-fn typed(item: &mut Content, path: &[&str], text: &str) -> Result<(), String> {
+fn typed(item: &mut AssetDraft, path: &[&str], text: &str) -> Result<(), String> {
     let path: Vec<PathStep> = path
         .iter()
         .map(|step| match step.parse::<usize>() {
@@ -1294,8 +1293,8 @@ fn a_form_number_wears_what_its_owning_type_declares() {
 #[test]
 fn a_zero_item_target_price_is_a_fault() {
     let mut item = shipped("item");
-    let set_price = |item: &mut Content, price: Option<u32>| {
-        let Content::Item(design) = item else {
+    let set_price = |item: &mut AssetDraft, price: Option<u32>| {
+        let AssetDraft::Item(design) = item else {
             unreachable!("an item");
         };
         design.target_price_cr = price;
@@ -1340,7 +1339,7 @@ fn a_goal_step_switched_to_another_kind_keeps_its_count() {
     let in_step = |row: &InspectorRow, index: usize| {
         row.path.starts_with(&steps) && row.path.get(2) == Some(&PathStep::Item(index))
     };
-    let Content::StartRole(held) = &role else {
+    let AssetDraft::StartRole(held) = &role else {
         unreachable!("a start role");
     };
     let count = held.goal.steps.len();

@@ -11,7 +11,7 @@
 //!
 //! The four pieces:
 //!
-//! - [`config`] - the serde format a `Content::UiTheme` item carries;
+//! - [`config`] - the serde format a `RonAssetType::UiTheme` item carries;
 //! - [`resolve`] - the inheritance walk, the palette resolution, and
 //!   [`ActiveUiTheme`], the complete paint table the widgets read;
 //! - [`base`] - the two shipped themes, as builders `content gen` serializes;

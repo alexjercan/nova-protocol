@@ -14,12 +14,12 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
+use nova_assets::{draft::prelude::AssetDraft, prelude::*};
 use nova_events::units::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::{AssetRef, GameStates, RecipeDesign, RecipeOutput};
 use nova_modding::prelude::{
-    BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
-    NovaFileAsset, NovaModdingPlugin,
+    BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta, NovaFileAsset,
+    NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     BaseScenarioObjectConfig, ContentIssues, EventActionConfig, EventConfig, GameScenarios,
@@ -86,7 +86,7 @@ fn bundle_entry(
     id: &str,
     base: bool,
     dependencies: &[&str],
-    items: Vec<Content>,
+    items: Vec<AssetDraft>,
 ) -> CatalogEntry {
     let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
     let content = app
@@ -152,8 +152,8 @@ fn merge(app: &mut App, entries: Vec<CatalogEntry>) {
 }
 
 /// A mining section with a NaN reach, which the section gate refuses.
-fn bad_miner(id: &str) -> Content {
-    Content::Section(Box::new(SectionConfig {
+fn bad_miner(id: &str) -> AssetDraft {
+    AssetDraft::Section(Box::new(SectionConfig {
         base: BaseSectionConfig {
             id: id.to_string(),
             health: 10.0,
@@ -175,8 +175,8 @@ fn bad_miner(id: &str) -> Content {
 }
 
 /// A well-formed hull section.
-fn hull(id: &str) -> Content {
-    Content::Section(Box::new(SectionConfig {
+fn hull(id: &str) -> AssetDraft {
+    AssetDraft::Section(Box::new(SectionConfig {
         base: BaseSectionConfig {
             id: id.to_string(),
             health: 100.0,
@@ -188,14 +188,14 @@ fn hull(id: &str) -> Content {
 }
 
 /// A catalog ship built on a hull and one prototype section.
-fn ship_on(id: &str, hull_id: &str, section_id: &str) -> Content {
+fn ship_on(id: &str, hull_id: &str, section_id: &str) -> AssetDraft {
     let placed = |id: &str, z: f32| SpaceshipSectionConfig {
         id: id.into(),
         position: Vec3::new(0.0, 0.0, z),
         rotation: Quat::IDENTITY,
         source: SectionSource::prototype(id),
     };
-    Content::Ship(ShipDesignPrototype {
+    AssetDraft::Ship(ShipDesignPrototype {
         id: id.into(),
         name: id.to_string(),
         design: ShipDesign {
@@ -206,8 +206,8 @@ fn ship_on(id: &str, hull_id: &str, section_id: &str) -> Content {
 }
 
 /// A scenario that spawns the catalog ship `ship` on start.
-fn scenario_spawning(id: &str, ship: &str) -> Content {
-    Content::Scenario(ScenarioConfig {
+fn scenario_spawning(id: &str, ship: &str) -> AssetDraft {
+    AssetDraft::Scenario(ScenarioConfig {
         events: vec![ScenarioEventConfig {
             label: None,
             position: None,
@@ -328,11 +328,11 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
 fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
     let mut app = headless_app();
     let base = shipped_base(&mut app);
-    let Content::Section(mut section) = hull("badkeep/badkeep_hull") else {
+    let AssetDraft::Section(mut section) = hull("badkeep/badkeep_hull") else {
         unreachable!("`hull` builds a section");
     };
     section.base.strip_keep = Some("base/Frame".into());
-    let recipe = Content::Recipe(RecipeDesign {
+    let recipe = AssetDraft::Recipe(RecipeDesign {
         id: "badkeep/assembly".into(),
         inputs: vec![("base/Panel".into(), 1)],
         output: RecipeOutput::Section(section.base.id.clone()),
@@ -343,7 +343,7 @@ fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
         "badkeep",
         false,
         &[],
-        vec![Content::Section(section), recipe],
+        vec![AssetDraft::Section(section), recipe],
     );
     merge(&mut app, vec![base, badkeep]);
 
@@ -469,14 +469,14 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
 /// A catalog ship with one section id repeated twice - refused by the D-T7
 /// id-rule gate (`section_id_errors`) before any section prototype is even
 /// looked up.
-fn ship_with_duplicate_section_id(id: &str, hull: &str) -> Content {
+fn ship_with_duplicate_section_id(id: &str, hull: &str) -> AssetDraft {
     let placed = |section_id: &str, z: f32| SpaceshipSectionConfig {
         id: section_id.into(),
         position: Vec3::new(0.0, 0.0, z),
         rotation: Quat::IDENTITY,
         source: SectionSource::prototype(hull),
     };
-    Content::Ship(ShipDesignPrototype {
+    AssetDraft::Ship(ShipDesignPrototype {
         id: id.into(),
         name: id.to_string(),
         design: ShipDesign {

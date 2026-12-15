@@ -151,7 +151,7 @@ pub struct ScenarioPulseSystems;
 /// A campaign owns the ORDERED list of its member scenario ids (see
 /// [`CampaignConfig`]); this registry is the single source of truth the
 /// Scenarios picker reads to render collapsible campaign groups and to launch
-/// any member. Written by the bundle merge from the merged `Content::Campaign`
+/// any member. Written by the bundle merge from the merged `RonAssetType::Campaign`
 /// items, mirroring [`GameScenarios`].
 #[derive(Resource, Clone, Debug, Deref, DerefMut, Default)]
 pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
@@ -214,7 +214,7 @@ pub struct ScenarioStartFailureReport {
 
 /// A campaign: a named, ORDERED sequence of member scenario ids.
 ///
-/// A campaign is a first-class content entity (`Content::Campaign`, in
+/// A campaign is a first-class content entity (`RonAssetType::Campaign`, in
 /// nova_modding) that owns its full membership - the single source of truth for
 /// which scenarios belong to it and in what order. Membership is the explicit
 /// `scenarios` list, so the order is unambiguous (the Vec order) and a chapter

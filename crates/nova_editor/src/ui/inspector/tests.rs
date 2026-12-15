@@ -2152,7 +2152,7 @@ fn a_palette_pick_overrides_its_entry_and_refuses_an_alpha() {
     let mut app = inspector_app();
     let theme = app
         .world_mut()
-        .spawn(AssetNode(Content::UiTheme(Box::new(
+        .spawn(AssetNode(AssetDraft::UiTheme(Box::new(
             nova_ui::theme::UiThemeConfig {
                 id: "t/derived".to_string(),
                 name: "Derived".to_string(),
@@ -2182,7 +2182,7 @@ fn a_palette_pick_overrides_its_entry_and_refuses_an_alpha() {
             .expect("the write runs")
     };
     let palette = |app: &App| match &app.world().get::<AssetNode>(theme).expect("a theme").0 {
-        Content::UiTheme(theme) => theme.palette.clone(),
+        AssetDraft::UiTheme(theme) => theme.palette.clone(),
         other => panic!("not a theme: {other:?}"),
     };
 

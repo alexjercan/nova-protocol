@@ -1,7 +1,7 @@
 //! A ship as a document of its own.
 //!
 //! Every ship opens alone at identity, with no scenario around it: a design of
-//! the mod (`Content::Ship`) and an ad-hoc ship a scenario placed. An ad-hoc
+//! the mod (`AssetDraft::Ship`) and an ad-hoc ship a scenario placed. An ad-hoc
 //! ship's design is written by its scenario under `<scenario>.<node>`
 //! ([`design_id`]), and the scenario spawns it by that id. Its document edits
 //! the design and the spawn's own facts (name, keys) and writes both back to the
@@ -12,7 +12,7 @@
 //! a ship document is [`ProjectData::open`], not the context.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, ScenarioConfig, ScenarioObjectConfig,
     ScenarioObjectKind, ShipDesign, ShipDesignPrototype, ShipDesignSource, SpaceshipConfig,
@@ -64,7 +64,7 @@ pub(crate) fn lift_ship_document(
         return Ok(ship);
     }
     match data.item(open.kind, &open.id) {
-        Some(Content::Ship(design)) => Ok(LiftedShip {
+        Some(AssetDraft::Ship(design)) => Ok(LiftedShip {
             id: open.id.clone(),
             name: design.name.clone(),
             driver: ShipDriver::Adrift,
@@ -173,19 +173,19 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
     };
     let data = &world.resource::<ModProject>().data;
     let Some(scenario) = owner_scenario(data, &open.id) else {
-        let Some(Content::Ship(held)) = data.item("ship", &open.id).cloned() else {
+        let Some(AssetDraft::Ship(held)) = data.item("ship", &open.id).cloned() else {
             return;
         };
         let design = ShipDesign {
             sections: lowered.sections.clone(),
             ..held.design.clone()
         };
-        let item = Content::Ship(ShipDesignPrototype {
+        let item = AssetDraft::Ship(ShipDesignPrototype {
             id: held.id.clone(),
             name: lowered.name.clone(),
             design,
         });
-        if format!("{:?}", Content::Ship(held)) != format!("{item:?}") {
+        if format!("{:?}", AssetDraft::Ship(held)) != format!("{item:?}") {
             world
                 .resource_mut::<ModProject>()
                 .edit()
@@ -217,7 +217,7 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
     written.base.rotation = spawn.base.rotation;
     // A station's design is inline in its spawn.
     let design = (!lowered.station).then(|| {
-        Content::Ship(ShipDesignPrototype {
+        AssetDraft::Ship(ShipDesignPrototype {
             id: design_id(&scenario, &lowered.id).as_str().into(),
             name: lowered.id.clone(),
             design: prototype_design(&lowered),
@@ -239,7 +239,7 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
         data.replace_item(&open.id, design);
     }
     if spawn_moved {
-        data.replace_item(&scenario, Content::Scenario(replaced));
+        data.replace_item(&scenario, AssetDraft::Scenario(replaced));
     }
 }
 
@@ -304,7 +304,7 @@ pub(crate) fn ship_document_name(data: &ProjectData, open: &OpenAsset) -> Option
             node_of_design(&scenario, &open.id).to_string(),
         ),
         None => match data.item(open.kind, &open.id)? {
-            Content::Ship(design) => (design.name.clone(), open.id.clone()),
+            AssetDraft::Ship(design) => (design.name.clone(), open.id.clone()),
             _ => (String::new(), open.id.clone()),
         },
     };

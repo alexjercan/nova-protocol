@@ -1,8 +1,8 @@
 //! What a saved document IS: a mod bundle, in the same format a hand-written
 //! mod is authored in.
 //!
-//! A document lowers to a `Vec<Content>`: one `Content::Ship` per design in the
-//! document, then one `Content::Scenario` whose spaceships reference those
+//! A document lowers to a `Vec<AssetDraft>`: one `AssetDraft::Ship` per design in the
+//! document, then one `AssetDraft::Scenario` whose spaceships reference those
 //! designs by id. Nothing is written twice - edit a design and every instance
 //! of it changes, and "export my ship" is the file you already saved. The
 //! [`crate::project::ModProject`] holds these items for each of its scenarios.
@@ -27,9 +27,9 @@
 use std::collections::BTreeMap;
 
 use bevy::{prelude::*, ui_widgets::Activate};
+use nova_assets::draft::prelude::AssetDraft;
 use nova_gameplay::prelude::{Allegiance, GameItems, GameResearchTree};
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, EventConfig, ScenarioConfig, ScenarioEventConfig,
     ScenarioObjectConfig, ScenarioObjectKind, SectionId, SectionSource, ShipDesign, ShipDesignId,
@@ -82,19 +82,19 @@ pub(crate) fn document_content(
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
     stock: StationStock<'_>,
-) -> Vec<Content> {
-    let mut items: Vec<Content> = fleet
+) -> Vec<AssetDraft> {
+    let mut items: Vec<AssetDraft> = fleet
         .designs()
         .filter(|ship| !ship.station)
         .map(|ship| {
-            Content::Ship(ShipDesignPrototype {
+            AssetDraft::Ship(ShipDesignPrototype {
                 id: design_id(id, &ship.id).as_str().into(),
                 name: ship.id.clone(),
                 design: prototype_design(ship),
             })
         })
         .collect();
-    items.push(Content::Scenario(crate::scenario::range_scenario(
+    items.push(AssetDraft::Scenario(crate::scenario::range_scenario(
         settings,
         saved_range(id, file),
         world,
@@ -188,21 +188,21 @@ pub(crate) enum LiftSource<'a> {
 /// `None` when the items hold no such scenario. Every item is offered because a
 /// scenario may spawn a design any file of the mod carries.
 pub(crate) fn lift_scenario<'a>(
-    items: impl Iterator<Item = &'a Content>,
+    items: impl Iterator<Item = &'a AssetDraft>,
     id: &str,
 ) -> Option<LiftedDocument> {
-    let items: Vec<&Content> = items.collect();
+    let items: Vec<&AssetDraft> = items.collect();
     let designs = FileDesigns {
         ships: items
             .iter()
             .filter_map(|item| match item {
-                Content::Ship(ship) => Some((&ship.id, ship)),
+                AssetDraft::Ship(ship) => Some((&ship.id, ship)),
                 _ => None,
             })
             .collect(),
     };
     let scenario = items.iter().find_map(|item| match item {
-        Content::Scenario(scenario) if scenario.id == id => Some(scenario),
+        AssetDraft::Scenario(scenario) if scenario.id == id => Some(scenario),
         _ => None,
     })?;
     let source = LiftSource::File { scenario: id };

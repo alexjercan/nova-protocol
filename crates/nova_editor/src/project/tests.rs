@@ -173,9 +173,9 @@ fn document_name(app: &App) -> String {
         .clone()
 }
 
-/// Every `Content` kind but a scenario, read from the shipped content, one each.
-pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
-    fn walk(dir: &Path, found: &mut BTreeMap<&'static str, Content>) {
+/// Every `AssetDraft` kind but a scenario, read from the shipped content, one each.
+pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
+    fn walk(dir: &Path, found: &mut BTreeMap<&'static str, AssetDraft>) {
         for entry in std::fs::read_dir(dir).expect("the base content is here") {
             let path = entry.expect("an entry").path();
             if path.is_dir() {
@@ -183,7 +183,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
             } else if path.to_string_lossy().ends_with(".content.ron") {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
-                    let item = Content::from(item);
+                    let item = AssetDraft::from(item);
                     // A presentation rides with its `.nova` declaration.
                     if KINDS.iter().any(|row| row.kind == item.kind()) {
                         found.entry(item.kind()).or_insert(item);
@@ -238,7 +238,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
 /// `items` as the files a save writes, a `.nova` file for each `.nova` kind
 /// and its paired RON file for the rest and the presentations, then what a
 /// load reads back from those bytes. The text is both files, `.nova` first.
-pub(crate) fn saved_and_read(items: &[Content]) -> (String, Vec<Content>) {
+pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) {
     let (nova, ron): (Vec<_>, Vec<_>) = items
         .iter()
         .cloned()
@@ -727,7 +727,7 @@ fn a_duplicated_scenario_owns_its_designs() {
     let designs: Vec<&str> = held
         .items()
         .filter(|item| item.kind() == "ship")
-        .map(Content::id)
+        .map(AssetDraft::id)
         .collect();
     assert_eq!(
         designs.len(),
@@ -1319,10 +1319,10 @@ fn a_design_a_kept_spawn_names_outlives_its_node() {
     let sid = open_id(&app);
     let mut held = (*data(&app)).clone();
     let scenario = held.scenario(&sid).expect("it stands").clone();
-    let designs = prototype_refs(&Content::Scenario(scenario.clone()));
+    let designs = prototype_refs(&AssetDraft::Scenario(scenario.clone()));
     assert!(!designs.is_empty(), "the stock range spawns its designs");
 
-    held.absorb(&sid, vec![Content::Scenario(scenario)], "unused");
+    held.absorb(&sid, vec![AssetDraft::Scenario(scenario)], "unused");
 
     for design in designs {
         assert!(held.item("ship", &design).is_some(), "{design} stands");
@@ -1603,7 +1603,7 @@ fn open_scenario(app: &mut App, project: &ModProject, id: &str) {
 fn with_a_layout(project: &ModProject) -> ModProject {
     let mut data = (*project.data).clone();
     for item in data.files.iter_mut().flat_map(|file| &mut file.items) {
-        let Content::Scenario(scenario) = &**item else {
+        let AssetDraft::Scenario(scenario) = &**item else {
             continue;
         };
         let mut scenario = scenario.clone();
@@ -1632,7 +1632,7 @@ fn with_a_layout(project: &ModProject) -> ModProject {
                 actions: spawns,
             },
         );
-        *item = Arc::new(Content::Scenario(scenario));
+        *item = Arc::new(AssetDraft::Scenario(scenario));
     }
     let data = Arc::new(data);
     ModProject {

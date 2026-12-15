@@ -5,12 +5,12 @@
 //! decode [`nova_modding::prelude::RonAssetType`], which has no gameplay kind,
 //! so this enum stays private to the offline tool.
 
+use nova_assets::draft::prelude::AssetDraft;
 use nova_gameplay::prelude::{
     CargoDesign, EncounterDesign, ItemDesign, ItemDesignId, JobDesign, RecipeDesign,
     ResearchNodeDesign,
 };
 use nova_lang::ast::{EventHandler, SlashId};
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
     ShipPresentation, StartRole, StationDesignPrototype,
@@ -67,24 +67,26 @@ enum LegacyContent {
 impl From<LegacyContent> for MigrationItem {
     fn from(item: LegacyContent) -> Self {
         Self::Content(match item {
-            LegacyContent::Section(payload) => Content::Section(payload),
-            LegacyContent::SectionPresentation(payload) => Content::SectionPresentation(payload),
-            LegacyContent::AsteroidPresentation(payload) => Content::AsteroidPresentation(payload),
-            LegacyContent::ShipPresentation(payload) => Content::ShipPresentation(payload),
-            LegacyContent::Scenario(payload) => Content::Scenario(payload),
-            LegacyContent::Campaign(payload) => Content::Campaign(payload),
-            LegacyContent::Style(payload) => Content::Style(payload),
-            LegacyContent::Palette(payload) => Content::Palette(payload),
-            LegacyContent::Ship(payload) => Content::Ship(payload),
-            LegacyContent::Lesson(payload) => Content::Lesson(payload),
-            LegacyContent::UiTheme(payload) => Content::UiTheme(payload),
-            LegacyContent::Item(payload) => Content::Item(payload),
-            LegacyContent::Station(payload) => Content::Station(payload),
-            LegacyContent::StartRole(payload) => Content::StartRole(payload),
-            LegacyContent::Job(payload) => Content::Job(payload),
-            LegacyContent::Cargo(payload) => Content::Cargo(payload),
+            LegacyContent::Section(payload) => AssetDraft::Section(payload),
+            LegacyContent::SectionPresentation(payload) => AssetDraft::SectionPresentation(payload),
+            LegacyContent::AsteroidPresentation(payload) => {
+                AssetDraft::AsteroidPresentation(payload)
+            }
+            LegacyContent::ShipPresentation(payload) => AssetDraft::ShipPresentation(payload),
+            LegacyContent::Scenario(payload) => AssetDraft::Scenario(payload),
+            LegacyContent::Campaign(payload) => AssetDraft::Campaign(payload),
+            LegacyContent::Style(payload) => AssetDraft::Style(payload),
+            LegacyContent::Palette(payload) => AssetDraft::Palette(payload),
+            LegacyContent::Ship(payload) => AssetDraft::Ship(payload),
+            LegacyContent::Lesson(payload) => AssetDraft::Lesson(payload),
+            LegacyContent::UiTheme(payload) => AssetDraft::UiTheme(payload),
+            LegacyContent::Item(payload) => AssetDraft::Item(payload),
+            LegacyContent::Station(payload) => AssetDraft::Station(payload),
+            LegacyContent::StartRole(payload) => AssetDraft::StartRole(payload),
+            LegacyContent::Job(payload) => AssetDraft::Job(payload),
+            LegacyContent::Cargo(payload) => AssetDraft::Cargo(payload),
             LegacyContent::HullRepair(payload) => return Self::HullRepair(payload),
-            LegacyContent::Recipe(payload) => Content::Recipe(payload),
+            LegacyContent::Recipe(payload) => AssetDraft::Recipe(payload),
             LegacyContent::Consumable(payload) => {
                 let LegacyEffect::Repair {
                     health,
@@ -97,9 +99,9 @@ impl From<LegacyContent> for MigrationItem {
                     num(duration_secs),
                 ));
             }
-            LegacyContent::ResearchNode(payload) => Content::ResearchNode(payload),
-            LegacyContent::Encounter(payload) => Content::Encounter(payload),
-            LegacyContent::MusicTrack(payload) => Content::MusicTrack(payload),
+            LegacyContent::ResearchNode(payload) => AssetDraft::ResearchNode(payload),
+            LegacyContent::Encounter(payload) => AssetDraft::Encounter(payload),
+            LegacyContent::MusicTrack(payload) => AssetDraft::MusicTrack(payload),
         })
     }
 }

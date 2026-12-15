@@ -15,8 +15,8 @@ use bevy::{
     prelude::*,
     ui_widgets::Activate,
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::RockDesigns;
 use nova_ship::prelude::*;
 use nova_ui::{prelude::DoubleClick, theme::UiColorType};
@@ -349,7 +349,7 @@ pub(crate) fn place_design(world: &mut World, id: &str, at: Option<Vec3>) {
         refuse(world, format!("{id} is a ship of a scenario, not a design"));
         return;
     }
-    let Some(Content::Ship(design)) = project.data.item("ship", id).cloned() else {
+    let Some(AssetDraft::Ship(design)) = project.data.item("ship", id).cloned() else {
         refuse(world, format!("{id} is not a ship design of this mod"));
         return;
     };

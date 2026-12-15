@@ -19,12 +19,12 @@
 
 use avian3d::prelude::{Collider, ColliderAabb, Sensor};
 use bevy::prelude::*;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
     subtree_bounding_sphere, subtree_local_collider_aabb, Allegiance, AssetRef, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -1249,7 +1249,7 @@ fn drawn_designs(
     let mut ships = ships.cloned().unwrap_or_default();
     let stations = stations.cloned().unwrap_or_default();
     for item in project.iter().flat_map(|project| project.data.items()) {
-        if let Content::Ship(design) = item {
+        if let AssetDraft::Ship(design) = item {
             ships.0.insert(0, design.clone());
         }
     }
@@ -1610,7 +1610,7 @@ mod tests {
         };
         project.edit().files.push(crate::project::ContentFile {
             path: "ships.content.ron".to_string(),
-            items: vec![std::sync::Arc::new(Content::Ship(design))],
+            items: vec![std::sync::Arc::new(AssetDraft::Ship(design))],
             kept: Default::default(),
         });
 

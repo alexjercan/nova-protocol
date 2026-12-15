@@ -5210,7 +5210,6 @@ dependencies = [
  "nova_ui",
  "ron",
  "serde",
- "serde_json",
 ]
 
 [[package]]

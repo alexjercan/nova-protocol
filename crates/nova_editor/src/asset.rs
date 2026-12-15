@@ -16,7 +16,7 @@
 //!   socket   (SocketNode)      one per link point, its pose in cells
 //! ```
 //!
-//! [`lowered_item`] folds that back into one [`Content`]. What the file holds is
+//! [`lowered_item`] folds that back into one [`AssetDraft`]. What the file holds is
 //! the only truth, so a socket keeps the normal it was read with until a turn
 //! moves it, and an untouched section lowers equal to what was lifted.
 
@@ -27,9 +27,8 @@ pub(crate) mod verbs;
 pub(crate) mod view;
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::SELF_SCHEME;
+use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::SELF_SCHEME};
 use nova_gameplay::prelude::AssetRef;
-use nova_modding::prelude::Content;
 use nova_ship::prelude::{LinkPoint, RenderMeshTransform, SectionConfig, SectionKind};
 
 use self::verbs::glb_fault;
@@ -51,7 +50,7 @@ const NORMAL_GRID: f32 = 1.0e5;
 /// The item on the bench, held on the document root. A section's link points
 /// are out of it and stand as [`SocketNode`]s.
 #[derive(Component, Clone, Debug)]
-pub(crate) struct AssetNode(pub(crate) Content);
+pub(crate) struct AssetNode(pub(crate) AssetDraft);
 
 /// The chosen item-use handler on the bench, with its authored arguments intact.
 #[derive(Component, Clone, Debug)]
@@ -117,10 +116,10 @@ pub(crate) fn socket_rotation(normal: Vec3) -> Quat {
 }
 
 /// Stand `item` on the bench under `root`.
-pub(crate) fn lift_item(world: &mut World, root: Entity, item: &Content) {
+pub(crate) fn lift_item(world: &mut World, root: Entity, item: &AssetDraft) {
     let mut held = item.clone();
     let sockets = match &mut held {
-        Content::Section(config) => Some(std::mem::take(&mut config.base.link_points)),
+        AssetDraft::Section(config) => Some(std::mem::take(&mut config.base.link_points)),
         _ => None,
     };
     world.entity_mut(root).insert(AssetNode(held));
@@ -172,9 +171,9 @@ pub(crate) fn spawn_socket(
 pub(crate) fn lower_bench<'a>(
     node: &AssetNode,
     sockets: impl Iterator<Item = (&'a NodeId, &'a Transform, &'a SocketNode)>,
-) -> Content {
+) -> AssetDraft {
     let mut item = node.0.clone();
-    if let Content::Section(config) = &mut item {
+    if let AssetDraft::Section(config) = &mut item {
         let mut held: Vec<_> = sockets.collect();
         held.sort_by_key(|(_, _, socket)| socket.order);
         config.base.link_points = held
@@ -190,7 +189,7 @@ pub(crate) fn lower_bench<'a>(
 }
 
 /// The item on the bench under `root`, as the file will hold it.
-pub(crate) fn lowered_item(world: &World, root: Entity) -> Option<Content> {
+pub(crate) fn lowered_item(world: &World, root: Entity) -> Option<AssetDraft> {
     let node = world.get::<AssetNode>(root)?;
     let sockets = world
         .get::<Children>(root)
@@ -219,7 +218,7 @@ pub(crate) fn on_bench(world: &World) -> bool {
 /// Face the editor's camera at the section under `root`: a section is about one
 /// cell, which the stage's framing would leave a speck.
 pub(crate) fn frame_bench(world: &mut World, root: Entity) {
-    let Some(Content::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
+    let Some(AssetDraft::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
         return;
     };
     let spread = config
@@ -238,9 +237,9 @@ pub(crate) fn frame_bench(world: &mut World, root: Entity) {
 }
 
 /// The section this item is, for a caller that reads only sections.
-pub(crate) fn section_of(item: &Content) -> Option<&SectionConfig> {
+pub(crate) fn section_of(item: &AssetDraft) -> Option<&SectionConfig> {
     match item {
-        Content::Section(config) => Some(config),
+        AssetDraft::Section(config) => Some(config),
         _ => None,
     }
 }
@@ -341,9 +340,9 @@ pub(crate) fn mesh_pose_mut(kind: &mut SectionKind) -> Option<&mut Option<Render
 }
 
 /// What the tree and the Inspector call `item`: a section's name, else its id.
-pub(crate) fn item_name(item: &Content) -> String {
+pub(crate) fn item_name(item: &AssetDraft) -> String {
     match item {
-        Content::Section(config) => config.base.name.clone(),
+        AssetDraft::Section(config) => config.base.name.clone(),
         other => other.id().to_string(),
     }
 }

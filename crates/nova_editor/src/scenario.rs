@@ -32,13 +32,12 @@
 use std::collections::{BTreeMap, HashSet};
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::rewrite_refs;
+use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::rewrite_refs};
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
     default_comms_accent, Allegiance, AssetRef, DamageType, SectionClass, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, SectionConfigPatch, SectionKind, TargetingSettings};
 
@@ -328,13 +327,13 @@ fn register_project_content(
 ) {
     for item in project.data.items() {
         match assets.scoped(|scope| rewrite_refs(item, scope)) {
-            Content::Ship(design) => {
+            AssetDraft::Ship(design) => {
                 if let Some(ships) = ships.as_deref_mut() {
                     ships.0.retain(|held| held.id != design.id);
                     ships.0.push(design);
                 }
             }
-            Content::Scenario(scenario) => {
+            AssetDraft::Scenario(scenario) => {
                 if let Some(scenarios) = scenarios.as_deref_mut() {
                     scenarios.insert(scenario.id.clone(), scenario);
                 }

@@ -25,9 +25,9 @@ use crate::{
 const SAVED_ID: &str = "editor/saved_range";
 
 /// Lift the one scenario `items` hold.
-fn lift_content(items: &[Content]) -> Option<LiftedDocument> {
+fn lift_content(items: &[AssetDraft]) -> Option<LiftedDocument> {
     let id = items.iter().find_map(|item| match item {
-        Content::Scenario(scenario) => Some(scenario.id.clone()),
+        AssetDraft::Scenario(scenario) => Some(scenario.id.clone()),
         _ => None,
     })?;
     lift_scenario(items.iter(), id.as_str())
@@ -43,8 +43,8 @@ fn section(id: &str) -> SpaceshipSectionConfig {
 }
 
 /// The design scenario [`SAVED_ID`] owns for its node `node`.
-fn design(node: &str) -> Content {
-    Content::Ship(ShipDesignPrototype {
+fn design(node: &str) -> AssetDraft {
+    AssetDraft::Ship(ShipDesignPrototype {
         id: design_id(SAVED_ID, node).as_str().into(),
         name: node.to_string(),
         design: ShipDesign {
@@ -93,8 +93,8 @@ fn instance(
     }
 }
 
-fn scenario(actions: Vec<EventActionConfig>) -> Content {
-    Content::Scenario(ScenarioConfig {
+fn scenario(actions: Vec<EventActionConfig>) -> AssetDraft {
+    AssetDraft::Scenario(ScenarioConfig {
         events: vec![ScenarioEventConfig {
             label: None,
             position: None,
@@ -169,7 +169,7 @@ fn a_hull_this_file_lacks_stays_an_object() {
 /// spawns and then talks is a beat of the script, and it keeps its spawn.
 #[test]
 fn only_a_pure_start_spawn_handler_is_layout() {
-    let items = vec![Content::Scenario(ScenarioConfig {
+    let items = vec![AssetDraft::Scenario(ScenarioConfig {
         events: vec![
             ScenarioEventConfig {
                 label: None,
@@ -401,12 +401,12 @@ fn document(world: &mut World) -> Entity {
 }
 
 /// Lower whatever document `world` holds into content items.
-pub(crate) fn lower(world: &mut World) -> Vec<Content> {
+pub(crate) fn lower(world: &mut World) -> Vec<AssetDraft> {
     lower_as(world, SAVED_ID)
 }
 
 /// The same, as the scenario `id`.
-pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
+pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<AssetDraft> {
     world
         .run_system_once(
             |context: Res<EditContext>,
@@ -600,7 +600,7 @@ fn a_design_is_written_once_and_referenced() {
     let designs: Vec<&str> = items
         .iter()
         .filter_map(|item| match item {
-            Content::Ship(ship) => Some(ship.id.as_str()),
+            AssetDraft::Ship(ship) => Some(ship.id.as_str()),
             _ => None,
         })
         .collect();
@@ -610,9 +610,9 @@ fn a_design_is_written_once_and_referenced() {
         "one design, under its scenario and the node's id"
     );
 
-    let Some(Content::Scenario(scenario)) = items
+    let Some(AssetDraft::Scenario(scenario)) = items
         .iter()
-        .find(|item| matches!(item, Content::Scenario(_)))
+        .find(|item| matches!(item, AssetDraft::Scenario(_)))
     else {
         panic!("the file carries a scenario");
     };
@@ -730,21 +730,21 @@ fn editing_a_design_leaves_its_instances_untouched() {
     }
     let after = lower(&mut world);
 
-    let design = |items: &[Content]| {
+    let design = |items: &[AssetDraft]| {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Ship(ship) => Some(Content::Ship(ship.clone()).to_json()),
+                AssetDraft::Ship(ship) => Some(AssetDraft::Ship(ship.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the design")
             .expect("a design serialises")
     };
-    let range = |items: &[Content]| {
+    let range = |items: &[AssetDraft]| {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Scenario(range) => Some(Content::Scenario(range.clone()).to_json()),
+                AssetDraft::Scenario(range) => Some(AssetDraft::Scenario(range.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the range")
@@ -965,32 +965,31 @@ fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
 
     let items = lower(&mut world);
 
-    let spawns_inline =
-        items.iter().any(|item| match item {
-            Content::Scenario(scenario) => scenario
-                .events
-                .iter()
-                .flat_map(|event| &event.actions)
-                .any(|action| {
-                    matches!(
-                        action,
-                        EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
-                            base,
-                            kind: ScenarioObjectKind::Station(StationConfig {
-                                design: StationDesignSource::Inline(_),
-                                ..
-                            }),
-                        }) if base.id == "ship_5"
-                    )
-                }),
-            _ => false,
-        });
+    let spawns_inline = items.iter().any(|item| match item {
+        AssetDraft::Scenario(scenario) => scenario
+            .events
+            .iter()
+            .flat_map(|event| &event.actions)
+            .any(|action| {
+                matches!(
+                    action,
+                    EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+                        base,
+                        kind: ScenarioObjectKind::Station(StationConfig {
+                            design: StationDesignSource::Inline(_),
+                            ..
+                        }),
+                    }) if base.id == "ship_5"
+                )
+            }),
+        _ => false,
+    });
     assert!(spawns_inline, "the range spawns the station with its hull");
     assert!(
         !items
             .iter()
-            .any(|item| matches!(item, Content::Station(_))
-                || matches!(item, Content::Ship(ship) if ship.id.as_str() == design_id(SAVED_ID, "ship_5"))),
+            .any(|item| matches!(item, AssetDraft::Station(_))
+                || matches!(item, AssetDraft::Ship(ship) if ship.id.as_str() == design_id(SAVED_ID, "ship_5"))),
         "and writes no catalog design for it"
     );
     let lifted = lift_content(&items).expect("the file carries a range");
@@ -1012,7 +1011,7 @@ fn two_saves_with_the_same_ship_ids_do_not_collide() {
     let first = lower_as(&mut world_with_document(), "editor_first");
     let second = lower_as(&mut world_with_document(), "editor_second");
 
-    let outcome = nova_assets::merge_content_bundles([first.iter(), second.iter()]);
+    let outcome = nova_assets::merge_draft_bundles([first.iter(), second.iter()]);
 
     assert_eq!(outcome.ships.len(), 2, "each range keeps its own hull");
 }

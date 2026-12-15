@@ -30,12 +30,13 @@ use std::{
 
 use bevy::prelude::*;
 use nova_assets::{
+    draft::prelude::AssetDraft,
     mod_refs::prelude::{names_string, prototype_refs, string_leaves},
     prelude::EnabledMods,
 };
 use nova_events::units::prelude::Meters3;
 use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern};
-use nova_modding::prelude::{Content, ModMeta};
+use nova_modding::prelude::ModMeta;
 use nova_scenario::prelude::{
     EventActionConfig, ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig,
 };
@@ -46,14 +47,14 @@ use self::{
 };
 use crate::{bundle::is_layout, config::EditorViewType, template::ScenarioTemplate};
 
-/// What [`Content::kind`] says for a scenario.
+/// What [`AssetDraft::kind`] says for a scenario.
 pub(crate) const SCENARIO_KIND: &str = "scenario";
 
 /// How the editor treats one content kind. The one table a new kind joins: a row
 /// here lists it in the Assets tab, and `opens` and `add` turn its rows on.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct KindRow {
-    /// What [`Content::kind`] says.
+    /// What [`AssetDraft::kind`] says.
     pub(crate) kind: &'static str,
     /// The group heading.
     pub(crate) heading: &'static str,
@@ -122,7 +123,7 @@ pub(crate) struct ContentFile {
     /// Relative to the mod's directory.
     pub(crate) path: String,
     /// The items, of any kind a file of this format holds.
-    pub(crate) items: Vec<Arc<Content>>,
+    pub(crate) items: Vec<Arc<AssetDraft>>,
     /// The `.nova` declarations the editor does not lift, written back after
     /// the items. Empty for a RON file.
     pub(crate) kept: Arc<Vec<nova_lang::ast::Decl>>,
@@ -261,9 +262,9 @@ pub(crate) fn conform_view_now(world: &mut World) {
 /// Which item of the mod stands in the document, by kind and id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OpenAsset {
-    /// What [`Content::kind`] says.
+    /// What [`AssetDraft::kind`] says.
     pub(crate) kind: &'static str,
-    /// What [`Content::id`] says.
+    /// What [`AssetDraft::id`] says.
     pub(crate) id: String,
 }
 
@@ -285,7 +286,7 @@ impl OpenAsset {
 
 impl ProjectData {
     /// Every item, in file order.
-    pub(crate) fn items(&self) -> impl Iterator<Item = &Content> {
+    pub(crate) fn items(&self) -> impl Iterator<Item = &AssetDraft> {
         self.files
             .iter()
             .flat_map(|file| file.items.iter().map(Arc::as_ref))
@@ -294,7 +295,7 @@ impl ProjectData {
     /// Every scenario, in file order.
     pub(crate) fn scenarios(&self) -> impl Iterator<Item = &ScenarioConfig> {
         self.items().filter_map(|item| match item {
-            Content::Scenario(scenario) => Some(scenario),
+            AssetDraft::Scenario(scenario) => Some(scenario),
             _ => None,
         })
     }
@@ -328,8 +329,8 @@ impl ProjectData {
             return self.item_use(&open.id).map(|_| open.id.clone());
         }
         Some(match self.item(open.kind, &open.id)? {
-            Content::Scenario(scenario) => scenario.name.clone(),
-            Content::Section(config) => config.base.name.clone(),
+            AssetDraft::Scenario(scenario) => scenario.name.clone(),
+            AssetDraft::Section(config) => config.base.name.clone(),
             other => other.id().to_string(),
         })
     }
@@ -340,7 +341,7 @@ impl ProjectData {
     }
 
     /// The item of this kind and id.
-    pub(crate) fn item(&self, kind: &str, id: &str) -> Option<&Content> {
+    pub(crate) fn item(&self, kind: &str, id: &str) -> Option<&AssetDraft> {
         self.items().find(|item| same_item(item, kind, id))
     }
 
@@ -408,7 +409,7 @@ impl ProjectData {
     /// Every id the mod's items hold, of any kind.
     pub(crate) fn all_ids(&self) -> HashSet<String> {
         self.items()
-            .map(Content::id)
+            .map(AssetDraft::id)
             .chain(self.hull_repairs().map(hull_repair_id))
             .chain(self.item_uses().map(|(id, _)| id))
             .map(str::to_owned)
@@ -416,7 +417,7 @@ impl ProjectData {
     }
 
     /// Put `item` where the item of its kind and `id` stands.
-    pub(crate) fn replace_item(&mut self, id: &str, item: Content) {
+    pub(crate) fn replace_item(&mut self, id: &str, item: AssetDraft) {
         if let Some((file, place)) = self.locate(item.kind(), id) {
             self.files[file].items[place] = Arc::new(item);
         }
@@ -425,7 +426,7 @@ impl ProjectData {
     /// Add `item` at the end of the first file of `file`'s format, or of a
     /// new `file`. A section or ship in a `.nova` file also gets the RON file
     /// its presentation is written to, when the mod holds none.
-    pub(crate) fn add_item(&mut self, item: Content, file: &str) {
+    pub(crate) fn add_item(&mut self, item: AssetDraft, file: &str) {
         let at = self.file_of_format(file);
         self.files[at].items.push(Arc::new(item));
         self.pair_presentations(at);
@@ -438,7 +439,7 @@ impl ProjectData {
         let presented = file
             .items
             .iter()
-            .any(|item| matches!(&**item, Content::Section(_) | Content::Ship(_)));
+            .any(|item| matches!(&**item, AssetDraft::Section(_) | AssetDraft::Ship(_)));
         if !presented || !is_nova_file(&file.path) {
             return;
         }
@@ -570,7 +571,7 @@ impl ProjectData {
         self.items()
             .filter(|item| item.id() != except)
             // A design names itself: it keeps the node's id as its display name.
-            .filter(|item| !matches!(item, Content::Ship(_)))
+            .filter(|item| !matches!(item, AssetDraft::Ship(_)))
             .any(|item| string_leaves(item).iter().any(|held| held == leaf))
             || self
                 .hull_repairs()
@@ -585,12 +586,12 @@ impl ProjectData {
     /// A design `id` owned and no longer writes goes, unless a spawn that stands
     /// as authored still names it. A hand-written design stays: a mod may
     /// publish one for other mods to spawn.
-    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<Content>, file: &str) {
+    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<AssetDraft>, file: &str) {
         let mut designs = Vec::new();
         let mut written = None;
         for item in lowered {
             match item {
-                Content::Scenario(scenario) => written = Some(scenario),
+                AssetDraft::Scenario(scenario) => written = Some(scenario),
                 other => designs.push(other),
             }
         }
@@ -621,14 +622,14 @@ impl ProjectData {
             None => {
                 let at = self.file_of_format(file);
                 let items = &mut self.files[at].items;
-                items.push(Arc::new(Content::Scenario(scenario.clone())));
+                items.push(Arc::new(AssetDraft::Scenario(scenario.clone())));
                 (at, items.len() - 1)
             }
         };
         // An item that came back the same keeps its `Arc`, and so its file keeps
         // its bytes: see `file_is_written`.
         if format!("{unchanged:?}") != format!("{:?}", Some(&scenario)) {
-            self.files[at_file].items[at_place] = Arc::new(Content::Scenario(scenario));
+            self.files[at_file].items[at_place] = Arc::new(AssetDraft::Scenario(scenario));
         }
         let mut before = at_place;
         for design in designs {
@@ -651,12 +652,12 @@ impl ProjectData {
     fn stale_designs(
         &self,
         id: &str,
-        fresh: &[Content],
+        fresh: &[AssetDraft],
         written: &ScenarioConfig,
     ) -> Vec<(&'static str, String)> {
-        let fresh: HashSet<&str> = fresh.iter().map(Content::id).collect();
-        let is_design = |item: &&Content| matches!(item, Content::Ship(_));
-        let still = prototype_refs(&Content::Scenario(written.clone()));
+        let fresh: HashSet<&str> = fresh.iter().map(AssetDraft::id).collect();
+        let is_design = |item: &&AssetDraft| matches!(item, AssetDraft::Ship(_));
+        let still = prototype_refs(&AssetDraft::Scenario(written.clone()));
         self.items()
             .filter(is_design)
             .filter(|item| owned_node(id, item.id()).is_some() && !fresh.contains(item.id()))
@@ -669,7 +670,7 @@ impl ProjectData {
     pub(crate) fn remove_scenario(&mut self, id: &str) {
         let owned: Vec<(&'static str, String)> = self
             .items()
-            .filter(|item| matches!(item, Content::Ship(_)))
+            .filter(|item| matches!(item, AssetDraft::Ship(_)))
             .filter(|item| owned_node(id, item.id()).is_some() && !self.mentioned(item.id(), id))
             .map(|item| (item.kind(), item.id().to_string()))
             .collect();
@@ -687,13 +688,13 @@ impl ProjectData {
             return;
         };
         let item = &mut self.files[file].items[place];
-        if let Content::Scenario(scenario) = Arc::make_mut(item) {
+        if let AssetDraft::Scenario(scenario) = Arc::make_mut(item) {
             change(scenario);
         }
     }
 
     /// Add `items` after the scenario `after`, in the same file.
-    pub(crate) fn insert_after(&mut self, after: &str, items: Vec<Content>) {
+    pub(crate) fn insert_after(&mut self, after: &str, items: Vec<AssetDraft>) {
         let Some((file, place)) = self.locate(SCENARIO_KIND, after) else {
             return;
         };
@@ -728,7 +729,7 @@ fn hull_repair_names(rule: &HullRepairDecl, id: &str) -> bool {
         || (!matches!(rule.target, IdPattern::Any) && hull_repair_id(rule) == id)
 }
 
-fn same_item(item: &Content, kind: &str, id: &str) -> bool {
+fn same_item(item: &AssetDraft, kind: &str, id: &str) -> bool {
     item.kind() == kind && item.id() == id
 }
 

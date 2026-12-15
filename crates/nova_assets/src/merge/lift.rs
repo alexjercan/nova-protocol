@@ -12,8 +12,10 @@ use nova_lang::{
     ast::{self, Decl, ItemDecl, NovaFile, SlashId},
     lexer::Span,
 };
-use nova_modding::prelude::{Content, RonAssetType};
+use nova_modding::prelude::RonAssetType;
 use nova_ship::prelude::*;
+
+use crate::draft::prelude::AssetDraft;
 
 /// The `.nova` category of a runtime item category.
 pub fn nova_item_category(category: ItemCategoryType) -> ast::ItemCategoryType {
@@ -370,7 +372,7 @@ pub fn nova_research_decl(node: &ResearchNodeDesign) -> ast::ResearchDecl {
 #[derive(Clone, Debug, Default)]
 pub struct LiftedNovaFile {
     /// The lifted declarations, in file order.
-    pub content: Vec<Content>,
+    pub content: Vec<AssetDraft>,
     /// The declarations no lift covers, in file order: a section (it needs
     /// its presentation, [`lift_nova_sections`]), a declaration the live game
     /// does not run as written, and every kind no lift covers yet.
@@ -388,26 +390,30 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
     for decl in &file.decls {
         let content = match decl {
-            Decl::Item(item) => Some(Content::Item(authored_item_design(item))),
-            Decl::Recipe(recipe) => super::nova::recipe_design(recipe).ok().map(Content::Recipe),
-            Decl::Cargo(cargo) => super::nova::cargo_design(cargo).ok().map(Content::Cargo),
-            Decl::Research(node) => super::nova::research(node).ok().map(Content::ResearchNode),
+            Decl::Item(item) => Some(AssetDraft::Item(authored_item_design(item))),
+            Decl::Recipe(recipe) => super::nova::recipe_design(recipe)
+                .ok()
+                .map(AssetDraft::Recipe),
+            Decl::Cargo(cargo) => super::nova::cargo_design(cargo).ok().map(AssetDraft::Cargo),
+            Decl::Research(node) => super::nova::research(node)
+                .ok()
+                .map(AssetDraft::ResearchNode),
             Decl::FactionProfile(profile) if is_palette(profile) => {
-                super::nova::palette(profile).ok().map(Content::Palette)
+                super::nova::palette(profile).ok().map(AssetDraft::Palette)
             }
-            Decl::Job(job) => Some(Content::Job(super::nova::job_design(job))),
+            Decl::Job(job) => Some(AssetDraft::Job(super::nova::job_design(job))),
             Decl::StartRole(role) => match &role.cargo {
                 ast::CargoSpec::Inline(body) => super::nova::start_role_of(role, body)
                     .ok()
-                    .map(Content::StartRole),
+                    .map(AssetDraft::StartRole),
                 ast::CargoSpec::Ref(_) => None,
             },
             Decl::Encounter(encounter) => super::nova::encounter(encounter)
                 .ok()
-                .map(Content::Encounter),
+                .map(AssetDraft::Encounter),
             Decl::Scenario(scenario) => super::nova::scenario(None, scenario)
                 .ok()
-                .map(Content::Scenario),
+                .map(AssetDraft::Scenario),
             _ => None,
         };
         match content {
@@ -443,7 +449,7 @@ pub fn lift_nova_sections<'a>(
             _ => None,
         };
         match composed {
-            Some(config) => lifted.content.push(Content::Section(Box::new(config))),
+            Some(config) => lifted.content.push(AssetDraft::Section(Box::new(config))),
             None => kept.push(decl),
         }
     }
@@ -461,7 +467,7 @@ pub fn lift_nova_ships<'a>(
     for decl in std::mem::take(&mut lifted.kept) {
         let composed = match &decl {
             Decl::Ship(ship) => presentation(ship.id.as_str()).map(|presentation| {
-                Content::Ship(nova_scenario::prelude::ShipDesignPrototype {
+                AssetDraft::Ship(nova_scenario::prelude::ShipDesignPrototype {
                     id: ship.id.as_str().into(),
                     name: ship.name.clone(),
                     design: super::nova::hull_design(ship, presentation),
@@ -480,19 +486,19 @@ pub fn lift_nova_ships<'a>(
 /// The `.nova` declaration of `item`, or why `.nova` does not declare it. A
 /// section or ship lowers to its gameplay only; its presentation is
 /// [`split_section`]'s or [`split_hull`]'s other half.
-pub fn nova_decl(item: &Content) -> Result<Decl, String> {
+pub fn nova_decl(item: &AssetDraft) -> Result<Decl, String> {
     Ok(match item {
-        Content::Item(design) => Decl::Item(nova_item_decl(design)),
-        Content::Recipe(recipe) => Decl::Recipe(nova_recipe_decl(recipe)),
-        Content::Cargo(cargo) => Decl::Cargo(nova_cargo_decl(cargo)),
-        Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
-        Content::Palette(palette) => Decl::FactionProfile(nova_faction_profile_decl(palette)),
-        Content::Job(job) => Decl::Job(nova_job_decl(job)),
-        Content::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),
-        Content::Encounter(encounter) => Decl::Encounter(nova_encounter_decl(encounter)),
-        Content::Scenario(scenario) => Decl::Scenario(nova_scenario_decl(scenario)?),
-        Content::Section(config) => Decl::Section(split_section(config)?.0),
-        Content::Ship(ship) => {
+        AssetDraft::Item(design) => Decl::Item(nova_item_decl(design)),
+        AssetDraft::Recipe(recipe) => Decl::Recipe(nova_recipe_decl(recipe)),
+        AssetDraft::Cargo(cargo) => Decl::Cargo(nova_cargo_decl(cargo)),
+        AssetDraft::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
+        AssetDraft::Palette(palette) => Decl::FactionProfile(nova_faction_profile_decl(palette)),
+        AssetDraft::Job(job) => Decl::Job(nova_job_decl(job)),
+        AssetDraft::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),
+        AssetDraft::Encounter(encounter) => Decl::Encounter(nova_encounter_decl(encounter)),
+        AssetDraft::Scenario(scenario) => Decl::Scenario(nova_scenario_decl(scenario)?),
+        AssetDraft::Section(config) => Decl::Section(split_section(config)?.0),
+        AssetDraft::Ship(ship) => {
             Decl::Ship(split_hull(ship.id.as_str(), &ship.name, &ship.design)?.0)
         }
         other => {
@@ -508,7 +514,7 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
 /// The `.nova` file of `content`, then `kept`, with no `mod` header. Fails on
 /// the first item [`nova_decl`] refuses.
 pub fn lower_nova_file<'a>(
-    content: impl IntoIterator<Item = &'a Content>,
+    content: impl IntoIterator<Item = &'a AssetDraft>,
     kept: &[Decl],
 ) -> Result<NovaFile, String> {
     let mut decls = content
@@ -530,7 +536,7 @@ pub fn lower_nova_file<'a>(
 /// # Errors
 /// An item [`nova_decl`] refuses.
 pub fn split_bundle_content(
-    items: impl IntoIterator<Item = Content>,
+    items: impl IntoIterator<Item = AssetDraft>,
 ) -> Result<(NovaFile, Vec<RonAssetType>), String> {
     let mut decls = Vec::new();
     let mut ron = Vec::new();
@@ -543,12 +549,12 @@ pub fn split_bundle_content(
             Err(gameplay) => gameplay,
         };
         match &item {
-            Content::Section(config) => {
+            AssetDraft::Section(config) => {
                 let (decl, presentation) = split_section(config)?;
                 decls.push(Decl::Section(decl));
                 ron.push(RonAssetType::SectionPresentation(Box::new(presentation)));
             }
-            Content::Ship(ship) => {
+            AssetDraft::Ship(ship) => {
                 let (decl, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)?;
                 decls.push(Decl::Ship(decl));
                 ron.push(RonAssetType::ShipPresentation(Box::new(presentation)));

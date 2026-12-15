@@ -1276,7 +1276,7 @@ impl CatalogType {
             .map(|(_, _, catalog)| *catalog)
     }
 
-    /// The content kind it lists, as `Content::kind` spells it.
+    /// The content kind it lists, as `AssetDraft::kind` spells it.
     pub(crate) fn kind(self) -> &'static str {
         match self {
             Self::Ship => "ship",

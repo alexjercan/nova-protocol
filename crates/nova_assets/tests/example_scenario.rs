@@ -18,13 +18,13 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
+use nova_assets::{draft::prelude::AssetDraft, prelude::*};
 use nova_gameplay::{
     prelude::{GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ShipInventory},
     test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
-    BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaFileAsset,
+    BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, NovaFileAsset,
     NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
@@ -577,7 +577,7 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
             },
         ),
     };
-    let (content, nova) = add_content(&mut app, [Content::Section(Box::new(nan_thruster))]);
+    let (content, nova) = add_content(&mut app, [AssetDraft::Section(Box::new(nan_thruster))]);
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
@@ -781,16 +781,16 @@ fn new_game_declaration_is_honored_only_from_base() {
     let (base_items, base_nova) = add_content(
         &mut app,
         std::iter::empty()
-            .chain(test_items().iter().cloned().map(Content::Item))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
             .chain(
                 test_research_tree(&[])
                     .into_iter()
-                    .map(Content::ResearchNode),
+                    .map(AssetDraft::ResearchNode),
             ),
     );
     let (base_bundle, mod_bundle) = {
@@ -918,17 +918,17 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
     // The merge refuses a base pack without every role item.
     let (content, nova) = add_content(
         &mut app,
-        std::iter::once(Content::Scenario(broken))
-            .chain(test_items().iter().cloned().map(Content::Item))
+        std::iter::once(AssetDraft::Scenario(broken))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
             .chain(
                 test_research_tree(&[])
                     .into_iter()
-                    .map(Content::ResearchNode),
+                    .map(AssetDraft::ResearchNode),
             ),
     );
     let bundle = app
@@ -1051,7 +1051,7 @@ fn fixture_item(id: &str) -> ItemDesign {
 /// the way an author splits them.
 fn add_content(
     app: &mut App,
-    items: impl IntoIterator<Item = Content>,
+    items: impl IntoIterator<Item = AssetDraft>,
 ) -> (Handle<ContentAsset>, Handle<NovaFileAsset>) {
     let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
     (
@@ -1071,7 +1071,7 @@ fn fixture_item_bundle(
     dependencies: &[&str],
     item: ItemDesign,
 ) -> Handle<BundleAsset> {
-    let (content, nova) = add_content(app, [Content::Item(item)]);
+    let (content, nova) = add_content(app, [AssetDraft::Item(item)]);
     app.world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {

@@ -32,8 +32,8 @@ pub use merge::lift::{
 };
 #[doc(inline)]
 pub use merge::nova::{
-    dressable as nova_dressable, project as project_nova_content, ProjectedContent, Projection,
-    ProjectionError,
+    dressable as nova_dressable, project as project_nova_gameplay, GameplayAssetType,
+    ProjectedAsset, Projection, ProjectionError,
 };
 #[doc(inline)]
 pub use merge::overrides::{
@@ -45,6 +45,7 @@ mod plugin;
 mod reload;
 mod safe_mode;
 
+pub mod draft;
 pub mod items;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod loose;

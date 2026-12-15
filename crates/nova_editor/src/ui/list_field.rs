@@ -7,7 +7,7 @@
 //! changes nothing and says why on the status line.
 
 use bevy::{ecs::relationship::RelatedSpawnerCommands, prelude::*, ui_widgets::observe};
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_ui::{
     prelude::{
         list_add, list_count, list_editor, list_entry_row, list_picker, list_remove,
@@ -122,10 +122,10 @@ pub(super) fn spawn_list_row(
 /// Every id `kind` takes that the mod sees, with its name and where it comes
 /// from: the mod's own content, then each visible pack's.
 fn list_choices(kind: AssetListType, project: &ModProject, index: &AssetIndex) -> Vec<ListChoice> {
-    let named = |item: &Content, from: &str| {
+    let named = |item: &AssetDraft, from: &str| {
         let name = match item {
-            Content::Item(design) => design.name.clone(),
-            Content::Scenario(scenario) => scenario.name.clone(),
+            AssetDraft::Item(design) => design.name.clone(),
+            AssetDraft::Scenario(scenario) => scenario.name.clone(),
             other => other.id().to_string(),
         };
         ListChoice::new(item.id(), name).hint(format!("{} - {from}", item.id()))

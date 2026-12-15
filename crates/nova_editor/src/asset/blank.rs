@@ -26,8 +26,9 @@ use bevy::{
         TypeInfo, Typed,
     },
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_gameplay::prelude::AssetRef;
-use nova_modding::prelude::{serialize_content, Content};
+use nova_modding::prelude::serialize_content;
 use nova_ship::prelude::{default_joint_speed, SectionConfig, SectionKind};
 
 use super::blank_mesh;
@@ -92,7 +93,7 @@ pub(crate) fn blank_section(kind: &str) -> Result<SectionConfig, String> {
 /// A blank a file cannot hold is an error: a field the form does not show has
 /// no least value a save can write, and an item nobody could finish here is
 /// not one to make.
-pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, String> {
+pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<AssetDraft, String> {
     let item = blank_content(kind, section)?;
     let written = if is_nova_kind(kind) {
         nova_assets::nova_decl(&item).map(drop)
@@ -114,30 +115,30 @@ pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, S
 }
 
 /// [`blank_item`] before the check that a file can hold it.
-fn blank_content(kind: &str, section: Option<&str>) -> Result<Content, String> {
+fn blank_content(kind: &str, section: Option<&str>) -> Result<AssetDraft, String> {
     Ok(match kind {
         "section" => {
             let section = section.ok_or("a new section needs its kind")?;
-            Content::Section(Box::new(blank_section(section)?))
+            AssetDraft::Section(Box::new(blank_section(section)?))
         }
         // A ship holds no part yet, and carries the sounds every ship the
         // editor writes carries: the same design a blank ship of a scenario
         // writes, so the two read the same.
-        "ship" => Content::Ship(nova_scenario::prelude::ShipDesignPrototype {
+        "ship" => AssetDraft::Ship(nova_scenario::prelude::ShipDesignPrototype {
             id: "".into(),
             name: String::new(),
             design: crate::scenario::ship_design(&crate::scenario::LoweredShip::default()),
         }),
-        "campaign" => Content::Campaign(blank()?),
-        "style" => Content::Style(blank()?),
-        "palette" => Content::Palette(blank()?),
-        "ui theme" => Content::UiTheme(Box::new(blank()?)),
-        "item" => Content::Item(blank()?),
-        "start role" => Content::StartRole(blank()?),
-        "cargo" => Content::Cargo(blank()?),
-        "recipe" => Content::Recipe(blank()?),
-        "encounter" => Content::Encounter(blank()?),
-        "music track" => Content::MusicTrack(blank()?),
+        "campaign" => AssetDraft::Campaign(blank()?),
+        "style" => AssetDraft::Style(blank()?),
+        "palette" => AssetDraft::Palette(blank()?),
+        "ui theme" => AssetDraft::UiTheme(Box::new(blank()?)),
+        "item" => AssetDraft::Item(blank()?),
+        "start role" => AssetDraft::StartRole(blank()?),
+        "cargo" => AssetDraft::Cargo(blank()?),
+        "recipe" => AssetDraft::Recipe(blank()?),
+        "encounter" => AssetDraft::Encounter(blank()?),
+        "music track" => AssetDraft::MusicTrack(blank()?),
         other => return Err(format!("a {other} has no blank")),
     })
 }

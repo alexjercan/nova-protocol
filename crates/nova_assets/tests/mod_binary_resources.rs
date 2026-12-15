@@ -19,14 +19,14 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
+use nova_assets::{draft::prelude::AssetDraft, prelude::*};
 use nova_gameplay::{
     prelude::GameStates,
     test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
-    parse_content, parse_nova_bytes, BundleAsset, CatalogEntry, Content, ContentAsset,
-    InstalledCatalog, ModEntry, ModMeta, NovaFileAsset, NovaModdingPlugin,
+    parse_content, parse_nova_bytes, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog,
+    ModEntry, ModMeta, NovaFileAsset, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     ContentIssues, GameScenarios, InterfaceFeatureType, ScenarioConfig, ScenarioWorldType,
@@ -42,7 +42,7 @@ use nova_scenario::prelude::{
 /// the way an author splits them.
 fn add_content(
     app: &mut App,
-    items: impl IntoIterator<Item = Content>,
+    items: impl IntoIterator<Item = AssetDraft>,
 ) -> (Handle<ContentAsset>, Handle<NovaFileAsset>) {
     let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
     (
@@ -228,17 +228,17 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
     // The merge refuses a base pack without every role item and a price table.
     let (content, content_nova) = add_content(
         &mut app,
-        std::iter::once(Content::Scenario(scenario))
-            .chain(test_items().iter().cloned().map(Content::Item))
+        std::iter::once(AssetDraft::Scenario(scenario))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
             .chain(
                 test_research_tree(&[])
                     .into_iter()
-                    .map(Content::ResearchNode),
+                    .map(AssetDraft::ResearchNode),
             ),
     );
     let bundle = app
@@ -325,7 +325,7 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let (content, content_nova) = add_content(&mut app, [Content::Scenario(scenario)]);
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
@@ -493,7 +493,7 @@ fn a_nested_dep_ref_is_rewritten() {
         ],
     )"#;
     let scenario: ScenarioConfig = ron::from_str(ron).expect("scenario parses");
-    let (content, content_nova) = add_content(&mut app, [Content::Scenario(scenario)]);
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
@@ -606,16 +606,16 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
     let (base_items, base_items_nova) = add_content(
         &mut app,
         std::iter::empty()
-            .chain(test_items().iter().cloned().map(Content::Item))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
             .chain(
                 test_research_tree(&[])
                     .into_iter()
-                    .map(Content::ResearchNode),
+                    .map(AssetDraft::ResearchNode),
             ),
     );
     let base_bundle = app
@@ -640,7 +640,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ) // No dependencies: ["base"] - base is implicit
     };
-    let (content, content_nova) = add_content(&mut app, [Content::Scenario(scenario)]);
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()

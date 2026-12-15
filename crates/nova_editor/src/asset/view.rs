@@ -1,8 +1,7 @@
 //! What the bench shows: the section alone on the stage, and its sockets.
 
 use bevy::{picking::Pickable, prelude::*};
-use nova_assets::mod_refs::prelude::rewrite_refs;
-use nova_modding::prelude::Content;
+use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::rewrite_refs};
 use nova_ship::prelude::{draw_socket, SectionCollider, SectionConfig, SectionKind};
 
 use super::{mesh_fault, unstage_mesh, AssetNode, SocketNode};
@@ -50,9 +49,9 @@ fn staged(
             let own = project.id.as_deref().unwrap_or_default();
             mesh_fault(own, &project.data, &mesh).is_some()
         });
-    let item = Content::Section(Box::new(held));
+    let item = AssetDraft::Section(Box::new(held));
     let mut staged = match index.scoped(|scope| rewrite_refs(&item, scope)) {
-        Content::Section(config) => *config,
+        AssetDraft::Section(config) => *config,
         _ => unreachable!("a rewrite keeps the content's kind"),
     };
     if missing {
@@ -91,7 +90,7 @@ pub(crate) fn sync_bench_view(
     let Some((root, node, held)) = benches.iter().next() else {
         return;
     };
-    let Content::Section(config) = &node.0 else {
+    let AssetDraft::Section(config) = &node.0 else {
         return;
     };
     let key = BodyKey::of(config);

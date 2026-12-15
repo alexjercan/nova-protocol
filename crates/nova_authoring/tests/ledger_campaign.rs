@@ -4,10 +4,10 @@
 
 use std::{collections::BTreeSet, path::PathBuf};
 
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::{GravitySettings, GravityWell};
 use nova_mod_format::BundleManifest;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -20,7 +20,7 @@ const ACTIVITIES: [&str; 6] = [
     "the_ledger/ledger_06_siege_line",
 ];
 
-fn content() -> Vec<Content> {
+fn content() -> Vec<AssetDraft> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../webmods/the-ledger");
     let manifest: BundleManifest =
         ron::de::from_bytes(&std::fs::read(root.join("the-ledger.bundle.ron")).unwrap()).unwrap();
@@ -34,13 +34,13 @@ fn content() -> Vec<Content> {
         .content
         .iter()
         .partition(|file| file.ends_with(".nova"));
-    let mut content: Vec<Content> = ron
+    let mut content: Vec<AssetDraft> = ron
         .iter()
         .flat_map(|file| {
             nova_modding::prelude::parse_content(&std::fs::read(root.join(file)).unwrap())
                 .unwrap_or_else(|error| panic!("{file}: {error}"))
                 .into_iter()
-                .map(Content::from)
+                .map(AssetDraft::from)
         })
         .collect();
     let presentations = content.clone();
@@ -51,7 +51,7 @@ fn content() -> Vec<Content> {
         let mut lifted = nova_assets::lift_nova_file(&parsed);
         nova_assets::lift_nova_sections(&mut lifted, |id| {
             presentations.iter().find_map(|item| match item {
-                Content::SectionPresentation(presentation) if presentation.id == id => {
+                AssetDraft::SectionPresentation(presentation) if presentation.id == id => {
                     Some(&**presentation)
                 }
                 _ => None,
@@ -59,7 +59,7 @@ fn content() -> Vec<Content> {
         });
         nova_assets::lift_nova_ships(&mut lifted, |id| {
             presentations.iter().find_map(|item| match item {
-                Content::ShipPresentation(presentation) if presentation.id == id => {
+                AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
                     Some(&**presentation)
                 }
                 _ => None,
@@ -71,14 +71,14 @@ fn content() -> Vec<Content> {
     content
 }
 
-fn activities(content: &[Content]) -> Vec<&ScenarioConfig> {
+fn activities(content: &[AssetDraft]) -> Vec<&ScenarioConfig> {
     ACTIVITIES
         .iter()
         .map(|id| {
             content
                 .iter()
                 .find_map(|item| match item {
-                    Content::Scenario(scenario) if scenario.id == *id => Some(scenario),
+                    AssetDraft::Scenario(scenario) if scenario.id == *id => Some(scenario),
                     _ => None,
                 })
                 .unwrap_or_else(|| panic!("missing activity {id}"))
@@ -119,7 +119,7 @@ fn every_activity_is_replayable_and_continues_only_to_its_neighbor() {
     let campaign = content
         .iter()
         .find_map(|item| match item {
-            Content::Campaign(campaign) => Some(campaign),
+            AssetDraft::Campaign(campaign) => Some(campaign),
             _ => None,
         })
         .unwrap();
@@ -127,7 +127,7 @@ fn every_activity_is_replayable_and_continues_only_to_its_neighbor() {
     assert_eq!(
         content
             .iter()
-            .filter(|c| matches!(c, Content::Scenario(_)))
+            .filter(|c| matches!(c, AssetDraft::Scenario(_)))
             .count(),
         6
     );
@@ -768,7 +768,7 @@ fn modelled_critical_sections_and_campaign_guns_have_a_reaction_margin() {
     let sections: Vec<_> = content
         .iter()
         .filter_map(|item| match item {
-            Content::Section(section) => Some(section),
+            AssetDraft::Section(section) => Some(section),
             _ => None,
         })
         .collect();
@@ -791,7 +791,7 @@ fn modelled_critical_sections_and_campaign_guns_have_a_reaction_margin() {
         );
     }
     let catalog = content.iter().filter_map(|item| match item {
-        Content::Ship(ship) => Some((ship.id.as_str(), &ship.design)),
+        AssetDraft::Ship(ship) => Some((ship.id.as_str(), &ship.design)),
         _ => None,
     });
     let spawned = activities(&content).into_iter().flat_map(|scenario| {

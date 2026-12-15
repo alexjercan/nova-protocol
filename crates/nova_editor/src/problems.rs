@@ -11,9 +11,11 @@
 use std::collections::HashSet;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_assets::mod_refs::prelude::{resource_ref_violations, SELF_SCHEME};
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{resource_ref_violations, SELF_SCHEME},
+};
 use nova_gameplay::prelude::{GameItems, GameResearchTree};
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, GameStyles, TargetingSettings};
 
@@ -483,7 +485,7 @@ impl ProblemSources<'_, '_> {
         };
         let mut data = project.data.as_ref().clone();
         if let Some(open) = project.data.open_scenario() {
-            data.replace_item(open, Content::Scenario(live.clone()));
+            data.replace_item(open, AssetDraft::Scenario(live.clone()));
         }
         let own = project.id.as_deref().unwrap_or(&project.namespace);
         let mut found = asset_findings(own, &data, &self.assets);

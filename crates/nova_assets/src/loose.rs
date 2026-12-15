@@ -18,10 +18,9 @@ use std::{
 };
 
 use nova_mod_format::BundleManifest;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::ScenarioConfig;
 
-use crate::mod_refs::prelude::*;
+use crate::mod_refs::{resolve_serialized_refs, RefScope};
 
 /// Read one `*.nova` file and return the [`ScenarioConfig`]s in it, in file
 /// order. The file holds scenarios only: a design it declared would load in no
@@ -46,7 +45,6 @@ pub fn read_loose_scenarios(path: &Path) -> Result<Vec<ScenarioConfig>, String> 
         .map(|decl| match decl {
             nova_lang::ast::Decl::Scenario(scenario) => {
                 crate::merge::nova::scenario(None, scenario)
-                    .map(Content::Scenario)
                     .map_err(|e| format!("{}: {e}", path.display()))
             }
             _ => Err(format!(
@@ -54,27 +52,26 @@ pub fn read_loose_scenarios(path: &Path) -> Result<Vec<ScenarioConfig>, String> 
                 path.display()
             )),
         })
-        .collect::<Result<Vec<Content>, String>>()?;
+        .collect::<Result<Vec<ScenarioConfig>, String>>()?;
     let owner = enclosing_bundle(path);
     let no_deps_declared = HashSet::new();
     let no_deps = HashMap::new();
     let scenarios: Vec<ScenarioConfig> = items
-        .iter()
-        .map(|item| match &owner {
-            Some(owner) => rewrite_refs(
-                item,
-                &RefScope {
-                    self_base: &owner.resource_base,
-                    self_resources: &owner.resources,
-                    declared_deps: &no_deps_declared,
-                    deps: &no_deps,
-                },
-            ),
-            None => item.clone(),
-        })
-        .filter_map(|item| match item {
-            Content::Scenario(scenario) => Some(scenario),
-            _ => None,
+        .into_iter()
+        .map(|scenario| match &owner {
+            Some(owner) => {
+                resolve_serialized_refs(
+                    &scenario,
+                    &RefScope {
+                        self_base: &owner.resource_base,
+                        self_resources: &owner.resources,
+                        declared_deps: &no_deps_declared,
+                        deps: &no_deps,
+                    },
+                )
+                .0
+            }
+            None => scenario,
         })
         .collect();
     if scenarios.is_empty() {
