@@ -270,7 +270,7 @@ The matrix flags (--scenario/--preset, repeatable) and --platform web \
 Measure a scenario through the game binary: it boots into the scenario and the \
 same passes run (clean, frame time, profiled). No catalog is consulted.
 
-A positional ending in .ron is a loose content file, registered for the run \
+A positional ending in .nova is a loose scenario file, registered for the run \
 whether or not it ships in the catalog; anything else is an id from the merged \
 registry.
 
@@ -278,7 +278,7 @@ The spec axes (--all/--scenario/--preset/--platform) belong to `run`: the \
 positional IS the scenario, and there is nothing to expand.")]
     Scenario {
         /// A scenario id, or a path to a loose `*.nova`.
-        #[arg(value_name = "ID|FILE.RON")]
+        #[arg(value_name = "ID|FILE.NOVA")]
         target: String,
         #[command(flatten)]
         measure: MeasureArgs,
