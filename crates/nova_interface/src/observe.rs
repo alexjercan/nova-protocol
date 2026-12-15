@@ -14,9 +14,9 @@
 //! wire name of the bound input (as it appears in `input.live`). No block
 //! names an entity.
 //!
-//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships and
-//! Stations. Every other pane reports only that it is shown, with its tabs
-//! and inputs.
+//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships,
+//! Stations and Production. Every other pane reports only that it is shown,
+//! with its tabs and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -38,12 +38,14 @@ pub mod prelude {
         HoldSummaryView, HullCataloguePageView, HullPaneView, HullSectionsPageView,
         HullSummaryView, InputHandleView, InventoryDetailView, InventoryPaneView, ItemListView,
         ItemRowView, JobOfferView, JobsPaneView, KeybindView, OptionView, OwnedStationView,
-        PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView, RepairFormView,
-        SectionBadgeView, SectionPanelView, SectionWorkView, SelectView, ShipDetailView,
-        ShipRowView, ShipsPaneView, SlotBuyView, StationCreditsView, StationInventoryView,
-        StationListRowView, StationProductionView, StationShipsView, StationSlotView,
-        StationStockView, StationWorkerView, StationsPaneView, TradeTargetRowView,
-        TradeTargetsView, VerbStateType, VerbView,
+        PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView, ProductionAddView,
+        ProductionCardView, ProductionDetailView, ProductionNeedView, ProductionPaneView,
+        ProductionRecipeRowView, ProductionRowView, RepairFormView, SectionBadgeView,
+        SectionPanelView, SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
+        SlotBuyView, StationCreditsView, StationInventoryView, StationListRowView,
+        StationProductionView, StationShipsView, StationSlotView, StationStockView,
+        StationWorkerView, StationsPaneView, TradeTargetRowView, TradeTargetsView, VerbStateType,
+        VerbView,
     };
 }
 
@@ -66,6 +68,8 @@ pub struct PaneView {
     pub ships: Option<ShipsPaneView>,
     /// The Stations pane, while it is shown and built.
     pub stations: Option<StationsPaneView>,
+    /// The Production pane, while it is shown and built.
+    pub production: Option<ProductionPaneView>,
 }
 
 /// One title-row tab.
@@ -1051,6 +1055,102 @@ pub struct DockedStationView {
     pub cancel: Option<String>,
 }
 
+/// The Production pane: the head's filters, the table, then the picked
+/// slot's detail. Only an owned station's slots appear.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionPaneView {
+    /// The head's Station select: `All`, then each owned station.
+    pub station: SelectView,
+    /// The head's State filter: `All`, `Running`, `Blocked`, `Idle`.
+    pub state: Vec<OptionView>,
+    /// The slot rows the filters show, in table order.
+    pub rows: Vec<ProductionRowView>,
+    /// The `+` rows after them, one per station the Station select shows.
+    pub adds: Vec<ProductionAddView>,
+    /// The picked slot's detail; `None` with no row.
+    pub detail: Option<ProductionDetailView>,
+}
+
+/// One Production table row, its cells as printed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionRowView {
+    /// The row's `Name`; a click picks it.
+    pub row: String,
+    /// The Station cell.
+    pub station: String,
+    /// The `#`, Recipe and State cells, and the red cell after State.
+    #[serde(flatten)]
+    pub cells: StationSlotView,
+    /// The Time left cell: `45 s`, `6:15`, or `-` while it holds or is
+    /// empty.
+    pub time_left: String,
+    /// The picked row.
+    pub picked: bool,
+}
+
+/// One `+` row of the Production table.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionAddView {
+    /// The Station cell.
+    pub station: String,
+    /// The slot it buys, its price, and its press.
+    #[serde(flatten)]
+    pub buy: SlotBuyView,
+}
+
+/// The picked slot's detail panel.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionDetailView {
+    /// The head's recipe: its name, or `Empty`.
+    pub recipe: String,
+    /// The head's State chip.
+    pub state: &'static str,
+    /// An empty slot: every recipe its station runs, by name. A click on a
+    /// row runs it in the slot.
+    pub recipes: Option<Vec<ProductionRecipeRowView>>,
+    /// A configured slot: Stop and the recipe card.
+    pub running: Option<ProductionCardView>,
+}
+
+/// One row of an empty slot's recipe table.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionRecipeRowView {
+    /// The row's `Name`; a click runs the recipe in the slot.
+    pub row: String,
+    /// The output's name.
+    pub item: String,
+    /// The output's category.
+    pub category: &'static str,
+}
+
+/// A configured slot's Recipe block: Stop, then the card.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionCardView {
+    /// Stop: the slot runs nothing.
+    pub stop: VerbView,
+    /// The inputs of one batch.
+    pub needs: Vec<ProductionNeedView>,
+    /// The words over the arrow: the time left while the batch runs
+    /// (`45 s`), else the batch time.
+    pub time: String,
+    /// The output's name.
+    pub makes: String,
+    /// What one batch makes.
+    pub count: u32,
+}
+
+/// One input line of the recipe card.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ProductionNeedView {
+    /// The item's name.
+    pub item: String,
+    /// What one batch takes.
+    pub need: u32,
+    /// What the station holds, while it is short of `need` and the batch
+    /// does not run: the line reads `have/need` in red.
+    pub have: Option<u32>,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -1091,6 +1191,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let stations = (pane == InterfacePaneType::Stations)
         .then(|| crate::stations::observe_stations(world))
         .flatten();
+    let production = (pane == InterfacePaneType::Production)
+        .then(|| crate::production::observe_production(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -1100,6 +1203,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         hull,
         ships,
         stations,
+        production,
     })
 }
 

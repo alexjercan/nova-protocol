@@ -35,8 +35,10 @@
 //! | --- | --- |
 //! | `view` | The rows, read live or frozen, the filter, the sort and the pick. |
 //! | `detail` | The picked slot's detail panel and its verbs. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane built. |
 
 mod detail;
+mod observe;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -49,7 +51,11 @@ use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
 pub use self::view::{SlotKey, SlotStateType};
-pub(crate) use self::{detail::*, view::*};
+pub(crate) use self::{
+    detail::*,
+    observe::{observe_production, slot_view},
+    view::*,
+};
 use crate::{
     craft::authored_recipe,
     icons::InterfaceIcons,
@@ -89,7 +95,8 @@ pub const PRODUCTION_DETAIL: &str = "ProductionDetail";
 /// from 1.
 pub const PRODUCTION_ROW_PREFIX: &str = "ProductionRow-";
 
-/// The name prefix of a station's `+` add-slot row; the station id follows.
+/// The name prefix of a station's `+` add-slot row; the station's name
+/// follows.
 pub const PRODUCTION_ADD_SLOT_PREFIX: &str = "ProductionAddSlot-";
 
 /// The name of the Station filter select.
@@ -121,6 +128,9 @@ pub struct ProductionRuntime {
     pub(crate) sort: Option<TableSort>,
     /// The parts last built.
     pub(crate) view: ProductionView,
+    /// Each configured slot's run, read this frame: the time-left bars and
+    /// the card's arrow move to it in place.
+    pub(crate) runs: Vec<(SlotKey, SlotRun)>,
 }
 
 impl Default for ProductionRuntime {
@@ -130,11 +140,20 @@ impl Default for ProductionRuntime {
             filter: ProductionFilter::default(),
             sort: Some(TableSort::ascending(0)),
             view: ProductionView::default(),
+            runs: Vec::new(),
         }
     }
 }
 
 impl ProductionRuntime {
+    /// The run read this frame of slot `key` while it still runs `recipe`.
+    pub(crate) fn run_of(&self, key: &SlotKey, recipe: &RecipeDesignId) -> Option<&SlotRun> {
+        self.runs
+            .iter()
+            .find(|(each, run)| each == key && run.recipe == *recipe)
+            .map(|(_, run)| run)
+    }
+
     /// Show only the slots of `station` (every station for `None`) in any
     /// state, and pick the first.
     pub fn show(&mut self, station: Option<GeneratedBodyId>) {
@@ -278,6 +297,7 @@ pub(crate) fn update_production_view(
         *was_open = false;
         slot_buy.keep(InterfacePaneType::Production, &[]);
         runtime.view = ProductionView::default();
+        runtime.runs.clear();
         return;
     };
     if runtime.view.body != Some(head) {
@@ -388,6 +408,7 @@ pub(crate) fn update_production_view(
         }
         runtime.view.detail = detail;
     }
+    runtime.runs = runs;
 }
 
 /// The section head of the table: the filters' options.
@@ -431,14 +452,9 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
     );
     slot.spawn(head_label("State"));
     slot.spawn(segmented_container()).with_children(|seg| {
-        let options = std::iter::once((None, "All")).chain(
-            SlotStateType::ALL
-                .into_iter()
-                .map(|(state, word)| (Some(state), word)),
-        );
-        for (state, label) in options {
+        for (state, label) in state_options() {
             let mut option = seg.spawn((
-                Name::new(format!("{PRODUCTION_STATE_PREFIX}{label}")),
+                Name::new(state_option_name(label)),
                 segmented_option_fit(label),
                 ButtonCueType::Owned,
             ));
@@ -493,10 +509,7 @@ fn spawn_table<'a>(
             for add in adds {
                 spawn_add_slot_row(
                     table,
-                    (
-                        InterfacePaneType::Production,
-                        format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", add.station),
-                    ),
+                    (InterfacePaneType::Production, add_slot_name(add)),
                     (SLOT_COLUMNS, true),
                     add,
                     armed == Some(&add.station),
@@ -511,6 +524,38 @@ pub(crate) fn row_name(row: &SlotRow) -> String {
         "{PRODUCTION_ROW_PREFIX}{}-{}",
         row.station,
         row.key.slot + 1
+    )
+}
+
+/// The State filter's options, in order, with their words: `All`, then
+/// each state.
+pub(crate) fn state_options() -> impl Iterator<Item = (Option<SlotStateType>, &'static str)> {
+    std::iter::once((None, "All")).chain(
+        SlotStateType::ALL
+            .into_iter()
+            .map(|(state, word)| (Some(state), word)),
+    )
+}
+
+/// The name of the State filter's option `label`.
+pub(crate) fn state_option_name(label: &str) -> String {
+    format!("{PRODUCTION_STATE_PREFIX}{label}")
+}
+
+/// The name of the `+` row `add`: the station's name, as a slot row names
+/// it.
+pub(crate) fn add_slot_name(add: &AddSlotRow) -> String {
+    format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", add.name)
+}
+
+/// A slot row's `#` and Recipe cells, here and in the Stations pane: the
+/// slot from 1, and the recipe's name or [`EMPTY`].
+pub(crate) fn slot_cells(row: &SlotRow) -> (String, &str) {
+    (
+        (row.key.slot + 1).to_string(),
+        row.recipe
+            .as_ref()
+            .map_or(EMPTY, |recipe| recipe.name.as_str()),
     )
 }
 
@@ -550,6 +595,7 @@ fn spawn_table_row(
         entity.insert(card);
     }
     entity.observe(on_production_row);
+    let (number, recipe_word) = slot_cells(row);
     entity.with_children(|cells| {
         let cols = SLOT_COLUMNS;
         cells
@@ -557,7 +603,7 @@ fn spawn_table_row(
             .with_child(tag(&row.station, UiColorType::Nav));
         cells
             .spawn(table_cell(&cols[1]))
-            .with_child(cell_text((row.key.slot + 1).to_string(), CellInkType::Dim));
+            .with_child(cell_text(number, CellInkType::Dim));
         cells
             .spawn(table_cell(&cols[2]))
             .with_children(|cell| match &row.recipe {
@@ -566,10 +612,10 @@ fn spawn_table_row(
                         icons.item_categories.icon(recipe.category),
                         recipe.category.tone(),
                     ));
-                    cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
+                    cell.spawn(cell_text(recipe_word.to_string(), CellInkType::Body));
                 }
                 None => {
-                    cell.spawn(cell_text(EMPTY, CellInkType::Dim));
+                    cell.spawn(cell_text(recipe_word.to_string(), CellInkType::Dim));
                 }
             });
         cells
@@ -590,15 +636,18 @@ fn spawn_table_row(
                     time_bar(slot_time_bar(run)),
                 ));
             } else {
-                cell.spawn(cell_text("-", CellInkType::Dim));
+                cell.spawn(cell_text(NO_TIME, CellInkType::Dim));
             }
         });
     });
 }
 
+/// The Time left cell of an empty slot.
+pub(crate) const NO_TIME: &str = "-";
+
 /// The time-left bar of a slot's `run`: its batch's share and whole
 /// seconds left while it runs, held while it is blocked.
-fn slot_time_bar(run: &SlotRun) -> TimeBar {
+pub(crate) fn slot_time_bar(run: &SlotRun) -> TimeBar {
     TimeBar {
         progress: run.progress,
         left_secs: run.left_secs.map(|secs| secs as f32),
@@ -606,27 +655,18 @@ fn slot_time_bar(run: &SlotRun) -> TimeBar {
 }
 
 /// Move each row's time-left bar, and the detail card's arrow, to the
-/// slot's run now: they move every frame and a rebuild would drop an open
-/// select list.
+/// slot's run this frame ([`ProductionRuntime::runs`]): they move every
+/// frame and a rebuild would drop an open select list.
 fn sync_slot_runs(
-    reads: StationsReads,
+    runtime: Res<ProductionRuntime>,
     mut q_bars: Query<(&SlotBar, &mut TimeBar)>,
     q_card: Query<(Entity, &SlotCard)>,
     q_children: Query<&Children>,
     mut q_arrow: Query<&mut RecipeArrow>,
     mut q_over: Query<&mut Text, With<RecipeArrowOver>>,
 ) {
-    if q_bars.is_empty() && q_card.is_empty() {
-        return;
-    }
-    let runs = reads.slot_runs();
-    let run_of = |key: &SlotKey, recipe: &RecipeDesignId| {
-        runs.iter()
-            .find(|(each, run)| each == key && run.recipe == *recipe)
-            .map(|(_, run)| run)
-    };
     for (SlotBar(key, recipe), mut bar) in &mut q_bars {
-        if let Some(run) = run_of(key, recipe) {
+        if let Some(run) = runtime.run_of(key, recipe) {
             bar.set_if_neq(slot_time_bar(run));
         }
     }
@@ -635,7 +675,10 @@ fn sync_slot_runs(
     };
     // The ledger can change after the view builds. Leave the old card intact
     // until the view can rebuild its recipe and time hover together.
-    let Some(run) = run_of(key, recipe).filter(|run| run.timing == *timing) else {
+    let Some(run) = runtime
+        .run_of(key, recipe)
+        .filter(|run| run.timing == *timing)
+    else {
         return;
     };
     let progress = run.left_secs.map(|_| run.progress);

@@ -11,7 +11,7 @@ use nova_ui::prelude::VerbGate;
 
 use super::{
     fill_line, production_bonus_tip, relation_tag, row_name, row_tags, running_line,
-    show_inventory_gate, slot_cells, worker_fee, CreditPicker, DetailView, DockedView, OwnedView,
+    show_inventory_gate, worker_fee, CreditPicker, DetailView, DockedView, OwnedView,
     StationsRuntime, CREDIT_VERBS, STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_SHOW_INVENTORY,
     STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION, STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
 };
@@ -20,9 +20,10 @@ use crate::{
     inventory::category_label,
     observe::{
         DockedStationView, OwnedStationView, StationCreditsView, StationInventoryView,
-        StationListRowView, StationProductionView, StationShipsView, StationSlotView,
-        StationStockView, StationWorkerView, StationsPaneView, VerbView,
+        StationListRowView, StationProductionView, StationShipsView, StationStockView,
+        StationWorkerView, StationsPaneView, VerbView,
     },
+    production::slot_view,
     rename::HULL_RENAME,
     ships::mass_text,
     slot_buy::slot_buy_view,
@@ -92,19 +93,7 @@ fn owned_view(view: &OwnedView, amount: u32) -> OwnedStationView {
                 STATIONS_SHOW_PRODUCTION,
                 &VerbGate::Ready,
             ),
-            slots: view
-                .slots
-                .iter()
-                .map(|row| {
-                    let (slot, recipe) = slot_cells(row);
-                    StationSlotView {
-                        slot,
-                        recipe: recipe.to_string(),
-                        state: row.state.word(),
-                        missing: row.missing.clone(),
-                    }
-                })
-                .collect(),
+            slots: view.slots.iter().map(slot_view).collect(),
             add: view
                 .add_slot
                 .as_ref()

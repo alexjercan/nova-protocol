@@ -42,8 +42,8 @@ its scenario id or its AI target.
   outside these screens. Use only visible names for pointer movement.
 - `pane`: only while the Tab interface is open. `shown` is the pane on
   screen; `tabs` gives each tab's button name; `inputs` gives the wire
-  names that act on it. `jobs`, `inventory`, `hull`, `ships` and
-  `stations` carry what those panes show: each row's and each verb's
+  names that act on it. `jobs`, `inventory`, `hull`, `ships`, `stations`
+  and `production` carry what those panes show: each row's and each verb's
   `button` (a `ui.targets` name), and each verb's `state` with its `tag`
   and `hint`. A verb whose state reads refused has no button: its cause
   word stands in its place. A select's option buttons show only after a
@@ -56,6 +56,11 @@ its scenario id or its AI target.
   (Credits, Production, Inventory, Ships); `docked` is a docked station you
   do not own, with its price and Buy station. A first press on Buy station
   or on the `+` slot row arms it; a second press, or its `confirm`, buys.
+  `production` lists the slots of the stations you own that its `station`
+  select and `state` filter show; a click on a row picks it, and `adds`
+  holds each station's `+` row. `detail` is the picked slot: on an empty
+  slot, `recipes` (a click on a row runs that recipe there); else
+  `running`, with Stop and the batch's inputs, time and output.
 - `ui.computer`: only while the command prompt is open. `prompt` and
   `cursor` are the line you are typing; `scrollback` is every row on the
   screen, oldest first, as `{kind, text}`.

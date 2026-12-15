@@ -10,7 +10,7 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{SlotCard, SlotDetail, SlotKey, SlotRun};
+use super::{slot_cells, NeedView, SlotCard, SlotDetail, SlotKey, SlotRun};
 use crate::{
     craft::{craft_time_text, craft_time_tip},
     icons::InterfaceIcons,
@@ -99,10 +99,7 @@ pub(crate) fn spawn_detail(
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let row = &view.row;
-    let name = row
-        .recipe
-        .as_ref()
-        .map_or(EMPTY, |recipe| recipe.name.as_str());
+    let (_, name) = slot_cells(row);
     panel.spawn(head_tracks()).with_children(|head| {
         // A long recipe ends in an ellipsis; its hover reads it whole.
         let hint = row.recipe.as_ref().map(|recipe| recipe.name.clone());
@@ -189,11 +186,7 @@ fn spawn_recipe(
             view.needs
                 .iter()
                 .map(|need| {
-                    let tally = if run.left_secs.is_some() {
-                        RecipeTallyType::Count
-                    } else {
-                        RecipeTallyType::Have(need.have)
-                    };
+                    let tally = need_tally(need, run);
                     RecipeNeed::carded(
                         catalog_item_card(
                             items.design(&need.item),
@@ -222,6 +215,22 @@ fn spawn_recipe(
     });
 }
 
+/// What the card's tile of input `need` reads beside its count at `run`:
+/// the count alone while the batch runs, else with what the station holds,
+/// short below the need.
+pub(crate) fn need_tally(need: &NeedView, run: &SlotRun) -> RecipeTallyType {
+    if run.left_secs.is_some() {
+        RecipeTallyType::Count
+    } else {
+        RecipeTallyType::Have(need.have)
+    }
+}
+
+/// The name of the recipe table's row of `recipe`.
+pub(crate) fn recipe_row_name(recipe: &RecipeDesignId) -> String {
+    format!("{PRODUCTION_RECIPE_ROW_PREFIX}{recipe}")
+}
+
 /// The Make that sets slot `key` to `recipe`.
 fn make(key: &SlotKey, recipe: Option<RecipeDesignId>) -> StationLedgerCommand {
     StationLedgerCommand::Make {
@@ -245,10 +254,7 @@ fn spawn_recipe_table(
         .spawn(data_table(RECIPE_COLUMNS, None))
         .with_children(|table| {
             for (id, label, category) in &view.recipes {
-                let mut row = table.spawn((
-                    Name::new(format!("{PRODUCTION_RECIPE_ROW_PREFIX}{id}")),
-                    table_row(),
-                ));
+                let mut row = table.spawn((Name::new(recipe_row_name(id)), table_row()));
                 if let Some(card) = cards(id) {
                     row.insert(card);
                 }

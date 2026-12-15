@@ -18,7 +18,7 @@ use crate::{
     icons::InterfaceIcons,
     map::{MapChartMarkType, MapRuntime},
     pane::{gated_verb, InterfacePaneType},
-    production::{missing_input, ProductionRuntime, SlotRow, SlotStateType, EMPTY},
+    production::{missing_input, slot_cells, ProductionRuntime, SlotStateType},
     rename::{rename_title, RenamePlaceType},
     research::{percent_text, stat_word},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
@@ -257,17 +257,6 @@ pub(crate) fn running_line(view: &OwnedView) -> String {
         .filter(|row| row.state == SlotStateType::Running)
         .count();
     format!("{running} / {} running", view.slots.len())
-}
-
-/// A Production row's `#` and Recipe cells: the slot from 1, and the
-/// recipe's name or [`EMPTY`].
-pub(crate) fn slot_cells(row: &SlotRow) -> (String, &str) {
-    (
-        (row.key.slot + 1).to_string(),
-        row.recipe
-            .as_ref()
-            .map_or(EMPTY, |recipe| recipe.name.as_str()),
-    )
 }
 
 /// The Inventory header's fill: `1.2 / 40 t`.

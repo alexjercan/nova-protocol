@@ -431,7 +431,7 @@ mod smoke {
 
     /// The name of HOME's `+` row.
     fn add_row() -> String {
-        format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", body_id(HOME_ID))
+        format!("{PRODUCTION_ADD_SLOT_PREFIX}HOME")
     }
 
     /// The rapid double press on HOME's `+` row: slot 6's price when it
