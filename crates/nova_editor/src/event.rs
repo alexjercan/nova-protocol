@@ -765,7 +765,11 @@ impl ActionChoiceExt for ActionChoice {
                     },
                     template: stock_object(),
                     asteroid_radius: None,
-                    asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+                    asteroid_designs: vec![(
+                        nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
+                        KIND_ROCK.into(),
+                        1,
+                    )],
                     min_separation: None,
                 })
             }
@@ -1038,7 +1042,7 @@ fn stock_object() -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
             radius: Meters(30.0),
             initial_velocity: MetersPerSecond3::ZERO,
             texture: AssetRef::from(crate::node::ASTEROID_TEXTURE),
@@ -2194,6 +2198,7 @@ mod name_coverage {
                 &HashSet::new(),
                 &GameItems::default(),
                 &GameStyles::default(),
+                &KnownAsteroidDesigns::default(),
             );
             let dangling = issues
                 .iter()

@@ -494,7 +494,7 @@ mod tests {
             },
             template,
             asteroid_radius: None,
-            asteroid_kinds: vec![],
+            asteroid_designs: vec![],
             min_separation: None,
         });
 

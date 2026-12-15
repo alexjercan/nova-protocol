@@ -701,7 +701,7 @@ fn finale_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConf
                                 rotation: Quat::IDENTITY,
                             },
                             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                                design_id: None,
+                                design: "base/rock".into(),
                                 radius: Meters(30.0),
                                 texture: game_assets.asteroid_texture.clone().into(),
                                 kind: KIND_ROCK.into(),

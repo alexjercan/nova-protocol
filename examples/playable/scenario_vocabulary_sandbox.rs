@@ -483,6 +483,7 @@ fn register_the_scenario(
         &HashSet::from([scenario.id.clone()]),
         &items,
         &styles,
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<&str> = issues
         .iter()

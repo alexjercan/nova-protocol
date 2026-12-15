@@ -1129,7 +1129,7 @@ mod tests {
                             rotation: Quat::IDENTITY,
                         },
                         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                            design_id: None,
+                            design: "base/rock".into(),
                             kind: KIND_ROCK.into(),
                             destroy_sound: None,
                             radius: Meters(50.0),

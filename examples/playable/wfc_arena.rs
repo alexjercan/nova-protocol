@@ -1237,7 +1237,7 @@ fn rock_ring(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: "base/rock".into(),
                 // DIRECT paths, not dep://: this scenario is built at runtime
                 // outside the mod merge, so scheme refs would never rewrite.
                 kind: KIND_ROCK.into(),
@@ -1250,7 +1250,7 @@ fn rock_ring(
             }),
         },
         asteroid_radius: Some(radius),
-        asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+        asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
         min_separation: Some(separation),
     })
 }
@@ -1512,6 +1512,7 @@ fn arena(
     sections: &GameSections,
     items: &GameItems,
     styles: &GameStyles,
+    nova: &GameNovaWorld,
     roster: &mut Roster,
 ) -> ScenarioConfig {
     let tiles = arena_tiles(sections);
@@ -1592,7 +1593,8 @@ fn arena(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    refuse_broken_ships(&scenario, sections, items, styles);
+    let asteroids = KnownAsteroidDesigns::from_world(&nova.0);
+    refuse_broken_ships(&scenario, sections, items, styles, &asteroids);
     scenario
 }
 
@@ -1607,8 +1609,9 @@ fn refuse_broken_ships(
     sections: &GameSections,
     items: &GameItems,
     styles: &GameStyles,
+    asteroids: &KnownAsteroidDesigns,
 ) {
-    let errors = lint_errors(scenario, sections, items, styles);
+    let errors = lint_errors(scenario, sections, items, styles, asteroids);
     assert!(
         errors.is_empty(),
         "wfc_arena: the collapse produced content the game would refuse:\n  {}",
@@ -3507,7 +3510,13 @@ mod reserve_tests {
             )
         };
 
-        refuse_broken_ships(&scenario, &sections, &items, &GameStyles::default());
+        refuse_broken_ships(
+            &scenario,
+            &sections,
+            &items,
+            &GameStyles::default(),
+            &KnownAsteroidDesigns::default(),
+        );
     }
 
     /// A drafted hull resolved, with its hold cut to `hulls` hull sections and

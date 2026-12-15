@@ -17,8 +17,8 @@ use tempfile::TempDir;
 #[path = "support/nova.rs"]
 mod fixture;
 use fixture::{
-    add_base_art, asteroid_art, load_catalog_and_merge, refused, ship_art, write_asset,
-    write_base_and_frontier,
+    add_base_art, assert_refused, asteroid_art, load_catalog_and_merge, refused, ship_art,
+    write_asset, write_base_and_frontier,
 };
 
 const FRONTIER_ART: &str = "mods/frontier/section_art.content.ron";
@@ -437,4 +437,46 @@ fn a_dependent_mod_revoices_a_base_nova_ship_and_station_and_the_designs_carry_n
         // The spawn, start role or faction names the style.
         assert!(presentation.style.is_none() && presentation.palette.is_none());
     }
+}
+
+#[test]
+fn a_section_presentation_in_a_world_without_nova_sections_refuses_its_mod() {
+    let tmp = TempDir::new().expect("create temp asset dir");
+    let root = tmp.path();
+    write_asset(
+        root,
+        "base/ore.nova",
+        "mod \"base\"\n\nitem base/ore {\n  name = \"Ore\"\n  description = \"A fixture ore.\"\n  category = raw\n  mass_g = 500\n}\n",
+    );
+    write_asset(
+        root,
+        "base/base.bundle.ron",
+        r#"(content: ["ore.nova"], meta: (name: "base", version: "0.1.0"))"#,
+    );
+    write_asset(
+        root,
+        "mods/refit/plate_art.content.ron",
+        r#"[SectionPresentation((id: "base/plate", kind: Hull(())))]"#,
+    );
+    write_asset(
+        root,
+        "mods/refit/refit.bundle.ron",
+        r#"(content: ["plate_art.content.ron"], meta: (name: "refit", version: "0.1.0"))"#,
+    );
+    write_asset(
+        root,
+        "mods.catalog.ron",
+        r#"(mods: [
+            (id: "base", bundle: "base/base.bundle.ron", base: true),
+            (id: "refit", bundle: "mods/refit/refit.bundle.ron"),
+        ])"#,
+    );
+    let app = load_catalog_and_merge(root, &["base", "refit"]);
+    assert_refused(&app, "refit", "ERR[orphan_section_presentation]");
+    assert!(app
+        .world()
+        .resource::<ContentIssues>()
+        .errors(NOVA_WORLD_ISSUES_KEY)
+        .is_empty());
+    assert!(app.world().contains_resource::<LoadedSectionPacks>());
 }

@@ -192,6 +192,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 15,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -207,6 +208,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -222,6 +224,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -237,6 +240,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -252,6 +256,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -272,6 +277,7 @@ scenario gauntlet/run {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 15,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -280,7 +286,7 @@ scenario gauntlet/run {
         ),
       },
       asteroid_radius = (15, 30),
-      asteroid_kinds = [("rock", 1)],
+      asteroid_designs = [("base/rock", "rock", 1)],
     )
     spawn_scenario_object(
       base = {
@@ -290,6 +296,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 25,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -305,6 +312,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -320,6 +328,7 @@ scenario gauntlet/run {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",

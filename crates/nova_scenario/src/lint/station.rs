@@ -463,7 +463,9 @@ mod tests {
     /// hull is linted where the station catalog is walked, not here.
     #[test]
     fn a_station_spawn_naming_an_unknown_design_is_refused() {
-        use crate::lint::fixtures::{errors, known, scenario, sections, ships, stations};
+        use crate::lint::fixtures::{
+            asteroids, errors, known, scenario, sections, ships, stations,
+        };
         let by_id = |design: &str| {
             EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
                 base: BaseScenarioObjectConfig {
@@ -493,6 +495,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &GameItems::default(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
         let unknown = lint("no_such_station");

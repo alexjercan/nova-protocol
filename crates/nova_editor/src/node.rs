@@ -401,7 +401,7 @@ impl ObjectChoice {
                 mass: None,
             }),
             ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
                 radius: Meters(30.0),
                 // Stationary start: a placed rock is a rock you can see, not
                 // one already moving somewhere the builder did not choose.
@@ -1930,7 +1930,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: "base/rock".into(),
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -1964,7 +1964,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: "base/rock".into(),
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),

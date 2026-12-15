@@ -93,6 +93,7 @@ scenario the_ledger/ledger_06_siege_line {
       template = {
         base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -101,7 +102,7 @@ scenario the_ledger/ledger_06_siege_line {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("carbon", 6), ("metal", 3), ("rock", 1)],
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -117,6 +118,7 @@ scenario the_ledger/ledger_06_siege_line {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -125,7 +127,7 @@ scenario the_ledger/ledger_06_siege_line {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("carbon", 6), ("metal", 3), ("rock", 1)],
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -141,6 +143,7 @@ scenario the_ledger/ledger_06_siege_line {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -149,7 +152,7 @@ scenario the_ledger/ledger_06_siege_line {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("carbon", 6), ("metal", 3), ("rock", 1)],
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
       min_separation = 300,
     )
     spawn_scenario_object(
@@ -208,6 +211,7 @@ scenario the_ledger/ledger_06_siege_line {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/metal",
         radius = 80,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -223,6 +227,7 @@ scenario the_ledger/ledger_06_siege_line {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/carbon",
         radius = 75,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -238,6 +243,7 @@ scenario the_ledger/ledger_06_siege_line {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 85,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",

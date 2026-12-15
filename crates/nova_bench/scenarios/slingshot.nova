@@ -61,6 +61,7 @@ scenario bench/slingshot {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/metal",
         radius = 35,
         initial_velocity = (0, 0, 0),
         texture = "base/textures/asteroid.png",

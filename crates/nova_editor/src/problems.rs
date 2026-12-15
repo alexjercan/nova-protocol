@@ -186,6 +186,7 @@ pub(crate) struct ProblemSources<'w, 's> {
     scenarios: Option<Res<'w, GameScenarios>>,
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
+    nova: Option<Res<'w, nova_gameplay::prelude::GameNovaWorld>>,
     bench: Query<'w, 's, &'static AssetNode>,
     q_sockets: Query<'w, 's, (&'static NodeId, &'static Transform, &'static SocketNode)>,
     q_parts: Query<'w, 's, (Entity, &'static AssetPartType)>,
@@ -433,6 +434,11 @@ impl ProblemSources<'_, '_> {
             &known_scenarios,
             self.items.as_deref().unwrap_or(&no_items),
             self.styles.as_deref().unwrap_or(&no_styles),
+            &self
+                .nova
+                .as_deref()
+                .map(|nova| KnownAsteroidDesigns::from_world(&nova.0))
+                .unwrap_or_default(),
         );
 
         // Each prototype once, however many hulls carry it.

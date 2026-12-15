@@ -194,6 +194,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<_> = issues
         .iter()

@@ -128,7 +128,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>) {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                        design_id: None,
+                        design: AsteroidDesignId(format!("base/{}", kind)),
                         radius: ROCK_RADIUS,
                         texture: texture.clone(),
                         // THE variable. Everything else in this config is the

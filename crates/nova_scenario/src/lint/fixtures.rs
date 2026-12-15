@@ -8,9 +8,16 @@ use nova_gameplay::prelude::{AssetRef, GameResearchTree};
 use nova_ship::prelude::SectionConfig;
 
 use crate::{
-    lint::{KnownSections, KnownShipDesigns, KnownStationDesigns},
+    lint::{KnownAsteroidDesigns, KnownSections, KnownShipDesigns, KnownStationDesigns},
     prelude::*,
 };
+
+/// Every shipped kind as `base/<kind>`, at its own kind.
+pub(crate) fn asteroids() -> KnownAsteroidDesigns {
+    KnownAsteroidDesigns::new(
+        ASTEROID_KINDS.map(|kind| (AsteroidDesignId(format!("base/{kind}")), kind.into())),
+    )
+}
 
 pub(crate) fn known(ids: &[&str]) -> HashSet<String> {
     ids.iter().map(|s| s.to_string()).collect()

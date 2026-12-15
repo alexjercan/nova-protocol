@@ -35,8 +35,8 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
-    save_music, spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker,
-    AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
+    save_music, spaceship_scenario_object, AsteroidDesignId, AsteroidKind, AsteroidKindId,
+    AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
     GameShipDesigns, GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic,
     SpaceshipConfig, StartingStation, StationAdvancement, StationKeptPort, StationMarker,
     StationStorage,
@@ -5967,6 +5967,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
                 AsteroidSeed(1),
                 AsteroidRadius(1.0),
                 AsteroidKind(AsteroidKindId::from("rock")),
+                AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
                 AsteroidTexture(AssetRef::from("asteroid.png".to_string())),
                 DestroySound(None),
                 LockSignature(1.0),
@@ -6007,7 +6008,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
     let mined_rock = rock(&mut world, &|node| {
         node.insert(
             ron::from_str::<MinedOre>(&format!(
-                "(item: {}, corners: 1, at: (0.0, 0.0, 0.0), normal: (1.0, 0.0, 0.0))",
+                "(stock: {{{}: 1}}, at: (0.0, 0.0, 0.0), normal: (1.0, 0.0, 0.0))",
                 ron::to_string(item).unwrap()
             ))
             .unwrap(),

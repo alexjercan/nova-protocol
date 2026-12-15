@@ -25,8 +25,8 @@ use nova_gameplay::{
     test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
-    BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
-    NovaModdingPlugin,
+    parse_content, parse_nova_bytes, BundleAsset, CatalogEntry, Content, ContentAsset,
+    InstalledCatalog, ModEntry, ModMeta, NovaFileAsset, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     ContentIssues, GameScenarios, InterfaceFeatureType, ScenarioConfig, ScenarioWorldType,
@@ -456,6 +456,7 @@ fn a_nested_dep_ref_is_rewritten() {
                             rotation: (0.0, 0.0, 0.0, 1.0),
                         ),
                         kind: Asteroid((
+                            design: "base/rock",
                             radius: 20.0,
                             initial_velocity: (0.0, 0.0, 0.0),
                             texture: "dep://art/textures/rock.png",
@@ -487,16 +488,47 @@ fn a_nested_dep_ref_is_rewritten() {
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
-    let entry = |id: &str, bundle| CatalogEntry {
+    // The `.nova` asteroid the scenario rock names, with its presentation.
+    let rock = parse_nova_bytes(b"mod \"base\"\nasteroid base/rock {\n  kind = rock\n}\n")
+        .expect("the base asteroid parses");
+    let rock = app
+        .world_mut()
+        .resource_mut::<Assets<NovaFileAsset>>()
+        .add(NovaFileAsset(rock));
+    let rock_art = app
+        .world_mut()
+        .resource_mut::<Assets<ContentAsset>>()
+        .add(ContentAsset(
+        parse_content(
+            br#"[AsteroidPresentation((id: "base/rock", texture: "self://textures/rock.png"))]"#,
+        )
+        .expect("the base presentation parses"),
+    ));
+    let base_bundle = app
+        .world_mut()
+        .resource_mut::<Assets<BundleAsset>>()
+        .add(BundleAsset {
+            content: vec![rock_art],
+            nova_files: vec![rock],
+            meta: ModMeta::default(),
+            new_game_scenario: None,
+            resources: vec!["textures/rock.png".to_string()],
+            resource_base: "base".to_string(),
+        });
+    let entry = |id: &str, bundle, base| CatalogEntry {
         decl: ModEntry {
             id: id.to_string(),
             bundle: format!("mods/{id}/{id}.bundle.ron"),
-            base: false,
+            base,
         },
         bundle: Some(bundle),
     };
     let catalog = InstalledCatalog {
-        entries: vec![entry("art", art_bundle), entry("consumer", consumer_bundle)],
+        entries: vec![
+            entry("base", base_bundle, true),
+            entry("art", art_bundle, false),
+            entry("consumer", consumer_bundle, false),
+        ],
     };
     let handle = app
         .world_mut()
@@ -505,9 +537,13 @@ fn a_nested_dep_ref_is_rewritten() {
     app.world_mut()
         .insert_resource(game_assets_with_catalog(handle));
     app.world_mut().insert_resource(EnabledMods(
-        ["art".to_string(), "consumer".to_string()]
-            .into_iter()
-            .collect(),
+        [
+            "base".to_string(),
+            "art".to_string(),
+            "consumer".to_string(),
+        ]
+        .into_iter()
+        .collect(),
     ));
     app.world_mut()
         .run_system_once(nova_assets::register_bundles_for_test)

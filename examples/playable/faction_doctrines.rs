@@ -384,7 +384,13 @@ fn load_scenario(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);
+    let errors = lint_errors(
+        &scenario,
+        sections,
+        &GameItems::default(),
+        styles,
+        &KnownAsteroidDesigns::default(),
+    );
     assert!(
         errors.is_empty(),
         "faction_doctrines: a stand is content the game would refuse:\n  {}",

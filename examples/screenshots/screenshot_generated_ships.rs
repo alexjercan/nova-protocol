@@ -344,7 +344,13 @@ fn build_scenario(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);
+    let errors = lint_errors(
+        &scenario,
+        sections,
+        &GameItems::default(),
+        styles,
+        &KnownAsteroidDesigns::default(),
+    );
     assert!(
         errors.is_empty(),
         "screenshot_generated_ships: a posed ship is content the game would refuse:\n  {}",

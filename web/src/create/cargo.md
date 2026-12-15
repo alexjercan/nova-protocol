@@ -31,14 +31,15 @@ and buy from station surpluses up to its own target. Each unit trades at the
 live scarcity price, subject to available stock, credits, hold space, and
 local trade law.
 
-### RON asteroid drops
+### Asteroid drops
 
-A RON asteroid looks up the cargo table `asteroid/<kind>`. A mineable kind
-lists one guaranteed item with quantity `(1, 1)`, paid for each corner removed.
-An empty table marks a barren kind. A missing table is invalid. These tables
-must not set credits or weighted rolls. Asteroid blueprints declared in `.nova`
-use their `OnAsteroidMined` handlers instead.
+A scenario rock names a `.nova` asteroid in its `design`. A cut pays from the
+cargo table of each global `on OnAsteroidMined` handler whose
+`filter asteroid(id = ...)` names that asteroid and whose action is
+`spawn_canister(cargo = ...)`. The table rolls once for each corner the pulse
+removes. An asteroid with no such handler is barren: a beam refuses it.
 
-The base ship and station tables are `.nova`, in `assets/base/cargo/base.nova`.
-The base asteroid drop tables stay RON, in `assets/base/cargo/base.content.ron`,
-because the base scenarios place RON asteroids.
+The base asteroids, their one-ore tables and their handlers are in
+`assets/base/asteroids/base.nova`. The base ship and station tables are in
+`assets/base/cargo/base.nova`. Cargo is `.nova` only: a RON `Cargo` item is
+refused, and `content migrate` moves it.

@@ -171,7 +171,7 @@ fn asteroid(config: AsteroidConfig) -> ObjectNode {
 
 fn stock_asteroid() -> AsteroidConfig {
     AsteroidConfig {
-        design_id: None,
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -392,7 +392,7 @@ fn the_kind_reads_as_a_pick_list_of_the_shipped_kinds() {
 #[test]
 fn a_kind_the_game_does_not_ship_stays_the_text_it_is() {
     let rock = asteroid(AsteroidConfig {
-        design_id: None,
+        design: "base/obsidian".into(),
         kind: "obsidian".into(),
         ..stock_asteroid()
     });
@@ -1364,7 +1364,7 @@ fn a_named_field_beats_the_family_it_belongs_to() {
 #[test]
 fn a_scrub_of_a_whole_number_stays_whole() {
     let mut config = AsteroidConfig {
-        design_id: None,
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1392,7 +1392,7 @@ fn a_scrub_of_a_whole_number_stays_whole() {
 #[test]
 fn a_scrub_of_an_unsigned_number_stops_at_zero() {
     let mut config = AsteroidConfig {
-        design_id: None,
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1423,7 +1423,7 @@ fn a_scrub_of_an_unsigned_number_stops_at_zero() {
 #[test]
 fn a_scrub_of_an_empty_optional_says_to_type_one() {
     let mut config = AsteroidConfig {
-        design_id: None,
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -2626,7 +2626,7 @@ fn a_scatter_mix_entry_reads_as_kind_and_weight() {
 
     let kind = rows
         .iter()
-        .find(|row| row.label == "Kind" && row.group == ["Asteroid Kinds 1"])
+        .find(|row| row.label == "Kind" && row.group == ["Asteroid Designs 1"])
         .expect("the mix entry's kind row");
     assert!(matches!(kind.value, RowValue::Choice { .. }));
     assert_eq!(
@@ -2772,7 +2772,7 @@ fn a_track_offers_only_situations_with_a_playlist() {
 #[test]
 fn a_scatter_mix_adds_an_unused_kind_and_drops_one() {
     let mut node = stock_action(ActionChoice::ScatterObjects);
-    let add = append_row(&action_rows(&node), "Asteroid Kinds")
+    let add = append_row(&action_rows(&node), "Asteroid Designs")
         .path
         .clone();
     let config = action_config_mut(&mut node.kind).expect("a config");
@@ -2782,7 +2782,7 @@ fn a_scatter_mix_adds_an_unused_kind_and_drops_one() {
     let rows = action_rows(&node);
     let kinds: Vec<String> = rows
         .iter()
-        .filter(|row| row.label == "Kind" && row.group[0].starts_with("Asteroid Kinds"))
+        .filter(|row| row.label == "Kind" && row.group[0].starts_with("Asteroid Designs"))
         .map(|row| row.value.reading())
         .collect();
     assert_eq!(kinds, ["rock", "metal"]);

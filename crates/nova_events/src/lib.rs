@@ -1073,18 +1073,16 @@ impl CreditChangeCauseType {
 /// One event per pulse that flips at least one corner: the pulse is the
 /// irrevocable mutation, and the canister it later ejects is a drop that
 /// `onpickedup` already reports. A pulse that only warms the beam or hits a
-/// barren rock fires nothing. A rock a `.nova` `OnAsteroidMined` handler
-/// drops cargo for fires it too, with no `item`: its yield is the rolled
-/// cargo, not an ore.
+/// barren rock fires nothing. It carries no `item`: the yield is the cargo
+/// the rock's `OnAsteroidMined` tables roll, not one ore.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onmined")]
 #[event_info(MinedEventInfo)]
 pub struct OnMinedEvent;
 
 /// Payload for [`OnMinedEvent`]: the asteroid that lost ore (`id`) and the
-/// ship whose beam took it (`other_id` / `other_type_name`), with the ore
-/// item id and the units carved. A `.nova` rock also names the `asteroid` key
-/// its engine handler matched.
+/// ship whose beam took it (`other_id` / `other_type_name`), with the
+/// corners carved and the `.nova` asteroid whose engine handlers paid them.
 ///
 /// Passive subject first, the way the docking payload names the ship docked
 /// WITH first: a handler that watches one rock filters on `id`, one that
@@ -1100,16 +1098,15 @@ pub struct MinedEventInfo {
     /// Type name of the mining ship.
     #[serde(rename = "other_type_name")]
     pub other_type_name: String,
-    /// Item design id of the ore the pulse carved. Absent for a `.nova`
-    /// rock, which carves no ore item, so a filter on `item` fails closed.
+    /// Always absent: a pulse pays rolled cargo, not one ore item, so a
+    /// filter on `item` fails closed.
     #[serde(rename = "item", skip_serializing_if = "Option::is_none")]
     pub item: Option<String>,
-    /// Ore units the pulse carved: one per flipped corner.
+    /// Corners the pulse flipped. Each rolls the rock's cargo tables once.
     #[serde(rename = "count")]
     pub count: u32,
-    /// The key the `.nova` `OnAsteroidMined` engine handler matched: the
-    /// rock's asteroid design, else its scenario id. Absent for a rock that
-    /// pays a RON ore.
+    /// The rock's `.nova` asteroid design, which its `OnAsteroidMined` engine
+    /// handlers matched. Present on every pulse.
     #[serde(rename = "asteroid", skip_serializing_if = "Option::is_none")]
     pub asteroid: Option<String>,
 }

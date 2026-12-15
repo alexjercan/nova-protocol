@@ -137,7 +137,7 @@ impl SectorGenerator for UniformAsteroids {
                 self.asteroid_kinds[stream.next_u32() as usize % self.asteroid_kinds.len()].clone();
             asteroids.push(SectorAsteroid {
                 config: AsteroidConfig {
-                    design_id: None,
+                    design: AsteroidDesignId(format!("base/{kind}")),
                     radius,
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
@@ -247,7 +247,7 @@ mod tests {
             "generator.asteroid_kinds",
         );
         let fault = validate(UniformAsteroids {
-            asteroid_kinds: vec![KIND_ROCK.into(), "not_a_kind".into()],
+            asteroid_designs: vec![KIND_ROCK.into(), "not_a_kind".into()],
             ..baseline()
         })
         .expect_err("an unshipped kind must refuse");

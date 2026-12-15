@@ -702,6 +702,9 @@ pub fn register_bundles(
             ron: items.iter().collect(),
         })
         .collect();
+    // The `.nova` asteroids scenario lint checks each `design` against; none
+    // when the world did not compile, so every authored design is refused.
+    let mut known_asteroids = nova_scenario::prelude::KnownAsteroidDesigns::default();
     if has_nova_files && !missing_nova_file {
         let projected = nova_lang::compile::compile_world(&nova_packages)
             .map_err(|errors| {
@@ -721,18 +724,6 @@ pub fn register_bundles(
                 })?;
                 let projection = nova::project(&compiled, &presentations)
                     .map_err(|error| vec![error.message])?;
-                let overlays: Vec<overrides::NovaOverlay<'_>> = projection
-                    .content
-                    .iter()
-                    .map(|entry| overrides::NovaOverlay {
-                        package: &entry.source.package,
-                        content: &entry.content,
-                    })
-                    .collect();
-                let faults = overrides::cross_format_faults(&packs, &overlays);
-                if !faults.is_empty() {
-                    return Err(faults.into_iter().map(|fault| fault.message).collect());
-                }
                 let global_events = projection.global_events;
                 let content = projection
                     .content
@@ -794,13 +785,14 @@ pub fn register_bundles(
                         )
                     })
                     .collect();
-                // Last is the dependency order: the cross-format rule above
-                // leaves a `.nova` item only RON ids of mods its mod depends
-                // on, and those merged earlier.
+                // RON holds no gameplay, so no RON item merged earlier shares
+                // a kind and id with a `.nova` item.
                 for item in &content {
                     merge_content_item(item, &mut outcome);
                 }
                 nova_gameplay = Ok(Some(compiled.gameplay()));
+                known_asteroids =
+                    nova_scenario::prelude::KnownAsteroidDesigns::from_world(&compiled);
                 commands.insert_resource(GameNovaWorld(compiled));
                 commands.insert_resource(GlobalEventHandlers(global_events));
             }
@@ -1087,6 +1079,7 @@ pub fn register_bundles(
             &merged_scenarios,
             &merged_items,
             &merged_styles,
+            &known_asteroids,
         );
         for issue in &found {
             warn!(
@@ -1401,8 +1394,7 @@ pub struct LoadedSectionPack {
 ///
 /// Inserted by [`register_bundles`] with the other registries. Absent when
 /// the catalog did not load or has no canonical form, or when the `.nova`
-/// world did not load, compile or pass the cross-format rule; the merge logs
-/// why.
+/// world did not load or compile; the merge logs why.
 #[derive(Resource, Clone, Debug)]
 pub struct LoadedSectionPacks {
     /// Every merged bundle, in merge order.

@@ -32,15 +32,16 @@ use crate::base_content;
 /// parity test asserts.
 pub mod prelude {
     pub use super::{
-        build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
-        build_cargo_nova, build_consumables, build_encounter_nova, build_encounters,
-        build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
-        build_lessons, build_palette_nova, build_palettes, build_recipe_nova, build_recipes,
-        build_repair_nova, build_research_nodes, build_research_nova, build_scenario_nova,
-        build_scenarios, build_section_catalog, build_section_content, build_section_nova,
-        build_ship_content, build_ship_nova, build_ships, build_start_role_nova, build_start_roles,
-        build_station_content, build_station_nova, build_stations, build_style_content,
-        build_styles, content_files, serialize_content, spawned_ship_sections,
+        build_asteroid_content, build_asteroid_nova, build_asteroid_ore_tables,
+        build_campaign_content, build_campaigns, build_cargo, build_cargo_nova, build_consumables,
+        build_encounter_nova, build_encounters, build_event_nova, build_item_nova, build_items,
+        build_jobs, build_lesson_content, build_lessons, build_palette_nova, build_palettes,
+        build_recipe_nova, build_recipes, build_repair_nova, build_research_nodes,
+        build_research_nova, build_scenario_nova, build_scenarios, build_section_catalog,
+        build_section_content, build_section_nova, build_ship_content, build_ship_nova,
+        build_ships, build_start_role_nova, build_start_roles, build_station_content,
+        build_station_nova, build_stations, build_style_content, build_styles, content_files,
+        serialize_content, spawned_ship_sections,
     };
 }
 
@@ -396,13 +397,6 @@ pub fn build_cargo() -> Vec<CargoDesign> {
     base_content::build().cargo
 }
 
-/// Whether `cargo` is a RON `asteroid/<kind>` drop table. A RON scenario
-/// asteroid names only an engine kind, and mining reads its ore from these
-/// tables, so they stay RON until scenario asteroids name `.nova` designs.
-fn is_asteroid_drop_table(cargo: &CargoDesign) -> bool {
-    cargo.id.as_str().starts_with("asteroid/")
-}
-
 /// The ship and station cargo tables as the `.nova` source of the committed
 /// `assets/base/cargo/base.nova` file.
 pub fn build_cargo_nova() -> String {
@@ -410,19 +404,44 @@ pub fn build_cargo_nova() -> String {
         mod_header: None,
         decls: build_cargo()
             .iter()
-            .filter(|cargo| !is_asteroid_drop_table(cargo))
             .map(|cargo| nova_lang::ast::Decl::Cargo(nova_assets::nova_cargo_decl(cargo)))
             .collect(),
     })
 }
 
-/// The asteroid drop tables wrapped as `Content::Cargo` items - the shape
-/// the committed `assets/base/cargo/base.content.ron` file carries.
-pub fn build_cargo_content() -> Vec<Content> {
-    build_cargo()
+/// The base asteroids, their one-ore tables and the engine handlers that
+/// pay a cut from them, as the `.nova` source of the committed
+/// `assets/base/asteroids/base.nova` file.
+pub fn build_asteroid_nova() -> String {
+    use nova_lang::ast::Decl;
+    let asteroids = base_content::asteroids::asteroid_decls()
         .into_iter()
-        .filter(is_asteroid_drop_table)
-        .map(Content::Cargo)
+        .map(Decl::Asteroid);
+    let tables = build_asteroid_ore_tables()
+        .into_iter()
+        .map(|table| Decl::Cargo(nova_assets::nova_cargo_decl(&table)));
+    let handlers = base_content::asteroids::mined_handlers()
+        .into_iter()
+        .map(Decl::GlobalEvent);
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: asteroids.chain(tables).chain(handlers).collect(),
+    })
+}
+
+/// The asteroid ore tables the base `OnAsteroidMined` handlers roll, part
+/// of `assets/base/asteroids/base.nova`.
+pub fn build_asteroid_ore_tables() -> Vec<CargoDesign> {
+    base_content::asteroids::ore_tables()
+}
+
+/// The look of each base asteroid wrapped as `Content::AsteroidPresentation`
+/// items - the shape the committed `assets/base/asteroids/base.content.ron`
+/// file carries.
+pub fn build_asteroid_content() -> Vec<Content> {
+    base_content::asteroids::presentations()
+        .into_iter()
+        .map(Content::AsteroidPresentation)
         .collect()
 }
 
@@ -558,8 +577,12 @@ pub fn content_files() -> Vec<(String, String)> {
         ),
         ("base/cargo/base.nova".to_string(), build_cargo_nova()),
         (
-            "base/cargo/base.content.ron".to_string(),
-            serialize_content(&build_cargo_content()),
+            "base/asteroids/base.nova".to_string(),
+            build_asteroid_nova(),
+        ),
+        (
+            "base/asteroids/base.content.ron".to_string(),
+            serialize_content(&build_asteroid_content()),
         ),
         (
             "base/training/base.content.ron".to_string(),

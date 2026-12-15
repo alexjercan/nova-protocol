@@ -382,7 +382,7 @@ fn action(
             (
                 args,
                 ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: Some(AsteroidDesignId(id.to_string())),
+                    design: AsteroidDesignId(id.to_string()),
                     radius: Meters(radius),
                     initial_velocity: default(),
                     kind,

@@ -105,26 +105,6 @@ fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, Content)>, Vec<Fa
         })?;
     let projection = nova::project(&compiled, &presentations)
         .map_err(|error| vec![(vec![error.source.package.clone()], error.message)])?;
-    let overlays: Vec<overrides::NovaOverlay<'_>> = projection
-        .content
-        .iter()
-        .map(|entry| overrides::NovaOverlay {
-            package: &entry.source.package,
-            content: &entry.content,
-        })
-        .collect();
-    let faults: Vec<Fault> = overrides::cross_format_faults(&packs, &overlays)
-        .into_iter()
-        .map(|fault| {
-            (
-                vec![overlays[fault.nova].package.to_owned(), fault.ron_pack],
-                fault.message,
-            )
-        })
-        .collect();
-    if !faults.is_empty() {
-        return Err(faults);
-    }
     Ok(projection
         .content
         .into_iter()

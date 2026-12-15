@@ -75,6 +75,7 @@ scenario bench/range {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 12,
         initial_velocity = (0, 0, 0),
         texture = "base/textures/asteroid.png",
@@ -90,6 +91,7 @@ scenario bench/range {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 45,
         initial_velocity = (0, 0, 0),
         texture = "base/textures/asteroid.png",

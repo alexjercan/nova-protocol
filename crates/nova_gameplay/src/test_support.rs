@@ -23,6 +23,46 @@ use crate::{
     prelude::{RecipeDesign, RecipeOutput},
 };
 
+/// A `.nova` world of the five base asteroids, each `base/<kind>` at its own
+/// kind. An ore rock rolls one guaranteed ore of [`test_items`] per cut
+/// corner; `base/plain` has no `OnAsteroidMined` handler and is barren.
+pub fn test_asteroid_world() -> crate::nova_world::GameNovaWorld {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    let mut source = String::new();
+    for (kind, ore) in [
+        ("rock", Some("StoneOre")),
+        ("metal", Some("IronOre")),
+        ("ice", Some("WaterIce")),
+        ("carbon", Some("CarbonOre")),
+        ("plain", None),
+    ] {
+        source += &format!("asteroid base/{kind} {{ kind = {kind} }}\n");
+        if let Some(ore) = ore {
+            source += &format!(
+                "item base/{ore} {{ name = \"{ore}\", description = \"{ore}\", category = raw, \
+                 mass_g = 10000 }}\n\
+                 cargo base/{kind}_ore {{ items = [{{ item = base/{ore}, qty = 1 }}] }}\n\
+                 on OnAsteroidMined {{\n  filter asteroid(id = base/{kind})\n  \
+                 spawn_canister(cargo = base/{kind}_ore)\n}}\n"
+            );
+        }
+    }
+    let file = parse_nova(&source).expect("the asteroid fixture parses");
+    crate::nova_world::GameNovaWorld(
+        compile_world(&[ModPackage {
+            id: "base".into(),
+            namespace: "base".into(),
+            dependencies: vec![],
+            external: Vec::new(),
+            files: vec![file],
+        }])
+        .expect("the asteroid fixture compiles"),
+    )
+}
+
 /// An instant assembly recipe for a fixture section prototype.
 pub fn test_section_recipe(id: &str, inputs: &[(&str, u32)]) -> RecipeDesign {
     RecipeDesign {

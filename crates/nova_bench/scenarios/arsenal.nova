@@ -152,6 +152,7 @@ scenario bench/arsenal {
     spawn_scenario_object(
       base = { id = "quarry", name = "Quarry", position = (0, 0, -1250), rotation = (0, 0, 0, 1) },
       kind = asteroid(
+        design = "base/rock",
         radius = 28,
         initial_velocity = (0, 0, 0),
         texture = "base/textures/asteroid.png",

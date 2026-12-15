@@ -124,7 +124,7 @@ fn rocks() -> Vec<ScenarioObjectConfig> {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: AsteroidDesignId(format!("base/{}", kind)),
                 radius: ROCK_RADIUS,
                 initial_velocity: MetersPerSecond3::ZERO,
                 texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),

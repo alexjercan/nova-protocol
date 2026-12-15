@@ -48,6 +48,7 @@ struct Declared {
 /// scenario's own declarations live in [`Declared`]; these are the ids it can
 /// only borrow.
 struct Catalog<'a> {
+    asteroids: &'a KnownAsteroidDesigns,
     sections: &'a KnownSections,
     ships: &'a KnownShipDesigns,
     stations: &'a KnownStationDesigns,
@@ -132,7 +133,8 @@ pub fn lint_campaign(
 /// bundle), `ships` (the ship catalog it may spawn by id), `stations` (the
 /// station catalog it may spawn by id), `known_scenarios` (every scenario id
 /// a `NextScenario` may target), `items` (every item a ship's stock may
-/// name), `styles` (every style an inline design may wear).
+/// name), `styles` (every style an inline design may wear), `asteroids`
+/// (every `.nova` asteroid a rock may be).
 /// They are normally
 /// base + all installed bundles.
 pub fn lint_scenario(
@@ -143,8 +145,10 @@ pub fn lint_scenario(
     known_scenarios: &HashSet<String>,
     items: &GameItems,
     styles: &GameStyles,
+    asteroids: &KnownAsteroidDesigns,
 ) -> Vec<LintIssue> {
     let catalog = Catalog {
+        asteroids,
         sections,
         ships,
         stations,
@@ -791,7 +795,12 @@ pub fn lint_scenario(
 /// There is no default kind and no fallback for an unknown one, so an id this
 /// build does not ship is a rock that does not spawn. Catching it here names
 /// the object before the scenario refuses to start.
-fn check_asteroid_kind(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<LintIssue>) {
+fn check_asteroid_kind(
+    config: &ScenarioObjectConfig,
+    scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
+    issues: &mut Vec<LintIssue>,
+) {
     let ScenarioObjectKind::Asteroid(asteroid) = &config.kind else {
         return;
     };
@@ -803,6 +812,40 @@ fn check_asteroid_kind(config: &ScenarioObjectConfig, scenario: &str, issues: &m
                 config.base.id, asteroid.kind, ASTEROID_KINDS
             ),
         ));
+    }
+    check_asteroid_design(
+        &config.base.id,
+        &asteroid.design,
+        &asteroid.kind,
+        scenario,
+        asteroids,
+        issues,
+    );
+}
+
+/// A rock's `.nova` asteroid is declared, and the rock shades as that
+/// asteroid's kind. `what` names the rock or the scatter entry.
+fn check_asteroid_design(
+    what: &str,
+    design: &AsteroidDesignId,
+    kind: &AsteroidKindId,
+    scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
+    issues: &mut Vec<LintIssue>,
+) {
+    match asteroids.kind(design) {
+        None => issues.push(LintIssue::error(
+            scenario,
+            format!("asteroid '{what}': design '{design}' is not a declared `.nova` asteroid"),
+        )),
+        Some(declared) if declared != kind => issues.push(LintIssue::error(
+            scenario,
+            format!(
+                "asteroid '{what}': kind '{kind}' is not the kind '{declared}' its design \
+                 '{design}' declares"
+            ),
+        )),
+        Some(_) => {}
     }
 }
 
@@ -895,23 +938,24 @@ fn check_station_posts(config: &ScenarioConfig, scenario: &str, issues: &mut Vec
     }
 }
 
-/// A scattered asteroid field's kind mix: present, weighted, and made of kinds
-/// that exist.
+/// A scattered asteroid field's mix: present, weighted, and made of declared
+/// designs at their own kinds.
 ///
 /// A mix on a template that is not an asteroid is an error too, not a harmless
 /// no-op: it is an author who believes they said something about their field.
 fn check_scatter_kind_mix(
     config: &ScatterObjectsConfig,
     scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
     issues: &mut Vec<LintIssue>,
 ) {
     let field = &config.id_prefix;
     if !matches!(config.template.kind, ScenarioObjectKind::Asteroid(_)) {
-        if !config.asteroid_kinds.is_empty() {
+        if !config.asteroid_designs.is_empty() {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
-                    "ScatterObjects '{field}' authors an asteroid kind mix on a template \
+                    "ScatterObjects '{field}' authors an asteroid mix on a template \
                      that is not an asteroid, so the mix does nothing"
                 ),
             ));
@@ -919,18 +963,18 @@ fn check_scatter_kind_mix(
         return;
     }
 
-    if config.asteroid_kinds.is_empty() {
+    if config.asteroid_designs.is_empty() {
         issues.push(LintIssue::error(
             scenario,
             format!(
-                "ScatterObjects '{field}' scatters asteroids with no `asteroid_kinds` mix - \
-                 a field says what it is made of; author at least one of {ASTEROID_KINDS:?}"
+                "ScatterObjects '{field}' scatters asteroids with no `asteroid_designs` mix - \
+                 a field says what it is made of; author at least one declared asteroid"
             ),
         ));
         return;
     }
 
-    for (kind, weight) in &config.asteroid_kinds {
+    for (design, kind, weight) in &config.asteroid_designs {
         if !is_asteroid_kind(kind) {
             issues.push(LintIssue::error(
                 scenario,
@@ -940,11 +984,12 @@ fn check_scatter_kind_mix(
                 ),
             ));
         }
+        check_asteroid_design(field, design, kind, scenario, asteroids, issues);
         if *weight == 0 {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
-                    "ScatterObjects '{field}': '{kind}' is weighted 0, so it never appears - \
+                    "ScatterObjects '{field}': '{design}' is weighted 0, so it never appears - \
                      give it a share or take it out"
                 ),
             ));
@@ -1163,7 +1208,7 @@ fn check_action(
             );
             check_spawned_arrival_standoff(config, scenario, issues);
             check_spawned_patrol_stops(config, scenario, issues);
-            check_asteroid_kind(config, scenario, issues);
+            check_asteroid_kind(config, scenario, catalog.asteroids, issues);
             check_asteroid_lock_signature(config, scenario, issues);
             check_initial_velocity(config, scenario, issues);
             check_planet(config, scenario, issues);
@@ -1193,7 +1238,7 @@ fn check_action(
                     issues,
                 );
             }
-            check_scatter_kind_mix(config, scenario, issues);
+            check_scatter_kind_mix(config, scenario, catalog.asteroids, issues);
             check_asteroid_lock_signature(&config.template, scenario, issues);
             check_initial_velocity(&config.template, scenario, issues);
             check_planet(&config.template, scenario, issues);
@@ -2993,6 +3038,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let messages: Vec<&str> = errors(&issues)
             .iter()
@@ -3046,6 +3092,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -3077,6 +3124,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             issues
@@ -3114,6 +3162,7 @@ mod tests {
                 &known(&[]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             assert!(
                 issues.iter().any(|issue| {
@@ -3136,6 +3185,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -3171,6 +3221,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|issue| {
@@ -3365,6 +3416,7 @@ mod tests {
             &known(&["test_scenario", "next_chapter"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(issues.is_empty(), "clean scenario flagged: {issues:?}");
     }
@@ -3401,6 +3453,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
 
         let errs = errors(&issues);
@@ -3429,6 +3482,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -3464,6 +3518,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -3499,6 +3554,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -3532,6 +3588,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -3582,6 +3639,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
 
@@ -3684,6 +3742,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         )
         .into_iter()
         .map(|issue| (issue.severity, issue.message))
@@ -3803,6 +3862,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
 
@@ -3855,6 +3915,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
         let session_seeded = |role: ScenarioRole| {
@@ -3923,6 +3984,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
 
@@ -4013,6 +4075,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4039,6 +4102,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
 
@@ -4052,6 +4116,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4071,6 +4136,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -4151,6 +4217,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -4202,6 +4269,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -4257,6 +4325,7 @@ mod tests {
             &known(&["test_scenario"]),
             &test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let messages: Vec<&str> = errors(&issues)
             .into_iter()
@@ -4292,6 +4361,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             let refusals: Vec<_> = errors(&issues)
                 .into_iter()
@@ -4327,6 +4397,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let refusals: Vec<_> = errors(&issues)
             .into_iter()
@@ -4362,6 +4433,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -4405,6 +4477,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4442,6 +4515,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert!(
@@ -4499,6 +4573,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4569,6 +4644,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         for id in [
@@ -4644,6 +4720,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4719,6 +4796,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         for id in ["falling", "elliptic", "drifting"] {
@@ -4769,6 +4847,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4805,6 +4884,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 3, "{issues:?}");
@@ -4893,6 +4973,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -4911,7 +4992,7 @@ mod tests {
             },
             template: miner,
             asteroid_radius: None,
-            asteroid_kinds: vec![],
+            asteroid_designs: vec![],
             min_separation: None,
         }));
         assert_eq!(
@@ -4980,6 +5061,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -5020,6 +5102,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
 
@@ -5031,6 +5114,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -5045,6 +5129,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -5073,6 +5158,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -5092,6 +5178,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -5119,6 +5206,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -5139,7 +5227,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: AsteroidDesignId(format!("base/{}", kind)),
                     kind: kind.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -5160,6 +5248,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -5177,6 +5266,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -5209,7 +5299,7 @@ mod tests {
         }
         fn asteroid(velocity: MetersPerSecond3) -> ScenarioObjectConfig {
             template(ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: None,
                 radius: Meters(20.0),
@@ -5223,8 +5313,8 @@ mod tests {
             EventActionConfig::SpawnScenarioObject(template)
         }
         fn scatter(template: ScenarioObjectConfig) -> EventActionConfig {
-            let asteroid_kinds = if matches!(&template.kind, ScenarioObjectKind::Asteroid(_)) {
-                vec![(KIND_ROCK.into(), 1)]
+            let asteroid_designs = if matches!(&template.kind, ScenarioObjectKind::Asteroid(_)) {
+                vec![("base/rock".into(), KIND_ROCK.into(), 1)]
             } else {
                 vec![]
             };
@@ -5238,7 +5328,7 @@ mod tests {
                 },
                 template,
                 asteroid_radius: None,
-                asteroid_kinds,
+                asteroid_designs,
                 min_separation: None,
             })
         }
@@ -5252,6 +5342,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
         let kinds: [(&str, fn(MetersPerSecond3) -> ScenarioObjectConfig); 2] =
@@ -5300,7 +5391,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -5325,7 +5416,7 @@ mod tests {
                 },
                 template,
                 asteroid_radius: None,
-                asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+                asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
                 min_separation: None,
             })
         }
@@ -5339,6 +5430,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
         let paths: [(&str, fn(ScenarioObjectConfig) -> EventActionConfig); 2] =
@@ -5386,7 +5478,7 @@ mod tests {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                        design_id: None,
+                        design: "base/rock".into(),
                         kind: KIND_ROCK.into(),
                         destroy_sound: None,
                         radius: Meters(20.0),
@@ -5397,7 +5489,12 @@ mod tests {
                     }),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: mix,
+                asteroid_designs: mix
+                    .into_iter()
+                    .map(|(kind, weight): (AsteroidKindId, u32)| {
+                        (AsteroidDesignId(format!("base/{kind}")), kind, weight)
+                    })
+                    .collect(),
                 min_separation: None,
             })
         };
@@ -5411,6 +5508,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             )
         };
 
@@ -5418,7 +5516,7 @@ mod tests {
         assert!(
             errors(&issues)
                 .iter()
-                .any(|i| i.message.contains("no `asteroid_kinds` mix")),
+                .any(|i| i.message.contains("no `asteroid_designs` mix")),
             "a field with no mix is an error: {issues:?}"
         );
 
@@ -5464,7 +5562,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![],
@@ -5477,6 +5575,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -5505,7 +5604,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![
@@ -5527,6 +5626,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "only the ghost flags: {issues:?}");
@@ -5557,7 +5657,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![EventFilterConfig::Entity(EntityFilterConfig {
@@ -5573,6 +5673,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|i| i.message.contains("ghost")),
@@ -5607,6 +5708,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 2, "{issues:?}");
         assert!(issues
@@ -5646,6 +5748,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("non-lingering"));
@@ -5659,6 +5762,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "delayed is the same trap: {issues:?}");
 
@@ -5671,6 +5775,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -5708,6 +5813,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("one line per beat"));
@@ -5721,6 +5827,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("never read"));
@@ -5734,6 +5841,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         )
         .is_empty());
     }
@@ -5768,6 +5876,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 2, "{issues:?}");
@@ -5784,6 +5893,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("auto_advance_secs"));
@@ -5800,6 +5910,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("auto_advance_secs"));
@@ -5812,6 +5923,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("outside (0, 60]"));
@@ -5826,6 +5938,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         )
         .is_empty());
         let s = scenario(vec![outcome_adv(Some(6.0))], vec![]);
@@ -5837,6 +5950,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         )
         .is_empty());
     }
@@ -5874,6 +5988,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -5914,6 +6029,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -5939,6 +6055,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues).len(),
@@ -5985,6 +6102,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -6013,6 +6131,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues).len(),
@@ -6041,6 +6160,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6133,6 +6253,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6278,6 +6399,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -6401,6 +6523,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6454,6 +6577,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6685,6 +6809,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -6713,6 +6838,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -6748,6 +6874,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -6790,6 +6917,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -6823,6 +6951,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !issues.iter().any(|i| i.message.contains("NarrativeCues")),
@@ -6847,6 +6976,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|i| i.message.contains("NarrativeCues")),
@@ -6886,6 +7016,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -6933,6 +7064,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -6979,6 +7111,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -7023,6 +7156,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -7061,6 +7195,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7096,6 +7231,7 @@ mod tests {
                 &known(&[]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -7148,6 +7284,7 @@ mod tests {
                 &known(&[]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -7195,6 +7332,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues)
@@ -7236,6 +7374,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -7254,6 +7393,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             !errors(&issues)
@@ -7291,6 +7431,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|issue| {
@@ -7321,6 +7462,7 @@ mod tests {
                 &known(&[]),
                 &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
+                &asteroids(),
             );
             let reserved = errors(&issues)
                 .iter()
@@ -7342,6 +7484,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7380,6 +7523,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7453,6 +7597,7 @@ mod tests {
             &known(&[]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)

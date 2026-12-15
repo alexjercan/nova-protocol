@@ -18,6 +18,7 @@ use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
 use nova_training::prelude::Lesson;
 
 pub(crate) mod assets;
+pub(crate) mod asteroids;
 pub(crate) mod campaigns;
 pub(crate) mod cargo;
 pub(crate) mod consumables;

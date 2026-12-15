@@ -11,9 +11,9 @@ use std::{
 
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
-    build_cargo, build_consumables, build_encounters, build_items, build_jobs, build_palettes,
-    build_recipes, build_research_nodes, build_scenarios, build_section_catalog, build_ships,
-    build_start_roles, build_stations,
+    build_asteroid_ore_tables, build_cargo, build_consumables, build_encounters, build_items,
+    build_jobs, build_palettes, build_recipes, build_research_nodes, build_scenarios,
+    build_section_catalog, build_ships, build_start_roles, build_stations,
 };
 use nova_gameplay::prelude::{
     GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
@@ -206,10 +206,10 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         .collect();
     assert_eq!(research, build_research_nodes());
 
-    // Ship and station tables load from `.nova`, asteroid drop tables from
-    // RON; together they are the builders' catalog.
+    // Ship, station and asteroid ore tables all load from `.nova`.
     let built: BTreeMap<_, _> = build_cargo()
         .into_iter()
+        .chain(build_asteroid_ore_tables())
         .map(|cargo| (cargo.id.clone(), cargo))
         .collect();
     assert_eq!(world.resource::<GameCargoTables>().tables, built);

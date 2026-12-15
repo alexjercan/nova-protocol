@@ -226,7 +226,7 @@ fn ring_scatter(ring: &Ring) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
                 radius: ring.radius.0,
@@ -239,7 +239,11 @@ fn ring_scatter(ring: &Ring) -> EventActionConfig {
         asteroid_radius: Some(ring.radius),
         // One kind, unlike the range's mixed belts: this is a backdrop, and a
         // ring of four materials at four kilometers reads as noise.
-        asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+        asteroid_designs: vec![(
+            nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
+            KIND_ROCK.into(),
+            1,
+        )],
         min_separation: Some(ring.separation),
     })
 }

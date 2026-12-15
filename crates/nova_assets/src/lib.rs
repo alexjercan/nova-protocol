@@ -37,8 +37,8 @@ pub use merge::nova::{
 };
 #[doc(inline)]
 pub use merge::overrides::{
-    cross_format_faults, presentations, CrossFormatFault, NovaDressable, NovaOverlay, OverridePack,
-    PresentationFault, PresentationTargetType, Presentations,
+    presentations, NovaDressable, OverridePack, PresentationFault, PresentationTargetType,
+    Presentations,
 };
 mod mod_set;
 mod plugin;

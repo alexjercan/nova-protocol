@@ -111,9 +111,7 @@ use nova_gameplay::prelude::{
     TradeKeepType, TraderMarket, WorkerRunProgress, WorkerRunType, WorkerTradeType, WorkerTraded,
     WorldClock, STATION_ECONOMY,
 };
-use nova_scenario::prelude::{
-    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
-};
+use nova_scenario::prelude::{AsteroidDesignId, AsteroidMarker, SpaceshipController};
 use nova_ship::prelude::{
     cancel_ship_order, hull_price_cr, AILeash, AIPatrolRoute, AISpaceshipMarker, AIThreat,
     BodyRadius, DockAdmission, DockedShip, DockingConnection, DockingReleaseRequest,
@@ -274,7 +272,7 @@ pub(crate) fn drive_worker_runs(
     mut commands: Commands,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
-    cargo: Option<Res<nova_gameplay::prelude::GameCargoTables>>,
+    nova: Option<Res<nova_gameplay::prelude::GameNovaWorld>>,
     recipes: Res<GameRecipes>,
     table: Res<GamePricingConsts>,
     admission: DockAdmission,
@@ -325,7 +323,15 @@ pub(crate) fn drive_worker_runs(
         ),
         With<StationMarker>,
     >,
-    rocks: Query<(Entity, &GeneratedBodyId, &AsteroidKind, &GlobalTransform), With<AsteroidMarker>>,
+    rocks: Query<
+        (
+            Entity,
+            &GeneratedBodyId,
+            &AsteroidDesignId,
+            &GlobalTransform,
+        ),
+        With<AsteroidMarker>,
+    >,
     connections: Query<&DockingConnection>,
     mut holds: Query<&mut ShipInventory>,
     mut balances: Query<&mut ShipCredits>,
@@ -352,9 +358,11 @@ pub(crate) fn drive_worker_runs(
             },
         )
         .collect();
-    let live_rocks: HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)> = rocks
+    let live_rocks: HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)> = rocks
         .iter()
-        .map(|(entity, id, kind, at)| (id, (entity, kind, Meters3::from_engine(at.translation()))))
+        .map(|(entity, id, design, at)| {
+            (id, (entity, design, Meters3::from_engine(at.translation())))
+        })
         .collect();
 
     for (
@@ -430,7 +438,7 @@ pub(crate) fn drive_worker_runs(
                 // Its rock is gone: it takes the next nearest rock of its
                 // ore. With none left in reach it turns Idle at once, even
                 // on its way to the home gate: it never takes another ore.
-                match mine_site(station.at, ore_rocks(&live_rocks, cargo.as_deref()), ore) {
+                match mine_site(station.at, ore_rocks(&live_rocks, nova.as_deref()), ore) {
                     Some(next) => {
                         info!(
                             "nova_world_base: miner '{id}' moves from its gone rock '{site}' to \
@@ -591,7 +599,7 @@ pub(crate) fn drive_worker_runs(
                             fee_cr: worker_fee_cr(&items, &recipes, id, sections),
                             run: own_run(
                                 &items,
-                                cargo.as_deref(),
+                                nova.as_deref(),
                                 &assignment.run,
                                 station,
                                 &live_rocks,
@@ -682,12 +690,15 @@ pub(crate) fn drive_worker_runs(
             WorkerRunType::Mine { site, .. } => {
                 // A rock of a kind that yields no ore is no site: the planner
                 // never picks one, and the run treats it as gone.
-                let site_rock = live_rocks.get(site).and_then(|&(rock, kind, _)| {
-                    ore_for_asteroid_kind(cargo.as_deref()?, &kind.0).map(|ore| (rock, ore))
+                let site_rock = live_rocks.get(site).and_then(|&(rock, design, _)| {
+                    nova.as_deref()?
+                        .asteroid_ore(design.as_str())
+                        .map(|ore| (rock, ore))
                 });
                 let free_g = hold.free_g(&items);
-                let full =
-                    site_rock.map_or(free_g == 0, |(_, ore)| free_g < items.design(ore).mass_g);
+                let full = site_rock
+                    .as_ref()
+                    .map_or(free_g == 0, |(_, ore)| free_g < items.design(ore).mass_g);
                 let carrying = !hold.is_empty();
                 if full || under_fire || (carrying && site_rock.is_none()) {
                     LegType::Home
@@ -955,12 +966,12 @@ fn fit_station_patrol(
 
 /// The ore-bearing rocks of `rocks`, each with the ore it yields.
 fn ore_rocks<'a>(
-    rocks: &'a HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
-    cargo: Option<&'a nova_gameplay::prelude::GameCargoTables>,
+    rocks: &'a HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
+    nova: Option<&'a nova_gameplay::prelude::GameNovaWorld>,
 ) -> impl Iterator<Item = OreRock> + 'a {
-    rocks.iter().filter_map(move |(id, &(_, kind, at))| {
-        let ore = ore_for_asteroid_kind(cargo?, &kind.0)?;
-        Some(((*id).clone(), at, ore.clone()))
+    rocks.iter().filter_map(move |(id, &(_, design, at))| {
+        let ore = nova?.asteroid_ore(design.as_str())?;
+        Some(((*id).clone(), at, ore))
     })
 }
 
@@ -970,24 +981,18 @@ fn ore_rocks<'a>(
 /// the window does not hold.
 fn own_run(
     items: &GameItems,
-    cargo: Option<&nova_gameplay::prelude::GameCargoTables>,
+    nova: Option<&nova_gameplay::prelude::GameNovaWorld>,
     run: &WorkerRunType,
     station: &LiveStation,
-    rocks: &HashMap<&GeneratedBodyId, (Entity, &AsteroidKind, Meters3)>,
+    rocks: &HashMap<&GeneratedBodyId, (Entity, &AsteroidDesignId, Meters3)>,
     room_g: u32,
 ) -> Option<AbstractRun> {
     match run {
         WorkerRunType::Mine { site, .. } => {
-            let &(_, kind, at) = rocks.get(site)?;
-            let ore = ore_for_asteroid_kind(cargo?, &kind.0)?;
-            let load = room_g / items.design(ore).mass_g.max(1);
-            Some(mine_run(
-                &STATION_ECONOMY,
-                station.at,
-                at,
-                ore.clone(),
-                load,
-            ))
+            let &(_, design, at) = rocks.get(site)?;
+            let ore = nova?.asteroid_ore(design.as_str())?;
+            let load = room_g / items.design(&ore).mass_g.max(1);
+            Some(mine_run(&STATION_ECONOMY, station.at, at, ore, load))
         }
         WorkerRunType::Patrol => Some(patrol_run(&STATION_ECONOMY)),
         WorkerRunType::Trade | WorkerRunType::Idle => None,
@@ -1433,7 +1438,6 @@ mod tests {
 
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{CivilizationId, ClusterType};
-    use nova_scenario::prelude::KIND_ROCK;
     use nova_ship::prelude::{DockedHelmType, DockingSectionMarker};
 
     use super::*;
@@ -1953,7 +1957,7 @@ mod tests {
             let rock_id = GeneratedBodyId::new(coord, "rock", 0);
             let mut app = App::new();
             app.insert_resource(WorldClock::default())
-                .insert_resource(crate::test_support::fixture_asteroid_drops())
+                .insert_resource(nova_gameplay::test_support::test_asteroid_world())
                 .insert_resource(items.clone())
                 .insert_resource(pricing())
                 .init_resource::<GameRecipes>()
@@ -1980,7 +1984,7 @@ mod tests {
                 .spawn((
                     AsteroidMarker,
                     rock_id.clone(),
-                    AsteroidKind(KIND_ROCK.into()),
+                    AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
                     GlobalTransform::default(),
                 ))
                 .id();
@@ -2580,8 +2584,6 @@ mod tests {
     /// another ore.
     #[test]
     fn a_miner_on_one_ore_takes_its_next_rock_of_it_and_idles_when_none_is_left() {
-        use nova_scenario::prelude::KIND_METAL;
-
         let mut rig = Rig::new();
         let coord = SectorCoord::new(0, 0, 0);
         let rock = |index: u32| GeneratedBodyId::new(coord, "rock", index);
@@ -2592,7 +2594,7 @@ mod tests {
             .spawn((
                 AsteroidMarker,
                 rock(1),
-                AsteroidKind(KIND_METAL.into()),
+                AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
                 place(10.0),
             ))
             .id();
@@ -2602,7 +2604,7 @@ mod tests {
             .spawn((
                 AsteroidMarker,
                 rock(2),
-                AsteroidKind(KIND_ROCK.into()),
+                AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
                 place(50.0),
             ))
             .id();

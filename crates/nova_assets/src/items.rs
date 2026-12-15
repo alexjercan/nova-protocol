@@ -1162,20 +1162,6 @@ pub fn cargo_faults(
     if table.id.as_str().is_empty() {
         faults.push("cargo table has an empty ID".into());
     }
-    if table.id.as_str().starts_with("asteroid/")
-        && (table.credits.is_some()
-            || table.rolls != 0
-            || table.items.len() > 1
-            || table
-                .items
-                .iter()
-                .any(|entry| entry.qty != (1, 1) || entry.weight.is_some()))
-    {
-        faults.push(format!(
-            "{} must contain no drops or one guaranteed item per corner",
-            table.id
-        ));
-    }
     for entry in &table.items {
         if items.get(&entry.item).is_none() {
             faults.push(format!("cargo names unknown item {}", entry.item));

@@ -46,8 +46,10 @@
         "jobs/base.nova",
         "roles/base.nova",
         "cargo/base.nova",
-        // The asteroid drop tables a RON scenario rock mines by its kind.
-        "cargo/base.content.ron",
+        // The asteroids a scenario rock names, their one-ore tables and the
+        // `on OnAsteroidMined` rules that pay each cut corner from them.
+        "asteroids/base.nova",
+        "asteroids/base.content.ron",
         "scenarios/menu_waystation.nova",
         "scenarios/menu_gauntlet.nova",
         "scenarios/menu_weave.nova",

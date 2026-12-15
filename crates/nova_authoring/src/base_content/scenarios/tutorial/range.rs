@@ -453,7 +453,7 @@ pub(crate) fn belts(texture: &AssetRef<Image>) -> Vec<EventActionConfig> {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                        design_id: None,
+                        design: "base/rock".into(),
                         kind: KIND_ROCK.into(),
                         destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                         radius: belt.radius.0,
@@ -467,11 +467,11 @@ pub(crate) fn belts(texture: &AssetRef<Image>) -> Vec<EventActionConfig> {
                     }),
                 },
                 asteroid_radius: Some(belt.radius),
-                asteroid_kinds: vec![
-                    (KIND_ROCK.into(), 10),
-                    (KIND_CARBON.into(), 3),
-                    (KIND_ICE.into(), 2),
-                    (KIND_METAL.into(), 1),
+                asteroid_designs: vec![
+                    ("base/rock".into(), KIND_ROCK.into(), 10),
+                    ("base/carbon".into(), KIND_CARBON.into(), 3),
+                    ("base/ice".into(), KIND_ICE.into(), 2),
+                    ("base/metal".into(), KIND_METAL.into(), 1),
                 ],
                 min_separation: Some(belt.min_separation),
             })

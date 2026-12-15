@@ -343,7 +343,7 @@ fn turret_range(game_assets: &GameAssets, sections: &GameSections, id: &str) -> 
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: "base/rock".into(),
             kind: KIND_ROCK.into(),
             destroy_sound: Some("base/sounds/destroy_rock.wav".into()),
             radius: Meters(20.0),

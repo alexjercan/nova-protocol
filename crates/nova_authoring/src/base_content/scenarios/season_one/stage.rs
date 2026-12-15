@@ -329,7 +329,7 @@ fn scatter(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: "base/ice".into(),
                 kind: KIND_ICE.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: radius.0,
@@ -344,10 +344,10 @@ fn scatter(
         asteroid_radius: Some(radius),
         // Mostly water ice, with stone and carbon in it: the mix is what
         // makes the lane read white rather than as another grey belt.
-        asteroid_kinds: vec![
-            (KIND_ICE.into(), 10),
-            (KIND_ROCK.into(), 4),
-            (KIND_CARBON.into(), 2),
+        asteroid_designs: vec![
+            ("base/ice".into(), KIND_ICE.into(), 10),
+            ("base/rock".into(), KIND_ROCK.into(), 4),
+            ("base/carbon".into(), KIND_CARBON.into(), 2),
         ],
         min_separation: Some(min_separation),
     })

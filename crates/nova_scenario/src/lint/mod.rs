@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use nova_gameplay::prelude::GameResearchTree;
+use nova_gameplay::{nova_lang::compile::CompiledWorld, prelude::GameResearchTree};
 use nova_ship::prelude::{GameSections, SectionConfig};
 
 use crate::prelude::*;
@@ -40,8 +40,8 @@ pub mod prelude {
     pub use super::{
         lint_campaign, lint_scenario, lint_section_config, lint_section_recipe,
         lint_section_requirements, lint_ship_design_config, lint_start_role, lint_station_design,
-        lint_station_spawn, lint_strip_keep, section_craft_sites, KnownSections, KnownShipDesigns,
-        KnownStationDesigns, LintIssue, LintSeverity,
+        lint_station_spawn, lint_strip_keep, section_craft_sites, KnownAsteroidDesigns,
+        KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
     };
 }
 
@@ -88,6 +88,39 @@ impl KnownSections {
     /// The same prototypes as the catalog resource the resolver reads.
     pub fn catalog(&self) -> &GameSections {
         &self.catalog
+    }
+}
+
+/// The `.nova` asteroids a scenario's rocks may name, each with the kind it
+/// shades as.
+#[derive(Clone, Debug, Default)]
+pub struct KnownAsteroidDesigns {
+    entries: HashMap<AsteroidDesignId, AsteroidKindId>,
+}
+
+impl KnownAsteroidDesigns {
+    /// Every `.nova` asteroid `world` declares.
+    pub fn from_world(world: &CompiledWorld) -> Self {
+        Self::new(
+            world
+                .asteroids
+                .values()
+                .map(|asteroid| (asteroid.id.as_str().into(), asteroid.kind.as_str().into())),
+        )
+    }
+
+    /// The given `(design, kind)` pairs; a later duplicate design replaces an
+    /// earlier one.
+    pub fn new(entries: impl IntoIterator<Item = (AsteroidDesignId, AsteroidKindId)>) -> Self {
+        Self {
+            entries: entries.into_iter().collect(),
+        }
+    }
+
+    /// The kind `design` shades as, or `None` if no `.nova` asteroid
+    /// declares it.
+    pub fn kind(&self, design: &AsteroidDesignId) -> Option<&AsteroidKindId> {
+        self.entries.get(design)
     }
 }
 

@@ -1841,8 +1841,8 @@ fn walk_in(
         }
         ReflectRef::Tuple(fields) => {
             // A tuple's slots have no names to read, so the owner's table
-            // names them: a scatter's `(kind, weight)` pair is two rows called
-            // Kind and Weight under the entry, not two rows both called by
+            // names them: a scatter's `(design, kind, weight)` entry is three rows
+            // called Design, Kind and Weight, not three rows all called by
             // the entry's own name.
             let named = slot_names(&path);
             let group = segments(&path);
@@ -2116,7 +2116,7 @@ fn fresh_variants(value: &dyn PartialReflect) -> Option<Vec<(String, String)>> {
 /// holds it. A tuple has no field names to read, and a slot without one is
 /// labelled by its place.
 const SLOT_NAMES: &[(&str, &[&str])] = &[
-    ("asteroid_kinds", &["Kind", "Weight"]),
+    ("asteroid_designs", &["Design", "Kind", "Weight"]),
     ("asteroid_radius", &["Min", "Max"]),
     ("motion", &["Velocity", "Spin"]),
 ];

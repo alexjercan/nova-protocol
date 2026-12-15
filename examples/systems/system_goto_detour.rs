@@ -235,7 +235,7 @@ fn lane(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: "base/rock".into(),
             radius: ASTEROID_NOMINAL_RADIUS,
             initial_velocity: MetersPerSecond3::ZERO,
             texture: game_assets.asteroid_texture.clone().into(),

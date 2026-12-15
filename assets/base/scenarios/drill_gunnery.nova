@@ -79,6 +79,7 @@ scenario base/drill_gunnery {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -87,7 +88,12 @@ scenario base/drill_gunnery {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("rock", 10), ("carbon", 3), ("ice", 2), ("metal", 1)],
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
       min_separation = 450,
     )
     scatter_objects(
@@ -103,6 +109,7 @@ scenario base/drill_gunnery {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 15,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -111,7 +118,12 @@ scenario base/drill_gunnery {
         ),
       },
       asteroid_radius = (15, 40),
-      asteroid_kinds = [("rock", 10), ("carbon", 3), ("ice", 2), ("metal", 1)],
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
       min_separation = 550,
     )
     create_scenario_area(

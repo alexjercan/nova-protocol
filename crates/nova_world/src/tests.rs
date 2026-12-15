@@ -58,7 +58,7 @@ const TEST_ROCK_TEXTURE: &str = "test/asteroid.png";
 /// A rock config of `radius` with silhouette `seed`, at rest.
 fn rock_config(radius: Meters, seed: u32) -> AsteroidConfig {
     AsteroidConfig {
-        design_id: None,
+        design: "base/rock".into(),
         radius,
         initial_velocity: MetersPerSecond3::ZERO,
         texture: AssetRef::Path(TEST_ROCK_TEXTURE.to_string()),
@@ -1021,7 +1021,6 @@ fn canonical_text_tells_asteroid_velocities_apart() {
             id: sector_id(input.coord, "body", 0),
             position: input.coord.centre(input.geometry.sector_edge),
             config: AsteroidConfig {
-                design_id: None,
                 initial_velocity,
                 ..rock_config(Meters(40.0), 7)
             },
@@ -1050,7 +1049,6 @@ fn a_materialized_asteroid_opts_into_gravity() {
             id: sector_id(input.coord, "body", 0),
             position: input.coord.centre(input.geometry.sector_edge),
             config: AsteroidConfig {
-                design_id: None,
                 initial_velocity: MetersPerSecond3::new(24.0, -8.0, 4.0),
                 ..rock_config(Meters(60.0), 7)
             },

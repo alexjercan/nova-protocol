@@ -312,7 +312,7 @@ fn load_the_void(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: "base/metal".into(),
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_METAL.into(),

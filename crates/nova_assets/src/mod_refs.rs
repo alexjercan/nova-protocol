@@ -591,6 +591,7 @@ mod tests {
                                 rotation: (0.0, 0.0, 0.0, 1.0),
                             ),
                             kind: Asteroid((
+                                design: "base/rock",
                                 radius: 2.0,
                                 initial_velocity: (0.0, 0.0, 0.0),
                                 texture: "self://textures/rock.png",

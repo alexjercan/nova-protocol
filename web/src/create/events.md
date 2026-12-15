@@ -48,7 +48,7 @@ The whole vocabulary at a glance:
 | [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type` | that ship picks the same order back up |
 | [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type` | an unfinished order is cleared or replaced |
 | [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type` | an order can no longer be flown |
-| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `item` or `asteroid`, `count` | a mining pulse flips corners of a rock |
+| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `asteroid`, `count` | a mining pulse flips corners of a rock |
 | [`OnPickedUp`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
 | [`OnJettisoned`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
 | [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
@@ -794,7 +794,7 @@ inventory, so a handler counts occurrences, not frames.
 
 | event | `id` is | `other_id` is | extra fields |
 |---|---|---|---|
-| `OnMined` | the rock | the mining ship | `item` (the ore of a rock with a RON kind table), or `asteroid` (the `.nova` asteroid whose `OnAsteroidMined` drops its cargo), `count` (corners the pulse flipped) |
+| `OnMined` | the rock | the mining ship | `asteroid` (the rock's `.nova` design, whose `OnAsteroidMined` handlers drop its cargo), `count` (corners the pulse flipped). There is no `item` |
 | `OnPickedUp` | the ship whose intake took the stack | none | `canister`, `item`, `count` |
 | `OnJettisoned` | the ship whose intake dropped the stack | none | `canister`, `item`, `count` |
 | `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |
@@ -817,12 +817,10 @@ ship that acted is `other_id`. A rock is mined, a tender is traded with, a
 station is stored at. The
 single-ship events name the ship the cargo or purse belongs to.
 
-`OnMined` fires per paying pulse: a pulse that flips no corner is silent, and
-`count` is the corners it did flip. On a rock with a RON kind table that is
-the ore that lands in the cargo, if the intake catches the chips. A rock whose
-`.nova` `OnAsteroidMined` handler drops its cargo yields no ore per corner: its
-event carries `asteroid` and no `item`, so a filter on `event.item` never
-passes on it.
+`OnMined` fires once per paying pulse: a pulse that flips no corner is
+silent, and `count` is the corners it did flip. The rock's `OnAsteroidMined`
+cargo tables roll once per corner. The event carries `asteroid` and no
+`item`, so a filter on `event.item` never passes.
 
 `OnItemUsed` fires once per use that takes the item and starts its effect,
 from the Inventory pane's `Use`. A refused use (an effect already running,

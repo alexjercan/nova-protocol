@@ -222,6 +222,7 @@ pub(super) struct ContentGate<'w> {
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
     research: Option<Res<'w, GameResearchTree>>,
+    nova: Option<Res<'w, GameNovaWorld>>,
 }
 
 /// The Error-level findings against a scenario about to start: what the merge
@@ -277,6 +278,11 @@ fn start_errors(scenario: &ScenarioConfig, gate: &ContentGate) -> Vec<String> {
     let known_items = gate.items.as_deref().unwrap_or(&no_items);
     let no_styles = GameStyles::default();
     let known_styles = gate.styles.as_deref().unwrap_or(&no_styles);
+    let known_asteroids = gate
+        .nova
+        .as_deref()
+        .map(|nova| KnownAsteroidDesigns::from_world(&nova.0))
+        .unwrap_or_default();
     messages.extend(
         lint_scenario(
             scenario,
@@ -286,6 +292,7 @@ fn start_errors(scenario: &ScenarioConfig, gate: &ContentGate) -> Vec<String> {
             &known_scenarios,
             known_items,
             known_styles,
+            &known_asteroids,
         )
         .into_iter()
         .filter(|issue| issue.severity == LintSeverity::Error)
@@ -1489,7 +1496,7 @@ mod tests {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: "base/granit".into(),
                 kind: "granit".into(),
                 destroy_sound: None,
                 radius: Meters(20.0),

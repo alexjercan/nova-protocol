@@ -93,6 +93,7 @@ scenario the_ledger/ledger_05_freight_lane {
       template = {
         base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -101,7 +102,7 @@ scenario the_ledger/ledger_05_freight_lane {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -117,6 +118,7 @@ scenario the_ledger/ledger_05_freight_lane {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -125,7 +127,7 @@ scenario the_ledger/ledger_05_freight_lane {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -141,6 +143,7 @@ scenario the_ledger/ledger_05_freight_lane {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -149,7 +152,7 @@ scenario the_ledger/ledger_05_freight_lane {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -165,6 +168,7 @@ scenario the_ledger/ledger_05_freight_lane {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -173,7 +177,7 @@ scenario the_ledger/ledger_05_freight_lane {
         ),
       },
       asteroid_radius = (10, 43),
-      asteroid_kinds = [("ice", 5), ("rock", 3), ("metal", 1), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 5), ("base/rock", "rock", 3), ("base/metal", "metal", 1), ("base/carbon", "carbon", 1)],
       min_separation = 350,
     )
     spawn_scenario_object(

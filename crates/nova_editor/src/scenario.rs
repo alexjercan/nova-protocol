@@ -1343,7 +1343,7 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
                 // DIRECT paths, not dep://: the editor's world is built at
                 // runtime outside the mod merge, so scheme refs would never
                 // rewrite.
@@ -1364,11 +1364,27 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
         // a range of one grey rock teaches that a rock is one grey thing.
         // Stone-heavy all the same: this is a shooting range, and the kinds
         // are here to be noticed, not to be the subject.
-        asteroid_kinds: vec![
-            (KIND_ROCK.into(), 10),
-            (KIND_CARBON.into(), 3),
-            (KIND_ICE.into(), 2),
-            (KIND_METAL.into(), 1),
+        asteroid_designs: vec![
+            (
+                nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
+                KIND_ROCK.into(),
+                10,
+            ),
+            (
+                nova_world_base::prelude::CARBON_ASTEROID_ID.into(),
+                KIND_CARBON.into(),
+                3,
+            ),
+            (
+                nova_world_base::prelude::ICE_ASTEROID_ID.into(),
+                KIND_ICE.into(),
+                2,
+            ),
+            (
+                nova_world_base::prelude::METAL_ASTEROID_ID.into(),
+                KIND_METAL.into(),
+                1,
+            ),
         ],
         min_separation: Some(Meters::from_engine(belt.separation)),
     })

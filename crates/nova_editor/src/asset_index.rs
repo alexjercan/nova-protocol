@@ -104,6 +104,8 @@ pub(crate) struct VisiblePack<'a> {
     /// Its content, in load order: RON as loaded, then what its `.nova`
     /// files lift to.
     pub(crate) items: Vec<Cow<'a, Content>>,
+    /// The `.nova` asteroids it declares, which lift to no content item.
+    pub(crate) asteroids: Vec<&'a nova_lang::ast::AsteroidDecl>,
 }
 
 impl VisiblePack<'_> {
@@ -334,8 +336,26 @@ impl AssetIndex<'_> {
                 id,
                 dependencies: &bundle.meta.dependencies,
                 items: self.items_of(bundle).collect(),
+                asteroids: self.asteroids_of(bundle).collect(),
             })
             .collect()
+    }
+
+    /// Every `.nova` asteroid `bundle` declares, in file order.
+    fn asteroids_of<'a>(
+        &'a self,
+        bundle: &'a BundleAsset,
+    ) -> impl Iterator<Item = &'a nova_lang::ast::AsteroidDecl> {
+        let nova_files = self.nova_files.as_deref();
+        bundle
+            .nova_files
+            .iter()
+            .filter_map(move |handle| nova_files?.get(handle))
+            .flat_map(|file| &file.0.decls)
+            .filter_map(|decl| match decl {
+                nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
+                _ => None,
+            })
     }
 
     /// Every item of `bundle`: its RON content in file order, then what its

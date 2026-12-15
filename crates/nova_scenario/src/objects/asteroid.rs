@@ -24,10 +24,7 @@ use super::{
     asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt},
 };
-use crate::mining::{
-    prelude::{MinedCanisterQueue, MinedOre},
-    NovaMinedCanisters,
-};
+use crate::mining::prelude::{MinedCanisterQueue, MinedOre};
 
 /// The asteroid scenario object and its config, the prepared-geometry half of
 /// the spawn, the radius, mass, mesh and texture components, the
@@ -57,9 +54,11 @@ pub mod prelude {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct AsteroidConfig {
-    /// The blueprint selected by `.nova` lowering, if this is a blueprint instance.
-    #[cfg_attr(feature = "serde", serde(skip))]
-    pub design_id: Option<AsteroidDesignId>,
+    /// The `.nova` asteroid this rock is: what a mining pulse yields comes
+    /// from the `OnAsteroidMined` engine handlers that name it. REQUIRED. The
+    /// lint and the scenario load gate refuse an id no `.nova` asteroid
+    /// declares, and a [`Self::kind`] other than that asteroid's kind.
+    pub design: AsteroidDesignId,
     /// Nominal radius; drives mesh scale.
     pub radius: Meters,
     /// Initial velocity in meters per second on each axis. Required; zero is
@@ -74,8 +73,8 @@ pub struct AsteroidConfig {
     ///
     /// It selects the surface shading through
     /// [`asteroid_kind_look`](super::asteroid_kind::asteroid_kind_look), so an
-    /// `ice` body is drawn as ice, and it is where an ore yield attaches when
-    /// mining exists. What a round SOUNDS like against it is not here and is
+    /// `ice` body is drawn as ice. It equals the kind of [`Self::design`];
+    /// the yield comes from the design. What a round SOUNDS like against it is not here and is
     /// not authored: every kind is [`ImpactSurface::Rock`], because the sample
     /// library knows plate and stone and an ice body is stone.
     ///
@@ -329,9 +328,7 @@ pub fn asteroid_scenario_object_prepared(
     seed: u32,
     geometry: PreparedAsteroid,
 ) {
-    if let Some(id) = &config.design_id {
-        entity.insert(id.clone());
-    }
+    entity.insert(config.design.clone());
     assert!(
         config.initial_velocity.is_finite(),
         "asteroid_scenario_object_prepared: initial velocity {:?} is not finite",
@@ -456,9 +453,30 @@ pub struct AsteroidPresentation {
 #[derive(Component, Clone, Debug, Reflect)]
 pub struct AsteroidMarker;
 
-/// The `.nova` blueprint of a live asteroid, distinct from its placed entity ID.
-#[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
+/// The `.nova` asteroid a live rock is, distinct from its placed entity ID.
+#[derive(Component, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct AsteroidDesignId(pub String);
+
+impl AsteroidDesignId {
+    /// The id as written.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for AsteroidDesignId {
+    fn from(id: &str) -> Self {
+        Self(id.to_string())
+    }
+}
+
+impl std::fmt::Display for AsteroidDesignId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 /// The asteroid's surface texture ref (from [`AsteroidConfig::texture`]),
 /// carried on the root; `insert_asteroid_render` resolves it to a live handle
@@ -497,6 +515,7 @@ pub struct AsteroidSeed(pub u32);
 pub struct FrozenAsteroid {
     seed: u32,
     radius: Meters,
+    design: AsteroidDesignId,
     kind: AsteroidKindId,
     texture: AssetRef<Image>,
     destroy_sound: Option<AssetRef<AudioSource>>,
@@ -508,26 +527,16 @@ pub struct FrozenAsteroid {
     pending_seed: Option<u8>,
     mined_ore: Option<MinedOre>,
     mined_queue: Option<MinedCanisterQueue>,
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    nova_mined: Option<NovaMinedCanisters>,
 }
 
 impl FrozenAsteroid {
     /// Every item id the rock still owes: its pending ore and its waiting
     /// canisters.
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
-        self.mined_ore.iter().map(MinedOre::item).chain(
+        self.mined_ore.iter().flat_map(MinedOre::items).chain(
             self.mined_queue
                 .iter()
                 .flat_map(MinedCanisterQueue::canisters)
-                .chain(
-                    self.nova_mined
-                        .iter()
-                        .flat_map(NovaMinedCanisters::canisters),
-                )
                 .flat_map(|canister| canister.stacks().map(|(item, _)| item)),
         )
     }
@@ -542,7 +551,12 @@ impl FrozenAsteroid {
         self.radius
     }
 
-    /// Its kind, which names the ore it yields.
+    /// The `.nova` asteroid it is, which names what it yields.
+    pub fn design(&self) -> &AsteroidDesignId {
+        &self.design
+    }
+
+    /// Its shading kind.
     pub fn kind(&self) -> &AsteroidKindId {
         &self.kind
     }
@@ -614,6 +628,10 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
             .expect("freeze_asteroid: an AsteroidMarker root carries AsteroidRadius")
             .0,
     );
+    let design = world
+        .get::<AsteroidDesignId>(asteroid)
+        .expect("freeze_asteroid: an AsteroidMarker root carries AsteroidDesignId")
+        .clone();
     let kind = world
         .get::<AsteroidKind>(asteroid)
         .expect("freeze_asteroid: an AsteroidMarker root carries AsteroidKind")
@@ -666,6 +684,7 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
     Ok(FrozenAsteroid {
         seed,
         radius,
+        design,
         kind,
         texture,
         destroy_sound,
@@ -676,7 +695,6 @@ pub fn freeze_asteroid(world: &World, asteroid: Entity) -> Result<FrozenAsteroid
         pending_seed,
         mined_ore: world.get::<MinedOre>(node).cloned(),
         mined_queue: world.get::<MinedCanisterQueue>(node).cloned(),
-        nova_mined: world.get::<NovaMinedCanisters>(node).cloned(),
     })
 }
 
@@ -716,6 +734,7 @@ pub fn thaw_asteroid(
     let FrozenAsteroid {
         seed,
         radius,
+        design,
         kind,
         texture,
         destroy_sound,
@@ -726,7 +745,6 @@ pub fn thaw_asteroid(
         pending_seed,
         mined_ore,
         mined_queue,
-        nova_mined,
     } = frozen;
     let PreparedAsteroid {
         mesh,
@@ -757,6 +775,7 @@ pub fn thaw_asteroid(
         AsteroidRadius(radius_engine),
         DestroySound(destroy_sound),
         (AsteroidKind(kind), ImpactSurface::Rock),
+        design,
         AsteroidSeed(seed),
         LockSignature(lock_signature),
         InsetZoomable,
@@ -816,9 +835,6 @@ pub fn thaw_asteroid(
     }
     if let Some(queue) = mined_queue {
         node.insert(queue);
-    }
-    if let Some(pending) = nova_mined {
-        node.insert(pending);
     }
 }
 
@@ -1507,8 +1523,8 @@ mod tests {
     #[cfg(feature = "serde")]
     #[test]
     fn an_asteroid_refuses_the_removed_invulnerable_key() {
-        let current = r#"(radius: 100.0, initial_velocity: (0.0, 0.0, 0.0), texture: "self://textures/asteroid.png", kind: "rock")"#;
-        let stale = r#"(radius: 100.0, initial_velocity: (0.0, 0.0, 0.0), texture: "self://textures/asteroid.png", kind: "rock", invulnerable: true)"#;
+        let current = r#"(radius: 100.0, initial_velocity: (0.0, 0.0, 0.0), texture: "self://textures/asteroid.png", design: "base/rock", kind: "rock")"#;
+        let stale = r#"(radius: 100.0, initial_velocity: (0.0, 0.0, 0.0), texture: "self://textures/asteroid.png", design: "base/rock", kind: "rock", invulnerable: true)"#;
 
         assert!(ron::from_str::<AsteroidConfig>(current).is_ok());
         let error = ron::from_str::<AsteroidConfig>(stale)
@@ -1545,7 +1561,7 @@ mod tests {
     /// are in world units - a 200 m rock is 20 of them.
     fn rock(radius: Meters) -> AsteroidConfig {
         AsteroidConfig {
-            design_id: None,
+            design: "base/rock".into(),
             kind: KIND_ROCK.into(),
             destroy_sound: None,
             radius,

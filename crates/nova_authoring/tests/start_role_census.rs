@@ -56,8 +56,8 @@ use nova_gameplay::prelude::{
     OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
-    goal_progress, ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles,
-    GoalFacts, OpenWorldSession, ShipDesignSource, StartRole, StartingStation,
+    goal_progress, resolve_ship_design, GameShipDesigns, GameStartRoles, GoalFacts,
+    OpenWorldSession, ShipDesignSource, StartRole, StartingStation,
 };
 use nova_ship::prelude::{
     hull_price_cr, AmmoCapacity, DockingSectionMarker, GameSections, GameStyles, SectionKind,
@@ -718,10 +718,9 @@ fn seed_world(catalog: &Catalog, seed: u32) -> Result<SeedWorld, String> {
         .expect("the start station's cell is in the window");
     let station_at = station.position.get();
     let mut rocks: BTreeMap<ItemDesignId, f64> = BTreeMap::new();
-    let cargo =
-        nova_gameplay::prelude::GameCargoTables::new(nova_authoring::generation::build_cargo());
+    let nova = base_asteroid_world();
     for rock in &home.asteroids {
-        let Some(ore) = ore_for_asteroid_kind(&cargo, &rock.config.kind) else {
+        let Some(ore) = nova.asteroid_ore(rock.config.design.as_str()) else {
             continue;
         };
         let off = f64::from((rock.position.get() - station_at).length() - rock.config.radius.get())
@@ -2012,7 +2011,7 @@ fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
          section is refused such rows by the hull gate. No losses, no hull damage, no deaths \
          and no ammunition spent are modelled.\n\n\
          Mining: rock is the metres from the start station to the nearest asteroid of its cell \
-         whose kind yields the ore (`ore_for_asteroid_kind`), less the rock's authored radius \
+         whose `.nova` asteroid yields the ore (`GameNovaWorld::asteroid_ore`), less the rock's authored radius \
          and the beam's reach. The cut is {MINING_SETUP_S} s (`MINING_SETUP_S`, an assumption: \
          stop, open the emitter, aim, and the first pulse, which takes nothing) plus one pulse \
          interval for every pulse, each pulse yielding half the carve sphere's volume in cells \
@@ -2859,4 +2858,27 @@ fn every_start_role_is_measured_over_the_seed_list() {
         "the census measures the six start roles: {:?}",
         summaries.iter().map(|s| &s.role).collect::<Vec<_>>()
     );
+}
+
+/// The base items and asteroids compiled alone: what a generated rock's
+/// `design` mines.
+fn base_asteroid_world() -> nova_gameplay::prelude::GameNovaWorld {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    let files = nova_authoring::generation::content_files()
+        .into_iter()
+        .filter(|(path, _)| path == "base/items/base.nova" || path == "base/asteroids/base.nova")
+        .map(|(path, source)| parse_nova(&source).unwrap_or_else(|error| panic!("{path}: {error}")))
+        .collect();
+    let world = compile_world(&[ModPackage {
+        id: "base".into(),
+        namespace: "base".into(),
+        dependencies: vec![],
+        external: Vec::new(),
+        files,
+    }])
+    .unwrap_or_else(|errors| panic!("the base asteroids compile: {errors:?}"));
+    nova_gameplay::prelude::GameNovaWorld(world)
 }

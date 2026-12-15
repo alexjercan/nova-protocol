@@ -199,6 +199,7 @@ scatter_objects(
   template = {
     base = { id = "asteroid_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
     kind = asteroid(
+      design = "base/rock",
       radius = 10,
       initial_velocity = (0, 0, 0),
       texture = "dep://base/textures/asteroid.png",
@@ -206,7 +207,12 @@ scatter_objects(
     ),
   },
   asteroid_radius = (10, 30),
-  asteroid_kinds = [("rock", 12), ("carbon", 4), ("ice", 3), ("metal", 1)],
+  asteroid_designs = [
+    ("base/rock", "rock", 12),
+    ("base/carbon", "carbon", 4),
+    ("base/ice", "ice", 3),
+    ("base/metal", "metal", 1),
+  ],
   min_separation = 320,
 )
 ```
@@ -222,7 +228,7 @@ scatter_objects(
 | `region` | region | required | sampling volume in meters (below) |
 | `template` | object config | required | the object each copy clones (any kind; same `base`/`kind` shape as `SpawnScenarioObject`) |
 | `asteroid_radius` | `Option` (lo, hi) | `None` | Asteroid templates only: randomize each rock's radius, in meters, in `[lo, hi)` |
-| `asteroid_kinds` | list of (kind, weight) | required on an asteroid template | the field's [KINDS](../objects/#what-a-rock-is-made-of) and how common each one is. Weights are relative COUNTS, not percentages: `[("rock", 12), ("metal", 1)]` is one metal body in thirteen. Empty on any other template |
+| `asteroid_designs` | list of (design, kind, weight) | required on an asteroid template | the field's `.nova` asteroids, the [KIND](../objects/#what-a-rock-is-made-of) each declares, and how common each one is. Each copy takes the design and kind of its draw. Weights are relative COUNTS, not percentages: `[("base/rock", "rock", 12), ("base/metal", "metal", 1)]` is one metal body in thirteen. Empty on any other template |
 | `min_separation` | `Option` number | `None` | an EXTRA centre-to-centre floor in meters, on top of the automatic body-to-body clearance below. Measured against every body scattered so far this scenario, earlier scatters included; 64 placement tries per copy, unplaceable copies are DROPPED, never overlapped |
 
 `region` variants (struct variants - single parens, named fields):
@@ -232,10 +238,12 @@ scatter_objects(
 | `box(min = (..), max = (..))` | both required | uniform per axis in `[min, max]` |
 | `ring(center = (..), inner = .., outer = .., y_min = .., y_max = ..)` | all required | horizontal annulus: uniform angle, radius in `[inner, outer]`, y in `[y_min, y_max]` |
 
-`asteroid_kinds` is drawn from the scatter's OWN seed, on a stream of its own:
-adding a kind to a field that already ships moves no rock and changes no
+`asteroid_designs` is drawn from the scatter's OWN seed, on a stream of its
+own: adding a design to a field that already ships moves no rock and changes no
 radius. An asteroid template with no mix, or with every weight at zero, is a
-lint error and spawns nothing - a belt has to say what it is made of.
+lint error and spawns nothing - a belt has to say what it is made of. A design
+that no `.nova` file declares, or a kind that is not its design's kind, is a
+lint error.
 
 Bodies are kept clear of each other WITHOUT you sizing anything. Every
 placement records its own reach - a rock's noise mesh reach (up to 6x the

@@ -1,0 +1,27 @@
+[
+    AsteroidPresentation((
+        id: "base/rock",
+        texture: "self://textures/asteroid.png",
+        destroy_sound: Some("self://sounds/destroy_rock.wav"),
+    )),
+    AsteroidPresentation((
+        id: "base/metal",
+        texture: "self://textures/asteroid.png",
+        destroy_sound: Some("self://sounds/destroy_rock.wav"),
+    )),
+    AsteroidPresentation((
+        id: "base/ice",
+        texture: "self://textures/asteroid.png",
+        destroy_sound: Some("self://sounds/destroy_rock.wav"),
+    )),
+    AsteroidPresentation((
+        id: "base/carbon",
+        texture: "self://textures/asteroid.png",
+        destroy_sound: Some("self://sounds/destroy_rock.wav"),
+    )),
+    AsteroidPresentation((
+        id: "base/plain",
+        texture: "self://textures/asteroid.png",
+        destroy_sound: Some("self://sounds/destroy_rock.wav"),
+    )),
+]

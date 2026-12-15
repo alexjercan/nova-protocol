@@ -159,20 +159,21 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` `scenario` takes every filter and action as a snake-case call, with `{}` records, tuples and `none`. A handler may carry `label` and `at` for the editor graph.
 - **(breaking)** The Mod Editor saves scenarios and ships as `.nova`. A ship a scenario made is `<scenario>__<node>`. A station is saved whole in its spawn.
 - New `OnItemUsed` event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
-- `OnMined` from a `.nova` asteroid carries `asteroid` in place of `item`, and fires per pulse that cuts the rock.
+- **(breaking)** `OnMined` carries `asteroid`, the rock's `.nova` design, and no `item`. It fires once per pulse that cuts the rock, with `count` the corners cut.
 - A `.nova` `faction_profile` names a RON style per ship role and for stations, worn by its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 - A mod owns the `.nova` namespace of its id, `-` as `_`; an editor mod owns its publish id's. Another namespace may only override a dependency's same-kind id. Lint and load refuse the rest.
-- A `.nova` declaration overrides a RON one of a dependency, ship parts included. Lint and load refuse other RON and `.nova` pairs with one id, and RON over `.nova`.
 - **(breaking)** `.nova` sections build generated ships, credited to the mod that wins the id. Each socket needs an `id` unique in its section. Load refuses a socket on the exit face.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.
 - A `.nova` asteroid declares only its kind; a RON `AsteroidPresentation` of its id gives its texture and destroy sound. Lint and load refuse a missing or orphan one.
+- **(breaking)** A scenario `asteroid` needs `design`, a `.nova` asteroid of its `kind`. `ScatterObjects` takes `asteroid_designs`, (design, kind, weight), in place of `asteroid_kinds`.
+- A `.nova` `OnAsteroidMined` `spawn_canister` table rolls once per corner a pulse cuts. Base `base/rock`, `metal`, `ice` and `carbon` pay one ore a corner; `base/plain` is barren.
 - **(breaking)** Base ships and the waystation carry no style. A start role needs `style`; a `Prototype` ship spawn may name one. The waystation holds the root research nodes and has no `about`.
 - A `.nova` `job` may name an item `category` (`category = raw`) its requested items must have. Base jobs, start roles and encounters are `.nova`.
 - A `.nova` ship or station needs a RON `ShipPresentation` of its id for its sounds and hull alarm; style comes from the spawn, role or faction. Lint and load refuse a missing or orphan one.
 - New `content migrate --target <mod>` moves a RON mod's gameplay to `.nova` in place: ids take the mod namespace, styles move to spawns, and each dropped value is printed.
 - **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
-- **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes, music and cargo tables.
+- **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes and music.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 
 ### Interface & HUD

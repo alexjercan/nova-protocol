@@ -93,6 +93,7 @@ scenario the_ledger/ledger_02_rock_garden {
       template = {
         base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -101,7 +102,7 @@ scenario the_ledger/ledger_02_rock_garden {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("rock", 6), ("metal", 2), ("carbon", 2)],
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
       min_separation = 300,
     )
     scatter_objects(
@@ -117,6 +118,7 @@ scenario the_ledger/ledger_02_rock_garden {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -125,7 +127,7 @@ scenario the_ledger/ledger_02_rock_garden {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("rock", 6), ("metal", 2), ("carbon", 2)],
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
       min_separation = 300,
     )
     scatter_objects(
@@ -141,6 +143,7 @@ scenario the_ledger/ledger_02_rock_garden {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -149,7 +152,7 @@ scenario the_ledger/ledger_02_rock_garden {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("rock", 6), ("metal", 2), ("carbon", 2)],
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
       min_separation = 300,
     )
     spawn_scenario_object(
@@ -208,6 +211,7 @@ scenario the_ledger/ledger_02_rock_garden {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/metal",
         radius = 65,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -223,6 +227,7 @@ scenario the_ledger/ledger_02_rock_garden {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 65,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -238,6 +243,7 @@ scenario the_ledger/ledger_02_rock_garden {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/carbon",
         radius = 60,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",

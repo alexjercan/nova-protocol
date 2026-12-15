@@ -410,7 +410,7 @@ fn range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: "base/rock".into(),
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),

@@ -157,10 +157,12 @@ fn load_map(
     ships: Res<GameShipDesigns>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
+    nova: Res<GameNovaWorld>,
     pilot: Res<Pilot>,
 ) {
     let scenario = map_scenario(&game_assets, *pilot);
-    refuse_broken(&scenario, &sections, &ships, &items, &styles);
+    let asteroids = KnownAsteroidDesigns::from_world(&nova.0);
+    refuse_broken(&scenario, &sections, &ships, &items, &styles, &asteroids);
     commands.trigger(LoadScenario(scenario));
 }
 
@@ -451,6 +453,7 @@ fn refuse_broken(
     ships: &GameShipDesigns,
     items: &GameItems,
     styles: &GameStyles,
+    asteroids: &KnownAsteroidDesigns,
 ) {
     let known = KnownSections::from_configs(sections.iter());
     let issues = lint_scenario(
@@ -461,6 +464,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
+        asteroids,
     );
     let errors: Vec<_> = issues
         .iter()

@@ -88,10 +88,11 @@ always FEELS one it is near. A body that must last the whole scenario is a
 
 | field | type | default | meaning |
 |---|---|---|---|
+| `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Its global `OnAsteroidMined` handlers pay a cut (see [asteroid drops](../cargo/#asteroid-drops)) and match `filter asteroid(id = ..)`. A design that no `.nova` file declares is a `content lint` error and refuses the start |
 | `radius` | number | required | nominal radius in meters, and the rock's DURABILITY - see below. The true mesh extent reaches up to 6x this (matters for [`min_separation`](../actions/#scatterobjects)) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a rock with no velocity inside a well's reach falls in like anything else |
 | `texture` | asset ref | required | the fine crevice GRAIN the kind modulates, not the rock's colour (`dep://base/textures/asteroid.png` is the stock one) |
-| `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). There is no default and no fallback |
+| `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). It must be the kind its `design` declares. There is no default and no fallback |
 | `destroy_sound` | `Option` asset ref | `None` | played on destruction (`"dep://base/sounds/destroy_rock.wav"`); omitted = silent |
 | `lock_signature` | `Option` number | `None` | radar signature override, meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = 100 m plus half the rock's TRUE geometric radius (the meshed extent, not the nominal `radius` above), so a pebble is a close-range contact and a belt body a landmark. Lock range is thirty times the signature. Separately, and whatever the signature says, EVERY asteroid blocks radar: nothing behind it can be locked or detected while it is on the line - see [line of sight](#radar-line-of-sight) |
 | `seed` | `Option` number | `None` | silhouette seed. `Some` pins the generated shape (and the derived geometric extent) across runs; `None` derives one from the object's own `id`, so a rock differs from its neighbours but keeps its shape on every load. [`ScatterObjects`](../actions/#scatterobjects) fills it deterministically from its own seed |
@@ -100,6 +101,7 @@ always FEELS one it is near. A body that must last the whole scenario is a
 spawn_scenario_object(
   base = { id = "boulder", name = "Boulder", position = (2500, 0, 0), rotation = (0, 0, 0, 1) },
   kind = asteroid(
+    design = "base/rock",
     radius = 200,
     initial_velocity = (0, 0, 0),
     texture = "dep://base/textures/asteroid.png",
@@ -107,6 +109,10 @@ spawn_scenario_object(
   ),
 )
 ```
+
+The base game declares `base/rock`, `base/metal`, `base/ice` and
+`base/carbon`, each paying one ore of its kind per cut corner, and the barren
+`base/plain`.
 
 ### What a rock is made of
 
@@ -137,8 +143,9 @@ it to `kind:`, and nothing else about it changed. A file written for 0.12.0 or
 earlier has no such line at all and needs one on every `asteroid(..)`;
 `kind: "rock"` is what those files were drawn as, so it is the mechanical
 migration, and picking a kind per rock is the point of the field. A field
-scattered by [`ScatterObjects`](../actions/#scatterobjects) states its kinds
-once, in `asteroid_kinds`, and the scatter writes them into every copy.
+scattered by [`ScatterObjects`](../actions/#scatterobjects) states its designs
+and kinds once, in `asteroid_designs`, and the scatter writes them into every
+copy.
 
 A normal asteroid has no health pool. Hits remove signed geometry and severed
 pieces become debris. When no viable connected solid remains, destruction fires

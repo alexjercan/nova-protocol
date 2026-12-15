@@ -114,6 +114,17 @@ impl GameNovaWorld {
         matched.then_some(tables)
     }
 
+    /// The item a rock of `asteroid_id` yields per cut corner, for a planner
+    /// that values rocks: the first item of the first table its engine
+    /// `OnAsteroidMined` handlers roll. `None` for a barren rock: no engine
+    /// handler names it, or its tables list no item.
+    pub fn asteroid_ore(&self, asteroid_id: &str) -> Option<ItemDesignId> {
+        self.asteroid_mined_tables(asteroid_id)?
+            .into_iter()
+            .find_map(|table| table.body.items.first())
+            .map(|entry| entry.item.as_str().into())
+    }
+
     /// Rolls guaranteed items and weighted draws from the given cargo table.
     pub fn roll_cargo_items<R: rand::Rng>(
         table: &CargoDecl,

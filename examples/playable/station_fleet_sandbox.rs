@@ -231,11 +231,11 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
         })
         .map(|(entity, id, ..)| (entity, id.clone()))
         .collect();
-    let mut q_rocks =
-        world.query_filtered::<(Entity, &GeneratedBodyId, &AsteroidKind), With<AsteroidMarker>>();
-    let rocks: Vec<(Entity, GeneratedBodyId, AsteroidKindId)> = q_rocks
+    let mut q_rocks = world
+        .query_filtered::<(Entity, &GeneratedBodyId, &AsteroidDesignId), With<AsteroidMarker>>();
+    let rocks: Vec<(Entity, GeneratedBodyId, AsteroidDesignId)> = q_rocks
         .iter(world)
-        .map(|(entity, id, kind)| (entity, id.clone(), kind.0.clone()))
+        .map(|(entity, id, design)| (entity, id.clone(), design.clone()))
         .collect();
     let mut q_miners = world.query_filtered::<(
         Entity,
@@ -243,7 +243,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
         &StationAssignment,
         &Position,
     ), (With<AISpaceshipMarker>, With<ShipInventory>)>();
-    let cargo = world.resource::<GameCargoTables>();
+    let nova = world.resource::<GameNovaWorld>();
     let mut miners: Vec<(f32, GeneratedBodyId, Watched)> = q_miners
         .iter(world)
         .filter_map(|(miner, id, assignment, position)| {
@@ -253,8 +253,8 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
             let (station, _) = stations
                 .iter()
                 .find(|(_, station)| *station == assignment.station)?;
-            let (rock, _, kind) = rocks.iter().find(|(_, rock, _)| rock == site)?;
-            let ore = ore_for_asteroid_kind(cargo, kind)?;
+            let (rock, _, design) = rocks.iter().find(|(_, rock, _)| rock == site)?;
+            let ore = nova.asteroid_ore(design.as_str())?;
             Some((
                 position.0.distance(at),
                 id.clone(),
@@ -262,7 +262,7 @@ fn pick_the_miner(world: &mut World, player: Entity) -> Option<Watched> {
                     miner,
                     station: *station,
                     rock: *rock,
-                    ore: ore.clone(),
+                    ore,
                     stock_before: 0,
                 },
             ))

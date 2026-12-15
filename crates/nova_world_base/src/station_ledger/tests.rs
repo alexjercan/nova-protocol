@@ -781,7 +781,7 @@ fn ledger_app(now: f64) -> App {
     let mut app = App::new();
     app.insert_resource(WorldClock { play_seconds: now });
     app.insert_resource(test_items());
-    app.insert_resource(crate::test_support::fixture_asteroid_drops());
+    app.insert_resource(nova_gameplay::test_support::test_asteroid_world());
     app.insert_resource(GameRecipes::new([rounds_recipe()]));
     app.insert_resource(pricing());
     build(&mut app);
@@ -1561,7 +1561,7 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     app.world_mut().spawn((
         GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 5),
         AsteroidMarker,
-        AsteroidKind(nova_scenario::prelude::KIND_METAL.into()),
+        AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     app.update();
@@ -1670,7 +1670,7 @@ fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewh
         app.world_mut().spawn((
             rock(index),
             AsteroidMarker,
-            AsteroidKind(kind.into()),
+            AsteroidDesignId(format!("base/{kind}")),
             place(x),
         ));
     }
@@ -2015,8 +2015,6 @@ fn ship_of(app: &mut App, id: &GeneratedBodyId) -> Entity {
 /// Each load then takes the next change.
 #[test]
 fn every_assignment_and_job_change_saves_and_loads_exactly() {
-    use nova_scenario::prelude::KIND_METAL;
-
     let other = other_station_id(1);
     let mut app = ledger_app(0.0);
     spawn_owned_station(&mut app, station_id(), 0);
@@ -2104,7 +2102,7 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
     app.world_mut().spawn((
         iron_rock.clone(),
         AsteroidMarker,
-        AsteroidKind(KIND_METAL.into()),
+        AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     send(

@@ -117,7 +117,7 @@ fn asteroid(app: &mut App, scenario: Entity) -> Entity {
             ObjectNode {
                 name: "asteroid_1".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: "base/rock".into(),
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),

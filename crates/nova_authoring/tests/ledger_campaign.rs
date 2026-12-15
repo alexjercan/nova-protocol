@@ -243,7 +243,7 @@ fn every_map_contains_a_dense_reproducible_field_planets_and_moving_traffic() {
                 EventActionConfig::ScatterObjects(field) => {
                     assert!(seeds.insert(field.seed), "distinct seeded fields");
                     assert!(field.asteroid_radius.is_some());
-                    assert!(field.asteroid_kinds.len() >= 3, "mixed materials");
+                    assert!(field.asteroid_designs.len() >= 3, "mixed materials");
                     let ScenarioObjectKind::Asteroid(rock) = &field.template.kind else {
                         panic!("the counted field must actually contain rocks")
                     };
@@ -602,7 +602,7 @@ fn convoy_victory_requires_two_real_arrivals_and_either_loss_has_a_retry() {
             nova_events::prelude::Meters(43.0)
         ))
     );
-    assert!(lane_cluster.asteroid_kinds.len() >= 3);
+    assert!(lane_cluster.asteroid_designs.len() >= 3);
     for order in ["a_late", "b_late"] {
         assert!(
             actions(scenario).iter().any(|action| {

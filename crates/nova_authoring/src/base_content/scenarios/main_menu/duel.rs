@@ -449,7 +449,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design_id: None,
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),
@@ -467,7 +467,10 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         // gunfight that owns the frame's light. Stone and dark carbon only -
         // carbon reads as depth without competing with a muzzle flash, and a
         // glossy ice body down there would pull the eye off the duel.
-        asteroid_kinds: vec![(KIND_ROCK.into(), 7), (KIND_CARBON.into(), 3)],
+        asteroid_designs: vec![
+            ("base/rock".into(), KIND_ROCK.into(), 7),
+            ("base/carbon".into(), KIND_CARBON.into(), 3),
+        ],
         min_separation: None,
     });
 

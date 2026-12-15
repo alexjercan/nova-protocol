@@ -238,7 +238,7 @@ impl NearField {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                    design_id: None,
+                    design: "base/rock".into(),
                     radius: self.radius.0,
                     texture: game_assets.asteroid_texture.clone().into(),
                     kind: KIND_ROCK.into(),
@@ -252,7 +252,7 @@ impl NearField {
                 }),
             },
             asteroid_radius: Some(self.radius),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         })
     }

@@ -122,7 +122,7 @@ pub fn asteroid(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            design_id: None,
+            design: "base/rock".into(),
             destroy_sound: Some("base/sounds/destroy_rock.wav".into()),
             kind: KIND_ROCK.into(),
             radius,

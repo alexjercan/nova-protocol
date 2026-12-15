@@ -342,11 +342,8 @@ impl Content {
             | Content::Consumable(_)
             | Content::Section(_)
             | Content::Ship(_)
-            | Content::Station(_) => true,
-            // TODO(#738): base `cargo/base.content.ron` holds the asteroid ore
-            // tables the RON mining path pays from, an open contract conflict.
-            // Make cargo gameplay when that table moves to `.nova`.
-            Content::Cargo(_) => false,
+            | Content::Station(_)
+            | Content::Cargo(_) => true,
             Content::Style(_)
             | Content::SectionPresentation(_)
             | Content::AsteroidPresentation(_)

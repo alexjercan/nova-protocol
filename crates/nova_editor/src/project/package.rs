@@ -181,6 +181,17 @@ fn lint_judged(
         outcome.stations.iter().map(|station| &station.design),
     );
     let styles = GameStyles::new(outcome.styles.clone(), outcome.palettes.clone());
+    let own_asteroids = data.files.iter().flat_map(|file| file.kept.iter());
+    let asteroids = KnownAsteroidDesigns::new(
+        packs
+            .iter()
+            .flat_map(|pack| pack.asteroids.iter().copied())
+            .chain(own_asteroids.filter_map(|decl| match decl {
+                nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
+                _ => None,
+            }))
+            .map(|asteroid| (asteroid.id.as_str().into(), asteroid.kind.as_str().into())),
+    );
     let mut issues: Vec<LintIssue> = Vec::new();
     for item in own_items.iter().filter(|item| judged(item)) {
         match item {
@@ -210,6 +221,7 @@ fn lint_judged(
                 &scenario_ids,
                 &items,
                 &styles,
+                &asteroids,
             )),
             Content::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
             Content::Style(style) => {

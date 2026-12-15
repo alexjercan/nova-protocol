@@ -225,6 +225,7 @@ scenario example/arena {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 2.5,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/rock.png",
@@ -239,6 +240,7 @@ scenario example/arena {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 3,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/rock.png",
@@ -307,6 +309,7 @@ scenario example/arena {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/metal",
         radius = 20,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/rock.png",
@@ -652,6 +655,7 @@ scenario example/prospect {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 25,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/rock.png",

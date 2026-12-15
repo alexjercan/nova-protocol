@@ -172,6 +172,7 @@ scenario base/menu_weave {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -180,7 +181,12 @@ scenario base/menu_weave {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("rock", 12), ("carbon", 4), ("ice", 3), ("metal", 1)],
+      asteroid_designs = [
+        ("base/rock", "rock", 12),
+        ("base/carbon", "carbon", 4),
+        ("base/ice", "ice", 3),
+        ("base/metal", "metal", 1),
+      ],
       min_separation = 450,
     )
     timer_start(key = "weave_rotate", seconds = term(factor(literal(number(150)))))

@@ -100,9 +100,10 @@ use nova_gameplay::prelude::{
     WorkerRunType,
 };
 use nova_scenario::prelude::{
-    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
-    SpaceshipConfig, SpaceshipController, StationConfig, StationDesign, StationDesignSource,
-    ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE, KIND_METAL, KIND_ROCK,
+    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
+    PlanetType, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
+    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE, KIND_METAL,
+    KIND_ROCK,
 };
 use nova_world::prelude::*;
 
@@ -336,6 +337,19 @@ const ROUNDING_SLACK: Meters = Meters(1.0);
 /// Every natural asteroid kind. `plain` is the rendering control, not a rock a
 /// world would contain.
 const ROCK_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
+
+/// The `.nova` asteroid a generated rock of `kind` is. The generator draws
+/// only [`ROCK_KINDS`], so any other kind is a generator bug.
+fn rock_design(kind: &str) -> AsteroidDesignId {
+    let id = match kind {
+        KIND_ROCK => crate::ROCK_ASTEROID_ID,
+        KIND_METAL => crate::METAL_ASTEROID_ID,
+        KIND_ICE => crate::ICE_ASTEROID_ID,
+        KIND_CARBON => crate::CARBON_ASTEROID_ID,
+        other => panic!("the generator drew rock kind '{other}' outside ROCK_KINDS"),
+    };
+    AsteroidDesignId::from(id)
+}
 
 /// The fewest and most worlds a cluster of `cluster_type` draws.
 const fn world_band(cluster_type: ClusterType) -> (usize, usize) {
@@ -1093,7 +1107,7 @@ impl SectorPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
-                        design_id: None,
+                        design: rock_design(kind),
                         radius: *radius,
                         initial_velocity: generated_initial_velocity(
                             &planned.id.to_string(),

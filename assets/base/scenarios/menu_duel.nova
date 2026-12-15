@@ -168,6 +168,7 @@ scenario base/menu_duel {
       template = {
         base = { id = "duel_rock_", name = "Duel Rock", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -176,7 +177,7 @@ scenario base/menu_duel {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("rock", 7), ("carbon", 3)],
+      asteroid_designs = [("base/rock", "rock", 7), ("base/carbon", "carbon", 3)],
     )
     create_scenario_area(
       id = "duel_arena",

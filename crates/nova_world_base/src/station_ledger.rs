@@ -108,8 +108,7 @@ use nova_gameplay::prelude::{
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
-    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameStartRoles, OpenWorldSession,
-    SwitchWorkerLeft,
+    AsteroidDesignId, AsteroidMarker, GameStartRoles, OpenWorldSession, SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
@@ -2242,7 +2241,7 @@ fn release_worker(
 /// round its station, so neither needs more than the station.
 #[derive(SystemParam)]
 pub struct StationSites<'w, 's> {
-    cargo: Option<Res<'w, nova_gameplay::prelude::GameCargoTables>>,
+    nova: Option<Res<'w, nova_gameplay::prelude::GameNovaWorld>>,
     stations:
         Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
     rocks: Query<
@@ -2250,7 +2249,7 @@ pub struct StationSites<'w, 's> {
         's,
         (
             &'static GeneratedBodyId,
-            &'static AsteroidKind,
+            &'static AsteroidDesignId,
             &'static GlobalTransform,
         ),
         With<AsteroidMarker>,
@@ -2308,13 +2307,9 @@ impl StationSites<'_, '_> {
             let rocks = self
                 .rocks
                 .iter()
-                .filter_map(|(id, kind, rock)| {
-                    let ore = ore_for_asteroid_kind(self.cargo.as_deref()?, &kind.0)?;
-                    Some((
-                        id.clone(),
-                        Meters3::from_engine(rock.translation()),
-                        ore.clone(),
-                    ))
+                .filter_map(|(id, design, rock)| {
+                    let ore = self.nova.as_deref()?.asteroid_ore(design.as_str())?;
+                    Some((id.clone(), Meters3::from_engine(rock.translation()), ore))
                 })
                 .collect();
             return Some((Meters3::from_engine(at.translation()), rocks));
@@ -2335,13 +2330,9 @@ impl StationSites<'_, '_> {
                 let FrozenBodyType::Asteroid(rock) = body.body() else {
                     return None;
                 };
-                let ore = ore_for_asteroid_kind(self.cargo.as_deref()?, rock.kind())?;
+                let ore = self.nova.as_deref()?.asteroid_ore(rock.design().as_str())?;
                 let id = body.id()?.parse::<GeneratedBodyId>().ok()?;
-                Some((
-                    id,
-                    Meters3::from_engine(body.transform().translation),
-                    ore.clone(),
-                ))
+                Some((id, Meters3::from_engine(body.transform().translation), ore))
             })
             .collect();
         Some((at, rocks))

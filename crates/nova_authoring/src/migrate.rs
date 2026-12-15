@@ -259,7 +259,6 @@ fn lowered(
     notes: &mut Vec<String>,
 ) -> Result<Option<(Decl, Option<Content>)>, String> {
     Ok(Some(match item {
-        // Cargo stays RON while the base asteroid ore tables do (#738).
         item if !item.is_gameplay() => return Ok(None),
         Content::Section(config) => {
             let (decl, presentation) = split_section(config)

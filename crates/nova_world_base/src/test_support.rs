@@ -61,29 +61,6 @@ pub fn fixture_cargo() -> GameCargoTables {
     )
 }
 
-#[cfg(test)]
-pub(crate) fn fixture_asteroid_drops() -> GameCargoTables {
-    use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
-    GameCargoTables::new(
-        [
-            ("rock", "base/StoneOre"),
-            ("metal", "base/IronOre"),
-            ("ice", "base/WaterIce"),
-            ("carbon", "base/CarbonOre"),
-        ]
-        .map(|(kind, item)| CargoDesign {
-            id: format!("asteroid/{kind}").as_str().into(),
-            items: vec![CargoItemEntry {
-                item: item.into(),
-                qty: (1, 1),
-                weight: None,
-            }],
-            credits: None,
-            rolls: 0,
-        }),
-    )
-}
-
 /// The scenario id the fixture's save names.
 pub const FIXTURE_SCENARIO_ID: &str = "session";
 

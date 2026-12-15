@@ -28,10 +28,11 @@ use nova_mod_format::{
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
-    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownSections,
-    KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity, MusicTrackDesign,
-    ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource, ShipDesignPrototype,
-    ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole, StationDesignPrototype,
+    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownAsteroidDesigns,
+    KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
+    MusicTrackDesign, ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource,
+    ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole,
+    StationDesignPrototype,
 };
 use nova_ship::prelude::{
     flight_rig_reserved_sources, shared_section_sources, DecorTintType, FactionPaletteConfig,
@@ -97,6 +98,10 @@ struct WalkedBundle {
     content: Vec<(String, Content)>,
     nova: Vec<(String, Result<NovaFile, String>)>,
     nova_errors: Vec<(String, String, String)>,
+    /// The `.nova` asteroids this bundle sees with what it depends on: what a
+    /// scenario rock's `design` must name. Empty when that world did not
+    /// compile.
+    asteroids: KnownAsteroidDesigns,
     /// The balance findings this bundle's author declared intended, read from
     /// its own [`BALANCE_ACKS_FILE`]. Empty when the file is absent - most
     /// bundles ack nothing.
@@ -188,6 +193,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         content: Vec::new(),
         nova,
         nova_errors: Vec::new(),
+        asteroids: KnownAsteroidDesigns::default(),
         acks: read_acks(dir),
     };
     for (file, item) in content {
@@ -241,14 +247,10 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             (walked.id.clone(), declarations)
         })
         .collect();
-    let ron_len: Vec<usize> = all.iter().map(|walked| walked.content.len()).collect();
-    // Each bundle's own effective `.nova` items, located, for the cross-format
-    // rule below: (bundle index, file, span, item).
-    let mut overlays: Vec<(usize, String, String, Content)> = Vec::new();
+    // Each bundle's RON items, before its projected `.nova` items join them.
     let ron_len_of: BTreeMap<String, usize> = all
         .iter()
-        .zip(&ron_len)
-        .map(|(walked, len)| (walked.id.clone(), *len))
+        .map(|walked| (walked.id.clone(), walked.content.len()))
         .collect();
     let dresses = |walked: &WalkedBundle| {
         walked.content.iter().any(|(_, item)| {
@@ -345,6 +347,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             )
         };
         let mut content = Vec::new();
+        let mut asteroids = KnownAsteroidDesigns::default();
         if errors.is_empty() {
             let projected = compile_world(&packages).map(|world| {
                 let presentations =
@@ -356,18 +359,13 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                     errors.extend(faults.into_iter().map(presentation_fault));
                 }
                 Ok((world, Ok(presentations))) => {
+                    asteroids = KnownAsteroidDesigns::from_world(&world);
                     match nova_assets::project_nova_content(&world, &presentations) {
                         Ok(projected) => {
                             for entry in projected.content {
                                 if entry.source.package != bundle.id {
                                     continue;
                                 }
-                                overlays.push((
-                                    index,
-                                    path(entry.source).to_owned(),
-                                    entry.source.span.to_string(),
-                                    entry.content.clone(),
-                                ));
                                 content.push((path(entry.source).to_owned(), entry.content));
                             }
                         }
@@ -385,53 +383,10 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             }
         }
         all[index].nova_errors = errors;
+        all[index].asteroids = asteroids;
         for (file, item) in content {
             all[index].add_content(file, item);
         }
-    }
-
-    // The cross-format rule over every walked bundle, as the item rule is:
-    // stricter than the load, which sees only the enabled mods. A fault is
-    // reported to the `.nova` bundle and to the RON bundle, at the `.nova`
-    // declaration.
-    let faults = {
-        let packs: Vec<nova_assets::OverridePack<'_>> = all
-            .iter()
-            .zip(&ron_len)
-            .map(|(walked, len)| nova_assets::OverridePack {
-                id: &walked.id,
-                namespace: nova_assets::mod_cache::package_namespace(&walked.id),
-                dependencies: &walked.manifest.meta.dependencies,
-                ron: walked.content[..*len]
-                    .iter()
-                    .map(|(_, item)| item)
-                    .collect(),
-            })
-            .collect();
-        let nova: Vec<nova_assets::NovaOverlay<'_>> = overlays
-            .iter()
-            .map(|(index, _, _, item)| nova_assets::NovaOverlay {
-                package: &all[*index].id,
-                content: item,
-            })
-            .collect();
-        nova_assets::cross_format_faults(&packs, &nova)
-    };
-    for fault in faults {
-        let (index, file, span, _) = &overlays[fault.nova];
-        let owner = all[*index].id.clone();
-        let error = (
-            owner.clone(),
-            file.clone(),
-            format!("{owner}/{file}:{span}: {}", fault.message),
-        );
-        if let Some(ron) = all
-            .iter_mut()
-            .find(|walked| walked.id == fault.ron_pack && walked.id != owner)
-        {
-            ron.nova_errors.push(error.clone());
-        }
-        all[*index].nova_errors.push(error);
     }
 }
 
@@ -730,6 +685,7 @@ fn lint_bundle<'a>(
             &known_scenarios,
             &known_items,
             &known_styles,
+            &bundle.asteroids,
         ) {
             issues.push((
                 bundle.id.clone(),
@@ -2033,7 +1989,7 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
     use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
-    use nova_mod_format::{BundleManifest, ModMeta, BASE_MOD_ID};
+    use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
         GeneratedWorldConfig, InterfaceFeatureType, KnownSections, KnownShipDesigns, LintSeverity,
@@ -2044,8 +2000,8 @@ mod tests {
     };
 
     use super::{
-        build_report, effective_bundles, extent_issues, lint_bundle, scenario_input_overlaps,
-        ReportSeverity, WalkedBundle,
+        build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
+        WalkedBundle,
     };
     use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
 
@@ -2188,14 +2144,6 @@ mod tests {
     /// A `.nova` item the cargo fixtures name.
     const ORE_NOVA: &str = "mod \"base\"\nitem base/ore { name = \"Ore\", description = \"A fixture ore\", category = raw, mass_g = 500 }\n";
 
-    /// A RON `base/hold` cargo table with `qty` ore. Cargo is the one gameplay
-    /// kind RON still holds.
-    fn hold_ron(qty: u32) -> String {
-        format!(
-            r#"[Cargo((id: "base/hold", items: [(item: "base/ore", qty: ({qty}, {qty}), weight: None)], credits: None, rolls: 0))]"#
-        )
-    }
-
     /// A `.nova` `<id>` cargo table with `qty` ore, in a file headed `mod`.
     fn hold_nova(header: &str, keyword: &str, id: &str, qty: u32) -> String {
         if keyword == "item" {
@@ -2209,13 +2157,13 @@ mod tests {
     }
 
     #[test]
-    fn nova_lint_applies_namespace_ownership_with_ron_override_targets() {
-        let ron = hold_ron(1);
+    fn nova_lint_applies_namespace_ownership_to_override_targets() {
+        let hold = hold_nova("base", "cargo", "base/hold", 1);
         let check = |source: &str| {
             let (_base_dir, base) = nova_bundle(
                 "base",
                 &[],
-                &[("ore.nova", ORE_NOVA), ("hold.content.ron", ron.as_str())],
+                &[("ore.nova", ORE_NOVA), ("hold.nova", hold.as_str())],
             );
             let (_relay_dir, relay) = nova_bundle("relay", &["base"], &[]);
             let (_refit_dir, refit) = nova_bundle("refit", &["relay"], &[("refit.nova", source)]);
@@ -2272,45 +2220,6 @@ section base/plate {
   kind = hull()
 }
 "#;
-
-    /// One fixture mod: its id, dependencies, and the ore quantity of the
-    /// `base/hold` table it declares in RON and in `.nova`, if any. The same
-    /// shape as the AssetServer fixture in
-    /// `crates/nova_assets/tests/nova_cross_format_overrides.rs`.
-    #[derive(Clone, Copy)]
-    struct Hold<'a> {
-        id: &'a str,
-        deps: &'a [&'a str],
-        ron: Option<u32>,
-        nova: Option<u32>,
-    }
-
-    /// Walks and projects `mods`; the temp dirs live as long as the bundles.
-    fn walk_holds(mods: &[Hold<'_>]) -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
-        let mut dirs = Vec::new();
-        let mut bundles = Vec::new();
-        for hold in mods {
-            let ron = hold.ron.map(hold_ron);
-            let nova = hold
-                .nova
-                .map(|qty| hold_nova(hold.id, "cargo", "base/hold", qty));
-            let mut files = Vec::new();
-            if hold.id == BASE_MOD_ID {
-                files.push(("ore.nova", ORE_NOVA));
-            }
-            if let Some(ron) = &ron {
-                files.push(("hold.content.ron", ron.as_str()));
-            }
-            if let Some(nova) = &nova {
-                files.push(("hold.nova", nova.as_str()));
-            }
-            let (dir, bundle) = nova_bundle(hold.id, hold.deps, &files);
-            dirs.push(dir);
-            bundles.push(bundle);
-        }
-        super::project_nova_bundles(&mut bundles);
-        (dirs, bundles)
-    }
 
     #[test]
     fn nova_lint_refuses_a_missing_or_orphan_section_presentation_like_the_load() {
@@ -2409,155 +2318,6 @@ section base/plate {
                 )
             ]
         );
-    }
-
-    fn base_hold() -> Hold<'static> {
-        Hold {
-            id: "base",
-            deps: &[],
-            ron: Some(1),
-            nova: None,
-        }
-    }
-
-    #[test]
-    fn nova_lint_refuses_a_ron_and_a_nova_declaration_the_dependency_order_does_not_resolve() {
-        for (mods, code, reported) in [
-            (
-                vec![
-                    Hold {
-                        id: "relay",
-                        deps: &[],
-                        ron: Some(2),
-                        nova: None,
-                    },
-                    Hold {
-                        id: "refit",
-                        deps: &[],
-                        ron: None,
-                        nova: Some(3),
-                    },
-                ],
-                "refit/hold.nova:2:1: ERR[id_collision]: cargo `base/hold` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
-                &["relay", "refit"][..],
-            ),
-            (
-                vec![
-                    Hold {
-                        id: "refit",
-                        deps: &[],
-                        ron: None,
-                        nova: Some(3),
-                    },
-                    Hold {
-                        id: "later",
-                        deps: &["refit"],
-                        ron: Some(4),
-                        nova: None,
-                    },
-                ],
-                "refit/hold.nova:2:1: ERR[ron_overrides_nova]: RON cargo `base/hold` of mod `later` overrides the .nova declaration of mod `refit`",
-                &["refit", "later"][..],
-            ),
-            (
-                vec![Hold {
-                    id: "refit",
-                    deps: &[],
-                    ron: Some(2),
-                    nova: Some(3),
-                }],
-                "refit/hold.nova:2:1: ERR[cross_format_duplicate]: mod `refit` declares cargo `base/hold` in both .nova and RON",
-                &["refit"][..],
-            ),
-        ] {
-            let all: Vec<Hold<'_>> = std::iter::once(base_hold()).chain(mods).collect();
-            let (_dirs, bundles) = walk_holds(&all);
-            for bundle in &bundles {
-                let refused = bundle
-                    .nova_errors
-                    .iter()
-                    .any(|(_, _, message)| message.starts_with(code));
-                assert_eq!(
-                    refused,
-                    reported.contains(&bundle.id.as_str()),
-                    "{code}: {}: {:?}",
-                    bundle.id,
-                    bundle.nova_errors
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn nova_lint_resolves_a_nova_cargo_override_of_a_ron_dependency_like_the_load() {
-        for (mods, winner) in [
-            (
-                vec![Hold {
-                    id: "refit",
-                    deps: &[],
-                    ron: None,
-                    nova: Some(3),
-                }],
-                3,
-            ),
-            (
-                vec![
-                    Hold {
-                        id: "relay",
-                        deps: &[],
-                        ron: Some(2),
-                        nova: None,
-                    },
-                    Hold {
-                        id: "refit",
-                        deps: &["relay"],
-                        ron: None,
-                        nova: Some(3),
-                    },
-                ],
-                3,
-            ),
-            (
-                vec![
-                    Hold {
-                        id: "mid",
-                        deps: &[],
-                        ron: None,
-                        nova: Some(5),
-                    },
-                    Hold {
-                        id: "top",
-                        deps: &["mid"],
-                        ron: None,
-                        nova: Some(6),
-                    },
-                ],
-                6,
-            ),
-        ] {
-            let all: Vec<Hold<'_>> = std::iter::once(base_hold()).chain(mods).collect();
-            let (_dirs, bundles) = walk_holds(&all);
-            for bundle in &bundles {
-                assert!(
-                    bundle.nova_errors.is_empty(),
-                    "{}: {:?}",
-                    bundle.id,
-                    bundle.nova_errors
-                );
-            }
-            let top = bundles.last().expect("a chain has a top mod");
-            let resolved = effective_bundles(top, &bundles)
-                .into_iter()
-                .flat_map(|bundle| bundle.content.iter())
-                .filter_map(|(_, item)| match item {
-                    Content::Cargo(hold) if hold.id.as_str() == "base/hold" => {
-                        Some(hold.items[0].qty.0)
-                    }
-                    _ => None,
-                })
-                .last();
-            assert_eq!(resolved, Some(winner), "{}", top.id);
-        }
     }
 
     #[test]
@@ -2819,6 +2579,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 .collect(),
             acks: Vec::new(),
             sound_faults: Vec::new(),
+            asteroids: nova_scenario::prelude::KnownAsteroidDesigns::default(),
             nova: Vec::new(),
             nova_errors: Vec::new(),
         }

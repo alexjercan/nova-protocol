@@ -468,7 +468,7 @@ impl CellPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
-                        design_id: None,
+                        design: AsteroidDesignId(format!("base/{}", kind)),
                         radius: *radius,
                         initial_velocity: MetersPerSecond3::ZERO,
                         texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),

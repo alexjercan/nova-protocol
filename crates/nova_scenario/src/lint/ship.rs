@@ -1457,6 +1457,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1493,6 +1494,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1507,6 +1509,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(issues.is_empty(), "a known ship lints clean: {issues:?}");
     }
@@ -1554,6 +1557,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -1569,6 +1573,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         )
         .is_empty());
     }
@@ -1944,6 +1949,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -1975,7 +1981,7 @@ mod tests {
                 },
                 template,
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![],
@@ -1988,6 +1994,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -2039,6 +2046,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             issues
@@ -2059,6 +2067,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(issues.is_empty(), "{issues:?}");
     }
@@ -2133,6 +2142,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             issues
@@ -2159,6 +2169,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -2184,6 +2195,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert_eq!(
             issues
@@ -2214,6 +2226,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -2238,6 +2251,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -2313,6 +2327,7 @@ mod tests {
             &known(&["test_scenario"]),
             &GameItems::default(),
             &GameStyles::default(),
+            &asteroids(),
         );
         assert!(issues.is_empty(), "{issues:?}");
     }

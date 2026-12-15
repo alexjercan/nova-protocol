@@ -88,6 +88,7 @@ scenario the_ledger/ledger_03_blue_survey {
       template = {
         base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -96,7 +97,7 @@ scenario the_ledger/ledger_03_blue_survey {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -112,6 +113,7 @@ scenario the_ledger/ledger_03_blue_survey {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 16,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -120,7 +122,7 @@ scenario the_ledger/ledger_03_blue_survey {
         ),
       },
       asteroid_radius = (16, 43),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     scatter_objects(
@@ -136,6 +138,7 @@ scenario the_ledger/ledger_03_blue_survey {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "dep://base/textures/asteroid.png",
@@ -144,7 +147,7 @@ scenario the_ledger/ledger_03_blue_survey {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("ice", 7), ("rock", 2), ("carbon", 1)],
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
       min_separation = 300,
     )
     spawn_scenario_object(
@@ -203,6 +206,7 @@ scenario the_ledger/ledger_03_blue_survey {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 50,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",
@@ -218,6 +222,7 @@ scenario the_ledger/ledger_03_blue_survey {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 50,
         initial_velocity = (0, 0, 0),
         texture = "dep://base/textures/asteroid.png",

@@ -71,7 +71,7 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
         );
         cargo
     };
-    let mut tables = vec![
+    vec![
         table(
             "base/ship_industrial",
             (60, 120),
@@ -95,27 +95,5 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
         station("base/station_ring", RATIONS),
         station("base/station_spire", PDC_ROUND),
         station("base/station_yard", IRON_ORE),
-    ];
-    for (kind, item) in [
-        ("rock", Some(STONE_ORE)),
-        ("metal", Some(IRON_ORE)),
-        ("ice", Some(WATER_ICE)),
-        ("carbon", Some(CARBON_ORE)),
-        ("plain", None),
-    ] {
-        tables.push(CargoDesign {
-            id: format!("asteroid/{kind}").as_str().into(),
-            items: item
-                .into_iter()
-                .map(|item| CargoItemEntry {
-                    item: item.into(),
-                    qty: (1, 1),
-                    weight: None,
-                })
-                .collect(),
-            credits: None,
-            rolls: 0,
-        });
-    }
-    tables
+    ]
 }

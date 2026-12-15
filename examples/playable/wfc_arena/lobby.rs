@@ -91,6 +91,7 @@ fn load_or_open_lobby(
     sections: Res<GameSections>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
+    nova: Res<GameNovaWorld>,
     requested: Res<StyleRequest>,
     mut roster: ResMut<Roster>,
 ) {
@@ -120,6 +121,7 @@ fn load_or_open_lobby(
             &sections,
             &items,
             &styles,
+            &nova,
             &mut roster,
         );
         return;
@@ -156,6 +158,7 @@ fn start_match(
     sections: &GameSections,
     items: &GameItems,
     styles: &GameStyles,
+    nova: &GameNovaWorld,
     roster: &mut Roster,
 ) {
     commands.trigger(LoadScenario(arena(
@@ -163,6 +166,7 @@ fn start_match(
         sections,
         items,
         styles,
+        nova,
         roster,
     )));
     result::begin_match(commands, roster.ships.len());
@@ -483,6 +487,7 @@ fn on_lobby_action(
     sections: Res<GameSections>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
+    nova: Res<GameNovaWorld>,
     model: Option<ResMut<LobbyModel>>,
     mut roster: ResMut<Roster>,
 ) {
@@ -629,6 +634,7 @@ fn on_lobby_action(
                 &sections,
                 &items,
                 &styles,
+                &nova,
                 &mut roster,
             );
             rebuild = false;

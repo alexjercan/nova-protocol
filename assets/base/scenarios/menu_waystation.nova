@@ -139,6 +139,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 12.49941,
         initial_velocity = (62.02555, 0, -97.3194),
         texture = "self://textures/asteroid.png",
@@ -155,6 +156,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 17.77287,
         initial_velocity = (106.7148, 0, -42.223793),
         texture = "self://textures/asteroid.png",
@@ -171,6 +173,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 23.92167,
         initial_velocity = (79.49283, 0, -91.263794),
         texture = "self://textures/asteroid.png",
@@ -187,6 +190,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 18.56644,
         initial_velocity = (81.385925, 0, 81.105415),
         texture = "self://textures/asteroid.png",
@@ -203,6 +207,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 12.65928,
         initial_velocity = (-114.097534, 0, 31.46116),
         texture = "self://textures/asteroid.png",
@@ -219,6 +224,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 22.51752,
         initial_velocity = (54.012222, 0, -113.58295),
         texture = "self://textures/asteroid.png",
@@ -235,6 +241,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 13.62021,
         initial_velocity = (94.675285, 0, -72.9164),
         texture = "self://textures/asteroid.png",
@@ -251,6 +258,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 23.70276,
         initial_velocity = (-41.33635, 0, -117.295044),
         texture = "self://textures/asteroid.png",
@@ -267,6 +275,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 10.33877,
         initial_velocity = (100.24281, 0, -75.50912),
         texture = "self://textures/asteroid.png",
@@ -283,6 +292,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 22.22169,
         initial_velocity = (-94.14825, 0, 65.20284),
         texture = "self://textures/asteroid.png",
@@ -299,6 +309,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 17.50573,
         initial_velocity = (-123.148926, 0, -18.00092),
         texture = "self://textures/asteroid.png",
@@ -315,6 +326,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/ice",
         radius = 17.2011,
         initial_velocity = (-35.51769, 0, 107.62805),
         texture = "self://textures/asteroid.png",
@@ -331,6 +343,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 12.69876,
         initial_velocity = (-20.749474, 0, 112.25052),
         texture = "self://textures/asteroid.png",
@@ -347,6 +360,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 17.29959,
         initial_velocity = (-120.97378, 0, 31.850327),
         texture = "self://textures/asteroid.png",
@@ -363,6 +377,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 16.07594,
         initial_velocity = (-101.81641, 0, -62.050453),
         texture = "self://textures/asteroid.png",
@@ -379,6 +394,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 19.17878,
         initial_velocity = (-8.820298, 0, -113.60268),
         texture = "self://textures/asteroid.png",
@@ -395,6 +411,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 12.09588,
         initial_velocity = (-30.96245, 0, 113.68866),
         texture = "self://textures/asteroid.png",
@@ -411,6 +428,7 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
+        design = "base/rock",
         radius = 18.09421,
         initial_velocity = (38.780766, 0, -117.10358),
         texture = "self://textures/asteroid.png",

@@ -172,6 +172,7 @@ scenario base/season_one_chapter_one {
       template = {
         base = { id = "lane_rock_", name = "Lane Rock", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
+          design = "base/ice",
           radius = 6,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -180,7 +181,7 @@ scenario base/season_one_chapter_one {
         ),
       },
       asteroid_radius = (6, 16),
-      asteroid_kinds = [("ice", 10), ("rock", 4), ("carbon", 2)],
+      asteroid_designs = [("base/ice", "ice", 10), ("base/rock", "rock", 4), ("base/carbon", "carbon", 2)],
       min_separation = 300,
     )
     scatter_objects(
@@ -196,6 +197,7 @@ scenario base/season_one_chapter_one {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/ice",
           radius = 8,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -204,7 +206,7 @@ scenario base/season_one_chapter_one {
         ),
       },
       asteroid_radius = (8, 22),
-      asteroid_kinds = [("ice", 10), ("rock", 4), ("carbon", 2)],
+      asteroid_designs = [("base/ice", "ice", 10), ("base/rock", "rock", 4), ("base/carbon", "carbon", 2)],
       min_separation = 400,
     )
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))

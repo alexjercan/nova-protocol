@@ -215,6 +215,7 @@ scenario base/menu_gauntlet {
           rotation = (0, 0, 0, 1),
         },
         kind = asteroid(
+          design = "base/rock",
           radius = 10,
           initial_velocity = (0, 0, 0),
           texture = "self://textures/asteroid.png",
@@ -223,7 +224,7 @@ scenario base/menu_gauntlet {
         ),
       },
       asteroid_radius = (10, 30),
-      asteroid_kinds = [("rock", 8), ("carbon", 3), ("ice", 1)],
+      asteroid_designs = [("base/rock", "rock", 8), ("base/carbon", "carbon", 3), ("base/ice", "ice", 1)],
     )
     spawn_scenario_object(
       base = {
