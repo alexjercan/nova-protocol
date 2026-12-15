@@ -1713,7 +1713,8 @@
     // `icon` is one of `Drill`, `Claw`, `Container`, `Star`, `Shield` or
     // `Blades`; a missing or unknown icon fails lint. `hull` must name a ship
     // design a loaded bundle declares (here the base `light_freighter`),
-    // every kit item must be in the item catalog, the kit must fit the hull's
+    // `style` must name a loaded style, which the start ship wears, every kit
+    // item must be in the item catalog, the kit must fit the hull's
     // cargo, and a goal must list at least one step, each with a count and a
     // known job ID: lint refuses each failure. `research_grants` lists
     // the research nodes the player holds from the New Game on, each alone:
@@ -1727,6 +1728,7 @@
         icon: Container,
         about: "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need.",
         hull: "base/light_freighter",
+        style: "base/civilian",
         kit: (
             credits: 1500,
             stock: {"example_survey_core": 10, "base/Rations": 20},

@@ -455,20 +455,7 @@ impl Parser {
             match field.as_str() {
                 "name" => name = Some(self.expect_str()?),
                 "description" => description = Some(self.expect_str()?),
-                "category" => {
-                    let (keyword, ksp) = self.expect_ident("item category")?;
-                    category = Some(ItemCategoryType::from_keyword(&keyword).ok_or_else(|| {
-                        ParseError {
-                            span: ksp,
-                            message: format!(
-                                "unknown item category `{keyword}` (expected one of {})",
-                                ItemCategoryType::ALL
-                                    .map(|category| format!("`{}`", category.keyword()))
-                                    .join(", ")
-                            ),
-                        }
-                    })?);
-                }
+                "category" => category = Some(self.expect_item_category()?),
                 "mass_g" => mass_g = Some(self.expect_u64()?),
                 "target_price_cr" => target_price_cr = Some(self.expect_u64()?),
                 "craft_only" => craft_only = self.expect_bool()?,
@@ -1337,6 +1324,19 @@ impl Parser {
         })
     }
 
+    fn expect_item_category(&mut self) -> Result<ItemCategoryType, ParseError> {
+        let (keyword, span) = self.expect_ident("item category")?;
+        ItemCategoryType::from_keyword(&keyword).ok_or_else(|| ParseError {
+            span,
+            message: format!(
+                "unknown item category `{keyword}` (expected one of {})",
+                ItemCategoryType::ALL
+                    .map(|category| format!("`{}`", category.keyword()))
+                    .join(", ")
+            ),
+        })
+    }
+
     fn parse_job(&mut self, span: Span) -> Result<JobDecl, ParseError> {
         let id = self.expect_slash_id()?;
         self.expect(&TokenKind::LBrace, "`{`")?;
@@ -1345,6 +1345,7 @@ impl Parser {
         let mut weight = None;
         let mut player_filter = None;
         let mut items = Vec::new();
+        let mut category = None;
         let mut qty = None;
         let mut targets = Vec::new();
         let mut count = None;
@@ -1377,6 +1378,7 @@ impl Parser {
                 "weight" => weight = Some(self.expect_u32()?),
                 "player_filter" => player_filter = Some(self.parse_call_arg_value()?),
                 "items" => items = self.expect_slash_id_list()?,
+                "category" => category = Some(self.expect_item_category()?),
                 "qty" => qty = Some(self.expect_int_range()?),
                 "targets" => targets = self.expect_slash_id_list()?,
                 "count" => count = Some(self.expect_u64()?),
@@ -1408,6 +1410,7 @@ impl Parser {
             })?,
             player_filter,
             items,
+            category,
             qty,
             targets,
             count,

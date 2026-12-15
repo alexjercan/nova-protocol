@@ -25,9 +25,9 @@ mod merge;
 #[doc(inline)]
 pub use merge::lift::{
     authored_item_design, compose_section, lift_nova_file, lift_nova_sections, lift_nova_ships,
-    lower_nova_file, nova_cargo_decl, nova_consumable_handler, nova_decl,
-    nova_faction_profile_decl, nova_item_category, nova_item_decl, nova_recipe_decl,
-    nova_research_decl, split_hull, split_section, LiftedNovaFile,
+    lower_nova_file, nova_cargo_decl, nova_consumable_handler, nova_decl, nova_encounter_decl,
+    nova_faction_profile_decl, nova_item_category, nova_item_decl, nova_job_decl, nova_recipe_decl,
+    nova_research_decl, nova_start_role_decl, split_hull, split_section, LiftedNovaFile,
 };
 #[doc(inline)]
 pub use merge::nova::{

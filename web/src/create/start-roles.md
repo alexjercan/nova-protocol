@@ -21,6 +21,7 @@ spelling rules, see
         icon: Container,
         about: "A light freighter with no weapons. Carry cargo between stations.",
         hull: "base/light_freighter",
+        style: "base/civilian",
         kit: (
             credits: 2000,
             stock: {
@@ -37,7 +38,6 @@ spelling rules, see
             ],
         ),
         research_grants: [],
-        fitted_section_perks: [],
         lore: "Stations need what they cannot make. Couriers carry it.",
     )),
 ]
@@ -52,11 +52,10 @@ Every field is required.
 | `icon` | `Drill`, `Claw`, `Container`, `Star`, `Shield` or `Blades` | the shape drawn beside the name in the New Game role list and on the Load list. Lint refuses any other value |
 | `about` | string | how the role plays, for a reader |
 | `hull` | string | the id of a [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
-| `style` | `Option` string | the [style](../styles/) the start ship wears, `Some("base/industrial")`. Omitted, it wears its design's style; a `.nova` hull has none, so a role on one names it. Each base role names the style of its hull |
+| `style` | string | the [style](../styles/) the start ship wears, `"base/industrial"`. A hull names no style of its own. Each base role names the style of its hull |
 | `kit` | kit | what the ship starts with, see below |
 | `goal` | goal | the role's goal, a chain of steps, see [The goal](#the-goal) |
 | `research_grants` | list of research node ids | the [research nodes](../research/) the player holds from the New Game on, see [Research grants](#research-grants). `[]` grants nothing |
-| `fitted_section_perks` | list of section ids | the sections above advancement 0 that the starting hull may carry, see [Fitted section perks](#fitted-section-perks). `[]` allows none |
 | `lore` | string | background text for the role |
 
 A `kit` has two fields, both required:
@@ -127,16 +126,6 @@ holds `base/mining_beam`, Bounty Hunter holds `base/pdc_ammo` and Scavenger
 holds `base/refit_cost_1` (Salvage Recovery I).
 The other base roles grant none.
 
-## Fitted section perks
-
-A start hull carries sections of `advancement` 0 only, but for its fitted
-perks. A perk lets the first fit of the hull carry that section. It grants
-no research and no build access: a new one is placed only at a station that
-builds it, as for every other role. Such a station holds the research that
-opens the section, or the player owns it and holds that research. Military,
-the one base role with a perk, starts with a `base/torpedo_section` Serpent
-bay. The other base roles list none.
-
 ## Overlay and lint
 
 Overlay is last-wins by id, as for every content kind: a mod that defines a
@@ -153,10 +142,7 @@ role that:
   and takes cargo in through one;
 - names a `hull` whose cargo intake reaches as far out as a docking port's
   face, where a berthed ship parks;
-- names a `hull` with a section above `advancement` 0 that its
-  `fitted_section_perks` does not list;
-- lists a fitted perk that is no known section, that is not on the hull,
-  or that it lists twice;
+- names a `style` no loaded style authors;
 - seeds its kit `stock` with an unknown item;
 - seeds a kit heavier than the hull's cargo;
 - gives its `goal` no step, a step a count of zero or a `reward_cr` of 0;
@@ -203,7 +189,8 @@ a frame or a panel.
 | `base/military` | `base/patrol_picket` | 1,800 cr, 2 `base/Torpedo`, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
 | `base/pirate` | `base/raider` | 1,800 cr, 3,000 `base/PdcRound`, 10 `base/HullPlate`, 1 `base/Frame`, 2 `base/Panel`, 3 `base/RepairKit` |
 
-The roles are generated into `assets/base/roles/base.content.ron`.
+The base roles are `.nova` `start_role`s, generated into
+`assets/base/roles/base.nova`; each holds its kit as exact inline `cargo`.
 
 The proof is `system_start_roles`: for each base role, New Game spawns the
 role's hull with its kit and its weapons bound, the hull passes the post-build

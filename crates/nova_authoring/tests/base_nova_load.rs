@@ -11,15 +11,18 @@ use std::{
 
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
-    build_cargo, build_consumables, build_items, build_palettes, build_recipes,
-    build_research_nodes, build_section_catalog, build_ships, build_stations,
+    build_cargo, build_consumables, build_encounters, build_items, build_jobs, build_palettes,
+    build_recipes, build_research_nodes, build_section_catalog, build_ships, build_start_roles,
+    build_stations,
 };
 use nova_gameplay::prelude::{
-    GameCargoTables, GameConsumables, GameHullRepairs, GameItems, GameNovaWorld, GameRecipes,
-    GameResearchTree, ItemCategoryType, ItemDesignId,
+    GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
+    GameNovaWorld, GameRecipes, GameResearchTree, ItemCategoryType, ItemDesignId,
 };
 use nova_lang::ast::SlashId;
-use nova_scenario::prelude::{ContentIssues, GameShipDesigns, GameStationDesigns, ShipDesign};
+use nova_scenario::prelude::{
+    ContentIssues, GameShipDesigns, GameStartRoles, GameStationDesigns, ShipDesign,
+};
 use nova_ship::prelude::{GameSections, GameStyles, SectionCollider, SectionConfig};
 use serde_json::Value;
 
@@ -304,6 +307,32 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
             &mut found,
         );
     }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+
+    // Jobs, start roles and encounters load from `.nova` as built: a
+    // delivery keeps its item category, and a role its kit and style.
+    differences(
+        "jobs",
+        &serde_json::to_value(&build_jobs().0).expect("serialize"),
+        &serde_json::to_value(&world.resource::<GameJobDesigns>().0).expect("serialize"),
+        &mut found,
+    );
+    differences(
+        "start roles",
+        &serde_json::to_value(build_start_roles()).expect("serialize"),
+        &serde_json::to_value(&world.resource::<GameStartRoles>().0).expect("serialize"),
+        &mut found,
+    );
+    let built: BTreeMap<_, _> = build_encounters()
+        .into_iter()
+        .map(|encounter| (encounter.id.clone(), encounter))
+        .collect();
+    differences(
+        "encounters",
+        &serde_json::to_value(&built).expect("serialize"),
+        &serde_json::to_value(&world.resource::<GameEncounters>().0).expect("serialize"),
+        &mut found,
+    );
     assert!(found.is_empty(), "{}", found.join("\n"));
 
     // The base handler keeps a destroyed ship's hold dropping.

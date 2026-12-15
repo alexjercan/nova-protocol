@@ -385,14 +385,9 @@ fn start_role_ship(
             role.id, role.hull
         )
     })?;
-    let design = match &role.style {
-        Some(style) => {
-            let mut styled = prototype.design.clone();
-            styled.presentation.style = Some(style.clone());
-            ShipDesignSource::Inline(styled)
-        }
-        None => ShipDesignSource::prototype(role.hull.clone()),
-    };
+    let mut styled = prototype.design.clone();
+    styled.presentation.style = Some(role.style.clone());
+    let design = ShipDesignSource::Inline(styled);
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let (inventory, credits) = match &role.cargo {
         Some(table) => {

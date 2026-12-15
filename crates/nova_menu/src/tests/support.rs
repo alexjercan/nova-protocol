@@ -59,7 +59,7 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                 icon,
                 about: format!("How {id} plays."),
                 hull: format!("{id}_hull").as_str().into(),
-                style: None,
+                style: format!("{id}_style"),
                 kit: StartKit {
                     credits: 1_000,
                     stock: ShipInventoryStock::default(),

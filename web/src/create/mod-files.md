@@ -463,7 +463,7 @@ the catalog does not make usable, or whose clock is outside its duration.
      `HailJobType`, `encounter_faults`, HAIL_LINE_MAX_CHARS 120,
      `plan_encounter_draw`, ENCOUNTER_GAP_S); pack rules:
      crates/nova_assets/src/items.rs `item_pack_faults`; base:
-     assets/base/encounters/base.content.ron. -->
+     assets/base/encounters/base.nova. -->
 
 An `Encounter` is one thing the open world may put ahead of the player on a
 long flight. The game owns the director: it decides when an encounter is due

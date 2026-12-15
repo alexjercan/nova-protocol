@@ -1,7 +1,7 @@
 //! Built-in START ROLE content: the six New Game starts.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/roles/base.content.ron`. The credits follow what a role
+//! `assets/base/roles/base.nova`. The credits follow what a role
 //! must buy before it earns: 2,200 cr on the two unarmed hulls, 1,800 cr on
 //! the three hulls that start with PDCs and no working income but a fight,
 //! 1,500 cr on the salvage hauler, whose first wreck pays in goods. A
@@ -207,7 +207,7 @@ fn role(
         hull: hull.into(),
         // A `.nova` hull carries no style: the role names the one its block
         // hull is built to wear.
-        style: Some(ships::hull_style(hull).to_string()),
+        style: ships::hull_style(hull).to_string(),
         kit: StartKit {
             credits,
             stock: ShipInventoryStock::new(

@@ -244,13 +244,12 @@ impl std::fmt::Display for StartRoleDesignId {
 /// One New Game start: the hull the player flies, the kit it starts with and
 /// its charter.
 ///
-/// Every field is required in RON. A hull no visible ship design carries, a
-/// hull with no cargo intake or with an intake where a berthed ship parks, an
-/// unknown kit item, a kit heavier than the hull's hold, a goal with no
-/// step, a zero count or a zero reward, a research grant of an unknown
-/// node, of the root or listed twice, and a hull section above advancement
-/// 0 that is not a valid fitted perk are refused at lint and load, see
-/// `lint_start_role`.
+/// Every field but `cargo` is required. A hull no visible ship design
+/// carries, a hull with no cargo intake or with an intake where a berthed
+/// ship parks, an unknown style, an unknown kit item, a kit heavier than the
+/// hull's hold, a goal with no step, a zero count or a zero reward, and a
+/// research grant of an unknown node, of the root or listed twice are
+/// refused at lint and load, see `lint_start_role`.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -265,12 +264,8 @@ pub struct StartRole {
     pub about: String,
     /// The catalog ship design the player starts in.
     pub hull: ShipDesignId,
-    /// Optional style override applied to the spawned start ship.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    pub style: Option<String>,
+    /// The style the start ship wears. A hull names no style of its own.
+    pub style: String,
     /// What the ship starts with.
     pub kit: StartKit,
     /// Optional ranged or weighted cargo table rolled at New Game instead of
@@ -383,7 +378,7 @@ pub fn goal_progress(role: &str, goal: &RoleGoal, facts: &GoalFacts<'_>) -> Goal
 }
 
 /// What a start role's ship starts with.
-#[derive(Clone, Debug, Reflect)]
+#[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StartKit {

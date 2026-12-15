@@ -2,7 +2,7 @@
 //! player on a long flight.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/encounters/base.content.ron`. The weights are provisional:
+//! `assets/base/encounters/base.nova`. The weights are provisional:
 //! the two finds a hull can answer without a fight outweigh the ambush.
 
 use nova_gameplay::prelude::{

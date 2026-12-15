@@ -9,8 +9,8 @@ name), **scenario ids** (what `NextScenario` and campaigns can target), **UI
 theme ids** (what a theme's `inherit:` can name), and
 **base asset paths** (what `dep://base/<path>` can reach). All of it is generated from the Rust builders
 by `cargo run content gen` into `assets/base/**/*.nova` (items, sections,
-recipes, research, repairs, ships, stations, faction palettes, ship and station
-cargo, and global handlers) and
+recipes, research, repairs, ships, stations, faction palettes, jobs, start
+roles, encounters, ship and station cargo, and global handlers) and
 `assets/base/**/*.content.ron` (presentations and the rest). The generated
 files are the shipped truth, and `content -- lint` checks your references
 against them.
@@ -369,7 +369,7 @@ prototypes, one module per family (`hull`, `controller`, `thruster`, `turret`,
 skin styles, `ships/` owns the block hulls,
 `scenarios/` groups the training range and the main-menu backdrops,
 `lessons.rs` owns the handbook screens, `start_roles.rs` owns the New Game
-start roles (generated into `assets/base/roles/base.content.ron`), and
+start roles (generated into `assets/base/roles/base.nova`), and
 `items.rs` owns the item catalog (generated into
 `assets/base/items/base.nova`), `events.rs` owns the global handlers
 (generated into `assets/base/events/base.nova`), and the recipes, research

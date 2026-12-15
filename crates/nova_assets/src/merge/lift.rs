@@ -52,25 +52,177 @@ pub fn authored_item_design(decl: &ItemDecl) -> ItemDesign {
 
 /// The `.nova` declaration of a cargo table.
 pub fn nova_cargo_decl(cargo: &CargoDesign) -> ast::CargoDecl {
+    ast::CargoDecl {
+        id: SlashId::new(cargo.id.as_str()),
+        body: cargo_body(cargo),
+        span: Span::default(),
+    }
+}
+
+/// The `.nova` `items + credits` body of a cargo table.
+fn cargo_body(cargo: &CargoDesign) -> ast::CargoBody {
     let range = |(min, max): (u32, u32)| ast::IntRange {
         min: u64::from(min),
         max: u64::from(max),
     };
-    ast::CargoDecl {
-        id: SlashId::new(cargo.id.as_str()),
-        body: ast::CargoBody {
-            credits: cargo.credits.map(range),
-            rolls: cargo.rolls,
-            items: cargo
-                .items
-                .iter()
-                .map(|entry| ast::CargoItemEntry {
-                    item: SlashId::new(entry.item.as_str()),
-                    qty: range(entry.qty),
-                    weight: entry.weight,
+    ast::CargoBody {
+        credits: cargo.credits.map(range),
+        rolls: cargo.rolls,
+        items: cargo
+            .items
+            .iter()
+            .map(|entry| ast::CargoItemEntry {
+                item: SlashId::new(entry.item.as_str()),
+                qty: range(entry.qty),
+                weight: entry.weight,
+            })
+            .collect(),
+    }
+}
+
+/// The `.nova` declaration of a job design.
+pub fn nova_job_decl(job: &JobDesign) -> ast::JobDecl {
+    ast::JobDecl {
+        id: SlashId::new(job.id.as_str()),
+        name: job.name.clone(),
+        kind: job.kind,
+        weight: job.weight,
+        player_filter: job.player_filter.clone(),
+        items: job
+            .items
+            .iter()
+            .map(|item| SlashId::new(item.as_str()))
+            .collect(),
+        category: job.item_category.map(nova_item_category),
+        qty: job.qty,
+        targets: job.targets.iter().map(|ship| SlashId::new(ship)).collect(),
+        count: None,
+        reward_cr: job.reward_cr.clone(),
+        span: Span::default(),
+    }
+}
+
+/// The `.nova` declaration of a start role, with its cargo inline, or why
+/// `.nova` cannot declare it. A role with a cargo table previews the table's
+/// guaranteed part as its kit, so a kit that differs from it is refused.
+pub fn nova_start_role_decl(
+    role: &nova_scenario::prelude::StartRole,
+) -> Result<ast::StartRoleDecl, String> {
+    let exact = |count: u32| ast::IntRange {
+        min: u64::from(count),
+        max: u64::from(count),
+    };
+    let body = match &role.cargo {
+        Some(table) => {
+            let body = cargo_body(table);
+            let preview = super::nova::start_role_kit_preview(&body, role.id.as_str())?;
+            if preview != role.kit {
+                return Err(format!(
+                    "start role '{}': its kit is not the guaranteed part of its cargo table",
+                    role.id
+                ));
+            }
+            body
+        }
+        None => ast::CargoBody {
+            credits: (role.kit.credits > 0).then(|| exact(role.kit.credits)),
+            rolls: 0,
+            items: role
+                .kit
+                .stock
+                .stacks()
+                .map(|(item, count)| ast::CargoItemEntry {
+                    item: SlashId::new(item.as_str()),
+                    qty: exact(count),
+                    weight: None,
                 })
                 .collect(),
         },
+    };
+    Ok(ast::StartRoleDecl {
+        id: SlashId::new(role.id.as_str()),
+        name: role.name.clone(),
+        icon: role.icon.keyword().to_owned(),
+        description: role.about.clone(),
+        lore: role.lore.clone(),
+        ship: SlashId::new(role.hull.as_str()),
+        style: SlashId::new(&role.style),
+        cargo: ast::CargoSpec::Inline(body),
+        goal: ast::RoleGoal {
+            title: role.goal.title.clone(),
+            steps: role
+                .goal
+                .steps
+                .iter()
+                .map(|step| ast::GoalStep {
+                    count: u64::from(step.count),
+                    job: SlashId::new(step.job.as_str()),
+                })
+                .collect(),
+        },
+        grants: role
+            .research_grants
+            .iter()
+            .map(|node| {
+                call(
+                    "grant_research",
+                    [ast::CallArgValue::SlashId(SlashId::new(node.as_str()))],
+                )
+            })
+            .collect(),
+        span: Span::default(),
+    })
+}
+
+/// The `.nova` declaration of an encounter design.
+pub fn nova_encounter_decl(encounter: &EncounterDesign) -> ast::EncounterDecl {
+    let player = match encounter.player {
+        EncounterPlayerType::Any => "any",
+        EncounterPlayerType::Armed => "armed",
+    };
+    let spawn = |name: &str, overrides: &EncounterSpawnOverrides| {
+        let EncounterSpawnOverrides { ship, style, cargo } = overrides;
+        let named = |key: &str, id: Option<&str>| {
+            id.map(|id| ast::CallArg {
+                name: Some(key.to_owned()),
+                value: ast::CallArgValue::SlashId(SlashId::new(id)),
+            })
+        };
+        ast::CallExpr {
+            name: name.to_owned(),
+            args: [
+                named("ship", ship.as_deref()),
+                named("style", style.as_deref()),
+                named("cargo", cargo.as_ref().map(CargoDesignId::as_str)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+            span: Span::default(),
+        }
+    };
+    let kind = match &encounter.kind {
+        EncounterType::Hail { job, line } => call(
+            "hail",
+            [
+                ast::CallArgValue::Ident(
+                    match job {
+                        HailJobType::Distress => "distress",
+                        HailJobType::Supply => "supply",
+                    }
+                    .to_owned(),
+                ),
+                ast::CallArgValue::Str(line.clone()),
+            ],
+        ),
+        EncounterType::Ambush(overrides) => spawn("ambush", overrides),
+        EncounterType::Derelict(overrides) => spawn("derelict", overrides),
+    };
+    ast::EncounterDecl {
+        id: SlashId::new(encounter.id.as_str()),
+        weight: encounter.weight,
+        player_filter: ast::CallArgValue::Ident(player.to_owned()),
+        kind,
         span: Span::default(),
     }
 }
@@ -266,9 +418,10 @@ pub struct LiftedNovaFile {
 /// Splits `file` into what an authoring tool edits and what it keeps. The
 /// `mod` header is dropped: the package that loads the file names it.
 ///
-/// A recipe, research node or faction profile lifts only as the projection
-/// reads it, so one the load refuses stays kept as written. A profile with
-/// role cargo stays kept: a palette has none. A global `on OnItemUsed` handler
+/// A recipe, research node, faction profile, start role or encounter lifts
+/// only as the projection reads it, so one the load refuses stays kept as
+/// written. A profile with role cargo stays kept: a palette has none. A start
+/// role that names a cargo table stays kept: the lift holds no other file. A global `on OnItemUsed` handler
 /// lifts as the consumable it makes; it lowers back in its canonical form.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
@@ -282,6 +435,16 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
             Decl::FactionProfile(profile) if is_palette(profile) => {
                 super::nova::palette(profile).ok().map(Content::Palette)
             }
+            Decl::Job(job) => Some(Content::Job(super::nova::job_design(job))),
+            Decl::StartRole(role) => match &role.cargo {
+                ast::CargoSpec::Inline(body) => super::nova::start_role_of(role, body)
+                    .ok()
+                    .map(Content::StartRole),
+                ast::CargoSpec::Ref(_) => None,
+            },
+            Decl::Encounter(encounter) => super::nova::encounter(encounter)
+                .ok()
+                .map(Content::Encounter),
             Decl::GlobalEvent(handler) => {
                 super::repair_consumable(handler).map(Content::Consumable)
             }
@@ -365,6 +528,9 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
         Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
         Content::Palette(palette) => Decl::FactionProfile(nova_faction_profile_decl(palette)),
+        Content::Job(job) => Decl::Job(nova_job_decl(job)),
+        Content::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),
+        Content::Encounter(encounter) => Decl::Encounter(nova_encounter_decl(encounter)),
         Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
         Content::Section(config) => Decl::Section(split_section(config)?.0),
         Content::Ship(ship) => {

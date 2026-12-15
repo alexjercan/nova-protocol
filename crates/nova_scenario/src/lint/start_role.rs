@@ -62,13 +62,14 @@ pub fn lint_start_role(
             None
         }
     };
-    if let Some(style) = &role.style {
-        if styles.get_style(style).is_none() {
-            issues.push(LintIssue::error(
-                source,
-                format!("start role '{id}': style '{style}' is no known style"),
-            ));
-        }
+    if styles.get_style(&role.style).is_none() {
+        issues.push(LintIssue::error(
+            source,
+            format!(
+                "start role '{id}': style '{}' is no known style",
+                role.style
+            ),
+        ));
     }
     check_stock(
         "start role",
@@ -286,7 +287,7 @@ mod tests {
             icon: RoleIconType::Shield,
             about: String::new(),
             hull: hull.into(),
-            style: None,
+            style: "test/style".to_string(),
             kit: StartKit {
                 credits: 0,
                 stock: ShipInventoryStock::default(),
@@ -392,7 +393,7 @@ mod tests {
             icon: RoleIconType::Drill,
             about: String::new(),
             hull: "no_such_hull".into(),
-            style: None,
+            style: "test/style".to_string(),
             kit: StartKit {
                 credits: 0,
                 stock: ShipInventoryStock::default(),

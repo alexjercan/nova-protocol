@@ -33,14 +33,14 @@ use crate::base_content;
 pub mod prelude {
     pub use super::{
         build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
-        build_cargo_nova, build_consumables, build_encounter_content, build_encounters,
+        build_cargo_nova, build_consumables, build_encounter_nova, build_encounters,
         build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
         build_lessons, build_palette_nova, build_palettes, build_recipe_nova, build_recipes,
         build_repair_nova, build_research_nodes, build_research_nova, build_scenario_contents,
         build_scenarios, build_section_catalog, build_section_content, build_section_nova,
-        build_ship_content, build_ship_nova, build_ships, build_start_role_content,
-        build_start_roles, build_station_content, build_station_nova, build_stations,
-        build_style_content, build_styles, content_files, serialize_content, spawned_ship_sections,
+        build_ship_content, build_ship_nova, build_ships, build_start_role_nova, build_start_roles,
+        build_station_content, build_station_nova, build_stations, build_style_content,
+        build_styles, content_files, serialize_content, spawned_ship_sections,
     };
 }
 
@@ -297,14 +297,32 @@ pub fn build_jobs() -> nova_gameplay::prelude::GameJobDesigns {
     )
 }
 
-/// The start role catalog wrapped as one `Vec<Content>` of
-/// `Content::StartRole` items - the shape the committed
-/// `assets/base/roles/base.content.ron` file carries.
-pub fn build_start_role_content() -> Vec<Content> {
-    build_start_roles()
-        .into_iter()
-        .map(Content::StartRole)
-        .collect()
+/// The start roles as the `.nova` source of the committed
+/// `assets/base/roles/base.nova` file, each role's kit inline.
+pub fn build_start_role_nova() -> String {
+    nova_file(build_start_roles().iter().map(|role| {
+        nova_lang::ast::Decl::StartRole(
+            nova_assets::nova_start_role_decl(role).expect("a base start role lifts to .nova"),
+        )
+    }))
+}
+
+/// The station offers and charter milestones as the `.nova` source of the
+/// committed `assets/base/jobs/base.nova` file.
+pub fn build_job_nova() -> String {
+    nova_file(
+        base_content::jobs::job_catalog()
+            .iter()
+            .map(|job| nova_lang::ast::Decl::Job(nova_assets::nova_job_decl(job))),
+    )
+}
+
+/// The `.nova` source of `decls`, with no `mod` header: the bundle names it.
+fn nova_file(decls: impl Iterator<Item = nova_lang::ast::Decl>) -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: decls.collect(),
+    })
 }
 
 /// The base game's recipes, in the order the file carries them.
@@ -351,13 +369,12 @@ pub fn build_encounters() -> Vec<EncounterDesign> {
     base_content::build().encounters
 }
 
-/// The encounter catalog wrapped as `Content::Encounter` items - the shape
-/// the committed `assets/base/encounters/base.content.ron` file carries.
-pub fn build_encounter_content() -> Vec<Content> {
-    build_encounters()
-        .into_iter()
-        .map(Content::Encounter)
-        .collect()
+/// The encounter catalog as the `.nova` source of the committed
+/// `assets/base/encounters/base.nova` file.
+pub fn build_encounter_nova() -> String {
+    nova_file(build_encounters().iter().map(|encounter| {
+        nova_lang::ast::Decl::Encounter(nova_assets::nova_encounter_decl(encounter))
+    }))
 }
 
 /// The base game's music tracks, in the order the file carries them.
@@ -506,10 +523,6 @@ pub fn content_files() -> Vec<(String, String)> {
         ("base/stations/base.nova".to_string(), build_station_nova()),
         ("base/palettes/base.nova".to_string(), build_palette_nova()),
         (
-            "base/encounters/base.content.ron".to_string(),
-            serialize_content(&build_encounter_content()),
-        ),
-        (
             "base/music/base.content.ron".to_string(),
             serialize_content(&build_music_track_content()),
         ),
@@ -529,18 +542,11 @@ pub fn content_files() -> Vec<(String, String)> {
             "base/stations/base.content.ron".to_string(),
             serialize_content(&build_station_content()),
         ),
+        ("base/jobs/base.nova".to_string(), build_job_nova()),
+        ("base/roles/base.nova".to_string(), build_start_role_nova()),
         (
-            "base/jobs/base.content.ron".to_string(),
-            serialize_content(
-                &base_content::jobs::job_catalog()
-                    .into_iter()
-                    .map(Content::Job)
-                    .collect::<Vec<_>>(),
-            ),
-        ),
-        (
-            "base/roles/base.content.ron".to_string(),
-            serialize_content(&build_start_role_content()),
+            "base/encounters/base.nova".to_string(),
+            build_encounter_nova(),
         ),
         ("base/cargo/base.nova".to_string(), build_cargo_nova()),
         (

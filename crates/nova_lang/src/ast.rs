@@ -1039,6 +1039,9 @@ pub struct JobDecl {
     pub player_filter: Option<CallArgValue>,
     /// Candidate items for `delivery` / `supply` jobs.
     pub items: Vec<SlashId>,
+    /// The item category a requested item must have (`category = raw`), or
+    /// `None` for any category.
+    pub category: Option<ItemCategoryType>,
     /// Requested item quantity range.
     pub qty: Option<IntRange>,
     /// Candidate target ship blueprints for `bounty` jobs.

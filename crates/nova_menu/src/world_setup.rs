@@ -1086,7 +1086,7 @@ fn role_hull_preview(
             })
             .collect(),
         style: ShipStyle {
-            style: role.style.clone().or(resolved.presentation.style),
+            style: Some(role.style.clone()),
             palette: resolved.presentation.palette,
         },
     })

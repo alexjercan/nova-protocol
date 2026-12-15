@@ -779,6 +779,9 @@ fn write_decl(out: &mut String, decl: &Decl) {
                 write_slash_id_list(out, &job.items);
                 out.push('\n');
             }
+            if let Some(category) = job.category {
+                let _ = writeln!(out, "  category = {}", category.keyword());
+            }
             if let Some(qty) = job.qty {
                 let _ = writeln!(out, "  qty = {}", fmt_int_range(qty));
             }

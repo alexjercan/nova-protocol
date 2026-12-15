@@ -150,7 +150,7 @@ pub fn fixture_roles() -> GameStartRoles {
         icon: RoleIconType::Container,
         about: "A role the save fixtures name.".to_string(),
         hull: "fixture_hull".into(),
-        style: None,
+        style: "civilian_0".to_string(),
         kit: StartKit {
             credits: 300,
             stock: ShipInventoryStock::default(),

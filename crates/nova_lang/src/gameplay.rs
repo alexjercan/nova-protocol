@@ -281,6 +281,7 @@ fn job(decl: &JobDecl) -> JobDecl {
         weight: _,
         player_filter,
         items: _,
+        category: _,
         qty: _,
         targets: _,
         count: _,

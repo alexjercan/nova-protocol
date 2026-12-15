@@ -358,7 +358,7 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
     );
     let roles = app.world().resource::<GameStartRoles>();
     let hunter = roles.get_role(&"frontier/hunter".into()).unwrap();
-    assert_eq!(hunter.style.as_deref(), Some("base/industrial"));
+    assert_eq!(hunter.style, "base/industrial");
     assert!(hunter.cargo.is_none());
 
     let nova_world = app

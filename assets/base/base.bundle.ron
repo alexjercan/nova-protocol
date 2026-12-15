@@ -26,7 +26,7 @@
         "recipes/base.nova",
         // The Hull pane repair and the repair kit.
         "repairs/base.nova",
-        "encounters/base.content.ron",
+        "encounters/base.nova",
         // The songs the music director plays: catalog rows, read by no
         // other content.
         "music/base.content.ron",
@@ -43,8 +43,8 @@
         "ships/base.content.ron",
         "stations/base.nova",
         "stations/base.content.ron",
-        "jobs/base.content.ron",
-        "roles/base.content.ron",
+        "jobs/base.nova",
+        "roles/base.nova",
         "cargo/base.nova",
         // The asteroid drop tables a RON scenario rock mines by its kind.
         "cargo/base.content.ron",

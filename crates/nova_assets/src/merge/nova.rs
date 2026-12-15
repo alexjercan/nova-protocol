@@ -253,18 +253,7 @@ pub fn project<'w>(
     }
     for (decl, source) in authored(world, "job", &world.jobs) {
         content.push(ProjectedContent {
-            content: Content::Job(JobDesign {
-                id: decl.id.as_str().into(),
-                name: decl.name.clone(),
-                kind: decl.kind,
-                weight: decl.weight,
-                player_filter: decl.player_filter.clone(),
-                items: decl.items.iter().map(|id| id.as_str().into()).collect(),
-                item_category: None,
-                qty: decl.qty,
-                targets: decl.targets.iter().map(ToString::to_string).collect(),
-                reward_cr: decl.reward_cr.clone(),
-            }),
+            content: Content::Job(job_design(decl)),
             source,
         });
     }
@@ -359,21 +348,59 @@ pub fn project<'w>(
     })
 }
 
+/// The runtime design of a `.nova` job.
+pub(crate) fn job_design(decl: &ast::JobDecl) -> JobDesign {
+    JobDesign {
+        id: decl.id.as_str().into(),
+        name: decl.name.clone(),
+        kind: decl.kind,
+        weight: decl.weight,
+        player_filter: decl.player_filter.clone(),
+        items: decl.items.iter().map(|id| id.as_str().into()).collect(),
+        item_category: decl.category.map(super::item_category),
+        qty: decl.qty,
+        targets: decl.targets.iter().map(ToString::to_string).collect(),
+        reward_cr: decl.reward_cr.clone(),
+    }
+}
+
 fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartRole, String> {
-    let id = decl.id.as_str();
-    let icon = match decl.icon.as_str() {
-        "drill" => RoleIconType::Drill,
-        "claw" => RoleIconType::Claw,
-        "container" => RoleIconType::Container,
-        "star" => RoleIconType::Star,
-        "shield" => RoleIconType::Shield,
-        "blades" => RoleIconType::Blades,
-        icon => return Err(format!("start role '{id}': unknown icon '{icon}'")),
-    };
     let cargo_body = match &decl.cargo {
         ast::CargoSpec::Ref(table) => &world.cargo_tables[table].body,
         ast::CargoSpec::Inline(body) => body,
     };
+    start_role_of(decl, cargo_body)
+}
+
+/// The kit a start role of ranged or weighted cargo `body` previews: every
+/// guaranteed entry and the credits at their least.
+pub(crate) fn start_role_kit_preview(body: &ast::CargoBody, id: &str) -> Result<StartKit, String> {
+    let stock = body
+        .items
+        .iter()
+        .filter(|entry| entry.weight.is_none() && entry.qty.min > 0)
+        .map(|entry| Ok((entry.item.as_str().into(), quantity(entry.qty.min, id)?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    let stock = ShipInventoryStock::checked(stock)
+        .map_err(|error| format!("start role '{id}': {error}"))?;
+    let credits = body
+        .credits
+        .map(|range| quantity(range.min, id))
+        .transpose()?
+        .unwrap_or(0);
+    Ok(StartKit { credits, stock })
+}
+
+/// The start role of `decl`, whose cargo is `cargo_body`. Exact cargo is the
+/// kit; ranged or weighted cargo is a table rolled at New Game, and the kit
+/// previews its guaranteed part.
+pub(crate) fn start_role_of(
+    decl: &ast::StartRoleDecl,
+    cargo_body: &ast::CargoBody,
+) -> Result<StartRole, String> {
+    let id = decl.id.as_str();
+    let icon = RoleIconType::from_keyword(&decl.icon)
+        .ok_or_else(|| format!("start role '{id}': unknown icon '{}'", decl.icon))?;
     let bounds = |range: ast::IntRange| -> Result<(u32, u32), String> {
         Ok((quantity(range.min, id)?, quantity(range.max, id)?))
     };
@@ -416,26 +443,7 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
             credits: cargo_body.credits.map(bounds).transpose()?,
             rolls: cargo_body.rolls,
         };
-        let preview_stock = cargo_body
-            .items
-            .iter()
-            .filter(|entry| entry.weight.is_none() && entry.qty.min > 0)
-            .map(|entry| Ok((entry.item.as_str().into(), quantity(entry.qty.min, id)?)))
-            .collect::<Result<Vec<_>, String>>()?;
-        let preview_stock = ShipInventoryStock::checked(preview_stock)
-            .map_err(|error| format!("start role '{id}': {error}"))?;
-        let preview_credits = cargo_body
-            .credits
-            .map(|range| quantity(range.min, id))
-            .transpose()?
-            .unwrap_or(0);
-        (
-            StartKit {
-                credits: preview_credits,
-                stock: preview_stock,
-            },
-            Some(table),
-        )
+        (start_role_kit_preview(cargo_body, id)?, Some(table))
     };
     let mut research_grants = Vec::new();
     for grant in &decl.grants {
@@ -468,7 +476,7 @@ fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartR
         icon,
         about: decl.description.clone(),
         hull: decl.ship.as_str().into(),
-        style: Some(decl.style.to_string()),
+        style: decl.style.to_string(),
         kit,
         cargo,
         goal: RoleGoal {
@@ -1229,7 +1237,7 @@ pub(crate) fn hull_design(
     }
 }
 
-fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {
+pub(crate) fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {
     use ast::CallArgValue::{Ident, SlashId, Str};
     let player = match &decl.player_filter {
         Ident(id) if id == "any" => EncounterPlayerType::Any,

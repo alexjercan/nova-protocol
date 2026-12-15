@@ -119,6 +119,9 @@ pub(crate) fn is_nova_kind(kind: &str) -> bool {
             | "consumable"
             | "cargo"
             | "palette"
+            | "job"
+            | "start role"
+            | "encounter"
     )
 }
 
