@@ -214,13 +214,11 @@ pub mod prelude {
         StationFleetPlugin, StationFleetSystems, StationLayout, StationLayoutConstraintType,
         StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
         StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
-        WaypointSystems, WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
-        CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
-        HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
-        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
-        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE,
-        RELATION_NEIGHBOUR_RADIUS, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
-        START_PREVIEW_REACH, STATION_STYLE_ID, TRADE_REACH,
+        WaypointSystems, WorkerRecord, CEASEFIRE_CR, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
+        HAULER_CRUISE, HULL_NAME_MAX_CHARS, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
+        RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SIGNAL_CHIP,
+        START_PREVIEW_REACH, TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
@@ -249,32 +247,6 @@ pub mod prelude {
 /// The id of the base bootstrap New Game launches: the player's start role
 /// ship, the lights and the sky, with every sector streamed in around them.
 pub const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
-
-/// The id the block-built waystation is spawned by: an unarmed plated block
-/// with a bridge on top and a docking collar off its port flank, no drive.
-/// Scenarios place it; generated worlds generate their own stations.
-pub const BLOCK_WAYSTATION_STATION_ID: &str = "base/block_waystation";
-
-/// The id the industrial look is named by. Industrial world ships wear it.
-pub const INDUSTRIAL_STYLE_ID: &str = "base/industrial";
-
-/// The id the armoured look is named by. Armored world ships wear it.
-pub const ARMOURED_STYLE_ID: &str = "base/armoured";
-
-/// The id the civilian look is named by. Civilian world ships wear it.
-pub const CIVILIAN_STYLE_ID: &str = "base/civilian";
-
-/// The id the salvage look is named by. Scavenger world ships wear it.
-pub const SALVAGE_STYLE_ID: &str = "base/salvage";
-
-/// The id the scrap look is named by. The raider start hull wears it.
-pub const SCRAP_STYLE_ID: &str = "base/scrap";
-
-/// The id the patrol look is named by. The patrol picket start hull wears it.
-pub const PATROL_STYLE_ID: &str = "base/patrol";
-
-/// The id the station look is named by. The ring station wears it.
-pub const STATION_STYLE_ID: &str = "base/station";
 
 /// The open world's cell edge.
 ///

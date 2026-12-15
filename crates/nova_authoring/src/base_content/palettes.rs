@@ -28,7 +28,8 @@ use nova_ship::prelude::{
     FactionPaletteConfig, PaletteRoleStylesConfig, PaletteRoleType, PaletteRolesConfig,
     StylePalette, SurfaceFinish,
 };
-use nova_world_base::prelude::{
+
+use super::styles::{
     ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID, STATION_STYLE_ID,
 };
 /// One role's tone: sRGB HSL saturation and lightness scales for the top

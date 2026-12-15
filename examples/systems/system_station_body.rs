@@ -157,7 +157,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
         kind: ScenarioObjectKind::Station(StationConfig {
             look: ShipLook::default(),
             market: None,
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
             advancement: waystation::ADVANCEMENT,
             inventory: waystation::stock(),
             credits: waystation::CREDITS,
@@ -372,7 +372,7 @@ fn waystation_research(world: &World) -> StationResearch {
     StationResearch(
         world
             .resource::<GameStationDesigns>()
-            .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
+            .get_design(&"base/block_waystation".into())
             .expect("station probe: the catalog holds the waystation")
             .design
             .research

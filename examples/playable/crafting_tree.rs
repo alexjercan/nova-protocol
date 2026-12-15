@@ -116,7 +116,7 @@ fn tree_plugin(app: &mut App) {
 /// spawns at advancement 0, so T1.
 fn depot(stations: &GameStationDesigns, tree: &GameResearchTree) -> StationDesign {
     let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
+        .get_design(&"base/block_waystation".into())
         .expect("crafting_tree: the base waystation is in the catalog")
         .design
         .clone();

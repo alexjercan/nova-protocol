@@ -19,12 +19,16 @@ use nova_ship::prelude::{
     GreebleRotateType, GreebleRules, ShipStyleConfig, StyleFixtureConfig, StylePalette,
     SurfaceFinish,
 };
-use nova_world_base::prelude::{
-    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, PATROL_STYLE_ID, SALVAGE_STYLE_ID,
-    SCRAP_STYLE_ID, STATION_STYLE_ID,
-};
 
 use super::assets::BaseContentAssets;
+
+pub(super) const INDUSTRIAL_STYLE_ID: &str = "base/industrial";
+pub(super) const ARMOURED_STYLE_ID: &str = "base/armoured";
+pub(super) const CIVILIAN_STYLE_ID: &str = "base/civilian";
+pub(super) const SALVAGE_STYLE_ID: &str = "base/salvage";
+pub(super) const SCRAP_STYLE_ID: &str = "base/scrap";
+pub(super) const PATROL_STYLE_ID: &str = "base/patrol";
+pub(super) const STATION_STYLE_ID: &str = "base/station";
 
 /// Every built-in style, in stable generated-content order.
 ///

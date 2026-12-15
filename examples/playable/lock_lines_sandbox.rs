@@ -124,7 +124,7 @@ fn depot() -> ScenarioObjectConfig {
         kind: ScenarioObjectKind::Station(StationConfig {
             look: ShipLook::default(),
             market: None,
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
             advancement: waystation::ADVANCEMENT,
             inventory: waystation::stock(),
             credits: waystation::CREDITS,

@@ -144,7 +144,7 @@ fn waystation(
         id,
         name,
         at,
-        StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+        StationDesignSource::Prototype("base/block_waystation".into()),
         station_void::waystation_spawn::ADVANCEMENT,
         station_void::stock(stock),
         credits,

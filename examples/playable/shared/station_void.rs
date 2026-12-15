@@ -73,7 +73,7 @@ pub fn waystation(id: &str, name: &str, position: Meters3) -> ScenarioObjectConf
         id,
         name,
         position,
-        StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+        StationDesignSource::Prototype("base/block_waystation".into()),
         waystation_spawn::ADVANCEMENT,
         waystation_spawn::stock(),
         waystation_spawn::CREDITS,

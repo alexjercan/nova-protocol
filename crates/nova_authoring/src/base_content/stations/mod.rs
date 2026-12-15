@@ -10,7 +10,6 @@
 //! advancement 0, and the spawn names its style.
 
 use nova_scenario::prelude::ShipDesignPrototype;
-use nova_world_base::prelude::BLOCK_WAYSTATION_STATION_ID;
 
 use super::{assets::BaseContentAssets, ships};
 
@@ -18,7 +17,7 @@ use super::{assets::BaseContentAssets, ships};
 /// id, a name and the hull, dressed in the style its block hull names.
 pub(crate) fn station_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
     vec![ShipDesignPrototype {
-        id: BLOCK_WAYSTATION_STATION_ID.into(),
+        id: "base/block_waystation".into(),
         name: "Waystation".to_string(),
         design: ships::waystation_hull(assets),
     }]
