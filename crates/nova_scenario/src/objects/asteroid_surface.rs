@@ -1,34 +1,9 @@
-//! How a rock is TEXTURED, and how its silhouette is shaped.
+//! Asteroid shading and the shared rock height field.
 //!
-//! Two art problems with one cause between them, and both are about the mesh
-//! being asked to carry information it is bad at carrying.
-//!
-//! # The texture: sampled by position, not by UV
-//!
-//! An asteroid's mesh UVs are planar PER TRIANGLE - each face projects the
-//! texture into its own plane from its own first vertex - so the texture
-//! restarted at every triangle edge and its scale followed the triangle's size.
-//! A rock read as quilted, and a REMESHED rock wore a visibly different texture
-//! scale from an uncarved one beside it, because a surface-nets triangle is not
-//! the size of a subdivision triangle.
-//!
-//! [`AsteroidSurfaceMaterial`] samples the rock texture by POSITION in the
-//! body's own space, blended across three axis projections. No UVs are
-//! consulted, so there is nothing to seam and nothing that changes when the
-//! triangles do - which is what makes a carved rock and a pristine one the same
-//! material rather than two that happen to share a texture.
-//!
-//! # The texture, again: one projection still repeats
-//!
-//! Position sampling removed the SEAMS and left the REPEAT. One texture at one
-//! tiling, wrapped by `fract`, restarts about every three units of local space,
-//! and a rock's surface stands three and a half to six units out - so the same
-//! tile lands on one body several times over, and on every body in the field
-//! identically. [`AsteroidSurfaceUniform`] is the answer: a kind palette and a
-//! noise field evaluated in the same local space, plus a per-seed rotation and
-//! offset of the sampling frame. See
-//! [`asteroid_kind`](super::asteroid_kind) for what a kind is and
-//! `assets/shaders/asteroid_surface.wesl` for what the shader spends.
+//! The stock image key selects flat lighting and seeded, stepped paint for the
+//! four styled kinds. `plain` and custom image keys retain body-space triplanar
+//! sampling. Both use the same material for pristine, carved, and thawed rocks;
+//! no visual setting changes geometry or writes a mesh attribute.
 //!
 //! # The silhouette: a rock is not a sphere with growths on it
 //!
@@ -47,23 +22,163 @@
 //! affordable enough to do at spawn.
 
 use bevy::{
+    asset::AssetPath,
     pbr::{ExtendedMaterial, MaterialExtension},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
     shader::ShaderRef,
 };
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
-use nova_gameplay::prelude::SeedStream;
+use nova_gameplay::prelude::{unit_sphere_point, AssetRef, SeedStream};
 
-use super::asteroid_kind::prelude::AsteroidKindLook;
+use super::asteroid_kind::prelude::{
+    asteroid_kind_look, AsteroidKindId, AsteroidKindLook, KIND_CARBON, KIND_ICE, KIND_METAL,
+    KIND_ROCK,
+};
 
-/// `RockHeight`, `RockHeightNoise`, `AsteroidSurfaceMaterial`,
-/// `AsteroidSurfaceMaterialExt` and `AsteroidSurfaceUniform`.
+/// Asteroid surface material, height field, and stock texture key.
 pub mod prelude {
     pub use super::{
-        rock_geometric_factor, spends_macro_field, AsteroidSurfaceMaterial,
+        asteroid_stock_swatch, rock_geometric_factor, spends_macro_field, AsteroidSurfaceMaterial,
         AsteroidSurfaceMaterialExt, AsteroidSurfaceUniform, RockHeight, RockHeightNoise,
+        ASTEROID_TEXTURE_PATH,
     };
+}
+
+/// The default-source asset key that selects stock paint for styled kinds.
+/// `plain` still samples the image at this key.
+pub const ASTEROID_TEXTURE_PATH: &str = "base/textures/asteroid.png";
+
+/// Seed-independent stock palette and PBR values from the asteroid paint study.
+struct StockPaint {
+    tones: [u32; 4],
+    accent: u32,
+    accent_amount: f32,
+    vein: u32,
+    vein_amount: f32,
+    strata: f32,
+    roughness: f32,
+    metallic: f32,
+    reflectance: f32,
+}
+
+impl StockPaint {
+    fn for_texture(kind: &AsteroidKindId, image: &Handle<Image>) -> Option<Self> {
+        // Bundle refs are rewritten before spawning. Match the entire resolved
+        // key (source, path, and label), including for code-built handles.
+        if image.path() != Some(&AssetPath::from(ASTEROID_TEXTURE_PATH)) {
+            return None;
+        }
+        match kind.as_str() {
+            KIND_ROCK => Some(Self {
+                tones: [0x5e4e40, 0x685646, 0x735f4d, 0x7e6953],
+                accent: 0x7a5238,
+                accent_amount: 0.5,
+                vein: 0xa89679,
+                vein_amount: 0.45,
+                strata: 0.25,
+                roughness: 0.92,
+                metallic: 0.0,
+                reflectance: 0.35,
+            }),
+            KIND_METAL => Some(Self {
+                tones: [0x45474a, 0x4c4e51, 0x545658, 0x5c5d5d],
+                accent: 0x6e4630,
+                accent_amount: 0.55,
+                vein: 0xc4ccd4,
+                vein_amount: 0.85,
+                strata: 0.15,
+                roughness: 0.62,
+                metallic: 0.35,
+                reflectance: 0.5,
+            }),
+            KIND_ICE => Some(Self {
+                tones: [0x7b9db1, 0x88aabd, 0x95b6c8, 0xa3c2d2],
+                accent: 0x6f7f88,
+                accent_amount: 0.45,
+                vein: 0x2f6a91,
+                vein_amount: 0.8,
+                strata: 0.35,
+                roughness: 0.45,
+                metallic: 0.0,
+                reflectance: 0.5,
+            }),
+            KIND_CARBON => Some(Self {
+                tones: [0x1b1a19, 0x201e1c, 0x252320, 0x2a2724],
+                accent: 0x3b3026,
+                accent_amount: 0.45,
+                vein: 0x4a4540,
+                vein_amount: 0.3,
+                strata: 0.15,
+                roughness: 0.97,
+                metallic: 0.0,
+                reflectance: 0.3,
+            }),
+            _ => None,
+        }
+    }
+
+    fn pbr(&self) -> StandardMaterial {
+        StandardMaterial {
+            perceptual_roughness: self.roughness,
+            metallic: self.metallic,
+            reflectance: self.reflectance,
+            ..default()
+        }
+    }
+}
+
+fn paint_colour(rgb: u32) -> LinearRgba {
+    let [_, r, g, b] = rgb.to_be_bytes();
+    Srgba::rgb_u8(r, g, b).into()
+}
+
+/// A schematic editor swatch of the stock paint, without its seeded field.
+/// Returns `None` for texture-sampled surfaces and unknown kinds.
+pub fn asteroid_stock_swatch(
+    kind: &AsteroidKindId,
+    image: &Handle<Image>,
+) -> Option<StandardMaterial> {
+    let paint = StockPaint::for_texture(kind, image)?;
+    Some(StandardMaterial {
+        base_color: Color::from(paint_colour(paint.tones[1])),
+        ..paint.pbr()
+    })
+}
+
+/// Build the same surface for roots and restored chunks. An unknown kind must
+/// be reported by the caller, which owns the entity or save record.
+pub(super) fn asteroid_surface_material(
+    texture: &AssetRef<Image>,
+    kind: &AsteroidKindId,
+    seed: u32,
+    asset_server: &AssetServer,
+) -> Option<AsteroidSurfaceMaterial> {
+    let look = asteroid_kind_look(kind)?;
+    let image = texture.resolve(asset_server);
+    let stock = StockPaint::for_texture(kind, &image);
+    let mut extension = AsteroidSurfaceMaterialExt::new(image, &look, seed);
+    let base = if let Some(paint) = stock {
+        let mut stream = SeedStream::new(seed ^ 0xc010_75ed);
+        let axis = unit_sphere_point(stream.next_u32());
+        let frequency = 1.5 + 1.5 * stream.unit();
+        extension.look.paint_tones = paint.tones.map(paint_colour);
+        extension.look.paint_accent = paint_colour(paint.accent);
+        extension.look.paint_vein = paint_colour(paint.vein);
+        extension.look.paint_strata = axis.extend(frequency);
+        extension.look.paint_seed = seed ^ 0x9e37_79b9;
+        extension.look.paint_amounts = Vec4::new(
+            paint.accent_amount,
+            paint.vein_amount,
+            paint.strata,
+            ROCK_BASE,
+        );
+        extension.texture = None;
+        paint.pbr()
+    } else {
+        StandardMaterial::default()
+    };
+    Some(AsteroidSurfaceMaterial { base, extension })
 }
 
 /// How many texture repeats one world unit of rock gets.
@@ -81,8 +196,8 @@ pub const ROCK_TEXTURE_TILING: f32 = 0.35;
 /// line. Nothing here is subtle at this texture scale.
 pub const ROCK_TEXTURE_SHARPNESS: f32 = 4.0;
 
-/// The rock material: a standard PBR material surfaced triplanar-ly, shaded by
-/// its kind.
+/// The rock material: a standard PBR material with stock paint or triplanar
+/// image sampling.
 pub type AsteroidSurfaceMaterial = ExtendedMaterial<StandardMaterial, AsteroidSurfaceMaterialExt>;
 
 /// Everything the rock shader reads about ONE body, in one uniform.
@@ -140,6 +255,14 @@ pub struct AsteroidSurfaceUniform {
     /// 1 when this kind spends the macro field, 0 when it does not. See
     /// [`spends_macro_field`].
     pub detail: f32,
+    paint_tones: [LinearRgba; 4],
+    paint_accent: LinearRgba,
+    paint_vein: LinearRgba,
+    paint_strata: Vec4,
+    paint_seed: u32,
+    // Accent weight, vein weight, strata weight, and radius in mesh space.
+    // A zero radius selects texture sampling rather than stock paint.
+    paint_amounts: Vec4,
 }
 
 impl AsteroidSurfaceUniform {
@@ -165,6 +288,12 @@ impl AsteroidSurfaceUniform {
             metallic: look.metallic,
             jitter: look.jitter * seed_jitter(seed),
             detail: f32::from(spends_macro_field(look)),
+            paint_tones: [LinearRgba::BLACK; 4],
+            paint_accent: LinearRgba::BLACK,
+            paint_vein: LinearRgba::BLACK,
+            paint_strata: Vec4::ZERO,
+            paint_seed: 0,
+            paint_amounts: Vec4::ZERO,
         }
     }
 }

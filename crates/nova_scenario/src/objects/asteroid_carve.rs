@@ -89,8 +89,11 @@ use nova_ship::prelude::{BodyRadius, RadarOccluder};
 
 use super::{
     asteroid::{AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture},
-    asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId},
-    asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt, RockHeight},
+    asteroid_kind::prelude::{AsteroidKind, AsteroidKindId},
+    asteroid_surface::{
+        asteroid_surface_material,
+        prelude::{AsteroidSurfaceMaterial, RockHeight},
+    },
 };
 
 /// `AsteroidField`, its seed request and remesh event, `AsteroidCarvePlugin`,
@@ -1488,17 +1491,18 @@ pub fn thaw_rock_chunk(
     let mesh = rebuild_chunk_mesh(&record.mesh);
     let collider = chunk_collider(&mesh)
         .unwrap_or_else(|| panic!("thaw_rock_chunk: a chunk's rebuilt mesh has no usable bounds"));
-    let look = asteroid_kind_look(&record.surface.kind).unwrap_or_else(|| {
+    let material = asteroid_surface_material(
+        &record.surface.texture,
+        &record.surface.kind,
+        record.surface.seed,
+        asset_server,
+    )
+    .unwrap_or_else(|| {
         panic!(
             "thaw_rock_chunk: a chunk is made of '{}', which is not a kind",
             record.surface.kind
         )
     });
-    let image = record.surface.texture.resolve(asset_server);
-    let material = AsteroidSurfaceMaterial {
-        base: StandardMaterial::default(),
-        extension: AsteroidSurfaceMaterialExt::new(image, &look, record.surface.seed),
-    };
 
     let entity = spawn_carved_chunk(
         commands,
@@ -1574,6 +1578,7 @@ impl Plugin for AsteroidCarvePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prelude::asteroid_kind_look;
 
     /// A stand-in rock surface for a test that does not care which kind,
     /// texture or seed its chunk carries - only that it carries one.

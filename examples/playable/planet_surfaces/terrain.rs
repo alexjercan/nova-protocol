@@ -8,9 +8,8 @@
 //!
 //! The biome field is the game's: [`PlanetSurface::generate`] draws the
 //! palette and the shape seed, [`PlanetShapeNoise`] gives the continent and
-//! ridge height, and the band warp is a bit-for-bit port of
-//! `assets/shaders/planet_surface.wesl` (`hash_cell`, `value_noise`, `fbm`).
-//! Bands are chosen from that field with the shader's thresholds, so a seed
+//! ridge height, and the warp and band thresholds follow the original
+//! comparison shader, so a seed
 //! keeps its continents, coasts and caps.
 //!
 //! # What is new
@@ -230,11 +229,7 @@ impl Field {
         let surface = PlanetSurface::generate(&config);
         // The game's height field without the sea flattening: the candidate
         // keeps the ground under the water.
-        let base = PlanetShapeNoise::new(&PlanetShape {
-            seed: surface.shape_seed,
-            relief: surface.relief,
-            sea_level: None,
-        });
+        let base = PlanetShapeNoise::new(surface.shape_seed);
         let level = match recipe.body {
             BodyType::Ocean => Some(
                 surface
@@ -1031,8 +1026,7 @@ pub fn icosphere(segments: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
     (points, faces)
 }
 
-/// The production shader's lattice hash (`planet_surface.wesl` `hash_cell`),
-/// ported bit for bit so the candidate reads the same band warp.
+/// The lattice hash used by the original comparison shader's band warp.
 fn hash_cell(cell: IVec3, seed: u32) -> f32 {
     let mut hash: u32 = 2_166_136_261 ^ seed;
     for component in [cell.x, cell.y, cell.z] {
@@ -1242,7 +1236,7 @@ pub fn measure(recipes: &[(Recipe, u32)]) {
             micros(&mut current),
             subdivisions,
             current_vertices,
-            20 * (subdivisions + 1) * (subdivisions + 1),
+            current_vertices / 3,
             micros(&mut candidate),
             stats.faces,
             stats.land_vertices,

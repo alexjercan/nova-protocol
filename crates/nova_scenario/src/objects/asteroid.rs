@@ -21,8 +21,8 @@ use super::{
         pristine_rock_mesh, AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding,
         AsteroidFieldSnapshot, AsteroidRemesh, LandedSurface, PendingRemesh, CARVE_DUE_FRAMES,
     },
-    asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
-    asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt},
+    asteroid_kind::prelude::{AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
+    asteroid_surface::{asteroid_surface_material, prelude::AsteroidSurfaceMaterial},
 };
 use crate::mining::prelude::{MinedCanisterQueue, MinedOre};
 
@@ -58,19 +58,15 @@ pub struct AsteroidConfig {
     /// Initial velocity in meters per second on each axis. Required; zero is
     /// an intentional stationary start that remains affected by gravity.
     pub initial_velocity: MetersPerSecond3,
-    /// Surface texture. Authored as an asset path; resolved to a live handle
-    /// at spawn time (see `insert_asteroid_render`).
+    /// Surface image key. The shipped key selects stock paint for styled
+    /// kinds. `plain` and custom image keys sample the resolved image.
     #[reflect(ignore)]
     pub texture: AssetRef<Image>,
     /// What this rock IS - one open id, snapshotted into [`AsteroidKind`] on
     /// the asteroid parent.
     ///
-    /// It selects the surface shading through
-    /// [`asteroid_kind_look`](super::asteroid_kind::asteroid_kind_look), so an
-    /// `ice` body is drawn as ice, and it is where an ore yield attaches when
-    /// mining exists. What a round SOUNDS like against it is not here and is
-    /// not authored: every kind is [`ImpactSurface::Rock`], because the sample
-    /// library knows plate and stone and an ice body is stone.
+    /// Selects surface shading and the ore yield. Impact audio is independent:
+    /// all asteroid kinds use [`ImpactSurface::Rock`].
     ///
     /// REQUIRED, and checked. The base kinds are [`ASTEROID_KINDS`]: `rock`,
     /// `metal`, `ice`, `carbon` and the `plain` control. There is no default
@@ -858,33 +854,16 @@ fn insert_asteroid_render(
         return;
     };
 
-    // The texture goes to the EXTENSION, not to `base_color_texture`: the
-    // standard sampler would read it through the mesh UVs, and reading it
-    // through the mesh UVs is exactly what made a rock look quilted and made a
-    // carved rock wear a different texture scale from an uncarved one. The
-    // standard material keeps its tint, which the extension multiplies into.
-    //
-    // The material is built ONCE per body and the carve path re-applies the
-    // same handle to a remeshed rock and to every piece it throws, so the kind
-    // and the per-body jitter survive being shot at without anything having to
-    // rebuild them.
-    // No house look for an id nobody ships. The lint, the spawn actions and the
-    // world validator all refuse one before the rock exists; this is the
-    // backstop for a factory caller that skipped them. The rock keeps its
-    // collider and gets no mesh, and the log names the body and the id.
-    let Some(look) = asteroid_kind_look(kind) else {
+    // The carve path reuses this handle on remeshes and severed pieces. If a
+    // caller skipped kind validation, leave the collider but report the invalid
+    // ID instead of drawing a default rock.
+    let Some(material) = asteroid_surface_material(texture, kind, **seed, &asset_server) else {
         error!(
             "insert_asteroid_render: asteroid {:?} is made of '{}', which is not a kind. \
              Author one of {:?}.",
             *asteroid, **kind, ASTEROID_KINDS
         );
         return;
-    };
-
-    let image = texture.resolve(&asset_server);
-    let material = AsteroidSurfaceMaterial {
-        base: StandardMaterial::default(),
-        extension: AsteroidSurfaceMaterialExt::new(image, &look, **seed),
     };
 
     // A thawed carved rock carries its carved surface rather than the

@@ -11,11 +11,10 @@
 //! shipped ClampToEdge default, so the smear it caused stays visible for
 //! contrast.
 //!
-//! Production no longer textures rocks that way: `AsteroidSurfaceMaterial`
-//! samples by POSITION and never consults a UV. This row still compares the
-//! IMAGES fairly - same rock, same lighting, one variable - which is what it
-//! was for, but the seaming it documents is a property of the old material and
-//! not of what a rock looks like in game.
+//! Production uses faceted paint for styled rocks at the stock image key.
+//! `plain` and custom image keys use body-space triplanar sampling, not these
+//! mesh UVs. This row compares source images, not the production material.
+//! Use `asteroid_kinds` to compare stock paint with the `plain` control.
 //!
 //! Hand-run (the comparison itself - WASD+mouse free-fly):
 //! ```text

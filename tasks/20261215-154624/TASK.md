@@ -18,6 +18,13 @@
 - Port the approved [faceted asteroid look](../20261215-121601/TASK.md) and selected planet looks from the completed example. Both ports belong here. Choose production detail levels, material and atmosphere budgets, and the planet roster from evidence before porting. Correct other scoped style mismatches; keep assets that already fit.
 - Preserve mining, voxel carving, collision, gravity, placement, scale, targeting, save formats, durable IDs, and faction and hazard cues. Keep planet relief visual; do not add landing or destructibility. Resolve the superseded [asteroid impact effect issue](../20261215-121606/TASK.md). Verify that off-centre hits on translated and rotated asteroids show effects at the contact point and that ship hit effects stay unchanged.
 
+## Progress: asteroid and planet visual port (2026-12-15)
+- Implemented in the local commit that adds this note. Stock `rock`, `metal`, `ice` and `carbon` asteroids on `base/textures/asteroid.png` use seeded faceted paint; `plain` and custom images keep triplanar sampling. All six planet types use faceted terrain through one `PlanetVisual` for spawns, streaming and the editor; temperate worlds add an atmosphere shell with no collider.
+- Source audit: colliders, body radius, gravity, rock shape and carving, kind and planet type IDs, and saved fields are unchanged.
+- Verified: `cargo fmt --check`; `cargo test --locked -p nova_scenario --lib` (655 passed); `cargo test --locked -p nova_editor --lib` (793 passed); `cargo check --locked -p nova_world_base -p nova_assets --tests`; `cargo check --locked --features debug` for examples `asteroid_kinds`, `compare_asteroids`, `planet_surfaces` and `planet_types`.
+- Not verified: no game, capture or GPU run was made, so the three surface shaders and the port's look and cost are unproven. Prototype captures and measurements are not port evidence.
+- Remaining: owner gameplay and performance acceptance; matched in-game before/after captures and production costs; focused mining, carving, collision, gravity and targeting checks; the impact effect contact-point check; the audit of other asset families.
+
 ## Done when
 - Asteroids and selected planet styles are in the game. Other audited mismatches are corrected or explicitly deferred.
 - Matched in-game before/after views show the changed assets at flight distance and close up under the same lighting. Capture on isolated Xvfb with audio muted from startup. Record asset and build costs and any visual limits.

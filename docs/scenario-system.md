@@ -913,14 +913,13 @@ Four engine facts the object configs do not show:
   authors no `Light` renders black. This catches every new backdrop.
 - **What a rock is MADE of is required, and it decides how it looks.**
   `AsteroidConfig::kind` names a KIND - `rock`, `metal`, `ice`, `carbon`,
-  or the `plain` control - and `objects/asteroid_kind.rs` is the one table that
-  maps a kind to a look. It decides the LOOK and nothing else: a rock's hit
-  voice is `ImpactSurface::Rock` whatever it is made of. The look is uniform data for a triplanar
-  `ExtendedMaterial` (`objects/asteroid_surface.rs`), so a carved and remeshed
-  rock wears the same surface it did before the hit. There is NO default and no
-  fallback: a config without the field fails to deserialize, an id the table
-  does not know is a `content lint` error and a refusal to render, and
-  `ScatterObjects` writes a kind into every copy from an authored weighted mix.
+  or the `plain` control - and selects shading and ore yield. A rock's impact
+  audio is always `ImpactSurface::Rock`. `objects/asteroid_surface.rs` owns
+  the material. The resolved key `base/textures/asteroid.png` selects stock
+  paint for the four styled kinds. `plain` and other image keys retain their
+  triplanar texture shading. There is no default kind: a missing field fails
+  to deserialize, and an unknown ID fails lint and cannot render.
+  `ScatterObjects` picks a kind for each copy from an authored weighted mix.
 - **A rock has no `health` field, and that is not an omission.** What an
   asteroid is made of IS its durability; the mechanism is
   [below](#how-an-asteroid-carves). It has no `mass` field either: an asteroid
@@ -1029,11 +1028,11 @@ growing would silently invalidate them. The collider density rides along
 unchanged, so avian re-derives mass from the volume that is left: a carved rock
 is a lighter rock.
 
-**The surface is sampled by POSITION.** `AsteroidSurfaceMaterial` / `RockHeight`
-are triplanar in the body's own local space, so a carved rock wears exactly the
-surface an uncarved one does and there is no per-triangle quilting. It is also
-why a severed piece must not inherit that material blindly - a piece is a new
-body with a new origin, and it reads the grain from a different place.
+**The material is sampled in the body's own frame.** Stock paint has broad,
+seeded colour bands and uses the drawn triangle normal for flat lighting.
+Texture-sampled surfaces still use triplanar projection without mesh UVs.
+A remesh reuses the material; a severed piece uses its own origin. Saves keep
+texture, kind, seed, and landed geometry unchanged.
 
 ## Built-in scenarios
 

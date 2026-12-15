@@ -30,9 +30,9 @@ pub mod parked_hulls;
 /// The authored planet OBJECT: the components a spawned world carries, the
 /// gravity well it becomes, and the plugin that draws it.
 pub mod planet;
-/// The SHAPE of a planetoid and the material that shades it: a signed height
-/// field, the displaced icosphere carrying it, and the banded planet material.
+/// The shared seeded planet visual and its render pipeline.
 pub mod planet_surface;
+mod planet_terrain;
 /// What KIND of world a planetoid is: the authored types, the biomes each may
 /// draw from, and the seeded draw that turns one into the other.
 pub mod planet_type;

@@ -1,44 +1,6 @@
-// Triplanar rock surfacing: texture a body by WHERE IT IS rather than by UVs,
-// then shade it by WHAT IT IS.
-//
-// The mesh UVs an asteroid used to be textured through are planar PER TRIANGLE
-// - each face projects the texture into its own plane from its own first vertex
-// - so the texture restarted at every triangle edge and its scale followed the
-// triangle's size. Two things fell out of that, and both are why this exists:
-// a rock was visibly quilted, and a REMESHED rock (a carved one, whose
-// triangles are grid-sized rather than subdivision-sized) wore a different
-// texture scale from an uncarved one standing next to it.
-//
-// Sampling by position fixes both at once. There are no UVs, so there is
-// nothing to seam and nothing that changes when the triangles do: a carved rock
-// and a pristine one are the same material because the material never asked
-// about the mesh.
-//
-// LOCAL space, not world. A rock tumbles and drifts, and a world-space
-// projection would let the texture swim across the surface as it moved. The
-// object's own axes are the normalized columns of its model matrix, and
-// projecting onto them is the inverse rotation - exact here because nothing in
-// the asteroid hierarchy is sheared or scaled non-uniformly.
-//
-// WHAT IS ADDED ON TOP, and why it is not a texture. A single tile wrapped by
-// `fract` repeats about every three units, and a rock's surface stands three and
-// a half to six units out, so the tile lands several times on one body - and
-// identically on every body in the field. A bigger or better tile does not fix
-// that; it moves the repeat further out and keeps it. What has no period at all
-// is a noise field read straight off the same local position, so that is what
-// the palette, the seams and the roughness are drawn from. The texture stays,
-// demoted to what it is genuinely good at: photographic GRAIN, read for its
-// brightness rather than its colour.
-//
-// Four layers, in the order they are computed:
-//   1. a per-body rotation and offset of the whole sampling frame, from the
-//      rock's silhouette seed, so two rocks of a kind are not one rock;
-//   2. a domain-warped fBm read in local space, which picks the palette colour
-//      and drives the roughness;
-//   3. a Worley cell layer, which paints seams and crackle, skipped whole when
-//      its kind does not want it;
-//   4. the triplanar texture at two incommensurate scales, blended by the fBm,
-//      which breaks what is left of the tile's period.
+// Stock paint and authored image sampling share this material. Both use a
+// body-fixed frame so the surface does not swim as a rock moves. Triplanar
+// image sampling avoids the per-triangle UV seams of original and carved rock.
 
 import bevy_pbr::{
     render::pbr_fragment::pbr_input_from_standard_material,
@@ -102,6 +64,14 @@ struct AsteroidSurfaceMaterialData {
     jitter: f32,
     // 1 when this kind spends the macro field, 0 when it does not.
     detail: f32,
+    paint_tones: array<vec4<f32>, 4>,
+    paint_accent: vec4<f32>,
+    paint_vein: vec4<f32>,
+    paint_strata: vec4<f32>,
+    paint_seed: u32,
+    // Accent weight, vein weight, strata weight, and radius in mesh space.
+    // A zero radius keeps the authored image path.
+    paint_amounts: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> material: AsteroidSurfaceMaterialData;
@@ -272,36 +242,32 @@ fn jitter_frame(point: vec3<f32>, angle: f32) -> vec3<f32> {
     );
 }
 
-@fragment
-fn fragment(
-    in: VertexOutput,
-    @builtin(front_facing) is_front: bool,
-) -> FragmentOutput {
-    var pbr_input = pbr_input_from_standard_material(in, is_front);
+// The paint study uses two signed octaves for broad stains and band wobble.
+// Use the existing shader noise rather than passing colour attributes through
+// the carve and save pipelines.
+fn paint_noise(point: vec3<f32>) -> f32 {
+    return (value_noise(point) - 0.5) + 0.5 * (value_noise(point * 2.03) - 0.5);
+}
 
-    let world_from_local = get_world_from_local(in.instance_index);
-    // The body's own axes. Rotation and uniform scale only, so normalizing the
-    // columns gives an orthonormal basis and dotting against it is the inverse
-    // rotation - no matrix inverse in the fragment shader.
-    let axis_x = normalize(world_from_local[0].xyz);
-    let axis_y = normalize(world_from_local[1].xyz);
-    let axis_z = normalize(world_from_local[2].xyz);
-    let origin = world_from_local[3].xyz;
-
-    let offset = in.world_position.xyz - origin;
-    let body = vec3<f32>(
-        dot(offset, axis_x),
-        dot(offset, axis_y),
-        dot(offset, axis_z),
+fn stock_paint(unit: vec3<f32>) -> vec3<f32> {
+    let seed_offset = hash_unit3(vec3<i32>(bitcast<i32>(material.paint_seed), 17, 47)) * 67.0;
+    let patch = paint_noise(unit * 0.9 + seed_offset);
+    let wobble = paint_noise(unit * 1.1 + seed_offset + vec3<f32>(7.7));
+    let band = fract(dot(unit, material.paint_strata.xyz) * material.paint_strata.w + wobble * 0.8);
+    let pick = mix(clamp(0.5 + 0.9 * patch, 0.0, 1.0), band, material.paint_amounts.z);
+    let tone = u32(clamp(pick, 0.0, 0.999) * 4.0);
+    let stain = paint_noise(unit * 1.3 + seed_offset + vec3<f32>(31.0));
+    let vein = 1.0 - abs(2.0 * value_noise(unit * 1.25 + seed_offset + vec3<f32>(57.0)) - 1.0);
+    let colour = mix(
+        material.paint_tones[tone].rgb,
+        material.paint_accent.rgb,
+        smoothstep(0.2, 0.32, stain) * material.paint_amounts.x,
     );
+    return mix(colour, material.paint_vein.rgb, smoothstep(0.8, 0.86, vein) * material.paint_amounts.y);
+}
 
-    let world_normal = normalize(in.world_normal.xyz);
-    let body_normal = vec3<f32>(
-        dot(world_normal, axis_x),
-        dot(world_normal, axis_y),
-        dot(world_normal, axis_z),
-    );
-
+// RGB and perceptual roughness for a texture-sampled surface.
+fn texture_surface(body: vec3<f32>, body_normal: vec3<f32>) -> vec4<f32> {
     // Layer 1: this body's own frame. The rotation and the offset both ride the
     // silhouette seed, so a rock keeps the same surface on every load and no
     // two seeds sit in the same place in the tile or in the noise.
@@ -379,20 +345,56 @@ fn fragment(
         albedo = mix(albedo, material.vein.rgb, edge * edge * material.vein_strength);
     }
 
-    // MULTIPLIED into the authored base colour rather than replacing it, so a
-    // tint on the standard material still tints and a damage grade still
-    // grades.
-    pbr_input.material.base_color = pbr_input.material.base_color * vec4<f32>(albedo, 1.0);
-
-    // Colour and specular read the SAME field, so where a rock looks worn it
-    // also scatters like it. Two thirds macro, one third grain: the big regions
-    // decide the character and the crevices texture it.
+    // Colour and specular read the same field.
     let grain_wear = clamp(value / max(material.grain_mid, 1e-4) * 0.5, 0.0, 1.0);
     let wear = clamp(mottle * 0.65 + grain_wear * 0.35, 0.0, 1.0);
-    pbr_input.material.perceptual_roughness =
-        mix(material.roughness_low, material.roughness_high, wear);
-    pbr_input.material.metallic = material.metallic;
+    return vec4<f32>(albedo, mix(material.roughness_low, material.roughness_high, wear));
+}
 
+@fragment
+fn fragment(
+    in: VertexOutput,
+    @builtin(front_facing) is_front: bool,
+) -> FragmentOutput {
+    var pbr_input = pbr_input_from_standard_material(in, is_front);
+
+    let world_from_local = get_world_from_local(in.instance_index);
+    // The asteroid hierarchy only uses rotation and uniform scale.
+    let scale = length(world_from_local[0].xyz);
+    let axis_x = normalize(world_from_local[0].xyz);
+    let axis_y = normalize(world_from_local[1].xyz);
+    let axis_z = normalize(world_from_local[2].xyz);
+    let offset = in.world_position.xyz - world_from_local[3].xyz;
+    let body = vec3<f32>(dot(offset, axis_x), dot(offset, axis_y), dot(offset, axis_z));
+
+    var albedo: vec3<f32>;
+    if material.paint_amounts.w > 0.0 {
+        // Derive the face normal at draw time so even a saved smooth-normal
+        // remesh is faceted without changing its vertices or collider.
+        let face = cross(dpdx(offset), dpdy(offset));
+        let face_length_sq = dot(face, face);
+        if face_length_sq > 0.0 {
+            let normal = face * inverseSqrt(face_length_sq);
+            let oriented = select(-normal, normal, dot(normal, pbr_input.N) >= 0.0);
+            pbr_input.N = oriented;
+            pbr_input.world_normal = oriented;
+        }
+        albedo = stock_paint(body / (scale * material.paint_amounts.w));
+    } else {
+        let world_normal = normalize(in.world_normal.xyz);
+        let body_normal = vec3<f32>(
+            dot(world_normal, axis_x),
+            dot(world_normal, axis_y),
+            dot(world_normal, axis_z),
+        );
+        let sampled = texture_surface(body, body_normal);
+        albedo = sampled.rgb;
+        pbr_input.material.perceptual_roughness = sampled.a;
+        pbr_input.material.metallic = material.metallic;
+    }
+
+    // Keep a tint on the base material independent of the surface mode.
+    pbr_input.material.base_color *= vec4<f32>(albedo, 1.0);
     // alpha discard
     pbr_input.material.base_color = alpha_discard(pbr_input.material.flags, pbr_input.material.alpha_cutoff, pbr_input.material.base_color);
     var out: FragmentOutput;

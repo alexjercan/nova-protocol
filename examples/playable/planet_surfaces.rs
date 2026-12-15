@@ -1,7 +1,8 @@
 //! Fly the interceptor past six Chunky Facet planet candidates.
 //!
-//! Five worlds compare against their current planet type in place: the seed,
-//! radius, light, ship and camera match. Their visual-only meshes share the
+//! Five prototype worlds compare against the production version in place.
+//! The report records the original comparison, before the production port.
+//! Seed, radius, light, ship and camera match. The visual-only meshes share the
 //! scenario planet's gravity well, sphere collider, lock signature and radar.
 //! Gas has no current visual equivalent and never switches to the hidden
 //! Greenhouse fixture used for flight, collision and targeting. Design and evidence:
@@ -25,7 +26,7 @@
 //! - T: current game surface / candidate surface.
 //! - Y: atmosphere on/off. U: craters on/off. I: liquids on/off.
 //! - M: seed A / seed B (both surfaces rebuild at the new seed).
-//! - P: liquid motion on/off.
+//! - P: prototype liquid motion on/off.
 //! - 1 through 6: select Ocean, Volcanic, Barren, Ice, Arid or Gas and jump
 //!   to its standoff: at rest, three radii out, on the lit three-quarter side.
 //!
@@ -672,13 +673,12 @@ fn reseed_current(world: &mut World, entity: Entity, config: PlanetConfig) {
     };
     world
         .resource_mut::<Assets<Mesh>>()
-        .insert(&mesh, visual.mesh.clone())
+        .insert(&mesh, visual.mesh)
         .expect("a live mesh handle is a valid id");
     world
         .resource_mut::<Assets<PlanetSurfaceMaterial>>()
-        .insert(&material, visual.material.clone())
+        .insert(&material, visual.material)
         .expect("a live material handle is a valid id");
-    world.entity_mut(entity).insert(PlanetRenderBody(visual));
 }
 
 /// Put the player ship at a world's matched standoff, at rest, bow and look
