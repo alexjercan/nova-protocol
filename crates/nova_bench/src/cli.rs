@@ -127,7 +127,7 @@ struct Cli {
 enum Sub {
     /// One play: spawn the game in step mode, seat an agent, score the run.
     Play {
-        /// A scenario id from the merged registry, or a loose `*.content.ron`.
+        /// A scenario id from the merged registry, or a loose `*.nova`.
         scenario: Option<String>,
         /// Enter New Game from the menu instead of launching a scenario.
         #[arg(long, value_name = "new-game")]
@@ -345,12 +345,12 @@ mod tests {
 
     #[test]
     fn a_loose_file_is_a_scenario_file_and_the_default_agent_is_the_baseline() {
-        let Cmd::Play(play) = parse(&args(&["play", "world.content.ron"])).unwrap() else {
+        let Cmd::Play(play) = parse(&args(&["play", "world.nova"])).unwrap() else {
             panic!("play parses")
         };
         assert_eq!(
             play.target,
-            PlayTarget::Scenario(ScenarioTarget::File(PathBuf::from("world.content.ron")))
+            PlayTarget::Scenario(ScenarioTarget::File(PathBuf::from("world.nova")))
         );
         assert_eq!(play.agent, AgentSpec::Baseline);
     }

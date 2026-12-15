@@ -505,7 +505,7 @@ mod tests {
         vec![
             BenchEvent::RunStart {
                 target: crate::game::PlayTarget::Scenario(crate::game::ScenarioTarget::File(
-                    "crates/nova_bench/scenarios/slingshot.content.ron".into(),
+                    "crates/nova_bench/scenarios/slingshot.nova".into(),
                 )),
                 agent: "pi-gpt-5.6-sol-medium".into(),
                 goal: "Reach EXIT\nwithout firing.".into(),

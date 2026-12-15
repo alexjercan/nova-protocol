@@ -56,38 +56,43 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
     let dir = external.path().join("my-mod");
     write_mod(
         &dir,
-        r#"[
-    Scenario((
-        id: "my_scenario",
-        name: "My Scenario",
-        description: "external lint fixture",
-        cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-        events: [
-            (
-                name: OnStart,
-                actions: [
-                    SpawnScenarioObject((
-                        base: (id: "ship", name: "Ship", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((
-                            controller: AI(()),
-                            design: Inline((
-                                sections: [
-                                    (id: "a", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
-                                    (id: "b", position: (0.0, 0.0, 1.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "imaginary_hull")),
-                                ],
-                            )),
-                            inventory: {},
-                            lootable: false,
-                            credits: 0,
-                            initial_velocity: (0.0, 0.0, 0.0),
-                        )),
-                    )),
-                ],
-            ),
-        ],
-    )),
-]"#,
+        r#"scenario my_mod/my_scenario {
+  name = "My Scenario"
+  description = "external lint fixture"
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "ship", name = "Ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "a",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "b",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "imaginary_hull"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+  }
+}
+"#,
         None,
     );
 
@@ -121,14 +126,14 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
 fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
     let ack = |hostile: &str| {
         format!(
-            r#"[(scenario: "acked_scenario", hostile: "{hostile}", kind: "close-spawn", reason: "Intended: the drama entrance.", task: "20260816-122142")]"#
+            r#"[(scenario: "ack_mod/acked_scenario", hostile: "{hostile}", kind: "close-spawn", reason: "Intended: the drama entrance.", task: "20260816-122142")]"#
         )
     };
 
     // 1. No ack file: the finding is an open warning.
     let plain = tempfile::tempdir().expect("tempdir");
     let dir = plain.path().join("ack-mod");
-    write_mod(&dir, ACKED_SCENARIO_RON, None);
+    write_mod(&dir, ACKED_SCENARIO_NOVA, None);
     let report = nova_authoring::lint_walk::collect_target(&dir);
     assert_eq!(report.error_count(), 0, "a WARN never gates: {report:?}");
     assert!(
@@ -151,7 +156,7 @@ fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
     // author's reason and task, and no longer counts as an open warning.
     let acked = tempfile::tempdir().expect("tempdir");
     let dir = acked.path().join("ack-mod");
-    write_mod(&dir, ACKED_SCENARIO_RON, Some(&ack("hostile_1")));
+    write_mod(&dir, ACKED_SCENARIO_NOVA, Some(&ack("hostile_1")));
     let report = nova_authoring::lint_walk::collect_target(&dir);
     assert_eq!(report.error_count(), 0, "an ack never gates: {report:?}");
     assert!(
@@ -175,7 +180,7 @@ fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
     // author must prune - the exception list cannot rot quietly.
     let stale = tempfile::tempdir().expect("tempdir");
     let dir = stale.path().join("ack-mod");
-    write_mod(&dir, ACKED_SCENARIO_RON, Some(&ack("nobody")));
+    write_mod(&dir, ACKED_SCENARIO_NOVA, Some(&ack("nobody")));
     let report = nova_authoring::lint_walk::collect_target(&dir);
     assert!(
         report
@@ -194,76 +199,99 @@ fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
 /// A scenario whose TRIGGERED handler brings an armed hostile in inside its own
 /// weapon envelope: the close-spawn WARN the ack test acknowledges. Kept
 /// deliberately minimal - a player ship, a beacon to enter, and the arrival.
-const ACKED_SCENARIO_RON: &str = r#"[
-    Scenario((
-        id: "acked_scenario",
-        name: "Acked Scenario",
-        description: "close-spawn ack fixture",
-        cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-        events: [
-            (
-                name: OnStart,
-                actions: [
-                    SpawnScenarioObject((
-                        base: (id: "player", name: "Player", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((
-                            controller: Player(()),
-                            design: Inline((
-                                sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
-                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
-                                ],
-                            )),
-                            inventory: {},
-                            lootable: false,
-                            credits: 0,
-                            initial_velocity: (0.0, 0.0, 0.0),
-                        )),
-                    )),
-                    SpawnScenarioObject((
-                        base: (id: "beacon", name: "Beacon", position: (0.0, 0.0, -50.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Beacon((label: "GO", radius: 3.0, color: Srgba((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)), area_radius: Some(20.0))),
-                    )),
-                ],
-            ),
-            (
-                name: OnEnter,
-                filters: [Entity((id: Some("beacon"), other_id: Some("player")))],
-                actions: [
-                    SpawnScenarioObject((
-                        base: (id: "hostile_1", name: "Hostile One", position: (0.0, 0.0, -30.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((
-                            controller: AI(()),
-                            design: Inline((
-                                sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/basic_controller_section")),
-                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "base/pdc_kinetic_turret_section")),
-                                ],
-                            )),
-                            inventory: {},
-                            lootable: false,
-                            credits: 0,
-                            initial_velocity: (0.0, 0.0, 0.0),
-                        )),
-                    )),
-                ],
-            ),
-        ],
-    )),
-]"#;
+const ACKED_SCENARIO_NOVA: &str = r#"scenario ack_mod/acked_scenario {
+  name = "Acked Scenario"
+  description = "close-spawn ack fixture"
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "player", name = "Player", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "guns",
+              position = (0, 0.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "beacon", name = "Beacon", position = (0, 0, -50), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "GO",
+        radius = 3,
+        color = srgba(red = 1, green = 1, blue = 1, alpha = 1),
+        area_radius = 20,
+      ),
+    )
+  }
+  on OnEnter {
+    filter entity(id = "beacon", other_id = "player")
+    spawn_scenario_object(
+      base = {
+        id = "hostile_1",
+        name = "Hostile One",
+        position = (0, 0, -30),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "turret",
+              position = (0, 0.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+  }
+}
+"#;
 
-/// Write a one-content-file mod at `dir` (its dir name is its id, portal-style),
+/// Write a one-`.nova`-file mod at `dir` (its dir name is its id, portal-style),
 /// optionally with a declared `balance_acks.ron` beside the manifest.
 fn write_mod(dir: &std::path::Path, content: &str, acks: Option<&str>) {
     let id = dir.file_name().expect("named dir").to_string_lossy();
     std::fs::create_dir_all(dir).expect("mod dir");
     std::fs::write(
         dir.join(format!("{id}.bundle.ron")),
-        r#"(content: ["mod.content.ron"], meta: (name: "Fixture Mod", version: "0.1.0"))"#,
+        r#"(content: ["mod.nova"], meta: (name: "Fixture Mod", version: "0.1.0"))"#,
     )
     .expect("bundle");
-    std::fs::write(dir.join("mod.content.ron"), content).expect("content");
+    std::fs::write(dir.join("mod.nova"), content).expect("content");
     if let Some(acks) = acks {
         std::fs::write(dir.join("balance_acks.ron"), acks).expect("acks");
     }

@@ -1,4 +1,4 @@
-//! Content read from a LOOSE `*.content.ron` file on disk, outside any bundle.
+//! Scenarios read from a LOOSE `*.nova` file on disk, outside any bundle.
 //!
 //! The bundle pipeline is how installed content reaches a registry; this is the
 //! door for a file that is not installed at all - a scenario somebody is
@@ -23,8 +23,9 @@ use nova_scenario::prelude::ScenarioConfig;
 
 use crate::mod_refs::prelude::*;
 
-/// Read one `*.content.ron` file and return the [`ScenarioConfig`]s in it, in
-/// file order.
+/// Read one `*.nova` file and return the [`ScenarioConfig`]s in it, in file
+/// order. The file holds scenarios only: a design it declared would load in no
+/// catalog.
 ///
 /// `self://` references resolve against the nearest ENCLOSING bundle, found by
 /// walking up for a `*.bundle.ron` - the same folder the merge would have
@@ -36,9 +37,24 @@ use crate::mod_refs::prelude::*;
 /// `dep://` references are always left literal. Reaching into another mod needs
 /// that mod's declared, resolved dependency graph, and a loose file has none.
 pub fn read_loose_scenarios(path: &Path) -> Result<Vec<ScenarioConfig>, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let items: Vec<Content> = ron::de::from_bytes(&bytes)
-        .map_err(|e| format!("{}: not a RON Vec<Content>: {e}", path.display()))?;
+    let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = nova_lang::parser::parse_nova(&source)
+        .map_err(|e| format!("{}: not a .nova file: {e}", path.display()))?;
+    let items = file
+        .decls
+        .iter()
+        .map(|decl| match decl {
+            nova_lang::ast::Decl::Scenario(scenario) => {
+                crate::merge::nova::scenario(None, scenario)
+                    .map(Content::Scenario)
+                    .map_err(|e| format!("{}: {e}", path.display()))
+            }
+            _ => Err(format!(
+                "{}: a loose file holds scenarios only",
+                path.display()
+            )),
+        })
+        .collect::<Result<Vec<Content>, String>>()?;
     let owner = enclosing_bundle(path);
     let no_deps_declared = HashSet::new();
     let no_deps = HashMap::new();
@@ -145,30 +161,32 @@ mod tests {
             format!("(content: [], resources: [{resources}])"),
         )
         .unwrap();
-        let file = dir.join("scenarios").join("thing.content.ron");
+        let file = dir.join("scenarios").join("thing.nova");
         std::fs::write(&file, content).unwrap();
         file
     }
 
-    const TWO: &str = r#"[
-        Scenario((
-            id: "first", name: "First", description: "",
-            cubemap: "self://textures/sky.png",
-            world: Void((interface: [Map, Hull, Inventory])),
-        )),
-        Scenario((
-            id: "second", name: "Second", description: "",
-            cubemap: "base/textures/cubemap.png",
-            world: Void((interface: [Map, Hull, Inventory])),
-        )),
-    ]"#;
+    const TWO: &str = r#"
+scenario loose/first {
+  name = "First"
+  description = ""
+  cubemap = "self://textures/sky.png"
+  world = void(interface = [map, hull, inventory])
+}
+scenario loose/second {
+  name = "Second"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
+"#;
 
     #[test]
     fn a_loose_file_yields_its_scenarios_in_file_order() {
         let file = bundle_tree("order", &["textures/sky.png"], TWO);
         let scenarios = read_loose_scenarios(&file).unwrap();
         let ids: Vec<&str> = scenarios.iter().map(|s| s.id.as_str()).collect();
-        assert_eq!(ids, vec!["first", "second"]);
+        assert_eq!(ids, vec!["loose/first", "loose/second"]);
     }
 
     /// The whole reason a shipped scenario is measurable by path: its art is
@@ -201,20 +219,20 @@ mod tests {
 
     #[test]
     fn a_file_without_a_scenario_is_an_error_not_an_empty_list() {
-        let file = bundle_tree("empty", &[], "[]");
+        let file = bundle_tree("empty", &[], "");
         let error = read_loose_scenarios(&file).unwrap_err();
         assert!(error.contains("holds no Scenario item"), "{error}");
     }
 
     #[test]
     fn a_missing_or_malformed_file_says_which() {
-        let missing = std::env::temp_dir().join("nova_loose_absent.content.ron");
+        let missing = std::env::temp_dir().join("nova_loose_absent.nova");
         let _ = std::fs::remove_file(&missing);
         assert!(read_loose_scenarios(&missing).is_err());
 
-        let file = bundle_tree("bad", &[], "not ron at all");
+        let file = bundle_tree("bad", &[], "not nova at all");
         let error = read_loose_scenarios(&file).unwrap_err();
-        assert!(error.contains("not a RON Vec<Content>"), "{error}");
+        assert!(error.contains("not a .nova file"), "{error}");
     }
 
     #[test]

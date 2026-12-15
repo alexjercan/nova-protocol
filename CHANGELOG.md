@@ -172,6 +172,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` ship or station needs a RON `ShipPresentation` of its id for its sounds and hull alarm; style comes from the spawn, role or faction. Lint and load refuse a missing or orphan one.
 - New `content migrate --target <mod>` moves a RON mod's gameplay to `.nova` in place: ids take the mod namespace, styles move to spawns, and each dropped value is printed.
 - **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
+- **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes, music and cargo tables.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 
 ### Interface & HUD
@@ -520,6 +521,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Internals & Tooling
 
+- **(breaking)** `bench play`, `probe scenario` and `--scenario-file` take a loose `.nova` scenario file. The bench fixtures are `.nova`, with ids `bench/<name>`.
 - The game now runs on Bevy 0.20, avian3d 0.8 and bevy_hanabi 0.20. Its built-in shaders moved from WGSL to WESL (`assets/shaders/*.wesl`).
 - `probe scenario` now opens its frame-time window once the scenario is built instead of refusing every capture at the loader's clock hold.
 - New `NOVA_CAPTURE_SIZE` and `NOVA_CAPTURE_UI_SCALE` set a scripted run's window size and interface scale, and harness clicks now land at any interface scale. New `screenshot_key_hints` example.

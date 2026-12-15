@@ -1,0 +1,207 @@
+// The bench's docking approach: the `docking_approach` example as a loose
+// fixture, for a goal the referee is handed on the command line ("dock the
+// tender on the Mooring Spar") and bounded by the tick and wall-clock
+// budgets. Loaded loose, never installed:
+//   cargo run --features dev bench play crates/nova_bench/scenarios/docking.nova \
+//       --agent pi --goal "..." --ticks 14000
+// The only outcome is Defeat when the tender breaks up; nothing here shoots,
+// so that takes ramming the spar hard enough to shed sections.
+//
+// The furniture, all from the tender's spawn point facing -Z:
+//   - the tender: a docking port on the very bow (its face 25 m ahead of the
+//     hull's origin), a spine, two shoulder plates and one drive. The player
+//     flies it with the drive, the RCS and the DOCK key, all granted;
+//   - the Mooring Spar, 120 m ahead and a little up and to starboard, turned
+//     to face the tender and then deliberately put 18 degrees out of square
+//     (a yaw and a pitch). One port on its near end, nothing that flies, no
+//     controller. Its port face stands at about (27, 4, -96) m, so the two
+//     faces start 76 m apart - inside the 80 m the docking sight draws at;
+//   - the three-point rig around the spar, so the footage reads.
+// The capture envelope is the shipped port's: a 10 m face gap, 15 degrees
+// of facing, 5 m/s of relative speed. A hand-built pair of hulls, not
+// shipped content: both are catalog PROTOTYPE sections, the way the example
+// builds them.
+scenario bench/docking {
+  name = "Bench: Docking"
+  description = "A ported tender and the spar it docks with. No objective; the goal is yours."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "approach_key",
+        name = "Key Light",
+        position = (-460, 408, 360),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (20, 8, -120),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "approach_rim",
+        name = "Rim Light",
+        position = (260, 328, -760),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (20, 8, -120),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "approach_fill",
+        name = "Fill Light",
+        position = (580, -152, 200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (20, 8, -120),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Tender", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "dock_bow",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/docking_port_section"),
+            },
+            {
+              id = "bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "shoulder_port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "shoulder_starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "drive",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          presentation = {
+            style = "base/industrial",
+            collapse_sound = "base/sounds/destroy_ship.wav",
+            lock_on_sound = "base/sounds/lock_on.wav",
+            lock_off_sound = "base/sounds/lock_off.wav",
+            radar_deny_sound = "base/sounds/radar_deny.wav",
+            radar_retarget_sound = "base/sounds/radar_retarget.wav",
+            safety_on_sound = "base/sounds/safety_on.wav",
+            warn_lock_sound = "base/sounds/warn_lock.wav",
+            ammo_dry_sound = "base/sounds/ammo_dry.wav",
+            warn_hull_sound = "base/sounds/warn_hull.wav",
+            rcs_loop_sound = "base/sounds/rcs_loop.wav",
+          },
+        ),
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    // Quat::from_rotation_y(PI + 0.28) * Quat::from_rotation_x(-0.16),
+    // as (x, y, z, w): the half turn to face the tender, then the
+    // yaw and the pitch that are the pilot's problem.
+    spawn_scenario_object(
+      base = {
+        id = "spar",
+        name = "Mooring Spar",
+        position = (20, 8, -120),
+        rotation = (0.011152, 0.987049, 0.079133, -0.139097),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "dock_fore",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/docking_port_section"),
+            },
+            {
+              id = "fore",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "midships",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "aft",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "mast_high",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "mast_low",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          presentation = { style = "base/industrial", collapse_sound = "base/sounds/destroy_ship.wav" },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "player")
+    outcome(kind = defeat, message = "The tender broke up.")
+  }
+}

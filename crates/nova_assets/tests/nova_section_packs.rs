@@ -9,7 +9,7 @@ use tempfile::TempDir;
 
 #[path = "support/nova.rs"]
 mod fixture;
-use fixture::{load_catalog_and_merge, write_asset, write_base_and_frontier};
+use fixture::{bundle_load_failure, load_catalog_and_merge, write_asset, write_base_and_frontier};
 
 /// The ids of the sections in pack `id`, in pack order.
 fn pack_section_ids(loaded: &LoadedSectionPacks, id: &str) -> Vec<String> {
@@ -129,7 +129,7 @@ fn a_nova_section_with_a_socket_on_its_exit_face_refuses_the_load() {
     );
 }
 
-/// Adds the RON mod `refit`, whose one hull section has id `section_id`.
+/// Adds the old RON mod `refit`, whose one hull section has id `section_id`.
 fn write_refit_mod(root: &Path, section_id: &str) {
     write_asset(
         root,
@@ -175,15 +175,17 @@ fn write_refit_mod(root: &Path, section_id: &str) {
     );
 }
 
+/// A RON section is gameplay, which a mod declares in `.nova`: the old mod's
+/// bundle fails to load, which disables it, and the reason names the section
+/// and `content migrate`.
 #[test]
-fn a_ron_section_with_its_own_id_lands_in_its_mod_pack_beside_nova_sections() {
+fn a_mod_with_a_ron_section_fails_to_load_and_names_content_migrate() {
     let tmp = TempDir::new().expect("create temp asset dir");
-    write_base_and_frontier(tmp.path());
     write_refit_mod(tmp.path(), "refit/plate");
-    let app = load_catalog_and_merge(tmp.path(), &["base", "frontier", "refit"]);
-    let loaded = app
-        .world()
-        .get_resource::<LoadedSectionPacks>()
-        .expect("a RON section with its own id publishes section packs");
-    assert_eq!(pack_section_ids(loaded, "refit"), ["refit/plate"]);
+    let reason = bundle_load_failure(tmp.path(), "mods/refit/refit.bundle.ron");
+    assert!(
+        reason.contains("RON section 'refit/plate' is gameplay"),
+        "{reason}"
+    );
+    assert!(reason.contains("content migrate"), "{reason}");
 }

@@ -1,0 +1,311 @@
+// A loose agent-bench sandbox for gravity-assist and pursuit experiments.
+// It is not installed as game content. Run it with:
+//   cargo run --features debug bench play crates/nova_bench/scenarios/slingshot.nova \
+//       --agent pi --seed 7 --ticks 25000 --deadline 1000 --goal "..."
+//
+// The player faces -Z. Kestrel is offset to starboard of the direct route to
+// EXIT, so a close pass can bend the ship back toward the mark. The pursuer
+// wakes after 45 seconds. There is no victory: the goal and final score state
+// are the judge, while player destruction remains a definite loss.
+scenario bench/slingshot {
+  name = "Bench: Slingshot"
+  description = "A gravity-assist course past Kestrel, with a late pursuer and a distant exit mark."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1800, -3500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Courier Seven", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/line_warship"),
+        controller = player(
+          input_mapping = {
+            pdc_aft_port = [keyboard(key_j)],
+            pdc_aft_starboard = [keyboard(key_k)],
+            pdc_forward_port = [keyboard(key_u)],
+            pdc_forward_starboard = [keyboard(key_i)],
+            pdc_ventral_port = [keyboard(key_n)],
+            pdc_ventral_starboard = [keyboard(key_m)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "kestrel", name = "Kestrel", position = (1700, 0, -6000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 700, planet_type = barren_rock, seed = 20260912, mass = 50000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "needle",
+        name = "The Needle",
+        position = (-900, 250, -9000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 35,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "base/sounds/destroy_rock.wav",
+        seed = 20260913,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "exit", name = "Exit Gate", position = (0, 0, -13000), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "EXIT",
+        radius = 30,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 500,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "pursuer", name = "Late Fee", position = (0, 0, 2500), rotation = (0, 1, 0, 0) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "hull_0",
+              position = (-1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_1",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_2",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_3",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_4",
+              position = (-1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_5",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_6",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_7",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_8",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_9",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_10",
+              position = (1, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_11",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_12",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_13",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_14",
+              position = (1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_15",
+              position = (-1, 1, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_16",
+              position = (-1, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_17",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_18",
+              position = (0, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_19",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_20",
+              position = (1, 1, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_21",
+              position = (1, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_22",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_23",
+              position = (-2, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_24",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_25",
+              position = (2, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_26",
+              position = (2, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_27",
+              position = (0, 0, -3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 1, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "drive_port",
+              position = (-1, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "drive_center",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "drive_starboard",
+              position = (1, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "drive_outrigger",
+              position = (-2, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "pdc_dorsal",
+              position = (0, 1.75, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+            {
+              id = "pdc_boom",
+              position = (2, 1.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = { style = "base/salvage" },
+        ),
+        controller = ai(leash = 20000, engage_delay = 45),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "player")
+    outcome(kind = defeat, message = "The courier broke up before reaching the exit.")
+  }
+}

@@ -760,6 +760,25 @@ pub(super) fn load_catalog_and_merge(root: &Path, enabled: &[&str]) -> App {
     app
 }
 
+/// Loads the bundle at `rel` under `root` and returns why it failed to load.
+/// Panics when it loads.
+pub(super) fn bundle_load_failure(root: &Path, rel: &str) -> String {
+    let mut app = headless_app_for_dir(root);
+    let asset_server = app.world().resource::<AssetServer>().clone();
+    let bundle: Handle<BundleAsset> = asset_server.load(rel.to_owned());
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        app.update();
+        match asset_server.get_recursive_dependency_load_state(bundle.id()) {
+            Some(RecursiveDependencyLoadState::Failed(error)) => return error.to_string(),
+            Some(RecursiveDependencyLoadState::Loaded) => panic!("bundle '{rel}' loaded"),
+            _ => {}
+        }
+        assert!(Instant::now() < deadline, "timed out loading {rel}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// The mods the load refused, each with its reason, in refusal order.
 pub(super) fn refused(app: &App) -> Vec<(String, String)> {
     app.world()

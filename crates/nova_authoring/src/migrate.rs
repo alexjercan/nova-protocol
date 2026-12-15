@@ -39,9 +39,7 @@ use nova_assets::{
     nova_decl, split_hull, split_section,
 };
 use nova_lang::ast::{Decl, NovaFile};
-use nova_modding::prelude::{
-    parse_content, parse_manifest, serialize_content, serialize_manifest, Content,
-};
+use nova_modding::prelude::{parse_manifest, serialize_content, serialize_manifest, Content};
 use nova_scenario::prelude::{SectionSource, ShipDesign, ShipDesignSource, StationDesignSource};
 use serde_json::Value;
 
@@ -82,7 +80,9 @@ pub fn migrate_dir(dir: &Path) -> Result<Migration, String> {
         if path.ends_with(".nova") {
             continue;
         }
-        let items = parse_content(&read(path)?).map_err(|error| format!("{path}: {error}"))?;
+        // The one reader of RON gameplay: `parse_content` refuses it.
+        let items: Vec<Content> =
+            ron::de::from_bytes(&read(path)?).map_err(|error| format!("{path}: {error}"))?;
         files.push((path.clone(), items));
     }
     let planned = plan(&id, manifest, files)?;
@@ -252,27 +252,6 @@ pub fn plan(
     })
 }
 
-/// Whether `item` is gameplay, which `.nova` declares.
-fn is_gameplay(item: &Content) -> bool {
-    matches!(
-        item,
-        Content::Item(_)
-            | Content::Recipe(_)
-            | Content::Cargo(_)
-            | Content::ResearchNode(_)
-            | Content::HullRepair(_)
-            | Content::Palette(_)
-            | Content::Job(_)
-            | Content::StartRole(_)
-            | Content::Encounter(_)
-            | Content::Scenario(_)
-            | Content::Consumable(_)
-            | Content::Section(_)
-            | Content::Ship(_)
-            | Content::Station(_)
-    )
-}
-
 /// The `.nova` declaration of `item` and the RON presentation it leaves, or
 /// `None` for an asset kind, which stays RON.
 fn lowered(
@@ -280,7 +259,8 @@ fn lowered(
     notes: &mut Vec<String>,
 ) -> Result<Option<(Decl, Option<Content>)>, String> {
     Ok(Some(match item {
-        item if !is_gameplay(item) => return Ok(None),
+        // Cargo stays RON while the base asteroid ore tables do (#738).
+        item if !item.is_gameplay() => return Ok(None),
         Content::Section(config) => {
             let (decl, presentation) = split_section(config)
                 .map_err(|error| format!("section '{}': {error}", config.base.id))?;
@@ -408,7 +388,7 @@ fn renames(
             }
         }
     }
-    for item in items.iter().filter(|item| is_gameplay(item)) {
+    for item in items.iter().filter(|item| item.is_gameplay()) {
         let id = item.id();
         if renames.contains_key(id) {
             continue;

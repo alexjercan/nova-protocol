@@ -256,14 +256,14 @@ fn assert_nothing_committed(app: &App, guard: &CacheRootGuard, id: &str, paths: 
 /// so the enable step can assert registration through the actual merge
 /// machinery.
 const FIXTURE_ID: &str = "fixture-slalom";
-const FIXTURE_SCENARIO_ID: &str = "fixture_slalom_run";
+const FIXTURE_SCENARIO_ID: &str = "fixture_slalom/run";
 
 /// Write the fixture mod's source tree under `root/<FIXTURE_ID>/` and return
 /// its files - the same bytes the portal serves, for byte-identity
 /// assertions after install.
 fn write_fixture_mod(root: &Path) -> Vec<(String, Vec<u8>)> {
     let bundle = r#"(
-    content: ["fixture-slalom.content.ron"],
+    content: ["fixture-slalom.nova"],
     meta: (
         name: "Fixture Slalom",
         description: "Synthetic install fixture.",
@@ -272,15 +272,12 @@ fn write_fixture_mod(root: &Path) -> Vec<(String, Vec<u8>)> {
     ),
 )
 "#;
-    let content = r#"[
-    Scenario((
-        id: "fixture_slalom_run",
-        name: "Fixture Slalom Run",
-        description: "A minimal scenario for install-pipeline assertions.",
-        cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-    )),
-]
+    let content = r#"scenario fixture_slalom/run {
+  name = "Fixture Slalom Run"
+  description = "A minimal scenario for install-pipeline assertions."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
 "#;
     let files = vec![
         (
@@ -288,7 +285,7 @@ fn write_fixture_mod(root: &Path) -> Vec<(String, Vec<u8>)> {
             bundle.as_bytes().to_vec(),
         ),
         (
-            "fixture-slalom.content.ron".to_string(),
+            "fixture-slalom.nova".to_string(),
             content.as_bytes().to_vec(),
         ),
     ];

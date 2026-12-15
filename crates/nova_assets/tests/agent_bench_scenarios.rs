@@ -11,14 +11,14 @@ use nova_assets::loose::prelude::*;
 fn every_agent_bench_sandbox_is_a_loadable_loose_scenario() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (file, id) in [
-        ("hunt", "bench_hunt"),
-        ("range", "bench_range"),
-        ("slingshot", "bench_slingshot"),
-        ("arsenal", "bench_arsenal"),
+        ("hunt", "bench/hunt"),
+        ("range", "bench/range"),
+        ("slingshot", "bench/slingshot"),
+        ("arsenal", "bench/arsenal"),
     ] {
         let path = root
             .join("crates/nova_bench/scenarios")
-            .join(format!("{file}.content.ron"));
+            .join(format!("{file}.nova"));
         let scenarios = read_loose_scenarios(&path)
             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         assert_eq!(scenarios.len(), 1, "{}", path.display());

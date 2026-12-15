@@ -155,9 +155,8 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             nova.push((rel.clone(), parsed));
             continue;
         }
-        let items: Vec<Content> = ron::de::from_str(
-            &std::fs::read_to_string(&path)
-                .unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
+        let items = nova_modding::prelude::parse_content(
+            &std::fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
         )
         .unwrap_or_else(|err| panic!("parse {}: {err}", path.display()));
         content.extend(items.into_iter().map(|item| (rel.clone(), item)));
@@ -2033,22 +2032,20 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 #[cfg(test)]
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
-    use nova_gameplay::prelude::{
-        AssetRef, GameRecipes, GameResearchTree, ItemCategoryType, ItemDesign, ItemDesignId,
-    };
-    use nova_mod_format::{BundleManifest, ModMeta};
+    use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
+    use nova_mod_format::{BundleManifest, ModMeta, BASE_MOD_ID};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
         GeneratedWorldConfig, InterfaceFeatureType, KnownSections, KnownShipDesigns, LintSeverity,
         ScenarioBoundsConfig, ScenarioConfig, ScenarioWorldType,
     };
     use nova_world_base::prelude::{
-        ShipPartFamilyType, ShipPartFault, ShipPartSnapshot, OPEN_WORLD_BOUNDS_RADIUS_MAX,
+        ShipPartFamilyType, ShipPartFault, OPEN_WORLD_BOUNDS_RADIUS_MAX,
     };
 
     use super::{
         build_report, effective_bundles, extent_issues, lint_bundle, scenario_input_overlaps,
-        ship_part_packs, ReportSeverity, WalkedBundle,
+        ReportSeverity, WalkedBundle,
     };
     use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
 
@@ -2188,26 +2185,38 @@ mod tests {
         }
     }
 
+    /// A `.nova` item the cargo fixtures name.
+    const ORE_NOVA: &str = "mod \"base\"\nitem base/ore { name = \"Ore\", description = \"A fixture ore\", category = raw, mass_g = 500 }\n";
+
+    /// A RON `base/hold` cargo table with `qty` ore. Cargo is the one gameplay
+    /// kind RON still holds.
+    fn hold_ron(qty: u32) -> String {
+        format!(
+            r#"[Cargo((id: "base/hold", items: [(item: "base/ore", qty: ({qty}, {qty}), weight: None)], credits: None, rolls: 0))]"#
+        )
+    }
+
+    /// A `.nova` `<id>` cargo table with `qty` ore, in a file headed `mod`.
+    fn hold_nova(header: &str, keyword: &str, id: &str, qty: u32) -> String {
+        if keyword == "item" {
+            return format!(
+                "mod \"{header}\"\nitem {id} {{ name = \"Hold\", description = \"A hold\", category = raw, mass_g = 500 }}\n"
+            );
+        }
+        format!(
+            "mod \"{header}\"\n{keyword} {id} {{ items = [{{ item = base/ore, qty = {qty} }}], rolls = 0 }}\n"
+        )
+    }
+
     #[test]
     fn nova_lint_applies_namespace_ownership_with_ron_override_targets() {
-        let plate = r#"[
-    Item((
-        id: "base/plate",
-        name: "Plate",
-        about: "A RON base plate.",
-        category: Repair,
-        mass_g: 1000,
-        target_price_cr: Some(20),
-        craft_only: false,
-    )),
-]"#;
-        let item = |header: &str, keyword: &str, id: &str| {
-            format!(
-                "mod \"{header}\"\n{keyword} {id} {{ name = \"Refit Plate\", description = \"A plate\", category = material, mass_g = 1200, target_price_cr = 30 }}\n"
-            )
-        };
+        let ron = hold_ron(1);
         let check = |source: &str| {
-            let (_base_dir, base) = nova_bundle("base", &[], &[("items.content.ron", plate)]);
+            let (_base_dir, base) = nova_bundle(
+                "base",
+                &[],
+                &[("ore.nova", ORE_NOVA), ("hold.content.ron", ron.as_str())],
+            );
             let (_relay_dir, relay) = nova_bundle("relay", &["base"], &[]);
             let (_refit_dir, refit) = nova_bundle("refit", &["relay"], &[("refit.nova", source)]);
             let mut bundles = [base, relay, refit];
@@ -2220,20 +2229,28 @@ mod tests {
             (bundles, errors)
         };
 
-        let (bundles, errors) = check(&item("refit", "item", "base/plate"));
+        let (bundles, errors) = check(&hold_nova("refit", "cargo", "base/hold", 7));
         assert!(errors.is_empty(), "{errors:?}");
         assert!(bundles[2].content.iter().any(|(file, item)| file == "refit.nova"
-            && matches!(item, Content::Item(plate) if plate.id.as_str() == "base/plate" && plate.mass_g == 1200)));
+            && matches!(item, Content::Cargo(hold) if hold.id.as_str() == "base/hold" && hold.items[0].qty == (7, 7))));
 
-        let wrong_kind = "mod \"refit\"\ncargo base/plate { credits = 0..10, rolls = 1, items = [{ item = base/plate, qty = 1..2 }] }\n";
         for (source, code) in [
             (
-                item("refit", "item", "base/ghost"),
+                hold_nova("refit", "cargo", "base/ghost", 7),
                 "missing_override_target",
             ),
-            (item("refit", "item", "nobody/plate"), "foreign_namespace"),
-            (item("other", "item", "refit/plate"), "mod_header_mismatch"),
-            (wrong_kind.to_owned(), "wrong_override_kind"),
+            (
+                hold_nova("refit", "cargo", "nobody/hold", 7),
+                "foreign_namespace",
+            ),
+            (
+                hold_nova("other", "cargo", "refit/hold", 7),
+                "mod_header_mismatch",
+            ),
+            (
+                hold_nova("refit", "item", "base/hold", 7),
+                "wrong_override_kind",
+            ),
         ] {
             let (_, errors) = check(&source);
             assert!(
@@ -2242,23 +2259,6 @@ mod tests {
             );
         }
     }
-
-    const PLATE_RON: &str = r#"[
-    Section((
-        base: (
-            id: "base/plate",
-            name: "Plate",
-            description: "A RON hull plate.",
-            health: 100.0,
-            density: 1.0,
-            link_points: [
-                (id: "positive_x", position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0)),
-                (id: "negative_x", position: (-0.5, 0.0, 0.0), normal: (-1.0, 0.0, 0.0)),
-            ],
-        ),
-        kind: Hull((render_mesh: None)),
-    )),
-]"#;
 
     const PLATE_NOVA: &str = r#"mod "refit"
 
@@ -2273,44 +2273,38 @@ section base/plate {
 }
 "#;
 
-    /// The presentation a `.nova` `base/plate` needs.
-    const PLATE_PRESENTATION_RON: &str =
-        r#"[SectionPresentation((id: "base/plate", kind: Hull(())))]"#;
-
-    /// One fixture mod: its id, dependencies, and the name of the
-    /// `base/plate` it declares in RON and in `.nova`, if any. The same shape
-    /// as the AssetServer fixture in
+    /// One fixture mod: its id, dependencies, and the ore quantity of the
+    /// `base/hold` table it declares in RON and in `.nova`, if any. The same
+    /// shape as the AssetServer fixture in
     /// `crates/nova_assets/tests/nova_cross_format_overrides.rs`.
     #[derive(Clone, Copy)]
-    struct Plate<'a> {
+    struct Hold<'a> {
         id: &'a str,
         deps: &'a [&'a str],
-        ron: Option<&'a str>,
-        nova: Option<&'a str>,
+        ron: Option<u32>,
+        nova: Option<u32>,
     }
 
     /// Walks and projects `mods`; the temp dirs live as long as the bundles.
-    fn walk_plates(mods: &[Plate<'_>]) -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
+    fn walk_holds(mods: &[Hold<'_>]) -> (Vec<tempfile::TempDir>, Vec<WalkedBundle>) {
         let mut dirs = Vec::new();
         let mut bundles = Vec::new();
-        for plate in mods {
-            let ron = plate
-                .ron
-                .map(|name| PLATE_RON.replace("name: \"Plate\"", &format!("name: \"{name}\"")));
-            let nova = plate.nova.map(|name| {
-                PLATE_NOVA
-                    .replace("mod \"refit\"", &format!("mod \"{}\"", plate.id))
-                    .replace("Refit Plate", name)
-            });
+        for hold in mods {
+            let ron = hold.ron.map(hold_ron);
+            let nova = hold
+                .nova
+                .map(|qty| hold_nova(hold.id, "cargo", "base/hold", qty));
             let mut files = Vec::new();
+            if hold.id == BASE_MOD_ID {
+                files.push(("ore.nova", ORE_NOVA));
+            }
             if let Some(ron) = &ron {
-                files.push(("plate.content.ron", ron.as_str()));
+                files.push(("hold.content.ron", ron.as_str()));
             }
             if let Some(nova) = &nova {
-                files.push(("plate.nova", nova.as_str()));
-                files.push(("plate_art.content.ron", PLATE_PRESENTATION_RON));
+                files.push(("hold.nova", nova.as_str()));
             }
-            let (dir, bundle) = nova_bundle(plate.id, plate.deps, &files);
+            let (dir, bundle) = nova_bundle(hold.id, hold.deps, &files);
             dirs.push(dir);
             bundles.push(bundle);
         }
@@ -2417,11 +2411,11 @@ section base/plate {
         );
     }
 
-    fn base_plate() -> Plate<'static> {
-        Plate {
+    fn base_hold() -> Hold<'static> {
+        Hold {
             id: "base",
             deps: &[],
-            ron: Some("Plate"),
+            ron: Some(1),
             nova: None,
         }
     }
@@ -2431,53 +2425,53 @@ section base/plate {
         for (mods, code, reported) in [
             (
                 vec![
-                    Plate {
+                    Hold {
                         id: "relay",
                         deps: &[],
-                        ron: Some("Relay Plate"),
+                        ron: Some(2),
                         nova: None,
                     },
-                    Plate {
+                    Hold {
                         id: "refit",
                         deps: &[],
                         ron: None,
-                        nova: Some("Refit Plate"),
+                        nova: Some(3),
                     },
                 ],
-                "refit/plate.nova:3:1: ERR[id_collision]: section `base/plate` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
+                "refit/hold.nova:2:1: ERR[id_collision]: cargo `base/hold` is declared by unrelated mods `refit` (.nova) and `relay` (RON)",
                 &["relay", "refit"][..],
             ),
             (
                 vec![
-                    Plate {
+                    Hold {
                         id: "refit",
                         deps: &[],
                         ron: None,
-                        nova: Some("Refit Plate"),
+                        nova: Some(3),
                     },
-                    Plate {
+                    Hold {
                         id: "later",
                         deps: &["refit"],
-                        ron: Some("Later Plate"),
+                        ron: Some(4),
                         nova: None,
                     },
                 ],
-                "refit/plate.nova:3:1: ERR[ron_overrides_nova]: RON section `base/plate` of mod `later` overrides the .nova declaration of mod `refit`",
+                "refit/hold.nova:2:1: ERR[ron_overrides_nova]: RON cargo `base/hold` of mod `later` overrides the .nova declaration of mod `refit`",
                 &["refit", "later"][..],
             ),
             (
-                vec![Plate {
+                vec![Hold {
                     id: "refit",
                     deps: &[],
-                    ron: Some("Refit RON Plate"),
-                    nova: Some("Refit Plate"),
+                    ron: Some(2),
+                    nova: Some(3),
                 }],
-                "refit/plate.nova:3:1: ERR[cross_format_duplicate]: mod `refit` declares section `base/plate` in both .nova and RON",
+                "refit/hold.nova:2:1: ERR[cross_format_duplicate]: mod `refit` declares cargo `base/hold` in both .nova and RON",
                 &["refit"][..],
             ),
         ] {
-            let all: Vec<Plate<'_>> = std::iter::once(base_plate()).chain(mods).collect();
-            let (_dirs, bundles) = walk_plates(&all);
+            let all: Vec<Hold<'_>> = std::iter::once(base_hold()).chain(mods).collect();
+            let (_dirs, bundles) = walk_holds(&all);
             for bundle in &bundles {
                 let refused = bundle
                     .nova_errors
@@ -2495,54 +2489,54 @@ section base/plate {
     }
 
     #[test]
-    fn nova_lint_resolves_a_nova_section_override_of_a_ron_dependency_like_the_load() {
+    fn nova_lint_resolves_a_nova_cargo_override_of_a_ron_dependency_like_the_load() {
         for (mods, winner) in [
             (
-                vec![Plate {
+                vec![Hold {
                     id: "refit",
                     deps: &[],
                     ron: None,
-                    nova: Some("Refit Plate"),
+                    nova: Some(3),
                 }],
-                ("refit", "Refit Plate"),
+                3,
             ),
             (
                 vec![
-                    Plate {
+                    Hold {
                         id: "relay",
                         deps: &[],
-                        ron: Some("Relay Plate"),
+                        ron: Some(2),
                         nova: None,
                     },
-                    Plate {
+                    Hold {
                         id: "refit",
                         deps: &["relay"],
                         ron: None,
-                        nova: Some("Refit Plate"),
+                        nova: Some(3),
                     },
                 ],
-                ("refit", "Refit Plate"),
+                3,
             ),
             (
                 vec![
-                    Plate {
+                    Hold {
                         id: "mid",
                         deps: &[],
                         ron: None,
-                        nova: Some("Mid Plate"),
+                        nova: Some(5),
                     },
-                    Plate {
+                    Hold {
                         id: "top",
                         deps: &["mid"],
                         ron: None,
-                        nova: Some("Top Plate"),
+                        nova: Some(6),
                     },
                 ],
-                ("top", "Top Plate"),
+                6,
             ),
         ] {
-            let all: Vec<Plate<'_>> = std::iter::once(base_plate()).chain(mods).collect();
-            let (_dirs, bundles) = walk_plates(&all);
+            let all: Vec<Hold<'_>> = std::iter::once(base_hold()).chain(mods).collect();
+            let (_dirs, bundles) = walk_holds(&all);
             for bundle in &bundles {
                 assert!(
                     bundle.nova_errors.is_empty(),
@@ -2552,38 +2546,17 @@ section base/plate {
                 );
             }
             let top = bundles.last().expect("a chain has a top mod");
-            let visible = KnownSections::from_configs(
-                effective_bundles(top, &bundles)
-                    .into_iter()
-                    .flat_map(|bundle| bundle.sections.iter()),
-            );
-            assert_eq!(
-                visible
-                    .get("base/plate")
-                    .map(|section| section.base.name.as_str()),
-                Some(winner.1)
-            );
-            // The fixture is too small to build a whole snapshot (no
-            // families, no palettes); the real-base proof is
-            // `crates/nova_world_base/tests/nova_cross_format_world.rs`. Here the
-            // snapshot must only resolve the shared id without a duplicate fault.
-            let faults = ShipPartSnapshot::build(
-                &ship_part_packs(top, &bundles),
-                &[],
-                &GameResearchTree::default(),
-                &GameRecipes::default(),
-            )
-            .err()
-            .unwrap_or_default();
-            assert!(
-                !faults.iter().any(|fault| matches!(
-                    fault,
-                    ShipPartFault::UnorderedDuplicate { .. }
-                        | ShipPartFault::DuplicateInPack { .. }
-                )),
-                "{}: {faults:?}",
-                top.id
-            );
+            let resolved = effective_bundles(top, &bundles)
+                .into_iter()
+                .flat_map(|bundle| bundle.content.iter())
+                .filter_map(|(_, item)| match item {
+                    Content::Cargo(hold) if hold.id.as_str() == "base/hold" => {
+                        Some(hold.items[0].qty.0)
+                    }
+                    _ => None,
+                })
+                .last();
+            assert_eq!(resolved, Some(winner), "{}", top.id);
         }
     }
 

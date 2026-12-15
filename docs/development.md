@@ -865,7 +865,7 @@ cargo run --features debug probe run system_player_path,system_scenario_grammar 
 cargo run --features debug probe run systems            # a whole category
 cargo run --features debug probe run --all               # the whole fleet
 cargo run --features debug probe scenario base/tutorial       # a SCENARIO by id, no example involved
-cargo run --features debug probe scenario assets/base/scenarios/tutorial.content.ron  # ... or by file
+cargo run --features debug probe scenario assets/base/scenarios/tutorial.nova  # ... or by file
 ```
 
 It runs the example headless (throwaway Xvfb; `--display :0` to reuse yours -

@@ -1,7 +1,7 @@
 //! What a mod keeps, what a step takes back, and what a package is.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     path::Path,
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
@@ -18,9 +18,7 @@ use nova_assets::{
     prelude::*,
 };
 use nova_gameplay::prelude::{AssetRef, GameStates};
-use nova_modding::prelude::{
-    parse_content, serialize_content, BundleAsset, InstalledCatalog, NovaModdingPlugin,
-};
+use nova_modding::prelude::{parse_content, BundleAsset, InstalledCatalog, NovaModdingPlugin};
 use nova_scenario::prelude::{EventConfig, GameScenarios, GameShipDesigns, ScenarioObjectKind};
 
 use super::{
@@ -29,7 +27,10 @@ use super::{
         package_files, package_name, play_faults, shown_size, unzip_bytes, zip_bytes,
         VersionBumpType,
     },
-    store::{local_ids, read_project, renamed_copy, write_copy, write_project},
+    store::{
+        file_bytes, local_ids, manifest_of, project_of, read_project, renamed_copy, write_copy,
+        write_project,
+    },
     verbs::{
         add_dependency, add_scenario, delete_scenario, duplicate_scenario, lower_open_document,
         name_project, open_asset, open_project_document, remove_dependency, rename_scenario,
@@ -48,7 +49,7 @@ use crate::{
     },
     node::{teardown_document, EditContext, NodeId, ScenarioNode, ShipNode},
     problems::ProblemSeverityType,
-    project::ids::{design_id, owned_node},
+    project::ids::{design_id, is_nova_kind, owned_node},
     ui::hub::HubForm,
 };
 
@@ -226,6 +227,54 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     found.into_values().collect()
 }
 
+/// `items` as the files a save writes, a `.nova` file for each `.nova` kind
+/// and its paired RON file for the rest and the presentations, then what a
+/// load reads back from those bytes. The text is both files, `.nova` first.
+pub(crate) fn saved_and_read(items: &[Content]) -> (String, Vec<Content>) {
+    let (nova, ron): (Vec<_>, Vec<_>) = items
+        .iter()
+        .cloned()
+        .map(Arc::new)
+        .partition(|item| is_nova_kind(item.kind()));
+    let data = ProjectData {
+        meta: ModMeta::default(),
+        resources: vec![],
+        new_game_scenario: None,
+        files: vec![
+            ContentFile {
+                path: "kept.nova".to_string(),
+                items: nova,
+                kept: Arc::default(),
+            },
+            ContentFile {
+                path: "kept.content.ron".to_string(),
+                items: ron,
+                kept: Arc::default(),
+            },
+        ],
+        open: None,
+    };
+    let bytes: HashMap<String, Vec<u8>> = data
+        .files
+        .iter()
+        .map(|file| {
+            let written = file_bytes(&data, file).unwrap_or_else(|fault| panic!("{fault}"));
+            (file.path.clone(), written)
+        })
+        .collect();
+    let text = ["kept.nova", "kept.content.ron"]
+        .map(|path| String::from_utf8(bytes[path].clone()).expect("a content file is text"))
+        .concat();
+    let read = project_of(manifest_of(&data), |path| bytes.get(path).cloned())
+        .unwrap_or_else(|fault| panic!("{fault}\n{text}"));
+    let items = read
+        .files
+        .iter()
+        .flat_map(|file| file.items.iter().map(|item| (**item).clone()))
+        .collect();
+    (text, items)
+}
+
 /// A new item is a `.nova` item in the publish namespace, saved to the mod's
 /// `.nova` file, and the index record names that namespace for the load.
 #[test]
@@ -265,21 +314,30 @@ fn a_project_round_trip_keeps_every_content_kind() {
     let _disk = disk();
     let mut app = project_app();
     new_mod(&mut app, "editor_kept");
-    let kept = one_of_every_other_kind();
-    let bytes = format!(
-        "// written by hand\n{}",
-        serialize_content(&kept).expect("the items serialize")
-    );
+    let (nova, ron): (Vec<_>, Vec<_>) = one_of_every_other_kind()
+        .into_iter()
+        .map(Arc::new)
+        .partition(|item| is_nova_kind(item.kind()));
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
         project.edit().files.push(ContentFile {
+            path: "packs/kept.nova".to_string(),
+            items: nova,
+            kept: Default::default(),
+        });
+        project.edit().files.push(ContentFile {
             path: "packs/kept.content.ron".to_string(),
-            items: kept.into_iter().map(Arc::new).collect(),
+            items: ron,
             kept: Default::default(),
         });
     }
     let before = written(&data(&app));
     write_project(app.world().resource::<ModProject>()).expect("the mod writes");
+    let saved = read_mod_file("editor_kept", "packs/kept.content.ron").expect("the RON file");
+    let bytes = format!(
+        "// written by hand\n{}",
+        String::from_utf8(saved).expect("a RON file is text")
+    );
     mod_cache::install_local(
         "editor_kept",
         "0.1.0",

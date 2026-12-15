@@ -1,0 +1,136 @@
+// The bench's range: an open world with no objective and no victory, for
+// goals the referee is handed on the command line ("orbit the planetoid",
+// "park on the derelict", "destroy the derelict") and bounded by the tick
+// and wall-clock budgets. Loaded loose, never installed:
+//   cargo run --features debug bench play crates/nova_bench/scenarios/range.nova \
+//       --agent pi --goal "..." --ticks 9000
+// The only outcome is Defeat when the warship breaks up; nothing here shoots
+// back, so that takes flying into something.
+//
+// The furniture, all from the warship's spawn point facing -Z:
+//   - a 600 m planetoid 7 km dead ahead, the ORBIT target; its well is the
+//     dominant well inside about 3 km of the surface, and the orbit helm
+//     takes a ring from an approach of about 300 m/s but not from 550;
+//   - a small rock 1.6 km ahead and a little to starboard, and a big rock
+//     3 km to port that stops radar. Both are GOTO and navigation targets
+//     only: a turret round flies through a rock and takes nothing off it,
+//     so nothing here is carved (the body reads about five times the
+//     authored radius, the mesh's own extent);
+//   - a nav beacon, WORK MARK, 2.5 km to port and above;
+//   - a derelict freighter 2.4 km to starboard, unarmed, no controller, flagged
+//     hostile so the radar will lock it: the GOTO target with a hull to
+//     size the park against, and the DESTROY target. It despawns when it
+//     breaks up, which the scorer counts as a kill.
+scenario bench/range {
+  name = "Bench: Range"
+  description = "An open range: a planetoid, rocks, a mark and a derelict. No objective; the goal is yours."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "player", name = "Bench Warship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/line_warship"),
+        controller = player(
+          input_mapping = {
+            pdc_aft_port = [keyboard(key_j)],
+            pdc_aft_starboard = [keyboard(key_k)],
+            pdc_forward_port = [keyboard(key_u)],
+            pdc_forward_starboard = [keyboard(key_i)],
+            pdc_ventral_port = [keyboard(key_n)],
+            pdc_ventral_starboard = [keyboard(key_m)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "planetoid", name = "Kestrel", position = (0, 0, -7000), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260906, mass = 40000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_small",
+        name = "Small Rock",
+        position = (300, 0, -1600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 12,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_big",
+        name = "Big Rock",
+        position = (-2800, 100, -1200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 45,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "work_mark",
+        name = "Work Mark",
+        position = (-1800, 400, -1800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "WORK MARK",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 300,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "derelict",
+        name = "Derelict Freighter",
+        position = (1700, -150, -1700),
+        rotation = (0, 0.38268343, 0, 0.9238795),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "player")
+    outcome(kind = defeat, message = "The warship broke up.")
+  }
+}

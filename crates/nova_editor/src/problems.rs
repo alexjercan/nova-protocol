@@ -539,7 +539,7 @@ mod tests {
     use std::sync::Arc;
 
     use bevy::{ecs::system::RunSystemOnce, prelude::*};
-    use nova_modding::prelude::parse_content;
+    use nova_lang::prelude::parse_nova;
 
     use super::{named_node, Problem, ProblemSeverityType, ProblemSources, Problems};
     use crate::{
@@ -552,36 +552,40 @@ mod tests {
     };
 
     /// The scenario id the job fixture writes.
-    const JOBS: &str = "jobs";
+    const JOBS: &str = "jobs/run";
 
     /// Open a hand-written scenario that hears a hand-in, posts a job and
     /// spawns the start role, on the world `world_line` states.
     fn open_a_job_scenario(app: &mut App, world_line: &str) {
-        let content = format!(
-            r#"[
-    Scenario((
-        id: "{JOBS}",
-        name: "Jobs",
-        description: "A bonus on a hand-in.",
-        cubemap: "base/textures/cubemap.png",
-        thumbnail: None,
-        {world_line}
-        events: [
-            (name: OnStart, once: true, actions: [SpawnStartRole(())]),
-            (name: OnResume, once: true, actions: [SpawnStartRole(())]),
-            (name: OnJobHandedIn, once: false, actions: [GrantCredits((ship: "$other_id", amount: 50))]),
-            (
-                name: OnDocked,
-                once: true,
-                actions: [
-                    PostJob((station: "$id", key: "ore_run", item: "base/IronOre", count: 4, reward_cr: 250)),
-                ],
-            ),
-        ],
-    )),
-]"#
+        let source = format!(
+            r#"scenario {JOBS} {{
+  name = "Jobs"
+  description = "A bonus on a hand-in."
+  cubemap = "base/textures/cubemap.png"
+  {world_line}
+  on OnStart once {{
+    spawn_start_role(())
+  }}
+  on OnResume once {{
+    spawn_start_role(())
+  }}
+  on OnJobHandedIn {{
+    grant_credits(ship = "$other_id", amount = 50)
+  }}
+  on OnDocked once {{
+    post_job(station = "$id", key = "ore_run", item = "base/IronOre", count = 4, reward_cr = 250)
+  }}
+}}
+"#
         );
-        let items = parse_content(content.as_bytes()).expect("the scenario parses");
+        let parsed = parse_nova(&source).expect("the scenario parses");
+        let lifted = nova_assets::lift_nova_file(&parsed);
+        assert!(
+            lifted.kept.is_empty(),
+            "the scenario lifts: {:?}",
+            lifted.kept
+        );
+        let items = lifted.content;
         let held = app.world().resource::<ModProject>();
         let mut project = ModProject {
             data: Arc::clone(&held.data),
@@ -593,7 +597,7 @@ mod tests {
         };
         let data = project.edit();
         data.files.push(ContentFile {
-            path: "jobs.content.ron".to_string(),
+            path: "jobs.nova".to_string(),
             items: items.into_iter().map(Arc::new).collect(),
             kept: Default::default(),
         });
@@ -622,7 +626,7 @@ mod tests {
         let mut app = project_app();
         open_a_job_scenario(
             &mut app,
-            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+            "world = generated(seed = none, bounds = none, extent = unbounded)",
         );
 
         assert_eq!(world_findings(&mut app), Vec::<Problem>::new());
@@ -633,10 +637,7 @@ mod tests {
     #[test]
     fn a_void_file_that_uses_the_job_blocks_shows_each_as_an_error() {
         let mut app = project_app();
-        open_a_job_scenario(
-            &mut app,
-            "world: Void((interface: [Map, Hull, Inventory])),",
-        );
+        open_a_job_scenario(&mut app, "world = void(interface = [map, hull, inventory])");
 
         let found = world_findings(&mut app);
 
@@ -658,7 +659,7 @@ mod tests {
         let mut app = project_app();
         open_a_job_scenario(
             &mut app,
-            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+            "world = generated(seed = none, bounds = none, extent = unbounded)",
         );
         let root = app
             .world()

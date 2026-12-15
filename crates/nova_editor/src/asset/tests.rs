@@ -9,7 +9,7 @@ use nova_gameplay::prelude::{
     ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType,
     ResearchNodeDesign, ResearchNodeDesignId,
 };
-use nova_modding::prelude::{parse_content, serialize_content, Content};
+use nova_modding::prelude::Content;
 use nova_ship::prelude::{
     GameSections, LinkPoint, SectionCollider, SectionConfig, SectionKind, ThrusterSectionConfig,
 };
@@ -41,6 +41,7 @@ use crate::{
         store::{read_project, renamed_copy},
         tests::{
             data, disk, load_bundle, merged, new_mod, one_of_every_other_kind, open, project_app,
+            saved_and_read,
         },
         verbs::{lower_open_document, open_asset, save_project},
         ModProject, KINDS, SCENARIO_KIND,
@@ -755,9 +756,8 @@ fn each_form_kind_round_trips_equal() {
             "writing {} its own values changed it",
             item.kind()
         );
-        let bytes = serialize_content(std::slice::from_ref(&held)).expect("it serializes");
-        let read = parse_content(bytes.as_bytes()).expect("it parses");
-        assert_eq!(format!("{:?}", read[0]), format!("{item:?}"));
+        let (_, read) = saved_and_read(std::slice::from_ref(&held));
+        assert_eq!(format!("{read:?}"), format!("{:?}", [item]));
     }
 }
 

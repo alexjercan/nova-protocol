@@ -17,12 +17,13 @@ use super::*;
 use crate::{
     event::ScriptNodes,
     node::{EditContext, ObjectNode, ObjectNodes, ScenarioNode, SectionNodes},
+    project::tests::saved_and_read,
     scenario::{lower_fleet, world_objects, world_script, world_settings},
     station::StationCatalogs,
 };
 
 /// The scenario these fixtures pretend a file was written under.
-const SAVED_ID: &str = "editor_saved_range";
+const SAVED_ID: &str = "editor/saved_range";
 
 /// Lift the one scenario `items` hold.
 fn lift_content(items: &[Content]) -> Option<LiftedDocument> {
@@ -38,7 +39,7 @@ fn section(id: &str) -> SpaceshipSectionConfig {
         id: id.to_string(),
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype("light_hull_section"),
+        source: SectionSource::prototype("base/light_hull_section"),
     }
 }
 
@@ -372,7 +373,7 @@ fn document(world: &mut World) -> Entity {
         .id();
     world.spawn((
         SectionNode {
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
             binds: vec![InputSource::from(KeyCode::KeyW)],
         },
         NodeId("hull_1".to_string()),
@@ -636,10 +637,10 @@ fn a_design_is_written_once_and_referenced() {
 #[test]
 fn a_re_save_writes_the_same_bytes() {
     let mut world = world_with_document();
-    let first = serialize_content(&lower(&mut world)).expect("serialize");
+    let (first, read) = saved_and_read(&lower(&mut world));
 
     // The load, in full: a new document founded from the file's own contents.
-    let lifted = lift_content(&parse_of(&first)).expect("the file carries a range");
+    let lifted = lift_content(&read).expect("the file carries a range");
     let mut reloaded = World::new();
     let scenario = reloaded
         .spawn((
@@ -655,16 +656,11 @@ fn a_re_save_writes_the_same_bytes() {
     reloaded.insert_resource(context);
     fill_document(&mut reloaded, scenario, lifted);
 
-    let second = serialize_content(&lower(&mut reloaded)).expect("serialize");
+    let (second, _) = saved_and_read(&lower(&mut reloaded));
     assert_eq!(
         second, first,
         "a document reloaded from a file re-saves to it"
     );
-}
-
-/// Parse a body written by [`serialize_content`].
-fn parse_of(body: &str) -> Vec<Content> {
-    nova_modding::prelude::parse_content(body.as_bytes()).expect("the written file parses")
 }
 
 /// A load restores the id counters above every id the file already used, so the
@@ -725,7 +721,7 @@ fn editing_a_design_leaves_its_instances_untouched() {
 
     let mut sections = world.query::<&mut SectionNode>();
     for mut section in sections.query_mut(&mut world) {
-        section.source = SectionSource::prototype("reinforced_hull_section");
+        section.source = SectionSource::prototype("base/reinforced_hull_section");
     }
     let after = lower(&mut world);
 
@@ -908,27 +904,27 @@ fn a_tuned_section_is_saved_as_a_patch_on_the_part_it_names() {
         .get_mut::<SectionNode>(section)
         .expect("the section")
         .source = SectionSource::Prototype {
-        id: "light_hull_section".to_string(),
+        id: "base/light_hull_section".to_string(),
         patch: SectionConfigPatch {
             health: Some(250.0),
             ..default()
         },
     };
 
-    let saved = serialize_content(&lower(&mut world)).expect("serialize");
+    let (saved, read) = saved_and_read(&lower(&mut world));
 
     assert!(
-        saved.contains("patch:") && saved.contains("health: Some(250.0)"),
+        saved.contains("section_patches = { hull_1 = { config = { health = 250 } } }"),
         "the delta is written beside the id, not baked into a copy: {saved}"
     );
-    let lifted = lift_content(&parse_of(&saved)).expect("the file carries a range");
+    let lifted = lift_content(&read).expect("the file carries a range");
     let SectionSource::Prototype { id, patch } = &lifted.ships[0].sections[0].source else {
         panic!(
             "it comes back a reference: {:?}",
             lifted.ships[0].sections[0]
         );
     };
-    assert_eq!(id, "light_hull_section");
+    assert_eq!(id, "base/light_hull_section");
     assert_eq!(patch.health, Some(250.0));
 }
 
@@ -956,7 +952,7 @@ fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
         .id();
     world.spawn((
         SectionNode {
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
             binds: vec![],
         },
         NodeId("hull_1".to_string()),

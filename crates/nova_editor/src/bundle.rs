@@ -32,10 +32,10 @@ use nova_input::prelude::InputSource;
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, EventConfig, ScenarioConfig, ScenarioEventConfig,
-    ScenarioObjectConfig, ScenarioObjectKind, SectionId, ShipDesign, ShipDesignId,
+    ScenarioObjectConfig, ScenarioObjectKind, SectionId, SectionSource, ShipDesign, ShipDesignId,
     ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController,
-    SpaceshipSectionConfig, StationConfig, StationDesignId, StationDesignPrototype,
-    StationDesignSource,
+    SpaceshipSectionConfig, SpaceshipSectionConfigPatch, StationConfig, StationDesignId,
+    StationDesignPrototype, StationDesignSource,
 };
 use nova_ship::prelude::{GameSections, TargetingSettings};
 
@@ -48,10 +48,7 @@ use crate::{
         ids::{design_id, node_of_design},
         verbs::{accept, save_or_ask},
     },
-    scenario::{
-        prototype_design, ship_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip,
-        Range,
-    },
+    scenario::{prototype_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip, Range},
     station::{is_stock_station, StationStock},
     ui::files::PathPurposeType,
 };
@@ -423,7 +420,7 @@ fn design_writes_back(
         }) => designs.ships.get(id).is_some_and(|held| {
             let written = ShipDesign {
                 presentation: held.design.presentation.clone(),
-                ..ship_design(ship)
+                ..prototype_design(ship)
             };
             held.name == ship.id && format!("{:?}", held.design) == format!("{written:?}")
         }),
@@ -452,18 +449,22 @@ fn lift_spaceship(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let (id, design, style) = match &spawn.design {
+    let (id, sections, style) = match &spawn.design {
         // A design of this mod's own, under the id it was written with, in
         // the style its spawn wears.
-        ShipDesignSource::Prototype { id, style, .. } => (
+        ShipDesignSource::Prototype {
+            id,
+            style,
+            section_patches,
+        } => (
             node_of_design(scenario, id.as_str()).to_string(),
-            &designs.ships.get(id)?.design,
+            patched_sections(&designs.ships.get(id)?.design, section_patches)?,
             style.clone(),
         ),
         // A design authored in place - every seeded ship of the stock range.
         ShipDesignSource::Inline(design) => (
             object.base.id.clone(),
-            design,
+            design.sections.clone(),
             design.presentation.style.clone(),
         ),
     };
@@ -495,10 +496,31 @@ fn lift_spaceship(
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
         style,
-        sections: design.sections.clone(),
+        sections,
         binds,
         station: false,
     })
+}
+
+/// The sections of `design` with the spawn's `patches` folded into them, as
+/// the node holds a tuned section. `None` when a patch moves a section or
+/// tunes one that is not a prototype reference: the node has no place for it.
+fn patched_sections(
+    design: &ShipDesign,
+    patches: &BTreeMap<SectionId, SpaceshipSectionConfigPatch>,
+) -> Option<Vec<SpaceshipSectionConfig>> {
+    let mut sections = design.sections.clone();
+    for (id, spawn) in patches {
+        let section = sections.iter_mut().find(|section| &section.id == id)?;
+        let SectionSource::Prototype { patch, .. } = &mut section.source else {
+            return None;
+        };
+        if spawn.position.is_some() || spawn.rotation.is_some() || !patch.is_empty() {
+            return None;
+        }
+        *patch = spawn.config.clone();
+    }
+    Some(sections)
 }
 
 /// The ship node a station spawn stands for, when its design is a catalog

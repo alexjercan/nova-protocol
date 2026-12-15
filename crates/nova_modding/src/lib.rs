@@ -326,6 +326,38 @@ impl Content {
         }
     }
 
+    /// Whether this item is gameplay, which a mod declares in `.nova` (D5).
+    /// [`parse_content`] refuses it in a RON file; `content migrate` moves it.
+    pub fn is_gameplay(&self) -> bool {
+        match self {
+            Content::Item(_)
+            | Content::Recipe(_)
+            | Content::ResearchNode(_)
+            | Content::HullRepair(_)
+            | Content::Palette(_)
+            | Content::Job(_)
+            | Content::StartRole(_)
+            | Content::Encounter(_)
+            | Content::Scenario(_)
+            | Content::Consumable(_)
+            | Content::Section(_)
+            | Content::Ship(_)
+            | Content::Station(_) => true,
+            // TODO(#738): base `cargo/base.content.ron` holds the asteroid ore
+            // tables the RON mining path pays from, an open contract conflict.
+            // Make cargo gameplay when that table moves to `.nova`.
+            Content::Cargo(_) => false,
+            Content::Style(_)
+            | Content::SectionPresentation(_)
+            | Content::AsteroidPresentation(_)
+            | Content::ShipPresentation(_)
+            | Content::Campaign(_)
+            | Content::Lesson(_)
+            | Content::UiTheme(_)
+            | Content::MusicTrack(_) => false,
+        }
+    }
+
     /// This item as a declaration a `.nova` override may target, or `None`
     /// for a kind `.nova` cannot declare.
     ///
@@ -467,6 +499,14 @@ pub enum ModdingLoaderError {
     /// A bundle manifest lists a content path that resolves outside the
     /// bundle's asset source, such as `../../x.content.ron` in a mod.
     EscapingContentPath(String),
+    /// A RON content file declares gameplay, which only `.nova` declares.
+    /// Holds the kind and id of the first such item.
+    RonGameplay {
+        /// [`Content::kind`] of the item.
+        kind: &'static str,
+        /// [`Content::id`] of the item.
+        id: String,
+    },
 }
 
 impl std::fmt::Display for ModdingLoaderError {
@@ -481,6 +521,11 @@ impl std::fmt::Display for ModdingLoaderError {
             ModdingLoaderError::EscapingContentPath(path) => {
                 write!(f, "bundle content path '{path}' leaves its asset source")
             }
+            ModdingLoaderError::RonGameplay { kind, id } => write!(
+                f,
+                "RON {kind} '{id}' is gameplay, which a mod declares in .nova; \
+                 run `content migrate --target <mod>` once"
+            ),
         }
     }
 }
@@ -492,7 +537,9 @@ impl std::error::Error for ModdingLoaderError {
             ModdingLoaderError::Ron(err) => Some(err),
             ModdingLoaderError::Utf8(err) => Some(err),
             ModdingLoaderError::Nova(err) => Some(err),
-            ModdingLoaderError::EscapingContentPath(_) => None,
+            ModdingLoaderError::EscapingContentPath(_) | ModdingLoaderError::RonGameplay { .. } => {
+                None
+            }
         }
     }
 }
@@ -554,8 +601,19 @@ pub fn serialize_manifest(manifest: &BundleManifest) -> Result<String, ron::Erro
 
 /// Decode a `*.content.ron` file body - the same read [`ContentAssetLoader`]
 /// does, for callers that hold the bytes rather than an asset path.
-pub fn parse_content(bytes: &[u8]) -> Result<Vec<Content>, ron::error::SpannedError> {
-    ron::de::from_bytes(bytes)
+///
+/// # Errors
+/// The bytes are not a RON `Vec<Content>`, or an item is gameplay
+/// ([`Content::is_gameplay`]).
+pub fn parse_content(bytes: &[u8]) -> Result<Vec<Content>, ModdingLoaderError> {
+    let items: Vec<Content> = ron::de::from_bytes(bytes)?;
+    if let Some(item) = items.iter().find(|item| item.is_gameplay()) {
+        return Err(ModdingLoaderError::RonGameplay {
+            kind: item.kind(),
+            id: item.id().to_string(),
+        });
+    }
+    Ok(items)
 }
 
 /// Decode a `*.bundle.ron` file body, for callers that hold the bytes rather
@@ -619,8 +677,7 @@ impl AssetLoader for ContentAssetLoader {
     ) -> Result<Self::Asset, Self::Error> {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).await?;
-        let items: Vec<Content> = ron::de::from_bytes(&bytes)?;
-        Ok(ContentAsset(items))
+        Ok(ContentAsset(parse_content(&bytes)?))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -911,25 +968,47 @@ mod tests {
     /// itself is a save that diffs on every write.
     #[test]
     fn a_written_content_file_reads_back_and_writes_the_same_twice() {
-        let written = vec![Content::Scenario(ScenarioConfig::new(
-            "demo".to_string(),
-            "Demo".to_string(),
-            "scenarios/space.cube.png".into(),
-            nova_scenario::prelude::ScenarioWorldType::void(
-                &nova_scenario::prelude::InterfaceFeatureType::VOID_WORLD,
-            ),
-        ))];
+        let written: Vec<Content> = ron::de::from_str(
+            r#"[Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo/demo"]))]"#,
+        )
+        .expect("campaign RON");
 
         let body = serialize_content(&written).expect("serialize");
         let read = parse_content(body.as_bytes()).expect("parse back");
 
         assert_eq!(read.len(), 1);
         match &read[0] {
-            Content::Scenario(scenario) => assert_eq!(scenario.id, "demo"),
-            other => panic!("expected a Scenario, got {other:?}"),
+            Content::Campaign(campaign) => assert_eq!(campaign.id, "demo_campaign"),
+            other => panic!("expected a Campaign, got {other:?}"),
         }
         assert_eq!(serialize_content(&read).expect("re-serialize"), body);
         assert!(body.ends_with('\n'), "content files end in a newline");
+    }
+
+    /// A mod declares gameplay in `.nova`; a RON content file that still
+    /// holds a scenario is refused with the id and the migrate command.
+    #[test]
+    fn a_ron_content_file_with_gameplay_is_refused_and_names_migrate() {
+        let ron = r#"[
+            Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo"])),
+            Scenario((
+                id: "demo",
+                name: "Demo",
+                description: "a tiny scenario",
+                cubemap: "scenarios/space.cube.png",
+                world: Void((interface: [Map])),
+                events: [],
+            )),
+        ]"#;
+
+        let fault = parse_content(ron.as_bytes()).expect_err("gameplay RON is refused");
+
+        let message = fault.to_string();
+        assert!(matches!(
+            fault,
+            ModdingLoaderError::RonGameplay { kind: "scenario", ref id } if id == "demo"
+        ));
+        assert!(message.contains("content migrate"), "{message}");
     }
 
     #[test]

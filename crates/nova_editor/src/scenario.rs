@@ -29,7 +29,7 @@
 //! handler that SPAWNS the world: it is the layout written as an action list,
 //! and a copy of it in the tree could disagree with the tree.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use bevy::prelude::*;
 use nova_assets::mod_refs::prelude::rewrite_refs;
@@ -40,7 +40,7 @@ use nova_gameplay::prelude::{
 use nova_input::prelude::InputSource;
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::{GameSections, SectionKind, TargetingSettings};
+use nova_ship::prelude::{GameSections, SectionConfigPatch, SectionKind, TargetingSettings};
 
 use crate::{
     asset_index::prelude::AssetIndex,
@@ -613,17 +613,43 @@ fn hull_of(ship: &LoweredShip, form: HullForm) -> ShipDesignSource {
         HullForm::Prototype { scenario } if !ship.id.is_empty() => ShipDesignSource::Prototype {
             id: design_id(scenario, &ship.id).as_str().into(),
             style: ship.style.clone(),
-            section_patches: default(),
+            section_patches: spawn_patches(ship),
         },
         _ => ShipDesignSource::Inline(ship_design(ship)),
     }
 }
 
+/// The section patches a prototype spawn of `ship` carries: a `.nova` hull
+/// places its sections as they are, so a tuned section's patch rides on the
+/// spawn ([`prototype_design`] writes the hull without it).
+fn spawn_patches(ship: &LoweredShip) -> BTreeMap<SectionId, SpaceshipSectionConfigPatch> {
+    ship.sections
+        .iter()
+        .filter_map(|section| match &section.source {
+            SectionSource::Prototype { patch, .. } if !patch.is_empty() => Some((
+                section.id.clone(),
+                SpaceshipSectionConfigPatch {
+                    position: None,
+                    rotation: None,
+                    config: patch.clone(),
+                },
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The design a prototype spawn of `ship` names. A `.nova` hull names no
-/// style; the spawn wears the node's ([`hull_of`]).
+/// style and patches no section; the spawn wears the node's style and carries
+/// its patches ([`hull_of`]).
 pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
     let mut design = ship_design(ship);
     design.presentation.style = None;
+    for section in &mut design.sections {
+        if let SectionSource::Prototype { patch, .. } = &mut section.source {
+            *patch = SectionConfigPatch::default();
+        }
+    }
     design
 }
 

@@ -59,7 +59,7 @@ fn cache_root_guard() -> CacheRootGuard {
 /// merge machinery.
 fn fixture_files() -> Vec<(String, Vec<u8>)> {
     let bundle = r#"(
-    content: ["fixture-slalom.content.ron"],
+    content: ["fixture-slalom.nova"],
     meta: (
         name: "Fixture Slalom",
         description: "Synthetic install fixture.",
@@ -68,15 +68,12 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
     ),
 )
 "#;
-    let content = r#"[
-    Scenario((
-        id: "fixture_slalom_run",
-        name: "Fixture Slalom Run",
-        description: "A minimal scenario for install-pipeline assertions.",
-        cubemap: "textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-    )),
-]
+    let content = r#"scenario fixture_slalom/run {
+  name = "Fixture Slalom Run"
+  description = "A minimal scenario for install-pipeline assertions."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
 "#;
     vec![
         (
@@ -84,7 +81,7 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
             bundle.as_bytes().to_vec(),
         ),
         (
-            "fixture-slalom.content.ron".to_string(),
+            "fixture-slalom.nova".to_string(),
             content.as_bytes().to_vec(),
         ),
     ]
@@ -284,7 +281,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
             "the base merge ran (its scenario registered)"
         );
         assert!(
-            !scenarios.contains_key("fixture_slalom_run"),
+            !scenarios.contains_key("fixture_slalom/run"),
             "a downloaded mod installs DISABLED - loaded, never merged"
         );
     }
@@ -299,7 +296,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "enabling the downloaded mod must merge its scenario in"
     );
 
@@ -327,7 +324,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     app.update();
     let scenarios = app.world().resource::<GameScenarios>();
     assert!(
-        !scenarios.contains_key("fixture_slalom_run"),
+        !scenarios.contains_key("fixture_slalom/run"),
         "uninstalling must re-merge the downloaded scenario away"
     );
     assert!(
@@ -487,7 +484,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "the merge ran before the bundle loaded - the scenario cannot be in yet"
     );
 
@@ -505,7 +502,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "the finished load must merge the enabled mod in with no manual re-trigger"
     );
 }
@@ -629,17 +626,14 @@ fn unsafe_index_records_are_skipped_at_load() {
 fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
     let guard = cache_root_guard();
     std::fs::write(
-        guard.root.path().join("evil.content.ron"),
-        r#"[
-            Scenario((
-                id: "evil_escape",
-                name: "Evil",
-                description: "decoy outside the mods root",
-                cubemap: "textures/cubemap.png",
-                world: Void((interface: [Map, Hull, Inventory])),
-                events: [],
-            )),
-        ]"#,
+        guard.root.path().join("evil.nova"),
+        r#"scenario sneaky/escape {
+  name = "Evil"
+  description = "decoy outside the mods root"
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
+"#,
     )
     .expect("write the decoy outside the mods root");
     // The manifest itself is a VALID install (safe file paths); the escape is
@@ -650,7 +644,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
         "sneaky.bundle.ron",
         &[(
             "sneaky.bundle.ron".to_string(),
-            b"(content: [\"../../evil.content.ron\"])".to_vec(),
+            b"(content: [\"../../evil.nova\"])".to_vec(),
         )],
     )
     .expect("install the mod with the escaping manifest");
@@ -706,7 +700,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("evil_escape"),
+            .contains_key("sneaky/escape"),
         "the decoy scenario outside the cache root must never register"
     );
 }
@@ -787,7 +781,7 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
         "the SHIPPED example bundle merges as usual"
     );
     assert!(
-        !scenarios.contains_key("fixture_slalom_run"),
+        !scenarios.contains_key("fixture_slalom/run"),
         "the shadowing DOWNLOADED bundle must be skipped by the merge"
     );
 }
