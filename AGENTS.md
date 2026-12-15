@@ -64,6 +64,12 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
 - Ship invalidated docs with code. Remove docs for removed unshipped behavior.
   Do not cite tasks in durable docs except an active `TODO(<task-id>)`.
 
+## Game art
+- New and changed in-game objects, meshes, textures, and materials must follow
+  the [Chunky Facet art convention](docs/art-direction.md).
+- Review changes beside existing assets in-game under the same lighting. Check
+  silhouette, detail density, palette, and material readability.
+
 ## Changelog
 - This section owns changelog policy. Other docs may point here but must not
   define conflicting rules.
