@@ -76,7 +76,7 @@ const GUNNER_TURRET: &str = "gunner_turret";
 /// `plate_17` is a wingtip: it is authored at grid (2, 0, 1) with `plate_14` at
 /// (1, 0, 1) its only neighbour, so destroying `plate_14` disconnects exactly
 /// this one plate and nothing else. The shipped hull's own geometry decides
-/// that - see `assets/base/ships/base.content.ron` - and the range asserts the
+/// that - see `assets/base/ships/base.nova` - and the range asserts the
 /// split it got rather than trusting the reading.
 #[cfg(feature = "debug")]
 const PINNED_SECTION: &str = "plate_17";

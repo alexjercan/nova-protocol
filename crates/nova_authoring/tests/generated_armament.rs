@@ -10,7 +10,8 @@ use nova_authoring::{
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_gameplay::prelude::{
-    escort_raider_size, CivilizationId, GameItems, ItemCategoryType, ShipRoleType, ShipSizeType,
+    escort_raider_size, CivilizationId, GameItems, GameRecipes, ItemCategoryType, ShipRoleType,
+    ShipSizeType,
 };
 use nova_ship::prelude::SectionKind;
 use nova_world::prelude::SectorShipConditionType;
@@ -81,10 +82,10 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> Census {
     census
 }
 
-/// The Serpent and Lance bays, opened by the T2 Torpedo bays node.
+/// The Serpent and Lance bays, opened by the Torpedo bays node.
 const BAYS: [&str; 2] = ["base/torpedo_section", "base/lance_torpedo_section"];
 
-/// The Dart bay, opened by its own T3 node.
+/// The Dart bay, opened by its own later node.
 const DART: &str = "base/dart_torpedo_section";
 
 /// The torpedo sections each of eight civilizations knows at `advancement`.
@@ -105,25 +106,37 @@ fn known_bays(snapshot: &ShipPartSnapshot, advancement: f32) -> Vec<BTreeSet<&st
         .collect()
 }
 
-/// Below T2 no civilization knows or mounts a torpedo bay. From T2 every
-/// civilization knows the Serpent and Lance bays, which makes them eligible
-/// but does not make a ship mount one. The Dart bay stays unknown and
-/// unmounted below T3, where its own node is drawn. No railgun lance mounts
-/// below its advancement, and some ship carries one at full advancement.
+/// Below the Torpedo bays node's advancement no civilization knows or mounts a
+/// torpedo bay. From it every civilization knows the Serpent and Lance bays,
+/// which makes them eligible but does not make a ship mount one. The Dart bay
+/// stays unknown and unmounted below its own node's advancement. No railgun
+/// lance mounts below its advancement, and some ship carries one at full
+/// advancement. Each threshold is the research depth of the node that opens
+/// the part ([`nova_gameplay::prelude::GameResearchTree::section_advancement`]).
 ///
 /// At advancement 0 every civilization knows the same parts, so the seed is
 /// the census's only real axis; 32 seeds covers it.
 #[test]
 fn torpedo_bays_wait_for_t2_the_dart_waits_for_t3_and_late_ships_carry_lances() {
+    let research = repo_research_tree(&["base"]);
+    let recipes = GameRecipes::new(nova_authoring::generation::build_recipes());
     let snapshot = ShipPartSnapshot::build(
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
-        &repo_research_tree(&["base"]),
-        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
+        &research,
+        &recipes,
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
-    let t2 = 0.25;
-    let t3 = 0.5;
+    let opens = |id: &str| {
+        research
+            .section_advancement(&recipes, id)
+            .unwrap_or_else(|| panic!("'{id}' is buildable"))
+    };
+    let t2 = opens(BAYS[0]);
+    assert_eq!(opens(BAYS[1]), t2, "one node opens both bays");
+    let t3 = opens(DART);
+    let lance = opens("base/railgun_lance_section");
+    assert!(0.0 < t2 && t2 < t3 && t3 < 1.0, "bays {t2}, Dart {t3}");
     let below_t2 = t2 - 0.001;
     let below_t3 = t3 - 0.001;
 
@@ -150,7 +163,7 @@ fn torpedo_bays_wait_for_t2_the_dart_waits_for_t3_and_late_ships_carry_lances() 
         );
     }
 
-    let middle = census(&snapshot, 0.45, 8);
+    let middle = census(&snapshot, lance - 0.001, 8);
     assert_eq!(middle.lances, 0, "a lance mounted below its advancement");
 
     let late = census(&snapshot, 1.0, 8);

@@ -234,14 +234,19 @@ fn accept_the_escort(world: &mut World, seed: u32) {
     let station = start_station(world).expect("release lead: the starting station stands");
     let player = the_player(world).expect("release lead: exactly one player ship");
     let fit = hull_fit(world, player);
-    let style = world
-        .get::<ShipStyle>(station)
-        .and_then(|style| style.style.clone());
-    let ring = StationArchetypeType::Ring.style_id();
+    // A station's style names its palette, not its shape (D6): the shape is
+    // the archetype its civilization draws, and a living station's market
+    // names that civilization.
+    let civilization = world
+        .get::<TraderMarket>(station)
+        .expect("release lead: the starting station is living and trades")
+        .civilization;
+    let archetype =
+        station_archetype(&CivilizationField::new(seed).civilization(civilization.node));
     assert_eq!(
-        style.as_deref(),
-        Some(ring),
-        "release lead: seed {seed} starts at a station in style {style:?}, not a ring ('{ring}')"
+        archetype,
+        StationArchetypeType::Ring,
+        "release lead: seed {seed} starts at a {archetype:?} station, not a ring"
     );
     let board = world
         .get::<JobBoard>(station)
