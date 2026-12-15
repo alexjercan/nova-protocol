@@ -40,7 +40,7 @@ cargo run --features debug bench play --session new-game --world-seed 424242 --s
   --agent pi --goal 'Explore the open world and report what you find'
 ```
 
-`<scenario>` is an installed scenario id, or a path ending in `.ron` loaded
+`<scenario>` is an installed scenario id, or a path ending in `.nova` loaded
 as a loose content file. `--session new-game` takes no scenario. It starts at
 the real main menu; the agent clicks New Game, enters `--world-seed` in the
 setup modal and clicks Create. New Game requires both `--world-seed` (the
