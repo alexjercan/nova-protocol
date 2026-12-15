@@ -27,7 +27,7 @@
 use std::collections::BTreeMap;
 
 use bevy::{prelude::*, ui_widgets::Activate};
-use nova_gameplay::prelude::{Allegiance, GameItems};
+use nova_gameplay::prelude::{Allegiance, GameItems, GameResearchTree};
 use nova_input::prelude::InputSource;
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
@@ -48,7 +48,10 @@ use crate::{
         ids::{design_id, node_of_design},
         verbs::{accept, save_or_ask},
     },
-    scenario::{ship_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip, Range},
+    scenario::{
+        prototype_design, ship_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip,
+        Range,
+    },
     station::{is_stock_station, StationStock},
     ui::files::PathPurposeType,
 };
@@ -73,16 +76,13 @@ pub(crate) fn saved_range<'a>(id: &'a str, file: FileFacts<'a>) -> Range<'a> {
 /// Designs first because that is the order they are read in - a scenario
 /// referencing a prototype is easier to follow under the prototype than over
 /// it - and in id order, because the output is a file. A ship marked as a
-/// station writes its `stations` design, built by
-/// [`StationCatalogs::designs`], in place of a ship prototype: the range
-/// spawns it by that id.
+/// station writes no design: the range spawns its design inline.
 pub(crate) fn document_content(
     settings: &ScenarioNode,
     id: &str,
     file: FileFacts,
     world: Vec<ScenarioObjectConfig>,
     fleet: &LoweredFleet,
-    stations: Vec<StationDesignPrototype>,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
     stock: StationStock<'_>,
@@ -94,11 +94,10 @@ pub(crate) fn document_content(
             Content::Ship(ShipDesignPrototype {
                 id: design_id(id, &ship.id).as_str().into(),
                 name: ship.id.clone(),
-                design: ship_design(ship),
+                design: prototype_design(ship),
             })
         })
         .collect();
-    items.extend(stations.into_iter().map(Content::Station));
     items.push(Content::Scenario(crate::scenario::range_scenario(
         settings,
         saved_range(id, file),
@@ -380,10 +379,15 @@ fn writes_back(
         return true;
     };
     let lowered = ship.lowered();
-    let (no_sections, no_items) = (GameSections::default(), GameItems::default());
+    let (no_sections, no_items, no_research) = (
+        GameSections::default(),
+        GameItems::default(),
+        GameResearchTree::default(),
+    );
     let no_catalogs = StationStock {
         sections: &no_sections,
         items: &no_items,
+        research: &no_research,
     };
     let mut written = spawn_of(&lowered, HullForm::Prototype { scenario }, no_catalogs);
     written.base.position = object.base.position;
@@ -393,6 +397,14 @@ fn writes_back(
         (&mut written.kind, &object.kind)
     {
         written.inventory = held.inventory.clone();
+        // An inline design's research follows the catalogs too, and its
+        // sounds are the editor's.
+        if let (StationDesignSource::Inline(written), StationDesignSource::Inline(held)) =
+            (&mut written.design, &held.design)
+        {
+            written.research = held.research.clone();
+            written.hull.presentation = held.hull.presentation.clone();
+        }
     }
     let mut held = object.clone();
     let spelled = design_id(scenario, &ship.id);
@@ -444,6 +456,12 @@ fn design_writes_back(
             .stations
             .get(id)
             .is_some_and(|held| is_stock_station(held, ship)),
+        // The spawn holds the design, and the spawn compared alike.
+        ScenarioObjectKind::Station(StationConfig {
+            market: None,
+            design: StationDesignSource::Inline(_),
+            ..
+        }) => true,
         _ => false,
     }
 }
@@ -455,14 +473,20 @@ fn lift_spaceship(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let (id, design) = match &spawn.design {
-        // A design of this mod's own, under the id it was written with.
-        ShipDesignSource::Prototype { id, .. } => (
+    let (id, design, style) = match &spawn.design {
+        // A design of this mod's own, under the id it was written with, in
+        // the style its spawn wears.
+        ShipDesignSource::Prototype { id, style, .. } => (
             node_of_design(scenario, id.as_str()).to_string(),
             &designs.ships.get(id)?.design,
+            style.clone(),
         ),
         // A design authored in place - every seeded ship of the stock range.
-        ShipDesignSource::Inline(design) => (object.base.id.clone(), design),
+        ShipDesignSource::Inline(design) => (
+            object.base.id.clone(),
+            design,
+            design.presentation.style.clone(),
+        ),
     };
     let (driver, pilot, binds) = match &spawn.controller {
         SpaceshipController::Player(config) => (
@@ -491,7 +515,7 @@ fn lift_spaceship(
         pilot,
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        style: design.presentation.style.clone(),
+        style,
         sections: design.sections.clone(),
         binds,
         station: false,
@@ -508,25 +532,32 @@ fn lift_station(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let StationDesignSource::Prototype(id) = &station.design else {
-        return None;
+    let (id, hull) = match &station.design {
+        // An older save's design, which the same file carries.
+        StationDesignSource::Prototype(id) => {
+            let design = designs.stations.get(id)?;
+            (
+                node_of_design(scenario, design.id.as_str()).to_string(),
+                &design.design.hull,
+            )
+        }
+        StationDesignSource::Inline(design) => (object.base.id.clone(), &design.hull),
     };
-    let design = designs.stations.get(id)?;
     let driver = if station.derelict {
         ShipDriver::Adrift
     } else {
         ShipDriver::Ai
     };
     Some(LiftedShip {
-        id: node_of_design(scenario, design.id.as_str()).to_string(),
+        id,
         name: object.base.name.clone(),
         driver,
         allegiance: Some(station.allegiance),
         pilot: AIControllerConfig::default(),
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        style: design.design.hull.presentation.style.clone(),
-        sections: design.design.hull.sections.clone(),
+        style: hull.presentation.style.clone(),
+        sections: hull.sections.clone(),
         binds: BTreeMap::new(),
         station: true,
     })

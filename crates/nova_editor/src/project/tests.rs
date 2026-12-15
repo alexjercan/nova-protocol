@@ -51,6 +51,7 @@ use crate::{
     },
     node::{teardown_document, EditContext, NodeId, ScenarioNode, ShipNode},
     problems::ProblemSeverityType,
+    project::ids::{design_id, owned_node},
     ui::hub::HubForm,
 };
 
@@ -219,10 +220,9 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     }
     let mut found = BTreeMap::new();
     walk(Path::new("../../assets/base"), &mut found);
-    // TODO(#738): the base ships no RON station, and the editor lifts no
-    // `.nova` one: only a scenario makes a station. The example mod's outpost
-    // stands for the kind. Remove when editor stations lift from `.nova`
-    // scenarios (#738-4d).
+    // TODO(#738): the base ships no RON station, and the editor saves a
+    // station inline in its spawn. The example mod's outpost stands for the
+    // RON kind. Remove with RON `Content::Station` (#738-4e).
     walk(Path::new("../../assets/mods/example"), &mut found);
     assert_eq!(
         found.len(),
@@ -485,7 +485,7 @@ fn a_ship_tile_opens_the_ship_alone_and_back_returns() {
         .ship()
         .expect("the ship stands entered");
     let node = app.world().get::<NodeId>(ship).expect("it has an id");
-    assert_eq!(design, format!("{range}.{}", node.0));
+    assert_eq!(design, design_id(&range, &node.0));
     let others = app
         .world_mut()
         .query_filtered::<Entity, Or<(With<ShipNode>, With<crate::node::ObjectNode>)>>()
@@ -640,9 +640,7 @@ fn a_placed_design_stays_a_reference_to_the_design() {
         "the lifted scenario still names the design"
     );
     assert!(
-        data(&app)
-            .item("ship", &format!("{range}.{}", id))
-            .is_none(),
+        data(&app).item("ship", &design_id(&range, &id)).is_none(),
         "and wrote no copy of it"
     );
 }
@@ -742,7 +740,7 @@ fn a_duplicated_scenario_owns_its_designs() {
             .len(),
         "no two designs share an id: {designs:?}"
     );
-    assert!(designs.iter().any(|id| id.starts_with(&format!("{copy}."))));
+    assert!(designs.iter().any(|id| owned_node(&copy, id).is_some()));
 }
 
 /// A rename is the display name: the id other content points at stays.

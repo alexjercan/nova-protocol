@@ -119,22 +119,26 @@ pub(crate) struct AssetEntry {
     pub(crate) scenario: Option<String>,
 }
 
-/// `id` without the mod's prefix, which every id of the mod repeats.
+/// `id` without the mod's prefix, which every id of the mod repeats: `<ns>/`
+/// on a `.nova` kind, `<ns>__` on a RON one.
 fn short_id<'a>(id: &'a str, namespace: &str) -> &'a str {
-    id.strip_prefix(&format!("{}__", namespace.replace('-', "_")))
+    let namespace = namespace.replace('-', "_");
+    id.strip_prefix(&format!("{namespace}/"))
+        .or_else(|| id.strip_prefix(&format!("{namespace}__")))
         .unwrap_or(id)
 }
 
-/// The name a tile prints for `item`. A design id is `<scenario>.<node>`, and
+/// The name a tile prints for `item`. A design id is `<scenario>__<node>`, and
 /// the node is the name: the scenario would fill the line and repeat on every
 /// tile. A scenario has a name of its own.
 pub(crate) fn short_name(item: &Content, namespace: &str) -> String {
     let id = short_id(item.id(), namespace);
     match item {
         Content::Scenario(scenario) => scenario.name.clone(),
-        Content::Ship(_) | Content::Station(_) => {
-            id.rsplit_once('.').map_or(id, |(_, node)| node).to_string()
-        }
+        Content::Ship(_) | Content::Station(_) => id
+            .rsplit_once("__")
+            .map_or(id, |(_, node)| node)
+            .to_string(),
         _ => id.to_string(),
     }
 }
@@ -166,7 +170,7 @@ fn qualifier(entry: &AssetEntry, namespace: &str) -> String {
     let rest = id
         .strip_suffix(entry.label.as_str())
         .unwrap_or(id)
-        .trim_end_matches(['.', '/']);
+        .trim_end_matches(['_', '/']);
     if rest.is_empty() { id } else { rest }.to_string()
 }
 

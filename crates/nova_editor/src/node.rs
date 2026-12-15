@@ -1114,7 +1114,8 @@ pub(crate) fn spawn_design_node(
     transform: Transform,
 ) -> Entity {
     let full = design.id.as_str();
-    let stem = full.rsplit("__").next().unwrap_or(full);
+    let local = full.rsplit('/').next().unwrap_or(full);
+    let stem = local.rsplit("__").next().unwrap_or(local);
     let id = mint_id(ordinals, scenario, stem);
     let object = ObjectNode {
         name: design.name.clone(),

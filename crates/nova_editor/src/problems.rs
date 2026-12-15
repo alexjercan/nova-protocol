@@ -29,7 +29,7 @@ use crate::{
     project::{package::asset_findings, ModProject, ProjectData},
     scenario::{
         linted_range, lower_fleet, lower_ship, range_scenario, ship_design, world_objects,
-        world_script, world_settings, HullForm, EDITOR_WORLD,
+        world_script, world_settings, EDITOR_WORLD,
     },
     station::{short_fault, StationCatalogs},
 };
@@ -404,7 +404,7 @@ impl ProblemSources<'_, '_> {
         // lint has to see those designs or it reports every station as unknown.
         let designs: Vec<StationDesignPrototype> = self
             .catalogs
-            .designs(&fleet, HullForm::Inline)
+            .designs(&fleet)
             .into_iter()
             .map(|(design, _)| design)
             .collect();

@@ -26,7 +26,7 @@ use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
 use super::{
     ids::{
-        id_prefix, is_nova_kind, is_taken, namespace_of, project_id, scenario_id, slug,
+        design_id, id_prefix, is_taken, namespace_of, owned_node, project_id, scenario_id, slug,
         NameProblem, EDITOR_ID_PREFIX,
     },
     is_nova_file, ContentFile, ModProject, OpenAsset, ProjectData,
@@ -136,11 +136,11 @@ fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
     if is_nova_file(&path) {
         let text = std::str::from_utf8(bytes).map_err(|error| format!("{path}: {error}"))?;
         let parsed = parse_nova(text).map_err(|error| format!("{path}: {error}"))?;
-        let lifted = lift_nova_file(&parsed);
+        // Lifted once every file is read, by `compose_sections`.
         return Ok(ContentFile {
             path,
-            items: lifted.content.into_iter().map(Arc::new).collect(),
-            kept: Arc::new(lifted.kept),
+            items: vec![],
+            kept: Arc::new(parsed.decls),
         });
     }
     let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
@@ -176,53 +176,61 @@ pub(crate) fn project_of(
     Ok(data)
 }
 
-/// Lifts each `.nova` file's sections and ships with the presentations its
-/// paired RON file holds ([`presentation_file`]), and takes those
-/// presentations out of the RON file: the item carries them until a write
-/// splits it again. One with no presentation there stays kept as written.
+/// Lifts each `.nova` file's declarations in file order: sections and ships
+/// with the presentations its paired RON file holds ([`presentation_file`]),
+/// which leave the RON file - the item carries them until a write splits it
+/// again. A declaration no lift covers, and a section or ship with no
+/// presentation there, stays kept as written.
 fn compose_sections(files: &mut [ContentFile]) {
     for at in 0..files.len() {
         if !is_nova_file(&files[at].path) {
             continue;
         }
         let paired = presentation_file(&files[at].path);
-        let Some(ron) = files.iter().position(|file| file.path == paired) else {
-            continue;
-        };
-        let mut lifted = nova_assets::LiftedNovaFile {
-            content: vec![],
-            kept: files[at].kept.to_vec(),
-        };
-        lift_nova_sections(&mut lifted, |id| {
-            files[ron].items.iter().find_map(|item| match &**item {
-                Content::SectionPresentation(presentation) if presentation.id == id => {
-                    Some(&**presentation)
-                }
-                _ => None,
-            })
-        });
-        lift_nova_ships(&mut lifted, |id| {
-            files[ron].items.iter().find_map(|item| match &**item {
-                Content::ShipPresentation(presentation) if presentation.id == id => {
-                    Some(&**presentation)
-                }
-                _ => None,
-            })
-        });
-        let composed: BTreeSet<String> = lifted
-            .content
-            .iter()
-            .map(|item| item.id().to_string())
-            .collect();
-        files[ron].items.retain(|item| match &**item {
-            Content::SectionPresentation(presentation) => !composed.contains(&presentation.id),
-            Content::ShipPresentation(presentation) => !composed.contains(&presentation.id),
-            _ => true,
-        });
-        files[at]
-            .items
-            .extend(lifted.content.into_iter().map(Arc::new));
-        files[at].kept = Arc::new(lifted.kept);
+        let ron = files.iter().position(|file| file.path == paired);
+        let decls = files[at].kept.to_vec();
+        let mut content = Vec::new();
+        let mut kept = Vec::new();
+        for decl in decls {
+            let mut lifted = lift_nova_file(&nova_lang::ast::NovaFile {
+                mod_header: None,
+                decls: vec![decl],
+            });
+            if let Some(ron) = ron {
+                lift_nova_sections(&mut lifted, |id| {
+                    files[ron].items.iter().find_map(|item| match &**item {
+                        Content::SectionPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+                lift_nova_ships(&mut lifted, |id| {
+                    files[ron].items.iter().find_map(|item| match &**item {
+                        Content::ShipPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+            }
+            content.extend(lifted.content);
+            kept.extend(lifted.kept);
+        }
+        if let Some(ron) = ron {
+            let composed: BTreeSet<String> = content
+                .iter()
+                .filter(|item| matches!(item, Content::Section(_) | Content::Ship(_)))
+                .map(|item| item.id().to_string())
+                .collect();
+            files[ron].items.retain(|item| match &**item {
+                Content::SectionPresentation(presentation) => !composed.contains(&presentation.id),
+                Content::ShipPresentation(presentation) => !composed.contains(&presentation.id),
+                _ => true,
+            });
+        }
+        files[at].items = content.into_iter().map(Arc::new).collect();
+        files[at].kept = Arc::new(kept);
     }
 }
 
@@ -239,7 +247,7 @@ pub(crate) fn is_old_save(id: &str, data: &ProjectData) -> bool {
 /// each scenario to one under `namespace`, the designs it owns with it, and each
 /// other item minted under `of`'s namespace, which both mods could not define.
 fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String, String> {
-    let old_prefix = format!("{}__", namespace_of(of).replace('-', "_"));
+    let old_prefix = id_prefix(namespace_of(of), "scenario");
     let mut taken = std::collections::HashSet::new();
     let mut renames = HashMap::new();
     for scenario in data.scenarios() {
@@ -252,24 +260,19 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
         renames.insert(scenario.id.clone(), id);
     }
     for item in data.items() {
-        let (old, new) = if is_nova_kind(item.kind()) {
-            (
-                id_prefix(namespace_of(of), item.kind()),
-                id_prefix(namespace, item.kind()),
-            )
-        } else {
-            (
-                old_prefix.clone(),
-                format!("{}__", namespace.replace('-', "_")),
-            )
-        };
+        // A scenario takes its id above, and a design it owns follows it.
+        let owned = data
+            .scenarios()
+            .any(|scenario| owned_node(scenario.id.as_str(), item.id()).is_some());
+        if matches!(item, Content::Scenario(_)) || owned {
+            continue;
+        }
+        let (old, new) = (
+            id_prefix(namespace_of(of), item.kind()),
+            id_prefix(namespace, item.kind()),
+        );
         if let Some(tail) = item.id().strip_prefix(&old) {
-            if !matches!(
-                item,
-                Content::Scenario(_) | Content::Ship(_) | Content::Station(_)
-            ) {
-                renames.insert(item.id().to_string(), format!("{new}{tail}"));
-            }
+            renames.insert(item.id().to_string(), format!("{new}{tail}"));
         }
     }
     renames
@@ -287,11 +290,10 @@ fn bare_design_renames(
     let Some(to) = renames.get(of).filter(|_| is_old_save(of, data)) else {
         return HashMap::new();
     };
-    let owned = format!("{of}.");
     data.items()
         .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
-        .filter(|item| !item.id().starts_with(&owned))
-        .map(|item| (item.id().to_string(), format!("{to}.{}", item.id())))
+        .filter(|item| owned_node(of, item.id()).is_none())
+        .map(|item| (item.id().to_string(), design_id(to, item.id())))
         .collect()
 }
 
@@ -335,8 +337,8 @@ fn renamed(leaf: &str, renames: &HashMap<String, String>) -> Option<String> {
     }
     let (scenario, node) = renames
         .keys()
-        .find_map(|from| Some((from, leaf.strip_prefix(from)?.strip_prefix('.')?)))?;
-    Some(format!("{}.{node}", renames[scenario]))
+        .find_map(|from| Some((from, owned_node(from, leaf)?)))?;
+    Some(design_id(&renames[scenario], node))
 }
 
 /// `data` under new content ids, for a mod with its own namespace.

@@ -40,7 +40,7 @@ use nova_scenario::prelude::{
 };
 
 use self::{
-    ids::{is_nova_kind, namespace_of, scenario_id},
+    ids::{is_nova_kind, namespace_of, owned_node, scenario_id},
     store::{bundle_file, content_file, new_meta, nova_file},
 };
 use crate::{bundle::is_layout, config::EditorViewType, template::ScenarioTemplate};
@@ -357,17 +357,29 @@ impl ProjectData {
     }
 
     /// Add `item` at the end of the first file of `file`'s format, or of a
-    /// new `file`. A section in a `.nova` file also gets the RON file its
-    /// presentation is written to, when the mod holds none.
+    /// new `file`. A section or ship in a `.nova` file also gets the RON file
+    /// its presentation is written to, when the mod holds none.
     pub(crate) fn add_item(&mut self, item: Content, file: &str) {
         let at = self.file_of_format(file);
-        if matches!(item, Content::Section(_)) && is_nova_file(&self.files[at].path) {
-            let paired = store::presentation_file(&self.files[at].path);
-            if !self.files.iter().any(|held| held.path == paired) {
-                self.files.push(ContentFile::new(paired));
-            }
-        }
         self.files[at].items.push(Arc::new(item));
+        self.pair_presentations(at);
+    }
+
+    /// Add the RON file the presentations of file `at` are written to, when
+    /// it is a `.nova` file holding a section or ship and the mod holds none.
+    fn pair_presentations(&mut self, at: usize) {
+        let file = &self.files[at];
+        let presented = file
+            .items
+            .iter()
+            .any(|item| matches!(&**item, Content::Section(_) | Content::Ship(_)));
+        if !presented || !is_nova_file(&file.path) {
+            return;
+        }
+        let paired = store::presentation_file(&file.path);
+        if !self.files.iter().any(|held| held.path == paired) {
+            self.files.push(ContentFile::new(paired));
+        }
     }
 
     /// The `.nova` files whose section presentations the RON file at `path`
@@ -440,6 +452,12 @@ impl ProjectData {
     }
 
     /// Which file and place holds the item of this kind and id.
+    /// Whether the item of `kind` and `id` stands in a `.nova` file.
+    pub(crate) fn is_nova_item(&self, kind: &str, id: &str) -> bool {
+        self.locate(kind, id)
+            .is_some_and(|(file, _)| is_nova_file(&self.files[file].path))
+    }
+
     fn locate(&self, kind: &str, id: &str) -> Option<(usize, usize)> {
         self.files.iter().enumerate().find_map(|(file, held)| {
             held.items
@@ -527,6 +545,7 @@ impl ProjectData {
                 }
             }
         }
+        self.pair_presentations(at_file);
     }
 
     /// Which designs `absorb` removes, by kind and id.
@@ -538,14 +557,13 @@ impl ProjectData {
         migrating: bool,
         written: &ScenarioConfig,
     ) -> Vec<(&'static str, String)> {
-        let owner = format!("{id}.");
         let fresh: HashSet<&str> = fresh.iter().map(Content::id).collect();
         let is_design = |item: &&Content| matches!(item, Content::Ship(_) | Content::Station(_));
         let still = prototype_refs(&Content::Scenario(written.clone()));
         let mut stale: Vec<(&'static str, String)> = self
             .items()
             .filter(is_design)
-            .filter(|item| item.id().starts_with(&owner) && !fresh.contains(item.id()))
+            .filter(|item| owned_node(id, item.id()).is_some() && !fresh.contains(item.id()))
             .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
             .map(|item| (item.kind(), item.id().to_string()))
             .collect();
@@ -554,7 +572,7 @@ impl ProjectData {
             stale.extend(
                 self.items()
                     .filter(is_design)
-                    .filter(|item| !item.id().starts_with(&owner))
+                    .filter(|item| owned_node(id, item.id()).is_none())
                     .filter(|item| named.iter().any(|leaf| leaf == item.id()))
                     .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
                     .filter(|item| !self.mentioned(item.id(), id))
@@ -566,11 +584,10 @@ impl ProjectData {
 
     /// Remove the scenario `id` and the designs only it owned.
     pub(crate) fn remove_scenario(&mut self, id: &str) {
-        let owner = format!("{id}.");
         let owned: Vec<(&'static str, String)> = self
             .items()
             .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
-            .filter(|item| item.id().starts_with(&owner) && !self.mentioned(item.id(), id))
+            .filter(|item| owned_node(id, item.id()).is_some() && !self.mentioned(item.id(), id))
             .map(|item| (item.kind(), item.id().to_string()))
             .collect();
         for file in &mut self.files {
@@ -669,7 +686,7 @@ impl ModProject {
 
     /// The file a new scenario of this mod goes in, when it holds none.
     pub(crate) fn default_file(&self) -> String {
-        content_file(self.id.as_deref().unwrap_or(&self.namespace))
+        self.file_for(SCENARIO_KIND)
     }
 
     /// The file a new item of `kind` goes in, when the mod holds no file of

@@ -319,6 +319,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             .iter()
             .map(|walked| nova_assets::OverridePack {
                 id: &walked.id,
+                namespace: nova_assets::mod_cache::package_namespace(&walked.id),
                 dependencies: &walked.manifest.meta.dependencies,
                 ron: walked.content[..ron_len_of[&walked.id]]
                     .iter()
@@ -400,6 +401,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             .zip(&ron_len)
             .map(|(walked, len)| nova_assets::OverridePack {
                 id: &walked.id,
+                namespace: nova_assets::mod_cache::package_namespace(&walked.id),
                 dependencies: &walked.manifest.meta.dependencies,
                 ron: walked.content[..*len]
                     .iter()

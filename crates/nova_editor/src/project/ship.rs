@@ -20,13 +20,13 @@ use nova_scenario::prelude::{
 };
 
 use super::{
-    ids::{design_id, node_of_design},
+    ids::{design_id, node_of_design, owned_node},
     ModProject, OpenAsset, ProjectData,
 };
 use crate::{
     bundle::{fill_document, is_layout, lift_scenario, LiftedDocument, LiftedShip},
     node::{EditContext, NodeId, ObjectNode, SectionNodes, ShipDriver, ShipNode},
-    scenario::{lower_ship, ship_design, spawn_of, HullForm, LoweredFleet, LoweredShip},
+    scenario::{lower_ship, prototype_design, spawn_of, HullForm, LoweredShip},
     station::StationCatalogs,
 };
 
@@ -36,13 +36,10 @@ pub(crate) fn is_ship_kind(kind: &str) -> bool {
 }
 
 /// The scenario of the mod whose namespace holds design `id`, the longest
-/// match first: `a__b.c` belongs to `a__b`, not to `a`.
+/// match first: `a/b_c__d` belongs to `a/b_c`, not to `a/b`.
 pub(crate) fn owner_scenario(data: &ProjectData, id: &str) -> Option<String> {
     data.scenarios()
-        .filter(|scenario| {
-            id.strip_prefix(scenario.id.as_str())
-                .is_some_and(|rest| rest.starts_with('.'))
-        })
+        .filter(|scenario| owned_node(scenario.id.as_str(), id).is_some())
         .max_by_key(|scenario| scenario.id.len())
         .map(|scenario| scenario.id.to_string())
 }
@@ -180,10 +177,17 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
         let Some(Content::Ship(held)) = data.item("ship", &open.id).cloned() else {
             return;
         };
+        // A `.nova` hull names no style (D3): its document previews one and
+        // writes none, and a spawn or start role names it.
+        let style = if data.is_nova_item("ship", &open.id) {
+            None
+        } else {
+            lowered.style.clone()
+        };
         let design = ShipDesign {
             sections: lowered.sections.clone(),
             presentation: ShipPresentationConfig {
-                style: lowered.style.clone(),
+                style,
                 ..held.design.presentation.clone()
             },
             ..held.design.clone()
@@ -223,37 +227,27 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
     };
     written.base.position = spawn.base.position;
     written.base.rotation = spawn.base.rotation;
-    let design = if lowered.station {
-        let fleet = LoweredFleet::of_one(lowered);
-        let owner = scenario.clone();
-        let designs = world
-            .run_system_once(move |catalogs: StationCatalogs| {
-                catalogs.designs(&fleet, HullForm::Prototype { scenario: &owner })
-            })
-            .unwrap_or_default();
-        let Some((design, _)) = designs.into_iter().next() else {
-            return;
-        };
-        Content::Station(design)
-    } else {
+    // A station's design is inline in its spawn.
+    let design = (!lowered.station).then(|| {
         Content::Ship(ShipDesignPrototype {
             id: design_id(&scenario, &lowered.id).as_str().into(),
             name: lowered.id.clone(),
-            design: ship_design(&lowered),
+            design: prototype_design(&lowered),
         })
-    };
-    let replaced = with_spawn(&held, &open.id, written);
+    });
+    let replaced = with_spawn(&held, &scenario, &open.id, written);
     let data = &world.resource::<ModProject>().data;
-    let design_moved = data
-        .item(open.kind, &open.id)
-        .is_none_or(|item| format!("{item:?}") != format!("{design:?}"));
+    let design = design.filter(|design| {
+        data.item(open.kind, &open.id)
+            .is_none_or(|item| format!("{item:?}") != format!("{design:?}"))
+    });
     let spawn_moved = format!("{held:?}") != format!("{replaced:?}");
-    if !design_moved && !spawn_moved {
+    if design.is_none() && !spawn_moved {
         return;
     }
     let mut project = world.resource_mut::<ModProject>();
     let data = project.edit();
-    if design_moved {
+    if let Some(design) = design {
         data.replace_item(&open.id, design);
     }
     if spawn_moved {
@@ -261,8 +255,9 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
     }
 }
 
-/// Whether `object` spawns the design `id`.
-fn spawns_design(object: &ScenarioObjectConfig, id: &str) -> bool {
+/// Whether `object` spawns the design `id` of `scenario`: by reference, or a
+/// station whose design is inline under the node `id` names.
+fn spawns_design(object: &ScenarioObjectConfig, scenario: &str, id: &str) -> bool {
     match &object.kind {
         ScenarioObjectKind::Spaceship(SpaceshipConfig {
             design: ShipDesignSource::Prototype { id: named, .. },
@@ -273,18 +268,25 @@ fn spawns_design(object: &ScenarioObjectConfig, id: &str) -> bool {
             design: StationDesignSource::Prototype(named),
             ..
         }) => named.as_str() == id,
+        ScenarioObjectKind::Station(StationConfig {
+            market: None,
+            design: StationDesignSource::Inline(_),
+            ..
+        }) => owned_node(scenario, id) == Some(object.base.id.as_str()),
         _ => false,
     }
 }
 
 /// The layout spawn of `scenario` that places design `id`.
 fn placed_spawn<'a>(scenario: &'a ScenarioConfig, id: &str) -> Option<&'a ScenarioObjectConfig> {
-    crate::bundle::spawned_in_layout(scenario).find(|object| spawns_design(object, id))
+    crate::bundle::spawned_in_layout(scenario)
+        .find(|object| spawns_design(object, scenario.id.as_str(), id))
 }
 
 /// `scenario` with the layout spawn of design `id` replaced by `written`.
 fn with_spawn(
     scenario: &ScenarioConfig,
+    owner: &str,
     id: &str,
     written: ScenarioObjectConfig,
 ) -> ScenarioConfig {
@@ -292,7 +294,7 @@ fn with_spawn(
     for event in scenario.events.iter_mut().filter(|event| is_layout(event)) {
         for action in &mut event.actions {
             if let EventActionConfig::SpawnScenarioObject(object) = action {
-                if spawns_design(object, id) {
+                if spawns_design(object, owner, id) {
                     *object = written.clone();
                 }
             }

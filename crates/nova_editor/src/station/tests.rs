@@ -83,27 +83,15 @@ fn marked(parts: &[&str]) -> LoweredShip {
 fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     let ship = marked(&[DOCK, BRIDGE, PLATE, PLATE]);
 
-    let design = station_design(&ship, HullForm::Inline, &GameResearchTree::default());
+    let design = station_design(&ship, &GameResearchTree::default());
 
     assert_eq!(design.id.as_str(), "editor_sandbox_ship_2");
-    assert_eq!(
-        station_design(
-            &ship,
-            HullForm::Prototype {
-                scenario: "red.run"
-            },
-            &GameResearchTree::default()
-        )
-        .id
-        .as_str(),
-        "red.run.ship_2",
-        "a save writes the design under its scenario and the node's own id"
-    );
     assert_eq!(design.name, "Outpost");
     let (sections, items) = (sections(), items());
     let stock: Vec<(String, u32)> = StationStock {
         sections: &sections,
         items: &items,
+        research: &GameResearchTree::default(),
     }
     .of(&ship)
     .stacks()
@@ -135,12 +123,13 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
 #[test]
 fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
     let ship = marked(&[DOCK, BRIDGE]);
-    let design = station_design(&ship, HullForm::Inline, &GameResearchTree::default());
+    let design = station_design(&ship, &GameResearchTree::default());
     let (sections, items) = (sections(), items());
 
     let stock = StationStock {
         sections: &sections,
         items: &items,
+        research: &GameResearchTree::default(),
     }
     .of(&ship);
     assert_eq!(stock.stacks().count(), 0);
@@ -162,11 +151,7 @@ fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
 #[test]
 fn a_drive_a_missing_port_or_a_missing_computer_refuses_the_station() {
     let short = |parts: &[&str]| -> Vec<String> {
-        let design = station_design(
-            &marked(parts),
-            HullForm::Inline,
-            &GameResearchTree::default(),
-        );
+        let design = station_design(&marked(parts), &GameResearchTree::default());
         station_faults(
             &design,
             &sections(),

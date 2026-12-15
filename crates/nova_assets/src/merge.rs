@@ -692,6 +692,7 @@ pub fn register_bundles(
         .iter()
         .map(|(id, bundle, items)| overrides::OverridePack {
             id,
+            namespace: namespace_of(id),
             dependencies: &bundle.meta.dependencies,
             ron: items.iter().collect(),
         })

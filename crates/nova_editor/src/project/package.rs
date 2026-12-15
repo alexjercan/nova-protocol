@@ -720,15 +720,12 @@ mod native {
         },
         mod_refs::prelude::{map_string_leaves, string_leaves},
     };
-    use nova_modding::prelude::{
-        parse_content, parse_manifest, serialize_content, serialize_manifest,
-    };
+    use nova_modding::prelude::{parse_manifest, serialize_manifest};
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
     use super::{
         super::{
             ids::{is_taken, local_id, namespace_of, project_id},
-            is_nova_file,
             store::{self, bundle_file, file_bytes, is_declared, manifest_of},
             verbs::{lower_open_document, note, refuse},
             ModProject, PendingMods,
@@ -931,25 +928,31 @@ mod native {
                 *dep = local;
             }
         }
-        for (path, bytes) in &mut files {
-            // A `.nova` file names no file: its ids stay in the namespace the
-            // published id owns, which the local record keeps.
-            if !manifest.content.contains(path) || is_nova_file(path) {
-                continue;
-            }
-            let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
-            let adopted = items
+        // Read as the project it was published from, so a ref in a `.nova`
+        // file comes home as one in a RON file does.
+        let mut data = store::project_of(manifest.clone(), |path| {
+            files
                 .iter()
-                .map(|item| {
-                    map_string_leaves(item, &|leaf| {
-                        let (dep, file) = leaf.strip_prefix(DEP_SCHEME)?.split_once('/')?;
-                        Some(format!("{DEP_SCHEME}{}/{file}", local_dep(dep)?))
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            *bytes = serialize_content(&adopted)
-                .map_err(|error| format!("{path}: {error}"))?
-                .into_bytes();
+                .find(|(held, _)| held == path)
+                .map(|(_, bytes)| bytes.clone())
+        })?;
+        for file in &mut data.files {
+            for item in &mut file.items {
+                let changes = string_leaves(item)
+                    .iter()
+                    .any(|leaf| home_leaf(leaf, &local_dep).is_some());
+                if changes {
+                    *item = Arc::new(map_string_leaves(item, &|leaf| {
+                        home_leaf(leaf, &local_dep)
+                    })?);
+                }
+            }
+        }
+        for file in &data.files {
+            let bytes = file_bytes(&data, file)?;
+            if let Some((_, held)) = files.iter_mut().find(|(path, _)| *path == file.path) {
+                *held = bytes;
+            }
         }
         let bundle = bundle_file(&id);
         let bytes = serialize_manifest(&manifest)
@@ -962,6 +965,12 @@ mod native {
             bundle,
             files,
         })
+    }
+
+    /// `leaf` as a ref into the local mod a published dependency adopts as.
+    fn home_leaf(leaf: &str, local_dep: &impl Fn(&str) -> Option<String>) -> Option<String> {
+        let (dep, file) = leaf.strip_prefix(DEP_SCHEME)?.split_once('/')?;
+        Some(format!("{DEP_SCHEME}{}/{file}", local_dep(dep)?))
     }
 
     /// Read and adopt the package at `path`.

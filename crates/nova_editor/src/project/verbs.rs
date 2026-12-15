@@ -17,7 +17,7 @@ use nova_ui::theme::UiColorType;
 
 use super::{
     conform_view_now,
-    ids::namespace_of,
+    ids::{design_id, namespace_of, owned_node},
     mint_scenario_id,
     package::asset_faults,
     ship::{absorb_ship_document, fill_ship_document, is_ship_kind, lift_ship_document},
@@ -43,7 +43,7 @@ use crate::{
         found_document, found_empty_document, rebuild_node_views, EditContext, NodeId, ObjectNodes,
         ScenarioNode, SectionNodes, ShipNode,
     },
-    scenario::{lower_fleet, world_objects, world_script, world_settings, FileFacts, HullForm},
+    scenario::{lower_fleet, world_objects, world_script, world_settings, FileFacts},
     station::StationCatalogs,
     template::ScenarioTemplate,
     ui::browser::BrowserTabType,
@@ -129,11 +129,6 @@ fn lowered_items(
     // A station design the lint refuses is still written: the file is the
     // builder's work, and Play is where a refused station is stopped.
     let fleet = lower_fleet(&q_ships, &nodes);
-    let stations = catalogs
-        .designs(&fleet, HullForm::Prototype { scenario: &id })
-        .into_iter()
-        .map(|(design, _)| design)
-        .collect();
     catalogs.with_stock(|stock| {
         document_content(
             &world_settings(&context, &q_settings),
@@ -141,7 +136,6 @@ fn lowered_items(
             file,
             world,
             &fleet,
-            stations,
             world_script(&context, &script),
             &targeting,
             stock,
@@ -594,17 +588,16 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
         };
         let name = format!("{} Copy", source.name);
         let copy = mint_scenario_id(project, &name);
-        let (from, to) = (format!("{id}."), format!("{copy}."));
         let rename = |leaf: &str| {
             if leaf == id {
                 return Some(copy.clone());
             }
-            leaf.strip_prefix(&from).map(|node| format!("{to}{node}"))
+            owned_node(&id, leaf).map(|node| design_id(&copy, node))
         };
         let mut items = Vec::new();
         for item in project.data.items() {
             let owned = matches!(item, Content::Ship(_) | Content::Station(_))
-                && item.id().starts_with(&from);
+                && owned_node(&id, item.id()).is_some();
             if !owned && item.id() != id {
                 continue;
             }

@@ -91,6 +91,7 @@ fn build(packages: &[&GatePackage<'_>]) -> Result<Vec<(String, Content)>, Vec<Fa
         .iter()
         .map(|package| overrides::OverridePack {
             id: package.id,
+            namespace: package.namespace.clone(),
             dependencies: package.dependencies,
             ron: package.ron.clone(),
         })

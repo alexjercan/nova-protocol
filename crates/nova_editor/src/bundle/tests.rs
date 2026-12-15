@@ -9,8 +9,7 @@ use nova_scenario::prelude::{
     AnchorConfig, BaseScenarioObjectConfig, CinematicActionConfig, EntityFilterConfig, EventConfig,
     EventFilterConfig, InterfaceFeatureType, NextScenarioActionConfig, ObjectiveActionConfig,
     OutcomeActionConfig, PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind,
-    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipPresentationConfig,
-    SpaceshipConfig,
+    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, SpaceshipConfig,
 };
 use nova_ship::prelude::SectionConfigPatch;
 
@@ -49,10 +48,6 @@ fn design(id: &str) -> Content {
         name: id.to_string(),
         design: ShipDesign {
             sections: vec![section("hull_1")],
-            presentation: ShipPresentationConfig {
-                style: Some("worn".to_string()),
-                ..default()
-            },
             ..default()
         },
     })
@@ -118,14 +113,14 @@ fn scenario(actions: Vec<EventActionConfig>) -> Content {
 
 /// A spaceship pointing at a design the same file carries is the editor's own
 /// work and comes back as a ship node - with the design's structure, not a
-/// copy the instance was carrying.
+/// copy the instance was carrying, and the style its spawn names.
 #[test]
 fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     let items = vec![
         design("ship_1"),
         scenario(vec![spawn(instance(
             "player_spaceship",
-            ShipDesignSource::prototype("ship_1"),
+            ShipDesignSource::styled_prototype("ship_1", "worn"),
             SpaceshipController::Player(PlayerControllerConfig::default()),
         ))]),
     ];
@@ -436,11 +431,6 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
              q_settings: Query<&ScenarioNode>,
              catalogs: StationCatalogs| {
                 let fleet = lower_fleet(&q_ships, &nodes);
-                let stations = catalogs
-                    .designs(&fleet, HullForm::Prototype { scenario: id })
-                    .into_iter()
-                    .map(|(design, _)| design)
-                    .collect();
                 catalogs.with_stock(|stock| {
                     document_content(
                         &world_settings(&context, &q_settings),
@@ -452,7 +442,6 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
                             Some(&crate::scenario::range_test_catalog()),
                         ),
                         &fleet,
-                        stations,
                         world_script(&context, &script),
                         &TargetingSettings::default(),
                         stock,
@@ -963,9 +952,9 @@ fn a_tuned_section_is_saved_as_a_patch_on_the_part_it_names() {
     assert_eq!(patch.health, Some(250.0));
 }
 
-/// A ship marked as a station is saved as a STATION: its hull goes out as a
-/// station design under the node's id, the range spawns a station by that id,
-/// and Open brings the node back marked, with the driver its life implies.
+/// A ship marked as a station is saved as a STATION: the range spawns a
+/// station that holds its hull inline, no catalog design is written, and Open
+/// brings the node back marked, with the driver its life implies.
 #[test]
 fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
     let mut world = world_with_document();
@@ -997,17 +986,33 @@ fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
 
     let items = lower(&mut world);
 
-    assert!(
-        items
-            .iter()
-            .any(|item| matches!(item, Content::Station(design) if design.id.as_str() == design_id(SAVED_ID, "ship_5"))),
-        "the hull is written as a station design under the node's id"
-    );
+    let spawns_inline =
+        items.iter().any(|item| match item {
+            Content::Scenario(scenario) => scenario
+                .events
+                .iter()
+                .flat_map(|event| &event.actions)
+                .any(|action| {
+                    matches!(
+                        action,
+                        EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+                            base,
+                            kind: ScenarioObjectKind::Station(StationConfig {
+                                design: StationDesignSource::Inline(_),
+                                ..
+                            }),
+                        }) if base.id == "ship_5"
+                    )
+                }),
+            _ => false,
+        });
+    assert!(spawns_inline, "the range spawns the station with its hull");
     assert!(
         !items
             .iter()
-            .any(|item| matches!(item, Content::Ship(ship) if ship.id.as_str() == "ship_5")),
-        "and not as a ship prototype as well"
+            .any(|item| matches!(item, Content::Station(_))
+                || matches!(item, Content::Ship(ship) if ship.id.as_str() == design_id(SAVED_ID, "ship_5"))),
+        "and writes no catalog design for it"
     );
     let lifted = lift_content(&items).expect("the file carries a range");
     let ship = lifted

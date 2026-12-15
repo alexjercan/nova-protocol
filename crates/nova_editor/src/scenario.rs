@@ -287,7 +287,7 @@ pub(crate) fn setup_scenario(
     // range with its FAILED TO START report rather than spawning a hull that
     // is not a station.
     let mut registered = Vec::new();
-    for (design, faults) in catalogs.designs(&fleet, HullForm::Inline) {
+    for (design, faults) in catalogs.designs(&fleet) {
         if faults.is_empty() {
             registered.push(design);
         } else {
@@ -568,20 +568,6 @@ pub(crate) struct LoweredFleet {
 }
 
 impl LoweredFleet {
-    /// A fleet of `ship` alone, standing where its driver puts it.
-    pub(crate) fn of_one(ship: LoweredShip) -> Self {
-        match ship.driver {
-            ShipDriver::Player => Self {
-                player: ship,
-                standing: Vec::new(),
-            },
-            ShipDriver::Ai | ShipDriver::Adrift => Self {
-                player: LoweredShip::default(),
-                standing: vec![ship],
-            },
-        }
-    }
-
     /// Every design in the document that a node stands behind, in id order -
     /// what a save writes one ship prototype per.
     ///
@@ -624,11 +610,21 @@ pub(crate) enum HullForm<'a> {
 /// untouched editor hands over has to stay an empty design.
 fn hull_of(ship: &LoweredShip, form: HullForm) -> ShipDesignSource {
     match form {
-        HullForm::Prototype { scenario } if !ship.id.is_empty() => {
-            ShipDesignSource::prototype(design_id(scenario, &ship.id).as_str())
-        }
+        HullForm::Prototype { scenario } if !ship.id.is_empty() => ShipDesignSource::Prototype {
+            id: design_id(scenario, &ship.id).as_str().into(),
+            style: ship.style.clone(),
+            section_patches: default(),
+        },
         _ => ShipDesignSource::Inline(ship_design(ship)),
     }
+}
+
+/// The design a prototype spawn of `ship` names. A `.nova` hull names no
+/// style; the spawn wears the node's ([`hull_of`]).
+pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
+    let mut design = ship_design(ship);
+    design.presentation.style = None;
+    design
 }
 
 /// The design itself: what is intrinsic to the design, apart from any one
@@ -1278,7 +1274,16 @@ fn standing_station(
         },
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
-            design: StationDesignSource::Prototype(station_design_id(ship, form)),
+            design: match form {
+                // A save writes the design whole, as a generated station
+                // spawns: a `.nova` station blueprint holds only the root
+                // research, and a sandbox station builds every part.
+                HullForm::Prototype { .. } => StationDesignSource::Inline(
+                    station::station_design(ship, stock.research).design,
+                ),
+                // Play spawns the design it registers for the session.
+                HullForm::Inline => StationDesignSource::Prototype(station_design_id(ship)),
+            },
             advancement: station::ADVANCEMENT,
             inventory: stock.of(ship),
             credits: station::CREDITS,
@@ -1700,7 +1705,7 @@ mod tests {
     const RANGE_ORIGIN: Vec3 = Vec3::ZERO;
 
     use bevy::ecs::system::RunSystemOnce;
-    use nova_gameplay::prelude::{GameItems, GravitySettings, GravityWell};
+    use nova_gameplay::prelude::{GameItems, GameResearchTree, GravitySettings, GravityWell};
 
     use super::*;
     use crate::{
@@ -1716,6 +1721,8 @@ mod tests {
     static NO_SECTIONS: std::sync::LazyLock<GameSections> =
         std::sync::LazyLock::new(GameSections::default);
     static NO_ITEMS: std::sync::LazyLock<GameItems> = std::sync::LazyLock::new(GameItems::default);
+    static NO_RESEARCH: std::sync::LazyLock<GameResearchTree> =
+        std::sync::LazyLock::new(GameResearchTree::default);
 
     /// Station spawn stock against no catalogs: these ranges place no
     /// station, so the cut is never asked.
@@ -1723,6 +1730,7 @@ mod tests {
         StationStock {
             sections: &NO_SECTIONS,
             items: &NO_ITEMS,
+            research: &NO_RESEARCH,
         }
     }
 

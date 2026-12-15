@@ -23,10 +23,7 @@ use nova_scenario::prelude::{
 };
 use nova_ship::prelude::{GameSections, GameStyles};
 
-use crate::{
-    project::ids::design_id,
-    scenario::{ship_design, HullForm, LoweredFleet, LoweredShip, SANDBOX_ID},
-};
+use crate::scenario::{ship_design, LoweredFleet, LoweredShip, SANDBOX_ID};
 
 /// The credits a sandbox station spawn trades with: the base waystation's.
 pub(crate) const CREDITS: u32 = 5_000;
@@ -42,28 +39,22 @@ const ABOUT: &str = "A station built in the sandbox editor.";
 /// lint wants a name for the report it would write.
 const LINT_SOURCE: &str = "editor";
 
-/// The id the station design of `ship` is spawned by.
-///
-/// A SAVE writes it under the scenario's namespace, as it writes a ship
-/// prototype. Play registers it into the live catalog for the session, so it
-/// is namespaced under the sandbox's id there: a node id must not replace a
-/// shipped station of the same name.
-pub(crate) fn station_design_id(ship: &LoweredShip, form: HullForm) -> StationDesignId {
-    match form {
-        HullForm::Prototype { scenario } => design_id(scenario, &ship.id).as_str().into(),
-        HullForm::Inline => format!("{SANDBOX_ID}_{}", ship.id).as_str().into(),
-    }
+/// The id Play registers the station design of `ship` under for the session.
+/// It is namespaced under the sandbox's id: a node id must not replace a
+/// shipped station of the same name. A save writes no id: its spawn holds the
+/// design inline.
+pub(crate) fn station_design_id(ship: &LoweredShip) -> StationDesignId {
+    format!("{SANDBOX_ID}_{}", ship.id).as_str().into()
 }
 
-/// The station design a marked ship spawns as, under the id `form` names.
-/// The station holds every node of `research`.
+/// The station design a marked ship spawns as. The station holds every node
+/// of `research`.
 pub(crate) fn station_design(
     ship: &LoweredShip,
-    form: HullForm,
     research: &GameResearchTree,
 ) -> StationDesignPrototype {
     StationDesignPrototype {
-        id: station_design_id(ship, form),
+        id: station_design_id(ship),
         name: ship.station_name(),
         about: ABOUT.to_string(),
         design: StationDesign {
@@ -88,13 +79,16 @@ pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip
         && format!("{:?}", held.design.hull) == format!("{hull:?}")
 }
 
-/// The catalogs a sandbox station spawn's opening stock is cut against.
+/// The catalogs a sandbox station spawn is built against: its opening stock
+/// and, in a saved range, the research its design holds.
 #[derive(Clone, Copy)]
 pub(crate) struct StationStock<'a> {
     /// Resolves the hull to measure its hold.
     pub(crate) sections: &'a GameSections,
     /// Weighs the stock.
     pub(crate) items: &'a GameItems,
+    /// The tree a saved station design holds whole ([`station_design`]).
+    pub(crate) research: &'a GameResearchTree,
 }
 
 impl StationStock<'_> {
@@ -211,21 +205,26 @@ impl StationCatalogs<'_> {
     /// Hand `read` the catalogs a sandbox station spawn's stock is cut
     /// against, or empty ones in a rig that merged none.
     pub(crate) fn with_stock<R>(&self, read: impl FnOnce(StationStock<'_>) -> R) -> R {
-        self.with(|sections, items, _, _| read(StationStock { sections, items }))
+        self.with(|sections, items, _, research| {
+            read(StationStock {
+                sections,
+                items,
+                research,
+            })
+        })
     }
 
-    /// Every station design `fleet` spawns, in the form asked for, each with
-    /// its faults. Empty faults mean the design spawns as a station.
+    /// Every station design `fleet` spawns in Play, each with its faults.
+    /// Empty faults mean the design spawns as a station.
     pub(crate) fn designs(
         &self,
         fleet: &LoweredFleet,
-        form: HullForm,
     ) -> Vec<(StationDesignPrototype, Vec<String>)> {
         self.with(|sections, items, styles, research| {
             fleet
                 .stations()
                 .map(|ship| {
-                    let design = station_design(ship, form, research);
+                    let design = station_design(ship, research);
                     let faults = station_faults(&design, sections, items, styles, research);
                     (design, faults)
                 })
@@ -252,7 +251,7 @@ impl StationCatalogs<'_> {
     pub(crate) fn faults_of(&self, ship: &LoweredShip) -> Vec<String> {
         self.with(|sections, items, styles, research| {
             station_faults(
-                &station_design(ship, HullForm::Inline, research),
+                &station_design(ship, research),
                 sections,
                 items,
                 styles,

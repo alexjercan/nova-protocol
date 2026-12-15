@@ -66,11 +66,14 @@ such as the one on a Hierarchy row, lights red.
 writes that edit. Each file that you did not change keeps its bytes. A file that
 you changed is written again from its items, so its comments and its layout go.
 
-The editor writes items, sections, recipes, research nodes, hull repairs,
-consumables and cargo tables to the mod's `.nova` file, with ids
-`<namespace>/<name>`. A section's meshes, sounds and rig go to the RON file of
-the same name: `parts.nova` pairs with `parts.content.ron`. Other kinds stay
-RON.
+The editor writes scenarios, ships, items, sections, recipes, research nodes,
+hull repairs, consumables and cargo tables to the mod's `.nova` file, with ids
+`<namespace>/<name>`. A ship a scenario made has the id
+`<scenario>__<node>`, such as `red_run/range__ship_1`. A ship names no style:
+its spawn does. A section's meshes, sounds and rig, and a ship's presentation,
+go to the RON file of the same name: `parts.nova` pairs with
+`parts.content.ron`. A station is saved whole in its spawn, with its hull and
+research, so it writes no design of its own. Other kinds stay RON.
 
 A hull stays as the file wrote it when a ship node cannot hold it all: a stock,
 a section patch, a spawn id of its own, or a design that the editor did not

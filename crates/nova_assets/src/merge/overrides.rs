@@ -21,6 +21,9 @@ use nova_ship::prelude::SectionPresentation;
 pub struct OverridePack<'a> {
     /// Mod id.
     pub id: &'a str,
+    /// The `.nova` namespace the mod owns, which differs from its id when the
+    /// id holds a `-`.
+    pub namespace: String,
     /// Declared dependencies. Every mod but the base game also depends on it.
     pub dependencies: &'a [String],
     /// The mod's RON content.
@@ -280,6 +283,10 @@ fn resolve<'a, T>(
     let noun = target.noun();
     let declarations = target.declarations();
     let depends = |pack: &str, on: &str| ancestors.get(pack).is_some_and(|deps| deps.contains(on));
+    let owners: BTreeMap<&str, &str> = packs
+        .iter()
+        .map(|pack| (pack.namespace.as_str(), pack.id))
+        .collect();
     let mut fault = |pack: &str, id: &str, message: String| {
         faults.push(PresentationFault {
             pack: pack.to_owned(),
@@ -308,14 +315,18 @@ fn resolve<'a, T>(
                 continue;
             }
             if let Some((namespace, _)) = id.split_once('/') {
-                if namespace != pack.id && !depends(pack.id, namespace) {
+                let owner = owners.get(namespace).copied();
+                if namespace != pack.namespace
+                    && !owner.is_some_and(|owner| depends(pack.id, owner))
+                {
                     fault(
                         pack.id,
                         id,
                         format!(
                             "ERR[foreign_{noun}_presentation]: mod `{}` dresses {noun} `{id}` of \
-                             namespace `{namespace}` but does not depend on mod `{namespace}`",
-                            pack.id
+                             namespace `{namespace}` but does not depend on mod `{}`",
+                            pack.id,
+                            owner.unwrap_or(namespace)
                         ),
                     );
                     continue;
