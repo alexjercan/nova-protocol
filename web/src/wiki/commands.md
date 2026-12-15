@@ -90,7 +90,7 @@ Every command is in one of two groups. `commands normal` and `commands cheat` li
 
 | group | what it may do | marks your run |
 | --- | --- | --- |
-| normal | read the world, change your saved settings, control the shell, load a scenario, do what a pane verb does | no |
+| normal | read the world, change your saved settings, control the shell, load a scenario, start or load a world, do what a pane verb does | no |
 | cheat | change the live world; refused until armed | arming does, once |
 
 The same word can start both kinds: `credits` reads a balance, `credits @player add 500` is a cheat. The full form decides which one runs.
@@ -109,6 +109,9 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `status` | a compact run and world summary |
 | `scenario` | the current scenario, its state and its outcome |
 | `scenario load <id>` | abandon this attempt and load a fresh scenario, at once |
+| `worlds` | the saved worlds, as the Load list shows them, with each one's state: `ready`, `checking`, `opening` or `refused` and why |
+| `world new <seed> <role> [name]` | on the main menu, start a New Game as Create does, e.g. `world new 424242 industrial` |
+| `world load <world>` | on the main menu, open a saved world by its name in `worlds`, as Load does |
 | `ships` | every live hull, stations included (see [the columns](#the-ships-columns)) |
 | `ship <ship>` | one hull: side, integrity, sections, magazines |
 | `stations` | every live station |
@@ -131,6 +134,13 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `bind reset <action>` | put an action back on its default |
 | `encounters` | the loaded [encounters](../ships/#encounters), and which one is live |
 | `cheats status` | whether cheats are armed, and whether the run is marked |
+
+<!-- World commands: crates/nova_console/src/worlds.rs, through
+     crates/nova_menu/src/world_setup.rs `run_new_world` (the step Create
+     runs) and crates/nova_menu/src/load_screen.rs `run_world_load` and
+     `worlds_view` (the open and the list the Load panel runs). -->
+
+`world new` takes the seed and the role the New Game panel takes; the role is its id, and <kbd>Tab</kbd> completes it. With no name, the world gets the next free default name. A taken name, an unknown role and a seed with no start are refused, and nothing is made. `world load` reads the save off the main thread, as Load does, so its answer says only that the open began: the world resumes when the read lands, or `worlds` shows it `refused` with the reason. Both are refused outside the main menu.
 
 `graphics`, `volume` and `window` keep one rule: the command **without** a value prints the setting, the command **with** one changes it. A change here is the same change the settings menu makes, and it is saved the same way.
 

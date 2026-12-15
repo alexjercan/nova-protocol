@@ -17,6 +17,7 @@
 //! says so, and the seed is the whole handle on a world.
 
 use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
     input::mouse::MouseWheel,
     input_focus::{FocusCause, InputFocus},
     picking::hover::Hovered,
@@ -57,7 +58,7 @@ use nova_ui::{
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{create_world, world_slug, WorldSaveSession};
 use nova_world_base::prelude::{
-    start_preview, NovaLayeredWorld, StartPreview, START_PREVIEW_REACH,
+    start_preview, start_session, NovaLayeredWorld, StartPreview, START_PREVIEW_REACH,
 };
 use rand::Rng as _;
 
@@ -1892,6 +1893,101 @@ pub(crate) fn on_randomize_seed(
     }
 }
 
+/// Why New Game starts nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NewWorldRefusalType {
+    /// The main menu is not shown: a world starts from the menu only.
+    NotOnMenu,
+    /// No loaded start role has the id; the ids the content holds.
+    UnknownRole {
+        /// Every loaded start role's id.
+        roles: Vec<String>,
+    },
+    /// The seed has no start, or the loaded content builds no world: why.
+    NoStart(String),
+    /// This system names no worlds folder, so no world can be saved.
+    NoWorldsFolder,
+    /// The world's folder could not be made: a taken or invalid name, or a
+    /// file error.
+    Folder(String),
+}
+
+/// What a started New Game is: the world's name, its seed and the start
+/// role's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewWorldDone {
+    /// The world's name; empty on the web build, which saves no world.
+    pub name: String,
+    /// The seed.
+    pub seed: u32,
+    /// The start role's name, as the role list shows it.
+    pub role: String,
+}
+
+/// What Create writes to start a world: the world's folder and its save
+/// session on the desktop, the open world session, a fresh hull id
+/// allocator, the game mode and the state, and the modal's close. The owner
+/// of New Game's start: [`on_create_world`] runs it with the modal's fields
+/// and [`run_new_world`] with a command's.
+#[derive(SystemParam)]
+pub(crate) struct NewWorldStart<'w, 's> {
+    commands: Commands<'w, 's>,
+    #[cfg(not(target_arch = "wasm32"))]
+    root: Res<'w, WorldsRoot>,
+    overlays: Query<'w, 's, Entity, With<WorldSetupOverlay>>,
+    mode: ResMut<'w, GameMode>,
+    state: ResMut<'w, NextState<GameStates>>,
+    pick: ResMut<'w, NewGameScenario>,
+}
+
+impl NewWorldStart<'_, '_> {
+    /// Start the open world named `name` on `seed` as `role` at `start`.
+    ///
+    /// On the desktop build the world's folder is made first, under `name`;
+    /// a refused folder starts nothing. The new folder's session then saves
+    /// the world from its first frame. Clears the Scenarios picker's
+    /// override, so `start_new_game_scenario` loads the base bundle's
+    /// declared start, and closes the modal, so a second press in the same
+    /// frame has nothing to land on.
+    fn begin(
+        &mut self,
+        name: &str,
+        seed: u32,
+        role: StartRoleDesignId,
+        start: StartingStation,
+    ) -> Result<(), NewWorldRefusalType> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let Some(root) = &self.root.0 else {
+                return Err(NewWorldRefusalType::NoWorldsFolder);
+            };
+            let (folder, lock) = create_world(root, name)
+                .map_err(|refusal| NewWorldRefusalType::Folder(refusal.to_string()))?;
+            self.commands.insert_resource(WorldSaveSession::created(
+                folder,
+                lock,
+                name.trim().to_string(),
+                seed,
+                role.clone(),
+            ));
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = name;
+        self.commands
+            .insert_resource(OpenWorldSession { seed, role, start });
+        // A new world mints from zero; `SpawnStartRole` mints the start ship's id.
+        self.commands
+            .insert_resource(OwnedHullIdAllocator::default());
+        self.pick.0 = None;
+        *self.mode = GameMode::NewGame;
+        self.state.set(GameStates::Playing);
+        for overlay in &self.overlays {
+            self.commands.entity(overlay).despawn();
+        }
+        Ok(())
+    }
+}
+
 /// Start the open world on the typed seed as the selected start role.
 ///
 /// The seed's starting station is the one its preview drew ([`SeedStart`]):
@@ -1899,79 +1995,146 @@ pub(crate) fn on_randomize_seed(
 /// generator and the menu keeps its frame. A press without a drawn start for
 /// the typed seed is denied and starts nothing.
 ///
-/// On the desktop build the world's folder is made first, under the typed
-/// name: a taken name, an invalid one, a missing worlds folder or a folder
-/// that cannot be made is refused under the name field, the modal goes back
-/// to the world step, and nothing starts. The new folder's session then
-/// saves the world from its first frame.
-///
-/// Clears the Scenarios picker's override, so `start_new_game_scenario` loads
-/// the base bundle's declared start. The modal goes with the press, so a
-/// second press in the same frame has nothing to land on.
+/// The start is [`NewWorldStart`]'s. A refused folder on the desktop build
+/// shows under the name field, the modal goes back to the world step, and
+/// nothing starts.
 pub(crate) fn on_create_world(
     _activate: On<Activate>,
-    mut commands: Commands,
     field: Single<(&TextFieldValue, Option<&SeedStart>), With<WorldSeedField>>,
     #[cfg(not(target_arch = "wasm32"))] name_field: Single<
         (Entity, &TextFieldValue),
         (With<WorldNameField>, Without<WorldSeedField>),
     >,
-    #[cfg(not(target_arch = "wasm32"))] root: Res<WorldsRoot>,
     #[cfg(not(target_arch = "wasm32"))] mut nodes: StepNodes,
     selection: Single<&SelectedStartRole>,
-    overlays: Query<Entity, With<WorldSetupOverlay>>,
-    mut mode: ResMut<GameMode>,
-    mut state: ResMut<NextState<GameStates>>,
-    mut pick: ResMut<NewGameScenario>,
+    mut begin: NewWorldStart,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     let (seed_field, drawn) = *field;
     let Some(seed) = parse_world_seed(&seed_field.0) else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     let Some(start) = drawn.and_then(|drawn| drawn.start_of(Some(seed))).cloned() else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     let Some(role) = selection.0.clone() else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(&mut begin.commands, bank.as_deref());
         return;
     };
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let (name_entity, name) = *name_field;
-        let created = match &root.0 {
-            Some(root) => create_world(root, &name.0).map_err(|refusal| refusal.to_string()),
-            None => Err(String::new()),
-        };
-        let (folder, lock) = match created {
-            Ok(created) => created,
-            Err(refusal) => {
-                commands.entity(name_entity).insert(TextFieldError(refusal));
+    let (name_entity, name) = (name_field.0, name_field.1 .0.clone());
+    #[cfg(target_arch = "wasm32")]
+    let name = String::new();
+    match begin.begin(&name, seed, role, start) {
+        Ok(()) => play_menu_select(&mut begin.commands, bank.as_deref()),
+        Err(refusal) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                // No worlds folder reads as an empty error: the field turns
+                // red with nothing to fix in the name.
+                let text = match refusal {
+                    NewWorldRefusalType::Folder(text) => text,
+                    _ => String::new(),
+                };
+                begin
+                    .commands
+                    .entity(name_entity)
+                    .insert(TextFieldError(text));
                 show_step(&mut nodes, WorldSetupStepType::World);
-                play_menu_deny(&mut commands, bank.as_deref());
-                return;
             }
-        };
-        commands.insert_resource(WorldSaveSession::created(
-            folder,
-            lock,
-            name.0.trim().to_string(),
-            seed,
-            role.clone(),
-        ));
+            #[cfg(target_arch = "wasm32")]
+            let _ = refusal;
+            play_menu_deny(&mut begin.commands, bank.as_deref());
+        }
     }
-    commands.insert_resource(OpenWorldSession { seed, role, start });
-    // A new world mints from zero; `SpawnStartRole` mints the start ship's id.
-    commands.insert_resource(OwnedHullIdAllocator::default());
-    pick.0 = None;
-    *mode = GameMode::NewGame;
-    state.set(GameStates::Playing);
-    for overlay in &overlays {
-        commands.entity(overlay).despawn();
+}
+
+/// Start a New Game on `seed` as the start role `role` (its id, any case),
+/// named `name` or, with none, the name the modal would open on: the
+/// session of [`start_session`], the same start the preview draws, and the
+/// start of [`NewWorldStart`], the one Create runs. Main menu only. The
+/// world enters `Playing` on the next state transition.
+///
+/// # Errors
+///
+/// [`NewWorldRefusalType`]: off the menu, an unknown role, a seed with no
+/// start, or a world folder that cannot be made. A refusal starts nothing
+/// and makes no folder.
+pub fn run_new_world(
+    world: &mut World,
+    seed: u32,
+    role: &str,
+    name: Option<&str>,
+) -> Result<NewWorldDone, NewWorldRefusalType> {
+    if world.get_resource::<State<GameStates>>().map(State::get) != Some(&GameStates::MainMenu) {
+        return Err(NewWorldRefusalType::NotOnMenu);
     }
-    play_menu_select(&mut commands, bank.as_deref());
+    let roles = world.resource::<GameStartRoles>();
+    let Some(picked) = roles
+        .iter()
+        .find(|known| known.id.to_string().eq_ignore_ascii_case(role.trim()))
+    else {
+        return Err(NewWorldRefusalType::UnknownRole {
+            roles: roles.iter().map(|known| known.id.to_string()).collect(),
+        });
+    };
+    let (role_id, role_name) = (picked.id.clone(), picked.name.clone());
+    #[cfg(not(target_arch = "wasm32"))]
+    let name = match name {
+        Some(name) => name.trim().to_string(),
+        None => {
+            let root = world.resource::<WorldsRoot>().0.clone();
+            unique_world_name(DEFAULT_WORLD_NAME, |slug| {
+                root.as_deref().is_some_and(|root| root.join(slug).exists())
+            })
+        }
+    };
+    #[cfg(target_arch = "wasm32")]
+    let name = {
+        let _ = name;
+        String::new()
+    };
+    let session = world
+        .run_system_once_with(
+            |In((seed, role)): In<(u32, StartRoleDesignId)>,
+             loaded: Res<LoadedSectionPacks>,
+             styles: Res<GameStyles>,
+             items: Res<GameItems>,
+             consumables: Res<GameConsumables>,
+             recipes: Res<GameRecipes>,
+             research: Res<GameResearchTree>,
+             profiles: Res<GameTradeProfiles>| {
+                start_session(
+                    seed,
+                    role,
+                    &loaded,
+                    &styles,
+                    &items,
+                    &consumables,
+                    &recipes,
+                    &research,
+                    &profiles,
+                )
+            },
+            (seed, role_id),
+        )
+        .map_err(|_| NewWorldRefusalType::NoStart("the content is not loaded".to_string()))?
+        .map_err(NewWorldRefusalType::NoStart)?;
+    world
+        .run_system_once_with(
+            |In((name, session)): In<(String, OpenWorldSession)>, mut begin: NewWorldStart| {
+                begin.begin(&name, session.seed, session.role, session.start)
+            },
+            (name.clone(), session),
+        )
+        .map_err(|_| NewWorldRefusalType::NotOnMenu)??;
+    Ok(NewWorldDone {
+        name,
+        seed,
+        role: role_name,
+    })
 }
 
 /// Close the modal and nothing else.

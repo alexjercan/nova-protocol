@@ -299,6 +299,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
 - Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full integrity. It rebuilds no lost section.
 - Terminal actions `jobs`, `job accept|hand-in|drop|refresh|decline`, `market`, `buy` and `sell` do what Jobs and Inventory pane verbs do, hails too, in live unpaused play. No arming, no mark.
+- Terminal on the main menu: `world new <seed> <role> [name]` starts a New Game as Create does; `world load <world>` opens a save as Load does; `worlds` lists saves and refusals.
 
 ### Audio & Visuals
 

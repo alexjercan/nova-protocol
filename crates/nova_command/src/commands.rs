@@ -29,7 +29,8 @@ use crate::{
 /// player reads the [`CommandGroupType`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CommandClass {
-    /// Controls the shell itself, or abandons one scenario to load another.
+    /// Controls the shell itself, abandons one scenario to load another, or
+    /// starts or loads a world from the main menu.
     Utility,
     /// Observes state and never mutates it.
     ReadOnly,
@@ -156,11 +157,13 @@ pub mod live {
     pub const NODE: &str = "node";
     /// What `research unlock` accepts: a node id or a tier band.
     pub const UNLOCK: &str = "unlock";
+    /// Start role ids in the loaded content, for `world new`.
+    pub const ROLE: &str = "role";
 
     /// Every token, so [`noun`] can be pinned against the list by test.
     pub const ALL: &[&str] = &[
         SHIP, STATION, SECTION, SCENARIO, VARIABLE, ACTION, SOURCE, COMMAND, CONTACT, ITEM,
-        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR, JOB, GOODS,
+        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR, JOB, GOODS, ROLE,
     ];
 
     /// What the player is being ASKED for, as `help` phrases it. Tab is what
@@ -186,6 +189,7 @@ pub mod live {
             ENCOUNTER => "an encounter id",
             NODE => "a research node id",
             UNLOCK => "a research node id, T2 or T3",
+            ROLE => "a start role id, as the New Game role list names it",
             _ => UNNAMED,
         }
     }
@@ -312,6 +316,40 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::SCENARIO)),
         ],
         examples: &["scenario load tutorial"],
+    },
+    CommandSpec {
+        name: "worlds",
+        usage: "worlds",
+        summary: "List the saved worlds, as the Load list shows them",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("worlds")],
+        examples: &["worlds"],
+    },
+    CommandSpec {
+        name: "world new",
+        usage: "world new <seed> <role> [name]",
+        summary: "Start a New Game from the main menu, as Create does",
+        class: CommandClass::Utility,
+        form: &[
+            CommandWord::Word("world"),
+            CommandWord::Word("new"),
+            CommandWord::Need(CommandArg::Free),
+            CommandWord::Need(CommandArg::Live(live::ROLE)),
+            CommandWord::Rest(CommandArg::Free),
+        ],
+        examples: &["world new 424242 industrial", "world new 7 pirate Red Sky"],
+    },
+    CommandSpec {
+        name: "world load",
+        usage: "world load <world>",
+        summary: "Load a saved world from the main menu, as Load does",
+        class: CommandClass::Utility,
+        form: &[
+            CommandWord::Word("world"),
+            CommandWord::Word("load"),
+            CommandWord::NeedRest(CommandArg::Free),
+        ],
+        examples: &["world load New World"],
     },
     CommandSpec {
         name: "ships",

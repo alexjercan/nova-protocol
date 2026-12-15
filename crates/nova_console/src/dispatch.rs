@@ -14,7 +14,7 @@ use nova_interface::prelude::JobVerbType;
 use crate::{
     actions, cheats, inspect,
     lookup::{self, answered},
-    movement, settings,
+    movement, settings, worlds,
 };
 
 /// The commands whose whole answer is scenario internals a player never sees
@@ -69,6 +69,17 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "clear" => CommandResult::ok("clear", CommandClass::Utility, "cleared"),
         "close" => CommandResult::ok("close", CommandClass::Utility, "closing"),
         "scenario load" => cheats::scenario_load(world, arg(0)),
+        "worlds" => worlds::worlds(world),
+        "world new" => {
+            let name = invocation.args.get(2..).unwrap_or_default().join(" ");
+            worlds::world_new(
+                world,
+                arg(0),
+                arg(1),
+                Some(name.as_str()).filter(|name| !name.is_empty()),
+            )
+        }
+        "world load" => worlds::world_load(world, &invocation.args.join(" ")),
 
         // ReadOnly.
         "status" => inspect::status(world),

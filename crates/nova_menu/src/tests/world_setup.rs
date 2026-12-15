@@ -19,8 +19,8 @@ use crate::{
     preview::{MenuChartPreview, MenuHullPreview},
     scenarios::NewGameScenario,
     world_setup::{
-        parse_world_seed, SeedDraw, SeedStart, SelectedStartRole, StartRoleButton, WorldSeedField,
-        WorldSetupOverlay, WorldsRoot,
+        parse_world_seed, run_new_world, NewWorldRefusalType, SeedDraw, SeedStart,
+        SelectedStartRole, StartRoleButton, WorldSeedField, WorldSetupOverlay, WorldsRoot,
     },
 };
 
@@ -668,4 +668,70 @@ fn arrow_keys_step_the_role_selection_on_the_role_step_and_start_nothing() {
     assert_eq!(state(&app), GameStates::MainMenu);
     assert!(app.world().get_resource::<OpenWorldSession>().is_none());
     assert_eq!(app.world().resource::<LoadedScenario>().0, None);
+}
+
+/// The world command's New Game is Create without the modal: the same seed
+/// and role start the same session and save under the given name. A refused
+/// start leaves the folder and the state as they were.
+#[test]
+fn a_direct_new_world_starts_what_create_starts_and_a_refusal_changes_nothing() {
+    let mut app = menu();
+    let root = worlds_at(&mut app);
+    create_world(root.path(), "Long Haul").expect("the scratch folder takes a world");
+
+    let unknown = run_new_world(app.world_mut(), 12_345, "smuggler", Some("Fresh"));
+    assert!(
+        matches!(unknown, Err(NewWorldRefusalType::UnknownRole { ref roles }) if roles.len() == TEST_ROLE_IDS.len()),
+        "an unknown role names the known ones: {unknown:?}"
+    );
+    let taken = run_new_world(app.world_mut(), 12_345, TEST_ROLE_IDS[1], Some("Long Haul"));
+    assert!(
+        matches!(taken, Err(NewWorldRefusalType::Folder(_))),
+        "a taken name refuses: {taken:?}"
+    );
+    app.update();
+    assert!(!root.path().join("fresh").exists());
+    assert_eq!(app.world().get_resource::<OpenWorldSession>(), None);
+    assert_eq!(state(&app), GameStates::MainMenu);
+
+    let done = run_new_world(
+        app.world_mut(),
+        12_345,
+        &TEST_ROLE_IDS[1].to_uppercase(),
+        Some("Second Haul"),
+    )
+    .expect("the fixture seed starts as the role");
+    app.update();
+
+    assert_eq!(done.name, "Second Haul");
+    let session = app.world().resource::<WorldSaveSession>();
+    assert_eq!(session.folder().path, root.path().join("second-haul"));
+    let expected = start_session(
+        12_345,
+        TEST_ROLE_IDS[1].into(),
+        &fixture_loaded(),
+        &fixture_styles(),
+        app.world().resource::<GameItems>(),
+        app.world().resource::<GameConsumables>(),
+        app.world().resource::<GameRecipes>(),
+        app.world().resource::<GameResearchTree>(),
+        app.world().resource::<GameTradeProfiles>(),
+    )
+    .expect("the fixture seed has a living ally station near the origin");
+    assert_eq!(
+        app.world().get_resource::<OpenWorldSession>(),
+        Some(&expected)
+    );
+    assert_eq!(*app.world().resource::<GameMode>(), GameMode::NewGame);
+    assert_eq!(state(&app), GameStates::Playing);
+    assert_eq!(
+        app.world().resource::<LoadedScenario>().0.as_deref(),
+        Some(TEST_START_ID)
+    );
+
+    let again = run_new_world(app.world_mut(), 7, TEST_ROLE_IDS[0], None);
+    assert!(
+        matches!(again, Err(NewWorldRefusalType::NotOnMenu)),
+        "a started run refuses another: {again:?}"
+    );
 }

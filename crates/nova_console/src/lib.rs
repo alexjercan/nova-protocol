@@ -27,6 +27,7 @@ mod lookup;
 mod movement;
 mod settings;
 mod surface;
+mod worlds;
 
 /// Glob-import surface: `use nova_console::prelude::*`.
 pub mod prelude {

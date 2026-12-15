@@ -37,6 +37,10 @@ use nova_ui::{
 /// Glob-import surface: `use nova_menu::prelude::*` brings [`NovaMenuPlugin`]
 /// and [`NewGameScenario`] into scope.
 pub mod prelude {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use super::load_screen::{
+        run_world_load, worlds_view, WorldLoadRefusalType, WorldRowStateType, WorldRowView,
+    };
     pub use super::{
         ambience::MENU_BACKDROP_ENV,
         pause::FocusPause,
@@ -53,7 +57,7 @@ pub mod prelude {
             allow_training_saves, load_training, save_training, PersistedTraining,
             TrainingProgressPlugin, TrainingStoreAccess,
         },
-        world_setup::SeedStart,
+        world_setup::{run_new_world, NewWorldDone, NewWorldRefusalType, SeedStart},
         NewGameScenario, NovaMenuPlugin, SurfaceCursorPlugin,
     };
 }

@@ -21,7 +21,7 @@ use nova_interface::{
     },
     terminal::prelude::NovaOsCloseTransition,
 };
-use nova_scenario::prelude::{CurrentOutcome, ScenarioOutcomeKind};
+use nova_scenario::prelude::{CurrentOutcome, GameStartRoles, ScenarioOutcomeKind};
 use nova_ship::prelude::{DockedShip, DockingConnection};
 
 use crate::inspect::table;
@@ -321,9 +321,10 @@ pub fn trade(
     }
 }
 
-/// Publish what the Action commands complete against: the codes of the
-/// held jobs, and the names of the items in the player's hold and in the
-/// docked partner's, as the Inventory pane lists both.
+/// Publish what the Action and world commands complete against: the codes
+/// of the held jobs, the names of the items in the player's hold and in the
+/// docked partner's, as the Inventory pane lists both, and the start role
+/// ids `world new` takes.
 pub(crate) fn publish_action_values(
     mut terminal: ResMut<CommandTerminal>,
     jobs: Option<Res<Jobs>>,
@@ -331,6 +332,7 @@ pub(crate) fn publish_action_values(
     q_player: Query<(Entity, Option<&DockedShip>), With<PlayerSpaceshipMarker>>,
     q_connections: Query<&DockingConnection>,
     q_holds: Query<&ShipInventory>,
+    roles: Option<Res<GameStartRoles>>,
 ) {
     let codes = jobs.map_or_else(Vec::new, |jobs| {
         jobs.held()
@@ -364,5 +366,12 @@ pub(crate) fn publish_action_values(
         names.dedup();
         names
     });
-    terminal.merge_live_values([(live::JOB, codes), (live::GOODS, goods)]);
+    let roles = roles.map_or_else(Vec::new, |roles| {
+        roles.iter().map(|role| role.id.to_string()).collect()
+    });
+    terminal.merge_live_values([
+        (live::JOB, codes),
+        (live::GOODS, goods),
+        (live::ROLE, roles),
+    ]);
 }
