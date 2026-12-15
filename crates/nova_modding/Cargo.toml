@@ -14,9 +14,11 @@ nova_mod_format = { path = "../nova_mod_format" }
 # The `.nova` modding language AST, parser, and canonical formatter.
 nova_lang = { path = "../nova_lang", features = ["serde"] }
 ron = { version = "0.12" }
-# The `Content` enum derives Serialize/Deserialize (it wraps the section/scenario
-# config trees, whose derives come from the features enabled below).
+# `RonAssetType` derives Serialize/Deserialize (it wraps the asset config
+# trees, whose derives come from the features enabled below).
 serde = { version = "1", features = ["derive"] }
+# `Content::to_json`/`with_json`: the payload walks the ref rewriters run.
+serde_json = { version = "1" }
 # nova_scenario carries the ScenarioConfig tree; the `serde` feature turns on its
 # (and nova_gameplay's) Serialize/Deserialize derives, which the loader needs.
 nova_scenario = { path = "../nova_scenario", features = ["serde"] }

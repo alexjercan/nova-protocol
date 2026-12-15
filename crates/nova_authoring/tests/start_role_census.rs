@@ -57,7 +57,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     goal_progress, resolve_ship_design, GameShipDesigns, GameStartRoles, GoalFacts,
-    OpenWorldSession, RockDesigns, ShipDesignSource, StartRole, StartingStation,
+    OpenWorldSession, ShipDesignSource, StartRole, StartingStation,
 };
 use nova_ship::prelude::{
     hull_price_cr, AmmoCapacity, DockingSectionMarker, GameSections, GameStyles, SectionKind,

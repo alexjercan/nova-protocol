@@ -1,5 +1,5 @@
 //! Dependency-ordered resolution of RON presentations onto the compiled
-//! `.nova` world. RON holds no gameplay (`Content::is_gameplay`), so a RON
+//! `.nova` world. RON holds no gameplay (`RonAssetType`), so a RON
 //! and a `.nova` declaration never share a kind and id.
 
 use std::collections::{BTreeMap, BTreeSet};

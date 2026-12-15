@@ -22,7 +22,7 @@ pub(super) fn read(bytes: &[u8], looks: &mut Looks) -> Result<Vec<Content>, Stri
         .parse::<TokenStream>()
         .map_err(|error| error.to_string())?;
     let converted = walk(tokens, looks)?;
-    ron::de::from_str(&converted.to_string()).map_err(|error| error.to_string())
+    super::legacy_content::read(&converted.to_string()).map_err(|error| error.to_string())
 }
 
 /// A RON record split only at commas at its own depth.

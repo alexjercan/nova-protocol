@@ -24,7 +24,8 @@ use nova_assets::{
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, BASE_MOD_ID,
+    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, RonAssetType,
+    BASE_MOD_ID,
 };
 use nova_scenario::prelude::ScenarioConfig;
 
@@ -374,7 +375,7 @@ impl AssetIndex<'_> {
         };
         let presentation = move |id: &str| {
             ron().find_map(|item| match item {
-                Content::SectionPresentation(presentation) if presentation.id == id => {
+                RonAssetType::SectionPresentation(presentation) if presentation.id == id => {
                     Some(&**presentation)
                 }
                 _ => None,
@@ -382,7 +383,7 @@ impl AssetIndex<'_> {
         };
         let voice = move |id: &str| {
             ron().find_map(|item| match item {
-                Content::ShipPresentation(presentation) if presentation.id == id => {
+                RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
                     Some(&**presentation)
                 }
                 _ => None,
@@ -398,7 +399,9 @@ impl AssetIndex<'_> {
                 lift_nova_ships(&mut lifted, voice);
                 lifted.content.into_iter().map(Cow::Owned)
             });
-        ron().map(Cow::Borrowed).chain(nova)
+        ron()
+            .map(|item| Cow::Owned(Content::from(item.clone())))
+            .chain(nova)
     }
 
     /// Whether the index knows anything at all. A rig with no bundles loaded

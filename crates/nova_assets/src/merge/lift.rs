@@ -12,7 +12,7 @@ use nova_lang::{
     ast::{self, Decl, ItemDecl, NovaFile, SlashId},
     lexer::Span,
 };
-use nova_modding::prelude::Content;
+use nova_modding::prelude::{Content, RonAssetType};
 use nova_ship::prelude::*;
 
 /// The `.nova` category of a runtime item category.
@@ -566,6 +566,49 @@ pub fn lower_nova_file<'a>(
         mod_header: None,
         decls,
     })
+}
+
+/// The `.nova` file and the RON assets that carry `items` in one bundle: an
+/// asset kind stays RON, every other kind lowers by [`nova_decl`], and a
+/// section or ship leaves its presentation in RON. What a rig hands the merge
+/// in place of an author's two files.
+///
+/// # Errors
+/// An item [`nova_decl`] refuses.
+pub fn split_bundle_content(
+    items: impl IntoIterator<Item = Content>,
+) -> Result<(NovaFile, Vec<RonAssetType>), String> {
+    let mut decls = Vec::new();
+    let mut ron = Vec::new();
+    for item in items {
+        let item = match item.into_ron() {
+            Ok(asset) => {
+                ron.push(asset);
+                continue;
+            }
+            Err(gameplay) => gameplay,
+        };
+        match &item {
+            Content::Section(config) => {
+                let (decl, presentation) = split_section(config)?;
+                decls.push(Decl::Section(decl));
+                ron.push(RonAssetType::SectionPresentation(Box::new(presentation)));
+            }
+            Content::Ship(ship) => {
+                let (decl, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)?;
+                decls.push(Decl::Ship(decl));
+                ron.push(RonAssetType::ShipPresentation(Box::new(presentation)));
+            }
+            other => decls.push(nova_decl(other)?),
+        }
+    }
+    Ok((
+        NovaFile {
+            mod_header: None,
+            decls,
+        },
+        ron,
+    ))
 }
 
 /// The section a `.nova` declaration and its RON presentation compose to,

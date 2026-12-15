@@ -1,7 +1,7 @@
 //! DIVERGING BRANCHES driven end to end on a synthetic scenario defined inline
 //! in this file. Content is authored here as a RON string with generic ids
 //! (`beacon_1`, `spaceship_1`), parsed through the real
-//! [`Content`](nova_modding::prelude::Content) vocabulary and registered as
+//! [`ScenarioConfig`](nova_scenario::prelude::ScenarioConfig) shape and registered as
 //! real handlers, so no installed mod owns this coverage.
 //!
 //! The ENGINE contract a branching scenario leans on:
@@ -26,7 +26,6 @@ use nova_events::prelude::{
     OnNeutralizedEventInfo, OnUpdateEvent, OnUpdateEventInfo,
 };
 use nova_gameplay::prelude::GameObjectives;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 
 /// The fixture: one choice, two beacons, two endings. `beacon_1` is the FIGHT
@@ -36,8 +35,7 @@ use nova_scenario::prelude::*;
 ///
 /// Acts: 1 = choosing, 2 = fighting, 3 = closed. `choice`: 1 = fight,
 /// 2 = terminal.
-const SCENARIO_RON: &str = r#"[
-    Scenario((
+const SCENARIO_RON: &str = r#"(
         id: "scenario_1",
         name: "Scenario One",
         description: "Synthetic branching fixture.",
@@ -59,7 +57,7 @@ const SCENARIO_RON: &str = r#"[
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: Player(()),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -93,7 +91,7 @@ const SCENARIO_RON: &str = r#"[
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: AI((engage_delay: Some(8.0))),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -168,8 +166,7 @@ const SCENARIO_RON: &str = r#"[
                 ],
             ),
         ],
-    )),
-]"#;
+)"#;
 
 // --- content plumbing -------------------------------------------------------
 
@@ -187,11 +184,7 @@ fn step(app: &mut App) {
 }
 
 fn scenario_from(ron_str: &str) -> ScenarioConfig {
-    let items: Vec<Content> = ron::de::from_str(ron_str).expect("content RON parses");
-    items
-        .into_iter()
-        .find_map(Content::into_scenario)
-        .expect("content contains a Scenario")
+    ron::de::from_str(ron_str).expect("scenario RON parses")
 }
 
 fn spawns(event: &ScenarioEventConfig) -> Vec<&ScenarioObjectConfig> {

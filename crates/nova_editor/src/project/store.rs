@@ -19,7 +19,9 @@ use nova_assets::{
     mod_refs::prelude::map_strings_and_keys, split_hull, split_section,
 };
 use nova_lang::prelude::{format_nova, parse_nova};
-use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
+use nova_modding::prelude::{
+    parse_content, serialize_content, BundleManifest, Content, ModMeta, RonAssetType,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
@@ -108,7 +110,20 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
             .map_err(|error| format!("{}: {error}", file.path))?;
         return Ok(format_nova(&source).into_bytes());
     }
-    let mut items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+    let mut items = file
+        .items
+        .iter()
+        .map(|item| {
+            (**item).clone().into_ron().map_err(|item| {
+                format!(
+                    "{}: {} '{}' is gameplay; it belongs in a .nova file",
+                    file.path,
+                    item.kind(),
+                    item.id()
+                )
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     for nova in data.nova_files_paired_with(&file.path) {
         for item in &nova.items {
             match &**item {
@@ -116,12 +131,12 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
                     let (_, presentation) = split_section(config).map_err(|error| {
                         format!("{}: section '{}': {error}", nova.path, config.base.id)
                     })?;
-                    items.push(Content::SectionPresentation(Box::new(presentation)));
+                    items.push(RonAssetType::SectionPresentation(Box::new(presentation)));
                 }
                 Content::Ship(ship) => {
                     let (_, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)
                         .map_err(|error| format!("{}: ship '{}': {error}", nova.path, ship.id))?;
-                    items.push(Content::ShipPresentation(Box::new(presentation)));
+                    items.push(RonAssetType::ShipPresentation(Box::new(presentation)));
                 }
                 _ => {}
             }
@@ -147,7 +162,10 @@ fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
     let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
     Ok(ContentFile {
         path,
-        items: items.into_iter().map(Arc::new).collect(),
+        items: items
+            .into_iter()
+            .map(|item| Arc::new(Content::from(item)))
+            .collect(),
         kept: Arc::default(),
     })
 }

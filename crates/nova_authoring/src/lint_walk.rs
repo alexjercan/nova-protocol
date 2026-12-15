@@ -98,6 +98,10 @@ struct WalkedBundle {
     content: Vec<(String, Content)>,
     nova: Vec<(String, Result<NovaFile, String>)>,
     nova_errors: Vec<(String, String, String)>,
+    /// `*.content.ron` files that do not parse as presentation, as (file,
+    /// message). A gameplay kind in RON lands here: lint reports it as an
+    /// error the way load refuses it.
+    ron_errors: Vec<(String, String)>,
     /// The `.nova` asteroids this bundle sees with what it depends on: what a
     /// scenario rock's `design` must name. Empty when that world did not
     /// compile.
@@ -127,9 +131,9 @@ fn workspace_root() -> PathBuf {
 }
 
 /// Parse the single `*.bundle.ron` at `dir`'s root plus its content
-/// files. Panics with a readable message on unreadable/unparsable files
-/// (the loaders' own gates cover load-ability; the lint walk assumes a
-/// tree that passes them).
+/// files. Panics with a readable message on an unreadable file or manifest.
+/// A content file that does not parse is kept as a lint error, because an
+/// author can write one (a gameplay kind in RON) and lint must name it.
 fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     let manifest_path = std::fs::read_dir(dir)
         .unwrap_or_else(|err| panic!("read {}: {err}", dir.display()))
@@ -147,6 +151,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
 
     let mut content = Vec::new();
     let mut nova = Vec::new();
+    let mut ron_errors = Vec::new();
     for rel in &manifest.content {
         let path = dir.join(rel);
         if is_nova_content_path(rel) {
@@ -160,11 +165,16 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             nova.push((rel.clone(), parsed));
             continue;
         }
-        let items = nova_modding::prelude::parse_content(
+        match nova_modding::prelude::parse_content(
             &std::fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
-        )
-        .unwrap_or_else(|err| panic!("parse {}: {err}", path.display()));
-        content.extend(items.into_iter().map(|item| (rel.clone(), item)));
+        ) {
+            Ok(items) => content.extend(
+                items
+                    .into_iter()
+                    .map(|item| (rel.clone(), Content::from(item))),
+            ),
+            Err(err) => ron_errors.push((rel.clone(), format!("ERR[ron_parse]: {err}"))),
+        }
     }
     let mut bundle = WalkedBundle {
         id: id.to_string(),
@@ -193,6 +203,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         content: Vec::new(),
         nova,
         nova_errors: Vec::new(),
+        ron_errors,
         asteroids: KnownAsteroidDesigns::default(),
         acks: read_acks(dir),
     };
@@ -675,6 +686,17 @@ fn lint_bundle<'a>(
                 },
             )
         })
+        .chain(bundle.ron_errors.iter().map(|(file, message)| {
+            (
+                bundle.id.clone(),
+                Some(file.as_str()),
+                LintIssue {
+                    severity: LintSeverity::Error,
+                    scenario: file.clone(),
+                    message: message.clone(),
+                },
+            )
+        }))
         .collect();
     for scenario in &bundle.scenarios {
         for issue in lint_scenario(
@@ -2477,9 +2499,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     /// A hull section whose render mesh is `render_mesh` (a resource ref).
     fn section(id: &str, render_mesh: &str) -> Content {
         let ron = format!(
-            r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0), kind: Hull((render_mesh: Some("{render_mesh}")))))"#
+            r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0), kind: Hull((render_mesh: Some("{render_mesh}"))))"#
         );
-        ron::from_str(&ron).expect("section parses")
+        Content::Section(ron::from_str(&ron).expect("section parses"))
     }
 
     /// A greeble whose model carries the key magenta renders magenta unless
@@ -2635,6 +2657,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             asteroids: nova_scenario::prelude::KnownAsteroidDesigns::default(),
             nova: Vec::new(),
             nova_errors: Vec::new(),
+            ron_errors: Vec::new(),
         }
     }
 
@@ -2807,9 +2830,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     fn a_ship_part_stat_fault_is_reported_once_against_its_authoring_bundle() {
         let hull = |id: &str, health: f32| -> Content {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0), kind: Hull((render_mesh: None))))"#
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0), kind: Hull((render_mesh: None)))"#
             );
-            ron::from_str(&ron).expect("section parses")
+            Content::Section(ron::from_str(&ron).expect("section parses"))
         };
         let all = vec![
             walked("base", &[], &[], vec![hull("base_hull", -1.0)]),
@@ -2884,10 +2907,10 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 })
                 .collect();
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [{}]), kind: {kind}))"#,
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [{}]), kind: {kind})"#,
                 links.join(", ")
             );
-            ron::from_str(&ron).expect("section parses")
+            Content::Section(ron::from_str(&ron).expect("section parses"))
         };
         let intake = |sockets: &[[f32; 3]]| {
             socketed(
@@ -2980,9 +3003,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     fn an_unlaned_exit_is_reported_once_against_its_authoring_bundle() {
         let bay = |id: &str| -> Content {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "base/Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "base/Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0)))"#
             );
-            ron::from_str(&ron).expect("section parses")
+            Content::Section(ron::from_str(&ron).expect("section parses"))
         };
         let all = vec![
             walked("base", &[], &[], vec![bay("base_bay")]),
@@ -3230,7 +3253,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     /// stands at the origin.
     fn one_sector(player: f32, light: f32, radius: f32) -> ScenarioConfig {
         let ron = format!(
-            r#"Scenario((
+            r#"(
             id: "one_sector",
             name: "One Sector",
             description: "",
@@ -3249,7 +3272,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                             kind: Spaceship((
                                 initial_velocity: (0.0, 0.0, 0.0),
                                 controller: Player(()),
-                                design: Inline((sections: [])),
+                                design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                                 inventory: {{}},
                                 lootable: false,
                                 credits: 0,
@@ -3267,12 +3290,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                     ],
                 ),
             ],
-        ))"#
+        )"#
         );
-        let Content::Scenario(scenario) = ron::from_str::<Content>(&ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        let scenario: ScenarioConfig = ron::from_str(&ron).expect("scenario parses");
         scenario
     }
 
@@ -3497,7 +3517,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     /// binding that silently fired the burn as well as the guns.
     #[test]
     fn an_input_overlap_is_found_on_a_player_staged_inside_a_sequence_step() {
-        let ron = r#"Scenario((
+        let ron = r#"(
             id: "staged_player",
             name: "Staged Player",
             description: "",
@@ -3522,7 +3542,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                                                         "guns": [ Keyboard(Space) ],
                                                     },
                                                 )),
-                                                design: Inline((sections: [])),
+                                                design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                                                 inventory: {},
                                                 lootable: false,
                                                 credits: 0,
@@ -3535,11 +3555,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                     ],
                 ),
             ],
-        ))"#;
-        let Content::Scenario(staged) = ron::from_str::<Content>(ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        )"#;
+        let staged: ScenarioConfig = ron::from_str(ron).expect("scenario parses");
 
         let overlaps = scenario_input_overlaps(
             &staged,
@@ -3558,7 +3575,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     /// A player ship of one section of catalog `prototype`, bound to `source`.
     fn bound_player(prototype: &str, source: &str) -> ScenarioConfig {
         let ron = format!(
-            r#"Scenario((
+            r#"(
             id: "bound",
             name: "Bound",
             description: "",
@@ -3581,6 +3598,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                                     sections: [
                                         (id: "part", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "{prototype}")),
                                     ],
+                                    voice: (warn_hull_fraction: 0.3),
                                 )),
                                 inventory: {{}},
                                 lootable: false,
@@ -3590,12 +3608,9 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                     ],
                 ),
             ],
-        ))"#
+        )"#
         );
-        let Content::Scenario(scenario) = ron::from_str::<Content>(&ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        let scenario: ScenarioConfig = ron::from_str(&ron).expect("scenario parses");
         scenario
     }
 

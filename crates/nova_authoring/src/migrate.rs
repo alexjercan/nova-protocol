@@ -39,10 +39,13 @@ use nova_assets::{
     nova_decl, split_hull, split_section,
 };
 use nova_lang::ast::{Decl, NovaFile};
-use nova_modding::prelude::{parse_manifest, serialize_content, serialize_manifest, Content};
+use nova_modding::prelude::{
+    parse_manifest, serialize_content, serialize_manifest, Content, RonAssetType,
+};
 use nova_scenario::prelude::{SectionSource, ShipDesign, ShipDesignSource, StationDesignSource};
 use serde_json::Value;
 
+mod legacy_content;
 mod legacy_look;
 
 /// The id prefix of a local editor project.
@@ -85,7 +88,9 @@ pub fn migrate_dir(dir: &Path) -> Result<Migration, String> {
         }
         // The one reader of RON gameplay: `parse_content` refuses it.
         let bytes = read(path)?;
-        let items = ron::de::from_bytes(&bytes)
+        let items = std::str::from_utf8(&bytes)
+            .map_err(|error| error.to_string())
+            .and_then(|source| legacy_content::read(source).map_err(|error| error.to_string()))
             .or_else(|_| legacy_look::read(&bytes, &mut looks))
             .map_err(|error| format!("{path}: {error}"))?;
         files.push((path.clone(), items));
@@ -216,13 +221,9 @@ fn plan_with_legacy_looks(
         let mut decls = Vec::new();
         let mut ron = Vec::new();
         for item in items {
-            match lowered(item, &mut notes)? {
-                Some((decl, presentation)) => {
-                    decls.push(decl);
-                    ron.extend(presentation);
-                }
-                None => ron.push(item.clone()),
-            }
+            let (decl, asset) = lowered(item, &mut notes)?;
+            decls.extend(decl);
+            ron.extend(asset);
         }
         if decls.is_empty() {
             let bytes = serialize_content(&ron).map_err(|error| format!("{path}: {error}"))?;
@@ -268,27 +269,30 @@ fn plan_with_legacy_looks(
     })
 }
 
-/// The `.nova` declaration of `item` and the RON presentation it leaves, or
-/// `None` for an asset kind, which stays RON.
+/// The `.nova` declaration of `item` and the RON asset it leaves: an asset
+/// kind stays RON whole, a section or hull leaves its presentation.
 fn lowered(
     item: &Content,
     notes: &mut Vec<String>,
-) -> Result<Option<(Decl, Option<Content>)>, String> {
-    Ok(Some(match item {
-        item if !item.is_gameplay() => return Ok(None),
+) -> Result<(Option<Decl>, Option<RonAssetType>), String> {
+    let item = match item.clone().into_ron() {
+        Ok(asset) => return Ok((None, Some(asset))),
+        Err(gameplay) => gameplay,
+    };
+    Ok(match &item {
         Content::Section(config) => {
             let (decl, presentation) = split_section(config)
                 .map_err(|error| format!("section '{}': {error}", config.base.id))?;
             (
-                Decl::Section(decl),
-                Some(Content::SectionPresentation(Box::new(presentation))),
+                Some(Decl::Section(decl)),
+                Some(RonAssetType::SectionPresentation(Box::new(presentation))),
             )
         }
         Content::Ship(ship) => {
             let (decl, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)?;
             (
-                Decl::Ship(decl),
-                Some(Content::ShipPresentation(Box::new(presentation))),
+                Some(Decl::Ship(decl)),
+                Some(RonAssetType::ShipPresentation(Box::new(presentation))),
             )
         }
         Content::Station(station) => {
@@ -305,12 +309,12 @@ fn lowered(
                     .collect::<Vec<_>>()
             ));
             (
-                Decl::Station(decl),
-                Some(Content::ShipPresentation(Box::new(presentation))),
+                Some(Decl::Station(decl)),
+                Some(RonAssetType::ShipPresentation(Box::new(presentation))),
             )
         }
-        other => (nova_decl(other)?, None),
-    }))
+        other => (Some(nova_decl(other)?), None),
+    })
 }
 
 /// Every id a scenario spawns an object under.
@@ -403,7 +407,7 @@ fn renames(
             }
         }
     }
-    for item in items.iter().filter(|item| item.is_gameplay()) {
+    for item in items.iter().filter(|item| is_gameplay(item)) {
         let id = item.id();
         if renames.contains_key(id) {
             continue;
@@ -460,13 +464,10 @@ fn renamed(
 /// `item` with its own id set to `id`.
 fn with_id(item: &Content, id: &str) -> Result<Content, String> {
     let mut value = json(item)?;
-    if let Some(Value::Object(body)) = value
-        .as_object_mut()
-        .and_then(|map| map.values_mut().next())
-    {
+    if let Value::Object(body) = &mut value {
         body.insert("id".to_string(), Value::String(id.to_string()));
     }
-    content(value)
+    content(item, value)
 }
 
 /// Apply catalog styles read from the old RON before renaming their design ids.
@@ -499,7 +500,7 @@ fn style_legacy_spawns(item: Content, looks: &legacy_look::Looks) -> Result<Cont
     {
         let mut value = json(&item)?;
         walk(&mut value, looks);
-        content(value)
+        content(&item, value)
     } else {
         Ok(item)
     }
@@ -595,7 +596,7 @@ fn inline_hulls(item: &Content, hulls: &BTreeMap<String, ShipDesign>) -> Result<
     }
     let mut value = json(item)?;
     walk(&mut value, hulls)?;
-    content(value)
+    content(item, value)
 }
 
 /// The hull a prototype spawn of a hull in `hulls` resolves to, as a design.
@@ -651,12 +652,21 @@ fn inlined(
     Ok(design)
 }
 
-fn json(item: &Content) -> Result<Value, String> {
-    serde_json::to_value(item).map_err(|error| format!("{} '{}': {error}", item.kind(), item.id()))
+/// Whether `item` is a kind `.nova` declares. Every other kind stays RON.
+fn is_gameplay(item: &Content) -> bool {
+    item.clone().into_ron().is_err()
 }
 
-fn content(value: Value) -> Result<Content, String> {
-    serde_json::from_value(value).map_err(|error| error.to_string())
+/// The payload of `item` as JSON, for the string and spawn walks.
+fn json(item: &Content) -> Result<Value, String> {
+    item.to_json()
+        .map_err(|error| format!("{} '{}': {error}", item.kind(), item.id()))
+}
+
+/// `value` decoded as the payload of `item`'s kind.
+fn content(item: &Content, value: Value) -> Result<Content, String> {
+    item.with_json(value)
+        .map_err(|error| format!("{} '{}': {error}", item.kind(), item.id()))
 }
 
 /// The folder of mod `target`: a folder on disk, or an in-repo mod id.
@@ -728,8 +738,13 @@ mod tests {
         };
         let nova = nova_lang::parser::parse_nova(&read(".nova").expect("a .nova file"))
             .expect("the .nova file parses");
+        // The installed loader's own decode: a migrated RON file loads.
         let ron = read(".content.ron").map_or_else(Vec::new, |text| {
-            ron::de::from_str(&text).expect("the RON file parses")
+            nova_modding::prelude::parse_content(text.as_bytes())
+                .expect("the RON file loads")
+                .into_iter()
+                .map(Content::from)
+                .collect()
         });
         (nova.decls, ron)
     }

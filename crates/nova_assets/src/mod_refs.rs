@@ -168,7 +168,8 @@ enum ResourceRef {
 /// its concrete asset path per `scope`. Returns the rewritten owned item; a
 /// `content` with nothing to rewrite is cloned unchanged.
 ///
-/// Generic over the whole content tree: it serializes to a `serde_json::Value`,
+/// Generic over the whole content tree: its payload serializes to a
+/// `serde_json::Value` ([`Content::to_json`]),
 /// rewrites every matching string leaf, and deserializes back, so it catches
 /// EVERY `AssetRef` field (all serialize as bare strings) with no per-field code
 /// and no maintenance as fields are added. The round-trip is lossless - the
@@ -176,14 +177,14 @@ enum ResourceRef {
 /// exact. On the rare (de)serialization failure it logs and returns a clone of
 /// the original, so bad data never panics the merge.
 ///
-/// That failure is UNREACHABLE for RON-authored content (the only thing
-/// `register_bundles` ever feeds): `to_value`/`from_value` only `Err` for
+/// That failure is UNREACHABLE for RON-authored assets (the only thing
+/// `register_bundles` rewrites): the round trip only `Err`s for
 /// programmatically-built configs - an `AssetRef::Handle` (a code default), a
 /// non-authorable `Binding`, or a non-finite `f32` - none of which a parsed
 /// `*.content.ron` produces. When it does fire, the item's refs are left literal
 /// (they fail to load loudly as an unknown source), never silently mis-resolved.
 pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
-    let mut value = match serde_json::to_value(content) {
+    let mut value = match content.to_json() {
         Ok(value) => value,
         Err(err) => {
             bevy::log::error!(
@@ -197,7 +198,7 @@ pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
         // No resource-ref leaf anywhere - skip the deserialize round-trip.
         return content.clone();
     }
-    match serde_json::from_value(value) {
+    match content.with_json(value) {
         Ok(rewritten) => rewritten,
         Err(err) => {
             bevy::log::error!(
@@ -275,7 +276,7 @@ fn parse_leaf(s: &str) -> Option<ResourceRef> {
 /// Every resource ref (`self://` or `dep://`) a content item names.
 fn collect_refs(content: &Content) -> Vec<ResourceRef> {
     let mut out = Vec::new();
-    if let Ok(value) = serde_json::to_value(content) {
+    if let Ok(value) = content.to_json() {
         collect_value(&value, &mut out);
     }
     out
@@ -341,7 +342,7 @@ fn looks_like_bare_asset(s: &str) -> bool {
 /// carries a `self:/` or `dep:/` scheme.
 pub fn bare_asset_refs(content: &Content) -> Vec<String> {
     let mut out = Vec::new();
-    if let Ok(value) = serde_json::to_value(content) {
+    if let Ok(value) = content.to_json() {
         collect_bare(&value, &mut out);
     }
     out.sort();
@@ -362,7 +363,7 @@ pub fn string_leaves(content: &Content) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => collect(&value, &mut out),
         Err(err) => bevy::log::error!("mod content walk: did not serialize ({err})"),
     }
@@ -383,7 +384,7 @@ pub fn names_string(content: &Content, text: &str) -> bool {
             _ => false,
         }
     }
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => holds(&value, text),
         Err(err) => {
             bevy::log::error!("mod content walk: did not serialize ({err})");
@@ -412,7 +413,7 @@ pub fn prototype_refs(content: &Content) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => collect(&value, &mut out),
         Err(err) => bevy::log::error!("mod content walk: did not serialize ({err})"),
     }
@@ -526,11 +527,11 @@ fn rebuilt(
     content: &Content,
     walk: impl FnOnce(&mut serde_json::Value) -> bool,
 ) -> Result<Content, String> {
-    let mut value = serde_json::to_value(content).map_err(|error| error.to_string())?;
+    let mut value = content.to_json().map_err(|error| error.to_string())?;
     if !walk(&mut value) {
         return Ok(content.clone());
     }
-    serde_json::from_value(value).map_err(|error| error.to_string())
+    content.with_json(value).map_err(|error| error.to_string())
 }
 
 fn collect_bare(value: &serde_json::Value, out: &mut Vec<String>) {
@@ -713,11 +714,11 @@ mod tests {
     fn a_labeled_glb_ref_validates_against_the_bare_file() {
         // A section render mesh with a `#Scene0` label: validation strips the
         // label, rewrite keeps it.
-        let ron = r#"Section((
+        let ron = r#"(
             base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0),
             kind: Hull((render_mesh: Some("self://models/hull.glb#Scene0"))),
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("section parses");
+        )"#;
+        let content = Content::Section(ron::from_str(ron).expect("section parses"));
         let declared = vec!["models/hull.glb".to_string()];
         assert!(
             resource_ref_violations(&content, &self_only_scope("mods/example", &declared))
@@ -725,7 +726,7 @@ mod tests {
             "the bare file path satisfies the label-bearing ref"
         );
         let rewritten = rewrite_refs(&content, &self_only_scope("mods/example", &declared));
-        let ron_out = ron::to_string(&rewritten).expect("re-serializes");
+        let ron_out = rewritten.to_json().expect("re-serializes").to_string();
         assert!(
             ron_out.contains("mods/example/models/hull.glb#Scene0"),
             "the rewrite keeps the #Scene0 label: {ron_out}"
@@ -737,7 +738,7 @@ mod tests {
     /// the mesh/effect/ammo options are omitted.
     fn turret_section_with_fire_sound(reference: &str) -> Content {
         let ron = format!(
-            r#"Section((
+            r#"(
                 base: (id: "mod_turret", name: "Mod Turret", description: "", health: 100.0, density: 1.0),
                 kind: Turret((
                     ammo: "base/PdcRound",
@@ -749,9 +750,9 @@ mod tests {
                     bullet_damage: 4.0, bullet_kind: Kinetic,
                     fire_sound: Some("{reference}"),
                 )),
-            ))"#
+            )"#
         );
-        ron::from_str(&ron).expect("turret section parses")
+        Content::Section(ron::from_str(&ron).expect("turret section parses"))
     }
 
     /// F56: `register_bundles` only turned a violation into a gate-blocking
@@ -842,16 +843,16 @@ mod tests {
     /// A scenario whose skybox references dependency `art`'s texture.
     fn scenario_with_dep_ref(reference: &str) -> Content {
         let ron = format!(
-            r#"Scenario((
+            r#"(
                 id: "consumer",
                 name: "Consumer",
                 description: "",
                 cubemap: "{reference}",
                 world: Void((interface: [Map, Hull, Inventory])),
                 events: [],
-            ))"#
+            )"#
         );
-        ron::from_str(&ron).expect("scenario parses")
+        Content::Scenario(ron::from_str(&ron).expect("scenario parses"))
     }
 
     /// A scope declaring dependency `art` with the given availability/resources.
@@ -1005,7 +1006,7 @@ mod tests {
 
     #[test]
     fn story_message_icon_refs_rewrite_and_validate_like_other_assets() {
-        let ron = r#"Scenario((
+        let ron = r#"(
             id: "comms_icons",
             name: "Comms Icons",
             description: "",
@@ -1025,8 +1026,8 @@ mod tests {
                     )),
                 ]),
             ],
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("scenario content parses");
+        )"#;
+        let content = Content::Scenario(ron::from_str(ron).expect("scenario content parses"));
         let declared: HashSet<String> = HashSet::new();
         let self_resources = vec![
             "textures/sky.png".to_string(),
@@ -1157,11 +1158,11 @@ mod tests {
 
     #[test]
     fn a_bare_labeled_model_ref_is_flagged() {
-        let ron = r#"Section((
+        let ron = r#"(
             base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0),
             kind: Hull((render_mesh: Some("gltf/hull-01.glb#Scene0"))),
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("section parses");
+        )"#;
+        let content = Content::Section(ron::from_str(ron).expect("section parses"));
         assert_eq!(
             bare_asset_refs(&content),
             vec!["gltf/hull-01.glb#Scene0".to_string()],

@@ -113,6 +113,42 @@ fn target_mode_lints_one_mod_in_repo_or_external() {
     );
 }
 
+/// A mod from before `.nova` keeps its gameplay in RON. Lint reports that file
+/// as one Error that names the kind and `content migrate`, as the load refuses
+/// it, rather than stop the walk.
+#[test]
+fn a_ron_gameplay_file_is_a_lint_error_that_names_content_migrate() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let dir = tmp.path().join("old-mod");
+    std::fs::create_dir_all(&dir).expect("mod dir");
+    std::fs::write(
+        dir.join("old-mod.bundle.ron"),
+        r#"(content: ["old.content.ron"], meta: (name: "Old Mod", version: "0.1.0"))"#,
+    )
+    .expect("bundle");
+    std::fs::write(
+        dir.join("old.content.ron"),
+        r#"[Item((id: "old_mod/core", name: "Core"))]"#,
+    )
+    .expect("content");
+
+    let issues = nova_authoring::lint_walk::lint_target(&dir);
+    let errors: Vec<_> = issues
+        .iter()
+        .filter(|(_, issue)| issue.severity == LintSeverity::Error)
+        .collect();
+    assert_eq!(errors.len(), 1, "{issues:?}");
+    let (bundle, issue) = errors[0];
+    assert_eq!(bundle, "old-mod");
+    assert_eq!(issue.scenario, "old.content.ron");
+    assert!(
+        issue.message.contains("`Item` is not a RON asset kind")
+            && issue.message.contains("content migrate"),
+        "{}",
+        issue.message
+    );
+}
+
 /// A mod DECLARES its own balance acknowledgments beside its manifest, and the
 /// linter resolves them from the bundle it is linting - no list in this
 /// repository names anybody's content.

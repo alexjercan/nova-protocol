@@ -254,8 +254,11 @@ scenario my_mod/first_mission {
 }
 ```
 
-A `*.content.ron` file is a RON list of asset items: presentations, styles,
-campaigns, lessons, UI themes and music tracks. A `.nova`
+A `*.content.ron` file is a RON list of asset items. The kinds are
+`SectionPresentation`, `ShipPresentation`, `AsteroidPresentation`, `Campaign`,
+`Style`, `Lesson`, `UiTheme` and `MusicTrack`. Any other tag fails lint and
+load with `` `<Kind>` is not a RON asset kind `` and the `content migrate`
+command to run. A `.nova`
 section needs a `SectionPresentation` of its id for its mesh and sounds, and
 a `.nova` ship or station needs a `ShipPresentation` (see
 [Sections](../sections/) and [Ships](../ships/)):
@@ -264,7 +267,9 @@ a `.nova` ship or station needs a `ShipPresentation` (see
 [
     SectionPresentation((
         id: "my_mod/hull",
-        render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
+        kind: Hull((
+            render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
+        )),
     )),
     Campaign((
         id: "my_campaign",

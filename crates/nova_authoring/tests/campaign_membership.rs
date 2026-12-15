@@ -26,7 +26,11 @@ fn base_content() -> Vec<Content> {
         .into_iter()
         .map(Content::Scenario)
         .collect();
-    base.extend(generation::build_campaign_content());
+    base.extend(
+        generation::build_campaign_content()
+            .into_iter()
+            .map(Content::from),
+    );
     base
 }
 

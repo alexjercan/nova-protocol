@@ -4,7 +4,6 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::AssetRef;
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::serialize_content;
 use nova_scenario::prelude::{
     AnchorConfig, BaseScenarioObjectConfig, CinematicActionConfig, EntityFilterConfig, EventConfig,
     EventFilterConfig, InterfaceFeatureType, NextScenarioActionConfig, ObjectiveActionConfig,
@@ -735,7 +734,7 @@ fn editing_a_design_leaves_its_instances_untouched() {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Ship(ship) => Some(serialize_content(&[Content::Ship(ship.clone())])),
+                Content::Ship(ship) => Some(Content::Ship(ship.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the design")
@@ -745,9 +744,7 @@ fn editing_a_design_leaves_its_instances_untouched() {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Scenario(range) => {
-                    Some(serialize_content(&[Content::Scenario(range.clone())]))
-                }
+                Content::Scenario(range) => Some(Content::Scenario(range.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the range")
@@ -763,7 +760,7 @@ fn editing_a_design_leaves_its_instances_untouched() {
         range(&before),
         range(&after),
         "an instance names its design and carries no copy of it, so the range \
-         is byte-identical across an edit to the design it points at"
+         is identical across an edit to the design it points at"
     );
 }
 

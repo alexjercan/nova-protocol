@@ -1,39 +1,19 @@
-//! RON scenario/mod format for Nova Protocol.
+//! The installed mod file formats of Nova Protocol and their loaders.
 //!
-//! This crate is the authoring surface of the modding language. It loads a
-//! single uniform content format:
-//! - `*.content.ron` -> [`ContentAsset`], a RON `Vec<`[`Content`]`>` where each
-//!   item carries its KIND as a data flag (`Section((..))` / `Scenario((..))`).
+//! - `*.nova` -> [`NovaFileAsset`]: a mod's gameplay, parsed by `nova_lang`.
+//! - `*.content.ron` -> [`ContentAsset`]: a RON `Vec<`[`RonAssetType`]`>`, the
+//!   assets a mod authors beside its gameplay. Each item carries its kind as
+//!   a data flag (`SectionPresentation((..))` / `Campaign((..))`).
+//! - `*.bundle.ron` -> [`BundleAsset`]: a manifest and the handles of the
+//!   content files it lists.
 //!
-//! A [`Content`] item is one of:
-//! - [`Content::Section`] - a [`SectionConfig`] prototype,
-//! - [`Content::SectionPresentation`] / [`Content::AsteroidPresentation`] /
-//!   [`Content::ShipPresentation`] - the RON look of a `.nova` section,
-//!   asteroid, or ship or station,
-//! - [`Content::Scenario`] - a [`ScenarioConfig`],
-//! - [`Content::Campaign`] - a [`CampaignConfig`], the ordered scenario-id
-//!   mapping the Scenarios picker groups and launches by,
-//! - [`Content::Style`] - a [`ShipStyleConfig`], the look a ship's derived skin
-//!   wears: materials per surface role plus the decoration it scatters,
-//! - [`Content::Palette`] - a [`FactionPaletteConfig`], one civilization's hull
-//!   colours per role,
-//! - [`Content::Ship`] - a [`ShipDesignPrototype`], a whole hull a scenario spawns by id,
-//! - [`Content::Lesson`] - a [`Lesson`], one screen of the training handbook,
-//! - [`Content::UiTheme`] - a [`UiThemeConfig`], one look the whole UI paints in,
-//! - [`Content::Item`] - an [`ItemDesign`], a thing a ship carries and trades,
-//! - [`Content::Station`] - a [`StationDesignPrototype`], a parked hull a scenario spawns by id,
-//! - [`Content::StartRole`] - a [`StartRole`], one New Game start: a hull and a kit,
-//! - [`Content::Cargo`] - a named table of starting items and credits,
-//! - [`Content::ResearchNode`] - a [`ResearchNodeDesign`], one node of the station research tree.
+//! A RON file holds no gameplay. An item kind that is not a [`RonAssetType`]
+//! variant fails the load with [`ModdingLoaderError::NotRonAsset`]; a mod
+//! from before `.nova` runs the offline `content migrate` once.
 //!
-//! The kind lives IN the RON structure (an externally-tagged enum), so ONE
-//! loader reads any content file and a downstream router (`nova_assets`'s
-//! `register_bundles`) dispatches each item into its id-keyed registry
-//! (`GameSections` / `GameScenarios` / `GameCampaigns`). A single file may mix
-//! kinds.
-//!
-//! The config trees are `serde` under nova_scenario's / nova_gameplay's `serde`
-//! features (which this crate enables), so the loader is a pure RON decode.
+//! [`Content`] is the in-memory union the merge, lint and editor route: every
+//! RON asset kind plus the gameplay kinds the `.nova` compiler projects. It is
+//! not a file format and has no serde form of its own.
 //!
 //! Asset references inside the configs (section render meshes, particle effects,
 //! the skybox cubemap, asteroid textures) are authored as paths and stay as paths
@@ -41,9 +21,6 @@
 //! [`AssetRef`](nova_gameplay::prelude::AssetRef) that resolves to a live `Handle`
 //! lazily at spawn time through the `AssetServer`. So the loader does not touch the
 //! `AssetServer`/`LoadContext`; it just deserializes.
-//!
-//! Downstream (`nova_assets`) drives the actual load of `assets/**/*.content.ron`
-//! and routes each item into `GameScenarios` / `GameSections`.
 #![warn(missing_docs)]
 
 use bevy::{
@@ -84,23 +61,24 @@ pub mod prelude {
         serialize_content, serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader,
         BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, Content, ContentAsset,
         ContentAssetLoader, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
-        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, BASE_MOD_ID,
+        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, RonAssetType,
+        BASE_MOD_ID,
     };
 }
 
-/// A single piece of authored content, with its KIND as a data flag.
+/// One item of a mod's content, as the merge, lint and editor route it: a
+/// RON asset ([`RonAssetType`]) or a gameplay declaration the `.nova`
+/// compiler projects.
 ///
-/// A content file is a RON `Vec<Content>`; this externally-tagged enum makes the
-/// kind explicit in the data (`Section((..))` / `Scenario((..))`) so one loader
-/// reads any file and a router dispatches each item into its registry. Adding a
-/// kind is one variant here plus one router arm downstream - no new loader or
-/// asset type.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// In memory only. A `*.content.ron` file holds [`RonAssetType`] items and
+/// gameplay comes from `.nova`, so this enum has no serde form; the ref
+/// walks reach a payload through [`Content::to_json`] and
+/// [`Content::with_json`].
+#[derive(Clone, Debug)]
 pub enum Content {
     /// A section-prototype ([`SectionConfig`]) the ships reference by id -
     /// registers into `GameSections`. Boxed so the enum is not sized by its
-    /// largest payload (`Box<T>` serializes exactly like `T`, so the RON
-    /// wire shape is unchanged - the content parity tests pin that).
+    /// largest payload.
     Section(Box<SectionConfig>),
     /// A [`SectionPresentation`]: the meshes, sounds, effects and turret rig
     /// of one `.nova` section, keyed by the section id. `.nova` authors only
@@ -327,33 +305,102 @@ impl Content {
         }
     }
 
-    /// Whether this item is gameplay, which a mod declares in `.nova` (D5).
-    /// [`parse_content`] refuses it in a RON file; `content migrate` moves it.
-    pub fn is_gameplay(&self) -> bool {
-        match self {
-            Content::Item(_)
-            | Content::Recipe(_)
-            | Content::ResearchNode(_)
-            | Content::HullRepair(_)
-            | Content::Palette(_)
-            | Content::Job(_)
-            | Content::StartRole(_)
-            | Content::Encounter(_)
+    /// This item as a RON asset, or itself back for a gameplay kind, which
+    /// only `.nova` declares.
+    ///
+    /// # Errors
+    /// The item is gameplay.
+    pub fn into_ron(self) -> Result<RonAssetType, Content> {
+        Ok(match self {
+            Content::SectionPresentation(payload) => RonAssetType::SectionPresentation(payload),
+            Content::AsteroidPresentation(payload) => RonAssetType::AsteroidPresentation(payload),
+            Content::ShipPresentation(payload) => RonAssetType::ShipPresentation(payload),
+            Content::Campaign(payload) => RonAssetType::Campaign(payload),
+            Content::Style(payload) => RonAssetType::Style(payload),
+            Content::Lesson(payload) => RonAssetType::Lesson(payload),
+            Content::UiTheme(payload) => RonAssetType::UiTheme(payload),
+            Content::MusicTrack(payload) => RonAssetType::MusicTrack(payload),
+            gameplay @ (Content::Section(_)
             | Content::Scenario(_)
-            | Content::Consumable(_)
-            | Content::Section(_)
+            | Content::Palette(_)
             | Content::Ship(_)
+            | Content::Item(_)
             | Content::Station(_)
-            | Content::Cargo(_) => true,
-            Content::Style(_)
-            | Content::SectionPresentation(_)
-            | Content::AsteroidPresentation(_)
-            | Content::ShipPresentation(_)
-            | Content::Campaign(_)
-            | Content::Lesson(_)
-            | Content::UiTheme(_)
-            | Content::MusicTrack(_) => false,
+            | Content::StartRole(_)
+            | Content::Job(_)
+            | Content::Cargo(_)
+            | Content::HullRepair(_)
+            | Content::Recipe(_)
+            | Content::Consumable(_)
+            | Content::ResearchNode(_)
+            | Content::Encounter(_)) => return Err(gameplay),
+        })
+    }
+
+    /// The payload's serde form, for a walk over its strings.
+    ///
+    /// # Errors
+    /// The payload does not serialize.
+    pub fn to_json(&self) -> Result<serde_json::Value, serde_json::Error> {
+        match self {
+            Content::Section(payload) => serde_json::to_value(payload),
+            Content::SectionPresentation(payload) => serde_json::to_value(payload),
+            Content::AsteroidPresentation(payload) => serde_json::to_value(payload),
+            Content::ShipPresentation(payload) => serde_json::to_value(payload),
+            Content::Scenario(payload) => serde_json::to_value(payload),
+            Content::Campaign(payload) => serde_json::to_value(payload),
+            Content::Style(payload) => serde_json::to_value(payload),
+            Content::Palette(payload) => serde_json::to_value(payload),
+            Content::Ship(payload) => serde_json::to_value(payload),
+            Content::Lesson(payload) => serde_json::to_value(payload),
+            Content::UiTheme(payload) => serde_json::to_value(payload),
+            Content::Item(payload) => serde_json::to_value(payload),
+            Content::Station(payload) => serde_json::to_value(payload),
+            Content::StartRole(payload) => serde_json::to_value(payload),
+            Content::Job(payload) => serde_json::to_value(payload),
+            Content::Cargo(payload) => serde_json::to_value(payload),
+            Content::HullRepair(payload) => serde_json::to_value(payload),
+            Content::Recipe(payload) => serde_json::to_value(payload),
+            Content::Consumable(payload) => serde_json::to_value(payload),
+            Content::ResearchNode(payload) => serde_json::to_value(payload),
+            Content::Encounter(payload) => serde_json::to_value(payload),
+            Content::MusicTrack(payload) => serde_json::to_value(payload),
         }
+    }
+
+    /// An item of this kind whose payload is `value`: the [`to_json`] form of
+    /// a payload after a walk changed it.
+    ///
+    /// # Errors
+    /// `value` is not a payload of this kind.
+    ///
+    /// [`to_json`]: Content::to_json
+    pub fn with_json(&self, value: serde_json::Value) -> Result<Content, serde_json::Error> {
+        use serde_json::from_value as payload;
+        Ok(match self {
+            Content::Section(_) => Content::Section(payload(value)?),
+            Content::SectionPresentation(_) => Content::SectionPresentation(payload(value)?),
+            Content::AsteroidPresentation(_) => Content::AsteroidPresentation(payload(value)?),
+            Content::ShipPresentation(_) => Content::ShipPresentation(payload(value)?),
+            Content::Scenario(_) => Content::Scenario(payload(value)?),
+            Content::Campaign(_) => Content::Campaign(payload(value)?),
+            Content::Style(_) => Content::Style(payload(value)?),
+            Content::Palette(_) => Content::Palette(payload(value)?),
+            Content::Ship(_) => Content::Ship(payload(value)?),
+            Content::Lesson(_) => Content::Lesson(payload(value)?),
+            Content::UiTheme(_) => Content::UiTheme(payload(value)?),
+            Content::Item(_) => Content::Item(payload(value)?),
+            Content::Station(_) => Content::Station(payload(value)?),
+            Content::StartRole(_) => Content::StartRole(payload(value)?),
+            Content::Job(_) => Content::Job(payload(value)?),
+            Content::Cargo(_) => Content::Cargo(payload(value)?),
+            Content::HullRepair(_) => Content::HullRepair(payload(value)?),
+            Content::Recipe(_) => Content::Recipe(payload(value)?),
+            Content::Consumable(_) => Content::Consumable(payload(value)?),
+            Content::ResearchNode(_) => Content::ResearchNode(payload(value)?),
+            Content::Encounter(_) => Content::Encounter(payload(value)?),
+            Content::MusicTrack(_) => Content::MusicTrack(payload(value)?),
+        })
     }
 
     /// This item as a declaration a `.nova` override may target, or `None`
@@ -406,15 +453,57 @@ impl Content {
     }
 }
 
+/// One item of a `*.content.ron` file: an asset a mod authors beside its
+/// `.nova` gameplay.
+///
+/// An externally tagged enum, so the kind is in the data
+/// (`SectionPresentation((..))`). The only serde form of mod content: a kind
+/// not listed here, such as a pre-`.nova` `Scenario((..))`, fails the decode
+/// ([`ModdingLoaderError::NotRonAsset`]).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum RonAssetType {
+    /// See [`Content::SectionPresentation`].
+    SectionPresentation(Box<SectionPresentation>),
+    /// See [`Content::AsteroidPresentation`].
+    AsteroidPresentation(AsteroidPresentation),
+    /// See [`Content::ShipPresentation`].
+    ShipPresentation(Box<ShipPresentation>),
+    /// See [`Content::Campaign`].
+    Campaign(CampaignConfig),
+    /// See [`Content::Style`].
+    Style(ShipStyleConfig),
+    /// See [`Content::Lesson`].
+    Lesson(Lesson),
+    /// See [`Content::UiTheme`].
+    UiTheme(Box<UiThemeConfig>),
+    /// See [`Content::MusicTrack`].
+    MusicTrack(MusicTrackDesign),
+}
+
+impl From<RonAssetType> for Content {
+    fn from(asset: RonAssetType) -> Self {
+        match asset {
+            RonAssetType::SectionPresentation(payload) => Content::SectionPresentation(payload),
+            RonAssetType::AsteroidPresentation(payload) => Content::AsteroidPresentation(payload),
+            RonAssetType::ShipPresentation(payload) => Content::ShipPresentation(payload),
+            RonAssetType::Campaign(payload) => Content::Campaign(payload),
+            RonAssetType::Style(payload) => Content::Style(payload),
+            RonAssetType::Lesson(payload) => Content::Lesson(payload),
+            RonAssetType::UiTheme(payload) => Content::UiTheme(payload),
+            RonAssetType::MusicTrack(payload) => Content::MusicTrack(payload),
+        }
+    }
+}
+
 /// The content of one `*.content.ron` file: a thin [`Asset`] wrapper around a
-/// `Vec` of [`Content`] items.
+/// `Vec` of [`RonAssetType`] items.
 ///
 /// [`Asset`] is implemented by hand rather than derived: the derive would try to
 /// walk the wrapped configs for `Handle` dependencies, but asset references are
 /// [`AssetRef`](nova_gameplay::prelude::AssetRef) paths that resolve lazily at
 /// spawn, so this asset declares no dependencies of its own.
 #[derive(TypePath, Clone, Debug)]
-pub struct ContentAsset(pub Vec<Content>);
+pub struct ContentAsset(pub Vec<RonAssetType>);
 
 impl VisitAssetDependencies for ContentAsset {
     fn visit_dependencies(&self, _visit: &mut impl FnMut(UntypedAssetId)) {}
@@ -503,13 +592,13 @@ pub enum ModdingLoaderError {
     /// A bundle manifest lists a content path that resolves outside the
     /// bundle's asset source, such as `../../x.content.ron` in a mod.
     EscapingContentPath(String),
-    /// A RON content file declares gameplay, which only `.nova` declares.
-    /// Holds the kind and id of the first such item.
-    RonGameplay {
-        /// [`Content::kind`] of the item.
-        kind: &'static str,
-        /// [`Content::id`] of the item.
-        id: String,
+    /// A RON content file holds an item kind that is not a [`RonAssetType`]:
+    /// pre-`.nova` gameplay, or a typo.
+    NotRonAsset {
+        /// The kind as written.
+        found: String,
+        /// Where it stands in the file, as `line:column`.
+        at: String,
     },
 }
 
@@ -525,10 +614,10 @@ impl std::fmt::Display for ModdingLoaderError {
             ModdingLoaderError::EscapingContentPath(path) => {
                 write!(f, "bundle content path '{path}' leaves its asset source")
             }
-            ModdingLoaderError::RonGameplay { kind, id } => write!(
+            ModdingLoaderError::NotRonAsset { found, at } => write!(
                 f,
-                "RON {kind} '{id}' is gameplay, which a mod declares in .nova; \
-                 run `content migrate --target <mod>` once"
+                "{at}: `{found}` is not a RON asset kind; gameplay is declared in .nova, \
+                 and a mod from before .nova runs `content migrate --target <mod>` once"
             ),
         }
     }
@@ -541,7 +630,7 @@ impl std::error::Error for ModdingLoaderError {
             ModdingLoaderError::Ron(err) => Some(err),
             ModdingLoaderError::Utf8(err) => Some(err),
             ModdingLoaderError::Nova(err) => Some(err),
-            ModdingLoaderError::EscapingContentPath(_) | ModdingLoaderError::RonGameplay { .. } => {
+            ModdingLoaderError::EscapingContentPath(_) | ModdingLoaderError::NotRonAsset { .. } => {
                 None
             }
         }
@@ -592,7 +681,7 @@ pub fn pretty_config() -> ron::ser::PrettyConfig {
 /// Here rather than in the offline authoring tool because the editor writes
 /// content files too, and two writers with two formatters would produce two
 /// dialects of one format.
-pub fn serialize_content(content: &[Content]) -> Result<String, ron::Error> {
+pub fn serialize_content(content: &[RonAssetType]) -> Result<String, ron::Error> {
     let body = ron::ser::to_string_pretty(&content, pretty_config())?;
     Ok(format!("{body}\n"))
 }
@@ -607,17 +696,20 @@ pub fn serialize_manifest(manifest: &BundleManifest) -> Result<String, ron::Erro
 /// does, for callers that hold the bytes rather than an asset path.
 ///
 /// # Errors
-/// The bytes are not a RON `Vec<Content>`, or an item is gameplay
-/// ([`Content::is_gameplay`]).
-pub fn parse_content(bytes: &[u8]) -> Result<Vec<Content>, ModdingLoaderError> {
-    let items: Vec<Content> = ron::de::from_bytes(bytes)?;
-    if let Some(item) = items.iter().find(|item| item.is_gameplay()) {
-        return Err(ModdingLoaderError::RonGameplay {
-            kind: item.kind(),
-            id: item.id().to_string(),
-        });
-    }
-    Ok(items)
+/// The bytes are not a RON `Vec<RonAssetType>`. An item kind that is not a
+/// [`RonAssetType`] is [`ModdingLoaderError::NotRonAsset`].
+pub fn parse_content(bytes: &[u8]) -> Result<Vec<RonAssetType>, ModdingLoaderError> {
+    ron::de::from_bytes(bytes).map_err(|error| match error.code {
+        ron::Error::NoSuchEnumVariant {
+            found,
+            outer: Some(outer),
+            ..
+        } if outer == "RonAssetType" => ModdingLoaderError::NotRonAsset {
+            found,
+            at: format!("{}:{}", error.span.start.line, error.span.start.col),
+        },
+        _ => ModdingLoaderError::Ron(error),
+    })
 }
 
 /// Decode a `*.bundle.ron` file body, for callers that hold the bytes rather
@@ -906,66 +998,29 @@ impl Plugin for NovaModdingPlugin {
 mod tests {
     use super::*;
 
-    /// A `*.content.ron` body mixing a `Section((..))` and a `Scenario((..))`
-    /// decodes into a `Vec<Content>` of length 2, with the kind flag driving
-    /// which variant each item becomes. (The full nested-tree decode of each
-    /// config is covered by nova_scenario's / nova_gameplay's own RON round-trip
-    /// tests; here we only pin the loader's `Vec<Content>` decode path and the
-    /// externally-tagged `Section`/`Scenario` mapping.)
+    /// A `*.content.ron` body decodes each item by its kind flag, in file
+    /// order.
     #[test]
-    fn mixed_content_ron_decodes() {
+    fn a_ron_asset_file_decodes_each_item_by_its_kind() {
         let ron = r#"[
-            Section((
-                base: (
-                    id: "basic_hull_section",
-                    name: "Basic Hull",
-                    description: "a hull",
-                    health: 100.0,
-                    density: 1.0,
-
-                ),
-                kind: Hull((
-                    render_mesh: Some("gltf/hull-01.glb#Scene0"),
-                )),
-            )),
-            Scenario((
-                id: "demo",
-                name: "Demo",
-                description: "a tiny scenario",
-                cubemap: "scenarios/space.cube.png",
-                world: Void((interface: [Map, Hull, Inventory])),
-                events: [],
+            SectionPresentation((
+                id: "demo/hull",
+                kind: Hull((render_mesh: Some("gltf/hull-01.glb#Scene0"))),
             )),
             Campaign((
                 id: "demo_campaign",
                 name: "Demo Campaign",
-                scenarios: ["demo", "demo_two"],
+                scenarios: ["demo/demo", "demo/two"],
             )),
         ]"#;
 
-        let items: Vec<Content> =
-            ron::de::from_bytes(ron.as_bytes()).expect("content RON should decode");
-        assert_eq!(items.len(), 3);
-        match &items[0] {
-            Content::Section(section) => assert_eq!(section.base.id, "basic_hull_section"),
-            other => panic!("expected a Section, got {other:?}"),
-        }
-        match &items[1] {
-            Content::Scenario(scenario) => {
-                assert_eq!(scenario.id, "demo");
-                assert!(scenario.events.is_empty());
-                assert_eq!(scenario.cubemap.path(), Some("scenarios/space.cube.png"));
-            }
-            other => panic!("expected a Scenario, got {other:?}"),
-        }
-        match &items[2] {
-            Content::Campaign(campaign) => {
-                assert_eq!(campaign.id, "demo_campaign");
-                assert_eq!(campaign.name, "Demo Campaign");
-                assert_eq!(campaign.scenarios, vec!["demo", "demo_two"]);
-            }
-            other => panic!("expected a Campaign, got {other:?}"),
-        }
+        let items = parse_content(ron.as_bytes()).expect("asset RON decodes");
+
+        assert!(matches!(
+            &items[..],
+            [RonAssetType::SectionPresentation(hull), RonAssetType::Campaign(campaign)]
+                if hull.id == "demo/hull" && campaign.scenarios == ["demo/demo", "demo/two"]
+        ));
     }
 
     /// What [`serialize_content`] writes is what [`parse_content`] reads, and
@@ -974,8 +1029,8 @@ mod tests {
     /// itself is a save that diffs on every write.
     #[test]
     fn a_written_content_file_reads_back_and_writes_the_same_twice() {
-        let written: Vec<Content> = ron::de::from_str(
-            r#"[Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo/demo"]))]"#,
+        let written = parse_content(
+            br#"[Campaign((id: "demo_campaign", name: "Demo", scenarios: ["demo/demo"]))]"#,
         )
         .expect("campaign RON");
 
@@ -984,7 +1039,7 @@ mod tests {
 
         assert_eq!(read.len(), 1);
         match &read[0] {
-            Content::Campaign(campaign) => assert_eq!(campaign.id, "demo_campaign"),
+            RonAssetType::Campaign(campaign) => assert_eq!(campaign.id, "demo_campaign"),
             other => panic!("expected a Campaign, got {other:?}"),
         }
         assert_eq!(serialize_content(&read).expect("re-serialize"), body);
@@ -992,7 +1047,7 @@ mod tests {
     }
 
     /// A mod declares gameplay in `.nova`; a RON content file that still
-    /// holds a scenario is refused with the id and the migrate command.
+    /// holds a scenario is refused where it stands, with the migrate command.
     #[test]
     fn a_ron_content_file_with_gameplay_is_refused_and_names_migrate() {
         let ron = r#"[
@@ -1010,10 +1065,14 @@ mod tests {
         let fault = parse_content(ron.as_bytes()).expect_err("gameplay RON is refused");
 
         let message = fault.to_string();
-        assert!(matches!(
-            fault,
-            ModdingLoaderError::RonGameplay { kind: "scenario", ref id } if id == "demo"
-        ));
+        assert!(
+            matches!(
+                fault,
+                ModdingLoaderError::NotRonAsset { ref found, ref at }
+                    if found == "Scenario" && at == "3:13"
+            ),
+            "{message}"
+        );
         assert!(message.contains("content migrate"), "{message}");
     }
 

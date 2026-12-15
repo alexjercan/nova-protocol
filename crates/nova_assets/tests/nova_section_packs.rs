@@ -176,15 +176,15 @@ fn write_refit_mod(root: &Path, section_id: &str) {
 }
 
 /// A RON section is gameplay, which a mod declares in `.nova`: the old mod's
-/// bundle fails to load, which disables it, and the reason names the section
-/// and `content migrate`.
+/// bundle fails to load, which disables it, and the reason names the kind
+/// where the file holds it and `content migrate`.
 #[test]
 fn a_mod_with_a_ron_section_fails_to_load_and_names_content_migrate() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_refit_mod(tmp.path(), "refit/plate");
     let reason = bundle_load_failure(tmp.path(), "mods/refit/refit.bundle.ron");
     assert!(
-        reason.contains("RON section 'refit/plate' is gameplay"),
+        reason.contains("`Section` is not a RON asset kind"),
         "{reason}"
     );
     assert!(reason.contains("content migrate"), "{reason}");

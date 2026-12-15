@@ -37,8 +37,10 @@ fn content() -> Vec<Content> {
     let mut content: Vec<Content> = ron
         .iter()
         .flat_map(|file| {
-            ron::de::from_bytes::<Vec<Content>>(&std::fs::read(root.join(file)).unwrap())
+            nova_modding::prelude::parse_content(&std::fs::read(root.join(file)).unwrap())
                 .unwrap_or_else(|error| panic!("{file}: {error}"))
+                .into_iter()
+                .map(Content::from)
         })
         .collect();
     let presentations = content.clone();

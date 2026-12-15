@@ -40,8 +40,7 @@ use nova_modding::prelude::{
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
     GameStationDesigns, GlobalEventHandlers, MusicTrackDesign, NewGameStart, RockDesigns,
-    ScenarioConfig, SectionSource, ShipDesignPrototype, StartRole, StationDesignPrototype,
-    TrainingStart,
+    ScenarioConfig, ShipDesignPrototype, StartRole, StationDesignPrototype, TrainingStart,
 };
 use nova_ship::prelude::*;
 use nova_training::prelude::{Lesson, LessonSeverity, TrainingCatalog};
@@ -84,13 +83,9 @@ use crate::{
 /// re-triggers this system when the load lands, and a `DownloadedMods` change
 /// (install/uninstall) re-triggers it too.
 ///
-/// Every section a loaded enabled bundle carries passes
-/// [`lint_section_config`](nova_scenario::prelude::lint_section_config), and
-/// every ship design it carries passes
-/// [`section_id_errors`](nova_scenario::prelude::section_id_errors), and every
-/// inline section of its ships and station hulls passes
-/// [`lint_strip_keep`](nova_scenario::prelude::lint_strip_keep), and every
-/// bundle passes the item and recipe rule
+/// Every `.nova` section a loaded enabled bundle declares passes
+/// [`lint_section_config`](nova_scenario::prelude::lint_section_config) at
+/// projection, and every bundle passes the item and recipe rule
 /// ([`item_pack_faults`](crate::items::item_pack_faults)), before anything is
 /// published, used or not, and the finding is charged to the bundle that
 /// authored it. Two unrelated bundles that define one item id are both
@@ -192,6 +187,22 @@ pub fn register_bundles(
         ordered.push((active.id, handle));
     }
 
+    // Each bundle's loaded RON assets, as the content the gate and the item
+    // rule read beside its projected `.nova` content.
+    let ron_items: HashMap<&str, Vec<Content>> = ordered
+        .iter()
+        .filter_map(|(mod_id, handle)| {
+            let bundle = bundles.get(*handle)?;
+            let items = bundle
+                .content
+                .iter()
+                .filter_map(|handle| contents.get(handle))
+                .flat_map(|content| content.0.iter().cloned().map(Content::from))
+                .collect();
+            Some((*mod_id, items))
+        })
+        .collect();
+
     // The section gate. It runs before the dependency graph and the flatten,
     // so a refused mod is out of this pass entirely: its refs resolve nowhere
     // and its content reaches no registry.
@@ -230,12 +241,7 @@ pub fn register_bundles(
                 dependencies: &bundle.meta.dependencies,
                 nova,
                 missing,
-                ron: bundle
-                    .content
-                    .iter()
-                    .filter_map(|handle| contents.get(handle))
-                    .flat_map(|content| content.0.iter())
-                    .collect(),
+                ron: ron_items.get(mod_id).into_iter().flatten().collect(),
             })
         })
         .collect();
@@ -248,11 +254,10 @@ pub fn register_bundles(
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
-            let content: Vec<&Content> = bundle
-                .content
-                .iter()
-                .filter_map(|handle| contents.get(handle))
-                .flat_map(|content| content.0.iter())
+            let content: Vec<&Content> = ron_items
+                .get(mod_id)
+                .into_iter()
+                .flatten()
                 .chain(gate.projected.get(*mod_id).into_iter().flatten())
                 .collect();
             Some(crate::items::ItemPack {
@@ -320,21 +325,20 @@ pub fn register_bundles(
     let mut base_errors = Vec::new();
     let mut invalid_mods = Vec::new();
     for (mod_id, handle) in &ordered {
-        let Some(bundle) = bundles.get(*handle) else {
+        if !bundles.contains(*handle) {
             continue;
-        };
-        let mut errors = section_errors(mod_id, bundle, &contents);
-        errors.extend(
-            gate.faults
-                .remove(*mod_id)
-                .into_iter()
-                .flatten()
-                .map(|message| nova_scenario::prelude::LintIssue {
-                    severity: nova_scenario::prelude::LintSeverity::Error,
-                    scenario: mod_id.to_string(),
-                    message,
-                }),
-        );
+        }
+        let mut errors: Vec<nova_scenario::prelude::LintIssue> = gate
+            .faults
+            .remove(*mod_id)
+            .into_iter()
+            .flatten()
+            .map(|message| nova_scenario::prelude::LintIssue {
+                severity: nova_scenario::prelude::LintSeverity::Error,
+                scenario: mod_id.to_string(),
+                message,
+            })
+            .collect();
         errors.extend(
             item_faults
                 .remove(*mod_id)
@@ -574,7 +578,8 @@ pub fn register_bundles(
                 );
                 continue;
             };
-            for item in &content.0 {
+            for item in content.0.iter().cloned().map(Content::from) {
+                let item = &item;
                 for message in mod_refs::resource_ref_violations(item, &scope) {
                     error!("register_bundles: content {message}");
                     // Every kind, not just scenarios: a section or campaign
@@ -1361,70 +1366,6 @@ fn repair_consumable(handler: &nova_lang::ast::EventHandler) -> Option<Consumabl
     })
 }
 
-/// Every error [`lint_section_config`](nova_scenario::prelude::lint_section_config)
-/// finds in one bundle's sections, plus every
-/// [`section_id_errors`](nova_scenario::prelude::section_id_errors) and every
-/// inline [`lint_strip_keep`](nova_scenario::prelude::lint_strip_keep) finds
-/// in one bundle's ship designs and station hulls, charged to `mod_id`.
-/// Warnings are logged here and do not refuse the bundle.
-///
-/// A content file that did not load is skipped: the flatten reports it.
-fn section_errors(
-    mod_id: &str,
-    bundle: &BundleAsset,
-    contents: &Assets<ContentAsset>,
-) -> Vec<nova_scenario::prelude::LintIssue> {
-    let mut errors = Vec::new();
-    let items = bundle
-        .content
-        .iter()
-        .filter_map(|handle| contents.get(handle))
-        .flat_map(|content| content.0.iter());
-    for item in items {
-        let (owner, design) = match item {
-            Content::Section(config) => {
-                for issue in nova_scenario::prelude::lint_section_config(config, mod_id) {
-                    match issue.severity {
-                        nova_scenario::prelude::LintSeverity::Error => errors.push(issue),
-                        nova_scenario::prelude::LintSeverity::Warn => {
-                            warn!(
-                                "register_bundles: content lint [Warn] mod '{mod_id}': {}",
-                                issue.message
-                            );
-                        }
-                    }
-                }
-                continue;
-            }
-            Content::Ship(prototype) => (format!("ship '{}'", prototype.id), &prototype.design),
-            Content::Station(design) => (format!("station '{}'", design.id), &design.design.hull),
-            _ => continue,
-        };
-        let ids = nova_scenario::prelude::section_id_errors(design)
-            .into_iter()
-            .map(|error| error.to_string());
-        let kept = design
-            .sections
-            .iter()
-            .filter_map(|section| match &section.source {
-                SectionSource::Inline(inline) => {
-                    nova_scenario::prelude::lint_strip_keep(inline, None, mod_id)
-                }
-                SectionSource::Prototype { .. } => None,
-            })
-            .map(|issue| issue.message);
-        errors.extend(
-            ids.chain(kept)
-                .map(|message| nova_scenario::prelude::LintIssue {
-                    severity: nova_scenario::prelude::LintSeverity::Error,
-                    scenario: mod_id.to_string(),
-                    message: format!("{owner}: {message}"),
-                }),
-        );
-    }
-    errors
-}
-
 /// The version of the canonical form [`ContentCatalogDigest`] hashes. Change
 /// it with any change to what the digest covers or how it is written, so an
 /// old pin cannot match a new form.
@@ -1587,7 +1528,12 @@ fn content_catalog_digest(
             .map_err(|fault| format!("mod '{id}' metadata: {fault}"))?;
     }
     for ((kind, id), (source, item)) in effective {
-        canonical::write_canonical(&(source, item), &mut bytes)
+        // A bundle's items are its RON assets; the digest hashes their file
+        // form, so a gameplay item here is a merge bug.
+        let asset = item.clone().into_ron().map_err(|_| {
+            format!("{kind} '{id}' from mod '{source}' is gameplay in a RON bundle")
+        })?;
+        canonical::write_canonical(&(source, &asset), &mut bytes)
             .map_err(|fault| format!("{kind} '{id}' from mod '{source}': {fault}"))?;
     }
     canonical::write_canonical(&(nova, nova_section_credits), &mut bytes)
@@ -2287,10 +2233,19 @@ mod tests {
         }
     }
 
-    fn sections(sections: &[(&str, f32)]) -> Vec<Content> {
-        sections
+    /// A bundle's RON assets: one style per `(id, roughness)`. The digest
+    /// hashes a bundle's RON file form; its `.nova` gameplay is hashed apart.
+    fn styles(styles: &[(&str, f32)]) -> Vec<Content> {
+        styles
             .iter()
-            .map(|(id, health)| Content::Section(Box::new(section(id, *health))))
+            .map(|(id, roughness)| {
+                let mut style = ShipStyleConfig {
+                    id: (*id).to_string(),
+                    ..Default::default()
+                };
+                style.palette.top.roughness = *roughness;
+                Content::Style(style)
+            })
             .collect()
     }
 
@@ -2300,15 +2255,15 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_section_under_the_same_mod_ids_changes_the_catalog_digest() {
+    fn a_changed_asset_under_the_same_mod_ids_changes_the_catalog_digest() {
         let (base, extra) = (bundle("base", &[]), bundle("extra", &[]));
         let before = [
-            ("base", &base, sections(&[("hull", 100.0)])),
-            ("extra", &extra, sections(&[("plate", 50.0)])),
+            ("base", &base, styles(&[("hull", 100.0)])),
+            ("extra", &extra, styles(&[("plate", 50.0)])),
         ];
         let after = [
-            ("base", &base, sections(&[("hull", 100.0)])),
-            ("extra", &extra, sections(&[("plate", 51.0)])),
+            ("base", &base, styles(&[("hull", 100.0)])),
+            ("extra", &extra, styles(&[("plate", 51.0)])),
         ];
 
         assert_ne!(digest(&before), digest(&after));
@@ -2323,19 +2278,19 @@ mod tests {
             (
                 "base",
                 &base,
-                sections(&[("hull", 100.0), ("thruster", 50.0)]),
+                styles(&[("hull", 100.0), ("thruster", 50.0)]),
             ),
-            ("a", &a, sections(&[("a_hull", 10.0), ("a_plate", 20.0)])),
-            ("b", &b, sections(&[("b_hull", 30.0)])),
+            ("a", &a, styles(&[("a_hull", 10.0), ("a_plate", 20.0)])),
+            ("b", &b, styles(&[("b_hull", 30.0)])),
         ];
         let backward = [
             (
                 "base",
                 &base,
-                sections(&[("thruster", 50.0), ("hull", 100.0)]),
+                styles(&[("thruster", 50.0), ("hull", 100.0)]),
             ),
-            ("b", &b, sections(&[("b_hull", 30.0)])),
-            ("a", &a, sections(&[("a_plate", 20.0), ("a_hull", 10.0)])),
+            ("b", &b, styles(&[("b_hull", 30.0)])),
+            ("a", &a, styles(&[("a_plate", 20.0), ("a_hull", 10.0)])),
         ];
 
         assert_eq!(digest(&forward), digest(&backward));
@@ -2350,7 +2305,7 @@ mod tests {
             let loaded: Vec<LoadedBundle<'_>> = std::iter::once(("base", &base, Vec::new()))
                 .chain(order.map(|id| {
                     let asset = if id == "a" { &a } else { &b };
-                    (id, asset, sections(&[("hull", 100.0)]))
+                    (id, asset, styles(&[("hull", 100.0)]))
                 }))
                 .collect();
             digest(&loaded)
@@ -2360,21 +2315,21 @@ mod tests {
         assert_ne!(merged(["a", "b"]), merged(["b", "a"]));
     }
 
-    /// A non-finite stat has no canonical form, so the catalog refuses it
+    /// A non-finite value has no canonical form, so the catalog refuses it
     /// rather than hash it as the same bytes as any other non-finite value.
     #[test]
-    fn a_non_finite_stat_is_refused_before_the_catalog_is_hashed() {
+    fn a_non_finite_value_is_refused_before_the_catalog_is_hashed() {
         let base = bundle("base", &[]);
-        for health in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        for roughness in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
             let fault = content_catalog_digest(
-                &[("base", &base, sections(&[("hull", health)]))],
+                &[("base", &base, styles(&[("hull", roughness)]))],
                 None,
                 &BTreeMap::new(),
             )
-            .expect_err("a non-finite health must be refused");
+            .expect_err("a non-finite roughness must be refused");
             assert!(
-                fault.starts_with("section 'hull' from mod 'base': ")
-                    && fault.contains("Section.base.health is"),
+                fault.starts_with("style 'hull' from mod 'base': ")
+                    && fault.contains("Style.palette.top.roughness is"),
                 "the fault names the item, the mod and the field: {fault}"
             );
         }

@@ -97,9 +97,14 @@ pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, S
     let written = if is_nova_kind(kind) {
         nova_assets::nova_decl(&item).map(drop)
     } else {
-        serialize_content(std::slice::from_ref(&item))
-            .map(drop)
-            .map_err(|fault| fault.to_string())
+        item.clone()
+            .into_ron()
+            .map_err(|_| "it is gameplay; it belongs in a .nova file".to_string())
+            .and_then(|asset| {
+                serialize_content(&[asset])
+                    .map(drop)
+                    .map_err(|fault| fault.to_string())
+            })
     };
     if let Err(fault) = written {
         let what = section.map_or_else(|| kind.to_string(), spaced);

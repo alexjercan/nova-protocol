@@ -19,7 +19,7 @@ use nova_events::units::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::{AssetRef, GameStates, RecipeDesign, RecipeOutput};
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
-    NovaModdingPlugin,
+    NovaFileAsset, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     BaseScenarioObjectConfig, ContentIssues, EventActionConfig, EventConfig, GameScenarios,
@@ -79,7 +79,8 @@ fn shipped_base(app: &mut App) -> CatalogEntry {
         .clone()
 }
 
-/// One in-memory bundle, cataloged under `id`.
+/// One in-memory bundle, cataloged under `id`, its items split into the
+/// `.nova` and RON files an author writes.
 fn bundle_entry(
     app: &mut App,
     id: &str,
@@ -87,16 +88,21 @@ fn bundle_entry(
     dependencies: &[&str],
     items: Vec<Content>,
 ) -> CatalogEntry {
+    let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
     let content = app
         .world_mut()
         .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(items));
+        .add(ContentAsset(ron));
+    let nova = app
+        .world_mut()
+        .resource_mut::<Assets<NovaFileAsset>>()
+        .add(NovaFileAsset(nova));
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
-            nova_files: vec![],
+            nova_files: vec![nova],
             meta: ModMeta {
                 dependencies: dependencies.iter().map(ToString::to_string).collect(),
                 ..default()
@@ -145,7 +151,7 @@ fn merge(app: &mut App, entries: Vec<CatalogEntry>) {
         .expect("register bundles");
 }
 
-/// A mining section with a NaN reach, no collider and neither stow track.
+/// A mining section with a NaN reach, which the section gate refuses.
 fn bad_miner(id: &str) -> Content {
     Content::Section(Box::new(SectionConfig {
         base: BaseSectionConfig {
@@ -260,7 +266,7 @@ fn an_invalid_unused_base_section_refuses_the_load() {
         "base",
         true,
         &[],
-        vec![hull("hull"), bad_miner("bad_miner")],
+        vec![hull("base/hull"), bad_miner("base/bad_miner")],
     );
     merge(&mut app, vec![base]);
 
@@ -269,7 +275,7 @@ fn an_invalid_unused_base_section_refuses_the_load() {
         .get_resource::<FatalAssetFailure>()
         .expect("invalid base content refuses the load");
     assert!(
-        fatal.detail.contains("bad_miner") && !fatal.boot,
+        fatal.detail.contains("base/bad_miner") && !fatal.boot,
         "the refusal names the section: {fatal:?}"
     );
     assert!(
@@ -291,7 +297,7 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
         "badmine",
         false,
         &[],
-        vec![hull("badmine_hull"), bad_miner("bad_miner")],
+        vec![hull("badmine/badmine_hull"), bad_miner("badmine/bad_miner")],
     );
     merge(&mut app, vec![base, badmine]);
 
@@ -304,15 +310,15 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
     assert!(
         !sections
             .iter()
-            .any(|id| id == "bad_miner" || id == "badmine_hull"),
+            .any(|id| id == "badmine/bad_miner" || id == "badmine/badmine_hull"),
         "no section of the refused mod is published, its valid hull included: {sections:?}"
     );
     let disabled = disabled(&app);
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     assert_eq!(disabled[0].0, "badmine");
     assert!(
-        disabled[0].1.contains("section 'bad_miner'") && disabled[0].1.contains("more"),
-        "the reason names the section and counts the rest: {}",
+        disabled[0].1.contains("section 'badmine/bad_miner'"),
+        "the reason names the section: {}",
         disabled[0].1
     );
     assert!(!app.world().resource::<EnabledMods>().0.contains("badmine"));
@@ -322,7 +328,7 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
 fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
     let mut app = headless_app();
     let base = shipped_base(&mut app);
-    let Content::Section(mut section) = hull("badkeep_hull") else {
+    let Content::Section(mut section) = hull("badkeep/badkeep_hull") else {
         unreachable!("`hull` builds a section");
     };
     section.base.strip_keep = Some("base/Frame".into());
@@ -342,56 +348,15 @@ fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
     merge(&mut app, vec![base, badkeep]);
 
     assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
-    assert!(!section_ids(&app).iter().any(|id| id == "badkeep_hull"));
+    assert!(!section_ids(&app)
+        .iter()
+        .any(|id| id == "badkeep/badkeep_hull"));
     let disabled = disabled(&app);
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     assert_eq!(disabled[0].0, "badkeep");
     assert!(
         disabled[0].1.contains("strip_keep 'base/Frame'"),
         "the reason names the kept part: {}",
-        disabled[0].1
-    );
-}
-
-#[test]
-fn a_catalog_ship_whose_inline_section_keeps_a_part_it_does_not_name_quarantines_the_mod() {
-    let mut app = headless_app();
-    let base = shipped_base(&mut app);
-    let Content::Section(mut section) = hull("inline_hull") else {
-        unreachable!("`hull` builds a section");
-    };
-    section.base.strip_keep = Some("base/Frame".into());
-    let ship = Content::Ship(ShipDesignPrototype {
-        id: "inline_ship".into(),
-        name: "inline ship".to_string(),
-        design: ShipDesign {
-            sections: vec![SpaceshipSectionConfig {
-                id: "hull".to_string(),
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                source: SectionSource::Inline(*section),
-            }],
-            ..default()
-        },
-    });
-    let badkeep = bundle_entry(&mut app, "badkeep", false, &[], vec![ship]);
-    merge(&mut app, vec![base, badkeep]);
-
-    assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
-    assert!(
-        !app.world()
-            .resource::<GameShipDesigns>()
-            .iter()
-            .any(|ship| ship.id.as_str() == "inline_ship"),
-        "the ship leaves with its mod"
-    );
-    let disabled = disabled(&app);
-    assert_eq!(disabled.len(), 1, "{disabled:?}");
-    assert_eq!(disabled[0].0, "badkeep");
-    assert!(
-        disabled[0].1.contains("ship 'inline_ship'")
-            && disabled[0].1.contains("strip_keep 'base/Frame'"),
-        "the reason names the ship and the kept part: {}",
         disabled[0].1
     );
 }
@@ -406,10 +371,14 @@ fn a_catalog_ship_on_an_invalid_section_leaves_with_its_mod() {
         false,
         &[],
         vec![
-            hull("badmine_hull"),
-            bad_miner("bad_miner"),
-            ship_on("bad_mining_ship", "badmine_hull", "bad_miner"),
-            scenario_spawning("bad_mining_run", "bad_mining_ship"),
+            hull("badmine/badmine_hull"),
+            bad_miner("badmine/bad_miner"),
+            ship_on(
+                "badmine/bad_mining_ship",
+                "badmine/badmine_hull",
+                "badmine/bad_miner",
+            ),
+            scenario_spawning("badmine/bad_mining_run", "badmine/bad_mining_ship"),
         ],
     );
     merge(&mut app, vec![base, badmine]);
@@ -418,13 +387,13 @@ fn a_catalog_ship_on_an_invalid_section_leaves_with_its_mod() {
         !app.world()
             .resource::<GameShipDesigns>()
             .iter()
-            .any(|ship| ship.id.as_str() == "bad_mining_ship"),
+            .any(|ship| ship.id.as_str() == "badmine/bad_mining_ship"),
         "the ship leaves with its mod"
     );
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("bad_mining_run"),
+            .contains_key("badmine/bad_mining_run"),
         "no scenario remains to spawn it"
     );
     assert_eq!(disabled(&app).len(), 1);
@@ -439,7 +408,7 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
         "badmine",
         false,
         &[],
-        vec![hull("badmine_hull"), bad_miner("bad_miner")],
+        vec![hull("badmine/badmine_hull"), bad_miner("badmine/bad_miner")],
     );
     // Valid on its own. Its ship names the refused mod's sections, and
     // without them it would resolve to a partial hull.
@@ -449,8 +418,12 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
         false,
         &["badmine"],
         vec![
-            ship_on("fleet_miner", "badmine_hull", "bad_miner"),
-            scenario_spawning("fleet_run", "fleet_miner"),
+            ship_on(
+                "fleet/fleet_miner",
+                "badmine/badmine_hull",
+                "badmine/bad_miner",
+            ),
+            scenario_spawning("fleet/fleet_run", "fleet/fleet_miner"),
         ],
     );
     // Valid and unrelated: its hull is opened by its own node, as every
@@ -460,7 +433,7 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
         "bystander",
         false,
         &[],
-        vec![hull("bystander_hull")],
+        vec![hull("bystander/bystander_hull")],
     );
     merge(&mut app, vec![base, badmine, fleet, bystander]);
 
@@ -473,20 +446,22 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
         vec!["badmine", "fleet"],
         "{disabled:?}"
     );
-    assert!(disabled[1].1.contains("'badmine'"), "{}", disabled[1].1);
+    assert!(disabled[1].1.contains("badmine/"), "{}", disabled[1].1);
     let enabled = &app.world().resource::<EnabledMods>().0;
     assert!(!enabled.contains("fleet") && enabled.contains("bystander"));
     assert!(!app
         .world()
         .resource::<GameShipDesigns>()
         .iter()
-        .any(|ship| ship.id.as_str() == "fleet_miner"));
+        .any(|ship| ship.id.as_str() == "fleet/fleet_miner"));
     assert!(!app
         .world()
         .resource::<GameScenarios>()
-        .contains_key("fleet_run"));
+        .contains_key("fleet/fleet_run"));
     assert!(
-        section_ids(&app).iter().any(|id| id == "bystander_hull"),
+        section_ids(&app)
+            .iter()
+            .any(|id| id == "bystander/bystander_hull"),
         "an unrelated mod still merges"
     );
 }
@@ -494,12 +469,12 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
 /// A catalog ship with one section id repeated twice - refused by the D-T7
 /// id-rule gate (`section_id_errors`) before any section prototype is even
 /// looked up.
-fn ship_with_duplicate_section_id(id: &str) -> Content {
+fn ship_with_duplicate_section_id(id: &str, hull: &str) -> Content {
     let placed = |section_id: &str, z: f32| SpaceshipSectionConfig {
         id: section_id.into(),
         position: Vec3::new(0.0, 0.0, z),
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype("hull"),
+        source: SectionSource::prototype(hull),
     };
     Content::Ship(ShipDesignPrototype {
         id: id.into(),
@@ -522,7 +497,10 @@ fn a_design_with_a_bad_section_id_is_refused_before_any_registry() {
         "base",
         true,
         &[],
-        vec![hull("hull"), ship_with_duplicate_section_id("bad_ship")],
+        vec![
+            hull("base/hull"),
+            ship_with_duplicate_section_id("base/bad_ship", "base/hull"),
+        ],
     );
     merge(&mut app, vec![base]);
 
@@ -531,7 +509,7 @@ fn a_design_with_a_bad_section_id_is_refused_before_any_registry() {
         .get_resource::<FatalAssetFailure>()
         .expect("a base design with a repeated section id refuses the load");
     assert!(
-        fatal.detail.contains("bad_ship") && !fatal.boot,
+        fatal.detail.contains("base/bad_ship") && !fatal.boot,
         "the refusal names the design: {fatal:?}"
     );
     assert!(
@@ -551,8 +529,8 @@ fn a_design_with_a_bad_section_id_is_refused_before_any_registry() {
         false,
         &[],
         vec![
-            hull("badship_hull"),
-            ship_with_duplicate_section_id("bad_ship"),
+            hull("badship/badship_hull"),
+            ship_with_duplicate_section_id("badship/bad_ship", "badship/badship_hull"),
         ],
     );
     let fleet = bundle_entry(
@@ -560,7 +538,7 @@ fn a_design_with_a_bad_section_id_is_refused_before_any_registry() {
         "fleet",
         false,
         &[],
-        vec![scenario_spawning("fleet_run", "bad_ship")],
+        vec![scenario_spawning("fleet/fleet_run", "badship/bad_ship")],
     );
     merge(&mut app, vec![base, badship, fleet]);
 
@@ -569,19 +547,24 @@ fn a_design_with_a_bad_section_id_is_refused_before_any_registry() {
         !app.world()
             .resource::<GameShipDesigns>()
             .iter()
-            .any(|ship| ship.id.as_str() == "bad_ship"),
+            .any(|ship| ship.id.as_str() == "badship/bad_ship"),
         "the quarantined mod's design is absent from the registry"
     );
     let disabled = disabled(&app);
     assert_eq!(disabled.len(), 1, "{disabled:?}");
     assert_eq!(disabled[0].0, "badship");
-    assert!(disabled[0].1.contains("bad_ship"), "{}", disabled[0].1);
+    assert!(
+        disabled[0].1.contains("badship/bad_ship"),
+        "{}",
+        disabled[0].1
+    );
 
     let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors("fleet_run");
+    let errors = issues.errors("fleet/fleet_run");
     assert!(
         errors.iter().any(|issue| {
-            issue.message.contains("bad_ship") && issue.message.contains("unknown ship design")
+            issue.message.contains("badship/bad_ship")
+                && issue.message.contains("unknown ship design")
         }),
         "a scenario naming the quarantined design gets an UnknownDesign error: {errors:?}"
     );

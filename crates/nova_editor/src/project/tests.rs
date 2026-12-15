@@ -18,7 +18,9 @@ use nova_assets::{
     prelude::*,
 };
 use nova_gameplay::prelude::{AssetRef, GameStates};
-use nova_modding::prelude::{parse_content, BundleAsset, InstalledCatalog, NovaModdingPlugin};
+use nova_modding::prelude::{
+    parse_content, BundleAsset, InstalledCatalog, NovaModdingPlugin, RonAssetType,
+};
 use nova_scenario::prelude::{EventConfig, GameScenarios, GameShipDesigns, ScenarioObjectKind};
 
 use super::{
@@ -181,6 +183,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
             } else if path.to_string_lossy().ends_with(".content.ron") {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
+                    let item = Content::from(item);
                     // A presentation rides with its `.nova` declaration.
                     if KINDS.iter().any(|row| row.kind == item.kind()) {
                         found.entry(item.kind()).or_insert(item);
@@ -196,7 +199,9 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
                 let mut lifted = nova_assets::lift_nova_file(&parsed);
                 nova_assets::lift_nova_sections(&mut lifted, |id| {
                     presentations.iter().find_map(|item| match item {
-                        Content::SectionPresentation(presentation) if presentation.id == id => {
+                        RonAssetType::SectionPresentation(presentation)
+                            if presentation.id == id =>
+                        {
                             Some(&**presentation)
                         }
                         _ => None,
@@ -204,7 +209,7 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
                 });
                 nova_assets::lift_nova_ships(&mut lifted, |id| {
                     presentations.iter().find_map(|item| match item {
-                        Content::ShipPresentation(presentation) if presentation.id == id => {
+                        RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
                             Some(&**presentation)
                         }
                         _ => None,

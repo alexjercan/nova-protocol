@@ -217,10 +217,11 @@ fn rename_opens_on_the_tile_and_writes_nothing_yet() {
 /// against the real catalog: a new UI theme derives from `base/phosphor`.
 fn load_base_content(app: &mut App) {
     use nova_modding::prelude::{
-        parse_content, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
+        parse_content, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry,
+        ModMeta, RonAssetType,
     };
 
-    fn walk(dir: &std::path::Path, found: &mut Vec<Vec<Content>>) {
+    fn walk(dir: &std::path::Path, found: &mut Vec<Vec<RonAssetType>>) {
         let mut paths: Vec<_> = std::fs::read_dir(dir)
             .expect("the base content is here")
             .map(|entry| entry.expect("an entry").path())
