@@ -301,15 +301,16 @@ files made any way it likes and reference them the same way.
 
 ## Using a style
 
-A ship declaration names no style. What spawns the hull names it: a
-spawn's `prototype` design, a [start role](../start-roles/) or a
+A ship declaration names no style. What spawns the hull names it: the
+spawn's `look` field, a [start role](../start-roles/) or a
 [faction profile](../palettes/) role:
 
 ```nova
 spawn_scenario_object(
   base = { id = "raider", name = "My Raider", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
   kind = spaceship(
-    design = prototype(id = "my_mod/raider", style = "my_raider_look"),
+    design = prototype(id = "my_mod/raider"),
+    look = { style = "my_raider_look" },
     controller = none,
     initial_velocity = (0, 0, 0),
     inventory = {},

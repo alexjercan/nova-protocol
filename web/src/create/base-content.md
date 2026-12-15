@@ -107,9 +107,10 @@ have an id.
 | `base/patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `base/armoured`, `base/civilian` and `base/station` pieces. The Patrol Picket wears it |
 | `base/station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
 
-A ship or station blueprint names no style. A spawn, a start role or a faction
-profile role names one with `style = <id>`. A mod declaring a `Style` with
-the same id replaces that look everywhere; a new id is a new look. See
+A ship or station blueprint names no style. A spawn can set
+`look = { style = "base/industrial" }`. A start role or faction profile role
+names a style with `style = <id>`. A mod declaring a `Style` with the same id
+replaces that look everywhere; a new id is a new look. See
 [Ship skin styles](../styles/).
 
 Open-world ships wear the style their faction profile names for their role,

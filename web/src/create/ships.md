@@ -88,7 +88,8 @@ A scenario handler spawns a ship by id and names its style:
 spawn_scenario_object(
   base = { id = "raider_1", name = "Raider", position = (0, 0, -30000), rotation = (0, 0, 0, 1) },
   kind = spaceship(
-    design = prototype(id = "my_mod/corvette", style = "base/armoured"),
+    design = prototype(id = "my_mod/corvette"),
+    look = { style = "base/armoured" },
     controller = ai(engage_delay = 8),
     initial_velocity = (0, 0, 0),
     inventory = {},
@@ -108,12 +109,12 @@ applied after the design's own, so the spawn wins:
 ```nova
 design = prototype(
   id = "base/interceptor",
-  style = "base/armoured",
   section_patches = {
     bridge = { config = { health = 500 } },
     pdc_port = { config = { kind = turret(ammunition = limited(900)) } },
   },
 ),
+look = { style = "base/armoured" },
 ```
 
 A `section_patches` key the design does not carry does nothing at runtime, so
