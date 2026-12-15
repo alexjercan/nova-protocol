@@ -50,6 +50,31 @@ pub fn authored_item_design(decl: &ItemDecl) -> ItemDesign {
     super::nova_item_design(decl, decl.target_price_cr)
 }
 
+/// The `.nova` declaration of a cargo table.
+pub fn nova_cargo_decl(cargo: &CargoDesign) -> ast::CargoDecl {
+    let range = |(min, max): (u32, u32)| ast::IntRange {
+        min: u64::from(min),
+        max: u64::from(max),
+    };
+    ast::CargoDecl {
+        id: SlashId::new(cargo.id.as_str()),
+        body: ast::CargoBody {
+            credits: cargo.credits.map(range),
+            rolls: cargo.rolls,
+            items: cargo
+                .items
+                .iter()
+                .map(|entry| ast::CargoItemEntry {
+                    item: SlashId::new(entry.item.as_str()),
+                    qty: range(entry.qty),
+                    weight: entry.weight,
+                })
+                .collect(),
+        },
+        span: Span::default(),
+    }
+}
+
 /// The `.nova` declaration of a recipe design.
 pub fn nova_recipe_decl(recipe: &RecipeDesign) -> ast::RecipeDecl {
     let output = match &recipe.output {
@@ -210,6 +235,7 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
         let content = match decl {
             Decl::Item(item) => Some(Content::Item(authored_item_design(item))),
             Decl::Recipe(recipe) => super::nova::recipe_design(recipe).ok().map(Content::Recipe),
+            Decl::Cargo(cargo) => super::nova::cargo_design(cargo).ok().map(Content::Cargo),
             Decl::Research(node) => super::nova::research(node).ok().map(Content::ResearchNode),
             Decl::HullRepair(rule) => Some(Content::HullRepair(rule.clone())),
             Decl::GlobalEvent(handler) => {
@@ -254,6 +280,7 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
     Ok(match item {
         Content::Item(design) => Decl::Item(nova_item_decl(design)),
         Content::Recipe(recipe) => Decl::Recipe(nova_recipe_decl(recipe)),
+        Content::Cargo(cargo) => Decl::Cargo(nova_cargo_decl(cargo)),
         Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
         Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
         Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),

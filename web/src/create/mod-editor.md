@@ -66,6 +66,12 @@ such as the one on a Hierarchy row, lights red.
 writes that edit. Each file that you did not change keeps its bytes. A file that
 you changed is written again from its items, so its comments and its layout go.
 
+The editor writes items, sections, recipes, research nodes, hull repairs,
+consumables and cargo tables to the mod's `.nova` file, with ids
+`<namespace>/<name>`. A section's meshes, sounds and rig go to the RON file of
+the same name: `parts.nova` pairs with `parts.content.ron`. Other kinds stay
+RON.
+
 A hull stays as the file wrote it when a ship node cannot hold it all: a stock,
 a section patch, a spawn id of its own, or a design that the editor did not
 write. It stands on the stage and it moves. Its Inspector says

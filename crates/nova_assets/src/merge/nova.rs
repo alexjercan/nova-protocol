@@ -60,6 +60,35 @@ pub fn dressable(world: &CompiledWorld) -> NovaDressable<'_> {
     }
 }
 
+/// The live cargo table of a `.nova` `cargo` declaration.
+pub(crate) fn cargo_design(decl: &ast::CargoDecl) -> Result<CargoDesign, String> {
+    let bounds = |range: ast::IntRange| -> Result<(u32, u32), String> {
+        let overflow = |_| format!("cargo '{}': range exceeds u32", decl.id);
+        Ok((
+            u32::try_from(range.min).map_err(overflow)?,
+            u32::try_from(range.max).map_err(overflow)?,
+        ))
+    };
+    let items = decl
+        .body
+        .items
+        .iter()
+        .map(|entry| {
+            Ok(CargoItemEntry {
+                item: entry.item.as_str().into(),
+                qty: bounds(entry.qty)?,
+                weight: entry.weight,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(CargoDesign {
+        id: decl.id.as_str().into(),
+        items,
+        credits: decl.body.credits.map(bounds).transpose()?,
+        rolls: decl.body.rolls,
+    })
+}
+
 /// The declarations of one `kind` in authored order: by declaring package,
 /// then manifest file, then place in the file. A registry keeps the order its
 /// content arrives in (the research tree, the start roles), and panes list by
@@ -100,36 +129,7 @@ pub fn project<'w>(
             .map_err(|message| ProjectionError { source, message })
     };
     for (decl, source) in authored(world, "cargo", &world.cargo_tables) {
-        content.push(wrap(
-            source,
-            (|| {
-                let bounds = |range: ast::IntRange| -> Result<(u32, u32), String> {
-                    let overflow = |_| format!("cargo '{}': range exceeds u32", decl.id);
-                    Ok((
-                        u32::try_from(range.min).map_err(overflow)?,
-                        u32::try_from(range.max).map_err(overflow)?,
-                    ))
-                };
-                let items = decl
-                    .body
-                    .items
-                    .iter()
-                    .map(|entry| {
-                        Ok(CargoItemEntry {
-                            item: entry.item.as_str().into(),
-                            qty: bounds(entry.qty)?,
-                            weight: entry.weight,
-                        })
-                    })
-                    .collect::<Result<_, String>>()?;
-                Ok(Content::Cargo(CargoDesign {
-                    id: decl.id.as_str().into(),
-                    items,
-                    credits: decl.body.credits.map(bounds).transpose()?,
-                    rolls: decl.body.rolls,
-                }))
-            })(),
-        )?);
+        content.push(wrap(source, cargo_design(decl).map(Content::Cargo))?);
     }
     let mut assembly = BTreeSet::new();
     for (recipe, source) in authored(world, "recipe", &world.recipes) {

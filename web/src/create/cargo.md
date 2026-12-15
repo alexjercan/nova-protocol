@@ -38,3 +38,7 @@ lists one guaranteed item with quantity `(1, 1)`, paid for each corner removed.
 An empty table marks a barren kind. A missing table is invalid. These tables
 must not set credits or weighted rolls. Asteroid blueprints declared in `.nova`
 use their `OnAsteroidMined` handlers instead.
+
+The base ship and station tables are `.nova`, in `assets/base/cargo/base.nova`.
+The base asteroid drop tables stay RON, in `assets/base/cargo/base.content.ron`,
+because the base scenarios place RON asteroids.

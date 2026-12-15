@@ -111,7 +111,7 @@ pub(crate) fn local_id(published: &str) -> String {
 pub(crate) fn is_nova_kind(kind: &str) -> bool {
     matches!(
         kind,
-        "item" | "section" | "recipe" | "research node" | "hull repair" | "consumable"
+        "item" | "section" | "recipe" | "research node" | "hull repair" | "consumable" | "cargo"
     )
 }
 

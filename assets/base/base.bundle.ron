@@ -42,6 +42,8 @@
         "stations/base.content.ron",
         "jobs/base.content.ron",
         "roles/base.content.ron",
+        "cargo/base.nova",
+        // The asteroid drop tables a RON scenario rock mines by its kind.
         "cargo/base.content.ron",
         "scenarios/menu_waystation.content.ron",
         "scenarios/menu_gauntlet.content.ron",
