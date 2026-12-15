@@ -15,7 +15,7 @@
 //! names an entity.
 //!
 //! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships,
-//! Stations and Production. Every other pane reports only that it is shown,
+//! Stations, Production and Research. Every other pane reports only that it is shown,
 //! with its tabs and inputs.
 
 use bevy::prelude::*;
@@ -40,7 +40,9 @@ pub mod prelude {
         ItemRowView, JobOfferView, JobsPaneView, KeybindView, OptionView, OwnedStationView,
         PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView, ProductionAddView,
         ProductionCardView, ProductionDetailView, ProductionNeedView, ProductionPaneView,
-        ProductionRecipeRowView, ProductionRowView, RepairFormView, SectionBadgeView,
+        ProductionRecipeRowView, ProductionRowView, RepairFormView, ResearchChipView,
+        ResearchEffectView, ResearchNodeDetailView, ResearchNodeView, ResearchPaneView,
+        ResearchPlayerView, ResearchQueueView, ResearchTierView, SectionBadgeView,
         SectionPanelView, SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
         SlotBuyView, StationCreditsView, StationInventoryView, StationListRowView,
         StationProductionView, StationShipsView, StationSlotView, StationStockView,
@@ -70,6 +72,8 @@ pub struct PaneView {
     pub stations: Option<StationsPaneView>,
     /// The Production pane, while it is shown and built.
     pub production: Option<ProductionPaneView>,
+    /// The Research pane, while it is shown and built.
+    pub research: Option<ResearchPaneView>,
 }
 
 /// One title-row tab.
@@ -1139,16 +1143,128 @@ pub struct ProductionCardView {
     pub count: u32,
 }
 
-/// One input line of the recipe card.
+/// One input line of a recipe card, or one research pack row.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ProductionNeedView {
     /// The item's name.
     pub item: String,
-    /// What one batch takes.
+    /// What one batch takes, or what the research still spends.
     pub need: u32,
-    /// What the station holds, while it is short of `need` and the batch
-    /// does not run: the line reads `have/need` in red.
+    /// What the station holds, or for a research pack the controlled
+    /// hull's hold, while it is short of `need` (and the batch does not
+    /// run): the line reads `have/need` in red.
     pub have: Option<u32>,
+}
+
+/// The Research pane: the tree's tier heads and node chips, the Queue
+/// overlay, then the detail panel. Only a node the tree draws appears.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchPaneView {
+    /// The tier heads, left to right.
+    pub tiers: Vec<ResearchTierView>,
+    /// Every node chip on the tree, in tree order.
+    pub nodes: Vec<ResearchNodeView>,
+    /// The Queue overlay, while the queue holds a node.
+    pub queue: Option<ResearchQueueView>,
+    /// The detail with nothing picked: the player's research.
+    pub player: Option<ResearchPlayerView>,
+    /// The detail of the picked node.
+    pub picked: Option<ResearchNodeDetailView>,
+}
+
+/// One tier head over its columns.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchTierView {
+    /// The tier: `T1`.
+    pub tier: &'static str,
+    /// Its nodes done of its nodes: `1 / 5`.
+    pub done: String,
+}
+
+/// One node chip, on the tree or in the Queue overlay.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchChipView {
+    /// The chip's `Name`: a click picks the node, a click on the picked
+    /// node clears the pick. A double click on a tree chip starts the node
+    /// as Research does; on a Queue chip it cancels it.
+    pub chip: String,
+    /// The node's name.
+    pub name: String,
+    /// The state chip: `Done`, `Running`, `Blocked`, `Queued 2`, `Ready`,
+    /// `Locked`.
+    pub state: String,
+    /// The chip draws its units bar, which prints no figure.
+    pub bar: bool,
+    /// The picked node.
+    pub picked: bool,
+}
+
+/// One node chip on the tree.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchNodeView {
+    /// The chip.
+    #[serde(flatten)]
+    pub chip: ResearchChipView,
+    /// The tier head it stands under.
+    pub tier: &'static str,
+    /// The nodes whose needs links the tree draws into this one, by name.
+    pub needs: Vec<String>,
+}
+
+/// The Queue overlay.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchQueueView {
+    /// The head's Work time: the whole queue's, `3:30`.
+    pub work_time: String,
+    /// Each queued node's chip, head first.
+    pub nodes: Vec<ResearchChipView>,
+}
+
+/// The detail with nothing picked: the player's research.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchPlayerView {
+    /// The Bonuses: each stat and its change, `Crafting time` `-10 %`.
+    pub bonuses: Vec<FactView>,
+    /// The red line over the Packs while no hull is controlled.
+    pub warning: Option<&'static str>,
+    /// The Packs: what the queue still spends of each pack against the
+    /// controlled hull's hold.
+    pub packs: Vec<ProductionNeedView>,
+}
+
+/// The detail of the picked node.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchNodeDetailView {
+    /// The head's name.
+    pub name: String,
+    /// The head's state chip.
+    pub state: String,
+    /// The Level fact of a repeating node with a level.
+    pub level: Option<u32>,
+    /// The Research block's pack rows: what the node still spends, or on a
+    /// Done node what it took.
+    pub packs: Vec<ProductionNeedView>,
+    /// The node's work time on the first pack row: `1:18`; `None` on a
+    /// Done node or one with no packs.
+    pub work_time: Option<String>,
+    /// The progress figure: `40 %`.
+    pub progress: String,
+    /// Research, or Cancel on a queued node; `None` on a Done node.
+    pub verb: Option<VerbView>,
+    /// First, Up and Down on a queued node; a move with no place to go is
+    /// disabled.
+    pub moves: Vec<VerbView>,
+    /// The Effects rows.
+    pub effects: Vec<ResearchEffectView>,
+}
+
+/// One Effects row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ResearchEffectView {
+    /// What the node gives.
+    pub label: String,
+    /// The kind word: `Recipe`, `Section`, `Bonus`, `Tier`, `Salvage`.
+    pub kind: &'static str,
 }
 
 /// What the shown pane says, while the player has the interface open on a
@@ -1194,6 +1310,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let production = (pane == InterfacePaneType::Production)
         .then(|| crate::production::observe_production(world))
         .flatten();
+    let research = (pane == InterfacePaneType::Research)
+        .then(|| crate::research::observe_research(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -1204,6 +1323,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         ships,
         stations,
         production,
+        research,
     })
 }
 

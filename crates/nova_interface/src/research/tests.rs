@@ -571,3 +571,361 @@ fn each_need_links_to_the_left_edge_of_each_node_that_needs_it() {
         }
     }
 }
+
+/// The pane's tree: the root; bays (4 units), speed (2), armor and scan
+/// need it, scan 10% faster crafting; t2, a T2 node, needs bays and speed.
+fn pane_tree() -> GameResearchTree {
+    GameResearchTree::new(pane_nodes())
+}
+
+fn pane_nodes() -> Vec<ResearchNodeDesign> {
+    vec![
+        node("root", &[], 1, Vec::new()),
+        node("bays", &["root"], 4, Vec::new()),
+        node("speed", &["root"], 2, Vec::new()),
+        node("armor", &["root"], 1, Vec::new()),
+        node(
+            "scan",
+            &["root"],
+            1,
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent: -10,
+            }],
+        ),
+        ResearchNodeDesign {
+            tier: CraftTierType::T2,
+            ..node("t2", &["bays", "speed"], 2, Vec::new())
+        },
+    ]
+}
+
+/// The Research pane's own view systems and body, open on `tree` with the
+/// player's `research`, the controlled hull holding 5 packs.
+fn pane_app(tree: GameResearchTree, research: PlayerResearch) -> App {
+    use bevy::{ecs::system::RunSystemOnce, state::app::StatesPlugin};
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin));
+    app.insert_state(PauseStates::Interface);
+    app.insert_resource(InterfacePaneType::Research);
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(test_items());
+    app.insert_resource(GameRecipes::new([]));
+    app.insert_resource(GameSections(Vec::new()));
+    app.insert_resource(tree);
+    app.insert_resource(research);
+    app.init_resource::<ResearchRuntime>();
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.add_message::<ResearchCommand>();
+    app.add_systems(Update, (update_research_view, sync_research_runs).chain());
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands.spawn(Node::default()).with_children(research_body);
+        })
+        .expect("the body spawns");
+    app.world_mut()
+        .spawn((SpaceshipRootMarker, PlayerSpaceshipMarker, hold(5)));
+    app.update();
+    app.update();
+    app
+}
+
+/// The pane's block of the player view.
+fn research_export(app: &mut App) -> crate::observe::ResearchPaneView {
+    crate::observe::observe_pane(app.world_mut())
+        .expect("the Research pane is shown")
+        .research
+        .expect("the Research block")
+}
+
+/// The node named `name`, if the pane drew one.
+fn drawn(app: &mut App, name: &str) -> Option<Entity> {
+    app.world_mut()
+        .query::<(Entity, &Name)>()
+        .iter(app.world())
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+}
+
+/// Pick `node`, or nothing, and let the pane rebuild.
+fn pick(app: &mut App, node: Option<&str>) {
+    app.world_mut().resource_mut::<ResearchRuntime>().picked = node.map(id);
+    app.update();
+}
+
+/// The player view's Research block is what the pane drew: the tier heads,
+/// each chip with its state, bar and drawn needs, the Queue overlay with
+/// its work time, and the player's Bonuses and Packs; then a picked Ready
+/// node with Research, and a picked queued node with Cancel, First, Up and
+/// Down.
+#[test]
+fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
+    use crate::observe::{
+        FactView, ProductionNeedView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
+        ResearchQueueView, ResearchTierView, VerbView,
+    };
+
+    // Bays runs with 12 of its unit's 30 s banked: 3.6 units left.
+    let mut app = pane_app(
+        pane_tree(),
+        PlayerResearch {
+            banked_seconds: 12.0,
+            ..player(&["root"], &["bays", "speed", "armor"], &[])
+        },
+    );
+    let research = research_export(&mut app);
+    assert_eq!(
+        research.tiers,
+        [("T1", "1 / 5"), ("T2", "0 / 1")].map(|(tier, done)| ResearchTierView {
+            tier,
+            done: done.to_string()
+        })
+    );
+    let chips: Vec<_> = research
+        .nodes
+        .iter()
+        .map(|node| {
+            (
+                node.chip.chip.as_str(),
+                node.chip.name.as_str(),
+                node.tier,
+                node.chip.state.as_str(),
+                node.chip.bar,
+                node.chip.picked,
+                node.needs.clone(),
+            )
+        })
+        .collect();
+    let needs = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+    assert_eq!(
+        chips,
+        [
+            (
+                "ResearchNode-root",
+                "root",
+                "T1",
+                "Done",
+                false,
+                false,
+                needs(&[])
+            ),
+            (
+                "ResearchNode-bays",
+                "bays",
+                "T1",
+                "Running",
+                true,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-speed",
+                "speed",
+                "T1",
+                "Queued 2",
+                false,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-armor",
+                "armor",
+                "T1",
+                "Queued 3",
+                false,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-scan",
+                "scan",
+                "T1",
+                "Ready",
+                false,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-t2",
+                "t2",
+                "T2",
+                "Locked",
+                false,
+                false,
+                needs(&["bays", "speed"])
+            ),
+        ]
+    );
+    for node in &research.nodes {
+        drawn(&mut app, &node.chip.chip).expect("the chip is drawn");
+    }
+    let queue_chip = |node: &str, state: &str, bar, picked| ResearchChipView {
+        chip: format!("{RESEARCH_QUEUE_PREFIX}{node}"),
+        name: node.to_string(),
+        state: state.to_string(),
+        bar,
+        picked,
+    };
+    // 3.6 units of bays, 2 of speed and 1 of armor at 30 s.
+    assert_eq!(
+        research.queue,
+        Some(ResearchQueueView {
+            work_time: "3:18".to_string(),
+            nodes: vec![
+                queue_chip("bays", "Running", true, false),
+                queue_chip("speed", "Queued 2", false, false),
+                queue_chip("armor", "Queued 3", false, false),
+            ],
+        })
+    );
+    for chip in &research.queue.as_ref().expect("the queue shows").nodes {
+        drawn(&mut app, &chip.chip).expect("the queue chip is drawn");
+    }
+    let shown: Vec<String> = app
+        .world_mut()
+        .query_filtered::<&Text, With<ResearchQueueTime>>()
+        .iter(app.world())
+        .map(|text| text.0.clone())
+        .collect();
+    assert_eq!(shown, ["3:18"], "the overlay prints its work time");
+    let player = research.player.expect("nothing picked shows the player's");
+    assert!(research.picked.is_none());
+    assert_eq!(
+        player.bonuses.first(),
+        Some(&FactView {
+            label: "Crafting time".to_string(),
+            value: "0 %".to_string(),
+            unit: String::new(),
+            note: String::new(),
+        })
+    );
+    assert_eq!(player.bonuses.len(), ResearchStatType::ALL.len());
+    assert_eq!(player.warning, None);
+    // The queue spends 8 + 4 + 2 packs; the hold has 5.
+    assert_eq!(
+        player.packs,
+        [ProductionNeedView {
+            item: "Research pack".to_string(),
+            need: 14,
+            have: Some(5),
+        }]
+    );
+
+    pick(&mut app, Some("scan"));
+    let research = research_export(&mut app);
+    assert!(research.player.is_none());
+    let picked: Vec<&str> = research
+        .nodes
+        .iter()
+        .filter(|node| node.chip.picked)
+        .map(|node| node.chip.name.as_str())
+        .collect();
+    assert_eq!(picked, ["scan"]);
+    let pack = |need| ProductionNeedView {
+        item: "Research pack".to_string(),
+        need,
+        have: None,
+    };
+    assert_eq!(
+        research.picked,
+        Some(ResearchNodeDetailView {
+            name: "scan".to_string(),
+            state: "Ready".to_string(),
+            level: None,
+            packs: vec![pack(2)],
+            work_time: Some("0:30".to_string()),
+            progress: "0 %".to_string(),
+            verb: VerbView::gated(
+                "Research",
+                RESEARCH_START.to_string(),
+                &VerbGate::Ready,
+                String::new()
+            ),
+            moves: Vec::new(),
+            effects: vec![ResearchEffectView {
+                label: "10% faster crafting".to_string(),
+                kind: "Bonus",
+            }],
+        })
+    );
+    drawn(&mut app, RESEARCH_START).expect("Research is drawn");
+    assert!(drawn(&mut app, RESEARCH_FIRST).is_none());
+
+    pick(&mut app, Some("speed"));
+    let research = research_export(&mut app);
+    let queue = research.queue.expect("the queue shows");
+    assert_eq!(
+        queue
+            .nodes
+            .iter()
+            .map(|chip| chip.picked)
+            .collect::<Vec<_>>(),
+        [false, true, false]
+    );
+    let ready = |verb, name: &str| {
+        VerbView::gated(verb, name.to_string(), &VerbGate::Ready, String::new())
+            .expect("a ready verb shows")
+    };
+    assert_eq!(
+        research.picked,
+        Some(ResearchNodeDetailView {
+            name: "speed".to_string(),
+            state: "Queued 2".to_string(),
+            level: None,
+            packs: vec![pack(4)],
+            work_time: Some("1:00".to_string()),
+            progress: "0 %".to_string(),
+            verb: Some(ready("Cancel", RESEARCH_CANCEL)),
+            moves: vec![
+                ready("First", RESEARCH_FIRST),
+                ready("Up", RESEARCH_UP),
+                ready("Down", RESEARCH_DOWN),
+            ],
+            effects: Vec::new(),
+        })
+    );
+    for name in [RESEARCH_CANCEL, RESEARCH_FIRST, RESEARCH_UP, RESEARCH_DOWN] {
+        drawn(&mut app, name).unwrap_or_else(|| panic!("{name} is drawn"));
+    }
+    let work: Vec<String> = app
+        .world_mut()
+        .query_filtered::<&Text, With<ResearchPackTime>>()
+        .iter(app.world())
+        .map(|text| text.0.clone())
+        .collect();
+    assert_eq!(work, ["1:00"], "the first pack row prints the work time");
+}
+
+/// A queued node the merged tree lacks draws no chip, so the export names
+/// it nowhere; a need in a later column draws no link, so it is no need.
+#[test]
+fn a_node_the_tree_does_not_draw_is_nowhere_in_the_research_export() {
+    let mut nodes = pane_nodes();
+    nodes.push(node("probe", &["t2"], 1, Vec::new()));
+    let mut app = pane_app(
+        GameResearchTree::new(nodes),
+        player(&["root"], &["bays", "ghost"], &[("ghost", 1)]),
+    );
+    assert!(
+        drawn(&mut app, "ResearchQueue-ghost").is_none(),
+        "no ghost chip"
+    );
+    let research = research_export(&mut app);
+    let queue = research.queue.as_ref().expect("the queue shows");
+    assert_eq!(
+        queue
+            .nodes
+            .iter()
+            .map(|chip| chip.name.as_str())
+            .collect::<Vec<_>>(),
+        ["bays"]
+    );
+    let probe = research
+        .nodes
+        .iter()
+        .find(|node| node.chip.name == "probe")
+        .expect("probe is drawn");
+    assert!(probe.needs.is_empty(), "no link from t2: {probe:?}");
+    let text = ron::to_string(&research).expect("the export serializes");
+    assert!(!text.contains("ghost"), "no ghost: {text}");
+}

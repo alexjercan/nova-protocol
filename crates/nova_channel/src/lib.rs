@@ -18,11 +18,13 @@
 //! screen, the picked section, the parts table), Ships (the filtered
 //! table, the picked ship's verbs, the docked station's offers), Stations
 //! (the docked and owned stations, the picked station's hub or its Buy
-//! station) and Production (the owned stations' slots under the filters,
-//! the `+` rows, the picked slot's recipe table or Stop and card) carry the
-//! rows, verbs, gates, picks and figures the pane draws, each control by
-//! its `ui.targets` name (`nova_interface::observe`). It still omits every
-//! other pane's content (Map detail, Research, Factions),
+//! station), Production (the owned stations' slots under the filters, the
+//! `+` rows, the picked slot's recipe table or Stop and card) and Research
+//! (the tree's drawn chips and links, the Queue overlay, the player's
+//! research or the picked node's verbs) carry the rows, verbs, gates, picks
+//! and figures the pane draws, each control by its `ui.targets` name
+//! (`nova_interface::observe`). It still omits every other pane's content
+//! (Map detail, Factions),
 //! the Craft plan's steps, and the Hull part in hand. `diagnostics` is
 //! `nova_probe::capture_snapshot`, the
 //! raw world, present only under `--channel-diagnostics`; without the flag it

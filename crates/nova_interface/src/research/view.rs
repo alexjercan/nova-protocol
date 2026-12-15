@@ -151,6 +151,18 @@ impl NodeRow {
             left_secs: (self.state == NodeStateType::Running).then(|| self.left_secs(head)),
         }
     }
+
+    /// Whether the node's chip draws its units bar: not Done, with units
+    /// done or running.
+    pub(crate) fn chip_bar(&self) -> bool {
+        self.state != NodeStateType::Done
+            && (self.units > 0 || self.state == NodeStateType::Running)
+    }
+
+    /// The node's work time as its first pack row prints it: `1:18`.
+    pub(crate) fn left_text(&self, head: f32) -> String {
+        clock_text(self.left_secs(head))
+    }
 }
 
 /// The tooltip of a research work time: it is no finish time.
@@ -201,6 +213,17 @@ impl PlayerResearchView {
     /// running unit's share.
     pub(crate) fn queue_secs(&self, head: f32) -> f32 {
         self.queued().map(|row| row.left_secs(head)).sum()
+    }
+
+    /// The Queue overlay's Work time: [`Self::queue_secs`] as a clock.
+    pub(crate) fn queue_time(&self, head: f32) -> String {
+        clock_text(self.queue_secs(head))
+    }
+
+    /// Whether the Queue overlay stands over the tree: the queue holds a
+    /// node.
+    pub(crate) fn queue_shown(&self) -> bool {
+        !self.queue.is_empty()
     }
 
     /// Explain the queue estimate without treating different node modifiers as one effect.
