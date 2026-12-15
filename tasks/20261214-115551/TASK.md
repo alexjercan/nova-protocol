@@ -27,6 +27,15 @@
 
 - Preserve in-progress work and remaining time across Save/Load when the same dock and materials remain valid. Resume without a repeated payment or claim. Use stable hull identities and revalidate the saved work; do not identify targets by name or runtime entity handle.
 
+## Approved follow-up criteria (#855-#858)
+
+- A claimed ship is an ordinary owned fleet ship, as a hull a Switch leaves: Follow/Hold, the normal owned controls, and Assign through the existing rules when an owned station exists. No hire expiry, fee or contract, and no parallel fleet. It needs a free fleet slot to start or finish.
+- A claimed station is an ordinary owned station, named and serviced as a bought one, and counts for progression.
+- Keep stable identities and references through Save/Load and freeze/thaw.
+- A claimed job body loses its job chip and map job mark and presents as an owned hull. Its job keeps the original objective, reward and hand-in; no automatic completion or reward, and no despawn.
+- Work time is proportional to the actual required material quantities: 3 game seconds per required item unit (`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts). A plan always debits at least one unit, so no baseline. Preview, live progress and saved remaining time use this one rule.
+- Preserve atomic debit/repair/claim, cargo and credits, prior stripping, optional damage, cancellation, and no station workers, supplies or market grants.
+
 ## Design handoff
 
 - [Interactive HTML design](refurbishment-design.html): worked ship and station plans, claim and refusal states, conservation rules, and candidate Jobs adoption, Save/Load, and freeze/thaw rules.

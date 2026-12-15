@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Asteroid surfaces and craters | Nova Protocol</title>
+<style>
+:root { color-scheme: dark; --canvas: #03060b; --text: #e2ebe5; --muted: #a2b8ab; --ink: #b9ffc9; --accent: #36ff79; --focus: #4de6ff; --rule: #284637; --review: #0d1914; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 15px/1.53 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: var(--ink); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.report { width: min(72rem, 100%); margin: auto; padding: 2.4rem clamp(1rem, 4vw, 3rem) 4rem; }
+.report header > p, .prose { max-width: 70ch; }
+.report header > p:not(.eyebrow) { color: var(--muted); }
+.report :is(h1, h2, h3, p) { margin: 0 0 .65rem; }
+.report h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.04; letter-spacing: -.05em; }
+.report h2 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.17; }
+.report h3 { font-size: 1.05rem; }
+.report section { margin-top: 2.6rem; scroll-margin-top: 1rem; }
+.report nav { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; margin-top: 1.4rem; padding-top: .85rem; border-top: 1px solid var(--rule); font-size: .87rem; }
+.report :is(ul, ol) { margin: .4rem 0 .8rem; padding-left: 1.4rem; }
+.report li + li { margin-top: .45rem; }
+.eyebrow, .label { font: 13px/1.3 ui-monospace, monospace; }
+.eyebrow { color: var(--accent); }
+.label { color: var(--ink); }
+.aside, figcaption, caption { color: var(--muted); font-size: .89rem; }
+.contract { border-left: 3px solid #267a48; padding-left: 1rem; }
+code { color: var(--ink); font: .85em/1.4 ui-monospace, monospace; }
+pre { white-space: pre-wrap; background: var(--review); padding: .8rem; }
+figure { margin: .8rem 0; min-width: 0; }
+figure img, .compare-overlay img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: .45rem; }
+.compare-controls { background: var(--review); padding: .65rem .85rem; border: 1px solid var(--rule); }
+.compare-controls input[type="range"] { display: block; width: 100%; height: 2rem; margin: .2rem 0; accent-color: var(--accent); cursor: pointer; }
+.compare-controls p { margin: 0; }
+.compare-overlay { position: relative; }
+.compare-overlay img + img { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--reveal, 50%)) 0 0); }
+.compare-overlay[data-split]::after { content: ""; position: absolute; inset-block: 0; left: var(--reveal); width: 2px; background: var(--focus); pointer-events: none; }
+.frames { margin-top: .8rem; }
+.frames summary { color: var(--ink); cursor: pointer; width: fit-content; }
+.frame-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+.evidence { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.evidence caption { caption-side: top; text-align: left; padding-bottom: .5rem; }
+.evidence :is(th, td) { border-top: 1px solid var(--rule); padding: .5rem; text-align: left; vertical-align: top; }
+.evidence th { color: var(--ink); }
+.evidence th:first-child { width: 24%; }
+.evidence th:nth-child(2) { width: 24%; }
+@media (max-width: 43rem) {
+  .frame-pair { grid-template-columns: minmax(0, 1fr); }
+  .evidence { font-size: .875rem; }
+  .evidence :is(th, td) { padding: .4rem .25rem; }
+  .evidence th:first-child, .evidence th:nth-child(2) { width: 28%; }
+}
+</style>
+</head>
+<body>
+<main class="report">
+<header>
+  <p class="eyebrow">Nova Protocol / Asteroid fixture review</p>
+  <h1>Different rocks. Damage where it lands.</h1>
+  <p>Can a body keep a recognizable seed and surface, yet show useful local impact bowls without rebuilding a voxel solid on every contact?</p>
+  <p>Scope: one matched camera fixture. No change to production appearance, damage, collider, particle origin, world generation or saves. The fixture replaces nothing. Its geometry audit fails on missing contacts, non-finite normals, outward movement, replay drift or a changed far side.</p>
+  <nav aria-label="Report sections">
+    <a href="#compare">Frames</a><a href="#current">Source map</a><a href="#choices">Options</a><a href="#persistence">Identity and save</a><a href="#evidence">Proof and limits</a>
+  </nav>
+</header>
+<section id="compare" aria-labelledby="compare-title">
+  <h2 id="compare-title">Matched camera views</h2>
+  <p class="prose">Left to right: rock, nickel-iron (runtime ID <code>metal</code>), ice. Each row shares geometry across the three materials. Fixture rows: two identity-derived seeds at nominal radii 16 m and 26 m. Nominal radius is a scale, not the visible edge.</p>
+  <!-- visual-proof -->
+  <p class="aside">Render evidence pending. The gallery and shot order are in the example; this is not a visual finding.</p>
+  <!-- /visual-proof -->
+</section>
+<section id="current" aria-labelledby="current-title">
+  <h2 id="current-title">What the game does now</h2>
+  <div class="prose">
+    <h3>Closest executable references</h3>
+    <ul>
+      <li><code>examples/playable/asteroid_kinds.rs</code> loads the real scenario factory. Its <code>plain</code> column switches off the kind layers; it is not the current rock, metal or ice baseline.</li>
+      <li><code>examples/playable/compare_asteroids.rs</code> fixes the mesh and changes StandardMaterial images. Its UV artifacts are historical, not a defect observed in the production triplanar shader.</li>
+      <li><code>examples/playable/carve_asteroids.rs</code> covers sustained PDC fire, a real blast, separated bites and severed bodies. This gallery does none of those gameplay checks.</li>
+    </ul>
+    <h3>Sphere to mesh to pixels</h3>
+    <p><code>crates/nova_scenario/src/objects/asteroid_surface.rs:228-431</code>: four seeded Perlin fBm octaves sample the stretched unit direction. Base 4, signed amplitude 1.6, positive floor, and seeded axis proportions (longest = 1). The current baseline already has low and high frequency shape and seed-specific proportions; it is not a smooth sphere.</p>
+    <p><code>crates/nova_scenario/src/objects/asteroid_carve.rs:440-492</code>: sample <code>length(p) - rock.radius(normalize(p))</code> on a signed grid with an extent margin and early near/far tests. Cell edge target is 5 m; resolution clamps to 16-40 across each axis. The corner signs and edge crossings produce cell vertices and quads split into triangles (<code>crates/nova_gameplay/src/mesh/field.rs:321-456</code>). It is not a latitude/longitude sphere or the older displaced octahedron. The convex hull comes from that mesh at pristine spawn; the child mesh and collider share one uniform nominal scale (<code>crates/nova_scenario/src/objects/asteroid.rs:230-260,354-426</code>).</p>
+    <p><code>crates/nova_gameplay/src/mesh/builder.rs:191-249,302-326</code>: the builder emits three slots per triangle, flat normals and planar UVs. UV origin is vertex A, U is along B-A, V lies in the triangle plane; lengths follow local triangle size. Duplicated slots are not a spherical wrap seam, but an ordinary UV texture on this mesh restarts at each face. Asteroid material insertion binds one shared texture into the extension, not into StandardMaterial's UV slot (<code>crates/nova_scenario/src/objects/asteroid.rs:833-899</code>).</p>
+    <p><code>assets/shaders/asteroid_surface.wesl:237-354</code>: subtract the model origin from world position, then dot with normalized model axes. This removes translation and rotation, <strong>not uniform scale</strong>: if <code>p_world = O + R(s p_mesh)</code>, shader body position is <code>s p_mesh</code>, in body-aligned engine units. It is not a per-vertex UV or a fixed world projection, and a larger copy shows more cycles. Normal axes drive triplanar weights. A seed-derived scalar rotates both positions and normals and offsets positions. Projection samples ZY, XZ and XY; use <code>fract</code> for coordinates and gradients from before wrapping. Two scales sample one shared tile, with noise-driven selection; domain warp, four value-noise octaves, optional Worley veins and roughness distinguish kinds. The shader does not guarantee a seamless source tile or invariant values on triangles whose normals changed.</p>
+    <h3>Hit to solid to remesh</h3>
+    <p><code>crates/nova_gameplay/src/integrity/carve.rs:138-275,318-354</code>: the actual world contact crosses the inverse affine into the mesh node. World cut radius divides by uniform scale; the mark carries a local center and radius, not a contact normal. The 24-mark cap merges by incoming reach or folds the smallest into a neighbor. Applied field history is not just the current compacted marks.</p>
+    <p><code>crates/nova_scenario/src/objects/asteroid_carve.rs:825-885,894-1020,1133-1183</code>: first damage or mining seeds the same field on demand. Sphere subtraction is a bounded local maximum in signed space. Marks accumulate; no connectivity, remesh or collider job until grid volume drops. The worker splits islands, builds the mesh and a trimesh; delivery swaps mesh and collider, lets mass recompute, shrinks the published radius and can spawn chunks or exhaust the body. The new mesh gets a new asset handle at delivery, not for each contact. The material handle survives.</p>
+  </div>
+</section>
+<section id="choices" aria-labelledby="choices-title">
+  <h2 id="choices-title">What the fixture compares</h2>
+  <table class="evidence">
+    <caption>Source evidence and prototype tradeoffs. These are not timing claims.</caption>
+    <thead><tr><th scope="col">Lever</th><th scope="col">Control</th><th scope="col">Candidate and consequence</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Seeded surface</th><td>Seed jitter on body-aligned position and normal.</td><td>Two Perlin fields baked into vertices as a scalar tint with a shared PBR material per kind. Rotate or move the body without swimming; interpolate within its faces. Loses photographic grain and roughness variation and can alias on sparse geometry. It is a cheaper operation count, not a measured GPU speedup.</td></tr>
+      <tr><th scope="row">Shared image blend</th><td>Three triplanar reads per scale, six when the detail path runs. Two scales of the same tile, not two textures.</td><td>No new image or shader. Zero texture samples for fixture base color; standard PBR still has its other shading costs. If more close-up detail is needed, keep the current shared grain, or compare a one-scale shader variant in a separate measured spike before adding a second image.</td></tr>
+      <tr><th scope="row">Silhouette</th><td>Seeded stretch and multi-octave radial shape already.</td><td>Three added bands: broad bulge, mid ridges, small chips. Extra rotated-axis squash is baked in before rendering. No anisotropic entity transform; the inherited pose and nominal scale stay fixed. Grouped bands only in this fixture, not an ablation or a size-preservation proof.</td></tr>
+      <tr><th scope="row">Damage</th><td>Field subtraction, remesh, collider/volume update; permits topology change.</td><td>Same triangle IDs. Ray hits the actual fixture mesh; use finite support in 3D around the local contact. Move vertices inward along their origin rays, not out along a decal normal. Floor is 68% of each rest radius. A second hit on a bowl samples the current shell. No lip extrusion, through-holes, ore loss or fragments.</td></tr>
+    </tbody>
+  </table>
+  <div class="prose contract">
+    <h3>Proposed: separate surface dressing from authoritative loss</h3>
+    <p>Keep the voxel solid and its collider for material loss, mining, exhaustion and severing. Evaluate baked color only as a distant LOD candidate. Use the fixed-shell edit only as a possible shallow visual layer, with an explicit rule for when a voxel remesh supersedes it. Do not double-apply visual and voxel depth. If a ship or shot must enter a bowl, a hull that spans it is not acceptable. Rebuilding a trimesh or changing broad-phase bounds, mass and contact behavior is a different cost and proof obligation.</p>
+    <p>Do not persist vertex IDs as damage anchors. A topology or LOD swap can make those refer to unrelated faces. Sample body/parent space to align appearance after remesh; the baked color here follows the fixed slots through deformation, so the floor stretches the old tint instead of exposing a volumetric layer. Duplicated position inputs get the same displacement; hard face normals are intentional. Check degenerate and crossed faces, thin folds and grazing views before adopting a fixed-shell method more broadly.</p>
+  </div>
+  <pre class="prose"><code>Game: ID → seed → signed field → mesh + hull → triplanar
+      world contact → local damage mark → solid → mesh + trimesh
+Fixture: ID → seed → same base mesh → color → shape → rest
+         three local rays + rest → positions + normals → same live mesh ID</code></pre>
+</section>
+<section id="persistence" aria-labelledby="persist-title">
+  <h2 id="persist-title">Identity, contacts and freeze/thaw</h2>
+  <div class="prose">
+    <h3>Derive from identity, not current position</h3>
+    <p><code>crates/nova_world_base/src/clusters.rs:1927,2128,1085-1109</code> mints a cluster/stem or background ID and stores the seed from that ID after placement. <code>GeneratedBodyId</code> holds origin sector, stem and index and displays a canonical string (<code>crates/nova_events/src/generated.rs:342-392</code>). Streaming attaches both typed and string IDs (<code>crates/nova_world/src/streaming.rs:294-306</code>). Authored scenario spawn prefers an explicit seed, else FNV32 of the config ID (<code>crates/nova_scenario/src/actions/spawn.rs:223-229</code>; <code>crates/nova_scenario/src/objects/asteroid.rs:136-149</code>). The root carries the resolved <code>AsteroidSeed</code>.</p>
+    <p>Position hashing changes on movement, reparenting, precision changes or placement retries; quantizing position trades jitter for collisions and boundary jumps. Position is a sampling input, not a durable identity. Proposed: use the resolved seed as a parent key, with fixed independent appearance and shape domains. Preserve explicit seed overrides. A 32-bit seed is reproducible, not unique; never use it to identify or address a body. Preserve the seed scheme or version it if a generator/ID representation changes.</p>
+    <h3>Store local contact if persistence is needed</h3>
+    <p>Under translation <code>O</code>, rotation <code>R</code> and uniform scale <code>s</code>, decode a contact as <code>R^T(p_world - O)/s</code> and a normal as <code>normalize(R^T n_world)</code>. With general linear transform <code>M</code>, the world-to-local normal uses <code>M^T</code>; a scalar world radius is no longer a local sphere. Keep squash in geometry. Record the frame that owns the surface, and resolve hits against that frame before saving. A coarse hull or an explosive standoff point need not lie on the drawn skin: define projection and a reject distance, not a silent fallback to the center. The fixture samples local surface triangles and checks the outward normal; its spherical footprint does not need the normal for orientation. A normal-aligned stamp would support oblique bowls, but a normal-displacement edit can move vertices sideways and can fold the shell.</p>
+    <h3>Production serializes more than the seed</h3>
+    <p><code>crates/nova_world/src/frozen.rs:588-615,946-957,1240-1278</code> wraps the asteroid record with ID, pose, motion and physics. The typed generated ID is parsed from the saved ID on thaw. <code>crates/nova_scenario/src/objects/asteroid.rs:464-477,608-634,659-765</code> saves the seed, radius, kind, texture, damage marks, pending seed, carved record and owed ore; thaw restores the landed surface and resumes pending work at its saved due point. The carved record stores signed samples and bookkeeping plus the last landed render/collider geometry; those can differ when a sub-cell cut has changed the field but not landed a remesh (<code>crates/nova_scenario/src/objects/asteroid_carve.rs:260-373</code>). Chunks instead keep raw mesh data with inherited appearance keys (<code>asteroid_carve.rs:1200-1248</code>). The save gathers live sectors via <code>snapshot_sectors</code> into <code>WorldSaveState.sectors</code> and uses RON (<code>crates/nova_world_base/src/save/session.rs:612</code>; <code>crates/nova_world_base/src/save/mod.rs:353-362,789,2348</code>).</p>
+    <p><strong>Proposed, not implemented:</strong> If a visual layer must survive freeze, save a bounded ordered list of canonical mesh-local stamps, e.g. cap 16 (not an approved budget). A candidate binary payload of 20 bytes per stamp (3×f32 point, packed two-component normal, 2×u16 width/depth) would be 320 bytes of stamp payload at that cap, not RON bytes or a measured save. List order encodes order; bind replay to a versioned rest shape and local units. Flush or capture pending cosmetic work consistently and reapply on thaw without replaying gameplay damage. Decide whether to retire faded stamps, evict the oldest with a visible reset, or use a bounded checkpoint. Do not replace the field snapshot with an approximate mark list: it cannot restore material, ore accounting, landed versus current geometry, or jobs.</p>
+  </div>
+</section>
+<section id="evidence" aria-labelledby="evidence-title">
+  <h2 id="evidence-title">Proof and limits</h2>
+  <table class="evidence">
+    <caption>Provenance and scope of each check.</caption>
+    <thead><tr><th scope="col">Claim</th><th scope="col">Status</th><th scope="col">Artifact and limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Production mapping</th><td>Source evidence</td><td>Tree based on <code>7347903d9</code>. Source map above; not a save/thaw or gameplay run.</td></tr>
+      <!-- measured-evidence -->
+      <tr><th scope="row">Ordered hits, different seeds, locality and normals</th><td>Unverified fixture</td><td>Assertions in <code>examples/playable/asteroid_surface_craters/geometry.rs</code>. Build and run pending.</td></tr>
+      <tr><th scope="row">Fixture work</th><td>Static bound</td><td>Two rows, four mesh assets per row shared across kinds, six baseline material instances share one shipped image, three shared candidate materials. One ordered batch scans the faces and vertex slots three times, rebuilds normals once, mutates two existing handles, and creates no assets. This is not a GPU upload bound.</td></tr>
+      <!-- /measured-evidence -->
+      <tr><th scope="row">Asset source</th><td>Repository asset</td><td>Control uses <code>assets/base/textures/asteroid.png</code> and <code>assets/shaders/asteroid_surface.wesl</code> unchanged. Texture tracked at its current path since <code>d055337a1</code> (formerly <code>assets/textures/asteroid.png</code>). No imported candidate art, textures or shader.</td></tr>
+      <!-- browser-evidence -->
+      <tr><th scope="row">Offline report</th><td>Unverified</td><td>Browser layout and keyboard checks pending.</td></tr>
+      <!-- /browser-evidence -->
+    </tbody>
+  </table>
+  <div class="prose">
+    <h3>Run the example</h3>
+    <pre><code>nix develop --command cargo run --example asteroid_surface_craters -- --verify
+nix develop --command cargo run --example asteroid_surface_craters</code></pre>
+    <p><strong>Controls:</strong> 1 current, 2 color, 3 shape, 4 live, Space hit, R reset, B turn. <code>--capture DIR</code> requires an empty directory; render proof must run on an isolated Xvfb with null audio configured at process start.</p>
+    <p><strong>Open decisions:</strong> Is a texture-free distance tier worth pursuing? Is an obvious cosmetic dent acceptable if the authoritative collider has not landed its remesh? What numerical limits keep the layered shape inside current clearance assumptions? Before integration, measure a representative belt and sustained mining, make hit/render/collider and freeze/thaw comparisons, and check gameplay and visuals from several angles. This fixture has no FPS claim.</p>
+  </div>
+</section>
+</main>
+</body>
+</html>
