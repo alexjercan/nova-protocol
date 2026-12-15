@@ -2,21 +2,15 @@
 //! under a contract.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
+use nova_authoring::generation::build_section_catalog;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters, MetersPerSecond3, SectorCoord};
 use nova_gameplay::{
     prelude::*,
     test_support::{settle, test_items, unfinished_integrity_physics_app},
     transform::prelude::SmoothLookRotationPlugin,
 };
+use nova_scenario::prelude::*;
 use nova_ship::{flight::prelude::*, prelude::*};
-use serde::Deserialize;
-
-use crate::prelude::*;
-
-#[derive(Deserialize)]
-enum Entry {
-    Section(SectionConfig),
-}
 
 fn section(id: &str, position: Vec3, prototype: &str) -> SpaceshipSectionConfig {
     SpaceshipSectionConfig {
@@ -63,17 +57,7 @@ fn app() -> App {
         NovaFlightPlugin,
         FleetPlugin,
     ));
-    let file = format!(
-        "{}/../../assets/base/sections/base.content.ron",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let sections: Vec<Entry> = ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    app.insert_resource(GameSections(
-        sections
-            .into_iter()
-            .map(|Entry::Section(section)| section)
-            .collect(),
-    ));
+    app.insert_resource(GameSections(build_section_catalog()));
     app.init_resource::<GameShipDesigns>();
     app.init_resource::<CargoCanisterIdAllocator>();
     app.insert_resource(test_items());

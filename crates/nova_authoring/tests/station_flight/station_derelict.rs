@@ -4,6 +4,7 @@
 
 use avian3d::prelude::{ComputedCenterOfMass, Position, Rotation};
 use bevy::prelude::*;
+use nova_authoring::generation::build_section_catalog;
 use nova_events::prelude::{
     EntityId, EntityTypeName, MetersPerSecond3, DERELICT_STATION_TYPE_NAME,
     LIVING_STATION_TYPE_NAME,
@@ -13,15 +14,8 @@ use nova_gameplay::{
     test_support::{settle, test_items, unfinished_integrity_physics_app},
     transform::prelude::SmoothLookRotationPlugin,
 };
+use nova_scenario::prelude::*;
 use nova_ship::{flight::prelude::*, prelude::*};
-use serde::Deserialize;
-
-use crate::prelude::*;
-
-#[derive(Deserialize)]
-enum Entry {
-    Section(SectionConfig),
-}
 
 /// A plate, a flight computer beside it, a docking collar with its hatch
 /// outboard and one PDC turret on top: armed, so its last turret decides.
@@ -86,17 +80,7 @@ pub(super) fn unfinished_station_app() -> App {
         SpaceshipPlugin,
         NovaFlightPlugin,
     ));
-    let file = format!(
-        "{}/../../assets/base/sections/base.content.ron",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let sections: Vec<Entry> = ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    app.insert_resource(GameSections(
-        sections
-            .into_iter()
-            .map(|Entry::Section(section)| section)
-            .collect(),
-    ));
+    app.insert_resource(GameSections(build_section_catalog()));
     app.init_resource::<GameShipDesigns>();
     app.init_resource::<CargoCanisterIdAllocator>();
     app.insert_resource(test_items());

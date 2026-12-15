@@ -8,15 +8,14 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use nova_authoring::generation::build_section_catalog;
 use nova_events::prelude::{EntityId, MetersPerSecond3};
 use nova_gameplay::{
     prelude::*,
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
+use nova_scenario::prelude::*;
 use nova_ship::{flight::prelude::*, prelude::*};
-use serde::Deserialize;
-
-use crate::prelude::*;
 
 const TENDER: &str = "test_tender";
 /// The station core: a solid box of hull cells.
@@ -33,11 +32,6 @@ const SHOVE: Vec3 = Vec3::new(6.0, 0.0, 0.0);
 /// How far a shoved dead station must coast in a hundred ticks to show
 /// nothing pushed it back: a tenth of the shove's unhindered travel.
 const DEAD_COAST: f32 = 100.0 / 64.0 * 6.0 * 0.9;
-
-#[derive(Deserialize)]
-enum Entry {
-    Section(SectionConfig),
-}
 
 fn section(id: &str, position: Vec3, rotation: Quat, prototype: &str) -> SpaceshipSectionConfig {
     SpaceshipSectionConfig {
@@ -145,17 +139,7 @@ fn app() -> App {
         SpaceshipPlugin,
         NovaFlightPlugin,
     ));
-    let file = format!(
-        "{}/../../assets/base/sections/base.content.ron",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let sections: Vec<Entry> = ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    app.insert_resource(GameSections(
-        sections
-            .into_iter()
-            .map(|Entry::Section(section)| section)
-            .collect(),
-    ));
+    app.insert_resource(GameSections(build_section_catalog()));
     app.insert_resource(GameShipDesigns(vec![tender_design()]));
     app.init_resource::<CargoCanisterIdAllocator>();
     app.insert_resource(test_items());

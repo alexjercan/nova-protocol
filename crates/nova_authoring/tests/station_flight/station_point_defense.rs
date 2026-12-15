@@ -8,10 +8,10 @@ use avian3d::prelude::LinearVelocity;
 use bevy::prelude::*;
 use nova_events::prelude::{EntityId, MetersPerSecond3};
 use nova_gameplay::{prelude::*, test_support::settle};
+use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
 use super::station_derelict::{design, unfinished_station_app};
-use crate::prelude::*;
 
 /// The station harness with the AI and point-defense input plugins, which
 /// production adds with the ship layer.

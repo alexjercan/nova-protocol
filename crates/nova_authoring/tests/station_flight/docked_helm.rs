@@ -8,15 +8,14 @@
 
 use avian3d::prelude::*;
 use bevy::{prelude::*, time::TimeUpdateStrategy};
+use nova_authoring::generation::{build_section_catalog, build_ships, build_styles};
 use nova_events::prelude::MetersPerSecond3;
 use nova_gameplay::{
     prelude::*,
     test_support::{settle, test_items, unfinished_integrity_physics_app},
 };
+use nova_scenario::prelude::*;
 use nova_ship::{flight::prelude::*, prelude::*};
-use serde::Deserialize;
-
-use crate::prelude::*;
 
 const WARSHIP: &str = "base/line_warship";
 const STATION: &str = "test_only_station";
@@ -32,50 +31,14 @@ const TICK_CAP: usize = 60 * 240;
 const MARK: f32 = 100.0;
 const STANDOFF: f32 = 5.0;
 
-#[derive(Deserialize)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "each catalog entry is parsed once and moved out"
-)]
-enum Entry {
-    Section(SectionConfig),
-    Ship(ShipDesignPrototype),
-    Style(ShipStyleConfig),
-}
-
-fn load(path: &str) -> Vec<Entry> {
-    let file = format!("{}/../../assets/base/{path}", env!("CARGO_MANIFEST_DIR"));
-    ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
-}
-
 /// The shipped catalogs, plus the test-only station.
 fn catalogs() -> (GameSections, GameShipDesigns, GameStyles) {
-    let sections = load("sections/base.content.ron")
-        .into_iter()
-        .filter_map(|entry| match entry {
-            Entry::Section(section) => Some(section),
-            Entry::Ship(_) | Entry::Style(_) => None,
-        })
-        .collect();
-    let mut ships: Vec<ShipDesignPrototype> = load("ships/base.content.ron")
-        .into_iter()
-        .filter_map(|entry| match entry {
-            Entry::Ship(ship) => Some(ship),
-            Entry::Section(_) | Entry::Style(_) => None,
-        })
-        .collect();
+    let mut ships = build_ships();
     ships.push(station_design());
-    let styles = load("styles/base.content.ron")
-        .into_iter()
-        .filter_map(|entry| match entry {
-            Entry::Style(style) => Some(style),
-            Entry::Section(_) | Entry::Ship(_) => None,
-        })
-        .collect();
     (
-        GameSections(sections),
+        GameSections(build_section_catalog()),
         GameShipDesigns(ships),
-        GameStyles::new(styles, Vec::new()),
+        GameStyles::new(build_styles(), Vec::new()),
     )
 }
 
