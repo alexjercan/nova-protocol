@@ -11,7 +11,7 @@ declaring its id.
 
 This page is the field-by-field lesson reference. For general RON spelling rules
 such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+[RON spelling rules](../reference/#ron-spelling).
 
 ## The Lesson item
 
@@ -35,7 +35,7 @@ such as double parentheses, `Some(...)`, and asset schemes, see
                off course.",
         actions: ["autopilot_stop"],
         wiki_path: "wiki/flight-autopilot#manual-flight",
-        practice: Some("my_mod_drill_towing"),
+        practice: Some("my_mod/drill_towing"),
         field_notes: [
             "Match the other ship's velocity before you start a tow.",
         ],
@@ -53,7 +53,7 @@ such as double parentheses, `Some(...)`, and asset schemes, see
 | `body` | string | required | The whole lesson, at most 45 words. A tip that needs more is two tips. |
 | `actions` | list of strings | `[]` | Action names whose CURRENT bindings are drawn as chips. Never write a key. |
 | `wiki_path` | string | required | Where this manual continues, without a leading slash: a page it ships, such as `wiki/flight-autopilot`, plus the heading anchor where the claim sits. |
-| `practice` | `Option` string | `None` | A [`role: Lesson`](../scenarios/#roles) scenario the Practice button launches. |
+| `practice` | `Option` string | `None` | A [`role = lesson`](../scenarios/#roles) scenario the Practice button launches. |
 | `proven_by` | list of strings | `[]` | Scenarios whose Victory completes the lesson - see [Completion](#completion). |
 | `field_notes` | list of strings | `[]` | Short facts drawn from this lesson - see [Field notes](#field-notes). |
 

@@ -11,7 +11,7 @@ its own decoration models the same way a section ships its render mesh - as
 
 This page is the field-by-field style reference. For general RON spelling rules
 such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+[RON spelling rules](../reference/#ron-spelling).
 
 ## What a style can and cannot change
 
@@ -301,24 +301,27 @@ files made any way it likes and reference them the same way.
 
 ## Using a style
 
-A ship wears a style by naming it, alongside the `skin` flag that asks for
-cladding in the first place:
+A ship declaration names no style. What spawns the hull names it: a
+spawn's `prototype` design, a [start role](../start-roles/) or a
+[faction profile](../palettes/) role:
 
-```ron
-Ship((
-    id: "my_raider",
-    name: "My Raider",
-    hull: (
-        style: Some("my_raider_look"),
-        sections: [ ... ],
-    ),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "raider", name = "My Raider", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = "my_mod/raider", style = "my_raider_look"),
+    controller = none,
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 0,
+  ),
+)
 ```
 
-Both fields are per HULL, so a raider hull and a civilian hull wear different
-looks and every scenario spawning them gets the right one. A style id nothing authored leaves the ship
-clad and BARE rather than falling back to another look - a missing mod is
-visible, not silently substituted.
+So one hull can wear a different look in each scenario that spawns it. A
+style id that no loaded content authors fails as `unknown_style`; the game
+never puts another look in its place.
 
 The base game ships seven looks:
 

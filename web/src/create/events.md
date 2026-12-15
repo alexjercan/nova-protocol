@@ -1,13 +1,13 @@
 # Events
 
-Everything that can fire a handler. A handler's `name:` field names one of
-the FIFTY-THREE event kinds below, written bare (they are unit variants):
-`name: OnStart`, `name: OnEnter`, and so on. When the event fires, the
-handler's [filters](../filters/) gate it and its [actions](../actions/) run.
+Everything that can fire a handler. A handler's `on` line names one of
+the FIFTY-THREE event kinds below, written bare: `on OnStart`, `on OnEnter`,
+and so on. When the event fires, the handler's [filters](../filters/) gate it
+and its [actions](../actions/) run.
 
 A handler that describes a beat happening ONCE says
-[`once: true`](../scenarios/#once-a-beat-that-happens-one-time) beside its
-name, and the engine retires it the first time its filters pass. Every
+[`once`](../scenarios/#once-a-beat-that-happens-one-time) after its
+event, and the engine retires it the first time its filters pass. Every
 repeating event below composes with it.
 
 An event name also appears inside a
@@ -25,43 +25,43 @@ The whole vocabulary at a glance:
 | [`OnActionRefused`](#onactionrefused) | `action`, `id`, `reason` | an action could not run at run time and changed nothing |
 | [`OnCinematicFinished`](#cinematic-endings) | `cinematic` | a scene ends, by ANY path |
 | [`OnCinematicSkipped`](#cinematic-endings) | `cinematic` | the player leaves a scene early |
-| [`OnDefeated`](#ondefeated) | `id`, `type_name` | a ship is neutralized or directly destroyed |
-| [`OnDestroyed`](#ondestroyed) | `id`, `type_name`, `controlled` | a scenario object is physically destroyed |
-| [`OnNeutralized`](#onneutralized) | `id`, `type_name` | an armed ship loses ALL weapons, or the flight computer it had |
-| [`OnEnter`](#onenter) | `id`, `other_id`, `other_type_name` | a body enters a trigger area |
-| [`OnExit`](#onexit) | `id`, `other_id`, `other_type_name` | a body leaves a trigger area |
-| [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type_name` | the player's GOTO reaches its target and stops |
-| [`OnStopComplete`](#player-maneuver-completion) | `id`, `type_name` | the player's STOP ends |
-| [`OnOrbitStart`](#orbit-lifecycle) | `id`, `other_id`, `other_type_name` | an ORBIT maneuver starts |
-| [`OnOrbitStable`](#orbit-lifecycle) | `id`, `other_id`, `other_type_name` | ORBIT enters stable station-keeping |
-| [`OnOrbitLap`](#orbit-lifecycle) | `id`, `other_id`, `other_type_name` | one net revolution of the ring completes |
-| [`OnOrbitUnstable`](#orbit-lifecycle) | `id`, `other_id`, `other_type_name` | stable station-keeping is lost |
-| [`OnOrbitEnd`](#orbit-lifecycle) | `id`, `other_id`, `other_type_name` | a surviving ship ends ORBIT |
-| [`OnTravelLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type_name` | the player's travel lock lands |
-| [`OnTravelLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type_name` | the player's travel lock leaves |
-| [`OnCombatLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type_name` | the player's combat lock lands |
-| [`OnCombatLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type_name` | the player's combat lock leaves |
-| [`OnDocked`](#docking-lifecycle) | `id`, `type_name`, `other_id`, `other_type_name` | two hulls clamp together |
-| [`OnUndocked`](#docking-lifecycle) | `id`, `type_name`, `other_id`, `other_type_name` | a dock comes off, by any ending |
-| [`OnShipOrderComplete`](#onshipordercomplete) | `order`, `kind`, `id`, `type_name` | a helm order reaches what it was told to reach |
-| [`OnShipOrderInterrupted`](#onshiporderinterrupted) | `order`, `kind`, `id`, `type_name` | an AI ship breaks off its order to fight |
-| [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type_name` | that ship picks the same order back up |
-| [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type_name` | an unfinished order is cleared or replaced |
-| [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type_name` | an order can no longer be flown |
-| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type_name`, `item` or `asteroid`, `count` | a mining pulse flips corners of a rock |
-| [`OnPickedUp`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
-| [`OnJettisoned`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
-| [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type_name`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
-| [`OnCreditsChanged`](#hold-events) | `id`, `type_name`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
-| [`OnRepaired`](#hold-events) | `id`, `type_name`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
-| [`OnItemUsed`](#hold-events) | `id`, `type_name`, `item` | a ship uses an item: the use takes it and starts its effect |
-| [`OnRebuilt`](#hold-events) | `id`, `type_name`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one |
-| [`OnAdded`](#hold-events) | `id`, `type_name`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
-| [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift |
-| [`OnStationBought`](#hold-events) | `id`, `type_name`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
-| [`OnStripped`](#hold-events) | `id`, `type_name`, `hull`, `section`, `parts` | an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Hull pane delete takes a section off the ship itself |
-| [`OnStored`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player stores a stack in a docked station's storage |
-| [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |
+| [`OnDefeated`](#ondefeated) | `id`, `type` | a ship is neutralized or directly destroyed |
+| [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is physically destroyed |
+| [`OnNeutralized`](#onneutralized) | `id`, `type` | an armed ship loses ALL weapons, or the flight computer it had |
+| [`OnEnter`](#onenter) | `id`, `other_id`, `other_type` | a body enters a trigger area |
+| [`OnExit`](#onexit) | `id`, `other_id`, `other_type` | a body leaves a trigger area |
+| [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the player's GOTO reaches its target and stops |
+| [`OnStopComplete`](#player-maneuver-completion) | `id`, `type` | the player's STOP ends |
+| [`OnOrbitStart`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | an ORBIT maneuver starts |
+| [`OnOrbitStable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | ORBIT enters stable station-keeping |
+| [`OnOrbitLap`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | one net revolution of the ring completes |
+| [`OnOrbitUnstable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | stable station-keeping is lost |
+| [`OnOrbitEnd`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | a surviving ship ends ORBIT |
+| [`OnTravelLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's travel lock lands |
+| [`OnTravelLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's travel lock leaves |
+| [`OnCombatLockStart`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's combat lock lands |
+| [`OnCombatLockEnd`](#lock-lifecycle) | `id`, `other_id`, `other_type` | the player's combat lock leaves |
+| [`OnDocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | two hulls clamp together |
+| [`OnUndocked`](#docking-lifecycle) | `id`, `type`, `other_id`, `other_type` | a dock comes off, by any ending |
+| [`OnShipOrderComplete`](#onshipordercomplete) | `order`, `kind`, `id`, `type` | a helm order reaches what it was told to reach |
+| [`OnShipOrderInterrupted`](#onshiporderinterrupted) | `order`, `kind`, `id`, `type` | an AI ship breaks off its order to fight |
+| [`OnShipOrderResumed`](#onshiporderresumed) | `order`, `kind`, `id`, `type` | that ship picks the same order back up |
+| [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type` | an unfinished order is cleared or replaced |
+| [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type` | an order can no longer be flown |
+| [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `item` or `asteroid`, `count` | a mining pulse flips corners of a rock |
+| [`OnPickedUp`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
+| [`OnJettisoned`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
+| [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
+| [`OnCreditsChanged`](#hold-events) | `id`, `type`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
+| [`OnRepaired`](#hold-events) | `id`, `type`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
+| [`OnItemUsed`](#hold-events) | `id`, `type`, `item` | a ship uses an item: the use takes it and starts its effect |
+| [`OnRebuilt`](#hold-events) | `id`, `type`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one |
+| [`OnAdded`](#hold-events) | `id`, `type`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
+| [`OnEscortHired`](#hold-events) | `id`, `type`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift |
+| [`OnStationBought`](#hold-events) | `id`, `type`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
+| [`OnStripped`](#hold-events) | `id`, `type`, `hull`, `section`, `parts` | an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Hull pane delete takes a section off the ship itself |
+| [`OnStored`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player stores a stack in a docked station's storage |
+| [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |
 | [`OnJobAccepted`](#onjobaccepted) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the Jobs pane accepts a board offer; `id` is the job's id; a refused accept, a hail job and a Load fire none |
 | [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | a held job's work in the world is finished and the job waits for its hand-in; a hail job and a Load fire none |
 | [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `other_id` | the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none |
@@ -73,13 +73,13 @@ The whole vocabulary at a glance:
 | [`OnInterfaceOpened`](#oninterfaceopened) | - | the player opens the interface from flight; a return from a modal over it and a Load fire none |
 
 Entity payload fields are what an `Entity` filter can match: `id` /
-`type_name` name the event's SUBJECT, `other_id` / `other_type_name` its other
+`type` name the event's SUBJECT, `other_id` / `other_type` its other
 party. `OnTimerEnd` instead carries `key`, matched by a `Timer` filter; the two
 cinematic endings carry `cinematic`, matched by a
 [`Cinematic`](../filters/#cinematic) filter; and the five
 ship-order events carry `order` / `kind` for a
 [`ShipOrder`](../filters/#shiporder) filter beside the ship's own `id` /
-`type_name` - the same four fields on all five, so one filter matches
+`type` - the same four fields on all five, so one filter matches
 whichever of them you hang it on. Which entity is which is per-event and listed below. A filter
 field the event does not fill NEVER matches - `other_id` on an `OnDestroyed`
 handler can never pass.
@@ -90,14 +90,11 @@ Fires exactly once, right after the scenario loads - after every handler
 entity exists, so no handler can miss it. Carries no payload; this is where a
 scenario seeds its world: spawns, lights, variable seeds, the first objective.
 
-```ron
-(
-    name: OnStart,
-    actions: [
-        VariableSet((key: "beat", expression: Term(Factor(Literal(Number(0.0)))))),
-        // ... spawns, lights, first objective ...
-    ],
-),
+```nova
+on OnStart {
+  variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+  // ... spawns, lights, first objective ...
+}
 ```
 
 <details class="explain">
@@ -123,19 +120,15 @@ story log, the readouts, the running timers and the generated marks. A `once`
 handler that fired before the save is not rebuilt, so what it did is not
 done twice. Carries no payload.
 
-Only a scenario with `world: Generated((seed: None))` saves, and lint
+Only a scenario with `world = generated(seed = none)` saves, and lint
 requires its `OnResume` to spawn exactly one player ship. Hang the same
 spawn list on both openings - the ship and the lights - and keep the seeds
 and the first objective on `OnStart` alone: the save brings those back.
 
-```ron
-(
-    name: OnResume,
-    once: true,
-    actions: [
-        // ... the same player spawn and lights as OnStart ...
-    ],
-),
+```nova
+on OnResume once {
+  // ... the same player spawn and lights as OnStart ...
+}
 ```
 
 <details class="explain">
@@ -167,26 +160,16 @@ see one coherent frame snapshot.
 
 This is the workhorse for clock-driven beats and count thresholds that must
 not depend on handler order. Gate it with `Expression` filters, and add
-[`once: true`](../scenarios/#once-a-beat-that-happens-one-time) when the beat
+[`once`](../scenarios/#once-a-beat-that-happens-one-time) when the beat
 happens one time - then the only filter left is the one about the game:
 
-```ron
-(
-    name: OnUpdate,
-    once: true,
-    filters: [
-        Expression((GreaterThan(
-            Term(Factor(Name("scenario_elapsed"))),
-            Term(Factor(Literal(Number(10.0)))),
-        ))),
-    ],
-    actions: [
-        NarrativeCue((
-            speaker: "Control",
-            text: "Ten seconds elapsed.",
-        )),
-    ],
-),
+```nova
+on OnUpdate once {
+  filter expression(
+    greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(10))))),
+  )
+  narrative_cue(speaker = "Control", text = "Ten seconds elapsed.")
+}
 ```
 
 A beat that genuinely repeats leaves `once` off and re-arms itself in its own
@@ -200,12 +183,11 @@ Fires exactly once when a keyed scenario timer reaches its deadline. Payload:
 `key` is the scenario-local timer key - match it with a
 [`Timer`](../filters/#timer) filter.
 
-```ron
-(
-    name: OnTimerEnd,
-    filters: [Timer((key: "briefing_delay"))],
-    actions: [NarrativeCue((speaker: "Control", text: "Proceed."))],
-),
+```nova
+on OnTimerEnd {
+  filter timer(key = "briefing_delay")
+  narrative_cue(speaker = "Control", text = "Proceed.")
+}
 ```
 
 <details class="explain">
@@ -226,21 +208,20 @@ changes nothing and writes an error to the log.
 
 | field | type | value |
 |---|---|---|
-| `action` | text | the action's RON name: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob`, `SetRelation` |
+| `action` | text | the action's type name: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob`, `SetRelation` |
 | `id` | text | the id the action targeted; for a binding, the id it read from the event |
 | `reason` | text | why, as a stable word: `insufficient_credits`, `credit_overflow`, `hold_full`, `short_items`, `unknown_ship`, `unknown_station`, `no_job_board`, `duplicate_job`, `unknown_body`, `no_civilization` |
 
-```ron
-(
-    name: OnActionRefused,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("reason"))),
-            Term(Factor(Literal(String("insufficient_credits")))),
-        ))),
-    ],
-    actions: [NarrativeCue((speaker: "Dockmaster", text: "Come back with the fee."))],
-),
+```nova
+on OnActionRefused {
+  filter expression(
+    equal(
+      term(factor(event("reason"))),
+      term(factor(literal(string("insufficient_credits")))),
+    ),
+  )
+  narrative_cue(speaker = "Dockmaster", text = "Come back with the fee.")
+}
 ```
 
 <details class="explain">
@@ -264,25 +245,20 @@ It REPORTS its ending, and the handlers that answer live beside it. Payload:
 `cinematic` is the scene's authored key - match it with a
 [`Cinematic`](../filters/#cinematic) filter.
 
-```ron
+```nova
 // Every path out: give back what the scene took.
-(
-    name: OnCinematicFinished,
-    filters: [Cinematic((key: "strike_approach"))],
-    actions: [
-        ReleaseCamera(()),
-        ResumePlayerControl(()),
-    ],
-),
+on OnCinematicFinished {
+  filter cinematic(key = "strike_approach")
+  release_camera(())
+  resume_player_control(())
+}
+
 // Only the skip: what the beats that never played would have left behind.
-(
-    name: OnCinematicSkipped,
-    filters: [Cinematic((key: "strike_approach"))],
-    actions: [
-        DespawnScenarioObject((target_id: "warship")),
-        VariableSet((key: "beat", expression: Term(Factor(Literal(Number(6.0)))))),
-    ],
-),
+on OnCinematicSkipped {
+  filter cinematic(key = "strike_approach")
+  despawn_scenario_object(id = "warship")
+  variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+}
 ```
 
 <details class="explain">
@@ -310,17 +286,16 @@ plays is a lint Error, so a typo costs the whole scenario, not one handler.
 The five events below report what became of a
 [helm order](../actions/#helm-orders). They carry the SAME four fields -
 `order` is the key the action named the order, `kind` is which of the five it
-was (`Move` / `Align` / `Stop` / `Patrol` / `Orbit`), and `id` / `type_name`
+was (`Move` / `Align` / `Stop` / `Patrol` / `Orbit`), and `id` / `type`
 are the ship - so one [`ShipOrder`](../filters/#shiporder) filter matches
 whichever of them a handler listens for, and an `Entity` filter still works on
 all of them.
 
-```ron
-(
-    name: OnShipOrderComplete,
-    filters: [ShipOrder((order: Some("close_the_gap")))],
-    actions: [ForceRailgunFire((ship: "warship", section: "spinal"))],
-),
+```nova
+on OnShipOrderComplete {
+  filter ship_order(order = "close_the_gap")
+  force_railgun_fire(ship = "warship", section = "spinal")
+}
 ```
 
 <details class="explain">
@@ -367,12 +342,11 @@ only one whose `order_interruption` policy says so (see
 [Spaceship](../objects/#spaceship)); the default policy is never, and a
 `None`-controller ship has no bot to break off in the first place.
 
-```ron
-(
-    name: OnShipOrderInterrupted,
-    filters: [ShipOrder((ship: Some("picket")))],
-    actions: [NarrativeCue((speaker: "Picket", text: "Contact. Breaking off."))],
-),
+```nova
+on OnShipOrderInterrupted {
+  filter ship_order(ship = "picket")
+  narrative_cue(speaker = "Picket", text = "Contact. Breaking off.")
+}
 ```
 
 <details class="explain">
@@ -449,16 +423,14 @@ own event chain.
 ## OnDefeated
 
 Fires exactly once when a ship leaves combat through neutralization or direct
-physical destruction. Payload: `id` and `type_name` of the defeated ship - the
+physical destruction. Payload: `id` and `type` of the defeated ship - the
 event for kill objectives and encounter progression that do not care whether a
 wreck remains.
 
-```ron
-(
-    name: OnDefeated,
-    filters: [Entity((id: Some("raider")))],
-    actions: [ /* complete the encounter once */ ],
-),
+```nova
+on OnDefeated {
+  filter entity(id = "raider")
+}
 ```
 
 <details class="explain">
@@ -479,33 +451,24 @@ edges.
 
 Fires when a scenario object is physically destroyed: an asteroid breaks, or a
 ship dies through the section-explosion pipeline. Payload: `id` and
-`type_name` of the DESTROYED object, and `controlled`, true when the player
+`type` of the DESTROYED object, and `controlled`, true when the player
 controlled it then; there is no other party.
 
 A Switch moves the player's control to another ship or station and keeps
 every id, so the loss of the player's hull is a `controlled` read, not an
 id:
 
-```ron
-(
-    name: OnDestroyed,
-    once: true,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("controlled"))),
-            Term(Factor(Literal(Boolean(true)))),
-        ))),
-    ],
-    actions: [Outcome((outcome: Defeat, message: Some("Your ship was destroyed.")))],
-),
+```nova
+on OnDestroyed once {
+  filter expression(equal(term(factor(event("controlled"))), term(factor(literal(boolean(true))))))
+  outcome(kind = defeat, message = "Your ship was destroyed.")
+}
 ```
 
-```ron
-(
-    name: OnDestroyed,
-    filters: [ Entity((type_name: Some("asteroid"))) ],
-    actions: [ /* bump a counter */ ],
-),
+```nova
+on OnDestroyed {
+  filter entity(type = "asteroid")
+}
 ```
 
 <details class="explain">
@@ -521,17 +484,14 @@ Type names are the object-kind constants: `"anchor"`, `"asteroid"`,
 
 Fires when a ship that was ARMED loses all working weapons, or loses the
 flight computer it once had - combat-dead, hull possibly intact, still in the
-world. Payload: `id`, `type_name` of the neutralized ship; no other party.
+world. Payload: `id`, `type` of the neutralized ship; no other party.
 
-```ron
-(
-    name: OnNeutralized,
-    filters: [Entity((id: Some("derelict_gunship")))],
-    actions: [
-        ObjectiveComplete((id: "disarm_gunship")),
-        NarrativeCue((speaker: "Control", text: "Guns down. The wreck is yours.")),
-    ],
-),
+```nova
+on OnNeutralized {
+  filter entity(id = "derelict_gunship")
+  objective_complete(id = "disarm_gunship")
+  narrative_cue(speaker = "Control", text = "Guns down. The wreck is yours.")
+}
 ```
 
 <details class="explain">
@@ -557,21 +517,14 @@ Use `OnNeutralized` only when the persistent-wreck distinction matters. Use
 Fires when a body's FIRST collider makes contact with a trigger area
 (occupancy is refcounted per body, so a multi-section ship fires it once, on
 the 0-to-1 transition). Payload: `id` is the AREA; `other_id` /
-`other_type_name` are the ENTERING body.
+`other_type` are the ENTERING body.
 
 Match one area and one specific entering ship:
 
-```ron
-(
-    name: OnEnter,
-    filters: [
-        Entity((
-            id: Some("safe_zone"),
-            other_id: Some("player_spaceship"),
-        )),
-    ],
-    actions: [ /* player arrived */ ],
-),
+```nova
+on OnEnter {
+  filter entity(id = "safe_zone", other_id = "player_spaceship")
+}
 ```
 
 <details class="explain">
@@ -585,17 +538,10 @@ own id. Entering an area moves no cargo.
 Or accept any spaceship that enters that area by filtering the other party's
 type:
 
-```ron
-(
-    name: OnEnter,
-    filters: [
-        Entity((
-            id: Some("repair_zone"),
-            other_type_name: Some("spaceship"),
-        )),
-    ],
-    actions: [ /* a ship entered */ ],
-),
+```nova
+on OnEnter {
+  filter entity(id = "repair_zone", other_type = ship)
+}
 ```
 
 Notes:
@@ -619,17 +565,10 @@ Notes:
 The complement: fires when a body's LAST collider leaves the area (the
 1-to-0 transition). Same payload shape as `OnEnter`.
 
-```ron
-(
-    name: OnExit,
-    filters: [
-        Entity((
-            id: Some("repair_zone"),
-            other_id: Some("player_spaceship"),
-        )),
-    ],
-    actions: [ /* player left the repair zone */ ],
-),
+```nova
+on OnExit {
+  filter entity(id = "repair_zone", other_id = "player_spaceship")
+}
 ```
 
 <details class="explain">
@@ -638,7 +577,7 @@ The complement: fires when a body's LAST collider leaves the area (the
 A body despawned while inside an area fires NO `OnExit` for itself - its
 occupancy rows are pruned silently.
 
-Use `other_type_name: Some("spaceship")` instead of `other_id` when every ship
+Use `other_type = ship` instead of `other_id` when every ship
 leaving the area should match.
 
 A generated world's `bounds` block (see [World](../scenarios/#world)) is an
@@ -649,7 +588,7 @@ In a generated world the entering body may be one the generator placed - a
 rock, a derelict - whose id (`sector_n2_0_0_background_rock_3`) exists only
 at runtime. You cannot write that id in a filter or an action (lint refuses
 it); pass it on from the event instead with
-[`ObjectiveMarkerAttach((target_id: "$other_id", ..))`](../actions/#objectivemarkerattach).
+[`objective_marker_attach(target_id = "$other_id", ..)`](../actions/#objectivemarkerattach).
 
 </details>
 
@@ -662,37 +601,28 @@ Scripted and AI ship orders use the separate
 [`OnShipOrderComplete`](#onshipordercomplete) lifecycle.
 
 `OnGotoComplete` carries the reached target as `id` and the player ship as
-`other_id` / `other_type_name`. The target still exists while the handler runs,
+`other_id` / `other_type`. The target still exists while the handler runs,
 so this is the safe event on which to remove a temporary navigation beacon:
 
-```ron
-(
-    name: OnGotoComplete,
-    once: true,
-    filters: [Entity((
-        id: Some("transit_mark"),
-        other_id: Some("cutter"),
-    ))],
-    actions: [
-        ObjectiveComplete((id: "transit")),
-        DespawnScenarioObject((id: "transit_mark")),
-    ],
-),
+```nova
+on OnGotoComplete once {
+  filter entity(id = "transit_mark", other_id = "cutter")
+  objective_complete(id = "transit")
+  despawn_scenario_object(id = "transit_mark")
+}
 ```
 
-`OnStopComplete` carries the braked player ship as `id` / `type_name`. It
+`OnStopComplete` carries the braked player ship as `id` / `type`. It
 reports the maneuver ending, which is a deadband and not a dead stop - a drift
 the drive is not pointing at is released at up to 7.5 m/s - so a beat that needs
 the hull genuinely still should gate on a
 [`Speed` query](../expressions/#queries-and-watched-variables) as well:
 
-```ron
-(
-    name: OnStopComplete,
-    once: true,
-    filters: [Entity((id: Some("cutter")))],
-    actions: [ObjectiveComplete((id: "come_to_rest"))],
-),
+```nova
+on OnStopComplete once {
+  filter entity(id = "cutter")
+  objective_complete(id = "come_to_rest")
+}
 ```
 
 A GOTO that reaches a gravity well and transitions directly into a viable
@@ -702,7 +632,7 @@ ORBIT does not complete as GOTO; use the orbit lifecycle for that maneuver.
 
 Five events describe ORBIT without hidden timing: `OnOrbitStart`,
 `OnOrbitStable`, `OnOrbitLap`, `OnOrbitUnstable`, `OnOrbitEnd`. All five carry
-`id` = well and `other_id` / `other_type_name` = orbiting ship.
+`id` = well and `other_id` / `other_type` = orbiting ship.
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -732,38 +662,35 @@ edge first.
 
 A mission that requires one physical lap listens directly:
 
-```ron
-(
-    name: OnOrbitLap,
-    once: true,
-    filters: [Entity((id: Some("planetoid"), other_id: Some("player_spaceship")))],
-    actions: [ObjectiveComplete((id: "orbit_once"))],
-),
+```nova
+on OnOrbitLap once {
+  filter entity(id = "planetoid", other_id = "player_spaceship")
+  objective_complete(id = "orbit_once")
+}
 ```
 
 A continuous eight-second stable hold uses a timer instead:
 
-```ron
-(
-    name: OnOrbitStable,
-    filters: [Entity((id: Some("planetoid"), other_id: Some("player_spaceship")))],
-    actions: [TimerStart((key: "orbit_hold", seconds: Term(Factor(Literal(Number(8.0))))))],
-),
-(
-    name: OnOrbitUnstable,
-    filters: [Entity((id: Some("planetoid"), other_id: Some("player_spaceship")))],
-    actions: [TimerCancel((key: "orbit_hold"))],
-),
-(
-    name: OnOrbitEnd,
-    filters: [Entity((id: Some("planetoid"), other_id: Some("player_spaceship")))],
-    actions: [TimerCancel((key: "orbit_hold"))],
-),
-(
-    name: OnTimerEnd,
-    filters: [Timer((key: "orbit_hold"))],
-    actions: [ObjectiveComplete((id: "hold_orbit"))],
-),
+```nova
+on OnOrbitStable {
+  filter entity(id = "planetoid", other_id = "player_spaceship")
+  timer_start(key = "orbit_hold", seconds = term(factor(literal(number(8)))))
+}
+
+on OnOrbitUnstable {
+  filter entity(id = "planetoid", other_id = "player_spaceship")
+  timer_cancel(key = "orbit_hold")
+}
+
+on OnOrbitEnd {
+  filter entity(id = "planetoid", other_id = "player_spaceship")
+  timer_cancel(key = "orbit_hold")
+}
+
+on OnTimerEnd {
+  filter timer(key = "orbit_hold")
+  objective_complete(id = "hold_orbit")
+}
 ```
 
 </details>
@@ -774,7 +701,7 @@ Player locks expose four one-shot edges: `OnTravelLockStart` /
 `OnTravelLockEnd` for the travel (white, navigation) lock landing on and
 leaving its target, `OnCombatLockStart` / `OnCombatLockEnd` for the combat
 (red) lock. All four carry the locked target as `id` and the locking player
-ship as `other_id` / `other_type_name`.
+ship as `other_id` / `other_type`.
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -782,28 +709,17 @@ ship as `other_id` / `other_type_name`.
 A held lock stays quiet. AI locks do not fire scenario events. A direct
 target switch queues end for the old target, then start for the new target.
 
-```ron
-(
-    name: OnTravelLockStart,
-    filters: [Entity((
-        id: Some("anchorage"),
-        other_id: Some("player_spaceship"),
-    ))],
-    actions: [
-        VariableSet((key: "surveyed", expression: Term(Factor(Literal(Number(1.0)))))),
-        // ... the survey beat ...
-    ],
-),
-(
-    name: OnTravelLockEnd,
-    filters: [Entity((
-        id: Some("anchorage"),
-        other_id: Some("player_spaceship"),
-    ))],
-    actions: [
-        // ... react to losing the survey target ...
-    ],
-),
+```nova
+on OnTravelLockStart {
+  filter entity(id = "anchorage", other_id = "player_spaceship")
+  variable_set(key = "surveyed", expression = term(factor(literal(number(1)))))
+  // ... the survey beat ...
+}
+
+on OnTravelLockEnd {
+  filter entity(id = "anchorage", other_id = "player_spaceship")
+  // ... react to losing the survey target ...
+}
 ```
 
 Use the combat pair for the red lock. To react to any locked target, omit
@@ -815,32 +731,25 @@ Use the combat pair for the red lock. To react to any locked target, omit
 
 Two edges describe a dock: `OnDocked` when the clamp is made and `OnUndocked`
 when it comes off. Both carry the hull that was docked WITH as `id` /
-`type_name` and the ship that ASKED for the dock as `other_id` /
-`other_type_name`, and the release keeps the roles the capture set - so one
+`type` and the ship that ASKED for the dock as `other_id` /
+`other_type`, and the release keeps the roles the capture set - so one
 pair of ids filters both edges.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
 `DOCK` is a player verb, so `other_id` is the player's ship and `id` is
-whatever it flew up to. Its `type_name` tells a station from a ship: a living
+whatever it flew up to. Its `type` tells a station from a ship: a living
 station reads `living_station`, a dead one `derelict_station` (spawned dead,
 or a living one that lost its last turret), and any other hull `spaceship`.
 That is how a beat asks for "any living station" in a generated world, where
 no author can write the station's id:
 
-```ron
-(
-    name: OnUndocked,
-    once: true,
-    filters: [Entity((
-        type_name: Some("living_station"),
-        other_id: Some("player"),
-    ))],
-    actions: [
-        Objective((id: "find_help", message: "Find another living station")),
-    ],
-),
+```nova
+on OnUndocked once {
+  filter entity(type = "living_station", other_id = "player")
+  objective(id = "find_help", text = "Find another living station")
+}
 ```
 
 `OnDocked` fires when the clamp exists, which is before the sleeves finish
@@ -860,29 +769,17 @@ is free, and it is told so.
 A delivery beat that opens when the player clamps on and closes when it lets
 go:
 
-```ron
-(
-    name: OnDocked,
-    once: true,
-    filters: [Entity((
-        id: Some("supply_tender"),
-        other_id: Some("player_spaceship"),
-    ))],
-    actions: [
-        ObjectiveComplete((id: "make_contact")),
-        Objective((id: "carry_cargo", message: "Objective: Run the cargo home")),
-    ],
-),
-(
-    name: OnUndocked,
-    filters: [Entity((
-        id: Some("supply_tender"),
-        other_id: Some("player_spaceship"),
-    ))],
-    actions: [
-        VariableSet((key: "cargo_aboard", expression: Term(Factor(Literal(Number(1.0)))))),
-    ],
-),
+```nova
+on OnDocked once {
+  filter entity(id = "supply_tender", other_id = "player_spaceship")
+  objective_complete(id = "make_contact")
+  objective(id = "carry_cargo", text = "Objective: Run the cargo home")
+}
+
+on OnUndocked {
+  filter entity(id = "supply_tender", other_id = "player_spaceship")
+  variable_set(key = "cargo_aboard", expression = term(factor(literal(number(1)))))
+}
 ```
 
 To react to a dock with anything, omit `id` and keep `other_id`.
@@ -967,25 +864,21 @@ closes. Intake and mining events arrive the frame the cargo changes.
 
 A prospecting berth that wants one of each:
 
-```ron
-(
-    name: OnTraded,
-    once: true,
-    filters: [Entity((id: Some("example_tender"), other_id: Some("player_spaceship")))],
-    actions: [ObjectiveComplete((id: "prospect_trade"))],
-),
-(
-    name: OnMined,
-    once: true,
-    filters: [Entity((id: Some("example_ore_rock"), other_id: Some("player_spaceship")))],
-    actions: [ObjectiveComplete((id: "prospect_mine"))],
-),
-(
-    name: OnRepaired,
-    once: true,
-    filters: [Entity((id: Some("player_spaceship")))],
-    actions: [ObjectiveComplete((id: "prospect_repair"))],
-),
+```nova
+on OnTraded once {
+  filter entity(id = "example_tender", other_id = "player_spaceship")
+  objective_complete(id = "prospect_trade")
+}
+
+on OnMined once {
+  filter entity(id = "example_ore_rock", other_id = "player_spaceship")
+  objective_complete(id = "prospect_mine")
+}
+
+on OnRepaired once {
+  filter entity(id = "player_spaceship")
+  objective_complete(id = "prospect_repair")
+}
 ```
 
 The example mod's `example/prospect` scenario runs all but `OnRebuilt`,
@@ -1024,25 +917,17 @@ the player's ship.
 
 Read a field with [`event.<field>`](../expressions/#event-fields):
 
-```ron
-(
-    name: OnJobHandedIn,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("kind"))),
-            Term(Factor(Literal(String("Escort")))),
-        ))),
-    ],
-    actions: [
-        VariableSet((key: "last_escort_pay", expression: Term(Factor(Event("reward_cr"))))),
-    ],
-),
+```nova
+on OnJobHandedIn {
+  filter expression(equal(term(factor(event("kind"))), term(factor(literal(string("Escort"))))))
+  variable_set(key = "last_escort_pay", expression = term(factor(event("reward_cr"))))
+}
 ```
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-`id` is the JOB's id, not an entity id: there is no `type_name`, and an
+`id` is the JOB's id, not an entity id: there is no `type`, and an
 `Entity` filter on `id` matches a job id here, not a scenario object.
 
 Only a generated world posts job boards. A scenario with no `world:` line
@@ -1059,12 +944,10 @@ so a `once` handler on any of them never runs twice for one job.
 Fires once per successful accept from the Jobs pane, after the job is held.
 A refused accept fires nothing.
 
-```ron
-(
-    name: OnJobAccepted,
-    once: true,
-    actions: [ObjectiveComplete((id: "first_contract"))],
-),
+```nova
+on OnJobAccepted once {
+  objective_complete(id = "first_contract")
+}
 ```
 
 ## OnJobDone
@@ -1097,23 +980,15 @@ that hull a bonus with [`GrantCredits`](../actions/#grantcredits)
 and post the line on the `OnCreditsChanged` it raises, so a refused grant
 posts nothing:
 
-```ron
-(
-    name: OnJobHandedIn,
-    once: true,
-    actions: [GrantCredits((ship: "$other_id", amount: 50))],
-),
-(
-    name: OnCreditsChanged,
-    once: true,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("cause"))),
-            Term(Factor(Literal(String("Scenario")))),
-        ))),
-    ],
-    actions: [NarrativeCue((speaker: "Station Control", text: "Bonus paid."))],
-),
+```nova
+on OnJobHandedIn once {
+  grant_credits(ship = "$other_id", amount = 50)
+}
+
+on OnCreditsChanged once {
+  filter expression(equal(term(factor(event("cause"))), term(factor(literal(string("Scenario"))))))
+  narrative_cue(speaker = "Station Control", text = "Bonus paid.")
+}
 ```
 
 ## OnJobDropped
@@ -1167,17 +1042,11 @@ generated world.
 | a Ceasefire bought on the Factions pane | `Enemy` to `Neutral` |
 | a [`SetRelation`](../actions/#setrelation) action that names another relation | to that relation, one event |
 
-```ron
-(
-    name: OnRelationChanged,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("to"))),
-            Term(Factor(Literal(String("Enemy")))),
-        ))),
-    ],
-    actions: [VariableSet((key: "made_an_enemy", expression: Term(Factor(Literal(Boolean(true))))))],
-),
+```nova
+on OnRelationChanged {
+  filter expression(equal(term(factor(event("to"))), term(factor(literal(string("Enemy"))))))
+  variable_set(key = "made_an_enemy", expression = term(factor(literal(boolean(true)))))
+}
 ```
 
 <details class="explain">
@@ -1210,18 +1079,11 @@ world for another, the frame the HUD posts `SECTOR (x, y, z)`.
 | `x`, `y`, `z` | number | the entered sector's indices |
 | `from` | text | the sector left, as its id text |
 
-```ron
-(
-    name: OnSectorEntered,
-    once: true,
-    filters: [
-        Expression((GreaterThan(
-            Term(Factor(Event("x"))),
-            Term(Factor(Literal(Number(2.0)))),
-        ))),
-    ],
-    actions: [ObjectiveComplete((id: "go_east"))],
-),
+```nova
+on OnSectorEntered once {
+  filter expression(greater_than(term(factor(event("x"))), term(factor(literal(number(2))))))
+  objective_complete(id = "go_east")
+}
 ```
 
 <details class="explain">
@@ -1243,12 +1105,10 @@ error.
 Fires once each time the player opens the interface from flight. It carries
 no fields.
 
-```ron
-(
-    name: OnInterfaceOpened,
-    once: true,
-    actions: [ObjectiveComplete((id: "take_a_job"))],
-),
+```nova
+on OnInterfaceOpened once {
+  objective_complete(id = "take_a_job")
+}
 ```
 
 <details class="explain">

@@ -11,7 +11,7 @@ rather than a crash.
 
 This page is the field-by-field theme reference. For general RON spelling rules
 such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+[RON spelling rules](../reference/#ron-spelling).
 
 ## What a theme can and cannot change
 

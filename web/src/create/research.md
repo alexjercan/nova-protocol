@@ -5,35 +5,42 @@ is available at the start. If several nodes unlock it, completing any one
 opens it. To require two nodes, add one unlocker that lists both in `needs`.
 A section with no assembly recipe cannot be built in Hull.
 
-## The ResearchNode item
+## The research declaration
 
-```ron
-ResearchNode((
-    id: "example/plated_hulls",
-    name: "Plated hulls",
-    about: "Unlocks the plated hull assembly recipe.",
-    needs: [],
-    units: 15,
-    unit_secs: 20.0,
-    packs: {"base/ResearchPack": 1},
-    effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
-    repeats: false,
-))
+```nova
+research example/plated_hulls {
+  name = "Plated hulls"
+  description = "Unlocks the plated hull assembly recipe."
+  needs = [base/t1_core]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(example/assemble_example_plated_hull_section),
+  ]
+}
 ```
 
 A paid node may have no prerequisites. Players must complete it to unlock
-its recipes. A free node has no prerequisites, units, time, or packs and
-cannot repeat.
+its recipes. A free node has an empty `cost {}` and cannot repeat.
+
+Each `cost` line is `<units> x <pack item> duration <time of one unit>`.
 
 ### Effects
 
-- `UnlockRecipe(id)` opens the item or assembly recipe with that ID.
-- `Bonus(stat: ..., percent: ...)` changes a stat. Time bonuses are negative;
+- `unlock_recipe(id)` opens the item or assembly recipe with that ID.
+- `mod_stat(stat, percent)` changes a stat. Time bonuses are negative;
   storage bonuses are positive.
-- `Approach(stat: ..., percent: ...)` closes a percentage of the gap to a
-  time stat's floor on each repeating level.
-- `SalvageRecovery(percent: ...)` recovers a percentage of the parts wreck
+- `approach_stat(stat, percent)` closes a percentage of the gap to a time
+  stat's floor on each repeating level.
+- `salvage_recovery(percent)` recovers a percentage of the parts wreck
   stripping would lose.
+
+### Repeating nodes
+
+`repeats = true` lets the player research the node again once done.
+`repeat_scale` is the cost multiplier of each level, an expression of
+`level`, such as `1 + 0.5 * level`.
 
 ### Generation
 

@@ -25,9 +25,8 @@ A small mod can use this layout:
 ```text
 my-mod/
 |- my-mod.bundle.ron
-|- campaign.content.ron
-|- scenarios.content.ron
-|- sections.content.ron
+|- my-mod.nova
+|- presentations.content.ron
 |- icon.png
 |- screenshots/
 |  `- mission.png
@@ -36,8 +35,8 @@ my-mod/
 ```
 
 Only the bundle manifest has a fixed role. The content filenames and folder
-layout are your choice, but every content file must end in `.content.ron` and be
-listed by the manifest.
+layout are your choice, but every content file must end in `.nova` or
+`.content.ron` and be listed by the manifest.
 
 The manifest filename must use the mod id as its stem:
 `my-mod.bundle.ron`. Do not name it only `bundle.ron`.
@@ -49,9 +48,8 @@ The bundle tells the loader which files belong to the mod:
 ```ron
 (
     content: [
-        "campaign.content.ron",
-        "scenarios.content.ron",
-        "sections.content.ron",
+        "my-mod.nova",
+        "presentations.content.ron",
     ],
     resources: [
         "icon.png",
@@ -165,67 +163,111 @@ content is rebalanced, prune the entry.
 
 ## Content files
 
-Every `*.content.ron` file is a RON list. One file may contain any mix of the
-nineteen item kinds:
+A mod declares its gameplay in `*.nova` files and its assets in
+`*.content.ron` files, and lists both in the manifest's `content`. Gameplay is
+every item, recipe, research node, hull repair, item use, faction profile,
+job, start role, encounter, scenario, section, ship and station. Lint and load
+refuse gameplay in a RON file; `content migrate --target <mod>` moves an old
+mod once (see [Migrate an old mod](#migrate-an-old-mod)).
+
+A `.nova` file is a list of declarations. Each id is
+`<namespace>/<name>`, and your mod owns the namespace of its id:
+
+```nova
+section my_mod/hull {
+  name = "My Hull"
+  description = "A custom armor block."
+  health = 150
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+item my_mod/survey_core {
+  name = "Survey core"
+  description = "A sealed sensor core."
+  category = parts
+  mass_g = 5000
+  target_price_cr = 60
+}
+
+recipe my_mod/survey_core {
+  inputs {
+    base/SalvagedParts = 1
+  }
+  outputs {
+    item my_mod/survey_core = 1
+  }
+  duration = 12s
+}
+
+recipe my_mod/assemble_hull {
+  inputs {
+    base/Frame = 1
+    base/Panel = 1
+  }
+  outputs {
+    section my_mod/hull = 1
+  }
+}
+
+station my_mod/outpost {
+  name = "My Outpost"
+  sections = [
+    { id = "bridge", section = base/basic_controller_section, pos = (0, 0, 0) },
+    { id = "collar", section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+  ]
+}
+
+start_role my_mod/courier {
+  name = "Courier"
+  icon = container
+  description = "A light freighter with no weapons."
+  lore = "Couriers carry what stations cannot make."
+  ship = base/light_freighter
+  style = base/civilian
+  cargo {
+    credits = 2000
+    items = [{ item = base/Rations, qty = 50 }]
+  }
+  goal {
+    title = "Courier runs"
+    steps = [3 x base/freight_delivery]
+  }
+}
+
+encounter my_mod/survey_call {
+  weight = 1
+  player_filter = any
+  kind = hail(supply, "Survey boat calling any ship. Our stores are empty. Can you spare some?")
+}
+
+scenario my_mod/first_mission {
+  name = "First Mission"
+  description = "Clear the shipping lane."
+  role = chapter
+  cubemap = "self://textures/skybox.png"
+  world = void(interface = [map, hull, inventory])
+}
+```
+
+A `*.content.ron` file is a RON list of asset items: presentations, styles,
+campaigns, lessons, UI themes, music tracks and cargo tables. A `.nova`
+section needs a `SectionPresentation` of its id for its mesh and sounds, and
+a `.nova` ship or station needs a `ShipPresentation` (see
+[Sections](../sections/) and [Ships](../ships/)):
 
 ```ron
 [
+    SectionPresentation((
+        id: "my_mod/hull",
+        render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
+    )),
     Campaign((
         id: "my_campaign",
         name: "My Campaign",
-        scenarios: ["my_first_mission"],
-    )),
-    Scenario((
-        id: "my_first_mission",
-        name: "First Mission",
-        description: "Clear the shipping lane.",
-        cubemap: "self://textures/skybox.png",
-        events: [],
-    )),
-    Section((
-        base: (
-            id: "my_mod_hull",
-            name: "My Hull",
-            description: "A custom armor block.",
-            health: 150.0,
-            density: 1.0,
-            strip_keep: Some("base/Panel"),
-        ),
-        kind: Hull((
-            render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
-        )),
-    )),
-    Recipe((
-        id: "my_mod/assemble_hull",
-        inputs: [("base/Frame", 1), ("base/Panel", 1)],
-        output: Section("my_mod_hull"),
-        duration_secs: None,
-    )),
-    Ship((
-        id: "my_corvette",
-        name: "My Corvette",
-        design: (sections: []),
-    )),
-    Station((
-        id: "my_outpost",
-        name: "My Outpost",
-        about: "A collar, a bridge and a plate.",
-        design: (hull: (sections: []), research: ["base/t1_core"]),
-    )),
-    StartRole((
-        id: "my_courier",
-        name: "Courier",
-        icon: Container,
-        about: "A light freighter with no weapons.",
-        hull: "base/light_freighter",
-        kit: (credits: 2000, stock: {"base/Rations": 50}),
-
-        goal: (
-            title: "Courier runs",
-            steps: [(job: "base/freight_delivery", count: 3)],
-        ),
-        research_grants: [],
-        lore: "Couriers carry what stations cannot make.",
+        scenarios: ["my_mod/first_mission"],
     )),
     Style((
         id: "my_look",
@@ -246,37 +288,6 @@ nineteen item kinds:
         metrics: None,
         roles: (),
     )),
-    Item((
-        id: "my_mod/survey_core",
-        name: "Survey core",
-        about: "A sealed sensor core.",
-        category: Parts,
-        mass_g: 5000,
-        target_price_cr: Some(60),
-        craft_only: false,
-    )),
-    Recipe((
-        id: "my_mod/survey_core",
-        inputs: [("base/SalvagedParts", 1)],
-        output: Item("my_mod/survey_core", 1),
-        duration_secs: Some(12.0),
-    )),
-    Consumable((
-        item: "base/RepairKit",
-        effect: Repair(
-            health: 120.0,
-            duration_secs: 12.0,
-        ),
-    )),
-    Encounter((
-        id: "my_mod/survey_call",
-        weight: 1,
-        player: Any,
-        kind: Hail(
-            job: Supply,
-            line: "Survey boat calling any ship. Our stores are empty. Can you spare some?",
-        ),
-    )),
     MusicTrack((
         id: "my_mod/drift",
         sound: "self://music/drift.ogg",
@@ -289,70 +300,65 @@ nineteen item kinds:
 ]
 ```
 
-An `Item` adds a new entry to the item catalog, or replaces one your mod
-depends on. Every field is required: `id`, `name` and `about` are not blank;
-`category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Medical`, `Food`,
-`Parts`, or `Contraband`. A supply job for `Medical` stock reads as a rescue.
-A lawful market does not deal in `Contraband`; see [Stations](../stations/).
-`mass_g` must be above 0 and no greater than `1000000`, so one item fits a
-canister. `target_price_cr` is a positive credit anchor or `None` for an item
-that is not traded. `craft_only` is `true` for an item no market deals in; it
-then must have no price.
+An `item` adds a new entry to the item catalog, or replaces one your mod
+depends on. `name`, `description`, `category` and `mass_g` are required, and
+`name` and `description` are not blank. `category` is one of `raw`,
+`material`, `repair`, `ammo`, `medical`, `food`, `parts` or `contraband`; a
+missing or unknown one fails to parse. A supply job for `medical` stock reads
+as a rescue. A lawful market does not deal in `contraband`; see
+[Stations](../stations/). `mass_g` must be above 0 and no greater than
+`1000000`, so one item fits a canister. `target_price_cr` is an optional
+positive credit anchor. With no price, an item that one single-output recipe
+makes takes a derived price (see [Prices](../prices/)). `craft_only = true`
+marks an item no market deals in; it then must have no price.
 
-A `.nova` `item` takes the same fields: `name`, `description`, `category` in
-lower case (`raw` to `contraband`), `mass_g`, an optional
-`target_price_cr` and an optional `craft_only = true`. Every field but these
-two is required, so a missing or unknown `category` fails to parse. With no
-price, an item that one single-output recipe makes takes a derived price
-(see [Prices](../prices/)); `craft_only = true` stops that. The base items are `.nova`, and the Mod
-Editor writes a new item to the mod's `.nova` file.
-
-```nova
-item my_mod/survey_core {
-  name = "Survey core"
-  description = "A sealed sensor core."
-  category = parts
-  mass_g = 5000
-  target_price_cr = 60
-}
-```
-
-Content references item IDs directly. A weapon authors its `ammo` ID, a RON
+Content references item IDs directly. A weapon authors its `ammo` ID, an
 asteroid kind names an [asteroid cargo table](../cargo/), and a hull repair
 names the item to consume. A dependent mod may replace an item definition.
 Two unrelated packs cannot define the same ID.
 
 ### Hull repairs
 
-A RON `HullRepair` rule gives a section pattern, an item, health restored per
-item, and the time per item in seconds. The matching exact prototype rule
-wins over the matching namespace rule, then the global rule. The base rule
-consumes one hull plate to restore up to 45 HP in 4 s.
+A `hull_repair` rule gives a section pattern, an item, health restored per
+item, and the time per item. The matching exact prototype rule wins over the
+matching namespace rule (`base/*`), then the global rule (`*`). The base rule
+consumes one hull plate to restore up to 45 HP in 4 s:
 
-Splitting these into `campaign.content.ron`, `scenarios.content.ron`, and
-`sections.content.ron` is a readability convention, not a loader requirement.
-Large mods can use one scenario per file and list all of them in `content`.
+```nova
+hull_repair * {
+  item = base/HullPlate
+  health = 45
+  duration = 4s
+}
+```
+
+Splitting content into several files is a readability convention, not a
+loader requirement. Large mods can use one scenario per file and list all of
+them in `content`.
 
 ### Recipes
 
 Item outputs go to [Craft](../stations/#craft); section outputs supply
 instant assembly costs to [Hull](../sections/#build-recipe). The base iron plate:
 
-```ron
-Recipe((
-    id: "base/iron_plate",
-    inputs: [("base/IronOre", 2)],
-    output: Item("base/IronPlate", 1),
-    duration_secs: Some(6.0),
-)),
+```nova
+recipe base/iron_plate {
+  inputs {
+    base/IronOre = 2
+  }
+  outputs {
+    item base/IronPlate = 1
+  }
+  duration = 6s
+}
 ```
 
 | field | meaning |
 |---|---|
-| `id` | what the recipe is known by. Prefix it with your mod id. A base id such as `base/pdc_round` replaces that recipe whole |
-| `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
-| `output` | `Item(id, count)` for Craft, or `Section(id)` for Hull |
-| `duration_secs` | `Some(seconds)` for timed item batches; `None` for instant section assembly |
+| id | what the recipe is known by, in your namespace. A base id such as `base/pdc_round` replaces that recipe whole |
+| `inputs` | `item = count` lines one batch takes, in the order the pane shows them |
+| `outputs` | `item <id> = count` for Craft, or `section <id> = 1` for Hull |
+| `duration` | the time of one item batch; none for instant section assembly |
 
 Lint, then load, refuse a recipe that:
 
@@ -381,33 +387,34 @@ by replacing a recipe or item is refused.
      merged-tree rules: crates/nova_assets/src/items.rs `item_pack_faults`;
      base: assets/base/research/base.nova. -->
 
-A `ResearchNode` is one node of the station research tree. A station holds a
+A `research` node is one node of the station research tree. A station holds a
 set of nodes; the sections those nodes open are what it rebuilds, and the player's nodes are the player's blueprints to fit at a `Refit` station. Its key is
-`id`. Every field is required. The example mod's node:
+id. The example mod's node:
 
-```ron
-ResearchNode((
-    id: "example/plated_hulls",
-    name: "Plated hulls (Example Mod)",
-    about: "The plated hull section.",
-    needs: ["base/t1_core"],
-    units: 15,
-    unit_secs: 20.0,
-    packs: {"base/ResearchPack": 1},
-    effects: [UnlockRecipe("example/assemble_example_plated_hull_section")],
-    repeats: false,
-)),
+```nova
+research example/plated_hulls {
+  name = "Plated hulls (Example Mod)"
+  description = "The plated hull section."
+  needs = [base/t1_core]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(example/assemble_example_plated_hull_section),
+  ]
+}
 ```
 
 | field | meaning |
 |---|---|
-| `id` | the node id; a station's `research` names it |
-| `name`, `about` | what the Research pane shows. Not empty |
+| id | the node id; a station's research names it |
+| `name`, `description` | what the Research pane shows. Not empty |
 | `needs` | the nodes it needs: known ids, no repeats, no cycle. A node may have no prerequisites. |
-| `units`, `unit_secs` | how many units it takes and the game seconds of one. Positive for paid nodes; zero for free starting nodes |
-| `packs` | the items one unit spends, by item ID. Each ID must exist, and each count must be above 0. Empty only for free starting nodes |
+| `cost` | `<units> x <pack item> duration <time of one unit>`. Leave it out for a free starting node |
 | `effects` | Recipe unlocks by recipe ID, stat bonuses or salvage recovery. See [Effects](../research/#effects). |
-| `repeats` | whether the player may research it again once done; each level takes 5 units more. See [Repeating nodes](../research/#repeating-nodes) |
+
+See [Repeating nodes](../research/#repeating-nodes) for a node the player may
+research again.
 
 Lint and load reject unknown IDs, cyclic prerequisites, invalid costs and
 invalid effects. Multiple nodes may unlock the same recipe; any one is
@@ -421,21 +428,21 @@ enough. A mod may replace a research node from a dependency by ID.
      crates/nova_assets/src/items.rs `item_pack_faults`; base:
      assets/base/repairs/base.nova. -->
 
-A `Consumable` makes an item usable from the Inventory pane's **Use** button:
-one use takes one item and starts its effect. There is no flight key. Its key
-is `item`. Every field is required.
+A global `on OnItemUsed` handler makes an item usable from the Inventory
+pane's **Use** button: one use takes one item and starts its effect. There is
+no flight key. The base game makes `base/RepairKit` usable:
 
-| field | meaning |
-|---|---|
-| `item` | the item id a use takes one of |
-| `effect` | the effect below |
+```nova
+on OnItemUsed {
+  filter item(id = base/RepairKit)
+  consume_item(base/RepairKit, 1)
+  repair_section(target = most_damaged, health = 80, duration = 10s)
+}
+```
 
-| effect | fields | does |
-|---|---|---|
-| `Repair` | `health`, `duration_secs` | heals `health` over `duration_secs` on the game clock, each tick to the live, enabled section with the lowest health share. Never a lost section. Ends early when nothing is damaged, and the rest is lost |
-
-The base game makes `base/RepairKit` usable:
-`Consumable((item: "base/RepairKit", effect: Repair(health: 80.0, duration_secs: 10.0)))`.
+`repair_section` heals `health` over `duration` on the game clock, each tick
+to the live, enabled section with the lowest health share. Never a lost
+section. It ends early when nothing is damaged, and the rest is lost.
 A consumable for an item another pack already made usable replaces it whole,
 as the example above does. A mod may make several items repair consumables;
 a ship runs one repair at a time.
@@ -443,7 +450,7 @@ a ship runs one repair at a time.
 Lint, then load, refuse a pack whose consumable:
 
 - names an item no loaded pack defines;
-- runs a `duration_secs` that is not above 0 and at most 60;
+- runs a `duration` that is not above 0 and at most 60 s;
 - heals a `health` that is not finite or not above 0;
 - is defined twice in one pack.
 
@@ -465,24 +472,31 @@ the catalog does not make usable, or whose clock is outside its duration.
      crates/nova_assets/src/items.rs `item_pack_faults`; base:
      assets/base/encounters/base.nova. -->
 
-An `Encounter` is one thing the open world may put ahead of the player on a
+An `encounter` is one thing the open world may put ahead of the player on a
 long flight. The game owns the director: it decides when an encounter is due
 and what each kind does. A mod changes which encounters exist, how often each
-one is drawn and what a hailing crew says. Its key is `id`. Every field is
-required.
+one is drawn and what a hailing crew says. Every field is required:
+
+```nova
+encounter base/distress_call {
+  weight = 3
+  player_filter = any
+  kind = hail(distress, "Mayday, mayday. Our drive is dead and we are adrift. Any ship, please dock with us.")
+}
+```
 
 | field | meaning |
 |---|---|
-| `id` | the encounter id, prefixed with your mod id |
+| id | the encounter id, in your namespace |
 | `weight` | its share of the draw among the encounters the player qualifies for: a weight of 3 is drawn three times as often as a weight of 1 |
-| `player` | `Any` for every hull, or `Armed` for a hull that carries a weapon only |
+| `player_filter` | `any` for every hull, or `armed` for a hull that carries a weapon only |
 | `kind` | the kind below |
 
-| kind | fields | is |
-|---|---|---|
-| `Hail` | `job`, `line` | a stranded hull that calls the player and offers a job. `job` is `Distress` (dock with the caller) or `Supply` (bring the caller goods and dock with it). `line` is what the caller says on comms |
-| `Ambush` | none | hostile hulls that wait ahead |
-| `Derelict` | none | a derelict hull that drifts ahead |
+| kind | is |
+|---|---|
+| `hail(job, line)` | a stranded hull that calls the player and offers a job. `job` is `distress` (dock with the caller) or `supply` (bring the caller goods and dock with it). `line` is what the caller says on comms |
+| `ambush` | hostile hulls that wait ahead |
+| `derelict` | a derelict hull that drifts ahead |
 
 The base game defines `base/distress_call`, `base/supply_call`, `base/ambush`
 and `base/derelict_find`. An encounter with the id of one another pack defines
@@ -564,6 +578,22 @@ Lint, then load, refuse a pack whose track:
   than `Own`;
 - is defined twice in one pack.
 
+## Migrate an old mod
+
+A mod made before `.nova` declares its gameplay in RON. Convert it once:
+
+```fish
+nix develop --command cargo run content migrate --target path/to/my-mod
+```
+
+The command writes a `.nova` file for each RON file that holds gameplay,
+keeps the asset items in RON, and updates the manifest's `content`. It
+renames ids into your namespace, `<namespace>/<name>`, and updates every
+reference to them. A Mod Editor save keeps each spawn id; its scenario is
+`<namespace>/<slug>` and a design it owns is `<scenario>__<node>`. The
+command prints a note for each thing it drops, such as a palette. Read the
+result and run `content lint --target` before you publish.
+
 ## The content chapters
 
 <div id="wiki-children"></div>
@@ -622,15 +652,12 @@ the [base content catalog](../base-content/) for reusable base ids and assets.
 
 Content merges by id:
 
-- A new id adds a campaign, scenario, section, ship, style, lesson, recipe,
-  consumable, encounter, or theme.
+- A new id adds a declaration or an asset item.
 - An id that already exists replaces that whole entry.
-- A duplicate id inside one bundle is a conflict: the load logs it, keeps the
-  first entry, and loads the rest of the bundle.
+- A duplicate RON asset id inside one bundle is a conflict: the load logs it,
+  keeps the first entry, and loads the rest of the bundle.
 
-For sections, the key is `base.id`. For campaigns, scenarios, ships, styles,
-lessons, recipes, research nodes, encounters, and UI themes, the key is `id`.
-For consumables, the key is `item`. Prefix new ids with your mod id to avoid accidental collisions.
+Prefix new RON asset ids with your mod id to avoid accidental collisions.
 
 An item id follows a stricter rule: a new id adds, but an id another pack
 already defines is replaced only when your mod depends on that pack, directly
@@ -678,17 +705,10 @@ see [Asteroid](../objects/#asteroid). A `.nova` ship or station takes its
 sounds and hull alarm from a RON `ShipPresentation`; see
 [Ships](../ships/#nova-ships-and-stations).
 
-One id in RON and in `.nova` resolves in dependency order. A `.nova`
-declaration replaces the RON declaration of a mod that yours depends on, and
-the game uses the `.nova` one everywhere, generated ship parts included. Only
-`.nova` may override `.nova`. These pairs also fail `content lint` and refuse
-the mods that declare them at load:
-
-- `cross_format_duplicate`: one mod declares the id in RON and in `.nova`.
-- `ron_overrides_nova`: a RON declaration in a mod that depends on yours
-  replaces your `.nova` one.
-- `id_collision`: the other mod is not your dependency and does not depend on
-  yours.
+Gameplay is `.nova` only. A RON content file that holds an item, recipe,
+research node, hull repair, consumable, palette, job, start role, encounter,
+scenario, section, ship or station fails `content lint` and refuses the mod
+at load. The message names the first such id and `content migrate`.
 
 `content lint` is stricter than the game here. The game checks only the mods
 you enable together. Lint checks every mod in the repository at once, so two

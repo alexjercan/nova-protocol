@@ -41,7 +41,7 @@ Create this directory and file layout manually:
 ```text
 webmods/my-mod/
 |- my-mod.bundle.ron
-|- my-mod.content.ron
+|- my-mod.nova
 |- CHANGELOG.md
 `- thumbnails/
    `- mission.png
@@ -54,7 +54,7 @@ Create `webmods/my-mod/my-mod.bundle.ron` and write:
 
 ```ron
 (
-    content: ["my-mod.content.ron"],
+    content: ["my-mod.nova"],
     resources: ["thumbnails/mission.png"],
     meta: (
         name: "My Mod",
@@ -66,26 +66,22 @@ Create `webmods/my-mod/my-mod.bundle.ron` and write:
 )
 ```
 
-Create `webmods/my-mod/my-mod.content.ron`. Put the tested `Scenario((...))`
-item from your local mod inside its content list:
+Create `webmods/my-mod/my-mod.nova`. Put the tested `scenario` declaration
+from your local mod in it:
 
-```ron
-[
-    Scenario((
-        id: "my_mod_first_mission",
-        name: "My First Mission",
-        description: "One complete mission.",
-        cubemap: "dep://base/textures/cubemap.png",
-        events: [
-            // Use the handlers you already tested.
-        ],
-    )),
-]
+```nova
+scenario my_mod/first_mission {
+  name = "My First Mission"
+  description = "One complete mission."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  // Use the handlers you already tested.
+}
 ```
 
 Copy any images, models, or sounds that the scenario uses into this directory
-and list each path under `resources`. Keep your own ids unique; prefix them with
-`my_mod_`. The bundle must contain exactly one root `*.bundle.ron` file, and
+and list each path under `resources`. Declare your own ids in the `my_mod/`
+namespace: the mod id with `-` written `_`. The bundle must contain exactly one root `*.bundle.ron` file, and
 every listed content file, resource, and dependency must exist.
 
 `base` is always available, so declaring it is optional. The portal mods declare
@@ -150,7 +146,7 @@ error. It writes:
 `- my-mod/
    `- 1.0.0/
       |- my-mod.bundle.ron
-      |- my-mod.content.ron
+      |- my-mod.nova
       `- thumbnails/mission.png
 ```
 

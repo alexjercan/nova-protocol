@@ -1,7 +1,7 @@
 # Stations for mods
 
-A `Station` is a hull that never flies, authored once and parked by id. It
-owns a [ship design](../ships/) for its hull and the research it holds. Every
+A `station` is a hull that never flies, declared once in `.nova` and parked
+by id. It owns its section layout. Every
 living station trades, stores, rebuilds, refits, crafts and posts jobs; no
 field turns one off. A [Station](../objects/#station) spawn names it and adds
 what differs per spawn: where it sits, which side it is on, whether it is a
@@ -12,9 +12,7 @@ Stations are content like ships and sections. Create a new id to add a
 station, or reuse a base id to rebuild the base waystation everywhere it is
 parked.
 
-This page is the field-by-field station reference. For general RON spelling
-rules such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+This page is the field-by-field station reference.
 
 ## Why a station is its own kind
 
@@ -24,58 +22,32 @@ its own kind lets the lint refuse a station that could fly, lets a save
 freeze it as a station, and keeps a ship's spawn fields (a controller, a
 capability set) off it.
 
-## The Station item
+## The station declaration
 
-```ron
-[
-    Station((
-        id: "my_outpost",
-        name: "My Outpost",
-        about: "A collar, a bridge and four plates. Dock to trade.",
-        design: (
-            hull: (
-                sections: [
-                    (
-                        id: "collar",
-                        position: (-1.0, 0.0, 0.0),
-                        rotation: (0.0, 0.70710677, 0.0, 0.70710677),
-                        source: Prototype(id: "base/docking_port_section"),
-                    ),
-                    (
-                        id: "bridge",
-                        position: (0.0, 1.0, 0.0),
-                        rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "base/basic_controller_section"),
-                    ),
-                    // ... hull plates ...
-                ],
-            ),
-            research: ["base/t1_core"],
-        ),
-    )),
-]
+```nova
+station my_mod/outpost {
+  name = "My Outpost"
+  sections = [
+    { id = "plate_0", section = base/reinforced_hull_section, pos = (0, 0, 0) },
+    { id = "plate_1", section = base/reinforced_hull_section, pos = (1, 0, 0) },
+    { id = "bridge", section = base/basic_controller_section, pos = (0, 1, 0) },
+    { id = "collar", section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+  ]
+}
 ```
-
-Every field is required. `id`, `name` and `about` name the catalog entry;
-`design` holds the station.
 
 | field | type | meaning |
 |---|---|---|
-| `id` | string | what a spawn names this design by. A mod reusing a base id REPLACES that station everywhere |
+| id | `<namespace>/<name>` | what a spawn names this station by. A mod reusing a base id REPLACES that station everywhere |
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
-| `about` | string | what this station is, for a reader |
-| `design` | station | the station itself: the fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
-| `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section |
-| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and their unlocked item recipes are available at that station (see [Craft](#craft)) |
+| `sections` | list | the layout, as a [ship's](../ships/#the-ship-declaration). It must hold a `Docking` section and a `Controller` section and no `Thruster` section |
 
-A spawn states the station's `advancement`, its opening `inventory` and its
-`credits`, see [Station](../objects/#station).
-
-A `.nova` `station` declares only its `name` and `sections`, as a
-[`.nova` ship](../ships/#nova-ships-and-stations) does, and takes its voice
-from a RON `ShipPresentation` with its id. It has no `about`. It holds the
-research at advancement 0: every node with no `needs`. `spawn_station` names
-its style.
+Both fields are required. A station takes its voice from a RON
+`ShipPresentation` with its id, as a [ship](../ships/#the-presentation) does.
+It holds the research at advancement 0: every node with no `needs`. The
+sections those nodes open are what it rebuilds, and their unlocked item
+recipes are available at that station (see [Craft](#craft)). The spawn names
+its style; a generated station wears its faction profile's station style.
 
 The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
 what levels the station, see below.
@@ -365,41 +337,42 @@ Ships pane, and the playable
 
 ## Spawning one
 
-A scenario parks a station with a [Station](../objects/#station) object.
-Its `design` names a catalog station with `Prototype(id)`:
+A scenario handler parks a station with `spawn_station`:
 
-```ron
-SpawnScenarioObject((
-    base: (id: "outpost", name: "OUTPOST", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Station((
-        design: Prototype("my_outpost"),
-        advancement: 0.0,
-        inventory: {"base/HullPlate": 4},
-        credits: 1000,
-        allegiance: Neutral,
-        derelict: false,
-        initial_velocity: (0.0, 0.0, 0.0),
-    )),
-)),
+```nova
+spawn_station(
+  id = "outpost",
+  station = my_mod/outpost,
+  style = base/station,
+  cargo = my_mod/outpost_stock,
+  pos = (0, 0, -15000),
+)
 ```
 
-Or it carries a one-off station whole with `Inline((hull: .., research: ..))`,
-the fields of `design` above.
-The lint checks an inline station as it checks a `Station` item. A station
-spawn takes no section patches.
+| argument | meaning |
+|---|---|
+| `id` | the scenario object id |
+| `station` | the station id |
+| `style` | the [style](../styles/) the hull wears |
+| `cargo` | the [cargo table](../cargo/) its opening stock and credits roll from |
+| `pos`, `rot` | where it sits, in meters, and its rotation; `rot` is optional |
 
-The editor writes the same pair. A ship marked **Station** in its
-inspector saves as a `Station` item under the ship's node id and a `Station`
-object that spawns it. The editor writes the hull and its side and fills the
-rest: every research node on the design, and on the spawn advancement 1,
-5000 credits and the base waystation's hull plates, rations and salvaged parts
-cut to fit the hull's cargo. Driver **None** saves `derelict: true`. The content lint checks the
-saved station like any other.
+A parked station is neutral, living and at advancement 0. For another side, a
+derelict or a fixed stock, spawn it with
+`spawn_scenario_object(kind = station(..))`; see
+[Station](../objects/#station). A station spawn takes no section patches.
+
+The editor saves a ship marked **Station** in its inspector inline in its
+spawn, as a `station(..)` object. The editor writes the hull and its side
+and fills the rest: advancement 1, 5000 credits and the base waystation's
+hull plates, rations and salvaged parts cut to fit the hull's cargo. Driver
+**None** saves a derelict. The content lint checks the saved station like
+any other.
 
 ## Overlay and lint
 
-Overlay is last-wins by id, as for every content kind: a mod that defines a
-`Station` with a base id replaces it whole.
+Overlay is last-wins by id, as for every content kind: a mod that declares a
+`station` with a base id replaces it whole.
 
 The static lint and the load gate both refuse a station that:
 
@@ -408,16 +381,14 @@ The static lint and the load gate both refuse a station that:
 - has no `Docking` section (nothing could dock with it);
 - has any `Thruster` section (a station never flies);
 - has no `Controller` section (nothing would hold its attitude);
-- lists no service;
-- has a `research` entry that no loaded node declares or that repeats, lacks
-  the root `base/t1_core`, or holds a node without one it needs;
-- lists `Storage` with `storage_cap_g: 0`, or sets `storage_cap_g` above zero
-  without `Storage`;
+- is spawned inline with a `research` entry that no loaded node declares or
+  that repeats, that lacks the root `base/t1_core`, or that holds a node
+  without one it needs;
 - is spawned with an `advancement` outside `0..=1`, or an `inventory` that
   lists an unknown or unpriced item or more than the hull's cargo space takes.
 
-A service listed twice is a warning. A spawn naming a station id no loaded
-content declares is an error, like an unknown ship design.
+A spawn naming a station id no loaded content declares is an error, like an
+unknown ship design.
 
 ## Generated-world stations
 

@@ -10,7 +10,7 @@
      Key tint: crates/nova_ship/src/sections/skin_decor.rs `tint_decor_keys`.
      Base palettes: crates/nova_authoring/src/base_content/palettes.rs. -->
 
-A `Palette` defines the plate finishes for a civilization and the style each
+A palette defines the plate finishes for a civilization and the style each
 generated ship role wears. In a New Game world
 the generator gives every civilization one
 palette from the catalog. Its civilians, industrials, scavengers, armored
@@ -21,13 +21,10 @@ role and one for its stations. The style controls which greebles a hull
 carries and where they go. A generated station of every archetype wears the
 palette's station style.
 
-The base palettes are `.nova` `faction_profile`s in
-`assets/base/palettes/base.nova`. A profile with no role `blueprints` or
+A palette is a `.nova` `faction_profile`. The base palettes are in
+`assets/base/palettes/base.nova`. A profile with empty role `blueprints` and
 `cargo` is a palette: each role holds `colors` (a `top` and a `wall` finish,
 each `("<hex sRGB>", roughness, metallic)`) and a `style`.
-
-For RON spelling rules such as double parentheses and tagged colours, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
 
 ## How the world picks a palette
 
@@ -58,59 +55,66 @@ builder's colours.
 Ships that are not generated name no palette: start hulls, scenario ships and
 editor builds wear their style's own palette.
 
-## The Palette item
+## The faction_profile declaration
 
-```ron
-[
-    Palette((
-        id: "my_mod/rust_belt",
-        name: "Rust Belt",
-        roles: (
-            civilian: (
-                top: (color: Srgba((red: 0.62, green: 0.55, blue: 0.40, alpha: 1.0)), roughness: 0.45, metallic: 0.1),
-                wall: (color: Srgba((red: 0.21, green: 0.18, blue: 0.13, alpha: 1.0)), roughness: 0.5, metallic: 0.1),
-            ),
-            industrial: (
-                top: (color: Srgba((red: 0.48, green: 0.40, blue: 0.24, alpha: 1.0)), roughness: 0.9, metallic: 0.15),
-                wall: (color: Srgba((red: 0.16, green: 0.13, blue: 0.08, alpha: 1.0)), roughness: 0.95, metallic: 0.15),
-            ),
-            scavenger: (
-                top: (color: Srgba((red: 0.33, green: 0.30, blue: 0.24, alpha: 1.0)), roughness: 0.95, metallic: 0.2),
-                wall: (color: Srgba((red: 0.11, green: 0.10, blue: 0.08, alpha: 1.0)), roughness: 1.0, metallic: 0.2),
-            ),
-            armored: (
-                top: (color: Srgba((red: 0.28, green: 0.24, blue: 0.16, alpha: 1.0)), roughness: 0.6, metallic: 0.5),
-                wall: (color: Srgba((red: 0.09, green: 0.08, blue: 0.05, alpha: 1.0)), roughness: 0.65, metallic: 0.5),
-            ),
-            station: (
-                top: (color: Srgba((red: 0.50, green: 0.45, blue: 0.36, alpha: 1.0)), roughness: 0.7, metallic: 0.3),
-                wall: (color: Srgba((red: 0.17, green: 0.15, blue: 0.12, alpha: 1.0)), roughness: 0.75, metallic: 0.3),
-            ),
-        ),
-        styles: (
-            civilian: "base/civilian",
-            industrial: "base/industrial",
-            scavenger: "base/salvage",
-            armored: "base/armoured",
-            station: "base/station",
-        ),
-    )),
-]
+```nova
+faction_profile my_mod/rust_belt {
+  name = "Rust Belt"
+  roles {
+    armored = {
+      colors = { top = ("#47402A", 0.6, 0.5), wall = ("#17140D", 0.65, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#9E8C66", 0.45, 0.1), wall = ("#362E21", 0.50, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#7A663D", 0.9, 0.15), wall = ("#292114", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#544D3D", 0.95, 0.2), wall = ("#1C1A14", 1.00, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#80735C", 0.7, 0.3), wall = ("#2B261F", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
 ```
 
 | field | type | meaning |
 |---|---|---|
-| `id` | string | what a design names this palette by. A base id REPLACES that palette |
+| id | `<namespace>/<name>` | what a generated design names this palette by. A base id REPLACES that palette |
 | `name` | string | display name |
-| `roles` | roles | one plate finish per role and one for stations, all five required |
-| `styles` | role styles | one style id per ship role and one for stations, all five required |
+| `roles` | block | one entry per ship role and one for stations, all five required |
+
+Each role entry holds:
+
+| field | type | meaning |
+|---|---|---|
+| `colors` | finish pair | the `top` and `wall` plate finish, each `("<hex sRGB>", roughness, metallic)` |
+| `style` | style id | the style the role wears |
+| `blueprints`, `cargo` | list | empty for a palette |
 
 Every field is required. There is no default palette and no default finish.
 
-### `roles`
+### Role colors
 
-`civilian`, `industrial`, `scavenger`, `armored` and `station`. Each is a
-finish pair with the same `top` and `wall` fields as a style's `palette` - see
+`civilian`, `industrial`, `scavenger`, `armored` and `station`. Each
+`colors` is a finish pair like a style's `palette` - see
 [Ship skin styles](../styles/#palette). A generated ship wears the finish of
 its role; a generated station wears `station`.
 
@@ -121,17 +125,17 @@ of the hue. A few base palettes (maroon, plum, bone, emerald, sky)
 make every tone darker or lighter by one factor and keep the role order. A mod
 palette may break that order, but a player reads the role by it.
 
-### `styles`
+### Role styles
 
-`civilian`, `industrial`, `scavenger` and `armored`. Each is the id of a
-loaded style. A generated ship and its wreck wear the style of their role. The
+For `civilian`, `industrial`, `scavenger` and `armored`, `style` is the id
+of a loaded style. A generated ship and its wreck wear the style of their role. The
 base palettes all name the base styles shown above.
 
 `station` is the style id every station the palette's civilization
 generates wears, ring, spire or yard. Every base palette names
 `base/station`.
 
-A `.nova` `faction_profile` may not yet list role `blueprints` or
+A `faction_profile` may not yet list role `blueprints` or
 `name_variants`: the compiler refuses either at the profile. Generated hulls
 are built shape first, and civilization names come from the world seed.
 
@@ -159,9 +163,7 @@ missed tint still stands out on the hull.
 
 Lint also refuses:
 
-- a ship design that names an unknown palette, or a palette with no style for
-  it to dress;
-- a palette whose `styles` names a style that no visible content authors,
+- a palette whose role `style` names a style that no visible content authors,
   its station style included;
 - a fixture with `tint: Hull` whose model has no key colour, and a fixture
   with `tint: Baked` whose model has one: the first would never tint, and the
@@ -179,15 +181,5 @@ also changes which civilization wears which. A palette is part of the content
 catalog a save is pinned to: a world saved before the change is refused, as
 after any other content change.
 
-A hand-made [ship](../ships/) may name a palette in its presentation:
-
-```ron
-presentation: (
-    style: Some("base/civilian"),
-    palette: Some((id: "base/teal", role: Civilian)),
-),
-```
-
-`role` is `Civilian`, `Industrial`, `Scavenger`, `Armored` or `Station`, and
-picks the finish. A palette needs a style to dress: `style: None` with a
-palette is refused.
+A [ship](../ships/) declaration names no palette. Its spawn, start role or
+faction names the style it wears, and it wears that style's own palette.

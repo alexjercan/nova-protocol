@@ -85,6 +85,6 @@ Scenario scripting then branches into [Events](events/),
 
 ## Extend the engine
 
-The reference lists everything RON content can use. Adding a new event, filter,
+The reference lists everything content can use. Adding a new event, filter,
 action, object kind, or section kind requires a game-code change. Contributors
 can start with the [developer book](../dev/).

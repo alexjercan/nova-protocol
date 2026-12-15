@@ -2,7 +2,7 @@
 
 A campaign groups scenarios under one heading in the Scenarios menu and defines
 their replay order. It does not contain mission logic. Each member is the id of
-a separate [`Scenario`](../scenarios/) item.
+a separate [`scenario`](../scenarios/) declaration.
 
 ## File shape
 
@@ -14,9 +14,9 @@ A campaign can have its own content file:
         id: "freight_wars",
         name: "Freight Wars",
         scenarios: [
-            "freight_wars_arrival",
-            "freight_wars_ambush",
-            "freight_wars_escape",
+            "freight_wars/arrival",
+            "freight_wars/ambush",
+            "freight_wars/escape",
         ],
     )),
 ]
@@ -27,9 +27,9 @@ List that file in the mod's bundle manifest:
 ```ron
 content: [
     "campaign.content.ron",
-    "arrival.content.ron",
-    "ambush.content.ron",
-    "escape.content.ron",
+    "arrival.nova",
+    "ambush.nova",
+    "escape.nova",
 ],
 ```
 
@@ -59,11 +59,8 @@ replayed without flying up to it. A member must be a launchable chapter: naming
 a [`role: Backdrop` or `role: Lesson`](../scenarios/#roles) scenario is a lint
 error.
 
-```ron
-NextScenario((
-    scenario_id: "freight_wars_ambush",
-    linger: true,
-)),
+```nova
+next_scenario(scenario_id = "freight_wars/ambush", linger = true)
 ```
 
 ## Adding or replacing a campaign

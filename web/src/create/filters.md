@@ -1,8 +1,8 @@
 # Filters
 
-A filter gates a handler: when its event fires, EVERY entry in the handler's
-`filters` list must pass (logical AND) before the actions run. An empty (or
-omitted) list always passes. There are exactly six filter kinds - `Entity` matches
+A filter gates a handler: when its event fires, EVERY `filter` line in the
+handler must pass (logical AND) before the actions run. A handler with no
+`filter` line always passes. There are exactly six filter kinds - `Entity` matches
 entity payloads, `Timer` matches a timer key, `Cinematic` matches a scene key,
 `ShipOrder` matches a helm order's outcome, `Expression` tests scenario
 variables, and `Conditional` combines other filters with boolean logic.
@@ -22,15 +22,15 @@ Match the identity fields the event carries. Every field is optional; every
 SET field must match exactly (string equality); an unset field is
 unconstrained.
 
-```ron
+```nova
 // the beacon_1 area, entered specifically by the player ship
-Entity((id: Some("beacon_1"), other_id: Some("player_spaceship")))
+filter entity(id = "beacon_1", other_id = "player_spaceship")
 
 // any asteroid
-Entity((type_name: Some("asteroid")))
+filter entity(type = "asteroid")
 
 // any event that carries entity data at all
-Entity(())
+filter entity()
 ```
 
 <details class="explain">
@@ -39,15 +39,15 @@ Entity(())
 | field | type | default | matches |
 |---|---|---|---|
 | `id` | `Option` string | `None` | the event subject's id |
-| `type_name` | `Option` string | `None` | the subject's object kind (`"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"`, `"light"`) |
+| `type` | `Option` string | `None` | the subject's object kind (`"anchor"`, `"asteroid"`, `"planet"`, `"spaceship"`, `"living_station"`, `"derelict_station"`, `"beacon"`, `"light"`) |
 | `other_id` | `Option` string | `None` | the other party's id |
-| `other_type_name` | `Option` string | `None` | the other party's object kind |
+| `other_type` | `Option` string | `None` | the other party's object kind |
 
 Which entity is the subject and which is the other party is per-event - the
 payload tables in the [Events reference](../events/) are the source of
 truth. The quick map:
 
-| event | `id` / `type_name` (subject) | `other_id` / `other_type_name` |
+| event | `id` / `type` (subject) | `other_id` / `other_type` |
 |---|---|---|
 | `OnDefeated`, `OnDestroyed`, `OnNeutralized` | the defeated / destroyed / neutralized object | (none) |
 | `OnEnter` / `OnExit` | the AREA (zone or beacon) | the body that entered / left |
@@ -74,8 +74,8 @@ Two rules that bite:
 Match the `key` carried by [`OnTimerEnd`](../events/#ontimerend). It fails
 closed on every other event because those events carry no timer key.
 
-```ron
-Timer((key: "orbit_hold"))
+```nova
+filter timer(key = "orbit_hold")
 ```
 
 <details class="explain">
@@ -92,8 +92,8 @@ Match the `cinematic` key carried by
 [`OnCinematicFinished` and `OnCinematicSkipped`](../events/#cinematic-endings).
 It fails closed on every other event because those events carry no scene key.
 
-```ron
-Cinematic((key: "strike_approach"))
+```nova
+filter cinematic(key = "strike_approach")
 ```
 
 <details class="explain">
@@ -118,15 +118,15 @@ five [ship order events](../events/#ship-order-lifecycle). Every field is
 optional; every SET field must match exactly. It fails closed on every other
 event, which carries no order.
 
-```ron
+```nova
 // the order this beat is waiting for
-ShipOrder((order: Some("close_the_gap")))
+filter ship_order(order = "close_the_gap")
 
 // any order the warship finishes
-ShipOrder((ship: Some("warship")))
+filter ship_order(ship = "warship")
 
 // any alignment, by any ordered ship
-ShipOrder((kind: Some(Align)))
+filter ship_order(kind = align)
 ```
 
 <details class="explain">
@@ -143,7 +143,7 @@ cancellation, failure - because the EVENT decides which outcome a handler
 listens for and the filter only qualifies it. Waiting on a completion and
 cleaning up on a failure is two handlers with the same filter.
 
-`ShipOrder(())`, with nothing set, matches EVERY order outcome - a legitimate
+`ship_order()`, with nothing set, matches EVERY order outcome - a legitimate
 way to hang one handler off a whole scripted sequence, and neither an error
 nor a warning.
 
@@ -165,11 +165,10 @@ is a condition node from the
 [expression grammar](../expressions/#conditions-the-boolean-root) -
 `LessThan`, `GreaterThan` or `Equal` over value expressions.
 
-```ron
-Expression((GreaterThan(
-    Term(Factor(Name("asteroids_destroyed"))),
-    Term(Factor(Literal(Number(4.0)))),
-)))
+```nova
+filter expression(
+  greater_than(term(factor(name("asteroids_destroyed"))), term(factor(literal(number(4))))),
+)
 ```
 
 <details class="explain">
@@ -177,7 +176,7 @@ Expression((GreaterThan(
 
 An `Expression` filter reads the variable store, so it composes with any
 event, including `OnUpdate`. It reads the event payload only through an
-[`Event("field")`](../expressions/#event-fields) factor: that is how a
+[`event("field")`](../expressions/#event-fields) factor: that is how a
 handler tells `OnTraded` for one item from `OnTraded` for another.
 
 </details>
@@ -185,24 +184,20 @@ handler tells `OnTraded` for one item from `OnTraded` for another.
 ## Conditional
 
 Boolean combinators over other filters (any kinds, nestable), written
-positionally: `Not(<filter>)`, `Or(<filter>, <filter>)`,
-`And(<filter>, <filter>)`.
+positionally: `not(<filter>)`, `or(<filter>, <filter>)`,
+`and(<filter>, <filter>)`.
 
-```ron
+```nova
 // not the player
-Conditional(Not(Entity((id: Some("player_spaceship")))))
+filter conditional(not(entity(id = "player_spaceship")))
 
 // either picket still standing
-Conditional(Or(
-    Expression((Equal(
-        Term(Factor(Name("picket_a_down"))),
-        Term(Factor(Literal(Number(0.0)))),
-    ))),
-    Expression((Equal(
-        Term(Factor(Name("picket_b_down"))),
-        Term(Factor(Literal(Number(0.0)))),
-    ))),
-))
+filter conditional(
+  or(
+    expression(equal(term(factor(name("picket_a_down"))), term(factor(literal(number(0)))))),
+    expression(equal(term(factor(name("picket_b_down"))), term(factor(literal(number(0)))))),
+  ),
+)
 ```
 
 <details class="explain">
@@ -210,14 +205,12 @@ Conditional(Or(
 
 | variant | arity | passes when |
 |---|---|---|
-| `Not(<filter>)` | 1 | the inner filter does NOT pass |
-| `Or(<filter>, <filter>)` | 2 | either passes |
-| `And(<filter>, <filter>)` | 2 | both pass |
+| `not(<filter>)` | 1 | the inner filter does NOT pass |
+| `or(<filter>, <filter>)` | 2 | either passes |
+| `and(<filter>, <filter>)` | 2 | both pass |
 
-The `filters` LIST is already an AND, so a top-level `Conditional(And(..))`
-is redundant - `And` exists for composing under `Or` and `Not`. Nesting
-depth is bounded by RON's recursion limit (128), far past anything a sane
-script needs.
+The `filter` lines are already an AND, so a top-level `conditional(and(..))`
+is redundant - `and` exists for composing under `or` and `not`.
 
 </details>
 
@@ -242,7 +235,7 @@ to serialize reads as no-match, and repeating events re-run ungated actions.
   fires every frame, and the lifecycle edges re-fire on every genuine
   transition (a lock landing again, orbit stability recovered). When the beat
   happens one time, mark the handler
-  [`once: true`](../scenarios/#once-a-beat-that-happens-one-time) and it
+  [`once`](../scenarios/#once-a-beat-that-happens-one-time) and it
   retires the first time its filters pass. When the beat repeats, re-arm it in
   its own actions - the [recipes](../expressions/#recipes).
 

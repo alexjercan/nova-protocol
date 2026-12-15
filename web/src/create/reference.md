@@ -1,6 +1,6 @@
 # Modding reference
 
-The complete catalog of the RON authoring vocabulary: every event, filter,
+The complete catalog of the authoring vocabulary: every event, filter,
 action, object kind and expression node the scenario engine understands, each
 with its field table (types, defaults, units), a copyable snippet and its
 cross-references. Everything the base game ships is written in this
@@ -12,24 +12,44 @@ vocabulary; anything it does, your content can do.
 format for campaigns, scenarios, sections, ships, styles, or more advanced
 mission logic.
 
-## How RON content is written
+## How content is written
 
-The five spelling rules behind every snippet in these pages:
+Gameplay - scenarios, sections, ships, stations, items and the rest - is
+written in `.nova` files. Presentation, styles, campaigns, lessons and UI
+themes stay in `*.content.ron` files. Both readers are STRICT: an unknown or
+misspelled field is a hard error, not a silent default.
 
-- The loader is STRICT: an unknown or misspelled field is a hard parse
-  error, not a silent default. Field names are load-bearing.
+### `.nova` spelling
+
+- A declaration is `<kind> <namespace>/<name> { field = value ... }`, and
+  your mod owns the namespace of its ids
+  ([content files](../mod-files/#content-files)).
+- Constructs are snake-case calls: `set_ai_leash(ship = "picket")`,
+  `prototype(id = "base/interceptor")`. A unit variant is a bare identifier
+  (`victory`, `chapter`). A handler is `on OnStart { ... }`.
+- An optional field takes its value as written (`range = 600`), or `none`.
+  Omitting a defaulted field is always legal.
+- Records are `{ name = value }`, lists `[a, b]`, vectors `(x, y, z)`.
+  A duration field takes a unit: `12s`. Comments start with `//`.
+- Asset paths are SCHEMED strings (see below).
+
+### RON spelling
+
+The rules behind every RON presentation, style, campaign and lesson snippet:
+
 - Constructs are newtype enum variants: `Name((field: value, ...))` - double
-  parens, even for one field. Event names are bare (`OnStart`); a few inner
-  enums use single parens with named fields (`Light(Directional(...))`,
-  `Box(min: .., max: ..)`).
+  parens, even for one field. A few inner enums use single parens with named
+  fields (`Light(Directional(...))`, `Box(min: .., max: ..)`).
 - `Option` fields keep their variant: `Some(12.0)`, never a bare value.
   Omitting a defaulted field is always legal.
 - Tuples: positions are `(x, y, z)`, rotations `(x, y, z, w)` quaternions;
   colors are tagged - `Srgba((red: .., green: .., blue: .., alpha: ..))`.
-- Asset paths are SCHEMED strings, never bare: `self://` (your bundle),
-  `dep://base/` (base game - see the
-  [base content catalog](../base-content/)), `dep://<id>/` (a declared
-  dependency).
+
+### Asset paths
+
+Asset paths are SCHEMED strings, never bare: `self://` (your bundle),
+`dep://base/` (base game - see the [base content catalog](../base-content/)),
+`dep://<id>/` (a declared dependency).
 
 ## The reference pages
 
@@ -245,7 +265,7 @@ vocabulary:
 
 ## Extending the vocabulary
 
-A construct that does not exist here cannot be authored in RON - adding an
+A construct that does not exist here cannot be authored - adding an
 event, filter, action or object kind is a small Rust change, covered in the
 [developer book](../../dev/). If you add one, its entry lands on these pages
 in the same task.

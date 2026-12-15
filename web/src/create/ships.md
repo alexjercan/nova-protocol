@@ -1,8 +1,8 @@
 # Ships for mods
 
-A `Ship` is a whole DESIGN, authored once and spawned by id. It owns the
-section layout, whether the hull is clad and the voice it speaks to its pilot
-with. Every ship collapses at the engine default: at or below 10% of the
+A `ship` is a whole DESIGN, declared once in `.nova` and spawned by id. It
+owns the section layout. A RON `ShipPresentation` of the same id gives the
+voice it speaks to its pilot with. Every ship collapses at the engine default: at or below 10% of the
 health it was built with, what is left comes apart and the ship is destroyed.
 A scenario that needs another break point reacts to `on OnDamage` with
 `hp_fraction`. A
@@ -13,9 +13,9 @@ permitted to do.
 Ships are content like sections, scenarios and styles. Create a new id to add a
 design, or reuse a base id to rebuild every scenario's corvette at once.
 
-This page is the field-by-field ship reference. For general RON spelling rules
-such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+This page is the field-by-field ship reference. For the presentation's RON
+spelling, such as `Some(...)` and asset schemes, see
+[RON spelling rules](../reference/#ron-spelling).
 
 ## Why a ship is content
 
@@ -24,69 +24,52 @@ spawns it means editing a corvette in eleven places and getting eleven slightly
 different corvettes. A ship id is the fix: one definition, one edit, and a mod
 can replace it for every scenario that names it.
 
-## The Ship item
+## The ship declaration
 
-```ron
-[
-    Ship((
-        id: "my_corvette",
-        name: "My Corvette",
-        design: (
-            sections: [
-                (
-                    id: "fuselage",
-                    position: (0.0, 0.0, 0.0),
-                    rotation: (0.0, 0.0, 0.0, 1.0),
-                    source: Prototype(id: "base/basic_controller_section"),
-                ),
-                // ... hull, thruster, and weapon sections ...
-            ],
-        ),
-    )),
-]
+```nova
+ship my_mod/corvette {
+  name = "My Corvette"
+  sections = [
+    { id = "fuselage", section = base/basic_controller_section, pos = (0, 0, 0) },
+    { id = "aft", section = base/light_hull_section, pos = (0, 0, 1) },
+    { id = "drive", section = base/basic_thruster_section, pos = (0, 0, 2), rot = (0, 180, 0) },
+  ]
+}
 ```
 
-| field | type | default | meaning |
-|---|---|---|---|
-| `id` | string | required | what a spawn names this design by. A mod reusing a base id REPLACES that design everywhere |
-| `name` | string | required | the name a picker shows. Not used at spawn - a spawned ship is named by the scenario object that placed it |
-| `design` | design | required | the design itself (below) |
+| field | type | meaning |
+|---|---|---|
+| id | `<namespace>/<name>` | what a spawn names this design by. A mod reusing a base id REPLACES that design everywhere |
+| `name` | string | the name a picker shows. Not used at spawn - a spawned ship is named by the scenario object that placed it |
+| `sections` | list | the hull/thruster/gun/controller layout: one entry per section, each with a ship-local `id`, a `section` id, a `pos` in BUILD CELLS (one cell is 10 m) and an optional `rot` in degrees, both relative to the ship root |
 
-### The design
+Both fields are required. A ship names no style: the spawn, start role or
+faction profile names the [style](../styles/) it wears.
 
-| field | type | default | meaning |
-|---|---|---|---|
-| `sections` | list | `[]` | the hull/thruster/gun/controller layout: one entry per section, each with a ship-local `id`, a `position` in BUILD CELLS (one cell is 10 m) and a `rotation`, both relative to the ship root, and a `source` (`Prototype(id: "<section id>")`, with an optional `patch` over it, or `Inline((..))`) |
-| `presentation` | presentation | all default | what it looks like and sounds like (below) |
+### The presentation
 
-`presentation` fields:
-
-| field | type | default | meaning |
-|---|---|---|---|
-| `style` | `Option` string | `None` | the LOOK the cladding wears, by [style](../styles/) id: plate materials plus the destructible decoration placed on them. Strict RON `Some("raider")`; omitted = built-in plate colours and no decoration. An id no loaded style authors fails at lint and stops the game at spawn |
-| `collapse_sound` | `Option` asset ref | `None` | the sound the design makes when it COLLAPSES - the moment it stops being a ship and becomes wreckage, which is ONE event however many frames the sections then take to peel away. Strict RON `Some("dep://base/sounds/destroy_ship.wav")`. Authored on the design because a spine going is not a section failing loudly; omitted, the ship comes apart to the sound of its own sections |
-| the cockpit voice | `Option` asset refs | `None` | `lock_on_sound`, `lock_off_sound`, `radar_deny_sound`, `radar_retarget_sound`, `safety_on_sound`, `warn_lock_sound`, `ammo_dry_sound`, `warn_hull_sound`, `kill_confirm_sound`, `torpedo_closing_sound`, `rcs_loop_sound` - the feedback the hull gives its pilot (`kill_confirm_sound` plays once per hull the player's torpedo blast defeated; `torpedo_closing_sound` ticks faster as the player's torpedo nears the locked hull, from 8 s out). Authored-or-silent: a sound nobody names plays nothing |
-| `warn_hull_fraction` | number | `0.3` | the hull fraction the critical alarm fires at, once, on the way down. `0.0` never warns |
-
-The voice is the DESIGN's, not its flight computer's: a hull that loses every
-controller section still knows how to warn about its own structure.
-
-### `.nova` ships and stations
-
-A `.nova` `ship` or `station` declares only its name and sections. Its voice
-comes from a RON `ShipPresentation` with the same id. It has the sounds and
-`warn_hull_fraction` above, but no `style` or `palette`: the spawn, start role
-or faction profile names the style. `warn_hull_fraction` is required.
+A `.nova` `ship` or `station` takes its voice from a RON `ShipPresentation`
+with the same id:
 
 ```ron
 ShipPresentation((
-    id: "my_mod/courier",
+    id: "my_mod/corvette",
     warn_hull_fraction: 0.3,
     collapse_sound: Some("dep://base/sounds/destroy_ship.wav"),
 )),
 ```
 
-It resolves in dependency order like a
+| field | type | default | meaning |
+|---|---|---|---|
+| `id` | string | required | the `.nova` ship or station it dresses |
+| `warn_hull_fraction` | number | required | the hull fraction the critical alarm fires at, once, on the way down. `0.0` never warns |
+| `collapse_sound` | `Option` asset ref | `None` | the sound the design makes when it COLLAPSES - the moment it stops being a ship and becomes wreckage, which is ONE event however many frames the sections then take to peel away. Omitted, the ship comes apart to the sound of its own sections |
+| the cockpit voice | `Option` asset refs | `None` | `lock_on_sound`, `lock_off_sound`, `radar_deny_sound`, `radar_retarget_sound`, `safety_on_sound`, `warn_lock_sound`, `ammo_dry_sound`, `warn_hull_sound`, `kill_confirm_sound`, `torpedo_closing_sound`, `rcs_loop_sound` - the feedback the hull gives its pilot (`kill_confirm_sound` plays once per hull the player's torpedo blast defeated; `torpedo_closing_sound` ticks faster as the player's torpedo nears the locked hull, from 8 s out). Authored-or-silent: a sound nobody names plays nothing |
+
+The voice is the DESIGN's, not its flight computer's: a hull that loses every
+controller section still knows how to warn about its own structure.
+
+The presentation resolves in dependency order like a
 [section presentation](../sections/#nova-sections). An id that is both a
 `.nova` ship and a `.nova` station takes one presentation for both. These
 faults refuse the mod at lint and at load:
@@ -94,28 +77,25 @@ faults refuse the mod at lint and at load:
 `duplicate_ship_presentation`, `foreign_ship_presentation` and
 `ship_presentation_collision`.
 
-Section entries are the same records a design carried when it was inlined - see
-[section prototypes](../base-content/#section-prototypes) for the ids the base
-game ships.
+See [section prototypes](../base-content/#section-prototypes) for the
+section ids the base game ships.
 
 ## Spawning one
 
-```ron
-SpawnScenarioObject((
-    base: (
-        id: "raider_1",
-        name: "Raider",
-        position: (0.0, 0.0, -3000.0),
-        rotation: (0.0, 0.0, 0.0, 1.0),
-    ),
-    kind: Spaceship((
-        controller: AI((engage_delay: Some(8.0))),
-        design: Prototype(id: "my_corvette"),
-        inventory: {},
-        lootable: false,
-        credits: 2000,
-    )),
-)),
+A scenario handler spawns a ship by id and names its style:
+
+```nova
+spawn_scenario_object(
+  base = { id = "raider_1", name = "Raider", position = (0, 0, -30000), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = "my_mod/corvette", style = "base/armoured"),
+    controller = ai(engage_delay = 8),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 ```
 
 ## Changing one design for one spawn
@@ -125,23 +105,15 @@ its own ship. `section_patches` on the spawn aims the same typed deltas a
 section reference carries at a section of the resolved design, and they are
 applied after the design's own, so the spawn wins:
 
-```ron
-kind: Spaceship((
-    controller: AI(()),
-    design: Prototype(
-        id: "my_corvette",
-        section_patches: {
-            "fuselage": (config: (health: Some(500.0))),
-            "turret_port": (config: (kind: Some(Turret((
-                ammunition: Some(Limited(900)),
-                reload: Some(Disabled),
-            ))))),
-        },
-    ),
-    inventory: {},
-    lootable: false,
-    credits: 2000,
-)),
+```nova
+design = prototype(
+  id = "base/interceptor",
+  style = "base/armoured",
+  section_patches = {
+    bridge = { config = { health = 500 } },
+    pdc_port = { config = { kind = turret(ammunition = limited(900)) } },
+  },
+),
 ```
 
 A `section_patches` key the design does not carry does nothing at runtime, so
@@ -161,36 +133,37 @@ a tweak to it.
 
 A design nothing else will ever spawn can stay on the spawn:
 
-```ron
-kind: Spaceship((
-    controller: None,
-    design: Inline((
-        sections: [
-            (
-                id: "bay",
-                position: (0.0, 0.0, 0.0),
-                rotation: (0.0, 0.0, 0.0, 1.0),
-                source: Prototype(id: "base/torpedo_section"),
-            ),
-        ],
-    )),
-    inventory: {},
-    lootable: false,
-    credits: 2000,
-)),
+```nova
+kind = spaceship(
+  design = inline(
+    sections = [
+      {
+        id = "bay",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+        source = prototype(id = "base/torpedo_section"),
+      },
+    ],
+    presentation = {},
+  ),
+  controller = none,
+  initial_velocity = (0, 0, 0),
+  inventory = {},
+  lootable = false,
+  credits = 2000,
+)
 ```
 
-`Inline((..))` takes the same fields as a ship's `design`. Use it for a
-scripted battery that is a single tube or a derelict that is five plates;
-anything a second scenario would spawn belongs in the catalog. It takes no
-`section_patches`: it is already this spawn's own.
+`inline(..)` holds the section list and the presentation of this spawn
+alone. Use it for a scripted battery that is a single tube or a derelict that
+is five plates; anything a second scenario would spawn belongs in the
+catalog. It takes no `section_patches`: it is already this spawn's own.
 
 ## Overlay and lint
 
 - A mod ship with a base id REPLACES the base design, so every scenario naming
   it flies the mod's - the same last-wins overlay sections and styles follow.
-- The same id twice in ONE bundle is a conflict: the first wins and the
-  duplicate is skipped.
+- The same id twice in one mod is a `duplicate_id` fault that refuses the mod.
 - A design is linted where it is AUTHORED, not where it is spawned: its section
   prototypes must resolve, its own patches must apply, its sections must not
   interpenetrate, and its link-point graph must be connected. A spawn's
@@ -204,7 +177,7 @@ Every base design is BUILT: cells on a build grid, clad by the derived skin and
 painted by a [style](../styles/). Nothing in the base game is a modelled mesh.
 The base ships are `.nova` ships in `assets/base/ships/base.nova`, voiced by
 `assets/base/ships/base.content.ron`. They carry no style: each start role
-names the style of its hull, and a RON spawn of a base ship by id wears none.
+names the style of its hull, and each spawn of a base ship names its own.
 
 | id | what it is |
 |---|---|

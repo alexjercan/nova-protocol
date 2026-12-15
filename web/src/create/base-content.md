@@ -2,9 +2,9 @@
 
 Every id and asset the base game ships, so your mod can reference them
 instead of guessing. Six registries matter to a mod author: **section
-prototype ids** (what `source: Prototype(id: "<id>")` can name), **ship ids**
-(what `design: Prototype(id: "<id>")` can name - tabled in
-[Ships](../ships/#base-ships)), **style ids** (what a design's `style:` can
+prototype ids** (what `source = prototype(id = "<id>")` can name), **ship ids**
+(what `design = prototype(id = "<id>")` can name - tabled in
+[Ships](../ships/#base-ships)), **style ids** (what a spawn's `style` can
 name), **scenario ids** (what `NextScenario` and campaigns can target), **UI
 theme ids** (what a theme's `inherit:` can name), and
 **base asset paths** (what `dep://base/<path>` can reach). All of it is generated from the Rust builders
@@ -30,10 +30,10 @@ whose cell is 10 m on a side. A section's `collider`, its `link_points` and its
 thruster's exhaust cone; everything else on this page is metric.
 
 A prototype id is used two ways: a ship's section list references it
-compactly (`source: Prototype(id: "<id>")` resolves the whole config, meshes
-and sounds included, with an optional `patch` over it), and a mod `Section` item that reuses the id REPLACES that
+compactly (`source = prototype(id = "<id>")` resolves the whole config, meshes
+and sounds included, with an optional `patch` over it), and a mod `section` declaration that reuses the id REPLACES that
 part everywhere. See [Ship sections for mods](../sections/) for
-the `Section` grammar and the overlay flow.
+the `section` grammar and the overlay flow.
 
 Ids are lowercase snake_case, in the `<variant>_<kind>_section` form. Every
 base prototype is GENERIC - a hull cell, a drive, a mount, a bay - so the same
@@ -132,18 +132,18 @@ installed; nothing in base references them.
 Turret MOUNTS are not prototypes either, in base or in a mod. A hull names where
 a gun goes; the gun is `base/pdc_kinetic_turret_section`, seated on the face it stands
 on, and a scavenger-grade craft flies the SAME gun with a
-`patch: (health: Some(60.0))` on the mount.
+`patch = { health = 60 }` on the mount.
 
 ## Scenario ids
 
-What `NextScenario((scenario_id: ...))`, a `Campaign` member list, and the
-Scenarios picker can target. Only a [`role: Chapter`](../scenarios/#roles)
+What `next_scenario(scenario_id = ...)`, a `Campaign` member list, and the
+Scenarios picker can target. Only a [`role = chapter`](../scenarios/#roles)
 scenario is a picker row; a backdrop or a practice range stays off it but is
 still launchable by id.
 
 | id | display name | in the picker | what it is |
 |---|---|---|---|
-| `base/open_world` | Open World | no | the New Game start (`world: Generated((seed: None, bounds: None, extent: Unbounded))`): the picked [start role](../start-roles/)'s ship, spawned by `SpawnStartRole` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
+| `base/open_world` | Open World | no | the New Game start (`world = generated(seed = none, bounds = none, extent = unbounded)`): the picked [start role](../start-roles/)'s ship, spawned by `spawn_start_role` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
 | `base/tutorial` | Basic Training | yes | the first-flight course: the Fleet gunnery range, a qualification card read over the radio |
 | `base/season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: thread a working lane on RCS, come about on a stranded ship, and dock to take three people off |
 | `base/menu_waystation` | Waystation Traffic | no | menu backdrop: hauler convoy; done after a 150 s rotation limit |

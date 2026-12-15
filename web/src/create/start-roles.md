@@ -1,69 +1,60 @@
 # Start roles for mods
 
-A `StartRole` is one New Game start: the icon its row shows, the catalog
+A `start_role` is one New Game start: the icon its row shows, the catalog
 hull the player flies, the kit it starts with, a sum of credits and cargo,
-and its goal, a finite chain of
-steps that each pay a reward. Roles are content like ships and stations. Create a new id to
-add a role, or reuse a base id to replace that role. The New Game wizard
-lists the roles in merge order.
+and its goal, a finite chain of steps that each pay a reward. Roles are
+`.nova` declarations like ships and stations. Declare a new id to add a
+role, or a base id to replace that role. The New Game wizard lists the roles
+in merge order.
 
-This page is the field-by-field start role reference. For general RON
-spelling rules, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+This page is the field-by-field start role reference. See
+[Mod files](../mod-files/#content-files) for the `.nova` file.
 
-## The StartRole item
+## The start_role declaration
 
-```ron
-[
-    StartRole((
-        id: "my_courier",
-        name: "Courier",
-        icon: Container,
-        about: "A light freighter with no weapons. Carry cargo between stations.",
-        hull: "base/light_freighter",
-        style: "base/civilian",
-        kit: (
-            credits: 2000,
-            stock: {
-                "base/Rations": 50,
-                "base/WaterIce": 50,
-            },
-        ),
-
-        goal: (
-            title: "Courier runs",
-            steps: [
-                (job: "base/freight_delivery", count: 3),
-                (job: "base/first_station", count: 1),
-            ],
-        ),
-        research_grants: [],
-        lore: "Stations need what they cannot make. Couriers carry it.",
-    )),
-]
+```nova
+start_role my_mod/courier {
+  name = "Courier"
+  icon = container
+  description = "A light freighter with no weapons. Carry cargo between stations."
+  lore = "Stations need what they cannot make. Couriers carry it."
+  ship = base/light_freighter
+  style = base/civilian
+  cargo {
+    credits = 2000
+    items = [
+      { item = base/Rations, qty = 50 },
+      { item = base/WaterIce, qty = 50 },
+    ]
+  }
+  goal {
+    title = "Courier runs"
+    steps = [3 x base/freight_delivery, 1 x base/first_station]
+  }
+}
 ```
 
-Every field is required.
+Every field is required, except `grants`.
 
 | field | type | meaning |
 |---|---|---|
-| `id` | string | the id the role is picked by. A mod reusing a base id REPLACES that role |
+| id | `<namespace>/<name>` | the id the role is picked by. A mod reusing a base id REPLACES that role |
 | `name` | string | the name a picker shows |
-| `icon` | `Drill`, `Claw`, `Container`, `Star`, `Shield` or `Blades` | the shape drawn beside the name in the New Game role list and on the Load list. Lint refuses any other value |
-| `about` | string | how the role plays, for a reader |
-| `hull` | string | the id of a [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
-| `style` | string | the [style](../styles/) the start ship wears, `"base/industrial"`. A hull names no style of its own. Each base role names the style of its hull |
-| `kit` | kit | what the ship starts with, see below |
-| `goal` | goal | the role's goal, a chain of steps, see [The goal](#the-goal) |
-| `research_grants` | list of research node ids | the [research nodes](../research/) the player holds from the New Game on, see [Research grants](#research-grants). `[]` grants nothing |
+| `icon` | `drill`, `claw`, `container`, `star`, `shield` or `blades` | the shape drawn beside the name in the New Game role list and on the Load list. Any other value fails |
+| `description` | string | how the role plays, for a reader |
 | `lore` | string | background text for the role |
+| `ship` | ship id | the [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
+| `style` | style id | the [style](../styles/) the start ship wears, `base/industrial`. A hull names no style of its own. Each base role names the style of its hull |
+| `cargo` | block | what the ship starts with, see below |
+| `goal` | block | the role's goal, a chain of steps, see [The goal](#the-goal) |
+| `grants` | list | `grant_research(<node>)` for each [research node](../research/) the player holds from the New Game on, see [Research grants](#research-grants). Leave it out to grant nothing |
 
-A `kit` has two fields, both required:
+A `cargo` block has two fields:
 
 | field | type | meaning |
 |---|---|---|
 | `credits` | whole number | the credits the ship starts with |
-| `stock` | stock | the items the cargo starts with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) |
+| `items` | list | `{ item = <id>, qty = <count> }` for each item the cargo starts with. It must fit the hull's cargo (100 kg per hull section) |
 
 ## The goal
 
@@ -82,14 +73,10 @@ required:
 | `title` | string | the name the New Game role step, the Jobs pane and the Load screen show |
 | `steps` | list of steps | the steps in the order they are handed in. At least one |
 
-A step has two fields, both required:
-
-| field | type | meaning |
-|---|---|---|
-| `job` | job ID | the exact job definition that supplies the step and its reward |
-| `count` | positive whole number | the number of hand-ins or milestone units needed |
-
-A `.nova` charter lists these as `steps = [3 x base/ore_delivery, 1 x base/first_station]`.
+A step is `<count> x <job>`: the number of hand-ins or milestone units
+needed, a positive whole number, and the exact job definition that supplies
+the step and its reward. For example,
+`steps = [3 x base/ore_delivery, 1 x base/first_station]`.
 A board step counts only hand-ins of that exact definition. A scripted job, trader
 visit, or hail does not count. An `own_station` step counts currently owned
 stations, including stations in frozen sectors. A `raid_ships` step counts saved
@@ -128,31 +115,31 @@ The other base roles grant none.
 
 ## Overlay and lint
 
-Overlay is last-wins by id, as for every content kind: a mod that defines a
-`StartRole` with a base id replaces it whole. Roles keep their load order, so
+Overlay is last-wins by id, as for every content kind: a mod that declares a
+`start_role` with a base id replaces it whole. Roles keep their load order, so
 a replaced role keeps its place in the list and a new role comes after the
 base roles.
 
 `content lint` and the content check at load both report an error for a
 role that:
 
-- names a `hull` no visible ship design has (the base ships, your own, and
+- names a `ship` no visible ship design has (the base ships, your own, and
   those of the mods you depend on);
-- names a `hull` with no cargo intake section: an open-world ship jettisons
+- names a `ship` with no cargo intake section: an open-world ship jettisons
   and takes cargo in through one;
-- names a `hull` whose cargo intake reaches as far out as a docking port's
+- names a `ship` whose cargo intake reaches as far out as a docking port's
   face, where a berthed ship parks;
 - names a `style` no loaded style authors;
-- seeds its kit `stock` with an unknown item;
+- seeds its `cargo` with an unknown item;
 - seeds a kit heavier than the hull's cargo;
-- gives its `goal` no step, a step a count of zero or a `reward_cr` of 0;
+- gives its `goal` no step, a step a count of zero or a job with a `reward_cr` of 0;
 - grants a research node the merged tree does not hold, the research root,
   which every run holds, or one node twice.
 
 ## In the game
 
 The second step of the New Game wizard lists the roles and selects the
-first. The details pane shows the selected role's `name`, `about`, the
+first. The details pane shows the selected role's `name`, `description`, the
 hull's design name, the kit, the goal's `title` as its milestone, and the
 `lore`. In the game the Jobs pane lists every step of the goal under Goal, after
 the held jobs; the current step shows its Hand in once its line is met. **Create** starts
