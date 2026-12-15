@@ -1863,3 +1863,128 @@ fn the_jobs_export_lists_no_board_and_no_offer_undocked() {
     assert!(view.available.is_empty() && view.assigned.is_empty());
     assert!(pane_rows(&mut app, JOBS_AVAILABLE).is_empty());
 }
+
+/// The player's credits, the station's credits, the Iron ore aboard and
+/// whether the job is completed: the state a hand-in writes.
+fn hand_in_state(app: &mut App, player: Entity, job: &Job) -> (u32, u32, u32, bool) {
+    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    let world = app.world_mut();
+    let station_cr = world
+        .query_filtered::<&ShipCredits, With<StationMarker>>()
+        .single(world)
+        .expect("the fixture spawns one station")
+        .0;
+    (
+        world.get::<ShipCredits>(player).expect("credits").0,
+        station_cr,
+        world
+            .get::<ShipInventory>(player)
+            .expect("a hold")
+            .count(&iron),
+        world.resource::<Jobs>().is_completed(&job.id),
+    )
+}
+
+/// A hand-in run at once makes the change the pane's hand-in makes, and
+/// the job event has fired when the call returns.
+#[test]
+fn a_hand_in_run_at_once_writes_what_the_pane_s_hand_in_writes_before_it_returns() {
+    #[derive(Resource, Default)]
+    struct HandedIn(u32);
+
+    let mut pane = jobs_app();
+    let (pane_player, pane_job) = hand_in_fixture(&mut pane, neutral_civilization());
+    pane.world_mut().write_message(JobHandInCommand {
+        id: pane_job.id.clone(),
+    });
+    pane.update();
+
+    let mut direct = jobs_app();
+    direct.init_resource::<HandedIn>();
+    direct.add_observer(|_: On<JobHandedIn>, mut handed_in: ResMut<HandedIn>| {
+        handed_in.0 += 1;
+    });
+    let (player, job) = hand_in_fixture(&mut direct, neutral_civilization());
+    let done = run_job_operation(direct.world_mut(), JobOperationType::HandIn, &job.id)
+        .expect("the fixture's hand-in is allowed");
+    assert_eq!(done.credits_cr, 146);
+    assert_eq!(direct.world().resource::<HandedIn>().0, 1);
+    assert_eq!(
+        hand_in_state(&mut direct, player, &job),
+        hand_in_state(&mut pane, pane_player, &pane_job)
+    );
+    assert_eq!(
+        hand_in_state(&mut direct, player, &job),
+        (2_146, 9_854, 0, true)
+    );
+}
+
+/// A hand-in one ore short names the item and both counts and moves no
+/// goods and no credits.
+#[test]
+fn a_hand_in_short_of_goods_names_the_counts_and_moves_nothing() {
+    let mut app = jobs_app();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    app.world_mut()
+        .get_mut::<ShipInventory>(player)
+        .expect("a hold")
+        .remove(&iron, 1);
+
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::HandIn, &job.id),
+        Err(JobOperationRefusalType::HandIn(
+            JobHandInRefusalType::ShortItems {
+                item: iron,
+                need: 4,
+                have: 3,
+            }
+        ))
+    );
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 3, false)
+    );
+    assert!(app.world().resource::<Jobs>().holds(&job.id));
+}
+
+/// A hand-in or a drop of a job the player does not hold refuses as not
+/// held and changes nothing.
+#[test]
+fn a_hand_in_or_drop_of_a_job_not_held_refuses_as_not_held() {
+    let mut app = jobs_app();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let other = JobId::slot(job.id.poster.clone(), 1, 0);
+
+    for operation in [JobOperationType::HandIn, JobOperationType::Drop] {
+        assert_eq!(
+            run_job_operation(app.world_mut(), operation, &other),
+            Err(JobOperationRefusalType::NotHeld)
+        );
+    }
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 4, false)
+    );
+    assert!(!app.world().resource::<Jobs>().is_dropped(&other));
+}
+
+/// An accept of an offer the docked board does not post refuses as off
+/// the board; undocked, it refuses as not docked. Neither holds the job.
+#[test]
+fn an_accept_off_the_board_or_undocked_refuses_and_holds_nothing() {
+    let mut app = jobs_app();
+    let (player, _, job) = offer_fixture(&mut app, 2_000, 10_000);
+    post_current(&mut app, &job);
+
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::Accept, &job.id),
+        Err(JobOperationRefusalType::OffBoard)
+    );
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        run_job_operation(app.world_mut(), JobOperationType::Accept, &job.id),
+        Err(JobOperationRefusalType::NotDocked)
+    );
+    assert!(!app.world().resource::<Jobs>().holds(&job.id));
+}

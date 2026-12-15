@@ -8,7 +8,11 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+    ui_widgets::Activate,
+};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::{
     CargoIntakeEjectionQueue, CargoIntakeSectionMarker, DockedShip, DockingConnection,
@@ -553,7 +557,16 @@ pub(crate) fn apply_inventory_action_commands(
                 command.clone(),
                 &mut commands,
             ),
-            (None, Some(trade), _) => trade_items(&items, &mut ships, pair, trade, command.clone()),
+            (None, Some(trade), _) => trade_items(
+                &items,
+                &mut ships,
+                pair,
+                trade,
+                &command.item,
+                command.quantity,
+            )
+            .map(|_| ())
+            .map_err(|refusal| format!("{refusal:?}")),
             (None, None, Some((direction, InventoryStoreType::Station))) => {
                 store_items(&items, &mut ships, pair, direction, command.clone())
             }
@@ -834,24 +847,71 @@ fn transfer_items(
     Ok(())
 }
 
-/// Trade one command's items for credits with the trading partner, or name
-/// for the log why not.
+/// What an allowed trade moved: the units and the credits paid for them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TradeDone {
+    /// Units moved from the seller's hold to the buyer's.
+    pub count: u32,
+    /// Credits moved from the buyer to the seller.
+    pub price_cr: u32,
+}
+
+/// Why a trade changed nothing. Every refusal is decided before the first
+/// write, so a refused trade leaves both holds and both balances as they
+/// were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TradeRefusalType {
+    /// The item catalog is not loaded, or no single hull is controlled: no
+    /// world runs.
+    NoWorld,
+    /// The controlled hull is not docked.
+    NotDocked,
+    /// A trade rule refuses ([`plan_item_trade`]).
+    Trade(ItemTradeRefusalType),
+}
+
+/// Trade `quantity` of `item` with the docked partner now, through the
+/// function the Inventory pane's Buy and Sell confirm runs, at the price the
+/// partner quotes now: a quote read earlier is not trusted. Answers what
+/// moved, or why nothing did. The trade is reported on the player's hull
+/// ([`ShipInventoryReport::Traded`]), as a pane trade is.
+pub fn run_trade(
+    world: &mut World,
+    trade: ItemTradeType,
+    item: &ItemDesignId,
+    quantity: u32,
+) -> Result<TradeDone, TradeRefusalType> {
+    world
+        .run_system_once_with(
+            |In((trade, item, quantity)): In<(ItemTradeType, ItemDesignId, u32)>,
+             items: Res<GameItems>,
+             mut ships: InventoryShips| {
+                let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+                trade_items(&items, &mut ships, pair, trade, &item, quantity)
+            },
+            (trade, item.clone(), quantity),
+        )
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// Trade `quantity` of `item` for credits with the docked partner by the
+/// [`plan_item_trade`] rule, or answer why not.
 fn trade_items(
     items: &GameItems,
     ships: &mut InventoryShips,
     pair: InventoryPair,
     trade: ItemTradeType,
-    command: InventoryActionCommand,
-) -> Result<(), String> {
+    item: &ItemDesignId,
+    quantity: u32,
+) -> Result<TradeDone, TradeRefusalType> {
     let Some(partner) = pair.partner else {
-        return Err("not docked".to_string());
+        return Err(TradeRefusalType::NotDocked);
     };
-    let InventoryActionCommand { item, quantity, .. } = command;
     let (seller, buyer) = match trade {
         ItemTradeType::Buy => (partner, pair.own),
         ItemTradeType::Sell => (pair.own, partner),
     };
-    let prices = ships.prices(pair, &item);
+    let prices = ships.prices(pair, item);
     let lawful = ships.lawful(pair);
     let (_, own, _, own_cr) = ships.ship(pair.own);
     let (_, theirs, _, partner_cr) = ships.ship(partner);
@@ -860,21 +920,21 @@ fn trade_items(
         trade,
         prices,
         lawful,
-        &item,
+        item,
         Some(quantity),
         own,
         own_cr,
         theirs,
         partner_cr,
     )
-    .map_err(|refusal| format!("{refusal:?}"))?;
+    .map_err(TradeRefusalType::Trade)?;
     let [(_, mut from, _, _, mut from_cr, mut from_reports), (_, mut to, _, _, mut to_cr, mut to_reports)] =
         ships
             .ships
             .get_many_mut([seller, buyer])
             .expect("InventoryShips::pair checked both ships, and a ship does not dock with itself");
-    from.remove(&item, planned.count);
-    to.add(items, &item, planned.count);
+    from.remove(item, planned.count);
+    to.add(items, item, planned.count);
     let paid_cr = to_cr.0 - planned.price_cr;
     let earned_cr = from_cr.0 + planned.price_cr;
     to_reports.change_credits(&mut to_cr, paid_cr, CreditChangeCauseType::Trade);
@@ -892,7 +952,10 @@ fn trade_items(
         count: planned.count,
         price_cr: planned.price_cr,
     });
-    Ok(())
+    Ok(TradeDone {
+        count: planned.count,
+        price_cr: planned.price_cr,
+    })
 }
 
 /// Store one command's items in the docked station's storage, or withdraw

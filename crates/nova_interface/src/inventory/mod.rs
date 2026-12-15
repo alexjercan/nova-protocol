@@ -126,6 +126,7 @@ pub use self::{
 /// Glob-import surface: `use nova_interface::inventory::prelude::*`.
 pub mod prelude {
     pub use super::{
+        act::{run_trade, TradeDone, TradeRefusalType},
         items::{
             INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE,
             INVENTORY_FILTER_PREFIX, INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS,

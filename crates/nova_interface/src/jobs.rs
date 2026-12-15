@@ -128,7 +128,13 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    input::mouse::MouseWheel,
+    picking::hover::Hovered,
+    prelude::*,
+    ui_widgets::Activate,
+};
 use nova_events::prelude::{CreditChangeCauseType, GeneratedBodyId, JobDropCauseType, SectorCoord};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::CraftStations;
@@ -151,11 +157,12 @@ use crate::{
 /// Glob-import surface: `use nova_interface::jobs::prelude::*`.
 pub mod prelude {
     pub use super::{
-        GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobsRuntime, GOAL_HAND_IN,
-        JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-        JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
-        JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
+        run_job_operation, GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobOperationDone,
+        JobOperationRefusalType, JobOperationType, JobsRuntime, GOAL_HAND_IN, JOBS_ASSIGNED,
+        JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
+        JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK, JOB_ASK_CONFIRM,
+        JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX, JOB_HAND_IN_PREFIX,
+        JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
     };
 }
 
@@ -1496,169 +1503,219 @@ fn play_jobs_cue(
     runtime.cue.tick(bank.as_deref(), &mut commands);
 }
 
-/// Apply [`JobAcceptCommand`]s by the [`plan_board_accept`] rule and
-/// [`JobHandInCommand`]s by the [`plan_job_hand_in`] rule: an accept holds
-/// the job and raises [`JobAccepted`]; a hand-in takes a procurement's goods
-/// out of the hold, pays the reward with `JobReward` credit changes on both
-/// sides, completes the job, raises [`JobHandedIn`] under the code the job
-/// was held by and starts the pane head's count-up ([`BalanceCountUp`]). Each
-/// result raises one cue, a paid hand-in the payout cue; a refusal changes
-/// nothing. An accept of a job the docked
-/// station's board no longer posts is refused as expired: the slot renewed
-/// between the click and this frame. A [`JobDropCommand`] drops the held job
-/// ([`Jobs::drop`]) with no payout and raises [`JobDropped`] with the cause
-/// `Abandoned`, whatever station it is docked at; the open world crate
-/// answers every drop by taking the bodies the accept put in the world out
-/// of it, live or frozen. A drop of a job no
-/// longer held, lost or handed in since the confirm, is refused. A
-/// [`JobOfferRefreshCommand`] instead pays to delete a current, unheld
-/// board offer ahead of its window, for a fresh one in its place: planned
-/// by [`plan_job_offer_refresh`] against the slot's live state, read fresh
-/// rather than trusted from the ask (never held, since an accept the same
-/// frame already moved the job into [`Jobs`]), it moves
-/// [`JOB_OFFER_REFRESH_FEE_CR`] from the player to the station with
-/// `JobRefresh` credit changes on both sides and marks the slot for a
-/// fresh offer ([`JobPostings::request_paid_refresh`]), both only once the
-/// plan holds; a refusal changes nothing.
-///
-/// # Panics
-///
-/// On a hand-in of a job the player does not hold: the list only shows a
-/// button for a job it lists. On an allowed offer refresh whose docked
-/// station carries no `ShipCredits`: a station the board lists always does.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the four commands, the board, the jobs, the postings, the clock, the table, the site, the ids, the targets, the hold, both balances, the count-up and the relations"
-)]
-#[expect(
-    clippy::type_complexity,
-    reason = "both balances and report queues in one query"
-)]
-fn apply_job_commands(
-    mut commands: Commands,
-    (mut accepts, mut hand_ins, mut drops, mut refreshes): (
-        MessageReader<JobAcceptCommand>,
-        MessageReader<JobHandInCommand>,
-        MessageReader<JobDropCommand>,
-        MessageReader<JobOfferRefreshCommand>,
+/// One player operation on a station job. The Jobs pane's verbs and
+/// [`run_job_operation`] run each through the same [`JobOps`] method, so a
+/// press and any other caller pass the same gates and make the same change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobOperationType {
+    /// Accept a board offer of the docked station, by [`plan_board_accept`].
+    Accept,
+    /// Hand a held job in at the docked station, by [`plan_job_hand_in`].
+    HandIn,
+    /// Drop a held job, from anywhere, with no payout.
+    Drop,
+    /// Pay [`JOB_OFFER_REFRESH_FEE_CR`] to swap a current board offer for a
+    /// fresh one, by [`plan_job_offer_refresh`].
+    Refresh,
+}
+
+/// What an allowed job operation did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobOperationDone {
+    /// The job's title as the pane prints it.
+    pub title: String,
+    /// The credits that moved: the reward a hand-in paid the player, the fee
+    /// a refresh charged it, `0` for an accept or a drop.
+    pub credits_cr: u32,
+}
+
+/// Why a job operation changed nothing. Every refusal is decided before
+/// the first write, so a refused operation leaves the jobs, the holds and
+/// both balances as they were.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum JobOperationRefusalType {
+    /// The item catalog or the price table is not loaded: no world runs.
+    NoWorld,
+    /// The ship is not docked at a living station that posts jobs. Read by
+    /// an accept and a hand-in.
+    NotDocked,
+    /// The docked station's board does not post the job: its slot renewed
+    /// since the board was read, or another station posted it.
+    OffBoard,
+    /// An accept rule refuses.
+    Accept(BoardAcceptRefusalType),
+    /// The player does not hold the job. Read by a hand-in and a drop.
+    NotHeld,
+    /// A hand-in rule refuses.
+    HandIn(JobHandInRefusalType),
+    /// A paid refresh rule refuses.
+    Refresh(JobOfferRefreshRefusalType),
+}
+
+/// The two balances a hand-in and a refresh read, then write.
+type JobCredits<'w, 's> = ParamSet<
+    'w,
+    's,
+    (
+        Query<'w, 's, &'static ShipCredits>,
+        Query<'w, 's, (&'static mut ShipCredits, &'static mut ShipInventoryReports)>,
     ),
-    mut runtime: ResMut<JobsRuntime>,
-    mut count_up: ResMut<BalanceCountUp>,
-    items: Option<Res<GameItems>>,
-    table: Option<Res<GamePriceTable>>,
-    mut jobs: ResMut<Jobs>,
-    mut postings: ResMut<JobPostings>,
-    clock: Res<WorldClock>,
-    site: StationSite,
-    q_ids: Query<&GeneratedBodyId>,
-    q_boards: Query<&JobBoard>,
-    // The hull an accept is planned for reads the hold a hand-in writes.
-    mut q_holds: ParamSet<(JobTargets, Query<&mut ShipInventory>, PlayerHull)>,
-    mut q_credits: ParamSet<(
-        Query<&ShipCredits>,
-        Query<(&mut ShipCredits, &mut ShipInventoryReports)>,
-    )>,
-    // The civilization a hand-in merits: the station's, read with the
-    // player's table of relations.
-    (q_markets, mut relations): (
-        Query<&TraderMarket, Without<OwnedStationMarker>>,
-        ResMut<CivilizationRelations>,
+>;
+
+/// The hull an accept is planned for, and the hold a hand-in writes.
+type JobHolds<'w, 's> = ParamSet<
+    'w,
+    's,
+    (
+        JobTargets<'w, 's>,
+        Query<'w, 's, &'static mut ShipInventory>,
+        PlayerHull<'w, 's>,
     ),
-) {
-    if accepts.is_empty() && hand_ins.is_empty() && drops.is_empty() && refreshes.is_empty() {
-        return;
+>;
+
+/// Everything a job operation reads and writes: the board, the jobs, the
+/// postings, the clock, the docked site, the targets, the hold, both
+/// balances, the count-up and the relations. The owner of the job
+/// operations: [`apply_job_commands`] runs the pane's commands through it,
+/// and [`run_job_operation`] runs one at once.
+#[derive(SystemParam)]
+pub(crate) struct JobOps<'w, 's> {
+    commands: Commands<'w, 's>,
+    count_up: ResMut<'w, BalanceCountUp>,
+    items: Option<Res<'w, GameItems>>,
+    table: Option<Res<'w, GamePriceTable>>,
+    jobs: ResMut<'w, Jobs>,
+    postings: ResMut<'w, JobPostings>,
+    clock: Res<'w, WorldClock>,
+    site: StationSite<'w, 's>,
+    q_ids: Query<'w, 's, &'static GeneratedBodyId>,
+    q_boards: Query<'w, 's, &'static JobBoard>,
+    q_holds: JobHolds<'w, 's>,
+    q_credits: JobCredits<'w, 's>,
+    /// The civilization a hand-in merits: the station's, read with the
+    /// player's table of relations. A station the player owns left its
+    /// civilization and earns it no merit.
+    q_markets: Query<'w, 's, &'static TraderMarket, Without<OwnedStationMarker>>,
+    relations: ResMut<'w, CivilizationRelations>,
+}
+
+impl JobOps<'_, '_> {
+    /// Whether the item catalog and the price table are loaded.
+    fn has_world(&self) -> bool {
+        self.items.is_some() && self.table.is_some()
     }
-    let (Some(items), Some(table)) = (items, table) else {
-        accepts.clear();
-        hand_ins.clear();
-        drops.clear();
-        refreshes.clear();
-        return;
-    };
-    let partner = jobs_partner(&site, &q_ids);
-    for command in accepts.read() {
-        let Some((_, station, station_id)) = &partner else {
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
-        };
-        let Some(job) = q_boards
-            .get(*station)
-            .ok()
-            .and_then(|board| board.job(&command.id))
-        else {
-            info!(
-                "nova_interface: the accept of '{}' finds it off the board: expired",
-                command.id
-            );
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
-        };
-        let expired = !postings.offers(&job.id, table.0.jobs, clock.play_seconds);
-        let fit = q_holds.p2().fit();
-        match plan_board_accept(
-            job,
-            Some(station_id),
-            &jobs,
-            expired,
-            target_standing(job, &q_holds.p0()),
-            &items,
-            fit,
-        ) {
-            Ok(()) => {
-                let title = job.title(&items);
-                jobs.accept(job.clone());
-                commands.trigger(JobAccepted { job: job.clone() });
-                info!("nova_interface: accepted the job '{}' ({title})", job.id);
-                runtime.cue.raise(ActionOutcomeType::Done);
-            }
-            Err(refusal) => {
-                debug!("nova_interface: refused an accept: {refusal:?}");
-                runtime.cue.raise(ActionOutcomeType::Refused);
-            }
+
+    /// Run `operation` on the job `id`.
+    fn run(
+        &mut self,
+        operation: JobOperationType,
+        id: &JobId,
+    ) -> Result<JobOperationDone, JobOperationRefusalType> {
+        match operation {
+            JobOperationType::Accept => self.accept(id),
+            JobOperationType::HandIn => self.hand_in(id),
+            JobOperationType::Drop => self.drop_held(id),
+            JobOperationType::Refresh => self.refresh(id),
         }
     }
-    for command in hand_ins.read() {
-        let job = jobs
-            .job(&command.id)
-            .unwrap_or_else(|| panic!("hand in: the job '{}' is not held", command.id))
-            .clone();
-        let title = job.title(&items);
+
+    /// Accept the docked station's board offer `id` by the
+    /// [`plan_board_accept`] rule: hold the job and raise [`JobAccepted`].
+    /// An offer the board no longer posts is refused as off the board: the
+    /// slot renewed between the read and this call.
+    fn accept(&mut self, id: &JobId) -> Result<JobOperationDone, JobOperationRefusalType> {
+        let (Some(items), Some(table)) = (self.items.as_deref(), self.table.as_deref()) else {
+            return Err(JobOperationRefusalType::NoWorld);
+        };
+        let Some((_, station, station_id)) = jobs_partner(&self.site, &self.q_ids) else {
+            return Err(JobOperationRefusalType::NotDocked);
+        };
+        let Some(job) = self
+            .q_boards
+            .get(station)
+            .ok()
+            .and_then(|board| board.job(id))
+            .cloned()
+        else {
+            info!("nova_interface: the accept of '{id}' finds it off the board: expired");
+            return Err(JobOperationRefusalType::OffBoard);
+        };
+        let expired = !self
+            .postings
+            .offers(&job.id, table.0.jobs, self.clock.play_seconds);
+        let fit = self.q_holds.p2().fit();
+        let standing = target_standing(&job, &self.q_holds.p0());
+        plan_board_accept(
+            &job,
+            Some(&station_id),
+            &self.jobs,
+            expired,
+            standing,
+            items,
+            fit,
+        )
+        .map_err(|refusal| {
+            debug!("nova_interface: refused an accept: {refusal:?}");
+            JobOperationRefusalType::Accept(refusal)
+        })?;
+        let title = job.title(items);
+        self.jobs.accept(job.clone());
+        info!("nova_interface: accepted the job '{}' ({title})", job.id);
+        self.commands.trigger(JobAccepted { job });
+        Ok(JobOperationDone {
+            title,
+            credits_cr: 0,
+        })
+    }
+
+    /// Hand the held job `id` in at the docked station by the
+    /// [`plan_job_hand_in`] rule: take a procurement's goods out of the
+    /// hold, pay the reward with `JobReward` credit changes on both sides,
+    /// complete the job, raise [`JobHandedIn`] under the code the job was
+    /// held by, start the pane head's count-up and record the station's
+    /// civilization's merit.
+    fn hand_in(&mut self, id: &JobId) -> Result<JobOperationDone, JobOperationRefusalType> {
+        let Some(items) = self.items.as_deref().filter(|_| self.table.is_some()) else {
+            return Err(JobOperationRefusalType::NoWorld);
+        };
+        let Some(job) = self.jobs.job(id).cloned() else {
+            return Err(JobOperationRefusalType::NotHeld);
+        };
+        let title = job.title(items);
+        let partner = jobs_partner(&self.site, &self.q_ids);
         let hand_in_partner = partner.as_ref().and_then(|(_, station, station_id)| {
             Some(JobHandInPartner {
                 id: station_id.clone(),
-                credits_cr: q_credits.p0().get(*station).ok()?.0,
+                credits_cr: self.q_credits.p0().get(*station).ok()?.0,
             })
         });
-        let Some((player, station, _)) = &partner else {
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
+        let Some((player, station, _)) = partner else {
+            return Err(JobOperationRefusalType::NotDocked);
         };
-        let own_cr = q_credits
+        let own_cr = self
+            .q_credits
             .p0()
-            .get(*player)
+            .get(player)
             .expect("the player ship carries ShipCredits")
             .0;
-        let mut holds = q_holds.p1();
-        let Ok(hold) = holds.get(*player) else {
+        let mut holds = self.q_holds.p1();
+        let Ok(hold) = holds.get(player) else {
             panic!("hand in: the player ship {player:?} has no hold");
         };
-        let plan = match plan_job_hand_in(&job, hand_in_partner.as_ref(), hold, own_cr, &jobs) {
-            Ok(plan) => plan,
-            Err(refusal) => {
+        let plan = plan_job_hand_in(&job, hand_in_partner.as_ref(), hold, own_cr, &self.jobs)
+            .map_err(|refusal| {
                 debug!("nova_interface: refused: {refusal:?}");
-                runtime.cue.raise(ActionOutcomeType::Refused);
-                continue;
-            }
-        };
+                JobOperationRefusalType::HandIn(refusal)
+            })?;
         if let Some((item, count)) = &plan.goods {
             let mut hold = holds
-                .get_mut(*player)
+                .get_mut(player)
                 .expect("the player ship's hold was read above");
             hold.remove(item, *count);
         }
-        let mut balances = q_credits.p1();
+        let mut balances = self.q_credits.p1();
         let Ok([(mut own_cr, mut own_reports), (mut station_cr, mut station_reports)]) =
-            balances.get_many_mut([*player, *station])
+            balances.get_many_mut([player, station])
         else {
             panic!("hand in: the player ship and station {station:?} each carry credits");
         };
@@ -1668,99 +1725,123 @@ fn apply_job_commands(
             plan.station_cr,
             CreditChangeCauseType::JobReward,
         );
-        count_up.raise();
-        let code = jobs
+        self.count_up.raise();
+        let code = self
+            .jobs
             .mark_code(&job.id)
             .expect("the hand-in was planned for a held job");
-        let handed_in = jobs.complete(&job.id);
-        commands.trigger(JobHandedIn {
+        let handed_in = self.jobs.complete(&job.id);
+        self.commands.trigger(JobHandedIn {
             job: handed_in,
             code,
-            hull: *player,
+            hull: player,
         });
         info!(
             "nova_interface: handed in the job '{}' ({title}) for {} cr",
             job.id, plan.reward_cr
         );
-        // A station the player owns left its civilization: its hand-in
-        // earns that civilization no merit.
-        if let Ok(market) = q_markets.get(*station) {
-            if let Some(step) =
-                record_merit(&mut relations, market.civilization, clock.play_seconds)
-            {
-                commands.trigger(RelationChanged(step));
+        if let Ok(market) = self.q_markets.get(station) {
+            if let Some(step) = record_merit(
+                &mut self.relations,
+                market.civilization,
+                self.clock.play_seconds,
+            ) {
+                self.commands.trigger(RelationChanged(step));
                 info!(
                     "relation: {} moved from {:?} to {:?} on the hand-in at {:.1} s of play",
                     step.civilization.name(),
                     step.from,
                     step.to,
-                    clock.play_seconds
+                    self.clock.play_seconds
                 );
             }
         }
-        runtime.cue.raise(ActionOutcomeType::Paid);
+        Ok(JobOperationDone {
+            title,
+            credits_cr: plan.reward_cr,
+        })
     }
-    for command in drops.read() {
-        if !jobs.holds(&command.id) {
-            warn!(
-                "nova_interface: the drop of '{}' finds it not held",
-                command.id
-            );
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            continue;
+
+    /// Drop the held job `id` ([`Jobs::drop`]) with no payout and raise
+    /// [`JobDropped`] with the cause `Abandoned`, whatever station it is
+    /// docked at; the open world crate answers every drop by taking the
+    /// bodies the accept put in the world out of it, live or frozen.
+    fn drop_held(&mut self, id: &JobId) -> Result<JobOperationDone, JobOperationRefusalType> {
+        let Some(items) = self.items.as_deref().filter(|_| self.table.is_some()) else {
+            return Err(JobOperationRefusalType::NoWorld);
+        };
+        if !self.jobs.holds(id) {
+            warn!("nova_interface: the drop of '{id}' finds it not held");
+            return Err(JobOperationRefusalType::NotHeld);
         }
-        let job = jobs.drop(&command.id);
-        commands.trigger(JobDropped {
-            job: job.clone(),
+        let job = self.jobs.drop(id);
+        let title = job.title(items);
+        info!("nova_interface: dropped the job '{}' ({title})", job.id);
+        self.commands.trigger(JobDropped {
+            job,
             cause: JobDropCauseType::Abandoned,
         });
-        let title = job.title(&items);
-        info!("nova_interface: dropped the job '{}' ({title})", job.id);
-        runtime.cue.raise(ActionOutcomeType::Done);
+        Ok(JobOperationDone {
+            title,
+            credits_cr: 0,
+        })
     }
-    for command in refreshes.read() {
-        let current = postings
-            .slot(&command.id)
+
+    /// Pay [`JOB_OFFER_REFRESH_FEE_CR`] to delete the current, unheld board
+    /// offer `id` ahead of its window, for a fresh one in its place: planned
+    /// by [`plan_job_offer_refresh`] against the slot's live state, read
+    /// fresh rather than trusted from the ask (never held, since an accept
+    /// the same frame already moved the job into [`Jobs`]). It moves the fee
+    /// from the player to the station with `JobRefresh` credit changes on
+    /// both sides and marks the slot for a fresh offer
+    /// ([`JobPostings::request_paid_refresh`]), both only once the plan
+    /// holds.
+    fn refresh(&mut self, id: &JobId) -> Result<JobOperationDone, JobOperationRefusalType> {
+        let (Some(items), Some(table)) = (self.items.as_deref(), self.table.as_deref()) else {
+            return Err(JobOperationRefusalType::NoWorld);
+        };
+        let partner = jobs_partner(&self.site, &self.q_ids);
+        let current = self
+            .postings
+            .slot(id)
             .is_some_and(|slot| !slot.paid_refresh_requested);
-        let held = jobs.holds(&command.id);
-        let expired = postings
-            .slot(&command.id)
-            .is_none_or(|slot| slot.is_expired(table.0.jobs, clock.play_seconds));
+        let held = self.jobs.holds(id);
+        let expired = self
+            .postings
+            .slot(id)
+            .is_none_or(|slot| slot.is_expired(table.0.jobs, self.clock.play_seconds));
         let docked = partner
             .as_ref()
-            .filter(|(_, _, id)| *id == command.id.poster);
+            .filter(|(_, _, station)| *station == id.poster);
         let (own_cr, station_cr) = match docked {
             Some((player, station, _)) => (
-                q_credits.p0().get(*player).map_or(0, |c| c.0),
-                q_credits.p0().get(*station).map_or(0, |c| c.0),
+                self.q_credits.p0().get(*player).map_or(0, |c| c.0),
+                self.q_credits.p0().get(*station).map_or(0, |c| c.0),
             ),
             None => (0, 0),
         };
         let plan = plan_job_offer_refresh(
-            &command.id,
+            id,
             current,
             held,
             expired,
-            docked.map(|(_, _, id)| id),
+            docked.map(|(_, _, station)| station),
             own_cr,
             station_cr,
-        );
-        let plan = match plan {
-            Ok(plan) => plan,
-            Err(refusal) => {
-                debug!("nova_interface: refused: {refusal:?}");
-                runtime.cue.raise(ActionOutcomeType::Refused);
-                continue;
-            }
-        };
-        let title = postings
-            .slot(&command.id)
+        )
+        .map_err(|refusal| {
+            debug!("nova_interface: refused: {refusal:?}");
+            JobOperationRefusalType::Refresh(refusal)
+        })?;
+        let title = self
+            .postings
+            .slot(id)
             .expect("an allowed refresh plan reads a current slot")
             .offer
-            .title(&items);
+            .title(items);
         let (player, station, _) =
             docked.expect("an allowed refresh plan is docked at the issuing station");
-        let mut balances = q_credits.p1();
+        let mut balances = self.q_credits.p1();
         let Ok([(mut own_credits, mut own_reports), (mut station_credits, mut station_reports)]) =
             balances.get_many_mut([*player, *station])
         else {
@@ -1776,12 +1857,94 @@ fn apply_job_commands(
             plan.station_cr,
             CreditChangeCauseType::JobRefresh,
         );
-        postings.request_paid_refresh(&command.id);
+        self.postings.request_paid_refresh(id);
         info!(
-            "nova_interface: paid {} cr to refresh the offer '{}' ({title})",
-            plan.fee_cr, command.id
+            "nova_interface: paid {} cr to refresh the offer '{id}' ({title})",
+            plan.fee_cr
         );
-        runtime.cue.raise(ActionOutcomeType::Done);
+        Ok(JobOperationDone {
+            title,
+            credits_cr: plan.fee_cr,
+        })
+    }
+}
+
+/// Run one job operation now, through the [`JobOps`] method the Jobs pane's
+/// verbs run, and answer what it did or why it changed nothing. The events
+/// it raises ([`JobAccepted`], [`JobHandedIn`], [`JobDropped`],
+/// [`RelationChanged`]) and the observers they reach have run when it
+/// returns. A world the operation cannot read (no Jobs pane plugin, no
+/// player record) answers [`JobOperationRefusalType::NoWorld`].
+pub fn run_job_operation(
+    world: &mut World,
+    operation: JobOperationType,
+    id: &JobId,
+) -> Result<JobOperationDone, JobOperationRefusalType> {
+    world
+        .run_system_once_with(
+            |In((operation, id)): In<(JobOperationType, JobId)>, mut ops: JobOps| {
+                ops.run(operation, &id)
+            },
+            (operation, id.clone()),
+        )
+        .unwrap_or(Err(JobOperationRefusalType::NoWorld))
+}
+
+/// Apply the pane's [`JobAcceptCommand`]s, [`JobHandInCommand`]s,
+/// [`JobDropCommand`]s and [`JobOfferRefreshCommand`]s, in that order,
+/// through [`JobOps`]. Each result raises one cue: a paid hand-in the payout
+/// cue, any other allowed operation the click, a refusal the deny buzz; a
+/// refusal changes nothing. With no item catalog or price table the
+/// commands are dropped silently.
+fn apply_job_commands(
+    (mut accepts, mut hand_ins, mut drops, mut refreshes): (
+        MessageReader<JobAcceptCommand>,
+        MessageReader<JobHandInCommand>,
+        MessageReader<JobDropCommand>,
+        MessageReader<JobOfferRefreshCommand>,
+    ),
+    mut runtime: ResMut<JobsRuntime>,
+    mut ops: JobOps,
+) {
+    if accepts.is_empty() && hand_ins.is_empty() && drops.is_empty() && refreshes.is_empty() {
+        return;
+    }
+    if !ops.has_world() {
+        accepts.clear();
+        hand_ins.clear();
+        drops.clear();
+        refreshes.clear();
+        return;
+    }
+    let mut cue = |result: Result<JobOperationDone, JobOperationRefusalType>, done| {
+        runtime.cue.raise(match result {
+            Ok(_) => done,
+            Err(_) => ActionOutcomeType::Refused,
+        });
+    };
+    for command in accepts.read() {
+        cue(
+            ops.run(JobOperationType::Accept, &command.id),
+            ActionOutcomeType::Done,
+        );
+    }
+    for command in hand_ins.read() {
+        cue(
+            ops.run(JobOperationType::HandIn, &command.id),
+            ActionOutcomeType::Paid,
+        );
+    }
+    for command in drops.read() {
+        cue(
+            ops.run(JobOperationType::Drop, &command.id),
+            ActionOutcomeType::Done,
+        );
+    }
+    for command in refreshes.read() {
+        cue(
+            ops.run(JobOperationType::Refresh, &command.id),
+            ActionOutcomeType::Done,
+        );
     }
 }
 

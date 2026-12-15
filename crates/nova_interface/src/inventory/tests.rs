@@ -2315,3 +2315,73 @@ fn the_pane_export_is_null_unless_its_pane_is_open_and_shown() {
         "the interface is shut"
     );
 }
+
+/// A trade run at once makes the change the pane's Confirm makes; a buy
+/// past the player's credits names its balance and moves no item and no
+/// credit; undocked, a trade refuses as not docked.
+#[test]
+fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() {
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let trade_app = || {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.insert_resource(test_items());
+        app.init_resource::<InventoryRuntime>();
+        app.add_message::<InventoryActionCommand>();
+        app.add_systems(Update, apply_inventory_action_commands);
+        let player = spawn_player(app.world_mut(), 12);
+        let partner = dock_partner(app.world_mut(), player, "Trader", 8);
+        app.world_mut().entity_mut(player).insert(ShipCredits(100));
+        app.world_mut()
+            .entity_mut(partner)
+            .insert(ShipCredits(1_000));
+        (app, player, partner)
+    };
+    let state = |app: &App, player, partner| {
+        let credits = |ship| app.world().get::<ShipCredits>(ship).unwrap().0;
+        (
+            plates(app.world(), player),
+            credits(player),
+            plates(app.world(), partner),
+            credits(partner),
+        )
+    };
+
+    let (mut pane, pane_player, pane_partner) = trade_app();
+    pane.world_mut().write_message(InventoryActionCommand {
+        action: InventoryActionType::Buy,
+        item: plate.clone(),
+        quantity: 2,
+    });
+    pane.update();
+
+    let (mut app, player, partner) = trade_app();
+    // A hull plate asks 40 cr.
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 2),
+        Ok(TradeDone {
+            count: 2,
+            price_cr: 80,
+        })
+    );
+    assert_eq!(
+        state(&app, player, partner),
+        state(&pane, pane_player, pane_partner)
+    );
+    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 1),
+        Err(TradeRefusalType::Trade(ItemTradeRefusalType::NoCredits {
+            credits: 20
+        }))
+    );
+    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        run_trade(app.world_mut(), ItemTradeType::Sell, &plate, 1),
+        Err(TradeRefusalType::NotDocked)
+    );
+    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+}
