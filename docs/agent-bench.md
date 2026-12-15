@@ -193,7 +193,7 @@ world seed.
   lists visible named pointer targets, only on the main menu and while the
   Tab interface is open (`ui.pause` is `Interface`).
 - `pane` (only while the Tab interface is open): the shown pane, its tabs and
-  the inputs that act on it, and for Jobs and Inventory the rows, verbs,
+  the inputs that act on it, and for Jobs, Inventory and Hull the rows, verbs,
   gates, picks and figures that pane draws, each control by its `ui.targets`
   name. `ui.computer` (only while the command prompt is open): the prompt and
   the revealed CRT `scrollback` as `{kind, text}`.

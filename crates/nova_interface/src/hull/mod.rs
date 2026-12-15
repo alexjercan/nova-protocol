@@ -92,6 +92,7 @@
 //! | `catalogue` | The Catalogue view: the parts table, the part detail and its preview. |
 //! | `ghost` | The placement ghost, its callout, and the view's pointer and click. |
 //! | `held` | The Section panel's Placing block for the part in hand. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane drew. |
 //! | `scene` | The schematic 3D scene, its camera, the projected badges and the button observers. |
 
 mod app;
@@ -99,6 +100,7 @@ mod catalogue;
 mod delete;
 mod ghost;
 mod held;
+mod observe;
 mod panel;
 mod queue;
 mod rebind;
@@ -124,8 +126,8 @@ use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::rescue::*;
 pub(crate) use self::{
-    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, queue::*, rebind::*, rebuild::*,
-    recovery::*, refit::*, scene::*, sections::*,
+    app::*, catalogue::*, delete::*, ghost::*, held::*, observe::observe_hull, panel::*, queue::*,
+    rebind::*, rebuild::*, recovery::*, refit::*, scene::*, sections::*,
 };
 pub use self::{
     delete::{delete_yield_lines, LostSectionRemoveCommand, SectionDeleteCommand},

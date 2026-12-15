@@ -62,6 +62,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::{catalog_item_card, item_need, InventoryShips},
+    observe::{FactView, HullSummaryView, SectionPanelView, SectionWorkView, VerbView},
     pane::{full_width, gated_verb},
     price::ItemPriceType,
     rename::{editing, rename_title, RenameEdits, RenamePlaceType},
@@ -77,6 +78,17 @@ pub const HULL_REPAIR_CARD: &str = "HullRepairCard";
 pub const HULL_REPAIR_COST: &str = "HullRepairCost";
 /// The name prefix of the selected job's Cancel, followed by its section code.
 pub const HULL_JOB_CANCEL_PREFIX: &str = "HullRepairCancel-";
+/// The name of Repair, and the name prefix of its amount row's parts.
+pub(super) const HULL_REPAIR: &str = "HullRepair";
+/// The name of the Keybind block's Rebind.
+pub(super) const HULL_REBIND: &str = "HullRebind";
+/// The name of Remove.
+pub(super) const HULL_DELETE: &str = "HullDelete";
+
+/// The name of the Cancel of section `code`'s job.
+pub(super) fn job_cancel_name(code: &str) -> String {
+    format!("{HULL_JOB_CANCEL_PREFIX}{code}")
+}
 /// The name of the Control row's keys, for driven runs: a keycap child is
 /// named `Keycap: <key>`, a key with no art is its text.
 pub const HULL_CONTROL: &str = "HullControl";
@@ -97,6 +109,26 @@ pub(crate) struct SummaryView {
     /// The hull its title renames: the controlled hull while the
     /// player owns it; `None` for a hull shown read-only or a hire.
     rename: Option<HullRenameTargetType>,
+}
+
+impl SummaryView {
+    /// The Integrity row's figure: `87%`.
+    fn integrity_text(&self) -> String {
+        format!("{}%", self.integrity_pct)
+    }
+}
+
+impl HullSummary {
+    /// The summary as drawn; `None` before it is built.
+    pub(super) fn observe(&self) -> Option<HullSummaryView> {
+        let view = self.0.as_ref()?;
+        Some(HullSummaryView {
+            kind: view.kind,
+            name: view.name.clone(),
+            integrity: view.integrity_text(),
+            renamable: view.rename.is_some(),
+        })
+    }
 }
 
 /// The Section panel's head, with what it last drew.
@@ -542,7 +574,7 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                     ));
                     row.spawn((
                         HullPanelButton::Rebind,
-                        Name::new("HullRebind"),
+                        Name::new(HULL_REBIND),
                         button(ButtonSpec::control("Rebind")),
                         VerbGate::Hidden,
                     ))
@@ -561,7 +593,7 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             form.spawn(text("Quantity", TextRole::Label));
             form.spawn((
                 HullRepairQuantity,
-                amount_row(AmountSpec::new("HullRepair").start(craft_amount(0, 0))),
+                amount_row(AmountSpec::new(HULL_REPAIR).start(craft_amount(0, 0))),
             ))
             .observe(on_hull_repair_amount);
             form.spawn((
@@ -574,7 +606,7 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             ));
             gated_verb(
                 form,
-                "HullRepair".to_string(),
+                HULL_REPAIR.to_string(),
                 ButtonSpec::control("Repair").primary(),
                 VerbGate::Disabled,
             )
@@ -596,7 +628,7 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             ));
             area.spawn((
                 HullPanelButton::Delete,
-                Name::new("HullDelete"),
+                Name::new(HULL_DELETE),
                 button(ButtonSpec::control("Remove").danger()),
                 VerbGate::Hidden,
                 Tooltip::default(),
@@ -719,7 +751,7 @@ pub(crate) fn update_hull_summary(
             spawn_kv(
                 summary,
                 "Integrity",
-                text(format!("{}%", drawn.integrity_pct), TextRole::Value),
+                text(drawn.integrity_text(), TextRole::Value),
             );
         });
         shown.0 = Some(view.clone());
@@ -904,30 +936,16 @@ pub(crate) fn spawn_section_head(
             ..default()
         })
         .with_children(|facts| {
+            let mut rows = view.facts().into_iter();
+            // Integrity stands over its bar.
             if let Some(integrity) = &view.integrity {
-                spawn_fact(facts, &integrity_fact(integrity), ());
+                let row = rows.next().expect("a live head's first fact is Integrity");
+                spawn_fact(facts, &row, ());
                 facts.spawn(bar(integrity.fraction(), integrity.tone));
             }
-            let status = view.status;
-            spawn_fact(
-                facts,
-                &ItemFact::new("Status", format!("● {}", status.word), "")
-                    .toned(status.tone)
-                    .tip(TooltipSheet::note(status.title, status.about)),
-                (),
-            );
-            let family = view.family.label();
-            spawn_fact(
-                facts,
-                &ItemFact::new("Type", family, "").tip(fact_tip(
-                    "Type",
-                    "Functional classification of this ship section.",
-                    vec![TooltipRow::new("Section type", family)],
-                )),
-                (),
-            );
-            spawn_fact(facts, &size_fact(view.extent), ());
-            spawn_fact(facts, &weight_fact(view.mass), ());
+            for row in rows {
+                spawn_fact(facts, &row, ());
+            }
         });
     if !view.parts.is_empty() {
         let items = items.expect("a selected lost design has loaded item content");
@@ -950,6 +968,61 @@ pub(crate) fn spawn_section_head(
             )],
             RecipePlanColumns::PANEL,
         ));
+    }
+}
+
+impl SectionHeadView {
+    /// The head's facts top to bottom: a live section's Integrity, then
+    /// Status, Type, Size and Weight.
+    fn facts(&self) -> Vec<ItemFact> {
+        let status = self.status;
+        let family = self.family.label();
+        self.integrity
+            .as_ref()
+            .map(integrity_fact)
+            .into_iter()
+            .chain([
+                ItemFact::new("Status", format!("● {}", status.word), "")
+                    .toned(status.tone)
+                    .tip(TooltipSheet::note(status.title, status.about)),
+                ItemFact::new("Type", family, "").tip(fact_tip(
+                    "Type",
+                    "Functional classification of this ship section.",
+                    vec![TooltipRow::new("Section type", family)],
+                )),
+                size_fact(self.extent),
+                weight_fact(self.mass),
+            ])
+            .collect()
+    }
+}
+
+impl HullSectionHead {
+    /// The head as drawn, the panel's blocks left empty; `None` while no
+    /// section is picked.
+    pub(super) fn observe(&self) -> Option<SectionPanelView> {
+        let view = self.0.as_ref()?;
+        Some(SectionPanelView {
+            code: view.code.clone(),
+            name: view.name.clone(),
+            about: view.about.clone(),
+            lost: view.integrity.is_none(),
+            facts: view.facts().iter().map(FactView::of).collect(),
+            job: None,
+            keybind: None,
+            repair: None,
+            rebuild: None,
+            remove: None,
+        })
+    }
+}
+
+impl HullControlKeys {
+    /// The keys the Keybind row draws, one per keycap; `None` while it
+    /// draws none.
+    pub(super) fn keys(&self) -> Option<Vec<String>> {
+        let (_, chips) = self.0.as_ref()?;
+        Some(chips.iter().map(|chip| chip.text.clone()).collect())
     }
 }
 
@@ -1641,15 +1714,42 @@ pub(crate) fn update_hull_section_job(
     }
 }
 
+impl SectionJobView {
+    /// The block's title and its count: the plates fitted of those queued.
+    fn head(&self) -> (&'static str, String) {
+        match self.plates {
+            Some((spent, queued)) => ("Repair in progress", format!("{spent} / {queued} plates")),
+            None => ("Rebuild pending", String::new()),
+        }
+    }
+}
+
+impl HullSectionJob {
+    /// The job block as drawn, with `bar` the Repair bar it shows; `None`
+    /// while it hides.
+    pub(super) fn observe(&self, bar: Option<TimeBar>) -> Option<SectionWorkView> {
+        let view = self.0.as_ref()?;
+        let (title, count) = view.head();
+        Some(SectionWorkView {
+            title,
+            count,
+            left: view.plates.and(bar).map(TimeBar::left_text),
+            cancel: VerbView::gated(
+                "Cancel",
+                job_cancel_name(&view.code),
+                &VerbGate::Ready,
+                String::new(),
+            )?,
+        })
+    }
+}
+
 fn spawn_section_job(block: &mut ChildSpawnerCommands, view: &SectionJobView, run: TimeBar) {
-    let (title, count) = match view.plates {
-        Some((spent, queued)) => ("Repair in progress", format!("{spent} / {queued} plates")),
-        None => ("Rebuild pending", String::new()),
-    };
+    let (title, count) = view.head();
     spawn_block_header(block, title, count, |slot| {
         gated_verb(
             slot,
-            format!("{HULL_JOB_CANCEL_PREFIX}{}", view.code),
+            job_cancel_name(&view.code),
             ButtonSpec::row("Cancel"),
             VerbGate::Ready,
         )

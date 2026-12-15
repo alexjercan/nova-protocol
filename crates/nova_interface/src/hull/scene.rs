@@ -150,8 +150,8 @@ pub(crate) struct HullTargetFace;
 pub(crate) struct HullBlockOutline;
 
 /// A projected, clickable section badge over the viewport: the family icon on
-/// a dark tile, a status pip in its corner and a code label. HP and ammo live
-/// in the section panel.
+/// a dark tile, a status pip in its corner and a code label, named by
+/// [`section_badge_name`]. HP and ammo live in the section panel.
 #[derive(Component)]
 pub(crate) struct HullBlip {
     pub(crate) section: Entity,
@@ -248,6 +248,9 @@ pub struct HullRuntime {
     /// cleared when the Distress block stops offering a call.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) rescue_refused: Option<&'static str>,
+    /// What the Distress block last drew; `None` while it hides.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) rescue: Option<super::rescue::RescueView>,
     /// Whether Repair is valid for the current selection, cached by
     /// `update_hull_panel` so the button `Activate` observer can no-op on a
     /// disabled action without re-deriving the section's validity.
@@ -1566,17 +1569,30 @@ pub(crate) fn spawn_hull_blip(
         commands,
         viewport,
         icons,
-        HullBlip {
-            section: view.entity,
-        },
+        (
+            HullBlip {
+                section: view.entity,
+            },
+            Name::new(section_badge_name(&view.code)),
+        ),
         SectionIconType::of(view.kind),
         &view.code,
         view.pip_color(),
     )
 }
 
-/// The badge of a lost section, see [`HullLostBlip`]. It is named
-/// `HullLost-<code>` so a walk can click it.
+/// The name of the badge of live section `code`: `HullSection-HULL-3`.
+pub(super) fn section_badge_name(code: &str) -> String {
+    format!("HullSection-{code}")
+}
+
+/// The name of the badge of lost section `code`: `HullLost-HULL-3`.
+pub(super) fn lost_badge_name(code: &str) -> String {
+    format!("HullLost-{code}")
+}
+
+/// The badge of a lost section, see [`HullLostBlip`], named by
+/// [`lost_badge_name`] so a walk can click it.
 pub(super) fn spawn_lost_blip(
     commands: &mut Commands,
     viewport: Entity,
@@ -1591,7 +1607,7 @@ pub(super) fn spawn_lost_blip(
             HullLostBlip {
                 section: lost.section.clone(),
             },
-            Name::new(format!("HullLost-{}", lost.code)),
+            Name::new(lost_badge_name(&lost.code)),
         ),
         lost.family,
         &lost.code,

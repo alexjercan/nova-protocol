@@ -46,6 +46,7 @@ use nova_ui::{
 use nova_world_base::prelude::find_rescue_station;
 
 use super::{sections::ShipSectionCodes, HullRuntime};
+use crate::observe::{DistressView, VerbView};
 
 /// The Distress block, hidden unless the player ship is stranded or runs a
 /// call.
@@ -53,7 +54,7 @@ use super::{sections::ShipSectionCodes, HullRuntime};
 pub(crate) struct HullRescueBlock;
 
 /// A part of [`HullRescueBlock`] that shows only in one state.
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HullRescuePart {
     /// The SOS offer: why the ship is stranded, the bill and Call SOS.
     Offer,
@@ -87,6 +88,70 @@ pub(crate) struct HullRescueBar;
 
 /// Call SOS's tag when no station answers.
 pub(crate) const RESCUE_NO_STATION: &str = "NO STATION";
+
+/// The name of Call SOS.
+const HULL_SOS_CALL: &str = "HullSosCall";
+/// The name of the running call's Cancel.
+const HULL_SOS_CANCEL: &str = "HullSosCancel";
+
+/// The tag of each reason the ship is stranded, in the order they show.
+const STRANDED_TAGS: [(StrandedType, &str); 3] = [
+    (StrandedType::NoThruster, "NO DRIVE"),
+    (StrandedType::NoFlightComputer, "NO CONTROLLER"),
+    (StrandedType::NoDockingPort, "NO PORT"),
+];
+
+/// What the Distress block last drew, kept in [`HullRuntime`] by
+/// [`update_hull_rescue`].
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RescueView {
+    part: HullRescuePart,
+    reasons: Vec<StrandedType>,
+    total: Option<String>,
+    bill: String,
+    call_gate: VerbGate,
+    run: TimeBar,
+}
+
+impl RescueView {
+    /// The block as drawn.
+    pub(super) fn observe(&self) -> DistressView {
+        match self.part {
+            HullRescuePart::Offer => DistressView {
+                state: "offer",
+                reasons: STRANDED_TAGS
+                    .iter()
+                    .filter(|(reason, _)| self.reasons.contains(reason))
+                    .map(|(_, word)| *word)
+                    .collect(),
+                total: self.total.clone(),
+                bill: self.bill.clone(),
+                left: None,
+                verb: VerbView::gated(
+                    "Call SOS",
+                    HULL_SOS_CALL.to_string(),
+                    &self.call_gate,
+                    String::new(),
+                )
+                .expect("Call SOS never hides"),
+            },
+            HullRescuePart::Running => DistressView {
+                state: "running",
+                reasons: Vec::new(),
+                total: None,
+                bill: String::new(),
+                left: Some(self.run.left_text()),
+                verb: VerbView::gated(
+                    "Cancel",
+                    HULL_SOS_CANCEL.to_string(),
+                    &VerbGate::Ready,
+                    String::new(),
+                )
+                .expect("a ready verb shows"),
+            },
+        }
+    }
+}
 
 /// Build the Distress block: the offer and the running call, filled by
 /// [`update_hull_rescue`].
@@ -125,11 +190,7 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                 offer
                     .spawn(control_row(JustifyContent::FlexStart))
                     .with_children(|tags| {
-                        for (reason, word) in [
-                            (StrandedType::NoThruster, "NO DRIVE"),
-                            (StrandedType::NoFlightComputer, "NO CONTROLLER"),
-                            (StrandedType::NoDockingPort, "NO PORT"),
-                        ] {
+                        for (reason, word) in STRANDED_TAGS {
                             tags.spawn((HullRescueReason(reason), tag(word, UiColorType::Danger)));
                         }
                     });
@@ -148,7 +209,7 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                 offer.spawn(verb_row(RowAlign::Start)).with_children(|row| {
                     row.spawn((
                         HullSosCall,
-                        Name::new("HullSosCall"),
+                        Name::new(HULL_SOS_CALL),
                         button(ButtonSpec::control("Call SOS").danger().fill()),
                         VerbGate::Ready,
                     ))
@@ -172,7 +233,7 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                 );
                 running.spawn(verb_row(RowAlign::End)).with_children(|row| {
                     row.spawn((
-                        Name::new("HullSosCancel"),
+                        Name::new(HULL_SOS_CANCEL),
                         button(ButtonSpec::control("Cancel").ghost()),
                     ))
                     .observe(on_sos_cancel_button);
@@ -273,11 +334,11 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
     for (reason, mut node) in q_reason.iter_mut(world) {
         show(&mut node, reasons.contains(&reason.0));
     }
-    if let Some(total) = total {
+    if let Some(total) = &total {
         let mut q_total = world.query_filtered::<&mut Text, With<HullRescueTotal>>();
         for mut text in q_total.iter_mut(world) {
-            if text.0 != total {
-                text.0.clone_from(&total);
+            if text.0 != *total {
+                text.0.clone_from(total);
             }
         }
     }
@@ -294,6 +355,18 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
     let mut q_bar = world.query_filtered::<&mut TimeBar, With<HullRescueBar>>();
     for mut bar in q_bar.iter_mut(world) {
         bar.set_if_neq(run);
+    }
+    let drawn = state.map(|part| RescueView {
+        part,
+        reasons,
+        total,
+        bill,
+        call_gate,
+        run,
+    });
+    let mut runtime = world.resource_mut::<HullRuntime>();
+    if runtime.rescue != drawn {
+        runtime.rescue = drawn;
     }
 }
 

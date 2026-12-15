@@ -12,6 +12,7 @@ use crate::{
     craft::{player_site, queue_view, spawn_job_head, spawn_steps, PlayerCraftQuery, QueueView},
     icons::InterfaceIcons,
     inventory::InventoryShips,
+    observe::CraftStepView,
 };
 
 /// The name of the Sections view's craft queue, for driven runs.
@@ -28,6 +29,13 @@ pub(crate) struct HullQueueHead;
 /// The In progress panel's rows and what they last drew.
 #[derive(Component, Default)]
 pub(crate) struct HullQueueRows(Option<QueueView>);
+
+impl HullQueueRows {
+    /// The In progress rows as drawn.
+    pub(super) fn observe(&self) -> Vec<CraftStepView> {
+        self.0.iter().flat_map(QueueView::observe).collect()
+    }
+}
 
 /// Draw only the controlled hull's craft steps, regardless of section selection.
 #[expect(

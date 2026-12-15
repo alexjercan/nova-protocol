@@ -42,10 +42,18 @@ impl TimeBar {
 
     /// The figure and its ink: the time left, or a dim `-` while it holds.
     fn figure(self) -> (String, CellInkType) {
-        match self.left_secs {
-            Some(secs) => (time_left_text(secs), CellInkType::Body),
-            None => ("-".to_string(), CellInkType::Dim),
-        }
+        let ink = match self.left_secs {
+            Some(_) => CellInkType::Body,
+            None => CellInkType::Dim,
+        };
+        (self.left_text(), ink)
+    }
+
+    /// The figure as the bar prints it: the time left, or `-` while it
+    /// holds.
+    pub fn left_text(self) -> String {
+        self.left_secs
+            .map_or_else(|| "-".to_string(), time_left_text)
     }
 }
 

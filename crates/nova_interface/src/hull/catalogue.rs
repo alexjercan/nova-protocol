@@ -97,6 +97,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::{catalog_item_card, InventoryShips},
+    observe::{CraftStepView, FactView, OptionView, PartDetailView, PartRowView, VerbView},
     pane::{full_width, gated_verb, InterfacePaneType},
     price::ItemPriceType,
     terminal::NovaOsAppInput,
@@ -1185,7 +1186,7 @@ fn spawn_part_filter(slot: &mut ChildSpawnerCommands, filter: GalleryCategory) {
     slot.spawn(segmented_container()).with_children(|seg| {
         for category in GalleryCategory::ROW {
             let mut option = seg.spawn((
-                Name::new(format!("{HULL_PART_FILTER_PREFIX}{}", category.label())),
+                Name::new(part_filter_name(category)),
                 segmented_option_fit(category.label()),
                 ButtonCueType::Owned,
             ));
@@ -1214,7 +1215,7 @@ fn spawn_part_row(
 ) {
     let cols = PART_COLUMNS;
     let mut line = table.spawn((
-        Name::new(format!("{HULL_PART_PREFIX}{}", row.id)),
+        Name::new(part_row_name(&row.id)),
         table_row(),
         ButtonCueType::Owned,
     ));
@@ -1249,10 +1250,9 @@ fn spawn_part_row(
             value_unit_toned(mass_text(row.mass), MASS_UNIT, UiColorType::TextBody),
             CellInkType::Body,
         ));
-        cells.spawn(table_cell(&cols[4])).with_child(cell_text(
-            format!("{:.0}", row.integrity),
-            CellInkType::Body,
-        ));
+        cells
+            .spawn(table_cell(&cols[4]))
+            .with_child(cell_text(integrity_text(row.integrity), CellInkType::Body));
         cells
             .spawn(table_cell(&cols[5]))
             .with_children(|cell| match row.price_cr {
@@ -1332,13 +1332,6 @@ fn spawn_part_detail(
             TextLayout::new(Justify::Left, LineBreak::WordBoundary),
         ));
     }
-    let (word, tone, about) = row.status.status();
-    let reason = place_reason(row, detail.build.as_ref());
-    let about = if row.status == PartStatusType::Unavailable && !reason.is_empty() {
-        reason.as_str()
-    } else {
-        about
-    };
     panel
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -1346,30 +1339,9 @@ fn spawn_part_detail(
             ..default()
         })
         .with_children(|facts| {
-            spawn_fact(
-                facts,
-                &ItemFact::new("Status", format!("● {word}"), "")
-                    .toned(tone)
-                    .tip(TooltipSheet::note("Status", about)),
-                (),
-            );
-            spawn_fact(facts, &size_fact(row.extent), ());
-            spawn_fact(facts, &weight_fact(row.mass), ());
-            spawn_fact(
-                facts,
-                &ItemFact::new("Integrity", format!("{:.0}", row.integrity), "").tip(
-                    TooltipSheet::note("Integrity", "Hit points this section has when new."),
-                ),
-                (),
-            );
-            spawn_fact(
-                facts,
-                &ItemFact::new("Sockets", row.sockets.to_string(), "").tip(TooltipSheet::note(
-                    "Sockets",
-                    "Number of attachment points for connecting other sections.",
-                )),
-                (),
-            );
+            for fact in detail.facts() {
+                spawn_fact(facts, &fact, ());
+            }
         });
     panel
         .spawn((Name::new(HULL_CRAFT_CARD), block()))
@@ -1464,14 +1436,150 @@ fn spawn_part_plan(
         ..default()
     })
     .with_children(|line| spawn_place(line, row, detail.build.as_ref(), reason));
-    if let Some(BuildView {
-        plan: plan @ PartsPlanView::Ready(_),
-        gate: VerbGate::Ready,
-    }) = &detail.build
-    {
+    if let Some(plan) = detail.craft_plan() {
         spawn_parts_plan(area, plan);
         spawn_craft(area, &row.id);
     }
+}
+
+impl DetailView {
+    /// The CRAFTING PLAN, which shows with Craft while the plan of the
+    /// missing parts runs.
+    fn craft_plan(&self) -> Option<&PartsPlanView> {
+        match &self.build {
+            Some(BuildView {
+                plan: plan @ PartsPlanView::Ready(_),
+                gate: VerbGate::Ready,
+            }) => Some(plan),
+            _ => None,
+        }
+    }
+
+    /// The facts top to bottom: Status, hovering what it means or why the
+    /// part is Unavailable, then Size, Weight, Integrity and Sockets.
+    fn facts(&self) -> Vec<ItemFact> {
+        let row = &self.row;
+        let (word, tone, about) = row.status.status();
+        let reason = place_reason(row, self.build.as_ref());
+        let about = if row.status == PartStatusType::Unavailable && !reason.is_empty() {
+            reason.as_str()
+        } else {
+            about
+        };
+        vec![
+            ItemFact::new("Status", format!("● {word}"), "")
+                .toned(tone)
+                .tip(TooltipSheet::note("Status", about)),
+            size_fact(row.extent),
+            weight_fact(row.mass),
+            ItemFact::new("Integrity", integrity_text(row.integrity), "").tip(TooltipSheet::note(
+                "Integrity",
+                "Hit points this section has when new.",
+            )),
+            ItemFact::new("Sockets", row.sockets.to_string(), "").tip(TooltipSheet::note(
+                "Sockets",
+                "Number of attachment points for connecting other sections.",
+            )),
+        ]
+    }
+}
+
+/// A part's new integrity as the table and the detail print it: `100`.
+fn integrity_text(integrity: f32) -> String {
+    format!("{integrity:.0}")
+}
+
+/// The name of Place.
+pub(super) const HULL_PLACE: &str = "HullPlace";
+
+/// Craft's hover.
+const CRAFT_NOTE: &str = "Queue parts only. Place is paid separately.";
+
+impl HullCatalogueTable {
+    /// The type filter and the parts table as drawn; `None` before they
+    /// are built.
+    pub(super) fn observe(&self) -> Option<(Vec<OptionView>, Vec<PartRowView>)> {
+        let list = self.0.as_ref()?;
+        let filter = GalleryCategory::ROW
+            .into_iter()
+            .map(|category| OptionView {
+                label: category.label().to_string(),
+                button: part_filter_name(category),
+                selected: category == list.filter,
+            })
+            .collect();
+        let rows = list
+            .rows
+            .iter()
+            .map(|row| PartRowView {
+                row: part_row_name(&row.id),
+                part: row.name.clone(),
+                kind: row.category.label(),
+                size: row.size.clone(),
+                mass: format!("{} {MASS_UNIT}", mass_text(row.mass)),
+                integrity: integrity_text(row.integrity),
+                price: row.price_cr.map_or_else(
+                    || "-".to_string(),
+                    |price| format!("{} cr", cr_digits(price)),
+                ),
+                short: row.short,
+                status: row.status.chip().0,
+                picked: list.picked.as_deref() == Some(&row.id),
+            })
+            .collect();
+        Some((filter, rows))
+    }
+}
+
+impl HullCatalogueDetail {
+    /// The picked part's detail as drawn; `None` with no part picked.
+    pub(super) fn observe(&self) -> Option<PartDetailView> {
+        let detail = self.0.as_ref()?;
+        let row = &detail.row;
+        let place = VerbView::gated(
+            "Place",
+            HULL_PLACE.to_string(),
+            &place_gate(row, detail.build.as_ref()),
+            place_reason(row, detail.build.as_ref()),
+        )?;
+        let craft = detail.craft_plan().and_then(|_| {
+            VerbView::gated(
+                "Craft",
+                HULL_CRAFT.to_string(),
+                &VerbGate::Ready,
+                CRAFT_NOTE.to_string(),
+            )
+        });
+        Some(PartDetailView {
+            part: row.name.clone(),
+            kind: row.category.label(),
+            about: row.about.clone(),
+            facts: detail.facts().iter().map(FactView::of).collect(),
+            place,
+            craft,
+        })
+    }
+}
+
+impl HullJobRows {
+    /// The In progress rows as drawn.
+    pub(super) fn observe(&self) -> Vec<CraftStepView> {
+        self.0
+            .iter()
+            .flatten()
+            .flat_map(QueueView::observe)
+            .collect()
+    }
+}
+
+/// The name of the parts table row of part `id`.
+fn part_row_name(id: &str) -> String {
+    format!("{HULL_PART_PREFIX}{id}")
+}
+
+/// The name of the type filter's `category` option.
+fn part_filter_name(category: GalleryCategory) -> String {
+    format!("{HULL_PART_FILTER_PREFIX}{}", category.label())
 }
 
 /// Why Place is not ready for `row`, as its hover says; empty while
@@ -1499,17 +1607,13 @@ fn place_reason(row: &PartRow, build: Option<&BuildView>) -> String {
     }
 }
 
-/// Spawn Place, ready while [`PartRow::ready`], which
-/// puts the part in hand and returns to the Sections view. Above the site's
-/// tier it is tagged with the tier it needs. On any other Unavailable row,
-/// whose price cannot be paid, it is tagged `PRICE`.
-fn spawn_place(
-    line: &mut ChildSpawnerCommands,
-    row: &PartRow,
-    build: Option<&BuildView>,
-    reason: String,
-) {
-    let gate = if let Some(needs) = row.above_tier {
+/// Place's gate for `row`: ready while [`PartRow::ready`]. Above the site's
+/// tier it is tagged with the tier it needs. On any other Unavailable row
+/// whose parts the holds cover, whose price cannot be paid, it is tagged
+/// `PRICE`. Otherwise it takes the gate of a refused craft of the missing
+/// parts, else it is disabled.
+fn place_gate(row: &PartRow, build: Option<&BuildView>) -> VerbGate {
+    if let Some(needs) = row.above_tier {
         VerbGate::Tagged(match needs {
             CraftTierType::T1 => unreachable!("every Refit site fits T1"),
             CraftTierType::T2 => "NEEDS T2 REFIT",
@@ -1528,13 +1632,23 @@ fn spawn_place(
         build
             .filter(|build| build.gate != VerbGate::Ready)
             .map_or(VerbGate::Disabled, |build| build.gate.clone())
-    };
+    }
+}
+
+/// Spawn Place, gated by [`place_gate`], which puts the part in hand and
+/// returns to the Sections view.
+fn spawn_place(
+    line: &mut ChildSpawnerCommands,
+    row: &PartRow,
+    build: Option<&BuildView>,
+    reason: String,
+) {
     let id = row.id.clone();
     gated_verb(
         line,
-        "HullPlace".to_string(),
+        HULL_PLACE.to_string(),
         ButtonSpec::control("Place").primary(),
-        gate,
+        place_gate(row, build),
     )
     .insert(Tooltip(reason))
     .observe(
@@ -1569,9 +1683,7 @@ fn spawn_craft(line: &mut ChildSpawnerCommands, prototype: &str) {
         ButtonSpec::control("Craft"),
         VerbGate::Ready,
     )
-    .insert(Tooltip(
-        "Queue parts only. Place is paid separately.".to_string(),
-    ))
+    .insert(Tooltip(CRAFT_NOTE.to_string()))
     .observe(
         move |activate: On<Activate>,
               q_gate: Query<&VerbGate>,

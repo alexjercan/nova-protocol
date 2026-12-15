@@ -58,6 +58,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::catalog_item_card,
+    observe::VerbView,
     pane::{full_width, gated_verb},
     price::ItemPriceType,
 };
@@ -90,6 +91,24 @@ pub(crate) struct RebuildCardView {
     reason: String,
     /// The section's hover, for the Assembly output.
     card: TooltipCard,
+}
+
+/// The name of the Rebuild of lost section `code`.
+pub(super) fn rebuild_name(code: &str) -> String {
+    format!("HullRebuild-{code}")
+}
+
+impl HullRebuildCard {
+    /// Rebuild as drawn: its gate and hover; `None` while it hides.
+    pub(super) fn observe(&self) -> Option<VerbView> {
+        let view = self.0.as_ref()?;
+        VerbView::gated(
+            "Rebuild",
+            rebuild_name(&view.code),
+            &view.gate,
+            view.reason.clone(),
+        )
+    }
 }
 
 /// A live section of the player ship, placed in ship-root space.
@@ -830,7 +849,7 @@ fn spawn_rebuild_verb(slot: &mut ChildSpawnerCommands, view: &RebuildCardView) {
     let section = view.section.clone();
     gated_verb(
         slot,
-        format!("HullRebuild-{}", view.code),
+        rebuild_name(&view.code),
         ButtonSpec::control("Rebuild").primary(),
         view.gate.clone(),
     )

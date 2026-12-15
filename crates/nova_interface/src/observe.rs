@@ -14,8 +14,8 @@
 //! wire name of the bound input (as it appears in `input.live`). No block
 //! names an entity.
 //!
-//! Mirrored panes: Jobs and Inventory (with its Craft list). Every other
-//! pane reports only that it is shown, with its tabs and inputs.
+//! Mirrored panes: Jobs, Inventory (with its Craft list) and Hull. Every
+//! other pane reports only that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -23,7 +23,7 @@ use nova_gameplay::{
     PauseStates,
 };
 use nova_input::prelude::{wire_name, ActionContext, InputBindings};
-use nova_ui::prelude::VerbGate;
+use nova_ui::prelude::{ItemFact, VerbGate};
 use serde::Serialize;
 
 use crate::pane::{tab_name, InterfacePaneType};
@@ -31,11 +31,14 @@ use crate::pane::{tab_name, InterfacePaneType};
 /// Glob-import surface: `use nova_interface::observe::prelude::*`.
 pub mod prelude {
     pub use super::{
-        observe_pane, CraftCardView, CraftListView, CraftRowView, CraftStepView, DraftFigureView,
-        DraftView, FactView, GoalSectionView, GoalStepPhaseType, GoalStepView, HeldJobView,
-        HoldCategoryView, HoldSummaryView, InputHandleView, InventoryDetailView, InventoryPaneView,
-        ItemListView, ItemRowView, JobOfferView, JobsPaneView, OptionView, PaneTabView, PaneView,
-        PickedItemView, SelectView, VerbStateType, VerbView,
+        observe_pane, CraftCardView, CraftListView, CraftRowView, CraftStepView, DistressView,
+        DraftFigureView, DraftView, FactView, GoalSectionView, GoalStepPhaseType, GoalStepView,
+        HeldJobView, HoldCategoryView, HoldSummaryView, HullCataloguePageView, HullPaneView,
+        HullSectionsPageView, HullSummaryView, InputHandleView, InventoryDetailView,
+        InventoryPaneView, ItemListView, ItemRowView, JobOfferView, JobsPaneView, KeybindView,
+        OptionView, PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView,
+        RepairFormView, SectionBadgeView, SectionPanelView, SectionWorkView, SelectView,
+        VerbStateType, VerbView,
     };
 }
 
@@ -52,6 +55,8 @@ pub struct PaneView {
     pub jobs: Option<JobsPaneView>,
     /// The Inventory pane, while it is shown and built.
     pub inventory: Option<InventoryPaneView>,
+    /// The Hull pane, while it is shown.
+    pub hull: Option<HullPaneView>,
 }
 
 /// One title-row tab.
@@ -174,6 +179,18 @@ pub struct FactView {
     /// The small words after it, such as a quote's reference and change;
     /// empty for none.
     pub note: String,
+}
+
+impl FactView {
+    /// `fact` as its row prints it.
+    pub(crate) fn of(fact: &ItemFact) -> Self {
+        Self {
+            label: fact.label.clone(),
+            value: fact.value.clone(),
+            unit: fact.unit.clone(),
+            note: fact.note.text(),
+        }
+    }
 }
 
 /// The Jobs pane.
@@ -493,6 +510,209 @@ pub struct CraftCardView {
     pub max: String,
 }
 
+/// The Hull pane.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HullPaneView {
+    /// The view shown: `sections` or `catalogue`.
+    pub view: &'static str,
+    /// The Sections | Catalogue switch; empty while it hides, away from a
+    /// station that refits or while the view shows a hull read-only.
+    pub switch: Vec<OptionView>,
+    /// The view shows a hull read-only (an Info of the Ships pane): it
+    /// selects and turns, and offers no edit.
+    pub read_only: bool,
+    /// The Sections view, while it shows.
+    pub sections: Option<HullSectionsPageView>,
+    /// The Catalogue view, while it shows.
+    pub catalogue: Option<HullCataloguePageView>,
+}
+
+/// The Sections view: the badges over the 3D view and the side column.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HullSectionsPageView {
+    /// The Hull panel's summary.
+    pub summary: Option<HullSummaryView>,
+    /// The Distress block, while it shows.
+    pub distress: Option<DistressView>,
+    /// The section badges on screen, live then lost, each by code. A badge
+    /// off the view or under the part in hand is not listed.
+    pub badges: Vec<SectionBadgeView>,
+    /// The Section panel of the picked section; `None` with no pick or
+    /// while a part is in hand.
+    pub section: Option<SectionPanelView>,
+    /// The In progress rows, in run order.
+    pub queue: Vec<CraftStepView>,
+}
+
+/// The Hull panel's summary.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HullSummaryView {
+    /// The head tag: `Ship` or `Station`.
+    pub kind: &'static str,
+    /// The hull's name.
+    pub name: String,
+    /// The Integrity row: `87%`.
+    pub integrity: String,
+    /// The title renames the hull: the controlled hull the player owns.
+    pub renamable: bool,
+}
+
+/// The Distress block.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DistressView {
+    /// `offer` while the ship is stranded, `running` while the call runs.
+    pub state: &'static str,
+    /// Why the ship is stranded: `NO DRIVE`, `NO CONTROLLER`, `NO PORT`.
+    pub reasons: Vec<&'static str>,
+    /// The offer's Total: `1,200 cr`.
+    pub total: Option<String>,
+    /// The Total's hover: the bill, one line each.
+    pub bill: String,
+    /// The running call's time left: `45 s`.
+    pub left: Option<String>,
+    /// Call SOS for the offer, Cancel for the running call.
+    pub verb: VerbView,
+}
+
+/// One section badge over the 3D view; a click picks the section.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionBadgeView {
+    /// The badge's `Name`.
+    pub button: String,
+    /// The section's code: `HULL-3`.
+    pub code: String,
+    /// The family, as the legend names it: `Weapon`.
+    pub family: &'static str,
+    /// The pip: `nominal`, `degraded`, `critical`, `neutralized` or `lost`.
+    pub status: &'static str,
+    /// The picked section: its code label shows.
+    pub picked: bool,
+}
+
+/// The Section panel of the picked section.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionPanelView {
+    /// The head's code.
+    pub code: String,
+    /// The head's name.
+    pub name: String,
+    /// The description; empty for none.
+    pub about: String,
+    /// A lost section: its Status reads `Destroyed`.
+    pub lost: bool,
+    /// The facts top to bottom: Integrity (a live section's), Status, Type,
+    /// Size, Weight.
+    pub facts: Vec<FactView>,
+    /// The section's running Repair or pending Rebuild.
+    pub job: Option<SectionWorkView>,
+    /// The Keybind block, while the section takes a binding.
+    pub keybind: Option<KeybindView>,
+    /// The Repair block, while the section has damage Repair can mend.
+    pub repair: Option<RepairFormView>,
+    /// Rebuild, while a lost section is picked docked at a station that
+    /// rebuilds.
+    pub rebuild: Option<VerbView>,
+    /// Remove, while it shows.
+    pub remove: Option<VerbView>,
+}
+
+/// The picked section's running Repair or pending Rebuild.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SectionWorkView {
+    /// `Repair in progress` or `Rebuild pending`.
+    pub title: &'static str,
+    /// The plates fitted of those queued: `2 / 5 plates`; empty for a
+    /// Rebuild.
+    pub count: String,
+    /// The Repair bar's time left: `45 s`, or `-` while the clock holds;
+    /// `None` for a Rebuild.
+    pub left: Option<String>,
+    /// Cancel.
+    pub cancel: VerbView,
+}
+
+/// The Keybind block.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct KeybindView {
+    /// One entry per key: `K`, `Left Mouse`; empty reads unbound.
+    pub keys: Vec<String>,
+    /// Rebind.
+    pub rebind: Option<VerbView>,
+    /// Rebind waits for the key or click it binds.
+    pub armed: bool,
+}
+
+/// The Repair block's amount line and verb.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RepairFormView {
+    /// The plates the amount line shows; `0` with no free plate.
+    pub quantity: u32,
+    /// The `/ max` it runs to: what the free plates and the damage allow.
+    pub limit: u32,
+    /// The amount field's `Name`: click it, then type.
+    pub field: String,
+    /// The Max verb's `Name`.
+    pub max: String,
+    /// Repair.
+    pub verb: VerbView,
+}
+
+/// The Catalogue view: the parts table and the picked part's detail.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HullCataloguePageView {
+    /// The type filter.
+    pub filter: Vec<OptionView>,
+    /// The parts the player holds blueprints of that the filter takes, in
+    /// the table's order.
+    pub rows: Vec<PartRowView>,
+    /// The picked part's detail.
+    pub detail: Option<PartDetailView>,
+    /// The In progress rows, in run order.
+    pub queue: Vec<CraftStepView>,
+}
+
+/// One parts table row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PartRowView {
+    /// The row's `Name`; a click picks it.
+    pub row: String,
+    /// The Part cell.
+    pub part: String,
+    /// The Type cell: `Structure`.
+    pub kind: &'static str,
+    /// The Size cell: `3 × 2 × 1`.
+    pub size: String,
+    /// The Mass cell: `9 t`.
+    pub mass: String,
+    /// The Integrity cell: `100`.
+    pub integrity: String,
+    /// The Price cell: `1,200 cr`, or `-` while a part is missing.
+    pub price: String,
+    /// The price reads red: the balance is short of it.
+    pub short: bool,
+    /// The Status chip: `Ready`, `Buy`, `Queued`, `Craft`, `Unavailable`.
+    pub status: &'static str,
+    /// The picked row.
+    pub picked: bool,
+}
+
+/// The picked part's detail.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PartDetailView {
+    /// The part's name.
+    pub part: String,
+    /// Its type tag.
+    pub kind: &'static str,
+    /// Its description.
+    pub about: String,
+    /// Status, Size, Weight, Integrity, Sockets.
+    pub facts: Vec<FactView>,
+    /// Place: puts the part in hand and returns to Sections.
+    pub place: VerbView,
+    /// Craft, while the plan of the missing parts runs.
+    pub craft: Option<VerbView>,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -524,12 +744,16 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let inventory = (pane == InterfacePaneType::Inventory)
         .then(|| crate::inventory::observe_inventory(world, craft))
         .flatten();
+    let hull = (pane == InterfacePaneType::Hull)
+        .then(|| crate::hull::observe_hull(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
         inputs,
         jobs,
         inventory,
+        hull,
     })
 }
 
@@ -542,7 +766,9 @@ fn pane_inputs(world: &World, pane: InterfacePaneType) -> Vec<InputHandleView> {
     let own = ActionContext::InterfacePane(pane.context_id());
     let interface = ["interface_toggle", "interface_next_tab"];
     let selection = match pane {
-        InterfacePaneType::Inventory => &["viewer_next", "viewer_prev"][..],
+        InterfacePaneType::Inventory | InterfacePaneType::Hull => {
+            &["viewer_next", "viewer_prev"][..]
+        }
         _ => &[],
     };
     let named = interface

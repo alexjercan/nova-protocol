@@ -315,20 +315,7 @@ impl CraftRuntime {
                 .queue
                 .iter()
                 .flatten()
-                .flat_map(|queue| &queue.steps)
-                .map(|step| CraftStepView {
-                    row: craft_step_name(step.id),
-                    item: step.name.clone(),
-                    progress: format!("{} / {}", step.done, step.queued),
-                    state: match step.state {
-                        StepStateType::Run => "run",
-                        StepStateType::Waiting => "waiting",
-                        StepStateType::Dock => "dock",
-                    },
-                    cancel: step.cancel.as_ref().and_then(|gate| {
-                        VerbView::gated("Cancel", craft_cancel_name(step.id), gate, String::new())
-                    }),
-                })
+                .flat_map(QueueView::observe)
                 .collect(),
         });
         let card = self.view.card.iter().flatten().next().and_then(|card| {
@@ -494,6 +481,28 @@ pub(crate) struct QueueView {
     /// One row per queued step; the Hull catalogue hides its In progress
     /// while this is empty, as the Inventory pane does.
     pub(crate) steps: Vec<StepView>,
+}
+
+impl QueueView {
+    /// The In progress rows as drawn ([`spawn_steps`]), in run order.
+    pub(crate) fn observe(&self) -> Vec<CraftStepView> {
+        self.steps
+            .iter()
+            .map(|step| CraftStepView {
+                row: craft_step_name(step.id),
+                item: step.name.clone(),
+                progress: format!("{} / {}", step.done, step.queued),
+                state: match step.state {
+                    StepStateType::Run => "run",
+                    StepStateType::Waiting => "waiting",
+                    StepStateType::Dock => "dock",
+                },
+                cancel: step.cancel.as_ref().and_then(|gate| {
+                    VerbView::gated("Cancel", craft_cancel_name(step.id), gate, String::new())
+                }),
+            })
+            .collect()
+    }
 }
 
 /// One step chain row as drawn: what a step uses and makes for the
