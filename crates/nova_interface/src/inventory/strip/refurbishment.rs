@@ -159,6 +159,9 @@ pub(crate) fn update_refurbishment(
     for (button, mut gate) in &mut buttons {
         gate.set_if_neq(match (quote, button.cancel, working) {
             (Some(_), true, Some(_)) => VerbGate::Ready,
+            (Some(q), false, None) if q.fleet_full => {
+                VerbGate::Tagged(crate::deals::FLEET_FULL_TAG)
+            }
             (Some(q), false, None) if !q.stripping && q.affordable() => VerbGate::Ready,
             (Some(_), false, None) => VerbGate::Disabled,
             _ => VerbGate::Hidden,

@@ -664,21 +664,33 @@ to the parts the block shows.
 
 With a live dock to an unowned derelict or neutralized hull, Inventory
 shows Refurbish alongside Strip. The item list shows the whole cost;
-a short quantity reads `have/need`. No credits change hands. When you
-start, close Inventory to let the work run on the play clock. The wreck
-stays unowned until completion. Cancel, losing materials, undocking,
-destruction of either hull, or a change to the required work stops it
-without spending parts or repairing the wreck. Stop a partial strip
-before you refurbish. Its yield and its prior removals stay.
+a short quantity reads `have/need`. No credits change hands. The work
+takes 3 game seconds per required item unit
+(`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts): 3 units take
+9 s, 7 units take 21 s. The quote, the countdown and a saved remainder use
+this one rule. When you start, close Inventory to let the work run on the
+play clock. The wreck stays unowned until completion. A ship needs a free
+fleet slot: while both are taken, Refurbish reads `FLEET FULL`. Cancel,
+losing materials, undocking, destruction of either hull, or a change to
+the required work stops it without spending parts or repairing the
+wreck. Stop a partial strip before you refurbish. Its yield and its
+prior removals stay.
 
 Refurbish restores the minimum working fit, not a factory hull. A ship
 needs a controller and enough thrust. A station needs a controller and
 serviceable berths. Missing required sections use their build parts;
 needed patches use plates. A sound abandoned fit takes a service part
 to commission. Unneeded damage, missing weapons, cargo, credits, and
-salvage history stay. The hull keeps its identity and ports. An existing
-job still needs its original objective and hand-in, but job cleanup no
-longer removes the claimed hull.
+salvage history stay. The hull keeps its id and ports and drops its
+faction identity.
+
+A claimed ship becomes your own fleet ship, named `Owned ship` until you
+rename it, as a hull a Switch leaves: it follows you, Ships lists it with
+Follow and Hold, and Assign homes it at an owned station. It has no hire,
+fee or contract. A claimed station is an owned station named `Owned
+station`, as a bought one. A held job on the claimed hull keeps its
+objective, reward and hand-in; claiming does not complete it. The hull
+loses its job chip and map job mark, and job cleanup no longer removes it.
 
 Save/Load keeps the remaining work, keyed by both hulls and ports. It
 resumes unpaid only when the dock and the same plan still hold and the
@@ -691,8 +703,9 @@ with their own holds and balances.
 
 No station sells a ship. A docked wreck can become yours by refurbishment.
 The player flies another ship of its own or of its fleet only by a Switch.
-A ship the player owns and does not fly may be a claimed hull, a fleet
-escort, a worker of an owned station, or a hull parked at a station port.
+A ship the player owns and does not fly may be a fleet escort, a worker
+of an owned station, or a hull parked at a station port. A refurbished
+ship starts as a fleet escort.
 
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the

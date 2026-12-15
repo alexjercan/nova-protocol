@@ -11,13 +11,14 @@ use nova_ship::prelude::*;
 use super::{
     spaceship::{insert_ai_directives, spawn_design_section, SpaceshipController},
     station::{station_ai, station_capabilities, station_type_name},
+    switch::{free_fleet_side, join_fleet},
 };
 
 /// Refurbishment's interface to the world transaction.
 pub mod prelude {
     pub use super::{
         plan_refurbishment_fit, restore_refurbished_hull, RefurbishmentFit,
-        RefurbishmentSectionType,
+        RefurbishmentSectionType, OWNED_SHIP_NAME, REFURBISHMENT_SECONDS_PER_UNIT,
     };
 }
 
@@ -44,10 +45,27 @@ pub enum RefurbishmentSectionType {
     Patch(u32),
 }
 
+/// Game seconds of work per required item unit. Three seconds a unit keeps a
+/// one-part commission short and makes a heavy rebuild visibly longer.
+pub const REFURBISHMENT_SECONDS_PER_UNIT: f64 = 3.0;
+
+/// The name a refurbished ship carries in place of its wreck or job name,
+/// until the player renames it. A refurbished station takes
+/// [`OWNED_STATION_NAME`], as a bought one does.
+pub const OWNED_SHIP_NAME: &str = "Owned ship";
+
 impl RefurbishmentFit {
-    /// Game seconds for commissioning and the selected section work.
+    /// The item units the debit takes: the sum of every required count.
+    pub fn units(&self) -> u32 {
+        self.parts.values().sum()
+    }
+
+    /// Game seconds of work: [`REFURBISHMENT_SECONDS_PER_UNIT`] times
+    /// [`Self::units`]. The quote, the live countdown and the saved remainder
+    /// all read this one rule. A plan always debits at least one unit, so no
+    /// baseline time is needed.
     pub fn seconds(&self) -> f64 {
-        6.0 + 3.0 * self.work.len() as f64
+        REFURBISHMENT_SECONDS_PER_UNIT * f64::from(self.units())
     }
 }
 
@@ -313,9 +331,23 @@ pub fn plan_refurbishment_fit(
     })
 }
 
-/// Apply the preflighted fit to the existing root and bring dormant systems
-/// back online. Caller owns the transaction and must re-plan just before this.
-pub fn restore_refurbished_hull(world: &mut World, target: Entity, fit: &RefurbishmentFit) {
+/// Apply the preflighted fit to the existing root, bring dormant systems
+/// back online and give the player title as an ordinary owned hull. A station
+/// becomes owned as a bought one does ([`owned_station`]). A ship joins the
+/// fleet of `leader` as the player's own ship, as a Switch leaves one: it
+/// follows on a free fleet slot, leaves its cell and keeps its id, hold and
+/// balance. Neither keeps its generated faction identity.
+///
+/// # Panics
+///
+/// On a ship with no free fleet slot. The caller owns the transaction and
+/// must re-plan and check [`free_fleet_side`] just before this.
+pub fn restore_refurbished_hull(
+    world: &mut World,
+    target: Entity,
+    fit: &RefurbishmentFit,
+    leader: Entity,
+) {
     let design = world
         .get::<ShipDesignSections>(target)
         .expect("planned design")
@@ -375,14 +407,11 @@ pub fn restore_refurbished_hull(world: &mut World, target: Entity, fit: &Refurbi
         NeutralizedBrakeType,
         RetaliationTarget,
     )>();
-    root.insert((
-        Allegiance::Player,
-        RefurbishedHullMarker,
-        controller.clone(),
-    ));
+    root.remove::<HullIdentity>();
+    root.insert((RefurbishedHullMarker, controller.clone()));
     if let SpaceshipController::AI(ai) = controller {
         root.insert((
-            OwnedStationMarker,
+            owned_station(),
             station_capabilities(true),
             station_type_name(true),
         ));
@@ -402,6 +431,40 @@ pub fn restore_refurbished_hull(world: &mut World, target: Entity, fit: &Refurbi
         insert_ai_directives(&mut world.commands().entity(target), &ai, armed, spawn);
         world.flush();
     } else {
-        root.insert((OwnedShipMarker, ShipCapabilities::default()));
+        let side = free_fleet_side(world, target)
+            .unwrap_or_else(|| panic!("refurbishment: no fleet slot for {target:?}"));
+        // A fleet ship belongs to no cell: it travels with the player, and
+        // the save keeps it in the player's fleet record.
+        world
+            .entity_mut(target)
+            .remove::<ChildOf>()
+            .insert((Allegiance::Player, Name::new(OWNED_SHIP_NAME)));
+        join_fleet(world, target, leader, side, None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fit(parts: &[(ItemRoleType, u32)]) -> RefurbishmentFit {
+        RefurbishmentFit {
+            work: BTreeMap::new(),
+            systems: BTreeSet::new(),
+            parts: parts
+                .iter()
+                .map(|(role, count)| (ItemDesignId::from(*role), *count))
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn work_time_grows_with_required_units_not_item_types() {
+        let one = fit(&[(ItemRoleType::SalvagedParts, 1)]);
+        let small = fit(&[(ItemRoleType::HullPlate, 3)]);
+        let large = fit(&[(ItemRoleType::HullPlate, 12)]);
+        assert_eq!(one.seconds(), 3.0, "a commission part alone");
+        assert_eq!(small.seconds(), 9.0);
+        assert_eq!(large.seconds(), 36.0, "one item type, four times the units");
     }
 }

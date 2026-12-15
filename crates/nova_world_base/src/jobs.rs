@@ -3709,13 +3709,29 @@ mod tests {
     }
 
     #[test]
-    fn adoption_keeps_the_held_recovery_and_prevents_job_retirement() {
+    fn a_claimed_job_wreck_loses_its_chip_keeps_its_recovery_and_survives_job_retirement() {
         let recover = own_recover(0);
         let mut app = held_app([recover.clone()]);
+        app.add_systems(Update, mark_held_job_targets);
+        app.world_mut().spawn((
+            PlayerSpaceshipMarker,
+            ShipInventory::new(&test_items(), 1_000_000, []),
+        ));
         let wreck = stand(&mut app, &recover.spawned_bodies())[0];
+        app.update();
+        assert!(app.world().get::<ObjectiveMarkerTarget>(wreck).is_some());
+
         app.world_mut()
             .entity_mut(wreck)
             .insert(RefurbishedHullMarker);
+        let body = recover.spawned_bodies()[0].clone();
+        app.world_mut().resource_mut::<Jobs>().claim_body(body);
+        app.update();
+        assert!(
+            app.world().get::<ObjectiveMarkerTarget>(wreck).is_none(),
+            "an owned hull wears no job chip"
+        );
+        assert!(jobs(&app).marked_body(&recover, None).is_none());
         assert_eq!(jobs(&app).held(), &[recover.clone()]);
         assert!(!jobs(&app).is_done(&recover.id));
         assert_eq!(jobs(&app).taken(&recover.id), 0);

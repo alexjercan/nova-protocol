@@ -33,7 +33,7 @@ pub enum ShipKeyType {
     /// A live ship root: a fleet ship, a live station worker, a parked hull
     /// or an offer.
     Ship(Entity),
-    /// A station worker or a claimed ship frozen with its sector, by generated id.
+    /// A station worker frozen with its sector, by its generated id.
     Body(GeneratedBodyId),
     /// An owned hull parked at a frozen station: the station's name and the
     /// hull's.
@@ -1284,11 +1284,7 @@ impl ShipsReads<'_, '_> {
                 station: station.and_then(|station| self.live_station_tag(station)),
                 job: ShipJobType::None,
                 hired: false,
-                state: if ship.2.is_some() {
-                    "Docked"
-                } else {
-                    "Standing by"
-                },
+                state: "Docked",
                 chip: StateChipType::Off,
                 state_hint: None,
                 place: station.map_or_else(String::new, |station| self.station_name(station)),
@@ -1308,42 +1304,7 @@ impl ShipsReads<'_, '_> {
         let Some(sectors) = self.sectors.as_deref() else {
             return;
         };
-        for body in sectors.iter().flat_map(|(_, sector)| sector.each_body()) {
-            if let FrozenBodyType::Ship(ship) = body.body() {
-                if ship.titled_ship() {
-                    let Some(id) = body.id().and_then(|id| id.parse::<GeneratedBodyId>().ok())
-                    else {
-                        continue;
-                    };
-                    rows.push(ShipRow {
-                        key: ShipKeyType::Body(id.clone()),
-                        name: body.name().unwrap_or("Hull").to_string(),
-                        hull: HullText::default(),
-                        station: None,
-                        job: ShipJobType::None,
-                        hired: false,
-                        state: "Standing by",
-                        chip: StateChipType::Off,
-                        state_hint: None,
-                        place: String::new(),
-                        range: String::new(),
-                        from_you: String::new(),
-                        cargo_g: self
-                            .items
-                            .as_deref()
-                            .map_or(0, |items| u64::from(ship.inventory().used_g(items))),
-                        capacity_g: u64::from(ship.inventory().capacity_g()),
-                        condition: None,
-                        fee: None,
-                        kind: ShipRowKindType::Parked {
-                            hull: None,
-                            rename: Some(HullRenameTargetType::Body(id)),
-                            switch: VerbGate::Hidden,
-                        },
-                    });
-                }
-                continue;
-            }
+        for body in sectors.iter().flat_map(|(_, sector)| sector.bodies()) {
             let FrozenBodyType::Station(station, _) = body.body() else {
                 continue;
             };

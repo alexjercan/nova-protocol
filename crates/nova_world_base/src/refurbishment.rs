@@ -50,6 +50,9 @@ pub struct RefurbishmentQuote {
     pub hold: ShipInventory,
     /// A strip owns this dock's work lane already.
     pub stripping: bool,
+    /// The target is a ship and every fleet slot is taken: the claimed ship
+    /// would have no place in the fleet, so work cannot start or finish.
+    pub fleet_full: bool,
     /// Remaining time of the player's valid pending work, if running.
     pub remaining: Option<f64>,
 }
@@ -139,6 +142,8 @@ fn site(world: &World, payer: Entity) -> Option<Site> {
             fit,
             hold,
             stripping: paying.contains::<HullStripJob>(),
+            fleet_full: !wreck.contains::<StationMarker>()
+                && free_fleet_side(world, target).is_none(),
         },
         dock,
     })
@@ -159,7 +164,7 @@ pub fn press_refurbishment(world: &mut World, payer: Entity) {
     let Some(site) = site(world, payer) else {
         return;
     };
-    if site.quote.stripping || !site.quote.affordable() {
+    if site.quote.stripping || site.quote.fleet_full || !site.quote.affordable() {
         return;
     }
     world.entity_mut(payer).insert(RefurbishmentJob {
@@ -173,6 +178,7 @@ fn valid(site: &Site, job: &RefurbishmentJob) -> bool {
     site.dock == job.dock
         && site.quote.fit == job.fit
         && !site.quote.stripping
+        && !site.quote.fleet_full
         && site.quote.affordable()
 }
 
@@ -259,7 +265,18 @@ pub(crate) fn advance_refurbishment(world: &mut World) {
     for (item, count) in &job.fit.parts {
         hold.remove(item, *count);
     }
-    restore_refurbished_hull(world, target, &job.fit);
+    restore_refurbished_hull(world, target, &job.fit, payer);
+    // The jobs keep their objectives on the hull; its job marks come off.
+    if let Some(id) = world.get::<GeneratedBodyId>(target).cloned() {
+        let mut jobs = world.resource_mut::<Jobs>();
+        if jobs
+            .held()
+            .iter()
+            .any(|job| job.located_body() == Some(&id))
+        {
+            jobs.claim_body(id);
+        }
+    }
     info!(
         "refurbishment: claimed '{}' for {:?}",
         job.dock.target, job.fit.parts

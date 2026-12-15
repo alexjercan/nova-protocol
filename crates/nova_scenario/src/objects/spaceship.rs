@@ -603,11 +603,6 @@ pub struct FrozenShip {
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     refurbished: bool,
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "std::ops::Not::not")
-    )]
-    titled_ship: bool,
     credits: u32,
     /// Absent on a ship that prices nothing: every ship but a generated
     /// trader.
@@ -644,11 +639,6 @@ impl FrozenShip {
     /// Whether the hull was adopted in place and cannot be retired as temporary.
     pub fn refurbished(&self) -> bool {
         self.refurbished
-    }
-
-    /// Whether this record holds the player's title to a refurbished ship.
-    pub fn titled_ship(&self) -> bool {
-        self.titled_ship
     }
 
     /// Release a generated worker from its former station. Its faction side,
@@ -1062,7 +1052,6 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
         derelict: root.contains::<DerelictShipMarker>(),
         lootable: root.contains::<LootableShipMarker>(),
         refurbished: root.contains::<RefurbishedHullMarker>(),
-        titled_ship: root.contains::<RefurbishedHullMarker>() && root.contains::<OwnedShipMarker>(),
         credits: root
             .get::<ShipCredits>()
             .unwrap_or_else(|| required("ShipCredits"))
@@ -1270,7 +1259,6 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         derelict,
         lootable,
         refurbished,
-        titled_ship,
         credits,
         market,
         assignment,
@@ -1286,9 +1274,6 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     } = frozen;
     if refurbished {
         entity.insert(RefurbishedHullMarker);
-    }
-    if titled_ship {
-        entity.insert(OwnedShipMarker);
     }
     if let Some(market) = market {
         entity.insert(market);
