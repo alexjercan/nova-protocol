@@ -14,8 +14,9 @@
 //! wire name of the bound input (as it appears in `input.live`). No block
 //! names an entity.
 //!
-//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull and Ships.
-//! Every other pane reports only that it is shown, with its tabs and inputs.
+//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships and
+//! Stations. Every other pane reports only that it is shown, with its tabs
+//! and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -32,14 +33,17 @@ use crate::pane::{tab_name, InterfacePaneType};
 pub mod prelude {
     pub use super::{
         observe_pane, ChoiceView, CraftCardView, CraftListView, CraftRowView, CraftStepView,
-        DistressView, DraftFigureView, DraftView, FactView, GoalSectionView, GoalStepPhaseType,
-        GoalStepView, HeldJobView, HireOfferView, HoldCategoryView, HoldSummaryView,
-        HullCataloguePageView, HullPaneView, HullSectionsPageView, HullSummaryView,
-        InputHandleView, InventoryDetailView, InventoryPaneView, ItemListView, ItemRowView,
-        JobOfferView, JobsPaneView, KeybindView, OptionView, PaneTabView, PaneView, PartDetailView,
-        PartRowView, PickedItemView, RepairFormView, SectionBadgeView, SectionPanelView,
-        SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
-        TradeTargetRowView, TradeTargetsView, VerbStateType, VerbView,
+        DistressView, DockedStationView, DraftFigureView, DraftView, FactView, GoalSectionView,
+        GoalStepPhaseType, GoalStepView, HeldJobView, HireOfferView, HoldCategoryView,
+        HoldSummaryView, HullCataloguePageView, HullPaneView, HullSectionsPageView,
+        HullSummaryView, InputHandleView, InventoryDetailView, InventoryPaneView, ItemListView,
+        ItemRowView, JobOfferView, JobsPaneView, KeybindView, OptionView, OwnedStationView,
+        PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView, RepairFormView,
+        SectionBadgeView, SectionPanelView, SectionWorkView, SelectView, ShipDetailView,
+        ShipRowView, ShipsPaneView, SlotBuyView, StationCreditsView, StationInventoryView,
+        StationListRowView, StationProductionView, StationShipsView, StationSlotView,
+        StationStockView, StationWorkerView, StationsPaneView, TradeTargetRowView,
+        TradeTargetsView, VerbStateType, VerbView,
     };
 }
 
@@ -60,6 +64,8 @@ pub struct PaneView {
     pub hull: Option<HullPaneView>,
     /// The Ships pane, while it is shown and built.
     pub ships: Option<ShipsPaneView>,
+    /// The Stations pane, while it is shown and built.
+    pub stations: Option<StationsPaneView>,
 }
 
 /// One title-row tab.
@@ -865,6 +871,186 @@ pub struct HireOfferView {
     pub cancel: Option<String>,
 }
 
+/// The Stations pane: the list, then the picked row's detail. Only a
+/// station the list holds appears: the docked one and those the player owns.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationsPaneView {
+    /// The list rows: the docked station first, then every other owned one.
+    pub rows: Vec<StationListRowView>,
+    /// The picked owned station's hub.
+    pub owned: Option<OwnedStationView>,
+    /// The picked docked station the player does not own.
+    pub docked: Option<DockedStationView>,
+}
+
+/// One Stations list row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationListRowView {
+    /// The row's `Name`; a click picks it.
+    pub row: String,
+    /// The station's name.
+    pub name: String,
+    /// The tags after the name: `Docked`, `Owned`.
+    pub tags: Vec<&'static str>,
+    /// The picked row.
+    pub picked: bool,
+}
+
+/// An owned station's hub: the head, then Credits, Production, Inventory
+/// and Ships.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OwnedStationView {
+    /// The head's name.
+    pub name: String,
+    /// The title's pen `Name`, which renames the station.
+    pub rename: String,
+    /// Show on map: the Map's Sectors view on the station's mark.
+    pub show_on_map: VerbView,
+    /// Switch, while the station lives together with the controlled hull.
+    pub switch: Option<VerbView>,
+    /// The Credits block.
+    pub credits: StationCreditsView,
+    /// The Production block.
+    pub production: StationProductionView,
+    /// The Inventory block.
+    pub inventory: StationInventoryView,
+    /// The Ships block.
+    pub ships: StationShipsView,
+}
+
+/// The Credits block: the station's balance and one amount moved In or Out.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationCreditsView {
+    /// The station's balance: `50,000 cr`.
+    pub station: String,
+    /// The balance reads red: the station cannot pay the amount Out.
+    pub short: bool,
+    /// The amount the row shows.
+    pub amount: u32,
+    /// The amount field's `Name`: click it, then type.
+    pub field: String,
+    /// The Max verb's `Name`: the larger balance.
+    pub max: String,
+    /// In (player to station), then Out (station to player).
+    pub verbs: Vec<VerbView>,
+}
+
+/// The Production block.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationProductionView {
+    /// The header's count: `1 / 2 running`.
+    pub running: String,
+    /// The count's hover: each research bonus to batch time, one line
+    /// each; empty for none.
+    pub bonuses: String,
+    /// Show in Production.
+    pub show: VerbView,
+    /// The slots, in order.
+    pub slots: Vec<StationSlotView>,
+    /// The `+` row, while its price fits in a `u32` of credits.
+    pub add: Option<SlotBuyView>,
+}
+
+/// One Production row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationSlotView {
+    /// The `#` cell: `1`.
+    pub slot: String,
+    /// The Recipe cell: the recipe's name, or `Empty`.
+    pub recipe: String,
+    /// The State chip: `Running`, `Blocked`, `Idle`.
+    pub state: &'static str,
+    /// A Blocked slot's cause in red: the short input or `Cargo full`.
+    pub missing: Option<String>,
+}
+
+/// A `+` row, which buys a station's next production slot. The first press
+/// arms the buy; a second press, or the check, buys.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SlotBuyView {
+    /// The Recipe cell: `Buy slot 3`.
+    pub label: String,
+    /// The State cell: the price, `10,000 cr`.
+    pub price: String,
+    /// The price reads red: the balance is short of it.
+    pub short: bool,
+    /// The row itself: its `Name`, disabled while short.
+    pub verb: VerbView,
+    /// The buy is armed: the check and the X show.
+    pub armed: bool,
+    /// The check's `Name`, while armed: it buys.
+    pub confirm: Option<String>,
+    /// The X's `Name`, while armed: it disarms.
+    pub cancel: Option<String>,
+}
+
+/// The Inventory block: the fill and the heaviest stacks.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationInventoryView {
+    /// The fill: `1.2 / 40 t`.
+    pub fill: String,
+    /// The heaviest stacks, heaviest first.
+    pub stacks: Vec<StationStockView>,
+    /// Show in Inventory, ready only while docked at the station.
+    pub show: VerbView,
+}
+
+/// One Inventory row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationStockView {
+    /// The Item cell.
+    pub item: String,
+    /// The item's category, as its icon shows it.
+    pub category: &'static str,
+    /// The Have cell.
+    pub have: u32,
+    /// The Weight cell: `40 kg`.
+    pub weight: String,
+}
+
+/// The Ships block: the station's workers.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationShipsView {
+    /// Show in Ships: the Ships pane with the station picked.
+    pub show: VerbView,
+    /// One row per worker, in the Ships table's order.
+    pub workers: Vec<StationWorkerView>,
+}
+
+/// One Ships row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StationWorkerView {
+    /// The Ship cell.
+    pub ship: String,
+    /// The State chip.
+    pub state: &'static str,
+    /// The Fee cell, per run: `1,200`, or `-` with no job.
+    pub fee: String,
+    /// The fee reads red: the station is short of it.
+    pub short: bool,
+}
+
+/// The docked station the player does not own.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DockedStationView {
+    /// The head's name.
+    pub name: String,
+    /// Its civilization; empty for none.
+    pub civilization: String,
+    /// Its relation tag: `Ally`, `Neutral`, `Enemy`.
+    pub relation: Option<&'static str>,
+    /// The price, while a civilization sells it: `120,000 cr`.
+    pub price: Option<String>,
+    /// The price reads red: the balance is short of it.
+    pub short: bool,
+    /// Buy station asks: Confirm stands in its place, Cancel at its left.
+    pub asking: bool,
+    /// Buy station, or while it asks Confirm (`StationBuy`), which buys.
+    pub buy: Option<VerbView>,
+    /// Cancel's `Name`, while Buy station asks.
+    pub cancel: Option<String>,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -902,6 +1088,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let ships = (pane == InterfacePaneType::Ships)
         .then(|| crate::ships::observe_ships(world))
         .flatten();
+    let stations = (pane == InterfacePaneType::Stations)
+        .then(|| crate::stations::observe_stations(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -910,6 +1099,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         inventory,
         hull,
         ships,
+        stations,
     })
 }
 

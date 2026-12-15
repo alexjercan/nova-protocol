@@ -356,7 +356,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `--channel` session refuses every cheat, `cheats enable` and typed prompt lines included, unless launched with `--cheats`. A `command` line may start with `;`. Agent Bench opts in.
 - A `--channel` session's commands answer only about hulls you own: any other id reads as unknown, Tab offers owned ids only, and `variables`, `encounters` and `encounter start` are refused.
 - **(breaking)** `--channel` snapshot lines are schema 2: a `player` view of what the HUD and Map show. The raw world snapshot moved to `diagnostics`, only under `--channel-diagnostics`.
-- A `--channel` player view now shows the open CRT's scrollback and the open Tab pane: Jobs, Inventory, Hull and Ships list their rows, verbs, gates and quotes, each control by its target name.
+- A `--channel` player view now shows the open CRT's scrollback and the open Tab pane: Jobs, Inventory, Hull, Ships and Stations list rows, verbs, gates and quotes, each control by its target name.
 
 ## [0.18.0] - 2026-11-15
 

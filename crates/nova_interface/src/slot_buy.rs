@@ -17,7 +17,11 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use crate::{pane::InterfacePaneType, stations::StationsReads};
+use crate::{
+    observe::{SlotBuyView, VerbView},
+    pane::InterfacePaneType,
+    stations::StationsReads,
+};
 
 /// Glob-import surface: `use nova_interface::slot_buy::prelude::*`.
 pub mod prelude {
@@ -193,10 +197,9 @@ pub(crate) fn spawn_add_slot_row(
         cells
             .spawn(table_cell(&cols[0]))
             .with_child(cell_text("+", CellInkType::Body));
-        cells.spawn(table_cell(&cols[1])).with_child(cell_text(
-            format!("Buy slot {}", add.slot + 1),
-            CellInkType::Body,
-        ));
+        cells
+            .spawn(table_cell(&cols[1]))
+            .with_child(cell_text(buy_slot_label(add), CellInkType::Body));
         cells
             .spawn(table_cell(&cols[2]))
             .with_child(value_unit_toned(
@@ -232,6 +235,32 @@ pub(crate) fn spawn_add_slot_row(
             buyer.arm(pane, &add);
         }
     });
+}
+
+/// The Recipe cell of the `+` row `add`: `Buy slot 3`.
+pub(crate) fn buy_slot_label(add: &AddSlotRow) -> String {
+    format!("Buy slot {}", add.slot + 1)
+}
+
+/// The `+` row `add`, named `name`, as [`spawn_add_slot_row`] draws it:
+/// disabled while the balance is short, and the check and the X while
+/// `armed`.
+pub(crate) fn slot_buy_view(name: String, add: &AddSlotRow, armed: bool) -> SlotBuyView {
+    let gate = if add.affordable {
+        VerbGate::Ready
+    } else {
+        VerbGate::Disabled
+    };
+    SlotBuyView {
+        label: buy_slot_label(add),
+        price: format!("{} cr", cr_digits(u64::from(add.price_cr))),
+        short: !add.affordable,
+        verb: VerbView::gated("Buy slot", name, &gate, String::new())
+            .expect("the + row shows while its price fits"),
+        armed,
+        confirm: armed.then(|| SLOT_BUY_CONFIRM.to_string()),
+        cancel: armed.then(|| SLOT_BUY_CANCEL.to_string()),
+    }
 }
 
 /// The check and the X at the end of an armed row's last cell.

@@ -42,15 +42,20 @@ its scenario id or its AI target.
   outside these screens. Use only visible names for pointer movement.
 - `pane`: only while the Tab interface is open. `shown` is the pane on
   screen; `tabs` gives each tab's button name; `inputs` gives the wire
-  names that act on it. `jobs`, `inventory`, `hull` and `ships` carry what
-  those panes show: each row's and each verb's `button` (a `ui.targets`
-  name), and each verb's `state` with its `tag` and `hint`. A verb whose
-  state reads refused has no button: its cause word stands in its place. A
-  select's option buttons show only after a click on the select. `hull`
-  names a section by its `code`; the inputs `viewer_next` and `viewer_prev`
-  step the pick. `ships` lists only the rows its filter shows; a click on a
-  row picks it, and `detail` holds that ship's verbs. A worker for hire
-  shows only while you are docked at its station.
+  names that act on it. `jobs`, `inventory`, `hull`, `ships` and
+  `stations` carry what those panes show: each row's and each verb's
+  `button` (a `ui.targets` name), and each verb's `state` with its `tag`
+  and `hint`. A verb whose state reads refused has no button: its cause
+  word stands in its place. A select's option buttons show only after a
+  click on the select. `hull` names a section by its `code`; the inputs
+  `viewer_next` and `viewer_prev` step the pick. `ships` lists only the
+  rows its filter shows; a click on a row picks it, and `detail` holds that
+  ship's verbs. A worker for hire shows only while you are docked at its
+  station. `stations` lists the station you are docked at and the ones you
+  own; a click on a row picks it. `owned` is the picked station's hub
+  (Credits, Production, Inventory, Ships); `docked` is a docked station you
+  do not own, with its price and Buy station. A first press on Buy station
+  or on the `+` slot row arms it; a second press, or its `confirm`, buys.
 - `ui.computer`: only while the command prompt is open. `prompt` and
   `cursor` are the line you are typing; `scrollback` is every row on the
   screen, oldest first, as `{kind, text}`.

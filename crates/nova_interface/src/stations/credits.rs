@@ -6,6 +6,8 @@
 //! amount disables, and the station's balance turns red while it cannot; a
 //! verb whose receiving side would overflow disables too.
 
+use nova_ui::prelude::VerbGate;
+
 /// The two balances the picker moves credits between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CreditPicker {
@@ -39,6 +41,21 @@ impl CreditPicker {
     /// Out can move `amount` to the player.
     pub(crate) fn can_out(self, amount: u32) -> bool {
         amount > 0 && !self.station_short(amount) && self.player_cr.checked_add(amount).is_some()
+    }
+
+    /// The gate of In (`inward`) or Out at `amount`: ready while it can move
+    /// the amount, else disabled.
+    pub(crate) fn gate(self, inward: bool, amount: u32) -> VerbGate {
+        let ready = if inward {
+            self.can_in(amount)
+        } else {
+            self.can_out(amount)
+        };
+        if ready {
+            VerbGate::Ready
+        } else {
+            VerbGate::Disabled
+        }
     }
 }
 
