@@ -155,6 +155,7 @@ fn spawn_station(app: &mut App, derelict: bool) -> Entity {
         &mut entity,
         &station_design(),
         &StationConfig {
+            look: Default::default(),
             market: None,
             design: StationDesignSource::Inline(station_design()),
             advancement: 0.0,
@@ -223,6 +224,7 @@ fn spawn_tender(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
         .spawn((
             Transform::from_translation(at).with_rotation(turn),
             spaceship_scenario_object(SpaceshipConfig {
+                look: Default::default(),
                 design: ShipDesignSource::prototype(TENDER),
                 controller: SpaceshipController::None,
                 initial_velocity: MetersPerSecond3::ZERO,

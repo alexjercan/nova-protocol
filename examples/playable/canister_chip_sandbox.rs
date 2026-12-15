@@ -162,6 +162,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig) {
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),

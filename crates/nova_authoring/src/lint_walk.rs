@@ -699,13 +699,8 @@ fn lint_bundle<'a>(
     // disconnected or unresolvable ship is caught even when no scenario spawns
     // it. Same rule the section catalog follows below.
     for ship in &bundle.ships {
-        for issue in lint_ship_design_config(
-            ship,
-            &known_sections,
-            &known_items,
-            &known_styles,
-            ship.id.as_str(),
-        ) {
+        for issue in lint_ship_design_config(ship, &known_sections, &known_items, ship.id.as_str())
+        {
             issues.push((
                 bundle.id.clone(),
                 bundle.file_of("ship", ship.id.as_str()),
@@ -721,7 +716,6 @@ fn lint_bundle<'a>(
             &station.design,
             &known_sections,
             &known_items,
-            &known_styles,
             &known_research,
             station.id.as_str(),
         ) {

@@ -598,7 +598,6 @@ fn hull_of(ship: &LoweredShip, form: HullForm) -> ShipDesignSource {
     match form {
         HullForm::Prototype { scenario } if !ship.id.is_empty() => ShipDesignSource::Prototype {
             id: design_id(scenario, &ship.id).as_str().into(),
-            style: ship.style.clone(),
             section_patches: spawn_patches(ship),
         },
         _ => ShipDesignSource::Inline(ship_design(ship)),
@@ -630,7 +629,6 @@ fn spawn_patches(ship: &LoweredShip) -> BTreeMap<SectionId, SpaceshipSectionConf
 /// its patches ([`hull_of`]).
 pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
     let mut design = ship_design(ship);
-    design.presentation.style = None;
     for section in &mut design.sections {
         if let SectionSource::Prototype { patch, .. } = &mut section.source {
             *patch = SectionConfigPatch::default();
@@ -644,8 +642,7 @@ pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
 pub(crate) fn ship_design(ship: &LoweredShip) -> ShipDesign {
     ShipDesign {
         sections: ship.sections.clone(),
-        presentation: ShipPresentationConfig {
-            style: ship.style.clone(),
+        voice: ShipVoice {
             collapse_sound: Some(AssetRef::from(SHIP_COLLAPSE_SOUND)),
             lock_on_sound: Some(AssetRef::from(LOCK_ON_SOUND)),
             lock_off_sound: Some(AssetRef::from(LOCK_OFF_SOUND)),
@@ -1232,6 +1229,10 @@ fn player_ship(player: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
                 // gun is a cadence beat rather than a permanent disarm.
             }),
             design: hull_of(player, form),
+            look: ShipLook {
+                style: player.style.clone(),
+                ..default()
+            },
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -1264,6 +1265,10 @@ fn standing_ship(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
             allegiance: ship.allegiance,
             controller,
             design: hull_of(ship, form),
+            look: ShipLook {
+                style: ship.style.clone(),
+                ..default()
+            },
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -1290,6 +1295,10 @@ fn standing_station(
             rotation: ship.rotation,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook {
+                style: ship.style.clone(),
+                ..default()
+            },
             market: None,
             design: match form {
                 // A save writes the design whole, as a generated station
@@ -1898,7 +1907,7 @@ mod tests {
     /// no asset.
     #[test]
     fn a_lowered_ship_carries_the_cockpit_feedback_voice() {
-        let voice = ship_design(&LoweredShip::default()).presentation;
+        let voice = ship_design(&LoweredShip::default()).voice;
 
         assert_eq!(voice.lock_on_sound, Some(AssetRef::from(LOCK_ON_SOUND)));
         assert_eq!(voice.lock_off_sound, Some(AssetRef::from(LOCK_OFF_SOUND)));

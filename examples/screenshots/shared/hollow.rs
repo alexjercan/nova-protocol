@@ -171,6 +171,7 @@ pub fn ambush_hollow(
         // The player holds fire through several beats; running dry mid-capture
         // would leave a reload where the tracers should be.
         unlimited_turrets(sections, player_hull.clone()),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 
@@ -189,6 +190,7 @@ pub fn ambush_hollow(
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 
@@ -210,6 +212,7 @@ pub fn ambush_hollow(
         ]),
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let wingman_b = ship(
@@ -224,6 +227,7 @@ pub fn ambush_hollow(
         ]),
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let hostile_a = ship(
@@ -238,6 +242,7 @@ pub fn ambush_hollow(
         ]),
         None,
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let hostile_b = ship(
@@ -252,6 +257,7 @@ pub fn ambush_hollow(
         ]),
         None,
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 
@@ -271,6 +277,7 @@ pub fn ambush_hollow(
         SpaceshipController::None,
         Some(Allegiance::Player),
         dev_fixtures::cleanup_leader(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 
@@ -322,6 +329,7 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let raider = ship(
@@ -332,6 +340,7 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let lance = ship(
@@ -344,6 +353,7 @@ pub fn ordnance_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Sce
         SpaceshipController::None,
         Some(Allegiance::Player),
         dev_fixtures::cleanup_leader(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let shell = kit::NearField {
@@ -423,6 +433,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
         SpaceshipController::None,
         Some(Allegiance::Player),
         dev_fixtures::cleanup_leader(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let straight_at = TYPES_POSITION - apart;
@@ -434,6 +445,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
         SpaceshipController::None,
         Some(Allegiance::Player),
         lance_loaded(dev_fixtures::cleanup_leader()),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let raider = ship(
@@ -444,6 +456,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     // The player's hull is in the set but not in the frame: the camera rides
@@ -461,6 +474,7 @@ pub fn torpedo_types_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     // A shell, because a camera riding two rounds that hold station in frame
@@ -556,6 +570,7 @@ pub fn solo_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scenari
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let shell = kit::NearField {
@@ -618,6 +633,7 @@ pub fn duel_hollow(
         }),
         None,
         unlimited_turrets(sections, player_hull.clone()),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let raider = ship(
@@ -628,6 +644,7 @@ pub fn duel_hollow(
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 
@@ -714,6 +731,7 @@ pub fn hunter_hollow(
         }),
         None,
         player_hull,
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let raider = ship(
@@ -744,6 +762,7 @@ pub fn hunter_hollow(
         }),
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 
@@ -933,6 +952,7 @@ pub fn flight_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> Scena
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 
@@ -986,6 +1006,7 @@ pub fn ship(
     controller: SpaceshipController,
     allegiance: Option<Allegiance>,
     hull: ShipDesign,
+    look: ShipLook,
     inventory: ShipInventoryStock,
 ) -> EventActionConfig {
     EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -999,6 +1020,7 @@ pub fn ship(
             controller,
             allegiance,
             design: ShipDesignSource::Inline(hull),
+            look,
             inventory,
             ..default()
         }),

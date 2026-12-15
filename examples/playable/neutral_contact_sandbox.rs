@@ -164,6 +164,7 @@ fn role_ship(
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: controller(&hull),
         capabilities: default(),
@@ -206,7 +207,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
         allegiance: Some(Allegiance::Neutral),
         ..raider
     };
-    let (_, generated) = generated_station_design(
+    let (layout, generated) = generated_station_design(
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameResearchTree>(),
         world.resource::<GameItems>(),
@@ -215,6 +216,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
         STATION_SEED,
     );
     let station = StationConfig {
+        look: layout.look,
         market: None,
         design: StationDesignSource::Inline(generated.design),
         advancement: generated.advancement,

@@ -102,7 +102,8 @@ pub(crate) fn menu_weave(
                 arrival_standoff: Some(Meters(100.0)),
                 ..Default::default()
             }),
-            design: ships::design(ships::MINING_TUG_SHIP_ID),
+            design: ShipDesignSource::prototype(ships::MINING_TUG_SHIP_ID),
+            look: ships::look(ships::MINING_TUG_SHIP_ID),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
             credits: 2_000,

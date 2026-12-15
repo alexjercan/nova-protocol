@@ -10,9 +10,9 @@ scenario base/drill_momentum {
       kind = spaceship(
         design = prototype(
           id = "base/training_picket",
-          style = "base/armoured",
           section_patches = { bridge = { config = { health = 1300 } }, pdc = { config = { health = 1300 } } },
         ),
+        look = { style = "base/armoured" },
         controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
         initial_velocity = (0, 0, 0),
         capabilities = {

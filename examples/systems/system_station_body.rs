@@ -155,6 +155,7 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             advancement: waystation::ADVANCEMENT,

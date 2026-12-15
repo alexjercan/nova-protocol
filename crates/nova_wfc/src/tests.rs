@@ -117,7 +117,7 @@ fn generated_hulls_roll_two_cell_bays() {
         })
     };
     let armed = (0..64)
-        .map(|seed| tiles.hull(seed, None).expect("the seed collapses"))
+        .map(|seed| tiles.hull(seed).expect("the seed collapses"))
         .find(carries_bay)
         .expect("no hull in seeds 0..64 rolled a bay, which is what starved the arena draft");
     refuse_unmated_contacts(&armed, &sections);
@@ -130,8 +130,8 @@ fn generated_hulls_roll_two_cell_bays() {
 fn one_seed_names_one_hull() {
     let (_, tiles) = catalog_tiles();
     for seed in [0, 7, 20_260_816] {
-        let first = tiles.hull(seed, None).expect("the seed collapses");
-        let second = tiles.hull(seed, None).expect("the seed collapses");
+        let first = tiles.hull(seed).expect("the seed collapses");
+        let second = tiles.hull(seed).expect("the seed collapses");
         assert_eq!(first.sections.len(), second.sections.len());
         for (a, b) in first.sections.iter().zip(&second.sections) {
             assert_eq!(a.id, b.id, "seed {seed} placed a different section");
@@ -244,7 +244,7 @@ fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographe
         zone: Some(WfcZone::Bow),
     });
 
-    let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, None));
+    let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0));
     let Err(line) = refused else {
         panic!("a grid that cannot hold the block it seeds has to come back as a line");
     };
@@ -258,7 +258,7 @@ fn a_plan_that_collapses_into_a_contradiction_is_refused_rather_than_photographe
     plan.parts.last_mut().expect("just pushed").zone = None;
     assert!(
         TileSet::build(&sections, &plan)
-            .and_then(|set| set.hull(0, None))
+            .and_then(|set| set.hull(0))
             .is_ok(),
         "the six-cell grid itself is fine; only the zone that cuts the lance is not"
     );
@@ -274,7 +274,7 @@ const LANCE: &str = "base/railgun_lance_section";
 fn generated_hulls_clear_the_games_own_content_lint() {
     let (sections, tiles) = catalog_tiles();
     for seed in 0..8u64 {
-        let hull = tiles.hull(seed, None).expect("the seed collapses");
+        let hull = tiles.hull(seed).expect("the seed collapses");
         let errors = hull_errors(&hull, &sections, &catalog_items(), &GameStyles::default());
         assert!(
             errors.is_empty(),
@@ -356,7 +356,7 @@ fn a_plan_the_collapse_cannot_run_in_is_refused_rather_than_run() {
         }),
     ];
     for (what, expected, plan) in bent {
-        let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0, None));
+        let refused = TileSet::build(&sections, &plan).and_then(|set| set.hull(0));
         let Err(line) = refused else {
             panic!("a plan with {what} has to come back as a line, not as a hull");
         };
@@ -385,7 +385,7 @@ fn a_cell_whose_taste_cancelled_out_still_draws_something() {
     let set = TileSet::build(&sections, &plan).expect("the gate accepts this one");
     for seed in 0..8 {
         // Either answer is fine. What is not fine is a panic.
-        let _ = set.hull(seed, None);
+        let _ = set.hull(seed);
     }
 }
 
@@ -506,7 +506,7 @@ fn a_drive_bigger_than_one_cell_reaches_the_transom_of_every_hull() {
         let set = TileSet::build(&sections, &plan).expect("the plan builds");
         for seed in 0..8u64 {
             let hull = set
-                .hull(seed, None)
+                .hull(seed)
                 .unwrap_or_else(|why| panic!("'{id}' seed {seed}: {why}"));
             let drives = hull
                 .sections
@@ -561,7 +561,7 @@ fn a_bare_transom_leaves_the_seeded_drive_bolted_to_the_keel() {
 
     for seed in 0..64u64 {
         let hull = set
-            .hull(seed, None)
+            .hull(seed)
             .unwrap_or_else(|why| panic!("seed {seed}: {why}"));
         let seeded = hull.sections.iter().find(|section| section.id == corner);
         assert!(
@@ -613,7 +613,7 @@ fn a_seeded_bow_gun_stands_on_the_nose_of_every_hull() {
 
     for seed in 0..8u64 {
         let hull = set
-            .hull(seed, None)
+            .hull(seed)
             .unwrap_or_else(|why| panic!("seed {seed}: {why}"));
         let guns: Vec<&SpaceshipSectionConfig> = hull
             .sections
@@ -666,7 +666,7 @@ fn a_zoned_part_stands_only_in_the_region_it_is_zoned_to() {
         let mut seen = 0;
         for seed in 0..8u64 {
             let hull = set
-                .hull(seed, None)
+                .hull(seed)
                 .unwrap_or_else(|why| panic!("{zone:?} seed {seed}: {why}"));
             for section in &hull.sections {
                 let SectionSource::Prototype { id, .. } = &section.source else {

@@ -101,7 +101,8 @@ pub(super) fn backdrop_orbiter(
                 orbit: Some(WellTargetType::Authored(MENU_PLANETOID_ID.to_string())),
                 ..Default::default()
             }),
-            design: ships::design(hull),
+            design: ShipDesignSource::prototype(hull),
+            look: ships::look(hull),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
             credits: 2_000,

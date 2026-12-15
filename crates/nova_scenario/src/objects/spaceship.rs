@@ -27,6 +27,7 @@ use crate::{
     objects::{
         ship_design::prelude::{
             resolve_ship_design, GameShipDesigns, ResolvedShipDesign, ShipDesign, ShipDesignSource,
+            ShipLook,
         },
         station::{
             assign_station_post, on_station_neutralized_turn_derelict, prelude::GameStationDesigns,
@@ -487,6 +488,13 @@ pub struct SpaceshipConfig {
     /// The design: a catalog one by id (with this spawn's patches), or one
     /// authored inline.
     pub design: ShipDesignSource,
+    /// What this spawn wears. Absent is the undressed hull, a valid look; a
+    /// named style the catalog does not hold is refused at lint and load.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "ShipLook::is_bare")
+    )]
+    pub look: ShipLook,
     /// Who drives the ship: nobody, a player, or an AI bot.
     pub controller: SpaceshipController,
     /// Explicit initial motion in meters per second. Zero means an intentional
@@ -559,6 +567,10 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
         EntityTypeName::new(SPACESHIP_TYPE_NAME),
         config.controller,
         SpaceshipDesign(config.design),
+        ShipStyle {
+            style: config.look.style,
+            palette: config.look.palette,
+        },
         config.capabilities,
         config.inventory,
         SpaceshipSpawnPolicy {
@@ -592,6 +604,7 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct FrozenShip {
     design: ShipDesignSource,
+    look: ShipLook,
     controller: SpaceshipController,
     capabilities: ShipCapabilities,
     /// Absent on a ship spawned with no side, which thaws with none.
@@ -835,6 +848,12 @@ impl FrozenShip {
         &self.design
     }
 
+    /// The look the ship froze wearing.
+    #[must_use]
+    pub fn look(&self) -> &ShipLook {
+        &self.look
+    }
+
     /// The repair jobs the ship froze with, as the save checks their
     /// sections against the design and the surviving sections.
     #[must_use]
@@ -1014,8 +1033,16 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
     if let SpaceshipController::Player(config) = &mut controller {
         config.input_mapping = live_input_mapping(world, ship, &config.input_mapping);
     }
+    let look = root
+        .get::<ShipStyle>()
+        .map(|worn| ShipLook {
+            style: worn.style.clone(),
+            palette: worn.palette.clone(),
+        })
+        .unwrap_or_else(|| required("ShipStyle"));
     Ok(FrozenShip {
         design: design.0.clone(),
+        look,
         controller,
         capabilities: root
             .get::<ShipCapabilities>()
@@ -1225,6 +1252,7 @@ fn remember_lost_section_binding(
 pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     let FrozenShip {
         design,
+        look,
         controller,
         capabilities,
         allegiance,
@@ -1278,6 +1306,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
             design,
+            look,
             controller,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance,
@@ -1538,22 +1567,18 @@ fn owned_ship_design(
     designs: &GameShipDesigns,
     resolved: &ShipDesignSections,
 ) -> ShipDesign {
-    let (id, style, patches) = match source {
+    let (id, patches) = match source {
         ShipDesignSource::Inline(design) => return design.clone(),
         ShipDesignSource::Prototype {
             id,
-            style,
             section_patches,
-        } => (id, style, section_patches),
+        } => (id, section_patches),
     };
     let mut design = designs
         .get_design(id)
         .unwrap_or_else(|| panic!("owned_ship_design: no loaded ship design '{id}'"))
         .design
         .clone();
-    if let Some(style) = style {
-        design.presentation.style = Some(style.clone());
-    }
     for section in &mut design.sections {
         if !patches.contains_key(&section.id) {
             continue;
@@ -1893,32 +1918,29 @@ fn remove_design_section(
     });
 }
 
-/// The components a ship root takes from its resolved design: its skin, style,
-/// sounds and hull warning. The section spawn and a station hull buy insert
-/// them in the batch that spawns the sections.
+/// The components a ship root takes from its resolved design: its skin, sounds
+/// and hull warning. The section spawn inserts them in the batch that spawns
+/// the sections. The look ([`ShipStyle`]) is the spawn's, inserted with the
+/// root.
 pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
-    let presentation = &design.presentation;
+    let voice = &design.voice;
     (
         ShipSkin(true),
-        ShipStyle {
-            style: presentation.style.clone(),
-            palette: presentation.palette.clone(),
-        },
-        ShipCollapseSound(presentation.collapse_sound.clone()),
+        ShipCollapseSound(voice.collapse_sound.clone()),
         ShipFeedbackSounds {
-            lock_on: presentation.lock_on_sound.clone(),
-            lock_off: presentation.lock_off_sound.clone(),
-            radar_deny: presentation.radar_deny_sound.clone(),
-            radar_retarget: presentation.radar_retarget_sound.clone(),
-            safety_on: presentation.safety_on_sound.clone(),
-            warn_lock: presentation.warn_lock_sound.clone(),
-            ammo_dry: presentation.ammo_dry_sound.clone(),
-            warn_hull: presentation.warn_hull_sound.clone(),
-            kill_confirm: presentation.kill_confirm_sound.clone(),
-            torpedo_closing: presentation.torpedo_closing_sound.clone(),
-            rcs_loop: presentation.rcs_loop_sound.clone(),
+            lock_on: voice.lock_on_sound.clone(),
+            lock_off: voice.lock_off_sound.clone(),
+            radar_deny: voice.radar_deny_sound.clone(),
+            radar_retarget: voice.radar_retarget_sound.clone(),
+            safety_on: voice.safety_on_sound.clone(),
+            warn_lock: voice.warn_lock_sound.clone(),
+            ammo_dry: voice.ammo_dry_sound.clone(),
+            warn_hull: voice.warn_hull_sound.clone(),
+            kill_confirm: voice.kill_confirm_sound.clone(),
+            torpedo_closing: voice.torpedo_closing_sound.clone(),
+            rcs_loop: voice.rcs_loop_sound.clone(),
         },
-        ShipHullWarning(presentation.warn_hull_fraction.clamp(0.0, 1.0)),
+        ShipHullWarning(voice.warn_hull_fraction.clamp(0.0, 1.0)),
     )
 }
 
@@ -3567,6 +3589,57 @@ mod tests {
         assert_eq!(again, written, "a second freeze writes the same record");
     }
 
+    #[test]
+    fn a_frozen_ship_keeps_its_spawn_look_and_design_voice_through_ron_and_thaw() {
+        let mut world = World::new();
+        world.init_resource::<GameSections>();
+        world.init_resource::<GameShipDesigns>();
+        world.insert_resource(test_items());
+        world.add_observer(insert_spaceship_sections);
+        let look = ShipLook {
+            style: Some("base/industrial".to_string()),
+            palette: Some(ShipPaletteConfig {
+                id: "base/rust".into(),
+                role: PaletteRoleType::Industrial,
+            }),
+        };
+        let ship = world
+            .spawn((
+                Transform::default(),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: ShipDesignSource::Inline(ShipDesign {
+                        voice: crate::prelude::ShipVoice {
+                            lock_on_sound: Some(AssetRef::from("base/sounds/lock_on.wav")),
+                            warn_hull_fraction: 0.55,
+                            ..default()
+                        },
+                        ..default()
+                    }),
+                    look: look.clone(),
+                    ..default()
+                }),
+            ))
+            .id();
+        world.flush();
+        let saved = ron::to_string(&freeze_ship(&world, ship).unwrap()).unwrap();
+        let restored: FrozenShip = ron::from_str(&saved).unwrap();
+        assert_eq!(restored.look(), &look);
+        world.despawn(ship);
+        let mut commands = world.commands();
+        let mut entity = commands.spawn(Transform::default());
+        thaw_ship(&mut entity, restored);
+        let thawed = entity.id();
+        world.flush();
+        let worn = world.get::<ShipStyle>(thawed).unwrap();
+        assert_eq!(worn.style, look.style);
+        assert_eq!(worn.palette, look.palette);
+        assert_eq!(world.get::<ShipHullWarning>(thawed).unwrap().0, 0.55);
+        assert_eq!(
+            ron::to_string(&freeze_ship(&world, thawed).unwrap()).unwrap(),
+            saved
+        );
+    }
+
     /// A thruster the player gave its own key in the Hull pane keeps that
     /// key through a save and load; a thruster with no own key loads with no
     /// binding, so it fires on the Main Drive.
@@ -3870,9 +3943,9 @@ mod tests {
         );
     }
 
-    /// A ship referenced by id spawns the CATALOG design - its sections, its
-    /// style - and the spawn's own patch lands on the named section over the
-    /// design's own.
+    /// A ship referenced by id spawns the CATALOG design's sections, wears the
+    /// spawn's own look, and the spawn's patch lands on the named section over
+    /// the design's own.
     #[cfg(feature = "serde")]
     #[test]
     fn a_ship_referenced_by_id_spawns_the_catalog_design_with_spawn_patches() {
@@ -3895,10 +3968,7 @@ mod tests {
                         kind: SectionKind::Hull(HullSectionConfig::default()),
                     }),
                 }],
-                presentation: crate::objects::ship_design::prelude::ShipPresentationConfig {
-                    style: Some("industrial".to_string()),
-                    ..default()
-                },
+                ..default()
             },
         }]));
         world.insert_resource(test_items());
@@ -3910,7 +3980,6 @@ mod tests {
                 spaceship_scenario_object(SpaceshipConfig {
                     design: ShipDesignSource::Prototype {
                         id: "corvette".into(),
-                        style: None,
                         section_patches: [(
                             "fuselage".to_string(),
                             SpaceshipSectionConfigPatch {
@@ -3924,6 +3993,7 @@ mod tests {
                         .into_iter()
                         .collect(),
                     },
+                    look: ShipLook::styled("industrial"),
                     ..default()
                 }),
             ))
@@ -3936,7 +4006,7 @@ mod tests {
                 .get::<ShipStyle>()
                 .and_then(|s| s.style.as_deref()),
             Some("industrial"),
-            "the catalog design's style reaches the spawned root"
+            "the spawn's look reaches the spawned root"
         );
         let children = world.entity(entity).get::<Children>().expect("sections");
         assert_eq!(

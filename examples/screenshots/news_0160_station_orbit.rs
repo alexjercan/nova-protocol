@@ -340,9 +340,8 @@ fn setup_stage(
     );
 
     commands.insert_resource(RingStyle(
-        ring.design
-            .hull
-            .presentation
+        layout
+            .look
             .style
             .clone()
             .expect("station orbit: a generated station wears its palette's station style"),
@@ -351,7 +350,8 @@ fn setup_stage(
         &game_assets,
         &sections,
         ring,
-        contact.design,
+        layout.look,
+        contact,
     )));
 }
 
@@ -380,7 +380,8 @@ fn orbit_stage(
     game_assets: &GameAssets,
     sections: &GameSections,
     ring: GeneratedStation,
-    contact: ShipDesign,
+    ring_look: ShipLook,
+    contact: ShipLayout,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -408,6 +409,7 @@ fn orbit_stage(
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Inline(ring.design),
+            look: ring_look,
             advancement: ring.advancement,
             inventory: ring.inventory,
             credits: ring.credits,
@@ -433,7 +435,8 @@ fn orbit_stage(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-            design: ShipDesignSource::Inline(contact),
+            design: ShipDesignSource::Inline(contact.design),
+            look: contact.look,
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Enemy),
             ..default()

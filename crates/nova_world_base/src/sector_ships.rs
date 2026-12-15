@@ -400,6 +400,7 @@ pub fn plan_ship(
         assignment: None,
         spawn: SpaceshipConfig {
             design: ShipDesignSource::Inline(layout.design),
+            look: layout.look,
             controller,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(allegiance),

@@ -53,6 +53,7 @@ pub fn station(
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
             market: None,
             design,
             advancement,

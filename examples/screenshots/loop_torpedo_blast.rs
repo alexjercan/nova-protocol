@@ -192,6 +192,7 @@ fn blast_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         Quat::from_rotation_y(std::f32::consts::PI - 0.4),
         Some(Allegiance::Enemy),
         kit::catalog_ship(ships, TARGET_HULL),
+        ShipLook::default(),
     );
     let lance = ship(
         LANCE_ID,
@@ -202,6 +203,7 @@ fn blast_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             .rotation,
         Some(Allegiance::Player),
         dev_fixtures::cleanup_leader(),
+        ShipLook::styled("base/salvage"),
     );
     // The same shell, radii and seed as screenshot_combat's hollow: proven to
     // keep the pocket clear of the subject and the salvo's bearing.
@@ -246,6 +248,7 @@ fn ship(
     rotation: Quat,
     allegiance: Option<Allegiance>,
     hull: ShipDesign,
+    look: ShipLook,
 ) -> EventActionConfig {
     EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -258,6 +261,7 @@ fn ship(
             controller: SpaceshipController::None,
             allegiance,
             design: ShipDesignSource::Inline(hull),
+            look,
             ..default()
         }),
     })

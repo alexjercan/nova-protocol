@@ -172,6 +172,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
         TENDER_HEADING,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             inventory: ShipInventoryStock::new(
                 TENDER_STOCK.iter().map(|&(id, count)| (id.into(), count)),
@@ -189,6 +190,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
         Quat::from_rotation_y(std::f32::consts::PI),
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(spar()),
             allegiance: Some(Allegiance::Neutral),
             inventory: ShipInventoryStock::new(

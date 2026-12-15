@@ -439,12 +439,6 @@ impl ProjectData {
     }
 
     /// Which file and place holds the item of this kind and id.
-    /// Whether the item of `kind` and `id` stands in a `.nova` file.
-    pub(crate) fn is_nova_item(&self, kind: &str, id: &str) -> bool {
-        self.locate(kind, id)
-            .is_some_and(|(file, _)| is_nova_file(&self.files[file].path))
-    }
-
     fn locate(&self, kind: &str, id: &str) -> Option<(usize, usize)> {
         self.files.iter().enumerate().find_map(|(file, held)| {
             held.items

@@ -233,6 +233,7 @@ fn scales_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
 
     let carrier = SpaceshipConfig {
         controller: SpaceshipController::None,
+        look: ShipLook::styled("base/industrial"),
         design: ShipDesignSource::Inline(dev_fixtures::carrier()),
         ..default()
     };

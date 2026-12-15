@@ -183,6 +183,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
         station_void::tender_berth(HOME_AT),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             credits: PLAYER_CREDITS,
             ..default()

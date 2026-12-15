@@ -130,6 +130,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: station_void::stock(&stacks),
             ..default()

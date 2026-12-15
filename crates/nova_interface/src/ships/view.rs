@@ -5,7 +5,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::*;
-use nova_scenario::prelude::{FrozenShip, ShipDesignSource, SwitchTargets};
+use nova_scenario::prelude::{FrozenShip, SwitchTargets};
 use nova_ship::prelude::*;
 use nova_ui::{
     prelude::{StateChipType, TableSort, VerbGate},
@@ -823,14 +823,11 @@ impl ShipsReads<'_, '_> {
             .map_or_else(String::new, |style| style.name.clone())
     }
 
-    /// A frozen ship's hull text, read off its design.
+    /// A frozen ship's hull text, read off the look it froze wearing.
     fn frozen_hull(&self, ship: &FrozenShip) -> HullText {
-        match ship.design() {
-            ShipDesignSource::Inline(design) => HullText {
-                class: self.class_of(design.presentation.style.as_deref()),
-                length: String::new(),
-            },
-            ShipDesignSource::Prototype { .. } => HullText::default(),
+        HullText {
+            class: self.class_of(ship.look().style.as_deref()),
+            length: String::new(),
         }
     }
 

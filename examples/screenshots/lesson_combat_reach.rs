@@ -366,6 +366,7 @@ fn the_gun_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioC
         SpaceshipController::None,
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([("base/PdcRound".into(), PDC_RESERVE)]),
     );
     let boat = hollow::ship(
@@ -378,6 +379,7 @@ fn the_gun_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioC
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::cleanup_leader(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
 

@@ -4901,6 +4901,7 @@ dependencies = [
  "nova_ui",
  "nova_world",
  "nova_world_base",
+ "proc-macro2",
  "ron",
  "serde",
  "serde_json",

@@ -88,7 +88,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
-    OpenWorldSession, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
+    OpenWorldSession, ShipDesign, ShipDesignSource, ShipLook, SpaceshipConfig, SpaceshipController,
 };
 use nova_ship::prelude::{
     AIBehaviorState, AIPrey, DockedShip, DockingConnection, DockingSectionMarker, FlightCruiseCap,
@@ -483,7 +483,7 @@ pub fn post_station_boards(
             let field = field_bodies.field(entity, &around, &excluded);
             let civilization = poster_civilization(id, market, "post_station_boards");
             let wreck_hold = |job: &JobId| {
-                let (_, stock) = job_wreck(
+                let (_, _, stock) = job_wreck(
                     config.generator.parts(),
                     &items,
                     &civilization,
@@ -508,7 +508,7 @@ pub fn post_station_boards(
             };
             let raider_sections = |job: &JobId| {
                 let seed = job_body_seed(config.seed, job, b"job_raider_0");
-                let (design, _) = job_hull(
+                let (design, _, _) = job_hull(
                     config.generator.parts(),
                     &items,
                     &civilization,
@@ -990,7 +990,7 @@ pub(crate) fn spawn_job_bodies(
         .unwrap_or_else(|fault| panic!("spawn_job_bodies: '{id}': {fault}"))
     };
     let raider = |id: &GeneratedBodyId, index: u32, at: Meters3| {
-        let (design, stock) = hull(
+        let (design, look, stock) = hull(
             id,
             format!("job_raider_{index}").as_bytes(),
             ShipRoleType::Scavenger,
@@ -1006,6 +1006,7 @@ pub(crate) fn spawn_job_bodies(
             at,
             Quat::from_rotation_arc(Vec3::NEG_Z, -direction),
             design,
+            look,
             stock,
             0,
             root,
@@ -1023,7 +1024,7 @@ pub(crate) fn spawn_job_bodies(
             // between that computer and the drive bank: a split keeps the
             // piece with more live flight computers, so without the pair one
             // cut there leaves the hauler with no drive and fails its leg.
-            let (design, stock) = hull(
+            let (design, look, stock) = hull(
                 hauler,
                 b"job_hauler",
                 ShipRoleType::Industrial,
@@ -1043,6 +1044,7 @@ pub(crate) fn spawn_job_bodies(
                     hauler.clone(),
                     spaceship_scenario_object(SpaceshipConfig {
                         design: ShipDesignSource::Inline(design),
+                        look,
                         controller: SpaceshipController::AI(AIControllerConfig {
                             non_combatant: true,
                             ..AIControllerConfig::default()
@@ -1076,7 +1078,7 @@ pub(crate) fn spawn_job_bodies(
             );
         }
         JobType::Distress { caller } | JobType::Supply { caller, .. } => {
-            let (design, stock) = hull(
+            let (design, look, stock) = hull(
                 caller,
                 b"job_caller",
                 ShipRoleType::Civilian,
@@ -1091,6 +1093,7 @@ pub(crate) fn spawn_job_bodies(
                 mark,
                 facing,
                 design,
+                look,
                 stock,
                 0,
                 root,
@@ -1102,13 +1105,15 @@ pub(crate) fn spawn_job_bodies(
             );
         }
         JobType::Salvage { wreck, .. } => {
-            let (design, stock) = job_wreck(parts, &items, &civilization, config.seed, &job.id);
+            let (design, look, stock) =
+                job_wreck(parts, &items, &civilization, config.seed, &job.id);
             commands.spawn(caller_bundle(
                 wreck,
                 derelict_name(&civilization),
                 mark,
                 facing,
                 design,
+                look,
                 stock,
                 0,
                 root,
@@ -1156,7 +1161,7 @@ pub(crate) fn job_wreck(
     civilization: &Civilization,
     seed: u32,
     job: &JobId,
-) -> (ShipDesign, ShipInventoryStock) {
+) -> (ShipDesign, ShipLook, ShipInventoryStock) {
     let key = Fnv32::new()
         .write(&seed.to_le_bytes())
         .write(b"job_wreck")
@@ -1174,7 +1179,7 @@ pub(crate) fn derelict_hull(
     items: &GameItems,
     civilization: &Civilization,
     seed: u32,
-) -> Result<(ShipDesign, ShipInventoryStock), String> {
+) -> Result<(ShipDesign, ShipLook, ShipInventoryStock), String> {
     let role = ShipRoleType::Civilian;
     let request = ShipLayoutRequest {
         seed,
@@ -1196,7 +1201,7 @@ pub(crate) fn derelict_hull(
         seed.wrapping_add(1),
     )
     .ok_or_else(|| "the hold cannot fit one unit of its lightest item".to_string())?;
-    Ok((layout.design, stock))
+    Ok((layout.design, layout.look, stock))
 }
 
 /// What a derelict civilian hull of `civilization` is called.
@@ -1221,7 +1226,7 @@ pub(crate) fn job_hull(
     size: ShipSizeType,
     condition: SectorShipConditionType,
     spare_drive: ShipSpareDriveType,
-) -> Result<(ShipDesign, ShipInventoryStock), String> {
+) -> Result<(ShipDesign, ShipLook, ShipInventoryStock), String> {
     let request = ShipLayoutRequest {
         seed,
         civilization: civilization.id,
@@ -1242,7 +1247,7 @@ pub(crate) fn job_hull(
         seed.wrapping_add(1),
     )
     .ok_or_else(|| "the hold cannot fit one unit of its lightest item".to_string())?;
-    Ok((layout.design, stock))
+    Ok((layout.design, layout.look, stock))
 }
 
 /// What a stranded civilian hull of `civilization` is called.
@@ -1255,7 +1260,7 @@ pub(crate) fn caller_name(civilization: &Civilization) -> String {
 /// a derelict, with `credits` aboard.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one spawn: the id, the name, the pose, the hull, its hold, its balance and its root"
+    reason = "one spawn: the id, the name, the pose, the hull, its look, its hold, its balance and its root"
 )]
 pub(crate) fn caller_bundle(
     id: &GeneratedBodyId,
@@ -1263,6 +1268,7 @@ pub(crate) fn caller_bundle(
     position: Meters3,
     rotation: Quat,
     design: ShipDesign,
+    look: ShipLook,
     stock: ShipInventoryStock,
     credits: u32,
     root: Entity,
@@ -1277,6 +1283,7 @@ pub(crate) fn caller_bundle(
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
             design: ShipDesignSource::Inline(design),
+            look,
             controller: SpaceshipController::None,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(Allegiance::Neutral),
@@ -1300,6 +1307,7 @@ pub(crate) fn raider_bundle(
     position: Meters3,
     rotation: Quat,
     design: ShipDesign,
+    look: ShipLook,
     stock: ShipInventoryStock,
     credits: u32,
     root: Entity,
@@ -1314,6 +1322,7 @@ pub(crate) fn raider_bundle(
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
             design: ShipDesignSource::Inline(design),
+            look,
             controller: SpaceshipController::AI(AIControllerConfig {
                 leash: Some(RAIDER_LEASH),
                 engage_range: Some(RAIDER_ENGAGE_RANGE),
@@ -3508,7 +3517,7 @@ mod tests {
         ));
         let config = world.resource::<WorldConfig<NovaLayeredWorld>>();
         let civilization = CivilizationField::new(42).civilization([0, 0, 0]);
-        let (_, hold) = job_wreck(
+        let (_, _, hold) = job_wreck(
             config.generator.parts(),
             world.resource::<GameItems>(),
             &civilization,

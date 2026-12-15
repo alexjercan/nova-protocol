@@ -415,9 +415,13 @@ fn wfc_row(
                 // Scenery: these are subjects, not craft. Nothing flies them
                 // and nothing shoots them - `wfc_arena` is where they fight.
                 controller: SpaceshipController::None,
+                look: ShipLook {
+                    style: style.map(str::to_string),
+                    ..default()
+                },
                 design: ShipDesignSource::Inline(
                     tiles
-                        .hull(seed, style)
+                        .hull(seed)
                         .unwrap_or_else(|error| panic!("wfc_ships: {error}")),
                 ),
                 ..default()

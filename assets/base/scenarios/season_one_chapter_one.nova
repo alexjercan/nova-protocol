@@ -11,12 +11,12 @@ scenario base/season_one_chapter_one {
       kind = spaceship(
         design = prototype(
           id = "base/mining_tug",
-          style = "base/industrial",
           section_patches = {
             bridge = { config = { health = 1800 } },
             port_collar = { config = { health = 1800 } },
           },
         ),
+        look = { style = "base/industrial" },
         controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
         initial_velocity = (0, 0, 0),
         allegiance = player,
@@ -30,9 +30,9 @@ scenario base/season_one_chapter_one {
       kind = spaceship(
         design = prototype(
           id = "base/freighter_derelict",
-          style = "base/civilian",
           section_patches = { port_collar = { config = { health = 1800 } } },
         ),
+        look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
@@ -49,7 +49,8 @@ scenario base/season_one_chapter_one {
         rotation = (0.17889123, 0.4262952, -0.08641431, 0.88249815),
       },
       kind = spaceship(
-        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
@@ -66,7 +67,8 @@ scenario base/season_one_chapter_one {
         rotation = (-0.14006945, 0.8574256, 0.31298476, 0.38372198),
       },
       kind = spaceship(
-        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
@@ -83,7 +85,8 @@ scenario base/season_one_chapter_one {
         rotation = (0.3933902, 0.59205955, -0.4050497, 0.57501686),
       },
       kind = spaceship(
-        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,

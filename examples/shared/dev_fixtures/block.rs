@@ -20,9 +20,6 @@ const CAPITAL_THRUSTER_SECTION_ID: &str = "base/capital_thruster_section";
 
 /// The style ids the fixture hulls wear. Base content owns the looks; a
 /// fixture only names one.
-const ARMOURED_STYLE: &str = "armoured";
-const INDUSTRIAL_STYLE: &str = "industrial";
-const SALVAGE_STYLE: &str = "salvage";
 
 /// How far a turret drops into its own cell to put its socket on the plate
 /// below: the mount's one link point sits a quarter cell under its centre.
@@ -81,7 +78,6 @@ pub struct BlockShip {
     cells: Vec<IVec3>,
     specials: Vec<Special>,
     plate: &'static str,
-    style: &'static str,
 }
 
 impl BlockShip {
@@ -129,13 +125,9 @@ impl BlockShip {
     /// wears. A `ShipDesign` over a bare section list spawns with
     /// `skin: false` and renders as bare cells.
     pub fn design(self) -> ShipDesign {
-        let style = self.style.to_string();
         ShipDesign {
             sections: self.sections(),
-            presentation: ShipPresentationConfig {
-                style: Some(style),
-                ..presentation()
-            },
+            voice: voice(),
             ..Default::default()
         }
     }
@@ -144,9 +136,9 @@ impl BlockShip {
 /// The feedback cues a fixture hull speaks with, by the paths base content
 /// ships them at. A fixture is not base content, so it names the resolved
 /// bundle paths rather than `self://`.
-fn presentation() -> ShipPresentationConfig {
+fn voice() -> ShipVoice {
     let sound = |name: &str| Some(AssetRef::from(format!("base/sounds/{name}.wav")));
-    ShipPresentationConfig {
+    ShipVoice {
         collapse_sound: sound("destroy_ship"),
         lock_on_sound: sound("lock_on"),
         lock_off_sound: sound("lock_off"),
@@ -159,7 +151,7 @@ fn presentation() -> ShipPresentationConfig {
         kill_confirm_sound: sound("kill_confirm"),
         torpedo_closing_sound: sound("torpedo_closing"),
         rcs_loop_sound: sound("rcs_loop"),
-        ..ShipPresentationConfig::default()
+        ..ShipVoice::default()
     }
 }
 
@@ -205,7 +197,6 @@ pub fn salvage_raider() -> BlockShip {
             turret("pdc_boom", IVec3::new(2, 2, 0)),
         ],
         plate: "base/reinforced_hull_section",
-        style: SALVAGE_STYLE,
     }
 }
 
@@ -324,7 +315,6 @@ pub fn industrial_carrier() -> BlockShip {
             ),
         ],
         plate: "base/reinforced_hull_section",
-        style: INDUSTRIAL_STYLE,
     }
 }
 
@@ -449,7 +439,6 @@ pub fn stolen_warship() -> BlockShip {
             under_turret(WARSHIP_TURRET_IDS[9], IVec3::new(2, -2, 10)),
         ],
         plate: "base/reinforced_hull_section",
-        style: ARMOURED_STYLE,
     }
 }
 
@@ -597,7 +586,6 @@ fn salvage_craft(cells: Vec<IVec3>, specials: Vec<Special>) -> BlockShip {
         cells,
         specials,
         plate: "base/light_hull_section",
-        style: SALVAGE_STYLE,
     }
 }
 

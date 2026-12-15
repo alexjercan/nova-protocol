@@ -149,6 +149,7 @@ fn keep_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConf
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
+                look: ShipLook::default(),
                 market: None,
                 design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
                 advancement: waystation::ADVANCEMENT,

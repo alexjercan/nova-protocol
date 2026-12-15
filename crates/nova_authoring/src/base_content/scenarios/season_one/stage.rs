@@ -69,6 +69,7 @@ pub(crate) fn kaveri() -> ScenarioObjectConfig {
             // Every verb is in the player's hands from the first frame: what
             // the chapter teaches, it teaches by asking for it.
             capabilities: ShipCapabilities::default(),
+            look: ships::look(ships::MINING_TUG_SHIP_ID),
             design: ships::patched_design(
                 ships::MINING_TUG_SHIP_ID,
                 [
@@ -113,6 +114,7 @@ pub(crate) fn gantry() -> ScenarioObjectConfig {
             allegiance: Some(Allegiance::Neutral),
             controller: SpaceshipController::None,
             capabilities: ShipCapabilities::default(),
+            look: ships::look(FREIGHTER_DERELICT_SHIP_ID),
             design: ships::patched_design(
                 FREIGHTER_DERELICT_SHIP_ID,
                 [ships::on_section(
@@ -173,7 +175,8 @@ pub(crate) fn wreckage() -> Vec<ScenarioObjectConfig> {
                 allegiance: Some(Allegiance::Neutral),
                 controller: SpaceshipController::None,
                 capabilities: ShipCapabilities::default(),
-                design: ships::design(DEBRIS_PLATE_SHIP_ID),
+                design: ShipDesignSource::prototype(DEBRIS_PLATE_SHIP_ID),
+                look: ships::look(DEBRIS_PLATE_SHIP_ID),
                 // Hanging where it was thrown, outside every moon's SOI: an
                 // intentional stationary start.
                 initial_velocity: MetersPerSecond3::ZERO,

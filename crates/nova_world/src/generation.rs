@@ -46,9 +46,8 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry, prepare_planet,
     AIControllerConfig, AsteroidConfig, PlanetConfig, PreparedAsteroid, PreparedPlanet,
-    SectionSource, ShipDesign, ShipDesignSource, ShipPresentationConfig, SpaceshipConfig,
-    SpaceshipController, StationConfig, StationDesign, StationDesignSource,
-    ASTEROID_GEOMETRIC_FACTOR_MAX,
+    SectionSource, ShipDesign, ShipDesignSource, ShipVoice, SpaceshipConfig, SpaceshipController,
+    StationConfig, StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
 
 use crate::{
@@ -146,7 +145,7 @@ pub struct SectorShip {
     pub role: ShipRoleType,
     /// The ship as the spawn builds it, whole: the generator states the
     /// design (inline, every section a prototype of the loaded catalog, every
-    /// presentation sound a path), who
+    /// voice sound a path), the look it wears, who
     /// flies it, its side (`Some`), its motion, its stock, whether it may be
     /// looted and its balance. Materialization adds nothing. A derelict is
     /// flown by nobody; [`validate_manifest`] refuses an AI on one, a player
@@ -342,7 +341,7 @@ impl SectorDescription {
     /// `Some`. Rounding them would call two different worlds the same one.
     /// A rock's texture, destroy sound and lock signature, a ship's stock,
     /// side, capabilities, loot flag, civilization, role, design integrity,
-    /// design presentation, each section's prototype patch and its controller
+    /// design voice, its look, each section's prototype patch and its controller
     /// apart from its route print through `Debug`: field by field in
     /// declaration order, a float as the shortest text that reads back to it,
     /// a non-finite float as `NaN` or `inf`, apart from `None`. A ship's
@@ -393,7 +392,7 @@ impl SectorDescription {
             let design = ship.design();
             out.push_str(&format!(
                 "ship {} {} {} velocity {:?} c{:.2} {} {} {} stock {:?} credits {} side {:?} \
-                 lootable {} capabilities {:?} presentation {:?}\n",
+                 lootable {} capabilities {:?} voice {:?} look {:?}\n",
                 ship.id,
                 point(ship.position),
                 canonical_rotation(ship.rotation),
@@ -407,7 +406,8 @@ impl SectorDescription {
                 spawn.allegiance,
                 spawn.lootable,
                 spawn.capabilities,
-                design.presentation,
+                design.voice,
+                spawn.look,
             ));
             match &spawn.controller {
                 SpaceshipController::None => out.push_str("  controller none\n"),
@@ -440,7 +440,7 @@ impl SectorDescription {
             let design = station.design();
             out.push_str(&format!(
                 "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} \
-                 stock {:?} credits {} presentation {:?}\n",
+                 stock {:?} credits {} voice {:?} look {:?}\n",
                 station.id,
                 point(station.position),
                 canonical_rotation(station.rotation),
@@ -451,7 +451,8 @@ impl SectorDescription {
                 spawn.allegiance,
                 spawn.inventory.stacks().collect::<Vec<_>>(),
                 spawn.credits,
-                design.hull.presentation,
+                design.hull.voice,
+                spawn.look,
             ));
             canonical_sections(&mut out, &design.hull);
         }
@@ -1045,15 +1046,13 @@ fn check_ship_controller(
 
 /// Refuse a design the worker can tell is broken without the catalog: no
 /// sections, a section id used twice, an inline section rather than a
-/// prototype reference, a section pose that is not finite, or a presentation
-/// sound that is a runtime handle rather than an asset path. Whether each
+/// prototype reference, a section pose that is not finite, or a voice sound
+/// that is a runtime handle rather than an asset path. Whether each
 /// prototype resolves is main-thread work in `materialize_sector`.
 fn check_ship_design(design: &ShipDesign) -> Result<(), String> {
-    // Exhaustive, so a new presentation field is a compile error here until
-    // it is sorted into an asset ref (checked) or a plain value (skipped).
-    let ShipPresentationConfig {
-        style: _,
-        palette: _,
+    // Exhaustive, so a new voice field is a compile error here until it is
+    // sorted into an asset ref (checked) or a plain value (skipped).
+    let ShipVoice {
         collapse_sound,
         lock_on_sound,
         lock_off_sound,
@@ -1067,7 +1066,7 @@ fn check_ship_design(design: &ShipDesign) -> Result<(), String> {
         torpedo_closing_sound,
         warn_hull_fraction: _,
         rcs_loop_sound,
-    } = &design.presentation;
+    } = &design.voice;
     for (field, sound) in [
         ("collapse_sound", collapse_sound),
         ("lock_on_sound", lock_on_sound),
@@ -1084,7 +1083,7 @@ fn check_ship_design(design: &ShipDesign) -> Result<(), String> {
     ] {
         if let Some(AssetRef::Handle(handle)) = sound {
             return Err(format!(
-                "presentation {field} is the runtime handle {handle:?}, not an asset path"
+                "voice {field} is the runtime handle {handle:?}, not an asset path"
             ));
         }
     }

@@ -51,7 +51,7 @@ use nova_gameplay::prelude::{
     ShipInventory, ShipInventoryReports, ShipInventoryStock, ShipRoleType, ShipSizeType,
     SpaceshipRootMarker, StationMarker, HAIL_OFFER_SECONDS,
 };
-use nova_scenario::prelude::{GameShipDesigns, NarrativeCueActionConfig, NovaEventWorld};
+use nova_scenario::prelude::{GameShipDesigns, NarrativeCueActionConfig, NovaEventWorld, ShipLook};
 use nova_ship::prelude::{AIBehaviorState, DockedShip, ShipRescueCall, ThreatContacts, WeaponsHot};
 use nova_world::prelude::{
     desired_sectors, live_sectors, CurrentSector, FrozenSectors, NovaWorldSystems,
@@ -488,7 +488,7 @@ pub(crate) fn drive_encounters(
                     );
                     return Err(StageRefusalType::Unstaffed);
                 }
-                let (hull, stock) = match job_hull(
+                let (hull, look, stock) = match job_hull(
                     parts,
                     &items,
                     &civilization,
@@ -508,6 +508,7 @@ pub(crate) fn drive_encounters(
                     place,
                     turn,
                     hull,
+                    look,
                     caller_stock(&offered.kind, stock),
                     0,
                     root,
@@ -541,7 +542,7 @@ pub(crate) fn drive_encounters(
                 let mut built = Vec::new();
                 for index in 0..raiders {
                     let mut credits = 0;
-                    let (mut hull, mut stock) = if let Some(ship_id) = &overrides.ship {
+                    let (hull, mut look, mut stock) = if let Some(ship_id) = &overrides.ship {
                         let Some(prototype) = ships
                             .as_deref()
                             .and_then(|catalog| catalog.get_design(&ship_id.as_str().into()))
@@ -551,7 +552,11 @@ pub(crate) fn drive_encounters(
                                 design.id
                             ));
                         };
-                        (prototype.design.clone(), ShipInventoryStock::default())
+                        (
+                            prototype.design.clone(),
+                            ShipLook::default(),
+                            ShipInventoryStock::default(),
+                        )
                     } else {
                         match job_hull(
                             parts,
@@ -570,7 +575,7 @@ pub(crate) fn drive_encounters(
                         }
                     };
                     if let Some(style) = &overrides.style {
-                        hull.presentation.style = Some(style.clone());
+                        look.style = Some(style.clone());
                     }
                     if let Some(cargo_id) = &overrides.cargo {
                         let cargo = config.generator.cargo();
@@ -587,10 +592,10 @@ pub(crate) fn drive_encounters(
                         (stock, credits) =
                             table.roll(&cargo.constants, civilization.advancement, &mut rng);
                     }
-                    built.push((hull, stock, credits));
+                    built.push((hull, look, stock, credits));
                 }
                 let mut ids = Vec::new();
-                for (index, (hull, stock, credits)) in built.into_iter().enumerate() {
+                for (index, (hull, look, stock, credits)) in built.into_iter().enumerate() {
                     let id = body("raider", index as u32);
                     let offset =
                         (index as f32 - (raiders as f32 - 1.0) / 2.0) * RAIDER_SPACING.get();
@@ -602,6 +607,7 @@ pub(crate) fn drive_encounters(
                         at,
                         Quat::from_rotation_arc(Vec3::NEG_Z, facing),
                         hull,
+                        look,
                         stock,
                         credits,
                         root,
@@ -614,7 +620,7 @@ pub(crate) fn drive_encounters(
                 use bevy_rand::prelude::WyRand;
                 use rand::SeedableRng;
                 let wreck = body("wreck", 0);
-                let (mut hull, mut stock) = if let Some(ship_id) = &overrides.ship {
+                let (hull, mut look, mut stock) = if let Some(ship_id) = &overrides.ship {
                     let Some(prototype) = ships
                         .as_deref()
                         .and_then(|catalog| catalog.get_design(&ship_id.as_str().into()))
@@ -624,7 +630,11 @@ pub(crate) fn drive_encounters(
                             design.id
                         ));
                     };
-                    (prototype.design.clone(), ShipInventoryStock::default())
+                    (
+                        prototype.design.clone(),
+                        ShipLook::default(),
+                        ShipInventoryStock::default(),
+                    )
                 } else {
                     match derelict_hull(parts, &items, &civilization, key(b"wreck")) {
                         Ok(built) => built,
@@ -632,7 +642,7 @@ pub(crate) fn drive_encounters(
                     }
                 };
                 if let Some(style) = &overrides.style {
-                    hull.presentation.style = Some(style.clone());
+                    look.style = Some(style.clone());
                 }
                 let credits = if let Some(cargo_id) = &overrides.cargo {
                     let cargo = config.generator.cargo();
@@ -664,6 +674,7 @@ pub(crate) fn drive_encounters(
                         [stream.unit(), stream.unit(), stream.unit()]
                     }),
                     hull,
+                    look,
                     stock,
                     credits,
                     root,
@@ -1817,6 +1828,7 @@ mod tests {
                 .query::<(
                     &GeneratedBodyId,
                     &SpaceshipDesign,
+                    &nova_ship::prelude::ShipStyle,
                     &ShipInventoryStock,
                     &ShipCredits,
                 )>()
@@ -1825,12 +1837,18 @@ mod tests {
                     let body = body.to_string();
                     body.contains("encounter_") && body.contains(&format!("_{part}"))
                 })
-                .map(|(body, design, stock, credits)| {
-                    (body.to_string(), design.0.clone(), stock.clone(), credits.0)
+                .map(|(body, design, look, stock, credits)| {
+                    (
+                        body.to_string(),
+                        design.0.clone(),
+                        look.style.clone(),
+                        stock.clone(),
+                        credits.0,
+                    )
                 })
                 .collect();
             assert!(!spawned.is_empty(), "{id}: no {part} spawned");
-            for (body, source, stock, credits) in spawned {
+            for (body, source, style, stock, credits) in spawned {
                 let ShipDesignSource::Inline(hull) = source else {
                     panic!("{id}: {body} spawns an inline hull");
                 };
@@ -1838,11 +1856,7 @@ mod tests {
                     hull.sections.is_empty(),
                     "{id}: {body} is the named blueprint"
                 );
-                assert_eq!(
-                    hull.presentation.style.as_deref(),
-                    Some("test/stripes"),
-                    "{id}: {body} style"
-                );
+                assert_eq!(style.as_deref(), Some("test/stripes"), "{id}: {body} style");
                 assert!(
                     stock.stacks().count() > 0
                         && stock

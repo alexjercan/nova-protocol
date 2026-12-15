@@ -937,18 +937,14 @@ fn search_ship_shots(world: &mut World) {
                         .role_style(ship.civilization, ship.role)
                         .to_string();
                     assert_eq!(
-                        ship.design().presentation.style.as_ref(),
+                        ship.spawn.look.style.as_ref(),
                         Some(&style),
                         "world features: ship {} is planned in another style",
                         ship.id
                     );
                     let palette = config.generator.parts().palette(ship.civilization).clone();
                     assert_eq!(
-                        ship.design()
-                            .presentation
-                            .palette
-                            .as_ref()
-                            .map(|worn| &worn.id),
+                        ship.spawn.look.palette.as_ref().map(|worn| &worn.id),
                         Some(&palette),
                         "world features: ship {} is planned in another palette than {}'s",
                         ship.id,

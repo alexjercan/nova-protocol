@@ -340,7 +340,7 @@ scenario the_ledger/ledger_02_rock_garden {
               source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -437,7 +437,8 @@ scenario the_ledger/ledger_02_rock_garden {
               source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
             },
           ],
-          presentation = {
+          voice = {
+            warn_hull_fraction = 0.3,
             collapse_sound = "dep://base/sounds/destroy_ship.wav",
             lock_on_sound = "dep://base/sounds/lock_on.wav",
             lock_off_sound = "dep://base/sounds/lock_off.wav",
@@ -549,7 +550,8 @@ scenario the_ledger/ledger_02_rock_garden {
                       source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
                     },
                   ],
-                  presentation = {
+                  voice = {
+                    warn_hull_fraction = 0.3,
                     collapse_sound = "dep://base/sounds/destroy_ship.wav",
                     lock_on_sound = "dep://base/sounds/lock_on.wav",
                     lock_off_sound = "dep://base/sounds/lock_off.wav",
@@ -646,7 +648,8 @@ scenario the_ledger/ledger_02_rock_garden {
                       source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
                     },
                   ],
-                  presentation = {
+                  voice = {
+                    warn_hull_fraction = 0.3,
                     collapse_sound = "dep://base/sounds/destroy_ship.wav",
                     lock_on_sound = "dep://base/sounds/lock_on.wav",
                     lock_off_sound = "dep://base/sounds/lock_off.wav",

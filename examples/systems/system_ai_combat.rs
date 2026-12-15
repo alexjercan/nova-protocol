@@ -252,7 +252,10 @@ fn combat_range(
                         dev_fixtures::skiff(),
                         escort,
                         nose_up,
-                        target.clone(),
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/salvage"),
+                            ..target.clone()
+                        },
                     ),
                     ship(
                         PICKET_ID,
@@ -268,7 +271,10 @@ fn combat_range(
                         dev_fixtures::carrier(),
                         capital,
                         nose_up,
-                        target,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/industrial"),
+                            ..target
+                        },
                     ),
                     ship(
                         WARSHIP_ID,
@@ -276,7 +282,10 @@ fn combat_range(
                         dev_fixtures::warship(),
                         capital + approach,
                         Quat::IDENTITY,
-                        mover,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/armoured"),
+                            ..mover
+                        },
                     ),
                 ],
                 ThreePointRig::around("ai combat", Meters3::ZERO, 40.0).actions(),

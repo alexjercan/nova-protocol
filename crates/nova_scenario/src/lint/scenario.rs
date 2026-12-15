@@ -4751,6 +4751,7 @@ mod tests {
             ScenarioObjectKind::Station(StationConfig {
                 market: None,
                 design: StationDesignSource::Prototype("depot".into()),
+                look: ShipLook::default(),
                 advancement: 0.0,
                 inventory: default(),
                 credits: 0,
@@ -6373,6 +6374,7 @@ mod tests {
                         kind: ScenarioObjectKind::Station(StationConfig {
                             market: None,
                             design: StationDesignSource::Prototype("depot".into()),
+                            look: ShipLook::default(),
                             advancement: 0.0,
                             inventory: default(),
                             credits: 0,
@@ -7565,7 +7567,6 @@ mod tests {
             &prototype,
             &sections(&["hull"]),
             &nova_gameplay::test_support::test_items(),
-            &GameStyles::default(),
             "corvette",
         );
         assert!(

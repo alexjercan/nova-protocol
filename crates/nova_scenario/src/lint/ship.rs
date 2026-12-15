@@ -42,6 +42,13 @@ pub(super) fn check_object_prototypes(
     styles: &GameStyles,
     issues: &mut Vec<LintIssue>,
 ) {
+    match &config.kind {
+        ScenarioObjectKind::Spaceship(SpaceshipConfig { look, .. })
+        | ScenarioObjectKind::Station(StationConfig { look, .. }) => {
+            check_look(config.base.id.as_str(), look, scenario, styles, issues);
+        }
+        _ => {}
+    }
     if let ScenarioObjectKind::Station(station) = &config.kind {
         issues.extend(super::lint_station_spawn(
             config.base.id.as_str(),
@@ -68,7 +75,6 @@ pub(super) fn check_object_prototypes(
                 design,
                 sections,
                 items,
-                styles,
                 stations.research(),
                 scenario,
             )),
@@ -119,7 +125,6 @@ pub(super) fn check_object_prototypes(
             scenario,
             sections,
             items,
-            styles,
             issues,
         );
         return;
@@ -144,6 +149,43 @@ pub(super) fn check_object_prototypes(
             scenario,
             format!("ship '{}': {error}", config.base.id),
         ));
+    }
+}
+
+/// Refuse a spawn `look` that names a style or palette `styles` lacks, or a
+/// palette with no style: `ShipStyle::resolve` panics on an unknown id, and a
+/// palette with no style dresses nothing. A bare look is the undressed hull.
+pub(super) fn check_look(
+    object_id: &str,
+    look: &ShipLook,
+    source: &str,
+    styles: &GameStyles,
+    issues: &mut Vec<LintIssue>,
+) {
+    if let Some(style) = &look.style {
+        if styles.get_style(style).is_none() {
+            issues.push(LintIssue::error(
+                source,
+                format!("'{object_id}': unknown style '{style}'"),
+            ));
+        }
+    }
+    if let Some(palette) = &look.palette {
+        if styles.get_palette(&palette.id).is_none() {
+            issues.push(LintIssue::error(
+                source,
+                format!("'{object_id}': unknown palette '{}'", palette.id),
+            ));
+        }
+        if look.style.is_none() {
+            issues.push(LintIssue::error(
+                source,
+                format!(
+                    "'{object_id}': names palette '{}' but no style for it to dress",
+                    palette.id
+                ),
+            ));
+        }
     }
 }
 
@@ -190,8 +232,7 @@ pub(super) fn check_stock(
 }
 
 /// Static checks over one design's section list: every prototype resolves,
-/// every patch applies, its style is in `styles`, the sections do not
-/// interpenetrate, the link-point graph is sound, and every inline section
+/// every patch applies, the sections do not interpenetrate, the link-point graph is sound, and every inline section
 /// config is well-formed.
 ///
 /// Run on an inline design where the scenario spawns it, and on a catalog
@@ -205,7 +246,6 @@ pub(super) fn check_design_sections(
     source: &str,
     sections: &KnownSections,
     items: &GameItems,
-    styles: &GameStyles,
     issues: &mut Vec<LintIssue>,
 ) {
     // The design's OWN layer: each section reference resolved and patched, by
@@ -221,35 +261,6 @@ pub(super) fn check_design_sections(
             format!("{what} '{ship_id}': {error}"),
         ));
     }
-    // `ShipStyle::resolve` panics on a style the catalog lacks.
-    if let Some(style) = &design.presentation.style {
-        if styles.get_style(style).is_none() {
-            issues.push(LintIssue::error(
-                source,
-                format!("{what} '{ship_id}': unknown style '{style}'"),
-            ));
-        }
-    }
-    // `ShipStyle::resolve` panics on a palette the catalog lacks, and a
-    // palette with no style dresses nothing.
-    if let Some(palette) = &design.presentation.palette {
-        if styles.get_palette(&palette.id).is_none() {
-            issues.push(LintIssue::error(
-                source,
-                format!("{what} '{ship_id}': unknown palette '{}'", palette.id),
-            ));
-        }
-        if design.presentation.style.is_none() {
-            issues.push(LintIssue::error(
-                source,
-                format!(
-                    "{what} '{ship_id}': names palette '{}' but no style for it to dress",
-                    palette.id
-                ),
-            ));
-        }
-    }
-
     check_section_overlaps(ship_id, &design.sections, source, sections, issues);
     check_link_point_graph(ship_id, &design.sections, source, sections, issues);
     // Inline section configs authored directly (a Prototype ref resolves to a
@@ -277,7 +288,6 @@ pub fn lint_ship_design_config(
     design: &ShipDesignPrototype,
     sections: &KnownSections,
     items: &GameItems,
-    styles: &GameStyles,
     source: &str,
 ) -> Vec<LintIssue> {
     let mut issues = Vec::new();
@@ -288,7 +298,6 @@ pub fn lint_ship_design_config(
         source,
         sections,
         items,
-        styles,
         &mut issues,
     );
     issues
@@ -1529,7 +1538,6 @@ mod tests {
                 kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                     design: ShipDesignSource::Prototype {
                         id: "interceptor".into(),
-                        style: None,
                         section_patches: [(
                             section.to_string(),
                             SpaceshipSectionConfigPatch {
@@ -1607,7 +1615,6 @@ mod tests {
                 &ship(Quat::IDENTITY),
                 &sections(&["hull"]),
                 &GameItems::default(),
-                &GameStyles::default(),
                 "base"
             )
             .is_empty(),
@@ -1622,7 +1629,6 @@ mod tests {
                 &ship(rotation),
                 &sections(&["hull"]),
                 &GameItems::default(),
-                &GameStyles::default(),
                 "base",
             );
             assert!(
@@ -1695,7 +1701,6 @@ mod tests {
             &ship("no_such_proto"),
             &sections(&["hull"]),
             &GameItems::default(),
-            &GameStyles::default(),
             "base",
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -1705,29 +1710,16 @@ mod tests {
             &ship("hull"),
             &sections(&["hull"]),
             &GameItems::default(),
-            &GameStyles::default(),
             "base"
         )
         .is_empty());
     }
 
-    /// A ship may name a style, and the style has to be one the merged
-    /// catalog actually holds - the same rule as a section prototype.
+    /// A spawn may name a style, and the style has to be one the merged
+    /// catalog actually holds - the same rule as a section prototype. A bare
+    /// look is the undressed hull and passes.
     #[test]
-    fn a_design_naming_an_unknown_style_is_refused() {
-        let ship = |proto: &str| ShipDesignPrototype {
-            id: "interceptor".into(),
-            name: "Gunship".to_string(),
-            design: ShipDesign {
-                sections: vec![SpaceshipSectionConfig {
-                    id: "fuselage".to_string(),
-                    position: Vec3::ZERO,
-                    rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype(proto),
-                }],
-                ..default()
-            },
-        };
+    fn a_spawn_naming_an_unknown_style_is_refused() {
         let styles = GameStyles::new(
             vec![ShipStyleConfig {
                 id: "armoured".into(),
@@ -1735,59 +1727,28 @@ mod tests {
             }],
             Vec::new(),
         );
+        let lint = |look: ShipLook| {
+            let mut issues = Vec::new();
+            check_look("duelist", &look, "base", &styles, &mut issues);
+            issues
+        };
 
-        let mut design = ship("hull");
-        design.design.presentation.style = Some("nothing_authored".into());
-        let issues = lint_ship_design_config(
-            &design,
-            &sections(&["hull"]),
-            &GameItems::default(),
-            &styles,
-            "base",
-        );
+        let issues = lint(ShipLook::styled("nothing_authored"));
         assert!(
             errors(&issues)
                 .iter()
                 .any(|issue| issue.message.contains("unknown style 'nothing_authored'")),
             "{issues:?}"
         );
-
-        design.design.presentation.style = Some("armoured".into());
-        let issues = lint_ship_design_config(
-            &design,
-            &sections(&["hull"]),
-            &GameItems::default(),
-            &styles,
-            "base",
-        );
-        assert!(
-            !issues
-                .iter()
-                .any(|issue| issue.message.contains("unknown style")),
-            "{issues:?}"
-        );
+        assert!(lint(ShipLook::styled("armoured")).is_empty());
+        assert!(lint(ShipLook::default()).is_empty());
     }
 
-    /// A design naming a palette the catalog lacks is refused, so the spawn
+    /// A spawn naming a palette the catalog lacks is refused, so the spawn
     /// never resolves a look that panics; a known palette over a style passes.
     #[test]
-    fn a_design_naming_an_unknown_palette_is_refused() {
-        use nova_ship::prelude::{
-            FactionPaletteConfig, PaletteRoleType, ShipPaletteConfig, ShipStyleConfig,
-        };
-        let ship = |proto: &str| ShipDesignPrototype {
-            id: "interceptor".into(),
-            name: "Gunship".to_string(),
-            design: ShipDesign {
-                sections: vec![SpaceshipSectionConfig {
-                    id: "fuselage".to_string(),
-                    position: Vec3::ZERO,
-                    rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype(proto),
-                }],
-                ..default()
-            },
-        };
+    fn a_spawn_naming_an_unknown_palette_is_refused() {
+        use nova_ship::prelude::{FactionPaletteConfig, PaletteRoleType, ShipPaletteConfig};
         let styles = GameStyles::new(
             vec![ShipStyleConfig {
                 id: "armoured".into(),
@@ -1799,19 +1760,16 @@ mod tests {
             }],
         );
         let lint = |palette: &str| {
-            let mut design = ship("hull");
-            design.design.presentation.style = Some("armoured".into());
-            design.design.presentation.palette = Some(ShipPaletteConfig {
-                id: palette.into(),
-                role: PaletteRoleType::Armored,
-            });
-            lint_ship_design_config(
-                &design,
-                &sections(&["hull"]),
-                &GameItems::default(),
-                &styles,
-                "base",
-            )
+            let look = ShipLook {
+                style: Some("armoured".into()),
+                palette: Some(ShipPaletteConfig {
+                    id: palette.into(),
+                    role: PaletteRoleType::Armored,
+                }),
+            };
+            let mut issues = Vec::new();
+            check_look("duelist", &look, "base", &styles, &mut issues);
+            issues
         };
         let issues = lint("nowhere");
         assert!(
@@ -2404,7 +2362,6 @@ mod tests {
             &ship,
             &KnownSections::from_configs(&configs),
             &GameItems::default(),
-            &GameStyles::default(),
             "base",
         );
         let overlaps: Vec<_> = issues

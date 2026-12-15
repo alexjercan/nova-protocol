@@ -32,7 +32,7 @@ use std::collections::BTreeMap;
 
 use nova_events::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::CivilizationId;
-use nova_scenario::prelude::StationDesign;
+use nova_scenario::prelude::{ShipLook, StationDesign};
 use nova_world::prelude::*;
 
 use crate::{
@@ -58,6 +58,8 @@ const STATION_NODE_SEARCH: i32 = 2;
 pub(crate) struct CivilizationStation {
     /// The hull and research for the civilization's advancement.
     pub(crate) design: StationDesign,
+    /// What its spawn wears: the civilization's station style and palette.
+    pub(crate) look: ShipLook,
     /// The radius around the root that holds the hull in any orientation.
     pub(crate) clearance: Meters,
 }
@@ -92,6 +94,7 @@ fn civilization_station(
     let design = station_design(parts, &layout, civilization.advancement);
     Ok(CivilizationStation {
         design,
+        look: layout.look,
         clearance: layout.clearance,
     })
 }

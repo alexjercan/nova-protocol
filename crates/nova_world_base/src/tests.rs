@@ -169,8 +169,6 @@ fn the_open_world_describes_the_same_sectors_in_any_visit_order() {
 /// refuses a palette station style that no loaded style authors.
 #[test]
 fn a_generated_station_wears_its_palette_station_style() {
-    use nova_scenario::prelude::StationDesignSource;
-
     let armed_with = |authored: bool| {
         let fixture = styles();
         let palettes = fixture.palettes.clone();
@@ -203,16 +201,13 @@ fn a_generated_station_wears_its_palette_station_style() {
         let description = generate_sector(&config, coord)
             .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
         for station in description.stations() {
-            let StationDesignSource::Inline(design) = &station.spawn.design else {
-                panic!("station {} spawns an inline design", station.id);
-            };
             let palette = config.generator.parts().palette(station.civilization);
             let index = palette
                 .as_str()
                 .strip_prefix("palette_")
                 .expect("a fixture palette id");
             assert_eq!(
-                design.hull.presentation.style.as_deref(),
+                station.spawn.look.style.as_deref(),
                 Some(format!("station_{index}").as_str()),
                 "station {} of {palette} wears its palette's station style",
                 station.id

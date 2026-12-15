@@ -243,7 +243,6 @@ fn lint_judged(
                 ship,
                 &sections,
                 &items,
-                &styles,
                 ship.id.as_str(),
             )),
             // Project data holds no station design: RON refuses the kind and

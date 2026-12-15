@@ -251,6 +251,7 @@ fn capital_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
 
     let capital = SpaceshipConfig {
         controller: SpaceshipController::None,
+        look: ShipLook::styled("base/industrial"),
         design: ShipDesignSource::Inline(dev_fixtures::carrier()),
         ..default()
     };

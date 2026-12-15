@@ -448,11 +448,11 @@ fn capture_seed_values(model: &mut LobbyModel, fields: &Query<(&LobbySeedField, 
     }
 }
 
-fn viable_seed(sections: &GameSections, styles: &GameStyles, style: usize, from: u64) -> u64 {
+fn viable_seed(sections: &GameSections, from: u64) -> u64 {
     let tiles = arena_tiles(sections);
     for offset in 0..DRAFT_SCAN_CAP {
         let seed = from.wrapping_add(offset);
-        let hull = combat_hull(&tiles, seed, style_at(styles, style), sections);
+        let hull = combat_hull(&tiles, seed, sections);
         if armament(&hull).viable() {
             return seed;
         }
@@ -504,7 +504,7 @@ fn on_lobby_action(
             if model.ships.iter().filter(|ship| ship.team == team).count() >= MAX_SHIPS_PER_SIDE {
                 return;
             }
-            let seed = viable_seed(&sections, &styles, model.side_styles[team], model.next_seed);
+            let seed = viable_seed(&sections, model.next_seed);
             model.next_seed = seed.wrapping_add(1);
             model.ships.push(LobbyShip {
                 team,
@@ -550,15 +550,10 @@ fn on_lobby_action(
                 .collect();
         }
         LobbyAction::Reroll(slot) => {
-            let Some(ship) = model.ships.get(slot) else {
+            if model.ships.get(slot).is_none() {
                 return;
-            };
-            let seed = viable_seed(
-                &sections,
-                &styles,
-                model.side_styles[ship.team],
-                model.next_seed,
-            );
+            }
+            let seed = viable_seed(&sections, model.next_seed);
             model.next_seed = seed.wrapping_add(1);
             model.ships[slot].seed = seed.to_string();
             model.ships[slot].resolved_seed = seed;

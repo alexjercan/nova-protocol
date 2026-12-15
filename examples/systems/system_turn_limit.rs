@@ -223,12 +223,13 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: None,
+            look: ShipLook {
+                style: Some("base/industrial".to_string()),
+                ..default()
+            },
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: hull,
-                presentation: ShipPresentationConfig {
-                    style: Some("base/industrial".to_string()),
-                    ..ShipPresentationConfig::base_voice()
-                },
+                voice: ShipVoice::base_voice(),
             }),
             ..default()
         }),

@@ -110,7 +110,7 @@ scenario base/menu_gauntlet {
               source = prototype(id = "base/torpedo_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -137,7 +137,7 @@ scenario base/menu_gauntlet {
               source = prototype(id = "base/torpedo_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -164,7 +164,7 @@ scenario base/menu_gauntlet {
               source = prototype(id = "base/torpedo_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -191,7 +191,7 @@ scenario base/menu_gauntlet {
               source = prototype(id = "base/torpedo_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -236,7 +236,6 @@ scenario base/menu_gauntlet {
       kind = spaceship(
         design = prototype(
           id = "base/line_warship",
-          style = "base/armoured",
           section_patches = {
             pdc_aft_port = { config = { kind = turret(ammunition = limited(600)) } },
             pdc_aft_starboard = { config = { kind = turret(ammunition = limited(600)) } },
@@ -246,6 +245,7 @@ scenario base/menu_gauntlet {
             pdc_ventral_starboard = { config = { kind = turret(ammunition = limited(600)) } },
           },
         ),
+        look = { style = "base/armoured" },
         controller = ai(
           patrol = [
             (-50, 250, 0),

@@ -118,7 +118,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
 - New content kind `Palette`: finishes and a style per ship role and for stations. Lint refuses a hue near magenta, unknown styles, under 8 palettes. The editor makes them.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
-- A ship design may name `palette: Some((id, role))` in its presentation; lint refuses an unknown id and a palette with no style.
+- Generated hulls keep their style and faction palette on each spawn. Lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
 - **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs))`, output `Item(id, n)` with a duration or `Section(id)` with none. The item `refine` field is gone.
 - **(breaking)** New item category `Material`; the 11 old part ids are gone.
@@ -168,9 +168,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` asteroid declares only its kind; a RON `AsteroidPresentation` of its id gives its texture and destroy sound. Lint and load refuse a missing or orphan one.
 - **(breaking)** A scenario `asteroid` needs `design`, a `.nova` asteroid of its `kind`. `ScatterObjects` takes `asteroid_designs`, (design, kind, weight), in place of `asteroid_kinds`.
 - A `.nova` `OnAsteroidMined` `spawn_canister` table rolls once per corner a pulse cuts. Base `base/rock`, `metal`, `ice` and `carbon` pay one ore a corner; `base/plain` is barren.
-- **(breaking)** Base ships and the waystation carry no style. A start role needs `style`; a `Prototype` ship spawn may name one. The waystation holds the root research nodes and has no `about`.
+- **(breaking)** Ship and station spawns may name a style; no style means no decoration. Lint and load refuse an unknown style. Start roles still require one.
 - A `.nova` `job` may name an item `category` (`category = raw`) its requested items must have. Base jobs, start roles and encounters are `.nova`.
-- A `.nova` ship or station needs a RON `ShipPresentation` of its id for its sounds and hull alarm; style comes from the spawn, role or faction. Lint and load refuse a missing or orphan one.
+- A `.nova` ship or station needs a RON `ShipPresentation` for its voice, with a hull alarm threshold and optional cues. A dependent mod replaces the whole voice.
 - New `content migrate --target <mod>` moves a RON mod's gameplay to `.nova` in place: ids take the mod namespace, styles move to spawns, and each dropped value is printed.
 - **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
 - **(breaking)** Lint and load refuse gameplay in a RON content file and name `content migrate`. RON keeps presentations, styles, campaigns, lessons, UI themes and music.

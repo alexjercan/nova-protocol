@@ -145,6 +145,7 @@ fn load_the_void(
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             ..default()
         },

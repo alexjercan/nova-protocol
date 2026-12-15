@@ -380,7 +380,7 @@ fn writes_back(
             (&mut written.design, &held.design)
         {
             written.research = held.research.clone();
-            written.hull.presentation = held.hull.presentation.clone();
+            written.hull.voice = held.hull.voice.clone();
         }
     }
     if matches!(
@@ -409,7 +409,7 @@ fn design_writes_back(
             ..
         }) => designs.ships.get(id).is_some_and(|held| {
             let written = ShipDesign {
-                presentation: held.design.presentation.clone(),
+                voice: held.design.voice.clone(),
                 ..prototype_design(ship)
             };
             held.name == ship.id && format!("{:?}", held.design) == format!("{written:?}")
@@ -431,24 +431,15 @@ fn lift_spaceship(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let (id, sections, style) = match &spawn.design {
-        // A design of this mod's own, under the id it was written with, in
-        // the style its spawn wears.
+    let (id, sections) = match &spawn.design {
         ShipDesignSource::Prototype {
             id,
-            style,
             section_patches,
         } => (
             node_of_design(scenario, id.as_str()).to_string(),
             patched_sections(&designs.ships.get(id)?.design, section_patches)?,
-            style.clone(),
         ),
-        // A design authored in place - every seeded ship of the stock range.
-        ShipDesignSource::Inline(design) => (
-            object.base.id.clone(),
-            design.sections.clone(),
-            design.presentation.style.clone(),
-        ),
+        ShipDesignSource::Inline(design) => (object.base.id.clone(), design.sections.clone()),
     };
     let (driver, pilot, binds) = match &spawn.controller {
         SpaceshipController::Player(config) => (
@@ -477,7 +468,7 @@ fn lift_spaceship(
         pilot,
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        style,
+        style: spawn.look.style.clone(),
         sections,
         binds,
         station: false,
@@ -527,7 +518,7 @@ fn lift_station(object: &ScenarioObjectConfig, station: &StationConfig) -> Optio
         pilot: AIControllerConfig::default(),
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        style: hull.presentation.style.clone(),
+        style: station.look.style.clone(),
         sections: hull.sections.clone(),
         binds: BTreeMap::new(),
         station: true,

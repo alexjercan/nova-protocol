@@ -11,9 +11,9 @@ scenario base/tutorial {
       kind = spaceship(
         design = prototype(
           id = "base/training_picket",
-          style = "base/armoured",
           section_patches = { bridge = { config = { health = 1300 } }, pdc = { config = { health = 1300 } } },
         ),
+        look = { style = "base/armoured" },
         controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
         initial_velocity = (0, 0, 0),
         capabilities = {
@@ -78,7 +78,7 @@ scenario base/tutorial {
               source = prototype(id = "base/light_hull_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -128,7 +128,7 @@ scenario base/tutorial {
               source = prototype(id = "base/light_hull_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -178,7 +178,7 @@ scenario base/tutorial {
               source = prototype(id = "base/light_hull_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -228,7 +228,7 @@ scenario base/tutorial {
               source = prototype(id = "base/light_hull_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -278,7 +278,7 @@ scenario base/tutorial {
               source = prototype(id = "base/light_hull_section"),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -297,7 +297,6 @@ scenario base/tutorial {
       kind = spaceship(
         design = prototype(
           id = "base/training_picket",
-          style = "base/armoured",
           section_patches = {
             bridge = { config = { health = 24 } },
             drive_port = { config = { health = 24 } },
@@ -322,6 +321,7 @@ scenario base/tutorial {
             port_collar = { config = { health = 24 } },
           },
         ),
+        look = { style = "base/armoured" },
         controller = ai(leash = 3500),
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
@@ -340,7 +340,6 @@ scenario base/tutorial {
       kind = spaceship(
         design = prototype(
           id = "base/training_picket",
-          style = "base/armoured",
           section_patches = {
             bridge = { config = { health = 24 } },
             drive_port = { config = { health = 24 } },
@@ -365,6 +364,7 @@ scenario base/tutorial {
             port_collar = { config = { health = 24 } },
           },
         ),
+        look = { style = "base/armoured" },
         controller = ai(leash = 3500),
         initial_velocity = (0, 0, 0),
         allegiance = neutral,

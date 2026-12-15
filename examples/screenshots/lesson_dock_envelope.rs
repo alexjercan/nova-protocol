@@ -477,10 +477,7 @@ fn spar() -> ShipDesign {
 fn clad(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign {
     ShipDesign {
         sections,
-        presentation: ShipPresentationConfig {
-            style: Some("base/industrial".to_string()),
-            ..ShipPresentationConfig::base_voice()
-        },
+        voice: ShipVoice::base_voice(),
         ..default()
     }
 }
@@ -502,6 +499,7 @@ fn ship_object(
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(design),
             ..default()
         }),

@@ -15,8 +15,8 @@ use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, ScenarioConfig, ScenarioObjectConfig,
-    ScenarioObjectKind, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipPresentationConfig,
-    SpaceshipConfig, StationConfig, StationDesignSource,
+    ScenarioObjectKind, ShipDesign, ShipDesignPrototype, ShipDesignSource, SpaceshipConfig,
+    StationConfig, StationDesignSource,
 };
 
 use super::{
@@ -71,7 +71,7 @@ pub(crate) fn lift_ship_document(
             allegiance: None,
             pilot: AIControllerConfig::default(),
             pose: Transform::IDENTITY,
-            style: design.design.presentation.style.clone(),
+            style: None,
             sections: design.design.sections.clone(),
             binds: Default::default(),
             station: false,
@@ -176,19 +176,8 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
         let Some(Content::Ship(held)) = data.item("ship", &open.id).cloned() else {
             return;
         };
-        // A `.nova` hull names no style (D3): its document previews one and
-        // writes none, and a spawn or start role names it.
-        let style = if data.is_nova_item("ship", &open.id) {
-            None
-        } else {
-            lowered.style.clone()
-        };
         let design = ShipDesign {
             sections: lowered.sections.clone(),
-            presentation: ShipPresentationConfig {
-                style,
-                ..held.design.presentation.clone()
-            },
             ..held.design.clone()
         };
         let item = Content::Ship(ShipDesignPrototype {

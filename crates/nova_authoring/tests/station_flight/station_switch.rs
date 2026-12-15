@@ -166,6 +166,7 @@ fn yard(app: &mut App) -> Entity {
             &mut entity,
             &station_design(),
             &StationConfig {
+                look: Default::default(),
                 market: None,
                 design: StationDesignSource::Inline(station_design()),
                 advancement: 0.0,
@@ -208,6 +209,7 @@ fn dock_ship(
             Name::new(name.to_string()),
             Transform::from_translation(at).with_rotation(turn),
             spaceship_scenario_object(SpaceshipConfig {
+                look: Default::default(),
                 design: ShipDesignSource::Inline(ship_design()),
                 controller,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -572,6 +574,7 @@ fn a_ship_left_docked_to_its_target_joins_the_fleet() {
                 Name::new("Old hull"),
                 Transform::from_xyz(5.0, 2.0, -3.0),
                 spaceship_scenario_object(SpaceshipConfig {
+                    look: Default::default(),
                     design: ShipDesignSource::Inline(ship_design()),
                     controller: player(),
                     initial_velocity: MetersPerSecond3::ZERO,

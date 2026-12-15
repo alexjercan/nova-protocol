@@ -169,6 +169,7 @@ fn ship(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorShip {
         },
         role: ShipRoleType::Civilian,
         spawn: SpaceshipConfig {
+            look: Default::default(),
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: vec![SpaceshipSectionConfig {
                     id: "hull".into(),
@@ -235,6 +236,7 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             node: [0, 0, 0],
         },
         spawn: StationConfig {
+            look: Default::default(),
             market: None,
             design: StationDesignSource::Inline(design),
             advancement: 0.0,
@@ -587,9 +589,8 @@ fn a_malformed_generator_answer_is_refused_before_preparation() {
             "a ship whose design plays a runtime-handle sound",
             |input| {
                 let mut manifest = one_ship(input);
-                design_mut(&mut manifest.ships[0])
-                    .presentation
-                    .warn_hull_sound = Some(AssetRef::Handle(Handle::default()));
+                design_mut(&mut manifest.ships[0]).voice.warn_hull_sound =
+                    Some(AssetRef::Handle(Handle::default()));
                 manifest
             },
             |fault| {
@@ -1134,7 +1135,7 @@ fn canonical_text_describes_a_rotation_and_its_negation_alike() {
 }
 
 /// Every ship field that changes what spawns, or whose ship it is, is part of
-/// "the same sector": the design's integrity and presentation, a section's
+/// "the same sector": the design's integrity and voice, the look, a section's
 /// prototype patch, the side, the loot flag, the controller and its grace,
 /// the civilization and the role each describe a different cell. A
 /// non-finite value prints apart from `None` and from another non-finite
@@ -1152,7 +1153,7 @@ fn canonical_text_tells_ship_design_fields_and_identity_apart() {
     let variants: [(&str, fn(&mut SectorShip)); _] = [
         ("as built", |_| {}),
         ("styled", |ship| {
-            design_mut(ship).presentation.style = Some("armoured".to_string());
+            ship.spawn.look.style = Some("armoured".to_string());
         }),
         ("another side", |ship| {
             ship.spawn.allegiance = Some(Allegiance::Enemy);

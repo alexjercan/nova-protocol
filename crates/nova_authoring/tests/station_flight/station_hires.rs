@@ -106,6 +106,7 @@ fn stage(app: &mut App) -> Stage {
             &mut entity,
             &station_design(),
             &StationConfig {
+                look: Default::default(),
                 market: None,
                 design: StationDesignSource::Inline(station_design()),
                 advancement: 0.0,

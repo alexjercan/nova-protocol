@@ -115,6 +115,7 @@ struct Stand {
     name: String,
     position: Vec3,
     design: ShipDesign,
+    look: ShipLook,
     wreck: bool,
 }
 
@@ -258,6 +259,7 @@ fn lay_out_the_row(yard: &Yard, index: usize) -> Stage {
             name: role.label().to_string(),
             position: slot(at),
             design: layout.design,
+            look: layout.look,
             wreck: false,
         });
         if role == ShipRoleType::Armored {
@@ -267,6 +269,7 @@ fn lay_out_the_row(yard: &Yard, index: usize) -> Stage {
                 name: WRECK_NAME.to_string(),
                 position: slot(STANDS - 1),
                 design: wreck.design,
+                look: wreck.look,
                 wreck: true,
             });
         }
@@ -317,6 +320,7 @@ fn stand_config(stand: &Stand) -> SpaceshipConfig {
         allegiance: Some(Allegiance::Neutral),
         lootable: stand.wreck,
         design: ShipDesignSource::Inline(stand.design.clone()),
+        look: stand.look.clone(),
         ..default()
     }
 }

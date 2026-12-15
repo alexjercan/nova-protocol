@@ -268,7 +268,10 @@ fn patrol_range(
                         dev_fixtures::raider(),
                         Meters3::new(-INTRUDER_RANGE.get(), 0.0, 0.0),
                         nose_up,
-                        intruder,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/salvage"),
+                            ..intruder
+                        },
                     ),
                 ],
                 ThreePointRig::around("ai patrol", Meters3::ZERO, 40.0).actions(),

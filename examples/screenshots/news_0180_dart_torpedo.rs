@@ -151,6 +151,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         SpaceshipController::None,
         Some(Allegiance::Player),
         dart_loaded(dev_fixtures::cleanup_leader()),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let raider = hollow::ship(
@@ -161,6 +162,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     // Every hollow framing is measured from a player parked at the origin.
@@ -174,6 +176,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let shell = kit::NearField {

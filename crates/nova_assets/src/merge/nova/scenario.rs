@@ -300,13 +300,14 @@ fn action(
                 }
                 _ => return Err(args.bad("controller", "player or ai(...)")),
             };
-            let mut design = hull(design, "ship", &presentations.ships)?;
-            design.presentation.style = Some(style_id(world, &args)?);
+            let design = hull(design, "ship", &presentations.ships)?;
+            let look = look(world, &args)?;
             let (inventory, credits) = stock(cargo, scenario, &args, 0.0)?.0;
             (
                 args,
                 ScenarioObjectKind::Spaceship(SpaceshipConfig {
                     design: ShipDesignSource::Inline(design),
+                    look,
                     controller,
                     inventory,
                     credits,
@@ -326,12 +327,12 @@ fn action(
                 ..
             } = designs()?;
             let id = args.slash("station")?;
-            let mut design = stations
+            let design = stations
                 .get_design(&id.as_str().into())
                 .ok_or_else(|| args.unknown("station", id))?
                 .design
                 .clone();
-            design.hull.presentation.style = Some(style_id(world, &args)?);
+            let look = look(world, &args)?;
             // `spawn_station` names no advancement: an authored station
             // stands at the bottom of the advancement range.
             let advancement = 0.0;
@@ -344,6 +345,7 @@ fn action(
                 ScenarioObjectKind::Station(StationConfig {
                     market,
                     design: StationDesignSource::Inline(design),
+                    look,
                     advancement,
                     inventory,
                     credits,
@@ -447,12 +449,17 @@ fn base(id: &str, position: Vec3, rotation: Quat) -> BaseScenarioObjectConfig {
     }
 }
 
-fn style_id(world: &CompiledWorld, args: &Args<'_>) -> Result<String, String> {
+/// The spawn's look: the style it names, or the undressed hull when it names
+/// none. A named style the compiled world lacks is an error.
+fn look(world: &CompiledWorld, args: &Args<'_>) -> Result<ShipLook, String> {
+    if args.get("style").is_none() {
+        return Ok(ShipLook::default());
+    }
     let id = args.slash("style")?;
     if !world.styles.contains(id) {
         return Err(args.unknown("style", id));
     }
-    Ok(id.to_string())
+    Ok(ShipLook::styled(id.to_string()))
 }
 
 fn stock<'a>(

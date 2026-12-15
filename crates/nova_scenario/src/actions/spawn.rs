@@ -385,9 +385,7 @@ fn start_role_ship(
             role.id, role.hull
         )
     })?;
-    let mut styled = prototype.design.clone();
-    styled.presentation.style = Some(role.style.clone());
-    let design = ShipDesignSource::Inline(styled);
+    let design = ShipDesignSource::Inline(prototype.design.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let (inventory, credits) = match &role.cargo {
         Some(table) => {
@@ -417,6 +415,7 @@ fn start_role_ship(
     };
     let ship = SpaceshipConfig {
         design,
+        look: ShipLook::styled(role.style.clone()),
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
         }),

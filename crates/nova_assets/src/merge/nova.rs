@@ -1209,7 +1209,7 @@ pub(crate) fn hull_design(
                 }
             })
             .collect(),
-        presentation: presentation.config(),
+        voice: presentation.voice(),
     }
 }
 

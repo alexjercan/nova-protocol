@@ -342,6 +342,7 @@ fn the_field(
         // recording would read as the rock stopping the gun rather than the
         // rounds.
         hollow::unlimited_turrets(sections, player_hull.clone()),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 
@@ -353,6 +354,7 @@ fn the_field(
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let wing = hollow::ship(
@@ -363,6 +365,7 @@ fn the_field(
         SpaceshipController::None,
         Some(Allegiance::Player),
         kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     // No allegiance AT ALL, rather than a third faction: a ship the relation
@@ -375,6 +378,7 @@ fn the_field(
         SpaceshipController::None,
         None,
         kit::catalog_ship(ships, "base/mining_tug"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 

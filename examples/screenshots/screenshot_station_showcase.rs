@@ -162,7 +162,7 @@ fn load_row(
     let mut catalog: Vec<&StationDesignPrototype> = stations.0.iter().collect();
     catalog.sort_by(|a, b| a.id.cmp(&b.id));
     // (id, name, design, source) for every station in the row.
-    let mut roster: Vec<(String, String, StationDesign, StationDesignSource)> = catalog
+    let mut roster: Vec<(String, String, StationDesign, StationDesignSource, ShipLook)> = catalog
         .into_iter()
         .map(|prototype| {
             (
@@ -170,11 +170,12 @@ fn load_row(
                 prototype.name.clone(),
                 prototype.design.clone(),
                 StationDesignSource::Prototype(prototype.id.clone()),
+                ShipLook::default(),
             )
         })
         .collect();
     for archetype in StationArchetypeType::ALL {
-        let (_, station) = generated_station_design(
+        let (layout, station) = generated_station_design(
             &loaded,
             &research,
             &items,
@@ -187,12 +188,13 @@ fn load_row(
             format!("Generated {archetype}"),
             station.design.clone(),
             StationDesignSource::Inline(station.design),
+            layout.look,
         ));
     }
     let mut cursor = 0.0;
     let mut slots = Vec::new();
     let mut objects = Vec::new();
-    for (id, name, design, source) in roster {
+    for (id, name, design, source, look) in roster {
         let (min, max) = hull_box(&design);
         let size = max - min;
         let root = Vec3::new(
@@ -226,6 +228,7 @@ fn load_row(
                 kind: ScenarioObjectKind::Station(StationConfig {
                     market: None,
                     design: source,
+                    look,
                     advancement: 0.0,
                     inventory: ShipInventoryStock::default(),
                     credits: 0,

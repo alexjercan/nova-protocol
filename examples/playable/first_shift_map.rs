@@ -175,7 +175,8 @@ fn map_scenario(game_assets: &GameAssets, pilot: Pilot) -> ScenarioConfig {
             PLAYER_START_POS,
             Quat::IDENTITY,
             controller_for(pilot, Pilot::Cutter),
-            design(MINING_TUG_SHIP_ID),
+            ShipDesignSource::prototype(MINING_TUG_SHIP_ID),
+            nova_authoring::prelude::look(MINING_TUG_SHIP_ID),
         )),
         spawn(ship_object(
             "industrial_carrier",
@@ -184,6 +185,7 @@ fn map_scenario(game_assets: &GameAssets, pilot: Pilot) -> ScenarioConfig {
             Quat::IDENTITY,
             SpaceshipController::None,
             dev_fixtures::design(dev_fixtures::carrier()),
+            ShipLook::styled("base/industrial"),
         )),
         spawn(ship_object(
             "stolen_warship",
@@ -192,6 +194,7 @@ fn map_scenario(game_assets: &GameAssets, pilot: Pilot) -> ScenarioConfig {
             facing(WARSHIP_POS, stage::CARRIER_POS),
             controller_for(pilot, Pilot::Warship),
             dev_fixtures::design(dev_fixtures::warship()),
+            ShipLook::styled("base/armoured"),
         )),
         spawn(beacon(
             "start_marker",
@@ -376,6 +379,7 @@ fn ship_object(
     rotation: Quat,
     controller: SpaceshipController,
     design: ShipDesignSource,
+    look: ShipLook,
 ) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -387,6 +391,7 @@ fn ship_object(
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller,
             design,
+            look,
             ..default()
         }),
     }

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use nova_gameplay::prelude::{GameItems, GameResearchTree};
-use nova_ship::prelude::{GameStyles, SectionKind};
+use nova_ship::prelude::SectionKind;
 
 use super::{
     ship::{check_design_sections, check_stock},
@@ -20,8 +20,7 @@ use crate::prelude::*;
 ///
 /// Errors:
 /// - the hull's section list fails the ship design checks: an unknown
-///   prototype, a reserved or duplicate section id, a style `styles` lacks,
-///   overlapping sections, a broken link graph ([`check_design_sections`]);
+///   prototype, a reserved or duplicate section id, overlapping sections, a broken link graph ([`check_design_sections`]);
 /// - the hull has no Docking section (nothing could dock), any Thruster
 ///   section (a station never flies) or no Controller section (nothing holds
 ///   its attitude);
@@ -33,7 +32,6 @@ pub fn lint_station_design(
     design: &StationDesign,
     sections: &KnownSections,
     items: &GameItems,
-    styles: &GameStyles,
     research: &GameResearchTree,
     source: &str,
 ) -> Vec<LintIssue> {
@@ -45,7 +43,6 @@ pub fn lint_station_design(
         source,
         sections,
         items,
-        styles,
         &mut issues,
     );
 
@@ -295,19 +292,11 @@ mod tests {
     }
 
     fn errors(design: &StationDesign) -> Vec<String> {
-        lint_station_design(
-            "post",
-            design,
-            &sections(),
-            &items(),
-            &GameStyles::default(),
-            &tree(),
-            "test",
-        )
-        .into_iter()
-        .filter(|issue| issue.severity == LintSeverity::Error)
-        .map(|issue| issue.message)
-        .collect()
+        lint_station_design("post", design, &sections(), &items(), &tree(), "test")
+            .into_iter()
+            .filter(|issue| issue.severity == LintSeverity::Error)
+            .map(|issue| issue.message)
+            .collect()
     }
 
     /// The errors a spawn of `design` with `inventory` at `advancement` finds.
@@ -321,6 +310,7 @@ mod tests {
             &StationConfig {
                 market: None,
                 design: StationDesignSource::Inline(design.clone()),
+                look: ShipLook::default(),
                 advancement,
                 inventory,
                 credits: 100,
@@ -342,16 +332,8 @@ mod tests {
     #[test]
     fn a_sound_station_design_lints_clean() {
         assert!(
-            lint_station_design(
-                "post",
-                &sound(),
-                &sections(),
-                &items(),
-                &GameStyles::default(),
-                &tree(),
-                "test"
-            )
-            .is_empty(),
+            lint_station_design("post", &sound(), &sections(), &items(), &tree(), "test")
+                .is_empty(),
             "{:?}",
             errors(&sound())
         );
@@ -477,6 +459,7 @@ mod tests {
                 kind: ScenarioObjectKind::Station(StationConfig {
                     market: None,
                     design: StationDesignSource::Prototype(design.into()),
+                    look: ShipLook::default(),
                     advancement: 0.0,
                     inventory: ShipInventoryStock::default(),
                     credits: 0,
@@ -494,7 +477,7 @@ mod tests {
                 &stations(&["waystation"]),
                 &known(&["test_scenario"]),
                 &GameItems::default(),
-                &GameStyles::default(),
+                &nova_ship::prelude::GameStyles::default(),
                 &asteroids(),
             )
         };

@@ -111,6 +111,7 @@ struct Round {
     hull: &'static str,
     /// The fixture hull it flies.
     design: fn() -> ShipDesign,
+    style: &'static str,
     /// The scenario id it loads under - DISTINCT per round, so a beat can wait
     /// on the second scene arriving rather than on a frame count.
     scenario: &'static str,
@@ -124,6 +125,7 @@ const LIGHT: Round = Round {
     key: "light",
     hull: "fixture_skiff",
     design: dev_fixtures::skiff,
+    style: "base/salvage",
     scenario: "railgun_hulls_light",
     name: "Skiff Lance Rig",
 };
@@ -134,6 +136,7 @@ const HEAVY: Round = Round {
     key: "heavy",
     hull: "fixture_carrier",
     design: dev_fixtures::carrier,
+    style: "base/industrial",
     scenario: "railgun_hulls_heavy",
     name: "Carrier Lance Rig",
 };
@@ -423,6 +426,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
             input_mapping: BTreeMap::new(),
         }),
         design: ShipDesignSource::Inline(hull_with_lance(&round)),
+        look: ShipLook::styled(round.style),
         ..default()
     };
 

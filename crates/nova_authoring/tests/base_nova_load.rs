@@ -125,12 +125,6 @@ fn differences(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     }
 }
 
-/// A builder hull as `.nova` states it: no style, which the spawn names.
-fn hull_as_nova_states(mut design: ShipDesign) -> ShipDesign {
-    design.presentation.style = None;
-    design
-}
-
 /// `design` with each section turn written as the one of `q` and `-q` whose
 /// first non-zero component is positive. Both are the same turn; a half turn
 /// read back from Euler degrees can come out as either.
@@ -259,8 +253,7 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         assert_eq!(loaded.name, built.name);
         differences(
             built.id.as_str(),
-            &serde_json::to_value(one_sign_per_turn(hull_as_nova_states(built.design)))
-                .expect("serialize"),
+            &serde_json::to_value(one_sign_per_turn(built.design)).expect("serialize"),
             &serde_json::to_value(one_sign_per_turn(loaded.design.clone())).expect("serialize"),
             &mut found,
         );
@@ -285,8 +278,7 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         assert_eq!(loaded.design.research, roots);
         differences(
             built.id.as_str(),
-            &serde_json::to_value(one_sign_per_turn(hull_as_nova_states(built.design)))
-                .expect("serialize"),
+            &serde_json::to_value(one_sign_per_turn(built.design)).expect("serialize"),
             &serde_json::to_value(one_sign_per_turn(loaded.design.hull.clone()))
                 .expect("serialize"),
             &mut found,

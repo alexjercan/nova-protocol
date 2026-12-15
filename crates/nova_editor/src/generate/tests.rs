@@ -11,7 +11,7 @@ use nova_ship::prelude::{LinkPoint, GRID_EPSILON};
 use super::*;
 use crate::{
     history::tests::assert_one_step,
-    node::{EditorNode, ScenarioNode},
+    node::{EditorNode, ScenarioNode, ShipNode},
 };
 
 /// The resources the verb reads, a scenario, and one empty ship INSIDE which
@@ -497,7 +497,7 @@ fn ticking_a_capital_drive_builds_the_ship_around_it() {
 
     let hull = TileSet::build(&sections, &plan)
         .expect("a grown grid holds its own drive")
-        .hull(7, None)
+        .hull(7)
         .expect("and collapses");
     assert_eq!(
         hull.sections
@@ -536,7 +536,7 @@ fn ticking_a_spinal_gun_seats_it_on_the_bow() {
     );
     let tiles = TileSet::build(&sections, &plan)
         .expect("the grid holds a lance and a drive with keel between");
-    let hull = tiles.hull(7, None).expect("and collapses");
+    let hull = tiles.hull(7).expect("and collapses");
     // The lance is ticked, so the roll may ALSO hang one wherever its bore
     // happens to be clear - a legal placement, and the chip is how a builder
     // says they only want it forward. What the SEED owes is the pair on the
@@ -597,7 +597,7 @@ fn a_zoned_row_carries_its_zone_into_the_plan() {
     assert_eq!(turret.zone, Some(WfcZone::Dorsal));
     let hull = TileSet::build(&sections, &plan)
         .expect("a zone cannot make a plan unbuildable")
-        .hull(3, None)
+        .hull(3)
         .expect("and collapses");
     for section in &hull.sections {
         let nova_scenario::prelude::SectionSource::Prototype { id, .. } = &section.source else {
@@ -644,36 +644,6 @@ fn a_reroll_leaves_the_ships_own_look_alone() {
         node.style.as_deref(),
         Some(second.as_str()),
         "the reroll put the ship back in the first style"
-    );
-}
-
-/// The other half of the same rule, read where it is decided: the hull the
-/// collapse returns wears what the SHIP wears. `None` is not "no style" - the
-/// node documents it as the first style the content merge loaded, which is
-/// what the build view already shows.
-#[test]
-fn the_collapse_dresses_the_hull_in_the_ship_it_is_built_for() {
-    let (app, _) = generate_app();
-    let sections = app.world().resource::<GameSections>();
-    let items = app.world().resource::<GameItems>();
-    let styles = app.world().resource::<GameStyles>();
-    let plan = WfcPlan::standard_hull(sections).expect("standard hull catalog");
-    let second = styles.get(1).expect("more than one style").id.clone();
-
-    let chosen = collapse(sections, items, &plan, Some(styles), 7, Some(&second)).expect("a hull");
-    assert_eq!(chosen.presentation.style.as_deref(), Some(second.as_str()));
-
-    let unchosen = collapse(sections, items, &plan, Some(styles), 7, None).expect("a hull");
-    assert_eq!(
-        unchosen.presentation.style.as_deref(),
-        styles.first().map(|style| style.id.as_str()),
-        "an unchosen style is the first one, which is what the node means by None"
-    );
-
-    assert_eq!(
-        unchosen.sections.len(),
-        chosen.sections.len(),
-        "cladding is a look, not a hull: the same seed lays the same sections"
     );
 }
 

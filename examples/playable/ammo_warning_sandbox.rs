@@ -132,10 +132,7 @@ fn gunboat() -> ShipDesign {
             part("shoulder_starboard", "base/light_hull_section", Vec3::X),
             part("drive", "base/basic_thruster_section", Vec3::Z),
         ],
-        presentation: ShipPresentationConfig {
-            style: Some("base/industrial".to_string()),
-            ..ShipPresentationConfig::base_voice()
-        },
+        voice: ShipVoice::base_voice(),
         ..default()
     }
 }
@@ -146,6 +143,10 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook {
+                style: Some("base/industrial".to_string()),
+                ..default()
+            },
             design: ShipDesignSource::Inline(gunboat()),
             inventory: station_void::stock(&[("base/PdcRound", HOLD_ROUNDS)]),
             ..default()

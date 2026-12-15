@@ -310,8 +310,9 @@ fn retuned(
         })
 }
 
-/// One duelist: a block hull that flies in from off-screen onto an in-frame
-/// patrol triangle. The arrival grace keeps its guns quiet on the entrance;
+/// One duelist: the shipped `hull`, in its own look, that flies in from
+/// off-screen onto an in-frame patrol triangle. The arrival grace keeps its
+/// guns quiet on the entrance;
 /// the scenario patrol order owns its helm before and during combat. The AI
 /// still acquires, aims and fires under an order, but cannot replace the
 /// centered route with target-relative combat motion.
@@ -320,6 +321,7 @@ fn duelist(
     name: &str,
     spawn: Meters3,
     patrol: [Meters3; 3],
+    hull: &str,
     design: ShipDesignSource,
     allegiance: Option<Allegiance>,
 ) -> ScenarioObjectConfig {
@@ -358,6 +360,7 @@ fn duelist(
                 ships::BLOCK_BRIDGE_SECTION_ID,
                 ships::section_health(DUELIST_BRIDGE_HEALTH),
             ),
+            look: ships::look(hull),
             lootable: false,
             // Equal reserves keep the duel even: each magazine refills from
             // its own hold, and a dry duelist fights on with what is loaded.
@@ -488,8 +491,9 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         "Duel Victor",
         VICTOR_SPAWN,
         VICTOR_PATROL,
+        ships::INTERCEPTOR_SHIP_ID,
         retuned(
-            ships::design(ships::INTERCEPTOR_SHIP_ID),
+            ShipDesignSource::prototype(ships::INTERCEPTOR_SHIP_ID),
             [
                 ("pdc_port", victor_mount.clone()),
                 ("pdc_starboard", victor_mount),
@@ -510,8 +514,9 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         RIVAL_PATROL,
         // Catalog raider with retuned guns; its early collapse is authored
         // below as a once OnDamage scenario event rather than a hull field.
+        ships::RAIDER_SHIP_ID,
         retuned(
-            ships::design(ships::RAIDER_SHIP_ID),
+            ShipDesignSource::prototype(ships::RAIDER_SHIP_ID),
             [
                 ("pdc_port", rival_mount.clone()),
                 ("pdc_starboard", rival_mount),

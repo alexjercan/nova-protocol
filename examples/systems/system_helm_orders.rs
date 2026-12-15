@@ -266,7 +266,10 @@ fn orders_range(
             dev_fixtures::raider(),
             CONTACT_AT,
             nose_up,
-            contact,
+            SpaceshipConfig {
+                look: ShipLook::styled("base/salvage"),
+                ..contact
+            },
         ),
         EventActionConfig::PatrolShip(PatrolShipActionConfig {
             order: ORDER_KEY.to_string(),

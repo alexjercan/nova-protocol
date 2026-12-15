@@ -16,8 +16,8 @@
 //!   `example/arena`. Every reference in the mod follows, the manifest's
 //!   `new_game_scenario` too. An id that a scenario also spawns an object
 //!   under is renamed only where a spawn names it as a design.
-//! - Styles (D3): a ship design's style moves to each spawn of it in the mod
-//!   that names none. A palette is dropped.
+//! - An explicitly styled RON hull moves its style to its spawns. A spawn's
+//!   own style takes precedence.
 //! - Stations: a mod's station becomes a `.nova` blueprint, which holds the
 //!   root research and no `about` text. An `editor_` save keeps a station the
 //!   way the editor writes one: whole, inline in its spawn.
@@ -42,6 +42,8 @@ use nova_lang::ast::{Decl, NovaFile};
 use nova_modding::prelude::{parse_manifest, serialize_content, serialize_manifest, Content};
 use nova_scenario::prelude::{SectionSource, ShipDesign, ShipDesignSource, StationDesignSource};
 use serde_json::Value;
+
+mod legacy_look;
 
 /// The id prefix of a local editor project.
 const EDITOR_PREFIX: &str = "editor_";
@@ -76,16 +78,19 @@ pub fn migrate_dir(dir: &Path) -> Result<Migration, String> {
     let bundle = format!("{id}.bundle.ron");
     let manifest = parse_manifest(&read(&bundle)?).map_err(|error| format!("{bundle}: {error}"))?;
     let mut files = Vec::new();
+    let mut looks = legacy_look::Looks::default();
     for path in &manifest.content {
         if path.ends_with(".nova") {
             continue;
         }
         // The one reader of RON gameplay: `parse_content` refuses it.
-        let items: Vec<Content> =
-            ron::de::from_bytes(&read(path)?).map_err(|error| format!("{path}: {error}"))?;
+        let bytes = read(path)?;
+        let items = ron::de::from_bytes(&bytes)
+            .or_else(|_| legacy_look::read(&bytes, &mut looks))
+            .map_err(|error| format!("{path}: {error}"))?;
         files.push((path.clone(), items));
     }
-    let planned = plan(&id, manifest, files)?;
+    let planned = plan_with_legacy_looks(&id, manifest, files, &looks)?;
     for (path, bytes) in &planned.write {
         nova_assets::storage::write_atomic(&dir.join(path), bytes)
             .map_err(|error| format!("{path}: {error}"))?;
@@ -111,23 +116,34 @@ pub struct Planned {
 /// See [`migrate_dir`].
 pub fn plan(
     id: &str,
+    manifest: nova_mod_format::BundleManifest,
+    files: Vec<(String, Vec<Content>)>,
+) -> Result<Planned, String> {
+    plan_with_legacy_looks(id, manifest, files, &legacy_look::Looks::default())
+}
+
+fn plan_with_legacy_looks(
+    id: &str,
     mut manifest: nova_mod_format::BundleManifest,
     files: Vec<(String, Vec<Content>)>,
+    looks: &legacy_look::Looks,
 ) -> Result<Planned, String> {
     let editor = id.starts_with(EDITOR_PREFIX);
     let namespace = package_namespace(id.strip_prefix(EDITOR_PREFIX).unwrap_or(id));
-    let mut notes = Vec::new();
+    let mut notes = looks.notes.clone();
     let all: Vec<&Content> = files.iter().flat_map(|(_, items)| items).collect();
     let spawn_ids = spawn_ids(&all)?;
     let renames = renames(id, &namespace, editor, &all, &spawn_ids)?;
 
-    // Every item styled from its design, then renamed.
-    let styles = design_styles(&all, &mut notes);
     let mut migrated: Vec<(String, Vec<Content>)> = Vec::new();
     for (path, items) in files {
         let mut out = Vec::new();
         for item in items {
-            out.push(renamed(&styled(&item, &styles)?, &renames, &spawn_ids)?);
+            out.push(renamed(
+                &style_legacy_spawns(item, looks)?,
+                &renames,
+                &spawn_ids,
+            )?);
         }
         migrated.push((path, out));
     }
@@ -453,62 +469,40 @@ fn with_id(item: &Content, id: &str) -> Result<Content, String> {
     content(value)
 }
 
-/// The style each ship design names, which its spawns take (D3).
-fn design_styles(items: &[&Content], notes: &mut Vec<String>) -> BTreeMap<String, String> {
-    let mut styles = BTreeMap::new();
-    for item in items {
-        if let Content::Ship(ship) = item {
-            if let Some(style) = &ship.design.presentation.style {
-                styles.insert(ship.id.as_str().to_string(), style.clone());
-            }
-            if ship.design.presentation.palette.is_some() {
-                notes.push(format!(
-                    "ship '{}': its palette is dropped; a faction or role colours a hull",
-                    ship.id.as_str()
-                ));
-            }
-        }
-    }
-    styles
-}
-
-/// `item` with each spawn of a styled design wearing that style, and a ship
-/// design's own style and palette cleared. It runs before the rename:
-/// `styles` is keyed by the old design ids.
-fn styled(item: &Content, styles: &BTreeMap<String, String>) -> Result<Content, String> {
-    fn walk(value: &mut Value, styles: &BTreeMap<String, String>) {
+/// Apply catalog styles read from the old RON before renaming their design ids.
+fn style_legacy_spawns(item: Content, looks: &legacy_look::Looks) -> Result<Content, String> {
+    fn walk(value: &mut Value, looks: &legacy_look::Looks) {
         match value {
-            Value::Array(values) => values.iter_mut().for_each(|value| walk(value, styles)),
+            Value::Array(values) => values.iter_mut().for_each(|value| walk(value, looks)),
             Value::Object(map) => {
-                // A spawn's own style is serialized only when it names one.
-                if let Some(Value::Object(source)) = map
-                    .get_mut("design")
-                    .and_then(|design| design.get_mut("Prototype"))
-                {
-                    let style = source
-                        .get("id")
-                        .and_then(Value::as_str)
-                        .and_then(|id| styles.get(id));
-                    if let (Some(style), None) = (style, source.get("style")) {
-                        source.insert("style".to_string(), Value::String(style.clone()));
+                if let Some(source) = map.get("design").and_then(|design| design.get("Prototype")) {
+                    let style = match source {
+                        Value::String(id) => looks.stations.get(id),
+                        Value::Object(ship) => ship
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .and_then(|id| looks.ships.get(id)),
+                        _ => None,
+                    };
+                    if let Some(style) = style {
+                        map.entry("look")
+                            .or_insert_with(|| serde_json::json!({"style": style}));
                     }
                 }
-                map.values_mut().for_each(|value| walk(value, styles));
+                map.values_mut().for_each(|value| walk(value, looks));
             }
             _ => {}
         }
     }
-    let mut item = item.clone();
-    if let Content::Ship(ship) = &mut item {
-        ship.design.presentation.style = None;
-        ship.design.presentation.palette = None;
+    if matches!(item, Content::Scenario(_))
+        && !(looks.ships.is_empty() && looks.stations.is_empty())
+    {
+        let mut value = json(&item)?;
+        walk(&mut value, looks);
+        content(value)
+    } else {
+        Ok(item)
     }
-    if styles.is_empty() {
-        return Ok(item);
-    }
-    let mut value = json(&item)?;
-    walk(&mut value, styles);
-    content(value)
 }
 
 /// `item` with each spawn of an editor station holding that station whole.
@@ -562,8 +556,8 @@ fn is_blueprint(design: &ShipDesign) -> bool {
     })
 }
 
-/// `item` with each spawn of a hull in `hulls` holding it inline: the spawn's
-/// style, and its section patches over the hull's own, field by field.
+/// `item` with each spawn of a hull in `hulls` holding it inline,
+/// with its section patches over the hull's own, field by field.
 fn inline_hulls(item: &Content, hulls: &BTreeMap<String, ShipDesign>) -> Result<Content, String> {
     fn walk(value: &mut Value, hulls: &BTreeMap<String, ShipDesign>) -> Result<(), String> {
         match value {
@@ -611,14 +605,12 @@ fn inlined(
 ) -> Result<ShipDesign, String> {
     let ShipDesignSource::Prototype {
         id,
-        style,
         section_patches,
     } = source
     else {
         return Err("an inline spawn has no hull to inline".to_string());
     };
     let mut design = hulls[id.as_str()].clone();
-    design.presentation.style.clone_from(style);
     for placed in &mut design.sections {
         let Some(spawn) = section_patches.get(&placed.id) else {
             continue;
@@ -682,13 +674,12 @@ mod tests {
         ShipDesign, ShipDesignSource,
     };
 
-    /// A one-section hull of `source`, styled `worn` as the old layout styled
-    /// a design.
+    /// A one-section hull of `source`.
     fn ship(id: &str, source: &str) -> String {
         format!(
             r#"Ship((id: "{id}", name: "Hulk", design: (sections: [(id: "hull",
             position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0),
-            source: {source})], presentation: (style: Some("worn")))))"#
+            source: {source})], presentation: (style: Some("base/industrial")))))"#
         )
     }
 
@@ -722,9 +713,12 @@ mod tests {
             r#"(content: ["{path}"], meta: (name: "Old", version: "0.1.0"))"#
         ))
         .expect("the manifest parses");
-        let items: Vec<Content> =
-            ron::de::from_str(&format!("[{}]", items.join(","))).expect("the fixture parses");
-        let planned = super::plan(id, manifest, vec![(path, items)]).expect("it migrates");
+        let mut looks = super::legacy_look::Looks::default();
+        let items =
+            super::legacy_look::read(format!("[{}]", items.join(",")).as_bytes(), &mut looks)
+                .expect("the offline reader converts the old RON");
+        let planned = super::plan_with_legacy_looks(id, manifest, vec![(path, items)], &looks)
+            .expect("it migrates");
         let read = |suffix: &str| {
             planned
                 .write
@@ -775,8 +769,7 @@ mod tests {
     /// An old editor save named its one scenario after the mod and spawned a
     /// bare design under the design's own id; a resave named a design
     /// `<scenario>.<node>`. Both land as `<scenario>__<node>` in the publish
-    /// namespace. The spawn ids and the handler that names one stand, and
-    /// each spawn wears its design's style.
+    /// namespace. The spawn ids and the handler that names one stand.
     #[test]
     fn an_old_editor_save_names_its_designs_by_scenario_and_keeps_its_spawn_ids() {
         let hull = r#"Prototype(id: "base/light_hull_section")"#;
@@ -787,7 +780,10 @@ mod tests {
                     "editor_old",
                     &[
                         spawn("hulk", r#"Prototype(id: "hulk")"#),
-                        spawn("drone", r#"Prototype(id: "editor_old.drone")"#),
+                        spawn(
+                            "drone",
+                            r#"Prototype(id: "editor_old.drone", style: Some("base/salvage"))"#,
+                        ),
                     ],
                 ),
                 ship("hulk", hull),
@@ -805,12 +801,25 @@ mod tests {
         assert_eq!(ships, ["old/old__hulk", "old/old__drone"]);
         let scenario = lifted_scenario(&decls);
         assert_eq!(scenario.id, "old/old");
+        let styles: Vec<_> = scenario.events[0]
+            .actions
+            .iter()
+            .filter_map(|action| {
+                let EventActionConfig::SpawnScenarioObject(object) = action else {
+                    return None;
+                };
+                let ScenarioObjectKind::Spaceship(ship) = &object.kind else {
+                    return None;
+                };
+                ship.look.style.as_deref()
+            })
+            .collect();
+        assert_eq!(styles, ["base/industrial", "base/salvage"]);
         for (object, design) in spawned(&scenario) {
-            let ShipDesignSource::Prototype { id, style, .. } = design else {
+            let ShipDesignSource::Prototype { id, .. } = design else {
                 panic!("{object} spawns a catalog design")
             };
             assert_eq!(id.as_str(), format!("old/old__{object}"));
-            assert_eq!(style.as_deref(), Some("worn"), "{object} wears the style");
         }
         assert!(
             matches!(

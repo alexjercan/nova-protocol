@@ -248,7 +248,7 @@ mod stamp_tests {
         plan.grid.length = 13;
         let tiles = TileSet::build(&sections, &plan).expect("the retuned grid reads");
 
-        let mut hull = tiles.hull(0, None).expect("the seed collapses");
+        let mut hull = tiles.hull(0).expect("the seed collapses");
         stamp_large_drives(&mut hull, 0, &sections, tiles.grid());
 
         let supports: Vec<&SpaceshipSectionConfig> = hull
@@ -322,7 +322,7 @@ mod stamp_tests {
     fn seeded_large_drive_stamps_mate_to_generated_sterns() {
         let (sections, tiles) = catalog_tiles();
         for seed in [6, 7, 8, 20_260_829] {
-            let mut hull = tiles.hull(seed, None).expect("the seed collapses");
+            let mut hull = tiles.hull(seed).expect("the seed collapses");
             stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
             refuse_unmated_contacts(&hull, &sections);
         }

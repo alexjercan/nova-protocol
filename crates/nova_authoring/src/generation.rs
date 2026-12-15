@@ -211,9 +211,7 @@ pub fn spawned_ship_sections(ship: &SpaceshipConfig) -> Vec<SpaceshipSectionConf
     }
 }
 
-/// Each hull split into its `.nova` blueprint and its RON voice. A builder
-/// hull wears the style its block names; the blueprint carries none, so the
-/// split drops it, and the base start roles name it again.
+/// Each hull split into its `.nova` blueprint and its RON voice.
 ///
 /// # Panics
 /// A builder hull `.nova` cannot state: the builders must place catalog
@@ -223,8 +221,7 @@ fn split_hulls(
 ) -> Vec<(nova_lang::ast::HullBlueprintDecl, ShipPresentation)> {
     hulls
         .into_iter()
-        .map(|mut hull| {
-            hull.design.presentation.style = None;
+        .map(|hull| {
             nova_assets::split_hull(hull.id.as_str(), &hull.name, &hull.design)
                 .unwrap_or_else(|fault| panic!("base hull {} has no .nova form: {fault}", hull.id))
         })

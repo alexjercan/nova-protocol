@@ -164,6 +164,7 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             advancement: waystation::ADVANCEMENT,
@@ -174,33 +175,42 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             initial_velocity: MetersPerSecond3::ZERO,
         }),
     };
-    let (design, input_mapping): (_, std::collections::BTreeMap<String, Vec<InputSource>>) =
-        match round {
-            Round::Base => (
-                ShipDesignSource::prototype(BASE_HULL),
-                [(BASE_MINING_SECTION.to_string(), vec![MINING_KEY])].into(),
-            ),
-            Round::Generated => {
-                let design = generated_hull();
-                let turrets = design
-                    .sections
-                    .iter()
-                    .filter(|section| {
-                        let class = match &section.source {
-                            SectionSource::Inline(config) => config.kind.class(),
-                            SectionSource::Prototype { id, .. } => sections
-                                .get_section(id)
-                                .unwrap_or_else(|| panic!("station add: no catalogue part '{id}'"))
-                                .kind
-                                .class(),
-                        };
-                        class == SectionClass::Turret
-                    })
-                    .map(|section| (section.id.clone(), vec![TURRET_KEY]))
-                    .collect();
-                (ShipDesignSource::Inline(design), turrets)
-            }
-        };
+    let (design, look, input_mapping): (
+        _,
+        _,
+        std::collections::BTreeMap<String, Vec<InputSource>>,
+    ) = match round {
+        Round::Base => (
+            ShipDesignSource::prototype(BASE_HULL),
+            ShipLook::default(),
+            [(BASE_MINING_SECTION.to_string(), vec![MINING_KEY])].into(),
+        ),
+        Round::Generated => {
+            let layout = generated_hull();
+            let turrets = layout
+                .design
+                .sections
+                .iter()
+                .filter(|section| {
+                    let class = match &section.source {
+                        SectionSource::Inline(config) => config.kind.class(),
+                        SectionSource::Prototype { id, .. } => sections
+                            .get_section(id)
+                            .unwrap_or_else(|| panic!("station add: no catalogue part '{id}'"))
+                            .kind
+                            .class(),
+                    };
+                    class == SectionClass::Turret
+                })
+                .map(|section| (section.id.clone(), vec![TURRET_KEY]))
+                .collect();
+            (
+                ShipDesignSource::Inline(layout.design),
+                layout.look,
+                turrets,
+            )
+        }
+    };
     let player = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: PLAYER_ID.to_string(),
@@ -212,6 +222,7 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             allegiance: None,
             controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
             design,
+            look,
             inventory: ShipInventoryStock::new(HOLD.map(|(item, count)| (item.into(), count))),
             credits: PLAYER_CREDITS,
             ..default()
@@ -245,7 +256,7 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
 
 /// A generated armored hull of the base parts, at the lowest advancement
 /// that fields the role.
-fn generated_hull() -> ShipDesign {
+fn generated_hull() -> ShipLayout {
     let ids = ["base"];
     let packs = nova_authoring::lint_walk::repo_ship_part_packs(&ids);
     let snapshot = ShipPartSnapshot::build(
@@ -273,9 +284,7 @@ fn generated_hull() -> ShipDesign {
         spare_drive: ShipSpareDriveType::Without,
         mining: ShipMiningType::Drawn,
     };
-    generate_ship(&snapshot, request)
-        .unwrap_or_else(|failure| panic!("station add: {failure}"))
-        .design
+    generate_ship(&snapshot, request).unwrap_or_else(|failure| panic!("station add: {failure}"))
 }
 
 #[cfg(feature = "debug")]

@@ -143,6 +143,7 @@ fn hud_shell_set(game_assets: &GameAssets) -> ScenarioConfig {
                 input_mapping: BTreeMap::new(),
             }),
             allegiance: None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(dev_fixtures::carrier()),
             ..default()
         }),

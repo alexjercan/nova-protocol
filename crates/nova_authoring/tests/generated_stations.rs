@@ -107,6 +107,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                     let spawn = StationConfig {
                         market: None,
                         design: StationDesignSource::Inline(station.design.clone()),
+                        look: layout.look.clone(),
                         advancement: station.advancement,
                         inventory: station.inventory.clone(),
                         credits: station.credits,
@@ -114,12 +115,17 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         derelict: false,
                         initial_velocity: MetersPerSecond3::ZERO,
                     };
+                    let style = spawn
+                        .look
+                        .style
+                        .as_deref()
+                        .expect("generated station style");
+                    assert!(styles.get_style(style).is_some(), "{context}: {style}");
                     let errors: Vec<String> = lint_station_design(
                         &context,
                         &station.design,
                         &sections,
                         &items,
-                        &styles,
                         parts.research(),
                         "generated",
                     )

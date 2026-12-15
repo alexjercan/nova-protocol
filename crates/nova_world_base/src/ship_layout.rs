@@ -87,7 +87,7 @@ use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{CivilizationId, Fnv32, SeedStream, ShipRoleType, ShipSizeType};
 use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig,
+    SectionSource, ShipDesign, ShipLook, ShipVoice, SpaceshipSectionConfig,
 };
 use nova_ship::prelude::{
     blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
@@ -298,6 +298,9 @@ pub struct ShipLayout {
     /// The design. Every section refers to a snapshot part by prototype id,
     /// and each section id names its planned slot.
     pub design: ShipDesign,
+    /// What its spawn wears: the style its civilization's palette names for
+    /// its role, in that palette.
+    pub look: ShipLook,
     /// How it carries its drive.
     pub drive: ShipDriveLayoutType,
     /// The source the hull preferred.
@@ -2000,19 +2003,18 @@ impl<'a> Draw<'a> {
                     // reads an unset cue as a mute hull, and a generated
                     // escort with no `rcs_loop_sound` pushed on its RCS in
                     // silence.
-                    presentation: ShipPresentationConfig {
-                        style: Some(
-                            self.snapshot
-                                .role_style(self.request.civilization, self.request.role)
-                                .to_string(),
-                        ),
-                        palette: Some(ShipPaletteConfig {
-                            id: self.snapshot.palette(self.request.civilization).clone(),
-                            role: self.request.role.into(),
-                        }),
-                        ..ShipPresentationConfig::base_voice()
-                    },
-                    ..default()
+                    voice: ShipVoice::base_voice(),
+                },
+                look: ShipLook {
+                    style: Some(
+                        self.snapshot
+                            .role_style(self.request.civilization, self.request.role)
+                            .to_string(),
+                    ),
+                    palette: Some(ShipPaletteConfig {
+                        id: self.snapshot.palette(self.request.civilization).clone(),
+                        role: self.request.role.into(),
+                    }),
                 },
                 drive: drive.layout,
                 source: source.to_string(),
@@ -3697,8 +3699,8 @@ pub(crate) mod tests {
             let layout =
                 generate_ship(&snapshot, request(1, role, 1.0)).expect("the ship generates");
             assert_eq!(
-                layout.design.presentation.rcs_loop_sound,
-                ShipPresentationConfig::base_voice().rcs_loop_sound,
+                layout.design.voice.rcs_loop_sound,
+                ShipVoice::base_voice().rcs_loop_sound,
                 "{role:?} has no RCS loop"
             );
         }

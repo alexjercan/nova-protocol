@@ -218,7 +218,7 @@ fn generated_hull(
     civilization: CivilizationId,
     role: ShipRoleType,
     seed: u32,
-) -> ShipDesign {
+) -> ShipLayout {
     let advancement = (0..=ADVANCEMENT_STEPS)
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
         .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
@@ -237,9 +237,7 @@ fn generated_hull(
         spare_drive: ShipSpareDriveType::Without,
         mining: ShipMiningType::Drawn,
     };
-    generate_ship(snapshot, request)
-        .unwrap_or_else(|failure| panic!("world_encounters: {failure}"))
-        .design
+    generate_ship(snapshot, request).unwrap_or_else(|failure| panic!("world_encounters: {failure}"))
 }
 
 /// The range: a player and seven cast ships, each the world's own generated
@@ -272,13 +270,13 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
     // here is the encounter rules, not gunnery, and a dry raider is one beat
     // 1 can despawn without ever risking a live shot at the player.
     let dry = |role: ShipRoleType, seed: u32| {
-        let mut design = generated_hull(&snapshot, civilization, role, seed);
-        kit::dry_magazines(&mut design, sections);
-        design
+        let mut hull = generated_hull(&snapshot, civilization, role, seed);
+        kit::dry_magazines(&mut hull.design, sections);
+        hull
     };
     let live = |role: ShipRoleType, seed: u32| generated_hull(&snapshot, civilization, role, seed);
 
-    let ship = |id: &str, name: &str, design: ShipDesign, at: Vec3, spec: SpaceshipConfig| {
+    let ship = |id: &str, name: &str, hull: ShipLayout, at: Vec3, spec: SpaceshipConfig| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -287,7 +285,8 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-                design: ShipDesignSource::Inline(design),
+                design: ShipDesignSource::Inline(hull.design),
+                look: hull.look,
                 ..spec
             }),
         })

@@ -383,7 +383,7 @@ fn a_dependent_mod_redresses_a_base_nova_asteroid_and_the_spawn_wears_its_presen
 }
 
 #[test]
-fn a_dependent_mod_revoices_a_base_nova_ship_and_station_and_the_designs_carry_no_style() {
+fn a_dependent_mod_revoices_a_base_nova_ship_and_station() {
     let tmp = TempDir::new().expect("create temp asset dir");
     write_base_and_frontier(tmp.path());
     edit(tmp.path(), FRONTIER_ART, |art| {
@@ -414,7 +414,7 @@ fn a_dependent_mod_revoices_a_base_nova_ship_and_station_and_the_designs_carry_n
         .get_design(&"base/courier".into())
         .expect("base/courier is registered")
         .design
-        .presentation;
+        .voice;
     let outpost = &app
         .world()
         .resource::<GameStationDesigns>()
@@ -422,20 +422,15 @@ fn a_dependent_mod_revoices_a_base_nova_ship_and_station_and_the_designs_carry_n
         .expect("base/outpost is registered")
         .design
         .hull
-        .presentation;
+        .voice;
     // The frontier voice wins over the base one, which has a collapse sound.
-    for presentation in [courier, outpost] {
-        assert_eq!(presentation.warn_hull_fraction, 0.5);
+    for voice in [courier, outpost] {
+        assert_eq!(voice.warn_hull_fraction, 0.5);
         assert_eq!(
-            presentation
-                .lock_on_sound
-                .as_ref()
-                .and_then(|sound| sound.path()),
+            voice.lock_on_sound.as_ref().and_then(|sound| sound.path()),
             Some("base/sounds/intake_take.wav")
         );
-        assert!(presentation.collapse_sound.is_none());
-        // The spawn, start role or faction names the style.
-        assert!(presentation.style.is_none() && presentation.palette.is_none());
+        assert!(voice.collapse_sound.is_none());
     }
 }
 

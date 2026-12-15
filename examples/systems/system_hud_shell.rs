@@ -234,6 +234,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
         &game_assets,
         &ships,
         dev_fixtures::carrier(),
+        ShipLook::styled("base/industrial"),
     )));
 }
 
@@ -248,6 +249,7 @@ fn shell_range(
     game_assets: &GameAssets,
     ships: &GameShipDesigns,
     hull: ShipDesign,
+    look: ShipLook,
 ) -> ScenarioConfig {
     let ship = EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -262,6 +264,7 @@ fn shell_range(
             }),
             allegiance: None,
             design: ShipDesignSource::Inline(hull),
+            look,
             ..default()
         }),
     });
@@ -455,7 +458,12 @@ fn reload_as_skiff(world: &mut World) {
     let config = {
         let game_assets = world.resource::<GameAssets>();
         let ships = world.resource::<GameShipDesigns>();
-        shell_range(game_assets, ships, dev_fixtures::skiff())
+        shell_range(
+            game_assets,
+            ships,
+            dev_fixtures::skiff(),
+            ShipLook::styled("base/salvage"),
+        )
     };
     world.resource_mut::<ShellProbe>().before = None;
     info!("shell range: reloading as the skiff");

@@ -205,7 +205,7 @@ fn the_yard(
     research: &GameResearchTree,
     recipes: &GameRecipes,
     items: &GameItems,
-) -> GeneratedStation {
+) -> (StationLayout, GeneratedStation) {
     let advancement = UPGRADES
         .iter()
         .map(|(_, id, _)| {
@@ -222,7 +222,6 @@ fn the_yard(
         advancement,
         0,
     )
-    .1
 }
 
 /// One recipe of the second-tier part for every first-tier part on `hull`.
@@ -273,7 +272,7 @@ fn load_the_void(
         blueprints.done.extend(research.closure(&node.into()));
     }
     commands.insert_resource(blueprints);
-    let yard = the_yard(&loaded, &research, &recipes, &items);
+    let (layout, yard) = the_yard(&loaded, &research, &recipes, &items);
     let design = ShipDesignSource::prototype(cli.hull.ship_id());
     let (hull, errors) = resolve_ship_design(&design, &designs, &sections);
     assert!(
@@ -322,22 +321,23 @@ fn load_the_void(
             seed: Some(ROCK_SEED),
         }),
     };
+    let mut yard_object = station_void::station(
+        YARD_ID,
+        YARD_NAME,
+        YARD_POSITION,
+        StationDesignSource::Inline(yard.design),
+        yard.advancement,
+        yard.inventory,
+        yard.credits,
+    );
+    let ScenarioObjectKind::Station(station) = &mut yard_object.kind else {
+        unreachable!()
+    };
+    station.look = layout.look;
     commands.trigger(LoadScenario(station_void::void(
         "second_tier_sandbox",
         "Second Tier Sandbox",
-        vec![
-            station_void::station(
-                YARD_ID,
-                YARD_NAME,
-                YARD_POSITION,
-                StationDesignSource::Inline(yard.design),
-                yard.advancement,
-                yard.inventory,
-                yard.credits,
-            ),
-            player,
-            rock,
-        ],
+        vec![yard_object, player, rock],
         &[(YARD_POSITION, 8.0), (ROCK_POSITION, 4.0)],
         &game_assets,
     )));

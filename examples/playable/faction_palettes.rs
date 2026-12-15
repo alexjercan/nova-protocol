@@ -86,6 +86,7 @@ struct Stand {
     name: String,
     position: Vec3,
     design: ShipDesign,
+    look: ShipLook,
     wreck: bool,
 }
 
@@ -185,6 +186,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
             name: role.label().to_string(),
             position: Vec3::ZERO,
             design: layout.design,
+            look: layout.look,
             wreck: false,
         });
     }
@@ -196,6 +198,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
         name: WRECK_NAME.to_string(),
         position: Vec3::ZERO,
         design: wreck.design,
+        look: wreck.look,
         wreck: true,
     });
 
@@ -262,16 +265,15 @@ fn first_hull_layout(
     );
 }
 
-/// `design` in `palette`, keeping the role finish the generator gave it.
-fn worn(design: &ShipDesign, palette: &FactionPaletteDesignId) -> ShipDesign {
-    let mut design = design.clone();
-    let worn = design
-        .presentation
+/// `look` in `palette`, keeping the role finish the generator gave it.
+fn worn(look: &ShipLook, palette: &FactionPaletteDesignId) -> ShipLook {
+    let mut look = look.clone();
+    let worn = look
         .palette
         .as_mut()
         .expect("the generator dresses every hull in a palette");
     worn.id = palette.clone();
-    design
+    look
 }
 
 /// The ship config of `stand` in `palette`.
@@ -280,7 +282,8 @@ fn stand_config(stand: &Stand, palette: &FactionPaletteDesignId) -> SpaceshipCon
         controller: SpaceshipController::None,
         allegiance: Some(Allegiance::Neutral),
         lootable: stand.wreck,
-        design: ShipDesignSource::Inline(worn(&stand.design, palette)),
+        design: ShipDesignSource::Inline(stand.design.clone()),
+        look: worn(&stand.look, palette),
         ..default()
     }
 }

@@ -251,6 +251,7 @@ pub(crate) fn menu_gauntlet(
             // are the scene's clock - when they run dry the stand falls. Six
             // mounts cover both hemispheres, so a torpedo arriving from
             // either flank meets guns without the ship having to turn.
+            look: ships::look(ships::LINE_WARSHIP_SHIP_ID),
             design: ships::patched_design(
                 ships::LINE_WARSHIP_SHIP_ID,
                 ships::LINE_WARSHIP_PDC_IDS.iter().map(|turret| {

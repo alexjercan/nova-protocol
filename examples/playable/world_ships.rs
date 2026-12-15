@@ -231,7 +231,7 @@ fn main() -> bevy::app::AppExit {
     let wfc_hulls: Vec<ShipDesign> = WFC_SEEDS
         .iter()
         .map(|seed| {
-            wfc.hull(*seed, None)
+            wfc.hull(*seed)
                 .unwrap_or_else(|error| panic!("world_ships: WFC seed {seed}: {error}"))
         })
         .collect();
@@ -636,7 +636,7 @@ impl GenerationCost {
                 let start = Instant::now();
                 for seed in WFC_SEEDS {
                     let hull = wfc
-                        .hull(seed, None)
+                        .hull(seed)
                         .unwrap_or_else(|error| panic!("world_ships: {error}"));
                     std::hint::black_box(hull);
                 }
@@ -1021,7 +1021,7 @@ fn stand_positions(clearances: &[f32], columns: usize) -> Vec<Vec3> {
 }
 
 /// The ships a posed view stands, with their names.
-fn view_ships(stage: &Stage, view: ViewType) -> Vec<(String, ShipDesign, f32)> {
+fn view_ships(stage: &Stage, view: ViewType) -> Vec<(String, ShipDesign, f32, ShipLook)> {
     match view {
         ViewType::Low | ViewType::High => {
             let tier = if view == ViewType::Low {
@@ -1045,6 +1045,7 @@ fn view_ships(stage: &Stage, view: ViewType) -> Vec<(String, ShipDesign, f32)> {
                         ship.name(),
                         ship.layout.design.clone(),
                         ship.layout.clearance.to_engine(),
+                        ship.layout.look.clone(),
                     )
                 })
                 .collect()
@@ -1052,7 +1053,14 @@ fn view_ships(stage: &Stage, view: ViewType) -> Vec<(String, ShipDesign, f32)> {
         ViewType::Wfc => WFC_SEEDS
             .iter()
             .zip(&stage.wfc_hulls)
-            .map(|(seed, hull)| (format!("wfc-{seed}"), hull.clone(), design_clearance(hull)))
+            .map(|(seed, hull)| {
+                (
+                    format!("wfc-{seed}"),
+                    hull.clone(),
+                    design_clearance(hull),
+                    ShipLook::default(),
+                )
+            })
             .collect(),
         ViewType::Wrecks => stage
             .matrix
@@ -1063,6 +1071,7 @@ fn view_ships(stage: &Stage, view: ViewType) -> Vec<(String, ShipDesign, f32)> {
                     wreck.name(),
                     wreck.layout.design.clone(),
                     wreck.layout.clearance.to_engine(),
+                    wreck.layout.look.clone(),
                 )
             })
             .collect(),
@@ -1138,10 +1147,11 @@ fn scenario(
             ships
                 .into_iter()
                 .zip(positions)
-                .map(|((name, design, _), position)| {
+                .map(|((name, design, _, look), position)| {
                     let ship = SpaceshipConfig {
                         controller: SpaceshipController::None,
                         design: ShipDesignSource::Inline(design),
+                        look,
                         ..default()
                     };
                     // A wreck states what it lacks rather than lean on the
@@ -1185,6 +1195,7 @@ fn scenario(
                         input_mapping: bindings,
                     }),
                     design: ShipDesignSource::Inline(ship.layout.design.clone()),
+                    look: ship.layout.look.clone(),
                     ..default()
                 },
             ))

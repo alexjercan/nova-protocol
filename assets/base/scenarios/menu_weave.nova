@@ -135,7 +135,8 @@ scenario base/menu_weave {
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
-        design = prototype(id = "base/mining_tug", style = "base/industrial"),
+        design = prototype(id = "base/mining_tug"),
+        look = { style = "base/industrial" },
         controller = ai(
           patrol = [
             (1000, 100, 0),

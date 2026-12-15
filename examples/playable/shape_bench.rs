@@ -339,14 +339,15 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
         allegiance: None,
         // Scenery: these are subjects, not craft. Nothing flies them.
         controller: SpaceshipController::None,
+        look: ShipLook {
+            style: roster.clad.then_some(style).flatten().map(str::to_string),
+            ..default()
+        },
         design: ShipDesignSource::Inline(ShipDesign {
             sections, // The whole of the skin is the game's business, derived from the
             // sections above at spawn - which is what makes the clad frame
             // evidence rather than a picture of what this file decided.
-            presentation: ShipPresentationConfig {
-                style: roster.clad.then_some(style).flatten().map(str::to_string),
-                ..ShipPresentationConfig::base_voice()
-            },
+            voice: ShipVoice::base_voice(),
             ..default()
         }),
         ..default()

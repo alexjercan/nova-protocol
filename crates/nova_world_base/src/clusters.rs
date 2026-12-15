@@ -101,7 +101,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
-    PlanetType, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
+    PlanetType, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
     StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE, KIND_METAL,
     KIND_ROCK,
 };
@@ -577,6 +577,8 @@ struct PlannedStation {
     allegiance: Allegiance,
     /// The pinned design it is built from, copied into its manifest entry.
     design: StationDesign,
+    /// What it wears, copied into its spawn.
+    look: ShipLook,
     /// Its keeper's advancement, copied into its spawn.
     advancement: f32,
     /// Its opening stock, copied into its spawn.
@@ -1186,6 +1188,7 @@ impl SectorPlan {
                         spawn: StationConfig {
                             market: None,
                             design: StationDesignSource::Inline(station.design.clone()),
+                            look: station.look.clone(),
                             advancement: station.advancement,
                             inventory: station.inventory.clone(),
                             credits: station.credits,
@@ -2029,6 +2032,7 @@ fn plan_sector_with(
             let station = claims.station(&civilization)?;
             let clearance = station.clearance;
             let design = station.design.clone();
+            let look = station.look.clone();
             let Some(pose) = station_pose(&cluster, edge, clearance, input.seed) else {
                 unreachable!("a claimed node hosts a station: the claim checked its pose")
             };
@@ -2064,6 +2068,7 @@ fn plan_sector_with(
                         dead,
                         allegiance,
                         design,
+                        look,
                         advancement: civilization.advancement,
                         inventory,
                         credits,

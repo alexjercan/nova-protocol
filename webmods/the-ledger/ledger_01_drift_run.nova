@@ -332,7 +332,7 @@ scenario the_ledger/ledger_01_drift_run {
               source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),

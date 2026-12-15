@@ -77,7 +77,7 @@ use nova_gameplay::prelude::{
     StationResearch,
 };
 use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig, StationDesign,
+    SectionSource, ShipDesign, ShipLook, ShipVoice, SpaceshipSectionConfig, StationDesign,
     HULL_SECTION_CARGO_G,
 };
 use nova_ship::prelude::{
@@ -240,6 +240,9 @@ pub struct StationLayoutRequest {
 pub struct StationLayout {
     /// The hull. Every section refers to a snapshot part by prototype id.
     pub design: ShipDesign,
+    /// What its spawn wears: its civilization's station style, in that
+    /// civilization's palette.
+    pub look: ShipLook,
     /// The shape it was built in.
     pub archetype: StationArchetypeType,
     /// The clearance radius: the distance from the design origin to the
@@ -1359,18 +1362,18 @@ impl<'a> StationDraw<'a> {
                 sections,
                 // The base voice, as a generated ship wears it: an unset cue
                 // reads as a mute hull.
-                presentation: ShipPresentationConfig {
-                    style: Some(
-                        self.parts
-                            .station_style(self.request.civilization)
-                            .to_string(),
-                    ),
-                    palette: Some(ShipPaletteConfig {
-                        id: self.parts.palette(self.request.civilization).clone(),
-                        role: PaletteRoleType::Station,
-                    }),
-                    ..ShipPresentationConfig::base_voice()
-                },
+                voice: ShipVoice::base_voice(),
+            },
+            look: ShipLook {
+                style: Some(
+                    self.parts
+                        .station_style(self.request.civilization)
+                        .to_string(),
+                ),
+                palette: Some(ShipPaletteConfig {
+                    id: self.parts.palette(self.request.civilization).clone(),
+                    role: PaletteRoleType::Station,
+                }),
             },
             archetype: self.request.archetype,
             clearance: Meters::from_engine(reach),
@@ -2276,14 +2279,14 @@ mod tests {
                 let intact = generate_ship(&parts, request).expect("the ship generates");
                 let wreck = generate_wreck(&parts, request).expect("the wreck generates");
                 for (condition, layout) in [("intact", intact), ("wrecked", wreck)] {
-                    let presentation = &layout.design.presentation;
+                    let look = &layout.look;
                     assert_eq!(
-                        presentation.style.as_deref(),
+                        look.style.as_deref(),
                         Some(styles.get(role)),
                         "{role:?} {condition} wears the wrong style"
                     );
                     assert_eq!(
-                        presentation.palette,
+                        look.palette,
                         Some(ShipPaletteConfig {
                             id: palette.clone(),
                             role: role.into(),
@@ -2295,10 +2298,10 @@ mod tests {
             let archetype = StationArchetypeType::ALL[0];
             let station = generate_station(&parts, request_of(civilization, 3, archetype, 0.5))
                 .expect("the station generates");
-            let presentation = &station.design.presentation;
-            assert_eq!(presentation.style.as_deref(), Some(styles.station.as_str()));
+            let look = &station.look;
+            assert_eq!(look.style.as_deref(), Some(styles.station.as_str()));
             assert_eq!(
-                presentation.palette,
+                look.palette,
                 Some(ShipPaletteConfig {
                     id: palette,
                     role: PaletteRoleType::Station,

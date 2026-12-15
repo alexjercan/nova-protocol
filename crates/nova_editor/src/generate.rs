@@ -38,7 +38,6 @@ use crate::{
     history::commit_edit,
     node::{
         insert_lifted_section, resume_ordinals, EditContext, NextChildOrdinal, NodeId, SectionNode,
-        ShipNode,
     },
     placement::MINING_KEYS_TAKEN,
 };
@@ -138,7 +137,6 @@ pub(crate) fn generate_ship(
     held: Query<&Children>,
     q_sections: Query<(), With<SectionNode>>,
     mut ordinals: Query<&mut NextChildOrdinal>,
-    q_ships: Query<&ShipNode>,
     context: Res<EditContext>,
     mut selected: ResMut<SelectedNode>,
     mut says: EditorSays,
@@ -160,12 +158,8 @@ pub(crate) fn generate_ship(
             zone: choice.zone,
         })
         .collect();
-    let wears = q_ships
-        .get(ship)
-        .ok()
-        .and_then(|node| node.style.as_deref());
     let hull = match drawn_plan(sections, &drawn)
-        .and_then(|plan| collapse(sections, items, &plan, styles.as_deref(), seed.0, wears))
+        .and_then(|plan| collapse(sections, items, &plan, styles.as_deref(), seed.0))
     {
         Ok(hull) => hull,
         Err(refusal) => {
@@ -376,20 +370,9 @@ fn collapse(
     plan: &WfcPlan,
     styles: Option<&GameStyles>,
     seed: u64,
-    wears: Option<&str>,
 ) -> Result<ShipDesign, String> {
     let tiles = TileSet::build(sections, plan)?;
-    // Resolved the way the build view resolves it (`skin::editor_style`): the
-    // ship's own style, or the first the content merge loaded where the ship
-    // has not chosen - which is what `ShipNode::style: None` MEANS, so a hull
-    // built here wears what the stage was already showing.
-    let style = match wears {
-        Some(id) => styles
-            .and_then(|styles| styles.get_style(id))
-            .map(|style| style.id.as_str()),
-        None => styles.and_then(|styles| nova_wfc::prelude::style_at(styles, 0)),
-    };
-    let hull = tiles.hull(seed, style)?;
+    let hull = tiles.hull(seed)?;
     let no_styles = GameStyles::default();
     let errors = hull_errors(&hull, sections, items, styles.unwrap_or(&no_styles));
     match errors.first() {

@@ -149,7 +149,7 @@ scenario base/menu_duel {
               ),
             },
           ],
-          presentation = {},
+          voice = { warn_hull_fraction = 0.3 },
         ),
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -202,13 +202,13 @@ scenario base/menu_duel {
       kind = spaceship(
         design = prototype(
           id = "base/interceptor",
-          style = "base/armoured",
           section_patches = {
             bridge = { config = { health = 500 } },
             pdc_port = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
             pdc_starboard = { config = { kind = turret(bullet_damage = 2, ammunition = limited(1000)) } },
           },
         ),
+        look = { style = "base/armoured" },
         controller = ai(
           patrol = [(-850, 150, 500), (550, 100, -500), (-150, 50, 700)],
           leash = 2500,
@@ -232,13 +232,13 @@ scenario base/menu_duel {
       kind = spaceship(
         design = prototype(
           id = "base/raider",
-          style = "base/scrap",
           section_patches = {
             bridge = { config = { health = 500 } },
             pdc_port = { config = { kind = turret(bullet_damage = 0.25) } },
             pdc_starboard = { config = { kind = turret(bullet_damage = 0.25) } },
           },
         ),
+        look = { style = "base/scrap" },
         controller = ai(
           patrol = [(550, 300, -500), (-850, 350, 500), (-150, 250, -700)],
           leash = 2500,

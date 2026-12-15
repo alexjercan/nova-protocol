@@ -176,6 +176,7 @@ fn load_the_void(
         PLAYER_AT,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             credits: PLAYER_CREDITS,
             ..default()

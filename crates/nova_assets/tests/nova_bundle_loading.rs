@@ -67,7 +67,8 @@ scenario frontier/belt_convoy {
     spawn_light(id = "sun", dir = (-0.4, -0.8, -0.4))
     spawn_ship(id = "player", ship = base/courier, style = base/industrial, controller = player, pos = (0, 0, 0))
     spawn_station(id = "outpost", station = base/outpost, style = base/industrial, cargo = frontier/test_stock, pos = (0, 0, -2400))
-    spawn_ship(id = "raider", ship = base/courier, style = base/industrial, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
+    spawn_ship(id = "raider", ship = base/courier, controller = ai(engage_delay = 6s), pos = (600, 150, -3200))
+    spawn_station(id = "bare_outpost", station = base/outpost, pos = (2400, 0, -2400))
   }
   on OnDamage once {
     filter entity(id = "raider"), expr(hp_fraction <= 0.15)
@@ -114,28 +115,74 @@ scenario frontier/belt_convoy {
         [EventActionConfig::DestroyShip(_)]
     ));
     assert_eq!(destroyed.name, EventConfig::OnDestroyed);
-    let [_, EventActionConfig::SpawnScenarioObject(player), EventActionConfig::SpawnScenarioObject(station), _] =
+    let [_, EventActionConfig::SpawnScenarioObject(player), EventActionConfig::SpawnScenarioObject(station), EventActionConfig::SpawnScenarioObject(raider), EventActionConfig::SpawnScenarioObject(bare_outpost)] =
         start.actions.as_slice()
     else {
-        panic!("expected four ordered spawn actions")
+        panic!("expected five ordered spawn actions")
     };
     let ScenarioObjectKind::Spaceship(player) = &player.kind else {
         panic!("expected player ship")
     };
-    let ShipDesignSource::Inline(hull) = &player.design else {
-        panic!("expected styled hull")
-    };
-    assert_eq!(hull.presentation.style.as_deref(), Some("base/industrial"));
+    assert!(matches!(player.design, ShipDesignSource::Inline(_)));
+    assert_eq!(player.look.style.as_deref(), Some("base/industrial"));
     let ScenarioObjectKind::Station(station) = &station.kind else {
         panic!("expected station")
     };
     assert!(matches!(station.design, StationDesignSource::Inline(_)));
+    assert_eq!(station.look.style.as_deref(), Some("base/industrial"));
+    let ScenarioObjectKind::Spaceship(raider) = &raider.kind else {
+        panic!("expected raider ship")
+    };
+    assert!(raider.look.is_bare());
+    let ScenarioObjectKind::Station(bare_outpost) = &bare_outpost.kind else {
+        panic!("expected bare station")
+    };
+    assert!(bare_outpost.look.is_bare());
     assert_eq!(station.credits, 250);
     let plate = ItemDesignId::from("base/iron_plate");
     assert_eq!(
         station.inventory.stacks().collect::<Vec<_>>(),
         [(&plate, 4)]
     );
+}
+
+#[test]
+fn a_shorthand_ship_or_station_with_an_unknown_style_refuses_its_mod() {
+    for (kind, design) in [("ship", "base/courier"), ("station", "base/outpost")] {
+        let tmp = TempDir::new().expect("create temp asset dir");
+        write_base_and_frontier(tmp.path());
+        let controller = if kind == "ship" {
+            ", controller = ai()"
+        } else {
+            ""
+        };
+        let path = "mods/frontier/frontier.nova";
+        let frontier = std::fs::read_to_string(tmp.path().join(path)).unwrap();
+        write_asset(
+            tmp.path(),
+            path,
+            &format!(
+                r#"{frontier}
+scenario frontier/bad_look {{
+  name = "Bad Look"
+  description = "The named style is not installed."
+  cubemap = "skyboxes/belt.ktx2"
+  world = void(interface = [map, hull])
+  on OnStart {{
+    spawn_{kind}(id = "bad", {kind} = {design}, style = base/missing{controller}, pos = (0, 0, 0))
+  }}
+}}
+"#
+            ),
+        );
+        let app = load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+        assert_refused(&app, "frontier", "unknown style 'base/missing'");
+        assert!(!app
+            .world()
+            .resource::<GameScenarios>()
+            .0
+            .contains_key("frontier/bad_look"));
+    }
 }
 
 #[test]

@@ -1434,12 +1434,17 @@ hull's cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. `lootable: true` permits Take while docked even when
 the ship was not neutralized; `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a
-`Prototype` naming a catalog design by id, an optional `style` and this
-spawn's own `section_patches` over it. A `.nova` hull carries no style, so a
-spawn of one names the `style` it wears; with none, the design keeps its own.
-The design carries the `presentation` (the
-[derived cladding](#the-derived-skin), the style and the cockpit voice) and a
-list of `SpaceshipSectionConfig`, each placing one section at a `position` +
+`Prototype` naming a catalog design by id and this spawn's own
+`section_patches` over it. The design holds the cockpit `voice`. Its
+`warn_hull_fraction` is required; any cue not named is silent. A dependent
+mod's `ShipPresentation` replaces the whole voice, not just the cues it names.
+The ship or station spawn owns its `look`. In a typed spawn use
+`look = { style = "base/industrial" }`; in `spawn_ship` or `spawn_station`
+use `style = base/industrial`. When omitted, the hull has undressed cladding
+and no decoration. A generated spawn can also name a faction palette. Saves
+keep the look and voice with the hull.
+
+The design lists `SpaceshipSectionConfig`, each placing a section at a `position` +
 `rotation` relative to the ship root. That `position` is the one authored vector
 that is not a distance: it is a BUILD-GRID CELL, so it stays a bare `Vec3` of
 engine world units and sections stack by whole cells of 10 m. It comes with a
@@ -1617,10 +1622,9 @@ terms and a `max_count`. `ShipStyleConfig::compile_greebles` checks the rules
 and resolves each fixture id once; a fixture whose collider is wider than one
 cell across the plate (`x` or `z` above 1) does not compile, because no plate
 can seat it. A rule set that does not compile is an Error
-at `content lint`, and the merge drops the style with an `error!`. A design
-that names a style the catalog lacks is an Error at `content lint`, and
-`ShipStyle::resolve` panics on it at spawn. A style with no greebles places
-no decoration.
+at `content lint`, and the merge drops the style with an `error!`. Lint and
+load reject a ship or station spawn that names a style the catalog lacks.
+A style with no greebles places no decoration.
 
 The solve has three parts, each in its own module:
 

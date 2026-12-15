@@ -246,6 +246,7 @@ struct Hull {
     name: String,
     advancement: f32,
     design: ShipDesign,
+    look: ShipLook,
     clearance: Meters,
     sections: usize,
     ports: usize,
@@ -529,6 +530,7 @@ fn load_row(
                     controller: SpaceshipController::None,
                     allegiance: Some(Allegiance::Neutral),
                     design: ShipDesignSource::Inline(hull.design.clone()),
+                    look: hull.look.clone(),
                     ..default()
                 }),
             })
@@ -582,16 +584,20 @@ fn generate_row(
             })
             .count()
     };
-    let hull = |name: String, advancement: f32, design: ShipDesign, clearance: Meters| Hull {
-        name,
-        advancement,
-        clearance,
-        sections: design.sections.len(),
-        ports: count(&design, |kind| matches!(kind, SectionKind::Docking(_))),
-        turrets: count(&design, |kind| matches!(kind, SectionKind::Turret(_))),
-        computers: count(&design, |kind| matches!(kind, SectionKind::Controller(_))),
-        design,
-    };
+    let hull =
+        |name: String, advancement: f32, design: ShipDesign, look: ShipLook, clearance: Meters| {
+            Hull {
+                name,
+                advancement,
+                clearance,
+                sections: design.sections.len(),
+                ports: count(&design, |kind| matches!(kind, SectionKind::Docking(_))),
+                turrets: count(&design, |kind| matches!(kind, SectionKind::Turret(_))),
+                computers: count(&design, |kind| matches!(kind, SectionKind::Controller(_))),
+                design,
+                look,
+            }
+        };
     let known = KnownSections::from_configs(sections.iter());
     let mut ships = Vec::new();
     let mut stations = Vec::new();
@@ -621,9 +627,10 @@ fn generate_row(
                 continue;
             }
         };
-        let mut design = layout.design;
+        let design = layout.design;
+        let mut look = layout.look;
         if let Some(style) = &controls.style {
-            design.presentation.style = Some(style.clone());
+            look.style = Some(style.clone());
         }
         let errors = hull_errors(&design, sections, items, styles);
         if !errors.is_empty() {
@@ -636,7 +643,7 @@ fn generate_row(
             continue;
         }
         let name = format!("ship_{generation}_{index}");
-        ships.push(hull(name, advancement, design, layout.clearance));
+        ships.push(hull(name, advancement, design, look, layout.clearance));
     }
     for (index, advancement) in advancements.iter().copied().enumerate() {
         if !controls.kind.stations() {
@@ -664,7 +671,7 @@ fn generate_row(
             relation: RelationType::Neutral,
             lawful: false,
         };
-        let mut station = match generated_station(
+        let station = match generated_station(
             snapshot,
             items,
             &GameConsumables::default(),
@@ -681,8 +688,9 @@ fn generate_row(
                 continue;
             }
         };
+        let mut look = layout.look;
         if let Some(style) = &controls.style {
-            station.hull.presentation.style = Some(style.clone());
+            look.style = Some(style.clone());
         }
         let name = format!("station_{generation}_{index}");
         let errors: Vec<String> = lint_station_design(
@@ -690,7 +698,6 @@ fn generate_row(
             &station,
             &known,
             items,
-            styles,
             snapshot.research(),
             "generator_gallery",
         )
@@ -707,7 +714,13 @@ fn generate_row(
             ));
             continue;
         }
-        stations.push(hull(name, advancement, station.hull, layout.clearance));
+        stations.push(hull(
+            name,
+            advancement,
+            station.hull,
+            look,
+            layout.clearance,
+        ));
     }
     Row {
         controls: controls.clone(),

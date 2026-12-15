@@ -132,8 +132,9 @@ scenario bench/arsenal {
               source = prototype(id = "base/pdc_kinetic_turret_section"),
             },
           ],
-          presentation = { style = "base/armoured" },
+          voice = { warn_hull_fraction = 0.3 },
         ),
+        look = { style = "base/armoured" },
         controller = player(
           input_mapping = {
             bay_port = [keyboard(key_f)],

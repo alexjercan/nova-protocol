@@ -85,7 +85,7 @@ fn main() -> bevy::app::AppExit {
 
     // One stand per role, keeping the armored one's exact request for the wreck.
     let mut clearances = Vec::new();
-    let mut designs: Vec<(String, ShipDesign)> = Vec::new();
+    let mut designs: Vec<(String, ShipLayout)> = Vec::new();
     let mut armored_request = None;
     let mut armored_sections = 0;
     for role in ShipRoleType::ALL {
@@ -96,7 +96,7 @@ fn main() -> bevy::app::AppExit {
             armored_sections = layout.design.sections.len();
         }
         clearances.push(layout.clearance.to_engine());
-        designs.push((role.label().to_string(), layout.design));
+        designs.push((role.label().to_string(), layout));
     }
     let armored_request = armored_request.expect("ShipRoleType::ALL carries Armored");
 
@@ -112,18 +112,19 @@ fn main() -> bevy::app::AppExit {
         wreck_sections,
     );
     clearances.push(wreck_layout.clearance.to_engine());
-    designs.push((WRECK_NAME.to_string(), wreck_layout.design));
+    designs.push((WRECK_NAME.to_string(), wreck_layout));
 
     let positions = stand_positions(&clearances);
     let mut ships: Vec<LineupShip> = designs
         .into_iter()
         .zip(&positions)
-        .map(|((name, design), position)| LineupShip {
+        .map(|((name, layout), position)| LineupShip {
             name,
             position: *position,
             config: SpaceshipConfig {
                 controller: SpaceshipController::None,
-                design: ShipDesignSource::Inline(design),
+                design: ShipDesignSource::Inline(layout.design),
+                look: layout.look,
                 ..default()
             },
         })

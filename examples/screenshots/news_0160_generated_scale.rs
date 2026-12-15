@@ -131,18 +131,19 @@ fn main() -> bevy::app::AppExit {
     )
     .unwrap_or_else(|faults| panic!("generated scale: the base snapshot is refused: {faults:?}"));
     let field = CivilizationField::new(WORLD_SEED);
-    let hulls: Vec<(String, String, ShipDesign)> = BANDS
+    let hulls: Vec<(String, String, ShipLayout)> = BANDS
         .iter()
         .map(|band| band_hull(&snapshot, &field, band))
         .collect();
     let rotation = hull_rotation();
     let stands: Vec<Stand> = hulls
         .into_iter()
-        .map(|(name, pick, design)| Stand {
-            bounds: turned_box(&design, rotation),
+        .map(|(name, pick, layout)| Stand {
+            bounds: turned_box(&layout.design, rotation),
             name,
             pick,
-            design,
+            design: layout.design,
+            look: layout.look,
         })
         .collect();
     for pair in stands.windows(2) {
@@ -185,7 +186,7 @@ fn band_hull(
     snapshot: &ShipPartSnapshot,
     field: &CivilizationField,
     band: &Band,
-) -> (String, String, ShipDesign) {
+) -> (String, String, ShipLayout) {
     let parts: HashMap<&str, &ShipPart> = snapshot
         .parts()
         .iter()
@@ -254,7 +255,7 @@ fn band_hull(
             fittings.dorsal_intakes,
             fittings.bow_lances,
         );
-        return (band.label.to_string(), pick, layout.design);
+        return (band.label.to_string(), pick, layout);
     }
     panic!(
         "generated scale: world seed {WORLD_SEED} gives {} no hull:\n  {}",
@@ -332,6 +333,7 @@ struct Stand {
     /// The line naming the civilization, request and fittings it was picked by.
     pick: String,
     design: ShipDesign,
+    look: ShipLook,
     bounds: (Vec3, Vec3),
 }
 
@@ -394,6 +396,7 @@ fn load_row(mut commands: Commands, game_assets: Res<GameAssets>, stands: Res<St
                     controller: SpaceshipController::None,
                     allegiance: Some(Allegiance::Neutral),
                     design: ShipDesignSource::Inline(stand.design.clone()),
+                    look: stand.look.clone(),
                     ..default()
                 }),
             },

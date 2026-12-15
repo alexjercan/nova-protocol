@@ -600,7 +600,7 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],
-            presentation: ShipPresentationConfig::base_voice(),
+            voice: ShipVoice::base_voice(),
         }),
         ..default()
     };

@@ -878,9 +878,9 @@ fn arena_tiles(sections: &GameSections) -> TileSet {
 }
 
 /// Collapse one hull for a roster slot, load its tubes and give it its voice.
-fn combat_hull(tiles: &TileSet, seed: u64, style: StyleId, sections: &GameSections) -> ShipDesign {
+fn combat_hull(tiles: &TileSet, seed: u64, sections: &GameSections) -> ShipDesign {
     let mut hull = tiles
-        .hull(seed, style)
+        .hull(seed)
         .unwrap_or_else(|error| panic!("wfc_arena: {error}"));
     stamps::stamp_large_drives(&mut hull, seed, sections, tiles.grid());
     load_lances(&mut hull, seed);
@@ -896,13 +896,9 @@ fn combat_hull(tiles: &TileSet, seed: u64, style: StyleId, sections: &GameSectio
 /// ship whose radar never beeps and whose thrusters never hiss is a ship the
 /// player is flying blind.
 fn give_voice(hull: &mut ShipDesign) {
-    // The skin, the style and the hull alarm's threshold are the collapse's
-    // decisions and stay so; only the cues are the game's.
-    let collapse = std::mem::take(&mut hull.presentation);
-    hull.presentation = ShipPresentationConfig {
-        style: collapse.style,
-        warn_hull_fraction: collapse.warn_hull_fraction,
-        ..ShipPresentationConfig::base_voice()
+    hull.voice = ShipVoice {
+        warn_hull_fraction: hull.voice.warn_hull_fraction,
+        ..ShipVoice::base_voice()
     };
 }
 
@@ -926,10 +922,9 @@ fn draft_roster(
     );
     let mut cursor = from;
     let mut drafted = Vec::new();
-    for (slot, ship) in ships.iter().enumerate() {
-        let style = looks[slot];
+    for ship in ships {
         if let Some(seed) = ship.seed {
-            let hull = combat_hull(tiles, seed, style, sections);
+            let hull = combat_hull(tiles, seed, sections);
             let arms = armament(&hull);
             if !arms.viable() {
                 // A pin is an instruction, so it is honored - but a hull that
@@ -943,7 +938,7 @@ fn draft_roster(
         let mut found = None;
         for offset in 0..DRAFT_SCAN_CAP {
             let seed = cursor.wrapping_add(offset);
-            let hull = combat_hull(tiles, seed, style, sections);
+            let hull = combat_hull(tiles, seed, sections);
             let arms = armament(&hull);
             if arms.viable() {
                 cursor = seed.wrapping_add(1);
@@ -1073,6 +1068,7 @@ fn combatant(
     slot: usize,
     seed: u64,
     hull: ShipDesign,
+    style: StyleId,
     ship: &ShipSpec,
     place: (usize, usize),
     binding_overrides: &BTreeMap<(usize, String), Vec<InputSource>>,
@@ -1150,6 +1146,10 @@ fn combatant(
                 })
             },
             design: ShipDesignSource::Inline(hull),
+            look: ShipLook {
+                style: style.map(str::to_string),
+                ..default()
+            },
             inventory: spare_ammo(&resolved, items),
             ..Default::default()
         }),
@@ -1292,7 +1292,7 @@ fn freeze_junk(
 /// nozzle is legal on a LEAF cell only: the drive's one socket (its forward
 /// face, `NEG_Z * 0.5` in the catalog) is rotated onto the leaf's single
 /// neighbour, so it mates exactly and its exhaust points into vacuum.
-fn fragment_hull(seed: u64, style: StyleId) -> ShipDesign {
+fn fragment_hull(seed: u64) -> ShipDesign {
     let mut rng = StdRng::seed_from_u64(seed);
     let target = rng.random_range(FRAGMENT_MIN_SECTIONS..=FRAGMENT_MAX_SECTIONS);
     let directions = [
@@ -1374,10 +1374,6 @@ fn fragment_hull(seed: u64, style: StyleId) -> ShipDesign {
 
     ShipDesign {
         sections,
-        presentation: ShipPresentationConfig {
-            style: style.map(str::to_string),
-            ..default()
-        },
         ..default()
     }
 }
@@ -1428,7 +1424,7 @@ fn derelicts(
             // would read as a formation.
             let mut angle = || rng.random_range(0.0..std::f32::consts::TAU);
             let rotation = Quat::from_euler(EulerRot::XYZ, angle(), angle(), angle());
-            let hull = fragment_hull(seed, style);
+            let hull = fragment_hull(seed);
             sections += hull.sections.len();
             actions.push(EventActionConfig::SpawnScenarioObject(
                 ScenarioObjectConfig {
@@ -1442,6 +1438,10 @@ fn derelicts(
                         allegiance: None,
                         controller: SpaceshipController::None,
                         design: ShipDesignSource::Inline(hull),
+                        look: ShipLook {
+                            style: style.map(str::to_string),
+                            ..default()
+                        },
                         ..Default::default()
                     }),
                 },
@@ -1534,6 +1534,7 @@ fn arena(
                 slot,
                 seed,
                 hull,
+                looks[slot],
                 &roster.ships[slot],
                 places[slot],
                 &roster.binding_overrides,
@@ -3295,7 +3296,7 @@ mod binding_tests {
             .collect();
 
         for seed in 0..6u64 {
-            let mut hull = tiles.hull(seed, None).expect("the seed collapses");
+            let mut hull = tiles.hull(seed).expect("the seed collapses");
             stamps::stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
             for (id, sources) in player_bindings(&hull, 0, &BTreeMap::new()) {
                 for source in sources {
@@ -3315,7 +3316,7 @@ mod binding_tests {
     #[test]
     fn the_bow_lance_gets_its_own_key_and_not_the_turrets_button() {
         let (_, tiles) = catalog_tiles();
-        let hull = tiles.hull(0, None).expect("the seed collapses");
+        let hull = tiles.hull(0).expect("the seed collapses");
         let lance = hull
             .sections
             .iter()
@@ -3347,8 +3348,8 @@ mod binding_tests {
     #[test]
     fn a_drafted_hull_carries_the_cockpit_feedback_voice() {
         let (sections, tiles) = catalog_tiles();
-        let hull = combat_hull(&tiles, 0, None, &sections);
-        let voice = &hull.presentation;
+        let hull = combat_hull(&tiles, 0, &sections);
+        let voice = &hull.voice;
 
         assert_eq!(
             voice.lock_on_sound,
@@ -3402,11 +3403,12 @@ mod reserve_tests {
         });
         for seed in 0..6u64 {
             let spawn = |ship: &ShipSpec| {
-                let hull = combat_hull(&tiles, seed, None, &sections);
+                let hull = combat_hull(&tiles, seed, &sections);
                 combatant(
                     0,
                     seed,
                     hull,
+                    None,
                     ship,
                     (0, 1),
                     &BTreeMap::new(),
@@ -3479,7 +3481,8 @@ mod reserve_tests {
         let config = combatant(
             0,
             0,
-            combat_hull(&tiles, 0, None, &sections),
+            combat_hull(&tiles, 0, &sections),
+            None,
             &ship,
             (0, 1),
             &BTreeMap::new(),
@@ -3523,7 +3526,7 @@ mod reserve_tests {
     /// every other section kept.
     fn small_hull(sections: &GameSections, hulls: usize) -> ResolvedShipDesign {
         let tiles = arena_tiles(sections);
-        let source = ShipDesignSource::Inline(combat_hull(&tiles, 0, None, sections));
+        let source = ShipDesignSource::Inline(combat_hull(&tiles, 0, sections));
         let (mut resolved, _) = resolve_ship_design(&source, &GameShipDesigns::default(), sections);
         let mut kept = 0;
         resolved.sections.retain(|section| {

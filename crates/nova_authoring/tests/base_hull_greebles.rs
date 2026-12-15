@@ -3,7 +3,7 @@
 //! piece's whole turned footprint, so no piece overhangs a chamfer.
 
 use nova_authoring::generation::{
-    build_section_catalog, build_ships, build_stations, build_styles,
+    build_section_catalog, build_ships, build_start_roles, build_styles,
 };
 use nova_scenario::prelude::{resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource};
 use nova_ship::{
@@ -15,17 +15,15 @@ use nova_ship::{
     },
 };
 
-/// Every base hull that wears a style, by id, with its design.
-fn styled_hulls() -> Vec<(String, ShipDesign)> {
-    let ships = build_ships()
+/// Every base start-role hull in the style its role puts on the spawn.
+fn styled_hulls() -> Vec<(String, ShipDesign, String)> {
+    let ships = GameShipDesigns(build_ships());
+    build_start_roles()
         .into_iter()
-        .map(|ship| (ship.id.to_string(), ship.design));
-    let stations = build_stations()
-        .into_iter()
-        .map(|station| (station.id.to_string(), station.design));
-    ships
-        .chain(stations)
-        .filter(|(_, design)| design.presentation.style.is_some())
+        .map(|role| {
+            let hull = ships.get_design(&role.hull).expect("start-role hull");
+            (role.id.to_string(), hull.design.clone(), role.style)
+        })
         .collect()
 }
 
@@ -39,11 +37,10 @@ fn every_base_greeble_stands_on_a_plateau_that_covers_its_footprint() {
     assert!(!hulls.is_empty(), "the base content has styled hulls");
     let mut placed = 0;
     let mut overhangs: Vec<String> = Vec::new();
-    for (id, design) in &hulls {
-        let style_id = design.presentation.style.as_deref().expect("styled");
+    for (id, design, style_id) in &hulls {
         let style = styles
             .iter()
-            .find(|style| style.id == style_id)
+            .find(|style| style.id == *style_id)
             .unwrap_or_else(|| panic!("{id}: style '{style_id}' is in the base catalog"));
         let (resolved, errors) = resolve_ship_design(
             &ShipDesignSource::Inline(design.clone()),

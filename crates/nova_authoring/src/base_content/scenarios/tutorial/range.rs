@@ -127,6 +127,7 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             allegiance: None,
             controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
             capabilities,
+            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             design: ships::patched_design(
                 ships::TRAINING_PICKET_SHIP_ID,
                 [
@@ -306,6 +307,7 @@ pub(crate) fn drone(id: &str, name: &str, position: Meters3) -> ScenarioObjectCo
                 ..Default::default()
             }),
             design: ships::patched_design(ships::TRAINING_PICKET_SHIP_ID, section_patches),
+            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
             credits: 2_000,

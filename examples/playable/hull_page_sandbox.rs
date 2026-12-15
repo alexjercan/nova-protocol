@@ -208,6 +208,7 @@ fn load_the_void(
         station_void::tender_berth(STATION_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: ShipInventoryStock::new(held.inputs.iter().cloned()),
             credits: CREDITS,

@@ -291,7 +291,6 @@ impl ProblemSources<'_, '_> {
         let sections = self.sections.as_deref().unwrap_or(&no_sections);
         let known_sections = KnownSections::from_configs(&sections.0);
         let no_items = GameItems::default();
-        let no_styles = GameStyles::default();
         let issues: Vec<LintIssue> = self
             .q_ships
             .iter()
@@ -306,7 +305,6 @@ impl ProblemSources<'_, '_> {
                     &design,
                     &known_sections,
                     self.items.as_deref().unwrap_or(&no_items),
-                    self.styles.as_deref().unwrap_or(&no_styles),
                     LINT_SOURCE,
                 )
             })

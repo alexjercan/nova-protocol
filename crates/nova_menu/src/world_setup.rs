@@ -1059,8 +1059,7 @@ fn hull_name(hull: &ShipDesignId, designs: &GameShipDesigns) -> String {
 }
 
 /// A role's hull for the hull view: the sections it places, resolved
-/// against the catalogs, and the skin and style it wears: the role's style
-/// over the hull's, as the start spawn dresses it. `None` when the catalog
+/// against the catalogs, and the role's style, as worn by the start spawn. `None` when the catalog
 /// lacks the hull. A placed section whose prototype the catalog lacks is
 /// skipped the way the spawn skips it.
 fn role_hull_preview(
@@ -1071,7 +1070,6 @@ fn role_hull_preview(
     designs.get_design(&role.hull)?;
     let source = ShipDesignSource::Prototype {
         id: role.hull.clone(),
-        style: Some(role.style.clone()),
         section_patches: Default::default(),
     };
     let (resolved, _) = resolve_ship_design(&source, designs, sections);
@@ -1088,7 +1086,7 @@ fn role_hull_preview(
             .collect(),
         style: ShipStyle {
             style: Some(role.style.clone()),
-            palette: resolved.presentation.palette,
+            palette: None,
         },
     })
 }

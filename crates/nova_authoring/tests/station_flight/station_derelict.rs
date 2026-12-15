@@ -131,6 +131,7 @@ fn a_station_that_loses_its_last_turret_turns_into_a_dead_station() {
             &mut entity,
             &design(),
             &StationConfig {
+                look: Default::default(),
                 market: None,
                 design: StationDesignSource::Inline(design()),
                 advancement: 0.0,
@@ -263,6 +264,7 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
             &mut entity,
             &design(),
             &StationConfig {
+                look: Default::default(),
                 market: None,
                 design: StationDesignSource::Inline(design()),
                 advancement: 0.0,

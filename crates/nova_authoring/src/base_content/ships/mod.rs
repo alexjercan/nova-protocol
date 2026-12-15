@@ -9,8 +9,8 @@
 //! here rather than patched at every spawn.
 
 use nova_scenario::prelude::{
-    SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource,
-    ShipPresentationConfig, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
+    SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipLook,
+    ShipVoice, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
 };
 use nova_ship::prelude::{
     AmmoCapacity, SectionConfigPatch, SectionKindPatch, TurretSectionConfigPatch,
@@ -93,9 +93,9 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 10] {
     ]
 }
 
-/// Every shipped ship, in stable generated-content order, dressed in the
-/// style its block hull names. The `.nova` blueprint drops the style; a start
-/// role names it again ([`hull_style`]).
+/// Every shipped ship, in stable generated-content order, with the shipped
+/// voice. A spawn or a start role names the style it wears ([`look`],
+/// [`hull_style`]).
 pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
     blocks()
         .into_iter()
@@ -116,27 +116,22 @@ pub(crate) fn hull_style(id: &str) -> &'static str {
         .style
 }
 
-/// A spawn of one CATALOG design, by id, with nothing patched, in the style
-/// its block hull names ([`hull_style`]).
+/// The look a spawn of the shipped ship `id` wears: the style its block hull
+/// names ([`hull_style`]).
 ///
 /// # Panics
 /// `id` is not a shipped ship.
-pub fn design(id: &str) -> ShipDesignSource {
-    ShipDesignSource::styled_prototype(id, hull_style(id))
+pub fn look(id: &str) -> ShipLook {
+    ShipLook::styled(hull_style(id))
 }
 
-/// A spawn of one CATALOG design with this spawn's own section patches, in
-/// the style its block hull names ([`hull_style`]).
-///
-/// # Panics
-/// `id` is not a shipped ship.
+/// A spawn of one CATALOG design with this spawn's own section patches.
 pub(crate) fn patched_design(
     id: &str,
     patches: impl IntoIterator<Item = (SectionId, SpaceshipSectionConfigPatch)>,
 ) -> ShipDesignSource {
     ShipDesignSource::Prototype {
         id: id.into(),
-        style: Some(hull_style(id).to_string()),
         section_patches: patches.into_iter().collect(),
     }
 }
@@ -197,13 +192,11 @@ pub(crate) fn patched_section(
     match design {
         ShipDesignSource::Prototype {
             id,
-            style,
             mut section_patches,
         } => {
             section_patches.insert(section.to_string(), patch);
             ShipDesignSource::Prototype {
                 id,
-                style,
                 section_patches,
             }
         }
@@ -248,10 +241,10 @@ pub(crate) fn turret_magazine(rounds: u32) -> SpaceshipSectionConfigPatch {
     }
 }
 
-/// The sound set every shipped design carries. These sounds belong to the
-/// game rather than to one hull, so they are authored once here.
-pub(crate) fn default_presentation(assets: &BaseContentAssets) -> ShipPresentationConfig {
-    ShipPresentationConfig {
+/// The voice every shipped design carries. These sounds belong to the game
+/// rather than to one hull, so they are authored once here.
+pub(crate) fn default_voice(assets: &BaseContentAssets) -> ShipVoice {
+    ShipVoice {
         collapse_sound: Some(assets.ship_collapse_sound.clone()),
         lock_on_sound: Some(assets.ship_lock_on_sound.clone()),
         lock_off_sound: Some(assets.ship_lock_off_sound.clone()),
@@ -264,31 +257,25 @@ pub(crate) fn default_presentation(assets: &BaseContentAssets) -> ShipPresentati
         kill_confirm_sound: Some(assets.ship_kill_confirm_sound.clone()),
         torpedo_closing_sound: Some(assets.ship_torpedo_closing_sound.clone()),
         rcs_loop_sound: Some(assets.ship_rcs_loop_sound.clone()),
-        ..ShipPresentationConfig::default()
+        ..ShipVoice::default()
     }
 }
 
 /// The waystation's hull, for the station catalog: the block hull with the
-/// skin, the style and the voice every shipped design carries.
+/// voice every shipped design carries.
 pub(crate) fn waystation_hull(assets: &BaseContentAssets) -> ShipDesign {
     block_hull(assets, block::waystation())
 }
 
-/// A BLOCK hull as a design: its section list, a derived skin, the style it
-/// wears and the shipped voice.
+/// A BLOCK hull as a design: its section list and the shipped voice.
 fn block_hull(assets: &BaseContentAssets, design: block::BlockShip) -> ShipDesign {
-    let style = design.style.to_string();
-    let mut presentation = default_presentation(assets);
-    presentation.style = Some(style);
     ShipDesign {
         sections: design.sections(),
-        presentation,
-        ..Default::default()
+        voice: default_voice(assets),
     }
 }
 
-/// One catalog entry over a BLOCK hull: the entry above plus the two fields a
-/// cell-built hull carries, a derived skin and the style it wears.
+/// One catalog entry over a BLOCK hull.
 fn block_ship(
     assets: &BaseContentAssets,
     id: &str,

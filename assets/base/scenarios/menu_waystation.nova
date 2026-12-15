@@ -22,7 +22,8 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
-        design = prototype(id = "base/light_freighter", style = "base/civilian"),
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
         controller = ai(orbit = authored("menu_planetoid")),
         initial_velocity = (0, 0, 0),
         inventory = {},
@@ -38,7 +39,8 @@ scenario base/menu_waystation {
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
-        design = prototype(id = "base/light_freighter", style = "base/civilian"),
+        design = prototype(id = "base/light_freighter"),
+        look = { style = "base/civilian" },
         controller = ai(orbit = authored("menu_planetoid")),
         initial_velocity = (0, 0, 0),
         inventory = {},

@@ -130,6 +130,7 @@ fn ship_object(
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(design),
             ..default()
         }),

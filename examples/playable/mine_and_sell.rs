@@ -181,6 +181,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(spar()),
             allegiance: Some(Allegiance::Neutral),
             inventory: ShipInventoryStock::new(

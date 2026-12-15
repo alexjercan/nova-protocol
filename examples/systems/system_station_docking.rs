@@ -338,6 +338,7 @@ fn station(
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             advancement: waystation::ADVANCEMENT,

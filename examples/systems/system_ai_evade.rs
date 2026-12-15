@@ -254,7 +254,10 @@ fn evade_range(
                         dev_fixtures::skiff(),
                         escort,
                         pointed,
-                        threat.clone(),
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/salvage"),
+                            ..threat.clone()
+                        },
                     ),
                     ship(
                         PICKET_ID,
@@ -270,7 +273,10 @@ fn evade_range(
                         dev_fixtures::skiff(),
                         capital,
                         pointed,
-                        threat,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/salvage"),
+                            ..threat
+                        },
                     ),
                     ship(
                         WARSHIP_ID,
@@ -278,7 +284,10 @@ fn evade_range(
                         dev_fixtures::warship(),
                         capital + approach,
                         Quat::IDENTITY,
-                        mover,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/armoured"),
+                            ..mover
+                        },
                     ),
                 ],
                 ThreePointRig::around("ai evade", Meters3::ZERO, 40.0).actions(),

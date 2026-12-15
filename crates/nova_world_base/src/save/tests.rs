@@ -851,6 +851,36 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         ron::to_string(&saved).unwrap()
     );
 
+    let path = folder.path.join("state.1.ron");
+    let current = std::fs::read_to_string(&path).unwrap();
+    let header_bytes = std::fs::read(folder.path.join("world.ron")).unwrap();
+    for (field, old_field) in [("look:", "old_look:"), ("voice:", "presentation:")] {
+        let old_layout = current.replacen(field, old_field, 1);
+        assert_ne!(old_layout, current, "the current save writes {field}");
+        std::fs::write(&path, &old_layout).unwrap();
+        let Err(WorldRefusal::Unreadable(reason)) = open_world(
+            root.path(),
+            "fleet",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        ) else {
+            panic!("a record without {field} opened")
+        };
+        assert!(reason.contains(field.trim_end_matches(':')), "{reason}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), old_layout);
+        assert_eq!(
+            std::fs::read(folder.path.join("world.ron")).unwrap(),
+            header_bytes
+        );
+    }
+
     let mut doubled = state(2, 750);
     let mut twin = saved.player.fleet[0].clone();
     twin.id = EntityId("c_0_0_0_cluster_station_0_escort_2".to_string());

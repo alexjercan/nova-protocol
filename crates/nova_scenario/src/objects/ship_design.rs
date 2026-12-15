@@ -2,9 +2,10 @@
 //! spawned by id.
 //!
 //! A [`ShipDesign`] owns what is intrinsic to a build - its placed sections,
-//! how far it must be dismantled before it collapses, the look and the voice
-//! it wears - and a scenario spawn owns the rest (where it sits, who drives
-//! it, which side it is on, what it is PERMITTED to do).
+//! how far it must be dismantled before it collapses, the voice it speaks to
+//! its pilot with - and a scenario spawn owns the rest (where it sits, who
+//! drives it, which side it is on, what it is PERMITTED to do, and the
+//! [`ShipLook`] it wears).
 //!
 //! Design, not hull: `Hull` is already a section KIND, and a design is made of
 //! hull sections among others.
@@ -30,7 +31,7 @@ pub mod prelude {
     pub use super::{
         resolve_ship_design, section_id_errors, GameShipDesigns, ResolvedSection,
         ResolvedShipDesign, ShipDesign, ShipDesignError, ShipDesignId, ShipDesignPrototype,
-        ShipDesignSource, ShipPresentation, ShipPresentationConfig, HULL_SECTION_CARGO_G,
+        ShipDesignSource, ShipLook, ShipPresentation, ShipVoice, HULL_SECTION_CARGO_G,
     };
 }
 
@@ -82,13 +83,13 @@ pub struct ShipDesign {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub sections: Vec<SpaceshipSectionConfig>,
-    /// What this design looks like and sounds like.
-    #[cfg_attr(feature = "serde", serde(default))]
-    pub presentation: ShipPresentationConfig,
+    /// What this design sounds like. Its look belongs to each spawn
+    /// ([`ShipLook`]).
+    pub voice: ShipVoice,
 }
 
-/// What a design LOOKS like and SOUNDS like: the derived skin, and the
-/// feedback voice the hull speaks to its pilot with.
+/// What a design SOUNDS like: the feedback voice the hull speaks to its pilot
+/// with. The look is the spawn's ([`ShipLook`]).
 ///
 /// The voice used to live on the controller section, on the theory that the
 /// computer is what talks to the pilot. A controller is attitude hardware, and
@@ -99,28 +100,8 @@ pub struct ShipDesign {
 /// than falling back to another ship's.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
-pub struct ShipPresentationConfig {
-    /// The LOOK the derived skin wears, by style id: the material of each
-    /// surface role plus the decoration scattered over it. See
-    /// `ShipStyleConfig`.
-    ///
-    /// `None` (omit the field) is the undressed derivation - built-in plate
-    /// colours and no greebles. A style named here must be in the style
-    /// catalog: the design lint refuses an unknown id, and `ShipStyle::resolve`
-    /// panics on one.
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    pub style: Option<String>,
-    /// The faction palette the skin wears over its style: the palette id and
-    /// which of its finishes. Written by the world generator from the
-    /// civilization that built the hull, so a bought or saved hull keeps it.
-    ///
-    /// `None` (omit the field) is the style's own palette and greebles, the
-    /// look of start hulls, scenario ships and the editor. A palette named
-    /// here must be in the palette catalog and needs a style: the design lint
-    /// refuses an unknown id and a palette with no style.
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
-    pub palette: Option<ShipPaletteConfig>,
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ShipVoice {
     /// The sound this design makes when it COLLAPSES - the moment it stops
     /// being a ship and becomes wreckage, which is one event however many
     /// frames the sections then take to peel away.
@@ -129,76 +110,106 @@ pub struct ShipPresentationConfig {
     /// hull failing is not a section failing loudly: it is the spine going,
     /// and the only thing that knows how big that is is the ship.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub collapse_sound: Option<AssetRef<AudioSource>>,
     /// Lock acquired (once per radar gesture).
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub lock_on_sound: Option<AssetRef<AudioSource>>,
     /// Lock cleared (tap-clear).
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub lock_off_sound: Option<AssetRef<AudioSource>>,
     /// Radar hold denied - the ship has no LOCK capability.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub radar_deny_sound: Option<AssetRef<AudioSource>>,
     /// Held radar gesture re-designated to a new target.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub radar_retarget_sound: Option<AssetRef<AudioSource>>,
     /// Weapons safety re-engaged (hot -> cold edge).
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub safety_on_sound: Option<AssetRef<AudioSource>>,
     /// A hostile has this ship in its combat lock - the threat alarm.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub warn_lock_sound: Option<AssetRef<AudioSource>>,
     /// A magazine ran dry - the cockpit GAUGE, as distinct from the gun's own
     /// dead-trigger click out on the mount.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub ammo_dry_sound: Option<AssetRef<AudioSource>>,
     /// The hull is critical - ONE alarm, on the falling edge through
     /// [`warn_hull_fraction`](Self::warn_hull_fraction).
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub warn_hull_sound: Option<AssetRef<AudioSource>>,
     /// The kill stinger: this ship's torpedo blast reached a hull that was
     /// defeated right after. Played once per defeated hull, for the player's
     /// ship only.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub kill_confirm_sound: Option<AssetRef<AudioSource>>,
     /// The closing tone: one tick, repeated faster as this ship's soonest
     /// torpedo on its locked target nears impact, from 8 s out. For the
     /// player's ship only.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub torpedo_closing_sound: Option<AssetRef<AudioSource>>,
     /// The hull fraction the alarm above fires at, clamped to `0..=1`.
     ///
     /// A SHIP decision, and the reason it is authored at all: a cheap civilian
     /// build may warn late, or (at `0.0`) never warn until there is nothing
     /// left.
-    #[cfg_attr(
-        feature = "serde",
-        serde(skip_serializing_if = "is_default_warn_hull_fraction")
-    )]
     pub warn_hull_fraction: f32,
     /// RCS fine-adjust LOOP: sustained while the ship burns the RCS
     /// primitive, unlike the one-shots above.
     #[reflect(ignore)]
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub rcs_loop_sound: Option<AssetRef<AudioSource>>,
 }
 
-impl Default for ShipPresentationConfig {
+impl Default for ShipVoice {
     fn default() -> Self {
         Self {
-            style: None,
-            palette: None,
             collapse_sound: None,
             lock_on_sound: None,
             lock_off_sound: None,
@@ -216,18 +227,18 @@ impl Default for ShipPresentationConfig {
     }
 }
 
-impl ShipPresentationConfig {
+impl ShipVoice {
     /// The base fleet's cockpit voice, for a hull built in Rust rather than
     /// authored in a mod: every cue the catalog ships name, at the base
-    /// content's asset paths. `style` stays the default, so a
-    /// caller spells its look on top with `..Self::base_voice()`.
+    /// content's asset paths, at the default hull alarm. A caller changes a
+    /// cue on top with `..Self::base_voice()`.
     ///
     /// AUTHORED-OR-SILENT is the rule, and this is how an example, a bench
     /// fixture or a generated hull authors it in one line instead of ten -
     /// the ten it forgets are a ship whose radar never beeps and whose RCS
     /// never hisses, which reads as a broken scene rather than a mute hull.
-    /// A mod's own designs author their voice in RON and never come through
-    /// here.
+    /// A mod's own designs author their voice in RON ([`ShipPresentation`])
+    /// and never come through here.
     pub fn base_voice() -> Self {
         Self {
             collapse_sound: Some(AssetRef::from("base/sounds/destroy_ship.wav")),
@@ -249,7 +260,7 @@ impl ShipPresentationConfig {
 
 /// The RON voice of a `.nova` ship or station, keyed by its id: what the
 /// `.nova` hull blueprint leaves out. The projection composes it into the
-/// design's [`ShipPresentationConfig`].
+/// design's [`ShipVoice`].
 ///
 /// It has no style or palette: the spawn, start role or faction profile names
 /// the style. An id that is both a `.nova` ship and a `.nova` station takes
@@ -261,75 +272,75 @@ pub struct ShipPresentation {
     /// The `.nova` ship or station id it dresses.
     pub id: String,
     /// The hull fraction the hull alarm fires at; see
-    /// [`ShipPresentationConfig::warn_hull_fraction`]. Required.
+    /// [`ShipVoice::warn_hull_fraction`]. Required.
     pub warn_hull_fraction: f32,
-    /// See [`ShipPresentationConfig::collapse_sound`].
+    /// See [`ShipVoice::collapse_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub collapse_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::lock_on_sound`].
+    /// See [`ShipVoice::lock_on_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub lock_on_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::lock_off_sound`].
+    /// See [`ShipVoice::lock_off_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub lock_off_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::radar_deny_sound`].
+    /// See [`ShipVoice::radar_deny_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub radar_deny_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::radar_retarget_sound`].
+    /// See [`ShipVoice::radar_retarget_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub radar_retarget_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::safety_on_sound`].
+    /// See [`ShipVoice::safety_on_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub safety_on_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::warn_lock_sound`].
+    /// See [`ShipVoice::warn_lock_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub warn_lock_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::ammo_dry_sound`].
+    /// See [`ShipVoice::ammo_dry_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub ammo_dry_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::warn_hull_sound`].
+    /// See [`ShipVoice::warn_hull_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub warn_hull_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::kill_confirm_sound`].
+    /// See [`ShipVoice::kill_confirm_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub kill_confirm_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::torpedo_closing_sound`].
+    /// See [`ShipVoice::torpedo_closing_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub torpedo_closing_sound: Option<AssetRef<AudioSource>>,
-    /// See [`ShipPresentationConfig::rcs_loop_sound`].
+    /// See [`ShipVoice::rcs_loop_sound`].
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -338,13 +349,9 @@ pub struct ShipPresentation {
 }
 
 impl ShipPresentation {
-    /// The voice of `config` under `id`. `None` when `config` names a style
-    /// or a palette: a presentation carries neither, so a split that kept
-    /// only the voice would lose the look.
-    pub fn of(id: impl Into<String>, config: &ShipPresentationConfig) -> Option<Self> {
-        let ShipPresentationConfig {
-            style,
-            palette,
+    /// `voice` under `id`.
+    pub fn of(id: impl Into<String>, voice: &ShipVoice) -> Self {
+        let ShipVoice {
             warn_hull_fraction,
             collapse_sound,
             lock_on_sound,
@@ -358,8 +365,8 @@ impl ShipPresentation {
             kill_confirm_sound,
             torpedo_closing_sound,
             rcs_loop_sound,
-        } = config.clone();
-        (style.is_none() && palette.is_none()).then(|| Self {
+        } = voice.clone();
+        Self {
             id: id.into(),
             warn_hull_fraction,
             collapse_sound,
@@ -374,12 +381,11 @@ impl ShipPresentation {
             kill_confirm_sound,
             torpedo_closing_sound,
             rcs_loop_sound,
-        })
+        }
     }
 
-    /// The design presentation this voice gives: no style and no palette,
-    /// which the spawn sets.
-    pub fn config(&self) -> ShipPresentationConfig {
+    /// The design voice this presentation gives.
+    pub fn voice(&self) -> ShipVoice {
         let Self {
             id: _,
             warn_hull_fraction,
@@ -396,9 +402,7 @@ impl ShipPresentation {
             torpedo_closing_sound,
             rcs_loop_sound,
         } = self.clone();
-        ShipPresentationConfig {
-            style: None,
-            palette: None,
+        ShipVoice {
             warn_hull_fraction,
             collapse_sound,
             lock_on_sound,
@@ -416,11 +420,54 @@ impl ShipPresentation {
     }
 }
 
-/// `skip_serializing_if` for the hull-alarm threshold, so only a design that
-/// actually chose a different one writes it.
-#[cfg(feature = "serde")]
-fn is_default_warn_hull_fraction(fraction: &f32) -> bool {
-    *fraction == DEFAULT_WARN_HULL_FRACTION
+/// What one spawn of a ship or station WEARS: the derived skin's style and the
+/// faction palette over it. The spawn owns it, not the design, so one hull
+/// spawns in any look and its [`ShipVoice`] stays the design's.
+///
+/// Appearance only: nothing in gameplay reads it. An authored spawn names a
+/// style or none; the world generator also writes the palette of the
+/// civilization that built a hull, and a save keeps both with the spawn.
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ShipLook {
+    /// The style the derived skin wears, by id: the material of each surface
+    /// role plus the decoration scattered over it. See `ShipStyleConfig`.
+    ///
+    /// `None` is the undressed derivation: built-in plate colours and no
+    /// greebles, a valid look. A named style must be in the style catalog:
+    /// lint and load refuse an unknown id.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub style: Option<String>,
+    /// The faction palette the skin wears over its style: the palette id and
+    /// which of its finishes. The world generator writes it from the
+    /// civilization that built the hull; an authored spawn names none.
+    ///
+    /// `None` is the style's own palette. A named palette must be in the
+    /// palette catalog and needs a style.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub palette: Option<ShipPaletteConfig>,
+}
+
+impl ShipLook {
+    /// The look that wears `style` and no palette.
+    pub fn styled(style: impl Into<String>) -> Self {
+        Self {
+            style: Some(style.into()),
+            palette: None,
+        }
+    }
+
+    /// Whether it names neither a style nor a palette: the undressed hull.
+    pub fn is_bare(&self) -> bool {
+        self.style.is_none() && self.palette.is_none()
+    }
 }
 
 /// One authored design in the catalog: an id, a name, and the design it is.
@@ -451,6 +498,7 @@ pub struct ShipDesignPrototype {
 /// copies of the same corvette just to harden one engine.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 // Inline carries a whole section list next to Prototype's small id, and boxing
 // it cannot compile here because the enum derives Reflect and bevy_reflect 0.19
 // has no Reflect impl for Box<T>. Spawn-time config data, not per-frame state -
@@ -468,14 +516,6 @@ pub enum ShipDesignSource {
     Prototype {
         /// The catalog id, resolved against [`GameShipDesigns`].
         id: ShipDesignId,
-        /// The style this spawn wears over the design's own, or `None` for
-        /// the design's own. A `.nova` hull names no style, so a spawn of one
-        /// with `None` wears the undressed derivation.
-        #[cfg_attr(
-            feature = "serde",
-            serde(default, skip_serializing_if = "Option::is_none")
-        )]
-        style: Option<String>,
         /// Per-section patches keyed by the design's own section ids. Empty by
         /// default, which authored files omit; an id no section carries is a
         /// content lint error.
@@ -498,16 +538,6 @@ impl ShipDesignSource {
     pub fn prototype(id: impl Into<ShipDesignId>) -> Self {
         Self::Prototype {
             id: id.into(),
-            style: None,
-            section_patches: BTreeMap::new(),
-        }
-    }
-
-    /// A prototype reference with nothing patched that wears `style`.
-    pub fn styled_prototype(id: impl Into<ShipDesignId>, style: impl Into<String>) -> Self {
-        Self::Prototype {
-            id: id.into(),
-            style: Some(style.into()),
             section_patches: BTreeMap::new(),
         }
     }
@@ -560,8 +590,8 @@ pub struct ResolvedSection {
 pub struct ResolvedShipDesign {
     /// The placed, finished sections.
     pub sections: Vec<ResolvedSection>,
-    /// The design's look and voice.
-    pub presentation: ShipPresentationConfig,
+    /// The design's voice.
+    pub voice: ShipVoice,
 }
 
 /// Cargo mass one hull section gives a ship's hold, in grams.
@@ -697,17 +727,16 @@ pub fn resolve_ship_design(
 ) -> (ResolvedShipDesign, Vec<ShipDesignError>) {
     let mut errors = Vec::new();
     let empty = BTreeMap::new();
-    let (design, style, patches) = match source {
-        ShipDesignSource::Inline(design) => (Some(design), None, &empty),
+    let (design, patches) = match source {
+        ShipDesignSource::Inline(design) => (Some(design), &empty),
         ShipDesignSource::Prototype {
             id,
-            style,
             section_patches,
         } => match designs.get_design(id) {
-            Some(prototype) => (Some(&prototype.design), style.as_ref(), section_patches),
+            Some(prototype) => (Some(&prototype.design), section_patches),
             None => {
                 errors.push(ShipDesignError::UnknownDesign(id.clone()));
-                (None, style.as_ref(), section_patches)
+                (None, section_patches)
             }
         },
     };
@@ -723,11 +752,8 @@ pub fn resolve_ship_design(
 
     let mut resolved = ResolvedShipDesign {
         sections: Vec::with_capacity(design.sections.len()),
-        presentation: design.presentation.clone(),
+        voice: design.voice.clone(),
     };
-    if let Some(style) = style {
-        resolved.presentation.style = Some(style.clone());
-    }
 
     for section in &design.sections {
         let Some(mut config) = section.source.resolve(Some(sections)).cloned() else {

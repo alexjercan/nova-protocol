@@ -179,6 +179,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         Quat::IDENTITY,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             inventory: stock(TENDER_STOCK),
             credits: TENDER_CREDITS,
@@ -192,6 +193,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         facing_back,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(depot()),
             allegiance: Some(Allegiance::Neutral),
             inventory: stock(DEPOT_STOCK),
@@ -207,6 +209,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         facing_back,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             allegiance: Some(Allegiance::Player),
             inventory: stock(HAULER_STOCK),

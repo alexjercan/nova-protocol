@@ -143,6 +143,7 @@ fn spawn_ship(app: &mut App, design: &str, at: Vec3) -> Entity {
         .spawn((
             Transform::from_translation(at),
             spaceship_scenario_object(SpaceshipConfig {
+                look: Default::default(),
                 design: ShipDesignSource::prototype(design),
                 controller: SpaceshipController::None,
                 initial_velocity: MetersPerSecond3::ZERO,

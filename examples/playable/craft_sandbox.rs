@@ -125,6 +125,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         station_void::tender_berth(STATION_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: station_void::stock(&HOLD),
             credits: CREDITS,

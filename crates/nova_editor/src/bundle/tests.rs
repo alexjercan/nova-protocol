@@ -9,7 +9,7 @@ use nova_scenario::prelude::{
     AnchorConfig, BaseScenarioObjectConfig, CinematicActionConfig, EntityFilterConfig, EventConfig,
     EventFilterConfig, InterfaceFeatureType, NextScenarioActionConfig, ObjectiveActionConfig,
     OutcomeActionConfig, PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind,
-    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, SpaceshipConfig,
+    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipLook, SpaceshipConfig,
 };
 use nova_ship::prelude::SectionConfigPatch;
 
@@ -120,11 +120,17 @@ fn scenario(actions: Vec<EventActionConfig>) -> Content {
 fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     let items = vec![
         design("ship_1"),
-        scenario(vec![spawn(instance(
-            "player_spaceship",
-            ShipDesignSource::styled_prototype(design_id(SAVED_ID, "ship_1").as_str(), "worn"),
-            SpaceshipController::Player(PlayerControllerConfig::default()),
-        ))]),
+        scenario(vec![spawn({
+            let mut object = instance(
+                "player_spaceship",
+                ShipDesignSource::prototype(design_id(SAVED_ID, "ship_1").as_str()),
+                SpaceshipController::Player(PlayerControllerConfig::default()),
+            );
+            if let ScenarioObjectKind::Spaceship(ship) = &mut object.kind {
+                ship.look = ShipLook::styled("worn");
+            }
+            object
+        })]),
     ];
 
     let lifted = lift_content(&items).expect("the file carries a scenario");

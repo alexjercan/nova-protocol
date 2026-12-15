@@ -21,7 +21,7 @@ use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
     ShipDesignSource, StationDesign, StationDesignId, StationDesignPrototype,
 };
-use nova_ship::prelude::{GameSections, GameStyles};
+use nova_ship::prelude::GameSections;
 
 use crate::scenario::{ship_design, LoweredFleet, LoweredShip, SANDBOX_ID};
 
@@ -125,7 +125,6 @@ pub(crate) fn station_faults(
     design: &StationDesignPrototype,
     sections: &GameSections,
     items: &GameItems,
-    styles: &GameStyles,
     research: &GameResearchTree,
 ) -> Vec<String> {
     let lead = format!("station '{}': ", design.id);
@@ -134,7 +133,6 @@ pub(crate) fn station_faults(
         &design.design,
         &KnownSections::from_configs(&sections.0),
         items,
-        styles,
         research,
         LINT_SOURCE,
     )
@@ -164,27 +162,21 @@ pub(crate) fn short_fault(fault: &str) -> &str {
 pub(crate) struct StationCatalogs<'w> {
     sections: Option<Res<'w, GameSections>>,
     items: Option<Res<'w, GameItems>>,
-    styles: Option<Res<'w, GameStyles>>,
     research: Option<Res<'w, GameResearchTree>>,
 }
 
 impl StationCatalogs<'_> {
     /// Hand `read` the section, item and style catalogs and the research
     /// tree, or empty ones in a rig that merged none.
-    fn with<R>(
-        &self,
-        read: impl FnOnce(&GameSections, &GameItems, &GameStyles, &GameResearchTree) -> R,
-    ) -> R {
-        let (no_sections, no_items, no_styles, no_research) = (
+    fn with<R>(&self, read: impl FnOnce(&GameSections, &GameItems, &GameResearchTree) -> R) -> R {
+        let (no_sections, no_items, no_research) = (
             GameSections::default(),
             GameItems::default(),
-            GameStyles::default(),
             GameResearchTree::default(),
         );
         read(
             self.sections.as_deref().unwrap_or(&no_sections),
             self.items.as_deref().unwrap_or(&no_items),
-            self.styles.as_deref().unwrap_or(&no_styles),
             self.research.as_deref().unwrap_or(&no_research),
         )
     }
@@ -192,7 +184,7 @@ impl StationCatalogs<'_> {
     /// Hand `read` the catalogs a sandbox station spawn's stock is cut
     /// against, or empty ones in a rig that merged none.
     pub(crate) fn with_stock<R>(&self, read: impl FnOnce(StationStock<'_>) -> R) -> R {
-        self.with(|sections, items, _, research| {
+        self.with(|sections, items, research| {
             read(StationStock {
                 sections,
                 items,
@@ -207,12 +199,12 @@ impl StationCatalogs<'_> {
         &self,
         fleet: &LoweredFleet,
     ) -> Vec<(StationDesignPrototype, Vec<String>)> {
-        self.with(|sections, items, styles, research| {
+        self.with(|sections, items, research| {
             fleet
                 .stations()
                 .map(|ship| {
                     let design = station_design(ship, research);
-                    let faults = station_faults(&design, sections, items, styles, research);
+                    let faults = station_faults(&design, sections, items, research);
                     (design, faults)
                 })
                 .collect()
@@ -236,14 +228,8 @@ impl StationCatalogs<'_> {
     /// The faults of ONE lowered ship's station design: what the inspector's
     /// Station Check row reads.
     pub(crate) fn faults_of(&self, ship: &LoweredShip) -> Vec<String> {
-        self.with(|sections, items, styles, research| {
-            station_faults(
-                &station_design(ship, research),
-                sections,
-                items,
-                styles,
-                research,
-            )
+        self.with(|sections, items, research| {
+            station_faults(&station_design(ship, research), sections, items, research)
         })
     }
 }

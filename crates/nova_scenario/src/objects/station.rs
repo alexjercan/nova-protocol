@@ -70,7 +70,8 @@ use nova_ship::prelude::{
 use crate::objects::{
     parked_hulls::prelude::{freeze_parked_hulls, FrozenParkedHull, PendingParkedHulls},
     ship_design::prelude::{
-        resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource, HULL_SECTION_CARGO_G,
+        resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource, ShipLook,
+        HULL_SECTION_CARGO_G,
     },
     spaceship::{
         derelict_keeps_live,
@@ -456,6 +457,13 @@ pub struct StationConfig {
     pub market: Option<AuthoredStationMarket>,
     /// The design: a catalog design by id, or one written inline.
     pub design: StationDesignSource,
+    /// What this spawn wears. Absent is the undressed hull, a valid look; a
+    /// generated station wears its civilization's station style and palette.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "ShipLook::is_bare")
+    )]
+    pub look: ShipLook,
     /// This station's advancement, in `[0, 1]`: what the credit refill and
     /// generation read. A generated station writes its civilization's.
     pub advancement: f32,
@@ -532,6 +540,7 @@ pub fn station_scenario_object(
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
             design: hull,
+            look: config.look.clone(),
             controller: if living {
                 station_ai()
             } else {

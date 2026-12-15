@@ -106,14 +106,7 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
         ]
     );
     assert!(
-        station_faults(
-            &design,
-            &sections,
-            &items,
-            &GameStyles::default(),
-            &GameResearchTree::default()
-        )
-        .is_empty(),
+        station_faults(&design, &sections, &items, &GameResearchTree::default()).is_empty(),
         "the station lint takes it"
     );
 }
@@ -133,16 +126,11 @@ fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
     }
     .of(&ship);
     assert_eq!(stock.stacks().count(), 0);
-    let faults: Vec<String> = station_faults(
-        &design,
-        &sections,
-        &items,
-        &GameStyles::default(),
-        &GameResearchTree::default(),
-    )
-    .iter()
-    .map(|fault| short_fault(fault).to_string())
-    .collect();
+    let faults: Vec<String> =
+        station_faults(&design, &sections, &items, &GameResearchTree::default())
+            .iter()
+            .map(|fault| short_fault(fault).to_string())
+            .collect();
     assert_eq!(faults, ["hull has no Hull section"]);
 }
 
@@ -152,16 +140,10 @@ fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
 fn a_drive_a_missing_port_or_a_missing_computer_refuses_the_station() {
     let short = |parts: &[&str]| -> Vec<String> {
         let design = station_design(&marked(parts), &GameResearchTree::default());
-        station_faults(
-            &design,
-            &sections(),
-            &items(),
-            &GameStyles::default(),
-            &GameResearchTree::default(),
-        )
-        .iter()
-        .map(|fault| short_fault(fault).to_string())
-        .collect()
+        station_faults(&design, &sections(), &items(), &GameResearchTree::default())
+            .iter()
+            .map(|fault| short_fault(fault).to_string())
+            .collect()
     };
 
     assert_eq!(

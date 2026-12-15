@@ -13,7 +13,6 @@
 //! What it holds, and nothing else:
 //!
 //! - [`catalog_ship`]: a shipped hull from the catalog, clad as it ships;
-//!   [`clad`], the same cladding over a hand-built cell list; and
 //!   [`cell_section`], the id of the section one block hull carries at a cell.
 //! - [`NearField`]: near-field asteroid dressing, close enough to the subject to
 //!   actually be in frame.
@@ -47,7 +46,7 @@ use nova_protocol::prelude::*;
 /// There is exactly one set of coordinates, and it is the one the game ships.
 ///
 /// Private: structure alone is not a ship a scene should spawn. Take a whole
-/// catalog entry with [`catalog_ship`], or clad your own cells with [`clad`].
+/// catalog entry with [`catalog_ship`].
 fn catalog_hull(ships: &GameShipDesigns, hull: &str) -> Vec<SpaceshipSectionConfig> {
     ships
         .get_design(&hull.into())
@@ -58,7 +57,7 @@ fn catalog_hull(ships: &GameShipDesigns, hull: &str) -> Vec<SpaceshipSectionConf
 }
 
 /// The shipped hull WHOLE: its sections plus everything else the catalog entry
-/// says about it - the derived skin, the style that skin wears, its collapse
+/// says about it - its structure, collapse
 /// threshold and its collapse sound.
 ///
 /// This is what a scene should spawn. A `ShipDesign { sections, ..default() }`
@@ -74,24 +73,6 @@ pub fn catalog_ship(ships: &GameShipDesigns, hull: &str) -> ShipDesign {
         .unwrap_or_else(|| panic!("catalog_ship: unknown ship '{hull}'"))
         .design
         .clone()
-}
-
-/// A hand-built cell list, clad: the same derived skin a catalog block hull
-/// wears, in the named style.
-///
-/// For the scenes that author their own structure rather than taking a
-/// shipped one. The style is required rather than defaulted, because an
-/// unnamed style is the undressed derivation - plate colours and no greebles -
-/// and that is a look no shipped ship has.
-pub fn clad(sections: Vec<SpaceshipSectionConfig>, style: &str) -> ShipDesign {
-    ShipDesign {
-        sections,
-        presentation: ShipPresentationConfig {
-            style: Some(style.to_string()),
-            ..default()
-        },
-        ..default()
-    }
 }
 
 /// Give every weapon section of `design` a hard magazine of nothing: the guns

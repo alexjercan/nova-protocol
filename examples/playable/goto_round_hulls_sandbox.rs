@@ -140,6 +140,7 @@ fn waystation(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
             advancement: waystation::ADVANCEMENT,
@@ -159,6 +160,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             ..default()
         },
@@ -169,6 +171,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         PARKED_POSITION,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             allegiance: Some(Allegiance::Neutral),
             ..default()

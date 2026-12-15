@@ -213,7 +213,12 @@ fn setup_range(
         "station probe: the yard has {} port(s) and a {:.0} m clearance",
         layout.ports, layout.clearance.0
     );
-    commands.trigger(LoadScenario(orbit_range(&game_assets, &sections, yard)));
+    commands.trigger(LoadScenario(orbit_range(
+        &game_assets,
+        &sections,
+        yard,
+        layout.look,
+    )));
 }
 
 /// Where the station starts, engine units: on +X of the planet, which puts
@@ -229,6 +234,7 @@ fn orbit_range(
     game_assets: &GameAssets,
     sections: &GameSections,
     yard: GeneratedStation,
+    look: ShipLook,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -257,6 +263,7 @@ fn orbit_range(
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Inline(yard.design),
+            look,
             advancement: yard.advancement,
             inventory: yard.inventory,
             credits: yard.credits,

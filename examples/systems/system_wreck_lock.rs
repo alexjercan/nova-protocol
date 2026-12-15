@@ -236,6 +236,7 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
 fn derelict(sections: &GameSections) -> SpaceshipConfig {
     let _ = sections;
     SpaceshipConfig {
+        look: ShipLook::styled("base/salvage"),
         design: ShipDesignSource::Inline(dev_fixtures::skiff()),
         controller: SpaceshipController::None,
         allegiance: Some(Allegiance::Neutral),

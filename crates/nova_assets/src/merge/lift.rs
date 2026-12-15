@@ -1080,8 +1080,7 @@ fn whole_degrees(degrees: f32) -> f64 {
 /// form. A rotation lifts as the YXZ Euler degrees the projection reads.
 ///
 /// # Errors
-/// The design names a style or a palette, which the spawn names, or a
-/// section is inline or patched, which a blueprint cannot state.
+/// A section is inline or patched, which a blueprint cannot state.
 pub fn split_hull(
     id: &str,
     name: &str,
@@ -1094,8 +1093,7 @@ pub fn split_hull(
     String,
 > {
     use nova_scenario::prelude::{SectionSource, ShipPresentation};
-    let presentation = ShipPresentation::of(id, &design.presentation)
-        .ok_or_else(|| format!("hull '{id}' names a style or a palette; the spawn names them"))?;
+    let presentation = ShipPresentation::of(id, &design.voice);
     let sections = design
         .sections
         .iter()

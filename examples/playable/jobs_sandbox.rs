@@ -152,6 +152,7 @@ fn wreck() -> ScenarioObjectConfig {
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::spar()),
             allegiance: Some(Allegiance::Neutral),
             inventory: station_void::stock(&[("base/HullPlate", RECOVER_COUNT)]),

@@ -333,6 +333,7 @@ fn the_battery(
         // gauge only exists for a section that carries a `SectionAmmo`, so a
         // rig with unlimited guns has nothing for this lesson to photograph.
         player_hull,
+        ShipLook::default(),
         ShipInventoryStock::new([("base/PdcRound".into(), PDC_RESERVE)]),
     );
 
@@ -350,6 +351,7 @@ fn the_battery(
                 SpaceshipController::None,
                 Some(Allegiance::Enemy),
                 dev_fixtures::cleanup_leader(),
+                ShipLook::styled("base/salvage"),
                 ShipInventoryStock::new([]),
             )
         })

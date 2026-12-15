@@ -904,7 +904,6 @@ pub fn register_bundles(
             ship,
             &merged_sections,
             &merged_items,
-            &merged_styles,
             ship.id.as_str(),
         );
         for issue in &found {
@@ -967,7 +966,6 @@ pub fn register_bundles(
             &station.design,
             &merged_sections,
             &merged_items,
-            &merged_styles,
             &merged_research,
             station.id.as_str(),
         );

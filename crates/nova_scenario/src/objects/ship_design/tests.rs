@@ -120,7 +120,6 @@ fn the_spawns_patch_wins_over_the_designs_own() {
     );
     let source = ShipDesignSource::Prototype {
         id: "hauler".into(),
-        style: None,
         section_patches: [(
             "engine_starboard".to_string(),
             SpaceshipSectionConfigPatch {
@@ -168,7 +167,6 @@ fn an_outer_patch_leaves_the_fields_it_does_not_mention() {
     );
     let source = ShipDesignSource::Prototype {
         id: "hauler".into(),
-        style: None,
         section_patches: [(
             "engine_starboard".to_string(),
             SpaceshipSectionConfigPatch {
@@ -291,7 +289,6 @@ fn a_patch_naming_no_section_is_an_error() {
     );
     let source = ShipDesignSource::Prototype {
         id: "corvette".into(),
-        style: None,
         section_patches: [(
             "noze".to_string(),
             SpaceshipSectionConfigPatch {
@@ -378,7 +375,6 @@ fn a_spawn_patch_moves_and_turns_the_placement_it_names() {
     );
     let source = ShipDesignSource::Prototype {
         id: "hauler".into(),
-        style: None,
         section_patches: [(
             "engine_port".to_string(),
             SpaceshipSectionConfigPatch {
@@ -405,34 +401,12 @@ fn a_spawn_patch_moves_and_turns_the_placement_it_names() {
     );
 }
 
-/// A `.nova` hull carries no style: the spawn names the one it wears, and a
-/// spawn that names none leaves the design's own.
-#[test]
-fn a_spawns_style_dresses_the_design_it_spawns() {
-    let designs = designs(
-        "hauler",
-        vec![placed("plate", SectionSource::prototype("plate"))],
-    );
-
-    let (styled, errors) = resolve_ship_design(
-        &ShipDesignSource::styled_prototype("hauler", "test/rust"),
-        &designs,
-        &catalog(),
-    );
-    let (bare, _) =
-        resolve_ship_design(&ShipDesignSource::prototype("hauler"), &designs, &catalog());
-
-    assert!(errors.is_empty(), "{errors:?}");
-    assert_eq!(styled.presentation.style.as_deref(), Some("test/rust"));
-    assert_eq!(bare.presentation.style, None);
-}
-
 /// The base voice names every cue, and every path it names is a file the
 /// base content ships: a typo here is silence at run time, logged once by
 /// the asset server and noticed by nobody.
 #[test]
 fn the_base_voice_names_every_cue_at_a_file_that_exists() {
-    let voice = ShipPresentationConfig::base_voice();
+    let voice = ShipVoice::base_voice();
     let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     for (cue, sound) in [
         ("collapse", &voice.collapse_sound),
@@ -457,7 +431,6 @@ fn the_base_voice_names_every_cue_at_a_file_that_exists() {
             "{cue}: no file at assets/{path}"
         );
     }
-    assert_eq!(voice.style, None);
 }
 
 /// The hold counts resolved hull sections only: two plates and an engine give
