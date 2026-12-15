@@ -78,11 +78,13 @@ use nova_ui::{
 use crate::{
     icons::InterfaceIcons,
     inventory::{
-        category_label, clear_pick_under_rows, duration_text, item_card, list_column,
+        card_facts, category_label, clear_pick_under_rows, duration_text, item_card, list_column,
         spawn_column_head, spawn_dense_cell, InventoryListColumn, InventoryListType,
         InventoryPickType, InventoryRuntime, InventoryShips,
     },
-    observe::{CraftCardView, CraftListView, CraftRowView, CraftStepView, VerbView},
+    observe::{
+        CraftCardView, CraftListView, CraftRowView, CraftStepView, FactView, PlanStepView, VerbView,
+    },
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
     price::{lot_price, unit_price_row, ItemPriceType},
 };
@@ -308,6 +310,7 @@ impl CraftRuntime {
                     category: category_label(row.category),
                     count: format!("x{}", cr_digits(row.units.into())),
                     picked: table.picked.as_ref() == Some(&row.recipe),
+                    facts: card_facts(&row.card),
                 })
                 .collect(),
             queue: self
@@ -325,6 +328,7 @@ impl CraftRuntime {
                 &craft_gate(self.ready),
                 String::new(),
             )?;
+            let totals = card.plan.totals();
             Some(CraftCardView {
                 item: card.presentation.item.name.clone(),
                 verb,
@@ -332,6 +336,18 @@ impl CraftRuntime {
                 max_batches: self.max_batches,
                 field: CRAFT_BATCHES.to_string(),
                 max: CRAFT_MAX.to_string(),
+                recipe: card
+                    .presentation
+                    .recipes
+                    .iter()
+                    .map(PlanStepView::of)
+                    .collect(),
+                plan: card.plan.rows().iter().map(PlanStepView::of).collect(),
+                totals: plan_total_facts(totals.as_deref().map_err(String::as_str))
+                    .iter()
+                    .map(FactView::of)
+                    .collect(),
+                blocked: totals.err(),
             })
         });
         (list, card)
@@ -538,6 +554,26 @@ enum CardPlanType {
     /// The plan cannot run: no CRAFTING PLAN shows; the recipe's red counts
     /// and the totals' hover say why.
     Blocked(CraftBlockerType),
+}
+
+impl CardPlanType {
+    /// The CRAFTING PLAN's rows ([`LivePlan::rows`]); none while the plan
+    /// cannot run.
+    fn rows(&self) -> Vec<RecipePlanStep> {
+        match self {
+            Self::Ready(live) => live.rows(),
+            Self::Blocked(_) => Vec::new(),
+        }
+    }
+
+    /// What Total time and Total cost read: the plan's totals, or why it
+    /// cannot run.
+    fn totals(&self) -> Result<&PlanTotals, String> {
+        match self {
+            Self::Ready(live) => Ok(&live.totals),
+            Self::Blocked(blocker) => Err(blocker_text(blocker)),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1614,6 +1650,17 @@ impl LivePlan {
             totals: PlanTotals::of(plan, recipes, items, site),
         }
     }
+
+    /// The CRAFTING PLAN's rows: the steps nearest first, then the
+    /// purchases.
+    pub(crate) fn rows(&self) -> Vec<RecipePlanStep> {
+        self.steps
+            .iter()
+            .rev()
+            .chain(&self.purchases)
+            .cloned()
+            .collect()
+    }
 }
 
 /// A Hull plan's CRAFTING PLAN: the steps nearest first, then the
@@ -1627,15 +1674,7 @@ pub(crate) fn spawn_parts_plan(area: &mut ChildSpawnerCommands, plan: &PartsPlan
     area.spawn(section_heading("Crafting plan"));
     area.spawn((
         Name::new(CRAFT_CHAIN),
-        recipe_plan(
-            plan.steps
-                .iter()
-                .rev()
-                .chain(&plan.purchases)
-                .cloned()
-                .collect(),
-            RecipePlanColumns::PANEL,
-        ),
+        recipe_plan(plan.rows(), RecipePlanColumns::PANEL),
     ));
 }
 
@@ -1664,29 +1703,34 @@ impl PartsPlanView {
 
 /// Total time and Total cost of a live plan, each hovering its calculation;
 /// `-` with the reason on hover while the plan cannot run, never a zero.
-/// `cost_mark` goes on the cost figure.
-pub(crate) fn spawn_plan_totals(
-    area: &mut ChildSpawnerCommands,
-    totals: Result<&PlanTotals, &str>,
-    cost_mark: impl Bundle,
-) {
-    let (time, cost) = match totals {
-        Ok(totals) => (
+pub(crate) fn plan_total_facts(totals: Result<&PlanTotals, &str>) -> [ItemFact; 2] {
+    match totals {
+        Ok(totals) => [
             ItemFact::new("Total time", craft_time_text(totals.seconds()), "")
                 .tip(totals.time_sheet()),
             ItemFact::new("Total cost", cr_digits(totals.cost_cr), "cr")
                 .credit()
                 .tip(totals.cost_sheet()),
-        ),
-        Err(reason) => (
+        ],
+        Err(reason) => [
             ItemFact::new("Total time", "-", "")
                 .toned(UiColorType::TextSecondary)
                 .tip(TooltipSheet::note("Total time", reason)),
             ItemFact::new("Total cost", "-", "")
                 .toned(UiColorType::TextSecondary)
                 .tip(TooltipSheet::note("Total cost", reason)),
-        ),
-    };
+        ],
+    }
+}
+
+/// Spawn the [`plan_total_facts`] of `totals`; `cost_mark` goes on the cost
+/// figure.
+pub(crate) fn spawn_plan_totals(
+    area: &mut ChildSpawnerCommands,
+    totals: Result<&PlanTotals, &str>,
+    cost_mark: impl Bundle,
+) {
+    let [time, cost] = plan_total_facts(totals);
     spawn_fact(area, &time, ());
     spawn_fact(area, &cost, cost_mark);
 }
@@ -2456,38 +2500,27 @@ fn plan_step(step: &ChainStepView, cards: &LiveCards) -> RecipePlanStep {
 /// nearest first, then the purchases. A plan that cannot run shows none:
 /// the recipe's red counts and the totals' hover say why.
 fn spawn_card_plan(area: &mut ChildSpawnerCommands, card: &CardView) {
-    match &card.plan {
-        CardPlanType::Ready(live) => {
-            let rows: Vec<RecipePlanStep> = live
-                .steps
-                .iter()
-                .rev()
-                .chain(&live.purchases)
-                .cloned()
-                .collect();
-            if !rows.is_empty() {
-                area.spawn(section_heading("Crafting plan"));
-            }
-            area.spawn((
-                Name::new(CRAFT_CHAIN),
-                recipe_plan(rows, RecipePlanColumns::PANEL),
-            ));
-        }
-        CardPlanType::Blocked(_) => {}
+    if let CardPlanType::Blocked(_) = card.plan {
+        return;
     }
+    let rows = card.plan.rows();
+    if !rows.is_empty() {
+        area.spawn(section_heading("Crafting plan"));
+    }
+    area.spawn((
+        Name::new(CRAFT_CHAIN),
+        recipe_plan(rows, RecipePlanColumns::PANEL),
+    ));
 }
 
 /// Total time and Total cost of the live plan, or `-` with the reason.
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, plan: &CardPlanType) {
-    let reason;
-    let totals = match plan {
-        CardPlanType::Ready(live) => Ok(&live.totals),
-        CardPlanType::Blocked(blocker) => {
-            reason = blocker_text(blocker);
-            Err(reason.as_str())
-        }
-    };
-    spawn_plan_totals(foot, totals, Name::new(CRAFT_COST));
+    let totals = plan.totals();
+    spawn_plan_totals(
+        foot,
+        totals.as_deref().map_err(String::as_str),
+        Name::new(CRAFT_COST),
+    );
 }
 
 /// Live work durations show fractional seconds; countdowns still round up.

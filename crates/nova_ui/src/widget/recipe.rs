@@ -227,6 +227,37 @@ impl RecipeNeed {
         }
     }
 
+    /// What a [`recipe_plan`] line prints before the item's name.
+    pub fn plan_count(&self) -> RecipePlanCount {
+        let pending = self.is_pending();
+        let short = self.is_short() && !pending;
+        let tone = if pending {
+            UiColorType::Accent
+        } else if short {
+            UiColorType::Danger
+        } else if self.bought {
+            UiColorType::Accent
+        } else {
+            UiColorType::TextBody
+        };
+        let (text, live_tally) = match self.tally {
+            RecipeTallyType::Availability { have, total, .. } if have < total => {
+                (format!("{have}/{total}"), true)
+            }
+            RecipeTallyType::Have(have) | RecipeTallyType::CountPending { have, .. }
+                if have < self.need =>
+            {
+                (format!("{have}/{}", self.need), true)
+            }
+            _ => (self.need.to_string(), false),
+        };
+        RecipePlanCount {
+            text,
+            tone,
+            tones_name: short || (live_tally && pending),
+        }
+    }
+
     /// Short, with the held, queued and craftable units together reaching the
     /// need: the tile draws amber instead of red.
     fn is_pending(&self) -> bool {
@@ -247,6 +278,20 @@ impl RecipeNeed {
             }
         }
     }
+}
+
+/// What a [`recipe_plan`] line prints before the item's name
+/// ([`RecipeNeed::plan_count`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecipePlanCount {
+    /// The count: the need, or `have/need` while a live tally is short of it.
+    pub text: String,
+    /// The count's tone: [`UiColorType::Danger`] while short,
+    /// [`UiColorType::Accent`] for a shortage the sources cover or a bought
+    /// need, else [`UiColorType::TextBody`].
+    pub tone: UiColorType,
+    /// The ` × ` and the name take the count's tone.
+    pub tones_name: bool,
 }
 
 /// One output of a recipe: an item made, or a part repaired.
@@ -270,6 +315,17 @@ pub struct RecipeOut {
 }
 
 impl RecipeOut {
+    /// What a [`recipe_plan`] repair line prints: the name, then its count
+    /// line's words.
+    pub fn plan_label(&self) -> String {
+        let words: String = self.line.iter().map(|(word, _)| word.as_str()).collect();
+        if words.is_empty() {
+            self.name.clone()
+        } else {
+            format!("{} {words}", self.name)
+        }
+    }
+
     /// An item the recipe makes `count` of: `xN`.
     pub fn count(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
         Self {
@@ -323,6 +379,13 @@ pub struct RecipePlanCredit {
     pub figure: String,
     /// What the credits pay and how the amount comes about, on hover.
     pub tip: TooltipSheet,
+}
+
+impl RecipePlanCredit {
+    /// The line as it prints: `120 cr`.
+    pub fn text(&self) -> String {
+        format!("{} cr", self.figure)
+    }
 }
 
 /// One row of a [`recipe_plan`]: one operation, in lines.
@@ -639,11 +702,7 @@ fn plan_credit(credit: &RecipePlanCredit) -> impl Bundle {
         children![
             plan_icon(credit.icon.clone(), UiColorType::Text),
             (
-                super::text_toned(
-                    format!("{} cr", credit.figure),
-                    TextRole::Label,
-                    UiColorType::Text
-                ),
+                super::text_toned(credit.text(), TextRole::Label, UiColorType::Text),
                 TextLayout::new(Justify::Left, LineBreak::NoWrap),
                 Pickable::IGNORE,
             ),
@@ -676,29 +735,12 @@ fn spawn_plan_line(
     output: bool,
     hovers: bool,
 ) {
-    let pending = need.is_pending();
-    let short = need.is_short() && !pending;
-    let count_tone = if pending {
-        UiColorType::Accent
-    } else if short {
-        UiColorType::Danger
-    } else if need.bought {
-        UiColorType::Accent
-    } else {
-        UiColorType::TextBody
-    };
-    let (count_text, live_tally) = match need.tally {
-        RecipeTallyType::Availability { have, total, .. } if have < total => {
-            (format!("{have}/{total}"), true)
-        }
-        RecipeTallyType::Have(have) | RecipeTallyType::CountPending { have, .. }
-            if have < need.need =>
-        {
-            (format!("{have}/{}", need.need), true)
-        }
-        _ => (need.need.to_string(), false),
-    };
-    let (separator_tone, name_tone) = if short || (live_tally && pending) {
+    let RecipePlanCount {
+        text: count_text,
+        tone: count_tone,
+        tones_name,
+    } = need.plan_count();
+    let (separator_tone, name_tone) = if tones_name {
         (count_tone, count_tone)
     } else {
         (UiColorType::TextSecondary, UiColorType::TextBody)
@@ -813,23 +855,14 @@ fn plan_icon(icon: Handle<Image>, tone: UiColorType) -> impl Bundle {
 /// words on one cut line, and any gain bar under them. Where `hovers`, it
 /// hovers the part's card, else its whole name.
 fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut, hovers: bool) {
+    let label = out.plan_label();
     let RecipeOut {
-        name,
         icon,
         tone,
-        line: words,
         gain,
         card,
+        ..
     } = out;
-    let words = words
-        .iter()
-        .map(|(word, _)| word.as_str())
-        .collect::<String>();
-    let label = if words.is_empty() {
-        name
-    } else {
-        format!("{name} {words}")
-    };
     let mut group = lines.spawn((
         RecipePlanLine { output: true },
         Node {

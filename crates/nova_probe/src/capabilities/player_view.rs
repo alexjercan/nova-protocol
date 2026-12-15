@@ -30,8 +30,9 @@
 //!   up.
 //! - `pane` - the shown TAB pane while the interface is open on a pane the
 //!   run shows, else `null`: `nova_interface::observe::observe_pane`, read
-//!   off the pane's own last-built view model. Jobs and Inventory carry
-//!   their content; every other pane only its tabs and inputs.
+//!   off the pane's own last-built view model. Jobs, Inventory, Hull, Ships,
+//!   Stations, Production, Research, Factions and Map carry their content;
+//!   every other pane only its tabs and inputs.
 //! - `ship` - the hull the player controls, or `null`: pose, velocities,
 //!   health and its flags, weapons hot, capabilities, cargo, the locks, the
 //!   autopilot, the radar gesture and the docking approach with references as

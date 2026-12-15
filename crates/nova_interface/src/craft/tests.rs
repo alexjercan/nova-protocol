@@ -2,7 +2,10 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_gameplay::test_support::{test_items, test_spine_research, test_spine_tree};
 
 use super::*;
-use crate::icons::InterfaceIcons;
+use crate::{
+    icons::InterfaceIcons,
+    observe::{FactView, PlanLineView, PlanStepView},
+};
 
 /// The recipes of `recipes` a hull runs on board with no node held: every
 /// one [`craft_tree`] does not open.
@@ -1515,4 +1518,217 @@ fn an_ingredient_hovers_the_same_authored_recipe_in_live_and_authored_rows() {
     let now = &hovers["Iron plate"][0];
     assert_eq!(now.over, "6 s");
     assert!(!now.needs[0].is_short());
+}
+
+/// Every text and text span under `root` as drawn, depth first, with no
+/// empty runs, hover panels or hidden copies.
+fn printed(world: &World, root: Entity) -> Vec<String> {
+    let mut runs = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if world.get::<Visibility>(entity) == Some(&Visibility::Hidden)
+            || world.get::<nova_ui::widget::TooltipPanel>(entity).is_some()
+        {
+            continue;
+        }
+        let run = world
+            .get::<Text>(entity)
+            .map(|text| &text.0)
+            .or_else(|| world.get::<TextSpan>(entity).map(|span| &span.0));
+        if let Some(run) = run.filter(|run| !run.is_empty()) {
+            runs.push(run.clone());
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    runs
+}
+
+/// The count spans under `root` drawn in the danger tone, depth first.
+fn red_counts(world: &World, root: Entity) -> Vec<String> {
+    let mut counts = Vec::new();
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        let span = world.get::<TextSpan>(entity);
+        let tone = world.get::<nova_ui::widget::ThemedText>(entity);
+        if let (Some(span), Some(tone)) = (span, tone) {
+            if tone.color == UiColorType::Danger && span.0 != " × " {
+                counts.push(span.0.clone());
+            }
+        }
+        if let Some(children) = world.get::<Children>(entity) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    counts
+}
+
+/// The runs a recipe plan prints for `steps`, as [`printed`] reads them.
+fn plan_runs(steps: &[PlanStepView]) -> Vec<String> {
+    let line = |line: &PlanLineView| [line.count.clone(), " × ".to_string(), line.item.clone()];
+    steps
+        .iter()
+        .flat_map(|step| {
+            step.needs
+                .iter()
+                .flat_map(line)
+                .chain(step.credit.clone())
+                .chain(Some(step.time.clone()).filter(|time| !time.is_empty()))
+                .chain(step.makes.iter().flat_map(line))
+        })
+        .collect()
+}
+
+/// The Craft panel's export as the channel reads it.
+fn observed_card(world: &World) -> CraftCardView {
+    world
+        .resource::<CraftRuntime>()
+        .observe(true)
+        .1
+        .expect("a recipe is picked")
+}
+
+/// The export of a picked recipe is the panel as drawn: with only ore
+/// aboard, a repair kit's Recipe reads its plates and panel amber, the
+/// CRAFTING PLAN lists the panel then the plate steps with their batch
+/// times, and the totals are the drawn ones. With no stone ore aboard, PDC
+/// rounds read their stone `0/1` in red, no plan shows and the totals read
+/// `-` for the reason their hover gives. Each Craft row's hover facts are
+/// the ones its card prints.
+#[test]
+fn the_craft_export_reads_the_drawn_plan_totals_and_row_hovers() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([
+        ship_rounds(),
+        ship_plate(),
+        ship_panel(),
+        ship_kit(),
+    ]));
+    let ship = spawn_player(app.world_mut());
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from(ItemRoleType::IronOre), 8)],
+    ));
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_kit().id));
+    app.update();
+    app.update();
+
+    let world = app.world_mut();
+    let card = observed_card(world);
+    let recipe = named(world, CRAFT_RECIPE);
+    let chain = named(world, CRAFT_CHAIN);
+    let world = app.world();
+    assert_eq!(printed(world, recipe), plan_runs(&card.recipe));
+    assert_eq!(printed(world, chain), plan_runs(&card.plan));
+    assert_eq!(
+        card.recipe[0]
+            .needs
+            .iter()
+            .map(|line| (line.count.as_str(), line.sourced, line.short))
+            .collect::<Vec<_>>(),
+        [("0/2", true, false), ("0/1", true, false)]
+    );
+    assert_eq!(
+        card.plan
+            .iter()
+            .map(|step| (step.makes[0].item.as_str(), step.time.as_str()))
+            .collect::<Vec<_>>(),
+        [("Panel", "6 s"), ("Hull plate", "32 s")]
+    );
+    assert_eq!(card.blocked, None);
+    let world = app.world_mut();
+    let foot = world
+        .query_filtered::<Entity, With<CardFoot>>()
+        .single(world)
+        .expect("the Craft panel has one foot");
+    let figures: Vec<String> = card
+        .totals
+        .iter()
+        .flat_map(|fact| match fact.unit.as_str() {
+            "" => [fact.label.clone(), fact.value.clone()],
+            unit => [fact.label.clone(), format!("{} {unit}", fact.value)],
+        })
+        .collect();
+    assert_eq!(printed(world, foot), figures);
+
+    let (list, _) = world.resource::<CraftRuntime>().observe(true);
+    let list = list.expect("the Craft list is built");
+    for row in &list.rows {
+        let entity = named(world, &row.row);
+        let card = world
+            .get::<TooltipCard>(entity)
+            .expect("a Craft row hovers");
+        let drawn: Vec<FactView> = card.item.facts.iter().map(FactView::of).collect();
+        assert!(!drawn.is_empty(), "{}", row.row);
+        assert_eq!(row.facts, drawn, "{}", row.row);
+    }
+
+    world.entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from(ItemRoleType::IronOre), 4)],
+    ));
+    world.resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_rounds().id));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    let card = observed_card(world);
+    let recipe = named(world, CRAFT_RECIPE);
+    let world = app.world();
+    assert_eq!(printed(world, recipe), plan_runs(&card.recipe));
+    assert_eq!(red_counts(world, recipe), ["0/1"]);
+    assert_eq!(
+        card.recipe[0]
+            .needs
+            .iter()
+            .map(|line| (line.item.as_str(), line.count.as_str(), line.short))
+            .collect::<Vec<_>>(),
+        [("Iron ore", "1", false), ("Stone ore", "0/1", true)]
+    );
+    assert!(card.plan.is_empty());
+    assert!(!world.iter_entities().any(|entity| entity
+        .get::<Name>()
+        .is_some_and(|name| name.as_str() == CRAFT_CHAIN)));
+    assert_eq!(
+        card.totals
+            .iter()
+            .map(|fact| (fact.label.as_str(), fact.value.as_str()))
+            .collect::<Vec<_>>(),
+        [("Total time", "-"), ("Total cost", "-")]
+    );
+    assert_eq!(
+        card.blocked.as_deref(),
+        Some("Required materials cannot be obtained.")
+    );
+}
+
+/// Undocked, a station recipe the Craft list does not show is neither a
+/// Craft row of the export nor, picked, its Craft panel.
+#[test]
+fn the_craft_export_omits_a_recipe_the_list_does_not_show() {
+    let mut app = craft_app();
+    spawn_player(app.world_mut());
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(station_slug().id));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert!(!listed(world, &station_slug().id));
+    let (list, card) = world.resource::<CraftRuntime>().observe(true);
+    let rows: Vec<String> = list
+        .expect("the Craft list is built")
+        .rows
+        .into_iter()
+        .map(|row| row.row)
+        .collect();
+    assert!(!rows.is_empty());
+    assert!(
+        !rows.contains(&craft_row_name(&station_slug().id)),
+        "{rows:?}"
+    );
+    assert_eq!(card, None);
 }

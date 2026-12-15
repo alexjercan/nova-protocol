@@ -47,7 +47,11 @@ its scenario id or its AI target.
   each row's and each verb's `button` (a `ui.targets` name), and each
   verb's `state` with its `tag` and `hint`. A verb whose state reads
   refused has no button: its cause word stands in its place. A select's
-  option buttons show only after a click on the select. `hull` names a section by its `code`; the
+  option buttons show only after a click on the select. In `inventory`,
+  `detail.recipe` is the picked Craft row's panel: its `recipe` and `plan`
+  lines print each `count` (`have/need` while short, red when `short`),
+  and `totals` or `blocked` say what Craft takes or why it cannot run.
+  `hull` names a section by its `code`; the
   inputs `viewer_next` and `viewer_prev` step the pick. `ships` lists only the
   rows its filter shows; a click on a row picks it, and `detail` holds that
   ship's verbs. A worker for hire shows only while you are docked at its

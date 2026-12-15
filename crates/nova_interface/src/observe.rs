@@ -14,10 +14,10 @@
 //! wire name of the bound input (as it appears in `input.live`). No block
 //! names an entity.
 //!
-//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships,
-//! Stations, Production, Research, Factions and Map (its view, overlay
-//! controls, pick detail and foot). Every other pane reports
-//! only that it is shown, with its tabs and inputs.
+//! Mirrored panes: Jobs, Inventory (with its Craft list and plan), Hull,
+//! Ships, Stations, Production, Research, Factions and Map (its view,
+//! overlay controls, pick detail and foot). Every other pane reports only
+//! that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -25,7 +25,12 @@ use nova_gameplay::{
     PauseStates,
 };
 use nova_input::prelude::{wire_name, ActionContext, InputBindings};
-use nova_ui::prelude::{ItemFact, VerbGate};
+use nova_ui::{
+    prelude::{
+        ItemFact, RecipeNeed, RecipePlanCredit, RecipePlanOutputType, RecipePlanStep, VerbGate,
+    },
+    theme::UiColorType,
+};
 use serde::Serialize;
 
 use crate::pane::{tab_name, InterfacePaneType};
@@ -42,15 +47,16 @@ pub mod prelude {
         InventoryPaneView, ItemListView, ItemRowView, JobOfferView, JobsPaneView, KeybindView,
         MapCellJobView, MapDetailView, MapHeldJobView, MapLayerView, MapPaneView,
         MapStationRowView, OptionView, OwnedStationView, PaneTabView, PaneView, PartDetailView,
-        PartRowView, PickedItemView, ProductionAddView, ProductionCardView, ProductionDetailView,
-        ProductionNeedView, ProductionPaneView, ProductionRecipeRowView, ProductionRowView,
-        RepairFormView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
-        ResearchNodeView, ResearchPaneView, ResearchPlayerView, ResearchQueueView,
-        ResearchTierView, SectionBadgeView, SectionPanelView, SectionWorkView, SelectView,
-        ShipDetailView, ShipRowView, ShipsPaneView, SlotBuyView, StationCreditsView,
-        StationInventoryView, StationListRowView, StationProductionView, StationShipsView,
-        StationSlotView, StationStockView, StationWorkerView, StationsPaneView, TradeTargetRowView,
-        TradeTargetsView, VerbStateType, VerbView,
+        PartRowView, PickedItemView, PlanLineView, PlanStepView, ProductionAddView,
+        ProductionCardView, ProductionDetailView, ProductionNeedView, ProductionPaneView,
+        ProductionRecipeRowView, ProductionRowView, RepairFormView, ResearchChipView,
+        ResearchEffectView, ResearchNodeDetailView, ResearchNodeView, ResearchPaneView,
+        ResearchPlayerView, ResearchQueueView, ResearchTierView, SectionBadgeView,
+        SectionPanelView, SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
+        SlotBuyView, StationCreditsView, StationInventoryView, StationListRowView,
+        StationProductionView, StationShipsView, StationSlotView, StationStockView,
+        StationWorkerView, StationsPaneView, TradeTargetRowView, TradeTargetsView, VerbStateType,
+        VerbView,
     };
 }
 
@@ -410,6 +416,9 @@ pub struct CraftRowView {
     pub count: String,
     /// The picked row.
     pub picked: bool,
+    /// The row's hover facts: Weight, then Price as the Craft panel
+    /// prices the output.
+    pub facts: Vec<FactView>,
 }
 
 /// One In progress row.
@@ -533,6 +542,79 @@ pub struct CraftCardView {
     pub field: String,
     /// The Max verb's `Name`.
     pub max: String,
+    /// The Recipe section: the asked recipe for the asked batches. While
+    /// the plan cannot run, a short input reads `have/need` in red.
+    pub recipe: Vec<PlanStepView>,
+    /// The CRAFTING PLAN: the steps that feed the recipe, nearest first,
+    /// then the purchases; empty while the plan cannot run.
+    pub plan: Vec<PlanStepView>,
+    /// Total time and Total cost as printed: `-` while the plan cannot run.
+    pub totals: Vec<FactView>,
+    /// Why the plan cannot run, as the totals' hover says; `None` while it
+    /// runs.
+    pub blocked: Option<String>,
+}
+
+/// One row of a recipe plan as printed: the inputs, the credits, the time
+/// on the arrow and what the row makes.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PlanStepView {
+    /// The inputs, each a line.
+    pub needs: Vec<PlanLineView>,
+    /// The credits the row pays: `24 cr`.
+    pub credit: Option<String>,
+    /// The batch time on the arrow: `16 s`; empty for a purchase.
+    pub time: String,
+    /// What the row makes or buys.
+    pub makes: Vec<PlanLineView>,
+}
+
+impl PlanStepView {
+    /// `step` as [`recipe_plan`](nova_ui::prelude::recipe_plan) prints it.
+    pub(crate) fn of(step: &RecipePlanStep) -> Self {
+        Self {
+            needs: step.needs.iter().map(PlanLineView::of).collect(),
+            credit: step.credit.as_ref().map(RecipePlanCredit::text),
+            time: step.over.clone(),
+            makes: match &step.out {
+                RecipePlanOutputType::Count(out) => vec![PlanLineView::of(out)],
+                RecipePlanOutputType::Refund(parts) => parts.iter().map(PlanLineView::of).collect(),
+                RecipePlanOutputType::Repair(out) => vec![PlanLineView {
+                    item: out.plan_label(),
+                    count: String::new(),
+                    short: false,
+                    sourced: false,
+                }],
+            },
+        }
+    }
+}
+
+/// One line of a recipe plan: `1/2 × Iron ore`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PlanLineView {
+    /// The item's name.
+    pub item: String,
+    /// The count as printed: the need, or `have/need` while the stocks are
+    /// short of it; empty for a repair.
+    pub count: String,
+    /// The count reads red: nothing covers the shortage.
+    pub short: bool,
+    /// The count reads amber: a buy or an earlier step covers it.
+    pub sourced: bool,
+}
+
+impl PlanLineView {
+    /// `need` as its plan line prints it ([`RecipeNeed::plan_count`]).
+    fn of(need: &RecipeNeed) -> Self {
+        let count = need.plan_count();
+        Self {
+            item: need.name.clone(),
+            short: count.tone == UiColorType::Danger,
+            sourced: count.tone == UiColorType::Accent,
+            count: count.text,
+        }
+    }
 }
 
 /// The Hull pane.

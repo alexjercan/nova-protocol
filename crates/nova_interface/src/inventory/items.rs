@@ -2217,7 +2217,7 @@ fn read_inventory(
 }
 
 /// The hover facts of `card`, as the card prints them.
-fn card_facts(card: &TooltipCard) -> Vec<FactView> {
+pub(crate) fn card_facts(card: &TooltipCard) -> Vec<FactView> {
     card.item
         .facts
         .iter()

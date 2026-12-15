@@ -14,24 +14,23 @@
 //! prompt and the revealed CRT `scrollback`, oldest first, as `{kind, text}`.
 //! While the TAB interface is open on a pane the run shows, `player.pane`
 //! names it, with its tabs and the inputs that act on it, else it is `null`;
-//! Jobs, Inventory (trade, loot, the Craft list), Hull (the badges on
-//! screen, the picked section, the parts table), Ships (the filtered
-//! table, the picked ship's verbs, the docked station's offers), Stations
-//! (the docked and owned stations, the picked station's hub or its Buy
-//! station), Production (the owned stations' slots under the filters, the
-//! `+` rows, the picked slot's recipe table or Stop and card), Research
-//! (the tree's drawn chips and links, the Queue overlay, the player's
-//! research or the picked node's verbs), Factions (the met civilizations
-//! under the filter, the picked one's Neighbours and Ceasefire) and Map
-//! (the Local or Sectors view and its controls, the player's pick as the
-//! detail panel prints it, the GOTO destination, Stop and Go to) carry the
-//! rows, verbs, gates, picks and figures the pane draws, each control by
-//! its `ui.targets` name (`nova_interface::observe`). It still omits the
-//! Craft plan's steps and the Hull part in hand. `diagnostics` is
-//! `nova_probe::capture_snapshot`, the
-//! raw world, present only under `--channel-diagnostics`; without the flag it
-//! is never captured. The `command` lane takes one
-//! Command-shell line; a leading `;`, the key that opens the prompt in game,
+//! Jobs, Inventory (trade, loot, the Craft list, the picked recipe's
+//! plan), Hull (the badges on screen, the picked section, the parts
+//! table), Ships (the filtered table, the picked ship's verbs, the docked
+//! station's offers), Stations (the docked and owned stations, the picked
+//! station's hub or its Buy station), Production (the owned stations'
+//! slots under the filters, the `+` rows, the picked slot's recipe table or
+//! Stop and card), Research (the tree's drawn chips and links, the Queue
+//! overlay, the player's research or the picked node's verbs), Factions
+//! (the met civilizations under the filter, the picked one's Neighbours and
+//! Ceasefire) and Map (the Local or Sectors view and its controls, the
+//! player's pick as the detail panel prints it, the GOTO destination, Stop
+//! and Go to) carry the rows, verbs, gates, picks and figures the pane
+//! draws, each control by its `ui.targets` name
+//! (`nova_interface::observe`). It still omits the Hull part in hand.
+//! `diagnostics` is `nova_probe::capture_snapshot`, the raw world, present
+//! only under `--channel-diagnostics`; without the flag it is never
+//! captured. The `command` lane takes one Command-shell line; a leading `;`, the key that opens the prompt in game,
 //! is stripped there and never sent as a key. THIS module doc is the wire
 //! reference; `docs/keeping-docs-in-sync.md` routes the crate to
 //! `docs/architecture.md` for the crate map and to `web/src/wiki/commands.md`
