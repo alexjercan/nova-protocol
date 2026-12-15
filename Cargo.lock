@@ -5127,6 +5127,7 @@ dependencies = [
  "avian3d",
  "bevy",
  "bevy_enhanced_input",
+ "nova_authoring",
  "nova_command",
  "nova_events",
  "nova_gameplay",
@@ -5139,7 +5140,6 @@ dependencies = [
  "nova_world",
  "nova_world_base",
  "ron",
- "serde",
 ]
 
 [[package]]

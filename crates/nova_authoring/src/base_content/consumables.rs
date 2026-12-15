@@ -2,7 +2,7 @@
 //! Inventory pane.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/consumables/base.content.ron`. The one consumable is the
+//! `assets/base/repairs/base.nova`. The one consumable is the
 //! repair kit. Its numbers are provisional, like the item prices.
 
 use nova_gameplay::prelude::{ConsumableDesign, ConsumableType, ItemDesignId};

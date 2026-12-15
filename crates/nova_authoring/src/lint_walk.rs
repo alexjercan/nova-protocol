@@ -1232,8 +1232,9 @@ pub struct AuditBundle {
 
 /// Every bundle in the repo tree for the balance audit, base first.
 pub fn audit_bundles() -> Vec<AuditBundle> {
-    walk_repo_bundles()
-        .into_iter()
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
+    all.into_iter()
         .map(|bundle| AuditBundle {
             dependencies: bundle.manifest.meta.dependencies.clone(),
             sections: bundle.sections,
@@ -1328,7 +1329,8 @@ pub fn lint_target(dir: &Path) -> Vec<(String, LintIssue)> {
 ///
 /// If the repo tree holds no bundle with one of the ids.
 pub fn repo_ship_part_packs(ids: &[&str]) -> Vec<ShipPartPack> {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let mut packs = BTreeMap::new();
     for id in ids {
         let bundle = all
@@ -1350,7 +1352,8 @@ pub fn repo_ship_part_packs(ids: &[&str]) -> Vec<ShipPartPack> {
 ///
 /// If the repo tree holds no bundle with one of the ids.
 pub fn repo_research_tree(ids: &[&str]) -> GameResearchTree {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let mut nodes: Vec<ResearchNodeDesign> = Vec::new();
     let mut loaded: BTreeSet<&str> = BTreeSet::new();
     for id in ids {

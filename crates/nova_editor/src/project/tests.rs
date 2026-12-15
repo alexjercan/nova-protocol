@@ -135,7 +135,7 @@ pub(crate) fn written(data: &ProjectData) -> BTreeMap<String, String> {
     data.files
         .iter()
         .map(|file| {
-            let bytes = store::file_bytes(file).expect("the file writes");
+            let bytes = store::file_bytes(data, file).expect("the file writes");
             (
                 file.path.clone(),
                 String::from_utf8(bytes).expect("a content file is text"),
@@ -182,12 +182,28 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
             } else if path.to_string_lossy().ends_with(".content.ron") {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
-                    found.entry(item.kind()).or_insert(item);
+                    // A presentation rides with its `.nova` declaration.
+                    if KINDS.iter().any(|row| row.kind == item.kind()) {
+                        found.entry(item.kind()).or_insert(item);
+                    }
                 }
             } else if path.to_string_lossy().ends_with(".nova") {
                 let text = std::fs::read_to_string(&path).expect("a .nova file reads");
                 let parsed = nova_lang::prelude::parse_nova(&text).expect("a shipped file parses");
-                for item in nova_assets::lift_nova_file(&parsed).content {
+                let paired = path.with_extension("content.ron");
+                let presentations = std::fs::read(&paired)
+                    .map(|bytes| parse_content(&bytes).expect("a shipped file parses"))
+                    .unwrap_or_default();
+                let mut lifted = nova_assets::lift_nova_file(&parsed);
+                nova_assets::lift_nova_sections(&mut lifted, |id| {
+                    presentations.iter().find_map(|item| match item {
+                        Content::SectionPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+                for item in lifted.content {
                     found.entry(item.kind()).or_insert(item);
                 }
             }

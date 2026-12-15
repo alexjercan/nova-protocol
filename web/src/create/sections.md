@@ -142,7 +142,7 @@ its advancement reaches the earliest unlocker's normalized prerequisite depth.
 
 Base assembly recipes:
 
-<!-- assets/base/sections/base.content.ron, from
+<!-- assets/base/recipes/base.nova, from
      crates/nova_authoring/src/base_content/sections/. -->
 
 | section | parts | strip_yield | strip_keep |
@@ -538,7 +538,7 @@ gameplay geometry with it - the joints above it swing down too, muzzles
 included - which is exactly why a stowed mount is held off tracking and firing
 until it is back up.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from assets/base/sections/base.content.ron (bay :2008-2018, PDC :1156-1183). -->
+<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from the bay and PDC rows of assets/base/sections/base.content.ron. -->
 
 ## Hull
 
@@ -1238,7 +1238,7 @@ the bolt has travelled is how much charge is left to run - readable by the
 firing player on their own hull and by an enemy across the gap. Without the
 track the gun still charges; it just charges invisibly.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from assets/base/sections/base.content.ron (:2258-2484). Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from the railgun sections of assets/base/sections/base.nova. Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
 
 ## Docking
 
@@ -1316,7 +1316,7 @@ refuses `HELM`, a dead one (derelict or neutralized) hands the helm to the docke
 a living station on the Enemy side, or one hostile to the ship, refuses the
 dock with a line on the HUD, unless the player owns it.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.content.ron docking_port_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.nova docking_port_section. -->
 
 ## Cargo intake
 
@@ -1406,7 +1406,7 @@ field, or an unknown field such as the removed `detection_range`, fails the
 parse. Offer no link point
 on the `-Z` face: that face is the door.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.content.ron cargo_intake_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.nova cargo_intake_section. -->
 
 ## Mining
 
@@ -1471,7 +1471,7 @@ stowed. Lint rejects an emitter without a `Cuboid` collider, a stat that is not
 finite and positive, or a missing track. A missing sound field fails the
 parse. Offer no link point on the `-Z` face: that face is the emitter.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.content.ron mining_beam_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.nova mining_beam_section. -->
 
 ## A section in a mod
 

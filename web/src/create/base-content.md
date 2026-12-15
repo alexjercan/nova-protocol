@@ -8,9 +8,11 @@ prototype ids** (what `source: Prototype(id: "<id>")` can name), **ship ids**
 name), **scenario ids** (what `NextScenario` and campaigns can target), **UI
 theme ids** (what a theme's `inherit:` can name), and
 **base asset paths** (what `dep://base/<path>` can reach). All of it is generated from the Rust builders
-by `cargo run content gen` into
-`assets/base/**/*.content.ron` - the generated RON is the shipped truth, and
-`content -- lint` checks your references against it.
+by `cargo run content gen` into `assets/base/**/*.nova` (items, sections,
+recipes, research, repairs and global handlers) and
+`assets/base/**/*.content.ron` (presentations and the rest). The generated
+files are the shipped truth, and `content -- lint` checks your references
+against them.
 
 `base` is the IMPLICIT universal dependency: every mod may reference base
 content and `dep://base/` assets without listing `base` in
@@ -368,9 +370,14 @@ skin styles, `ships/` owns the block hulls,
 `lessons.rs` owns the handbook screens, `start_roles.rs` owns the New Game
 start roles (generated into `assets/base/roles/base.content.ron`), and
 `items.rs` owns the item catalog (generated into
-`assets/base/items/base.nova`), and `events.rs` owns the global handlers
-(generated into `assets/base/events/base.nova`). The two UI themes are
+`assets/base/items/base.nova`), `events.rs` owns the global handlers
+(generated into `assets/base/events/base.nova`), and the recipes, research
+tree, Hull pane repair and repair kit are generated into
+`assets/base/{recipes,research,repairs}/base.nova`. A section's gameplay is
+generated into `assets/base/sections/base.nova` and its meshes, sounds and
+rig into the `SectionPresentation` rows of
+`assets/base/sections/base.content.ron`. The two UI themes are
 built one level down, in `crates/nova_ui/src/theme/base.rs`, beside their
-format. If this page and the generated RON ever disagree, the RON is the
-truth and this page has a bug - the `content_ron_parity` test pins the RON to
+format. If this page and the generated files ever disagree, the files are
+the truth and this page has a bug - the `content_ron_parity` test pins them to
 the builders.

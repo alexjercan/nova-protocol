@@ -1,592 +1,65 @@
 [
-    Section((
-        base: (
-            id: "base/reinforced_hull_section",
-            name: "Reinforced Hull Section",
-            description: "A reinforced hull section for spaceships.",
-            health: 200.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/reinforced_hull_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_personnel.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/light_hull_section",
-            name: "Light Hull Section",
-            description: "A thin-walled hull section; scavenger grade.",
-            health: 60.0,
-            density: 1.0,
-            strip_keep: Some("base/Panel"),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/light_hull_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_personnel.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/cargo_hull_section",
-            name: "Cargo Hull Section",
-            description: "A hull section packed with caged freight; every face reads the same.",
-            health: 200.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/cargo_hull_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_cargo.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/tank_hull_section",
-            name: "Tank Hull Section",
-            description: "A hull section carrying a pressure vessel in open frame rails.",
-            health: 200.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/tank_hull_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_tank.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/truss_hull_section",
-            name: "Truss Section",
-            description: "An open girder cell for station spokes and rings; it mates only at its two ends.",
-            health: 120.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/truss_hull_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_truss.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/solar_panel_section",
-            name: "Solar Panel Section",
-            description: "A thin solar panel one cell wide; panels chain side to side into a wing.",
-            health: 40.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    0.1,
-                    1.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/solar_panel_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_solar_panel.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/capital_bulkhead_section",
-            name: "Capital Bulkhead",
-            description: "A reinforced hull section at half again the health and mass.",
-            health: 300.0,
-            density: 1.5,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-        ),
+    SectionPresentation((
+        id: "base/capital_bulkhead_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
         kind: Hull((
             render_mesh: Some("self://gltf/hull_personnel.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/basic_thruster_section",
-            name: "Basic Thruster Section",
-            description: "A basic thruster section for spaceships.",
-            health: 70.0,
-            density: 1.0,
-            strip_keep: Some("base/Nozzle"),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "base",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-                Plume,
-            ]),
-        ),
+    SectionPresentation((
+        id: "base/basic_thruster_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+            Plume,
+        ]),
         kind: Thruster((
-            magnitude: 1.0,
-            render_mesh: Some("self://gltf/shell_bell.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/shell_bell.glb#Scene0"),
+            ),
             loop_sound: Some("self://sounds/thruster_loop.wav"),
             exhaust: Some((
                 offset: (
@@ -626,150 +99,18 @@
             )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/vector_thruster_section",
-            name: "Vector Thruster Section",
-            description: "A 3x3x2 vectoring drive for larger ships.",
-            health: 480.0,
-            density: 1.0,
-            strip_yield: Some(0.3),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    3.0,
-                    3.0,
-                    2.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base_1_1",
-                    position: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_1",
-                    position: (
-                        -1.0,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_0",
-                    position: (
-                        0.0,
-                        -1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_2",
-                    position: (
-                        0.0,
-                        1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_1",
-                    position: (
-                        1.0,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_0",
-                    position: (
-                        -1.0,
-                        -1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_2",
-                    position: (
-                        -1.0,
-                        1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_0",
-                    position: (
-                        1.0,
-                        -1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_2",
-                    position: (
-                        1.0,
-                        1.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-                Plume,
-            ]),
-        ),
+    SectionPresentation((
+        id: "base/vector_thruster_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+            Plume,
+        ]),
         kind: Thruster((
-            magnitude: 9.0,
-            render_mesh: Some("self://gltf/shell_vector.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/shell_vector.glb#Scene0"),
+            ),
             loop_sound: Some("self://sounds/thruster_vector_loop.wav"),
             exhaust: Some((
                 offset: (
@@ -809,358 +150,18 @@
             )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/capital_thruster_section",
-            name: "Capital Thruster Section",
-            description: "A 5x5x3 capital drive for the largest ships.",
-            health: 1250.0,
-            density: 1.0,
-            strip_yield: Some(0.3),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    5.0,
-                    5.0,
-                    3.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base_2_2",
-                    position: (
-                        0.0,
-                        0.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_2",
-                    position: (
-                        -1.0,
-                        0.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_1",
-                    position: (
-                        0.0,
-                        -1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_3",
-                    position: (
-                        0.0,
-                        1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_3_2",
-                    position: (
-                        1.0,
-                        0.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_1",
-                    position: (
-                        -1.0,
-                        -1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_3",
-                    position: (
-                        -1.0,
-                        1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_3_1",
-                    position: (
-                        1.0,
-                        -1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_3_3",
-                    position: (
-                        1.0,
-                        1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_2",
-                    position: (
-                        -2.0,
-                        0.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_0",
-                    position: (
-                        0.0,
-                        -2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_2_4",
-                    position: (
-                        0.0,
-                        2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_4_2",
-                    position: (
-                        2.0,
-                        0.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_1",
-                    position: (
-                        -2.0,
-                        -1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_3",
-                    position: (
-                        -2.0,
-                        1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_0",
-                    position: (
-                        -1.0,
-                        -2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_1_4",
-                    position: (
-                        -1.0,
-                        2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_3_0",
-                    position: (
-                        1.0,
-                        -2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_3_4",
-                    position: (
-                        1.0,
-                        2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_4_1",
-                    position: (
-                        2.0,
-                        -1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_4_3",
-                    position: (
-                        2.0,
-                        1.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_0",
-                    position: (
-                        -2.0,
-                        -2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_0_4",
-                    position: (
-                        -2.0,
-                        2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_4_0",
-                    position: (
-                        2.0,
-                        -2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-                (
-                    id: "base_4_4",
-                    position: (
-                        2.0,
-                        2.0,
-                        -1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-                Plume,
-            ]),
-        ),
+    SectionPresentation((
+        id: "base/capital_thruster_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+            Plume,
+        ]),
         kind: Thruster((
-            magnitude: 75.0,
-            render_mesh: Some("self://gltf/shell_capital.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/shell_capital.glb#Scene0"),
+            ),
             loop_sound: Some("self://sounds/thruster_capital_loop.wav"),
             exhaust: Some((
                 offset: (
@@ -1200,270 +201,65 @@
             )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/basic_controller_section",
-            name: "Basic Controller Section",
-            description: "A basic controller section for spaceships.",
-            health: 100.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-        ),
+    SectionPresentation((
+        id: "base/basic_controller_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
         kind: Controller((
-            steering_lag: 0.5,
-            max_torque: 9760.0,
             render_mesh: Some("self://gltf/core_wires.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/armoured_controller_section",
-            name: "Armoured Controller Section",
-            description: "The same core in an armoured cell: it takes more damage before it fails and turns the hull harder, but it answers the stick more slowly.",
-            health: 160.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "negative_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        -1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-        ),
+    SectionPresentation((
+        id: "base/armoured_controller_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
         kind: Controller((
-            steering_lag: 0.7,
-            max_torque: 11000.0,
             render_mesh: Some("self://gltf/core_wires.glb#Scene0"),
         )),
     )),
-    Section((
-        base: (
-            id: "base/pdc_kinetic_turret_section",
-            name: "PDC Turret (Kinetic)",
-            description: "A compact point-defense mount that fits any hull face. Slugs: the hardest single hit, harder still on a charge, and they stop at anything they cannot destroy.",
-            health: 130.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    0.5,
-                    0.5,
-                    0.5,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base",
-                    position: (
+    SectionPresentation((
+        id: "base/pdc_kinetic_turret_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowLift,
+                node_prefix: "stow_lift",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        -0.25,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
+                        -0.8,
                         0.0,
                     ),
                 ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowLift,
-                    node_prefix: "stow_lift",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            -0.8,
-                            0.0,
-                        ),
+                open_seconds: 0.9,
+                close_seconds: 0.35,
+            ),
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.24,
+                        0.0,
+                        0.0,
                     ),
-                    open_seconds: 0.9,
-                    close_seconds: 0.35,
                 ),
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.24,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.5,
-                    close_seconds: 0.25,
-                ),
-            ],
-        ),
+                open_seconds: 0.5,
+                close_seconds: 0.25,
+            ),
+        ],
         kind: Turret((
-            ammo: "base/PdcRound",
-            root: (
+            rig: (
                 offset: (
                     0.0,
                     -0.25,
@@ -1497,10 +293,13 @@
                                     0.4,
                                     0.0,
                                 ),
-                                axis: Some((
-                                    0.0,
-                                    1.0,
-                                    0.0,
+                                pivot: Some((
+                                    role: "yaw",
+                                    axis: (
+                                        0.0,
+                                        1.0,
+                                        0.0,
+                                    ),
                                 )),
                                 render_mesh: Some("self://gltf/pdc_gatling_yaw.glb#Scene0"),
                                 render_mesh_transform: Some((
@@ -1517,13 +316,14 @@
                                             0.2,
                                             0.0,
                                         ),
-                                        axis: Some((
-                                            1.0,
-                                            0.0,
-                                            0.0,
+                                        pivot: Some((
+                                            role: "pitch",
+                                            axis: (
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                            ),
                                         )),
-                                        min: Some(-0.17453294),
-                                        max: Some(1.5707964),
                                         render_mesh: Some("self://gltf/pdc_gatling_pitch.glb#Scene0"),
                                         render_mesh_transform: Some((
                                             scale: (
@@ -1556,7 +356,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "main",
-                                                            fire_rate: 100.0,
                                                         )),
                                                     ),
                                                 ],
@@ -1569,87 +368,49 @@
                     ),
                 ],
             ),
-            muzzle_speed: 1000.0,
-            projectile_lifetime: 2.0,
-            bullet_damage: 4.0,
-            bullet_kind: Kinetic,
             fire_sound: Some("self://sounds/turret_fire.wav"),
             dry_fire_sound: Some("self://sounds/dry_fire.wav"),
             stow_open_sound: Some("self://sounds/pdc_stow_open.wav"),
             stow_close_sound: Some("self://sounds/pdc_stow_close.wav"),
-            ammunition: Limited(500),
-            reload: Batch((
-                delay: 3.0,
-                amount: 200,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/pdc_pierce_turret_section",
-            name: "PDC Turret (Pierce)",
-            description: "The same mount firing penetrators. Half the damage per hit, dealt to EVERY section the round rakes through - closing fast buys depth, not damage. Worse against one thin target, better against a deep one.",
-            health: 130.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    0.5,
-                    0.5,
-                    0.5,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base",
-                    position: (
+    SectionPresentation((
+        id: "base/pdc_pierce_turret_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowLift,
+                node_prefix: "stow_lift",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        -0.25,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
+                        -0.8,
                         0.0,
                     ),
                 ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowLift,
-                    node_prefix: "stow_lift",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            -0.8,
-                            0.0,
-                        ),
+                open_seconds: 0.9,
+                close_seconds: 0.35,
+            ),
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.24,
+                        0.0,
+                        0.0,
                     ),
-                    open_seconds: 0.9,
-                    close_seconds: 0.35,
                 ),
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.24,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.5,
-                    close_seconds: 0.25,
-                ),
-            ],
-        ),
+                open_seconds: 0.5,
+                close_seconds: 0.25,
+            ),
+        ],
         kind: Turret((
-            ammo: "base/PdcRound",
-            root: (
+            rig: (
                 offset: (
                     0.0,
                     -0.25,
@@ -1683,10 +444,13 @@
                                     0.4,
                                     0.0,
                                 ),
-                                axis: Some((
-                                    0.0,
-                                    1.0,
-                                    0.0,
+                                pivot: Some((
+                                    role: "yaw",
+                                    axis: (
+                                        0.0,
+                                        1.0,
+                                        0.0,
+                                    ),
                                 )),
                                 render_mesh: Some("self://gltf/pdc_gatling_yaw.glb#Scene0"),
                                 render_mesh_transform: Some((
@@ -1703,13 +467,14 @@
                                             0.2,
                                             0.0,
                                         ),
-                                        axis: Some((
-                                            1.0,
-                                            0.0,
-                                            0.0,
+                                        pivot: Some((
+                                            role: "pitch",
+                                            axis: (
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                            ),
                                         )),
-                                        min: Some(-0.17453294),
-                                        max: Some(1.5707964),
                                         render_mesh: Some("self://gltf/pdc_gatling_pitch.glb#Scene0"),
                                         render_mesh_transform: Some((
                                             scale: (
@@ -1742,7 +507,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "main",
-                                                            fire_rate: 100.0,
                                                         )),
                                                     ),
                                                 ],
@@ -1755,87 +519,49 @@
                     ),
                 ],
             ),
-            muzzle_speed: 1000.0,
-            projectile_lifetime: 2.0,
-            bullet_damage: 2.0,
-            bullet_kind: Pierce,
             fire_sound: Some("self://sounds/turret_fire.wav"),
             dry_fire_sound: Some("self://sounds/dry_fire.wav"),
             stow_open_sound: Some("self://sounds/pdc_stow_open.wav"),
             stow_close_sound: Some("self://sounds/pdc_stow_close.wav"),
-            ammunition: Limited(500),
-            reload: Batch((
-                delay: 3.0,
-                amount: 200,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/pdc_twin_kinetic_turret_section",
-            name: "Twin PDC Turret (Kinetic)",
-            description: "The same slugs from a two-barrel mount. Each tube fires at half the gatling\'s cadence, so the magazine drains no faster - the trade is two offset streams instead of one dense one.",
-            health: 130.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    0.5,
-                    0.5,
-                    0.5,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base",
-                    position: (
+    SectionPresentation((
+        id: "base/pdc_twin_kinetic_turret_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowLift,
+                node_prefix: "stow_lift",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        -0.25,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
+                        -0.8,
                         0.0,
                     ),
                 ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowLift,
-                    node_prefix: "stow_lift",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            -0.8,
-                            0.0,
-                        ),
+                open_seconds: 0.9,
+                close_seconds: 0.35,
+            ),
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.24,
+                        0.0,
+                        0.0,
                     ),
-                    open_seconds: 0.9,
-                    close_seconds: 0.35,
                 ),
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.24,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.5,
-                    close_seconds: 0.25,
-                ),
-            ],
-        ),
+                open_seconds: 0.5,
+                close_seconds: 0.25,
+            ),
+        ],
         kind: Turret((
-            ammo: "base/PdcRound",
-            root: (
+            rig: (
                 offset: (
                     0.0,
                     -0.25,
@@ -1869,10 +595,13 @@
                                     0.375,
                                     0.0,
                                 ),
-                                axis: Some((
-                                    0.0,
-                                    1.0,
-                                    0.0,
+                                pivot: Some((
+                                    role: "yaw",
+                                    axis: (
+                                        0.0,
+                                        1.0,
+                                        0.0,
+                                    ),
                                 )),
                                 render_mesh: Some("self://gltf/pdc_twin_yaw.glb#Scene0"),
                                 render_mesh_transform: Some((
@@ -1889,13 +618,14 @@
                                             0.225,
                                             0.0,
                                         ),
-                                        axis: Some((
-                                            1.0,
-                                            0.0,
-                                            0.0,
+                                        pivot: Some((
+                                            role: "pitch",
+                                            axis: (
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                            ),
                                         )),
-                                        min: Some(-0.17453294),
-                                        max: Some(1.5707964),
                                         render_mesh: Some("self://gltf/pdc_twin_pitch.glb#Scene0"),
                                         render_mesh_transform: Some((
                                             scale: (
@@ -1928,7 +658,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "right",
-                                                            fire_rate: 50.0,
                                                         )),
                                                     ),
                                                     (
@@ -1939,7 +668,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "left",
-                                                            fire_rate: 50.0,
                                                         )),
                                                     ),
                                                 ],
@@ -1952,87 +680,49 @@
                     ),
                 ],
             ),
-            muzzle_speed: 1000.0,
-            projectile_lifetime: 2.0,
-            bullet_damage: 4.0,
-            bullet_kind: Kinetic,
             fire_sound: Some("self://sounds/pdc_twin_fire.wav"),
             dry_fire_sound: Some("self://sounds/dry_fire.wav"),
             stow_open_sound: Some("self://sounds/pdc_stow_open.wav"),
             stow_close_sound: Some("self://sounds/pdc_stow_close.wav"),
-            ammunition: Limited(500),
-            reload: Batch((
-                delay: 3.0,
-                amount: 200,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/pdc_twin_pierce_turret_section",
-            name: "Twin PDC Turret (Pierce)",
-            description: "Penetrators from the two-barrel mount: half per-hit damage dealt through every layer, split across two offset streams at the same total rate.",
-            health: 130.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    0.5,
-                    0.5,
-                    0.5,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "base",
-                    position: (
+    SectionPresentation((
+        id: "base/pdc_twin_pierce_turret_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowLift,
+                node_prefix: "stow_lift",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        -0.25,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
+                        -0.8,
                         0.0,
                     ),
                 ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowLift,
-                    node_prefix: "stow_lift",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            -0.8,
-                            0.0,
-                        ),
+                open_seconds: 0.9,
+                close_seconds: 0.35,
+            ),
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.24,
+                        0.0,
+                        0.0,
                     ),
-                    open_seconds: 0.9,
-                    close_seconds: 0.35,
                 ),
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.24,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.5,
-                    close_seconds: 0.25,
-                ),
-            ],
-        ),
+                open_seconds: 0.5,
+                close_seconds: 0.25,
+            ),
+        ],
         kind: Turret((
-            ammo: "base/PdcRound",
-            root: (
+            rig: (
                 offset: (
                     0.0,
                     -0.25,
@@ -2066,10 +756,13 @@
                                     0.375,
                                     0.0,
                                 ),
-                                axis: Some((
-                                    0.0,
-                                    1.0,
-                                    0.0,
+                                pivot: Some((
+                                    role: "yaw",
+                                    axis: (
+                                        0.0,
+                                        1.0,
+                                        0.0,
+                                    ),
                                 )),
                                 render_mesh: Some("self://gltf/pdc_twin_yaw.glb#Scene0"),
                                 render_mesh_transform: Some((
@@ -2086,13 +779,14 @@
                                             0.225,
                                             0.0,
                                         ),
-                                        axis: Some((
-                                            1.0,
-                                            0.0,
-                                            0.0,
+                                        pivot: Some((
+                                            role: "pitch",
+                                            axis: (
+                                                1.0,
+                                                0.0,
+                                                0.0,
+                                            ),
                                         )),
-                                        min: Some(-0.17453294),
-                                        max: Some(1.5707964),
                                         render_mesh: Some("self://gltf/pdc_twin_pitch.glb#Scene0"),
                                         render_mesh_transform: Some((
                                             scale: (
@@ -2125,7 +819,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "right",
-                                                            fire_rate: 50.0,
                                                         )),
                                                     ),
                                                     (
@@ -2136,7 +829,6 @@
                                                         ),
                                                         muzzle: Some((
                                                             id: "left",
-                                                            fire_rate: 50.0,
                                                         )),
                                                     ),
                                                 ],
@@ -2149,174 +841,34 @@
                     ),
                 ],
             ),
-            muzzle_speed: 1000.0,
-            projectile_lifetime: 2.0,
-            bullet_damage: 2.0,
-            bullet_kind: Pierce,
             fire_sound: Some("self://sounds/pdc_twin_fire.wav"),
             dry_fire_sound: Some("self://sounds/dry_fire.wav"),
             stow_open_sound: Some("self://sounds/pdc_stow_open.wav"),
             stow_close_sound: Some("self://sounds/pdc_stow_close.wav"),
-            ammunition: Limited(500),
-            reload: Batch((
-                delay: 3.0,
-                amount: 200,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/torpedo_section",
-            name: "Torpedo Bay (Serpent)",
-            description: "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running.",
-            health: 100.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    2.0,
+    SectionPresentation((
+        id: "base/torpedo_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: MuzzleDoor,
+                node_prefix: "door_petal_",
+                motion: RotateX(
+                    degrees: 105.0,
                 ),
-            )),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_fore",
-                    position: (
-                        0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_aft",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_fore",
-                    position: (
-                        -0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_aft",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_fore",
-                    position: (
-                        0.0,
-                        0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_aft",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_fore",
-                    position: (
-                        0.0,
-                        -0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_aft",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: MuzzleDoor,
-                    node_prefix: "door_petal_",
-                    motion: RotateX(
-                        degrees: 105.0,
-                    ),
-                    open_seconds: 0.25,
-                    close_seconds: 0.7,
-                ),
-            ],
-        ),
+                open_seconds: 0.25,
+                close_seconds: 0.7,
+            ),
+        ],
         kind: Torpedo((
-            ammo: "base/Torpedo",
-            render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            ),
             spawn_offset: (
                 0.0,
                 0.0,
@@ -2329,15 +881,13 @@
                 0.70710677,
             ),
             spawn_recess: 1.0,
-            fire_rate: 1.0,
-            spawner_speed: 80.0,
-            projectile_lifetime: 100.0,
-            arm_time: 0.5,
-            arm_distance: 50.0,
-            nav_constant: 3.0,
-            linear_damping: 0.8,
-            blast_radius: 300.0,
-            blast_damage: 750.0,
+            torpedo_name: "Serpent",
+            torpedo_tint: Srgba((
+                red: 0.95,
+                green: 0.45,
+                blue: 0.1,
+                alpha: 1.0,
+            )),
             launch_sound: Some("self://sounds/torpedo_launch.wav"),
             door_sound: Some("self://sounds/bay_door.wav"),
             detonation_sound: Some("self://sounds/torpedo_detonate.wav"),
@@ -2345,178 +895,30 @@
             intercept_sound: Some("self://sounds/torpedo_intercept.wav"),
             ignition_sound: Some("self://sounds/torpedo_ignite.wav"),
             reload_sound: Some("self://sounds/torpedo_rack.wav"),
-            torpedo_type: (
-                name: "Serpent",
-                tint: Srgba((
-                    red: 0.95,
-                    green: 0.45,
-                    blue: 0.1,
-                    alpha: 1.0,
-                )),
-                max_speed: 320.0,
-                weave_angle: 0.44,
-                weave_rate: 1.4,
-            ),
-            ammunition: Limited(6),
-            reload: Batch((
-                delay: 10.0,
-                amount: 1,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/lance_torpedo_section",
-            name: "Torpedo Bay (Lance)",
-            description: "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back.",
-            health: 100.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    2.0,
+    SectionPresentation((
+        id: "base/lance_torpedo_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: MuzzleDoor,
+                node_prefix: "door_petal_",
+                motion: RotateX(
+                    degrees: 105.0,
                 ),
-            )),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_fore",
-                    position: (
-                        0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_aft",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_fore",
-                    position: (
-                        -0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_aft",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_fore",
-                    position: (
-                        0.0,
-                        0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_aft",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_fore",
-                    position: (
-                        0.0,
-                        -0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_aft",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: MuzzleDoor,
-                    node_prefix: "door_petal_",
-                    motion: RotateX(
-                        degrees: 105.0,
-                    ),
-                    open_seconds: 0.25,
-                    close_seconds: 0.7,
-                ),
-            ],
-        ),
+                open_seconds: 0.25,
+                close_seconds: 0.7,
+            ),
+        ],
         kind: Torpedo((
-            ammo: "base/Torpedo",
-            render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            ),
             spawn_offset: (
                 0.0,
                 0.0,
@@ -2529,15 +931,13 @@
                 0.70710677,
             ),
             spawn_recess: 1.0,
-            fire_rate: 1.0,
-            spawner_speed: 80.0,
-            projectile_lifetime: 100.0,
-            arm_time: 0.5,
-            arm_distance: 50.0,
-            nav_constant: 3.0,
-            linear_damping: 0.8,
-            blast_radius: 300.0,
-            blast_damage: 750.0,
+            torpedo_name: "Lance",
+            torpedo_tint: Srgba((
+                red: 0.7,
+                green: 0.78,
+                blue: 0.86,
+                alpha: 1.0,
+            )),
             launch_sound: Some("self://sounds/torpedo_launch.wav"),
             door_sound: Some("self://sounds/bay_door.wav"),
             detonation_sound: Some("self://sounds/torpedo_detonate.wav"),
@@ -2545,178 +945,30 @@
             intercept_sound: Some("self://sounds/torpedo_intercept.wav"),
             ignition_sound: Some("self://sounds/torpedo_ignite.wav"),
             reload_sound: Some("self://sounds/torpedo_rack.wav"),
-            torpedo_type: (
-                name: "Lance",
-                tint: Srgba((
-                    red: 0.7,
-                    green: 0.78,
-                    blue: 0.86,
-                    alpha: 1.0,
-                )),
-                max_speed: 350.0,
-                weave_angle: 0.0,
-                weave_rate: 0.0,
-            ),
-            ammunition: Limited(6),
-            reload: Batch((
-                delay: 10.0,
-                amount: 1,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/dart_torpedo_section",
-            name: "Torpedo Bay (Dart)",
-            description: "The same bay and the same warhead, loaded with Dart torpedoes: the Lance\'s straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it.",
-            health: 100.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    2.0,
+    SectionPresentation((
+        id: "base/dart_torpedo_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: MuzzleDoor,
+                node_prefix: "door_petal_",
+                motion: RotateX(
+                    degrees: 105.0,
                 ),
-            )),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_fore",
-                    position: (
-                        0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_aft",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_fore",
-                    position: (
-                        -0.5,
-                        0.0,
-                        -0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_aft",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_fore",
-                    position: (
-                        0.0,
-                        0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_aft",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_fore",
-                    position: (
-                        0.0,
-                        -0.5,
-                        -0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_aft",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: MuzzleDoor,
-                    node_prefix: "door_petal_",
-                    motion: RotateX(
-                        degrees: 105.0,
-                    ),
-                    open_seconds: 0.25,
-                    close_seconds: 0.7,
-                ),
-            ],
-        ),
+                open_seconds: 0.25,
+                close_seconds: 0.7,
+            ),
+        ],
         kind: Torpedo((
-            ammo: "base/Torpedo",
-            render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/bay_tube.glb#Scene0"),
+            ),
             spawn_offset: (
                 0.0,
                 0.0,
@@ -2729,15 +981,13 @@
                 0.70710677,
             ),
             spawn_recess: 1.0,
-            fire_rate: 1.0,
-            spawner_speed: 80.0,
-            projectile_lifetime: 100.0,
-            arm_time: 0.5,
-            arm_distance: 50.0,
-            nav_constant: 3.0,
-            linear_damping: 0.8,
-            blast_radius: 300.0,
-            blast_damage: 750.0,
+            torpedo_name: "Dart",
+            torpedo_tint: Srgba((
+                red: 0.72,
+                green: 0.5,
+                blue: 1.0,
+                alpha: 1.0,
+            )),
             launch_sound: Some("self://sounds/torpedo_launch.wav"),
             door_sound: Some("self://sounds/bay_door.wav"),
             detonation_sound: Some("self://sounds/torpedo_detonate.wav"),
@@ -2745,1465 +995,282 @@
             intercept_sound: Some("self://sounds/torpedo_intercept.wav"),
             ignition_sound: Some("self://sounds/torpedo_ignite.wav"),
             reload_sound: Some("self://sounds/torpedo_rack.wav"),
-            torpedo_type: (
-                name: "Dart",
-                tint: Srgba((
-                    red: 0.72,
-                    green: 0.5,
-                    blue: 1.0,
-                    alpha: 1.0,
-                )),
-                max_speed: 450.0,
-                weave_angle: 0.0,
-                weave_rate: 0.0,
-            ),
-            ammunition: Limited(6),
-            reload: Batch((
-                delay: 10.0,
-                amount: 1,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/railgun_lance_section",
-            name: "Railgun Lance",
-            description: "A spinal kinetic lance: no traverse, so the HULL aims it. Tapping the trigger COMMITS - the bolt walks the bore and the shot leaves when it arrives, whether or not the nose is still on the target. What leaves rakes through everything in the line, and shoves the ship that fired.",
-            health: 180.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    3.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
+    SectionPresentation((
+        id: "base/railgun_lance_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: Charge,
+                node_prefix: "charge_bolt",
+                motion: Translate(
+                    offset: (
                         0.0,
                         0.0,
-                        1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
+                        -1.18,
                     ),
                 ),
-                (
-                    id: "positive_x_fore",
-                    position: (
-                        0.5,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_mid",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_aft",
-                    position: (
-                        0.5,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_fore",
-                    position: (
-                        -0.5,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_mid",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_aft",
-                    position: (
-                        -0.5,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_fore",
-                    position: (
-                        0.0,
-                        0.5,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_mid",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_aft",
-                    position: (
-                        0.0,
-                        0.5,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_fore",
-                    position: (
-                        0.0,
-                        -0.5,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_mid",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_aft",
-                    position: (
-                        0.0,
-                        -0.5,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: Charge,
-                    node_prefix: "charge_bolt",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            -1.18,
-                        ),
-                    ),
-                    open_seconds: 0.0,
-                    close_seconds: 0.0,
-                ),
-            ],
-        ),
+                open_seconds: 0.0,
+                close_seconds: 0.0,
+            ),
+        ],
         kind: Railgun((
-            ammo: "base/RailSlug",
-            render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
+            ),
             muzzle_offset: (
                 0.0,
                 0.0,
                 -1.5,
             ),
-            charge_seconds: 1.5,
-            slug_speed: 15000.0,
-            slug_damage: 300.0,
-            slug_power: 1800.0,
-            rake_radius: Some(10.0),
-            slug_lifetime: 1.2,
-            recoil_impulse: 45.0,
             fire_sound: Some("self://sounds/railgun_fire.wav"),
             charge_sound: Some("self://sounds/railgun_charge.wav"),
             reload_sound: Some("self://sounds/railgun_reload.wav"),
             impact_sound: Some("self://sounds/railgun_impact.wav"),
-            ammunition: Limited(1),
-            reload: Batch((
-                delay: 12.0,
-                amount: 1,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/heavy_railgun_section",
-            name: "Heavy Lance",
-            description: "The same spinal lance with a heavier slug: the bolt walks the bore for 2 s, and what leaves deals half again the damage and bores half again as deep through everything in the line.",
-            health: 180.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    3.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "positive_z",
-                    position: (
+    SectionPresentation((
+        id: "base/heavy_railgun_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: Charge,
+                node_prefix: "charge_bolt",
+                motion: Translate(
+                    offset: (
                         0.0,
                         0.0,
-                        1.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
+                        -1.18,
                     ),
                 ),
-                (
-                    id: "positive_x_fore",
-                    position: (
-                        0.5,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_mid",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_aft",
-                    position: (
-                        0.5,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_fore",
-                    position: (
-                        -0.5,
-                        0.0,
-                        -1.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_mid",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_aft",
-                    position: (
-                        -0.5,
-                        0.0,
-                        1.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_fore",
-                    position: (
-                        0.0,
-                        0.5,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_mid",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_aft",
-                    position: (
-                        0.0,
-                        0.5,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_fore",
-                    position: (
-                        0.0,
-                        -0.5,
-                        -1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_mid",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_aft",
-                    position: (
-                        0.0,
-                        -0.5,
-                        1.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: Charge,
-                    node_prefix: "charge_bolt",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            -1.18,
-                        ),
-                    ),
-                    open_seconds: 0.0,
-                    close_seconds: 0.0,
-                ),
-            ],
-        ),
+                open_seconds: 0.0,
+                close_seconds: 0.0,
+            ),
+        ],
         kind: Railgun((
-            ammo: "base/RailSlug",
-            render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/railgun_lance.glb#Scene0"),
+            ),
             muzzle_offset: (
                 0.0,
                 0.0,
                 -1.5,
             ),
-            charge_seconds: 2.0,
-            slug_speed: 15000.0,
-            slug_damage: 450.0,
-            slug_power: 2700.0,
-            rake_radius: Some(10.0),
-            slug_lifetime: 1.2,
-            recoil_impulse: 45.0,
             fire_sound: Some("self://sounds/railgun_fire.wav"),
             charge_sound: Some("self://sounds/railgun_charge.wav"),
             reload_sound: Some("self://sounds/railgun_reload.wav"),
             impact_sound: Some("self://sounds/railgun_impact.wav"),
-            ammunition: Limited(1),
-            reload: Batch((
-                delay: 12.0,
-                amount: 1,
-            )),
         )),
     )),
-    Section((
-        base: (
-            id: "base/docking_port_section",
-            name: "Docking Port Section",
-            description: "A sealed-hatch docking port. Lock the ship you want to dock with, close to within a cell of its port with your own port facing it, and DOCK clamps the two hulls together; the sleeves reach across once the clamp holds. The pair flies as one body: the other ship flies it until HELM takes it, and DOCK again from either side lets go.",
-            health: 90.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
+    SectionPresentation((
+        id: "base/docking_port_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: DockTube,
+                node_prefix: "dock_tube",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
                         0.0,
                         -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
                     ),
                 ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: DockTube,
-                    node_prefix: "dock_tube",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            -0.5,
-                        ),
-                    ),
-                    open_seconds: 1.2,
-                    close_seconds: 0.8,
-                ),
-            ],
-        ),
+                open_seconds: 1.2,
+                close_seconds: 0.8,
+            ),
+        ],
         kind: Docking((
-            render_mesh: Some("self://gltf/dock_flush.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/dock_flush.glb#Scene0"),
+            ),
             clamp_sound: Some("self://sounds/dock_clamp.wav"),
             release_sound: Some("self://sounds/dock_release.wav"),
-            capture_distance: 10.0,
-            capture_angle: 15.0,
-            maximum_relative_speed: 5.0,
-            maximum_relative_angular_speed: 5.0,
         )),
     )),
-    Section((
-        base: (
-            id: "base/wide_docking_port_section",
-            name: "Wide-Gate Docking Port Section",
-            description: "The same hatch with a wider capture gate: DOCK takes hold from 15 m out, 25 degrees off and at 8 m/s of closing speed, and the port takes more damage before it fails.",
-            health: 110.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
+    SectionPresentation((
+        id: "base/wide_docking_port_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: DockTube,
+                node_prefix: "dock_tube",
+                motion: Translate(
+                    offset: (
                         0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y",
-                    position: (
                         0.0,
                         -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
                     ),
                 ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: DockTube,
-                    node_prefix: "dock_tube",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            -0.5,
-                        ),
-                    ),
-                    open_seconds: 1.2,
-                    close_seconds: 0.8,
-                ),
-            ],
-        ),
+                open_seconds: 1.2,
+                close_seconds: 0.8,
+            ),
+        ],
         kind: Docking((
-            render_mesh: Some("self://gltf/dock_flush.glb#Scene0"),
+            mesh: (
+                render_mesh: Some("self://gltf/dock_flush.glb#Scene0"),
+            ),
             clamp_sound: Some("self://sounds/dock_clamp.wav"),
             release_sound: Some("self://sounds/dock_release.wav"),
-            capture_distance: 15.0,
-            capture_angle: 25.0,
-            maximum_relative_speed: 8.0,
-            maximum_relative_angular_speed: 8.0,
         )),
     )),
-    Section((
-        base: (
-            id: "base/cargo_intake_section",
-            name: "Cargo Intake Section",
-            description: "A cargo mouth behind an accordion door. It pulls a canister within 120 m in front of it in at 8 m/s and folds the door open for it. When a canister reaches into the 1 m in front of its opening, the intake takes, at any speed, every whole item that fits the cargo. The rest stays in the same canister. Jettison in the Inventory pane drops a canister out through the same door; it is not pulled back.",
-            health: 90.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    3.0,
-                    2.0,
-                    1.0,
+    SectionPresentation((
+        id: "base/cargo_intake_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: IntakeDoor,
+                node_prefix: "intake_slat_",
+                motion: Fold(
+                    degrees: 80.0,
+                    slat_width: 0.2292,
+                    slat_thickness: 0.02,
                 ),
-            )),
-            link_points: [
-                (
-                    id: "positive_x_a",
-                    position: (
-                        1.5,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_b",
-                    position: (
-                        1.5,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_a",
-                    position: (
-                        -1.5,
-                        -0.5,
-                        -0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        -0.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_b",
-                    position: (
-                        -1.5,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        -0.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_a",
-                    position: (
-                        -1.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_b",
-                    position: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_c",
-                    position: (
-                        1.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_a",
-                    position: (
-                        -1.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_b",
-                    position: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_c",
-                    position: (
-                        1.0,
-                        -1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_a_a",
-                    position: (
-                        -1.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_a_b",
-                    position: (
-                        -1.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_b_a",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_b_b",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_c_a",
-                    position: (
-                        1.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_c_b",
-                    position: (
-                        1.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: IntakeDoor,
-                    node_prefix: "intake_slat_",
-                    motion: Fold(
-                        degrees: 80.0,
-                        slat_width: 0.2292,
-                        slat_thickness: 0.02,
-                    ),
-                    open_seconds: 1.2,
-                    close_seconds: 1.2,
-                ),
-            ],
-        ),
+                open_seconds: 1.2,
+                close_seconds: 1.2,
+            ),
+        ],
         kind: CargoIntake((
             render_mesh: "self://gltf/intake_accordion_3x2x1.glb#Scene0",
             canister_mesh: "self://gltf/cargo_canister_cuboid.glb#Scene0",
             door_sound: "self://sounds/bay_door.wav",
             eject_sound: "self://sounds/cargo_eject.wav",
             take_sound: "self://sounds/salvage_pickup.wav",
-            capture_gap: 1.0,
-            aperture_width: 22.2,
-            aperture_height: 15.3,
-            eject_speed: 3.0,
-            pull_range: 120.0,
-            pull_speed: 8.0,
         )),
     )),
-    Section((
-        base: (
-            id: "base/wide_intake_section",
-            name: "Wide Intake Section",
-            description: "The same door and cargo mouth with a wider trigger: it pulls a canister within 160 m in at 10 m/s, the take reaches 1.5 m out over a 28 x 18 m opening, and the machinery takes a third more damage before it fails.",
-            health: 120.0,
-            density: 1.0,
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    3.0,
-                    2.0,
-                    1.0,
+    SectionPresentation((
+        id: "base/wide_intake_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: IntakeDoor,
+                node_prefix: "intake_slat_",
+                motion: Fold(
+                    degrees: 80.0,
+                    slat_width: 0.2292,
+                    slat_thickness: 0.02,
                 ),
-            )),
-            link_points: [
-                (
-                    id: "positive_x_a",
-                    position: (
-                        1.5,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_x_b",
-                    position: (
-                        1.5,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_a",
-                    position: (
-                        -1.5,
-                        -0.5,
-                        -0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        -0.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_x_b",
-                    position: (
-                        -1.5,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        -0.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_a",
-                    position: (
-                        -1.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_b",
-                    position: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y_c",
-                    position: (
-                        1.0,
-                        1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_a",
-                    position: (
-                        -1.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_b",
-                    position: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "negative_y_c",
-                    position: (
-                        1.0,
-                        -1.0,
-                        0.0,
-                    ),
-                    normal: (
-                        -0.0,
-                        -1.0,
-                        -0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_a_a",
-                    position: (
-                        -1.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_a_b",
-                    position: (
-                        -1.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_b_a",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_b_b",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_c_a",
-                    position: (
-                        1.0,
-                        -0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-                (
-                    id: "positive_z_c_b",
-                    position: (
-                        1.0,
-                        0.5,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: IntakeDoor,
-                    node_prefix: "intake_slat_",
-                    motion: Fold(
-                        degrees: 80.0,
-                        slat_width: 0.2292,
-                        slat_thickness: 0.02,
-                    ),
-                    open_seconds: 1.2,
-                    close_seconds: 1.2,
-                ),
-            ],
-        ),
+                open_seconds: 1.2,
+                close_seconds: 1.2,
+            ),
+        ],
         kind: CargoIntake((
             render_mesh: "self://gltf/intake_accordion_3x2x1.glb#Scene0",
             canister_mesh: "self://gltf/cargo_canister_cuboid.glb#Scene0",
             door_sound: "self://sounds/bay_door.wav",
             eject_sound: "self://sounds/cargo_eject.wav",
             take_sound: "self://sounds/salvage_pickup.wav",
-            capture_gap: 1.5,
-            aperture_width: 28.0,
-            aperture_height: 18.0,
-            eject_speed: 3.0,
-            pull_range: 160.0,
-            pull_speed: 10.0,
         )),
     )),
-    Section((
-        base: (
-            id: "base/mining_beam_section",
-            name: "Mining Beam Section",
-            description: "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut.",
-            health: 90.0,
-            density: 1.0,
-            strip_keep: Some("base/Capacitor"),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    1.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
+    SectionPresentation((
+        id: "base/mining_beam_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.22,
                         0.0,
                         0.0,
                     ),
                 ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+            (
+                cue: StowLift,
+                node_prefix: "beam_tip",
+                motion: Translate(
+                    offset: (
                         0.0,
                         0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
+                        0.16,
                     ),
                 ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.22,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.3,
-                    close_seconds: 0.3,
-                ),
-                (
-                    cue: StowLift,
-                    node_prefix: "beam_tip",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            0.16,
-                        ),
-                    ),
-                    open_seconds: 0.3,
-                    close_seconds: 0.3,
-                ),
-            ],
-        ),
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+        ],
         kind: Mining((
             render_mesh: "self://gltf/mining_beam_compact.glb#Scene0",
             pulse_sound: "self://sounds/mining_pulse.wav",
             refusal_sound: "self://sounds/radar_deny.wav",
             door_open_sound: "self://sounds/mining_door_open.wav",
             door_close_sound: "self://sounds/mining_door_close.wav",
-            reach: 100.0,
-            pulse_interval_seconds: 1.0,
-            carve_radius_cells: 1.5,
         )),
     )),
-    Section((
-        base: (
-            id: "base/long_mining_beam_section",
-            name: "Long Mining Beam Section",
-            description: "The same emitter with a longer, faster beam: it cuts rock within 160 m, pulses every 0.8 s, and its casing takes more damage before it fails.",
-            health: 110.0,
-            density: 1.0,
-            strip_keep: Some("base/Capacitor"),
-            destroy_sound: Some("self://sounds/explosion.wav"),
-            collider: Some(Cuboid(
-                size: (
-                    1.0,
-                    1.0,
-                    1.0,
-                ),
-            )),
-            link_points: [
-                (
-                    id: "positive_x",
-                    position: (
-                        0.5,
-                        0.0,
-                        0.0,
-                    ),
-                    normal: (
-                        1.0,
+    SectionPresentation((
+        id: "base/long_mining_beam_section",
+        destroy_sound: Some("self://sounds/explosion.wav"),
+        damage_effects: ([
+            Cracks,
+            Sparks,
+        ]),
+        animations: [
+            (
+                cue: StowDoors,
+                node_prefix: "stow_lid_",
+                motion: Translate(
+                    offset: (
+                        -0.22,
                         0.0,
                         0.0,
                     ),
                 ),
-                (
-                    id: "negative_x",
-                    position: (
-                        -0.5,
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+            (
+                cue: StowLift,
+                node_prefix: "beam_tip",
+                motion: Translate(
+                    offset: (
                         0.0,
                         0.0,
-                    ),
-                    normal: (
-                        -1.0,
-                        0.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_y",
-                    position: (
-                        0.0,
-                        0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        1.0,
-                        0.0,
+                        0.16,
                     ),
                 ),
-                (
-                    id: "negative_y",
-                    position: (
-                        0.0,
-                        -0.5,
-                        0.0,
-                    ),
-                    normal: (
-                        0.0,
-                        -1.0,
-                        0.0,
-                    ),
-                ),
-                (
-                    id: "positive_z",
-                    position: (
-                        0.0,
-                        0.0,
-                        0.5,
-                    ),
-                    normal: (
-                        0.0,
-                        0.0,
-                        1.0,
-                    ),
-                ),
-            ],
-            damage_effects: ([
-                Cracks,
-                Sparks,
-            ]),
-            animations: [
-                (
-                    cue: StowDoors,
-                    node_prefix: "stow_lid_",
-                    motion: Translate(
-                        offset: (
-                            -0.22,
-                            0.0,
-                            0.0,
-                        ),
-                    ),
-                    open_seconds: 0.3,
-                    close_seconds: 0.3,
-                ),
-                (
-                    cue: StowLift,
-                    node_prefix: "beam_tip",
-                    motion: Translate(
-                        offset: (
-                            0.0,
-                            0.0,
-                            0.16,
-                        ),
-                    ),
-                    open_seconds: 0.3,
-                    close_seconds: 0.3,
-                ),
-            ],
-        ),
+                open_seconds: 0.3,
+                close_seconds: 0.3,
+            ),
+        ],
         kind: Mining((
             render_mesh: "self://gltf/mining_beam_compact.glb#Scene0",
             pulse_sound: "self://sounds/mining_pulse.wav",
             refusal_sound: "self://sounds/radar_deny.wav",
             door_open_sound: "self://sounds/mining_door_open.wav",
             door_close_sound: "self://sounds/mining_door_close.wav",
-            reach: 160.0,
-            pulse_interval_seconds: 0.8,
-            carve_radius_cells: 1.5,
         )),
     )),
 ]

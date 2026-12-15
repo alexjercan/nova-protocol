@@ -1,0 +1,594 @@
+section base/reinforced_hull_section {
+  name = "Reinforced Hull Section"
+  description = "A reinforced hull section for spaceships."
+  health = 200
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+section base/light_hull_section {
+  name = "Light Hull Section"
+  description = "A thin-walled hull section; scavenger grade."
+  health = 60
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  strip_keep = base/Panel
+  kind = hull()
+}
+
+section base/cargo_hull_section {
+  name = "Cargo Hull Section"
+  description = "A hull section packed with caged freight; every face reads the same."
+  health = 200
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+section base/tank_hull_section {
+  name = "Tank Hull Section"
+  description = "A hull section carrying a pressure vessel in open frame rails."
+  health = 200
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+section base/truss_hull_section {
+  name = "Truss Section"
+  description = "An open girder cell for station spokes and rings; it mates only at its two ends."
+  health = 120
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = hull()
+}
+
+section base/solar_panel_section {
+  name = "Solar Panel Section"
+  description = "A thin solar panel one cell wide; panels chain side to side into a wing."
+  health = 40
+  density = 1
+  collider = cuboid(1, 0.1, 1)
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+  ]
+  kind = hull()
+}
+
+section base/capital_bulkhead_section {
+  name = "Capital Bulkhead"
+  description = "A reinforced hull section at half again the health and mass."
+  health = 300
+  density = 1.5
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+section base/basic_thruster_section {
+  name = "Basic Thruster Section"
+  description = "A basic thruster section for spaceships."
+  health = 70
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  strip_keep = base/Nozzle
+  kind = thruster(
+    magnitude = 1,
+  )
+}
+
+section base/vector_thruster_section {
+  name = "Vector Thruster Section"
+  description = "A 3x3x2 vectoring drive for larger ships."
+  health = 480
+  density = 1
+  collider = cuboid(3, 3, 2)
+  link_points = [
+    socket(pos = (0, 0, -1), normal = (0, 0, -1)),
+    socket(pos = (-1, 0, -1), normal = (0, 0, -1)),
+    socket(pos = (0, -1, -1), normal = (0, 0, -1)),
+    socket(pos = (0, 1, -1), normal = (0, 0, -1)),
+    socket(pos = (1, 0, -1), normal = (0, 0, -1)),
+    socket(pos = (-1, -1, -1), normal = (0, 0, -1)),
+    socket(pos = (-1, 1, -1), normal = (0, 0, -1)),
+    socket(pos = (1, -1, -1), normal = (0, 0, -1)),
+    socket(pos = (1, 1, -1), normal = (0, 0, -1)),
+  ]
+  strip_yield = 0.3
+  kind = thruster(
+    magnitude = 9,
+  )
+}
+
+section base/capital_thruster_section {
+  name = "Capital Thruster Section"
+  description = "A 5x5x3 capital drive for the largest ships."
+  health = 1250
+  density = 1
+  collider = cuboid(5, 5, 3)
+  link_points = [
+    socket(pos = (0, 0, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-1, 0, -1.5), normal = (0, 0, -1)),
+    socket(pos = (0, -1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (0, 1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (1, 0, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-1, -1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-1, 1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (1, -1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (1, 1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-2, 0, -1.5), normal = (0, 0, -1)),
+    socket(pos = (0, -2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (0, 2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (2, 0, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-2, -1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-2, 1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-1, -2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-1, 2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (1, -2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (1, 2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (2, -1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (2, 1, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-2, -2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (-2, 2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (2, -2, -1.5), normal = (0, 0, -1)),
+    socket(pos = (2, 2, -1.5), normal = (0, 0, -1)),
+  ]
+  strip_yield = 0.3
+  kind = thruster(
+    magnitude = 75,
+  )
+}
+
+section base/basic_controller_section {
+  name = "Basic Controller Section"
+  description = "A basic controller section for spaceships."
+  health = 100
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = controller(
+    torque = 9760,
+    steering_lag = 0.5s,
+  )
+}
+
+section base/armoured_controller_section {
+  name = "Armoured Controller Section"
+  description = "The same core in an armoured cell: it takes more damage before it fails and turns the hull harder, but it answers the stick more slowly."
+  health = 160
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = controller(
+    torque = 11000,
+    steering_lag = 0.7s,
+  )
+}
+
+section base/pdc_kinetic_turret_section {
+  name = "PDC Turret (Kinetic)"
+  description = "A compact point-defense mount that fits any hull face. Slugs: the hardest single hit, harder still on a charge, and they stop at anything they cannot destroy."
+  health = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [pivot(role = "yaw", speed_deg_s = 180), pivot(role = "pitch", speed_deg_s = 180, min_deg = -10.000001, max_deg = 90)],
+    muzzles = [muzzle(id = "main", rpm = 6000)],
+  )
+}
+
+section base/pdc_pierce_turret_section {
+  name = "PDC Turret (Pierce)"
+  description = "The same mount firing penetrators. Half the damage per hit, dealt to EVERY section the round rakes through - closing fast buys depth, not damage. Worse against one thin target, better against a deep one."
+  health = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 2,
+    damage_type = pierce,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [pivot(role = "yaw", speed_deg_s = 180), pivot(role = "pitch", speed_deg_s = 180, min_deg = -10.000001, max_deg = 90)],
+    muzzles = [muzzle(id = "main", rpm = 6000)],
+  )
+}
+
+section base/pdc_twin_kinetic_turret_section {
+  name = "Twin PDC Turret (Kinetic)"
+  description = "The same slugs from a two-barrel mount. Each tube fires at half the gatling's cadence, so the magazine drains no faster - the trade is two offset streams instead of one dense one."
+  health = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [pivot(role = "yaw", speed_deg_s = 180), pivot(role = "pitch", speed_deg_s = 180, min_deg = -10.000001, max_deg = 90)],
+    muzzles = [muzzle(id = "right", rpm = 3000), muzzle(id = "left", rpm = 3000)],
+  )
+}
+
+section base/pdc_twin_pierce_turret_section {
+  name = "Twin PDC Turret (Pierce)"
+  description = "Penetrators from the two-barrel mount: half per-hit damage dealt through every layer, split across two offset streams at the same total rate."
+  health = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 2,
+    damage_type = pierce,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [pivot(role = "yaw", speed_deg_s = 180), pivot(role = "pitch", speed_deg_s = 180, min_deg = -10.000001, max_deg = 90)],
+    muzzles = [muzzle(id = "right", rpm = 3000), muzzle(id = "left", rpm = 3000)],
+  )
+}
+
+section base/torpedo_section {
+  name = "Torpedo Bay (Serpent)"
+  description = "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running."
+  health = 100
+  density = 1
+  collider = cuboid(1, 1, 2)
+  link_points = [
+    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+  ]
+  kind = torpedo(
+    ammo = base/Torpedo,
+    rpm = 60,
+    launch_speed_mps = 80,
+    range_m = 32000,
+    max_speed_mps = 320,
+    arm_time = 0.5s,
+    arm_distance_m = 50,
+    ignition_delay = 0.6s,
+    nav_constant = 3,
+    linear_damping = 0.8,
+    blast_radius_m = 300,
+    blast_damage = 750,
+    health = 10,
+    weave_angle_deg = 25.210144,
+    weave_rate_deg_s = 80.21409,
+    magazine = limited(capacity = 6, reload = batch(delay = 10s, amount = 1)),
+  )
+}
+
+section base/lance_torpedo_section {
+  name = "Torpedo Bay (Lance)"
+  description = "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back."
+  health = 100
+  density = 1
+  collider = cuboid(1, 1, 2)
+  link_points = [
+    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+  ]
+  kind = torpedo(
+    ammo = base/Torpedo,
+    rpm = 60,
+    launch_speed_mps = 80,
+    range_m = 35000,
+    max_speed_mps = 350,
+    arm_time = 0.5s,
+    arm_distance_m = 50,
+    ignition_delay = 0.6s,
+    nav_constant = 3,
+    linear_damping = 0.8,
+    blast_radius_m = 300,
+    blast_damage = 750,
+    health = 10,
+    weave_angle_deg = 0,
+    weave_rate_deg_s = 0,
+    magazine = limited(capacity = 6, reload = batch(delay = 10s, amount = 1)),
+  )
+}
+
+section base/dart_torpedo_section {
+  name = "Torpedo Bay (Dart)"
+  description = "The same bay and the same warhead, loaded with Dart torpedoes: the Lance's straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it."
+  health = 100
+  density = 1
+  collider = cuboid(1, 1, 2)
+  link_points = [
+    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+  ]
+  kind = torpedo(
+    ammo = base/Torpedo,
+    rpm = 60,
+    launch_speed_mps = 80,
+    range_m = 45000,
+    max_speed_mps = 450,
+    arm_time = 0.5s,
+    arm_distance_m = 50,
+    ignition_delay = 0.6s,
+    nav_constant = 3,
+    linear_damping = 0.8,
+    blast_radius_m = 300,
+    blast_damage = 750,
+    health = 10,
+    weave_angle_deg = 0,
+    weave_rate_deg_s = 0,
+    magazine = limited(capacity = 6, reload = batch(delay = 10s, amount = 1)),
+  )
+}
+
+section base/railgun_lance_section {
+  name = "Railgun Lance"
+  description = "A spinal kinetic lance: no traverse, so the HULL aims it. Tapping the trigger COMMITS - the bolt walks the bore and the shot leaves when it arrives, whether or not the nose is still on the target. What leaves rakes through everything in the line, and shoves the ship that fired."
+  health = 180
+  density = 1
+  collider = cuboid(1, 1, 3)
+  link_points = [
+    socket(pos = (0, 0, 1.5), normal = (0, 0, 1)),
+    socket(pos = (0.5, 0, -1), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 1), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, -1), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 1), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, -1), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 1), normal = (0, -1, 0)),
+  ]
+  kind = railgun(
+    ammo = base/RailSlug,
+    charge = 1.5s,
+    speed_mps = 15000,
+    range_m = 18000,
+    damage = 300,
+    power = 1800,
+    rake_radius_m = 10,
+    recoil = 45,
+    magazine = limited(capacity = 1, reload = batch(delay = 12s, amount = 1)),
+  )
+}
+
+section base/heavy_railgun_section {
+  name = "Heavy Lance"
+  description = "The same spinal lance with a heavier slug: the bolt walks the bore for 2 s, and what leaves deals half again the damage and bores half again as deep through everything in the line."
+  health = 180
+  density = 1
+  collider = cuboid(1, 1, 3)
+  link_points = [
+    socket(pos = (0, 0, 1.5), normal = (0, 0, 1)),
+    socket(pos = (0.5, 0, -1), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (0.5, 0, 1), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, -1), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, 0.5, 1), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, -1), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, -0.5, 1), normal = (0, -1, 0)),
+  ]
+  kind = railgun(
+    ammo = base/RailSlug,
+    charge = 2s,
+    speed_mps = 15000,
+    range_m = 18000,
+    damage = 450,
+    power = 2700,
+    rake_radius_m = 10,
+    recoil = 45,
+    magazine = limited(capacity = 1, reload = batch(delay = 12s, amount = 1)),
+  )
+}
+
+section base/docking_port_section {
+  name = "Docking Port Section"
+  description = "A sealed-hatch docking port. Lock the ship you want to dock with, close to within a cell of its port with your own port facing it, and DOCK clamps the two hulls together; the sleeves reach across once the clamp holds. The pair flies as one body: the other ship flies it until HELM takes it, and DOCK again from either side lets go."
+  health = 90
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = docking(
+    capture_radius_m = 10,
+    capture_angle_deg = 15,
+    max_speed_mps = 5,
+    max_angular_speed_deg_s = 5,
+  )
+}
+
+section base/wide_docking_port_section {
+  name = "Wide-Gate Docking Port Section"
+  description = "The same hatch with a wider capture gate: DOCK takes hold from 15 m out, 25 degrees off and at 8 m/s of closing speed, and the port takes more damage before it fails."
+  health = 110
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = docking(
+    capture_radius_m = 15,
+    capture_angle_deg = 25,
+    max_speed_mps = 8,
+    max_angular_speed_deg_s = 8,
+  )
+}
+
+section base/cargo_intake_section {
+  name = "Cargo Intake Section"
+  description = "A cargo mouth behind an accordion door. It pulls a canister within 120 m in front of it in at 8 m/s and folds the door open for it. When a canister reaches into the 1 m in front of its opening, the intake takes, at any speed, every whole item that fits the cargo. The rest stays in the same canister. Jettison in the Inventory pane drops a canister out through the same door; it is not pulled back."
+  health = 90
+  density = 1
+  collider = cuboid(3, 2, 1)
+  link_points = [
+    socket(pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
+    socket(pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
+    socket(pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
+    socket(pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
+    socket(pos = (-1, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (0, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (1, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (-1, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (0, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (1, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = cargo_intake(
+    reach_m = 120,
+    pull_speed_mps = 8,
+    capture_gap_m = 1,
+    aperture_width_m = 22.2,
+    aperture_height_m = 15.3,
+    eject_speed_mps = 3,
+  )
+}
+
+section base/wide_intake_section {
+  name = "Wide Intake Section"
+  description = "The same door and cargo mouth with a wider trigger: it pulls a canister within 160 m in at 10 m/s, the take reaches 1.5 m out over a 28 x 18 m opening, and the machinery takes a third more damage before it fails."
+  health = 120
+  density = 1
+  collider = cuboid(3, 2, 1)
+  link_points = [
+    socket(pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
+    socket(pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
+    socket(pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
+    socket(pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
+    socket(pos = (-1, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (0, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (1, 1, 0), normal = (0, 1, 0)),
+    socket(pos = (-1, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (0, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (1, -1, 0), normal = (0, -1, 0)),
+    socket(pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = cargo_intake(
+    reach_m = 160,
+    pull_speed_mps = 10,
+    capture_gap_m = 1.5,
+    aperture_width_m = 28,
+    aperture_height_m = 18,
+    eject_speed_mps = 3,
+  )
+}
+
+section base/mining_beam_section {
+  name = "Mining Beam Section"
+  description = "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut."
+  health = 90
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  strip_keep = base/Capacitor
+  kind = mining(
+    range_m = 100,
+    pulse_interval = 1s,
+    carve_radius_cells = 1.5,
+  )
+}
+
+section base/long_mining_beam_section {
+  name = "Long Mining Beam Section"
+  description = "The same emitter with a longer, faster beam: it cuts rock within 160 m, pulses every 0.8 s, and its casing takes more damage before it fails."
+  health = 110
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  strip_keep = base/Capacitor
+  kind = mining(
+    range_m = 160,
+    pulse_interval = 0.8s,
+    carve_radius_cells = 1.5,
+  )
+}

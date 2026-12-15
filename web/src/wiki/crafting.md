@@ -21,8 +21,8 @@ Your ship refines four ores into materials and assembles the materials into part
 ## The tree
 
 <!-- Widget data: web/src/widgets.ts CRAFT_RECIPES and CRAFT_ITEMS, checked
-     against assets/base/recipes/base.content.ron and
-     assets/base/items/base.content.ron by web/tests/widgets.test.ts. -->
+     against assets/base/recipes/base.nova and
+     assets/base/items/base.nova by web/tests/widgets.test.ts. -->
 
 <div class="widget" data-widget="crafting-tree">
 <p>Ore refines on the ship or at a station into iron plate, graphite and water. Stone ore combines with water into ceramic and with graphite into silicon. Steel is iron plate with graphite, and carbon fibre is graphite again. The ship assembles frames, panels, mechanisms, circuits, nozzles and capacitors from those materials. Armor plate and composite go into heavier parts. A torpedo from ore is 10 steps: torpedo, steel, nozzle, circuit, mechanism, iron plate, graphite, ceramic, silicon and water.</p>
@@ -57,7 +57,7 @@ docked at. Assembly recipes appear in Hull once the player unlocks them.
 
 ## Recipes
 
-<!-- assets/base/recipes/base.content.ron, from
+<!-- assets/base/recipes/base.nova, from
      crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`.
      "From ore" sums each chain down to ore for one batch, as
      web/src/widgets.ts `craftChain` does. -->
@@ -116,7 +116,7 @@ A research pack is craft-only: no market buys, sells or stocks it, and no job as
 
 ## What sections take
 
-<!-- Section-output rows in assets/base/recipes/base.content.ron,
+<!-- Section-output rows in assets/base/recipes/base.nova,
      from crates/nova_authoring/src/base_content/sections/recipes.rs. -->
 
 A section's parts are what a rebuild or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.
@@ -137,8 +137,8 @@ A section's parts are what a rebuild or an add spends, and what a strip gives ba
 
 ## Consumables
 
-<!-- Numbers: assets/base/consumables/base.content.ron (Repair health 80.0
-     duration_secs 10.0) and assets/base/items/base.content.ron (RepairKit
+<!-- Numbers: assets/base/repairs/base.nova (repair_section health 80
+     duration 10s) and assets/base/items/base.nova (RepairKit
      20 kg Repair 120/90). Refusals: crates/nova_gameplay/src/consumable.rs
      `plan_consumable_use`. Use: crates/nova_ship/src/sections/consumables.rs
      `use_consumables`. -->

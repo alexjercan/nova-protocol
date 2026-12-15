@@ -970,6 +970,9 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
 /// docking systems and looted and restocked through the pane's own transfer
 /// system.
 mod generated_wreck {
+    use nova_authoring::generation::{
+        build_palettes, build_research_nodes, build_section_catalog, build_ships, build_styles,
+    };
     use nova_events::prelude::{Meters, Meters3, MetersPerSecond3};
     use nova_gameplay::test_support::{settle as settle_physics, unfinished_integrity_physics_app};
     use nova_scenario::prelude::{
@@ -979,9 +982,8 @@ mod generated_wreck {
     use nova_ship::{
         flight::prelude::NovaFlightPlugin,
         prelude::{
-            DockingConnectionRequest, FactionPaletteConfig, GameSections, GameStyles,
-            PDControllerPlugin, SectionConfig, ShipCapabilities, ShipStyleConfig,
-            SpaceshipSectionPlugin,
+            DockingConnectionRequest, GameSections, GameStyles, PDControllerPlugin, SectionConfig,
+            ShipCapabilities, SpaceshipSectionPlugin,
         },
     };
     use nova_world::{materialize_sector, prelude::*, ObserverBody};
@@ -989,7 +991,6 @@ mod generated_wreck {
         generate_wreck, ship_stock, ShipLayoutRequest, ShipMiningType, ShipPartFamilyType,
         ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
     };
-    use serde::Deserialize;
 
     use super::*;
 
@@ -1002,64 +1003,22 @@ mod generated_wreck {
     /// What the player carries before the dock.
     const PLAYER_PLATES: u32 = 12;
 
-    #[derive(Deserialize)]
-    #[expect(
-        clippy::large_enum_variant,
-        reason = "each catalog entry is parsed once and moved out"
-    )]
-    enum Entry {
-        Section(SectionConfig),
-        Ship(ShipDesignPrototype),
-        Style(ShipStyleConfig),
-        Palette(FactionPaletteConfig),
-    }
-
-    /// The shipped section, ship, style and palette catalogs: a generated
-    /// hull wears its role's style in its civilization's palette, which the
-    /// skin resolves against the loaded catalog.
+    /// The shipped section, ship, style and palette catalogs, from the
+    /// builders the base files are generated from: a generated hull wears
+    /// its role's style in its civilization's palette, which the skin
+    /// resolves against the loaded catalog.
     fn catalog() -> (Vec<SectionConfig>, Vec<ShipDesignPrototype>, GameStyles) {
-        let load = |path: &str| -> Vec<Entry> {
-            let file = format!("{}/../../assets/base/{path}", env!("CARGO_MANIFEST_DIR"));
-            ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
-        };
-        let (mut sections, mut ships, mut styles, mut palettes) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for entry in load("sections/base.content.ron")
-            .into_iter()
-            .chain(load("ships/base.content.ron"))
-            .chain(load("styles/base.content.ron"))
-            .chain(load("palettes/base.content.ron"))
-        {
-            match entry {
-                Entry::Section(section) => sections.push(section),
-                Entry::Ship(ship) => ships.push(ship),
-                Entry::Style(style) => styles.push(style),
-                Entry::Palette(palette) => palettes.push(palette),
-            }
-        }
-        (sections, ships, GameStyles::new(styles, palettes))
-    }
-
-    /// One entry of the shipped research catalog.
-    #[derive(Deserialize)]
-    enum ResearchEntry {
-        ResearchNode(ResearchNodeDesign),
+        (
+            build_section_catalog(),
+            build_ships(),
+            GameStyles::new(build_styles(), build_palettes()),
+        )
     }
 
     /// The shipped research tree: it decides which parts a civilization
     /// knows, so a generated wreck's hull.
     fn research() -> GameResearchTree {
-        let file = format!(
-            "{}/../../assets/base/research/base.content.ron",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let entries: Vec<ResearchEntry> =
-            ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        GameResearchTree::new(
-            entries
-                .into_iter()
-                .map(|ResearchEntry::ResearchNode(node)| node),
-        )
+        GameResearchTree::new(build_research_nodes())
     }
 
     /// A generator whose every cell holds one ship.

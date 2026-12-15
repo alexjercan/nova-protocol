@@ -589,7 +589,7 @@ Every live ship trades: any docked ship that is neither neutralized nor lootable
 
 <!-- Reference prices: crates/nova_authoring/src/base_content/items.rs
      `item_catalog` (authored rows) and `derived_price` (crafted materials
-     and parts), generated into assets/base/items/base.content.ron. -->
+     and parts), generated into assets/base/items/base.nova. -->
 
 The table lists each item's authored reference price. Every item prices by one
 except the PDC round, which prices by its lot of 100: a trade of any other

@@ -19,7 +19,9 @@ use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, ShipDesignSource,
     SpaceshipConfig, SpaceshipSectionConfig, StartRole, StationDesignPrototype,
 };
-use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
+use nova_ship::prelude::{
+    FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
+};
 use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 
@@ -31,21 +33,21 @@ use crate::base_content;
 pub mod prelude {
     pub use super::{
         build_campaign_content, build_campaigns, build_cargo, build_cargo_content,
-        build_consumable_content, build_consumables, build_encounter_content, build_encounters,
-        build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
-        build_lessons, build_palette_content, build_palettes, build_recipe_content, build_recipes,
-        build_research_content, build_research_nodes, build_scenario_contents, build_scenarios,
-        build_section_catalog, build_section_content, build_ship_content, build_ships,
-        build_start_role_content, build_start_roles, build_station_content, build_stations,
-        build_style_content, build_styles, content_files, serialize_content, spawned_ship_sections,
+        build_consumables, build_encounter_content, build_encounters, build_event_nova,
+        build_item_nova, build_items, build_jobs, build_lesson_content, build_lessons,
+        build_palette_content, build_palettes, build_recipe_nova, build_recipes, build_repair_nova,
+        build_research_nodes, build_research_nova, build_scenario_contents, build_scenarios,
+        build_section_catalog, build_section_content, build_section_nova, build_ship_content,
+        build_ships, build_start_role_content, build_start_roles, build_station_content,
+        build_stations, build_style_content, build_styles, content_files, serialize_content,
+        spawned_ship_sections,
     };
 }
 
-/// The section-prototype catalog built from PATH-based mesh refs - the source
-/// the content parity test wraps as `Content::Section` items and serializes
-/// into `assets/base/sections/base.content.ron` (production loads that file
-/// via the base bundle and routes its items into `GameSections` via
-/// `register_bundles`).
+/// The section-prototype catalog built from PATH-based mesh refs. Generation
+/// splits it into `assets/base/sections/base.nova` (gameplay) and
+/// `assets/base/sections/base.content.ron` (presentation); the load composes
+/// them back into `GameSections`.
 pub fn build_section_catalog() -> Vec<SectionConfig> {
     base_content::build().sections
 }
@@ -127,13 +129,44 @@ pub fn build_ships() -> Vec<ShipDesignPrototype> {
     base_content::build().ships
 }
 
-/// The section catalog wrapped as one `Vec<Content>` of `Content::Section`
-/// items - the shape the committed `assets/base/sections/base.content.ron` file
-/// carries. The parity test serializes this.
-pub fn build_section_content() -> Vec<Content> {
+/// Each catalog section split into its `.nova` gameplay and its RON
+/// presentation.
+///
+/// # Panics
+/// A builder section `.nova` cannot state: the builders must author only what
+/// a `.nova` section declares.
+fn split_section_catalog() -> Vec<(nova_lang::ast::SectionDecl, SectionPresentation)> {
     build_section_catalog()
+        .iter()
+        .map(|section| {
+            nova_assets::split_section(section).unwrap_or_else(|fault| {
+                panic!(
+                    "base section {} has no .nova form: {fault}",
+                    section.base.id
+                )
+            })
+        })
+        .collect()
+}
+
+/// The section catalog's gameplay as the `.nova` source of the committed
+/// `assets/base/sections/base.nova` file.
+pub fn build_section_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: split_section_catalog()
+            .into_iter()
+            .map(|(decl, _)| nova_lang::ast::Decl::Section(decl))
+            .collect(),
+    })
+}
+
+/// The section catalog's presentations as one `Vec<Content>` - the shape the
+/// committed `assets/base/sections/base.content.ron` file carries.
+pub fn build_section_content() -> Vec<Content> {
+    split_section_catalog()
         .into_iter()
-        .map(|section| Content::Section(Box::new(section)))
+        .map(|(_, presentation)| Content::SectionPresentation(Box::new(presentation)))
         .collect()
 }
 
@@ -219,11 +252,16 @@ pub fn build_recipes() -> Vec<RecipeDesign> {
     base_content::build().recipes
 }
 
-/// The recipe catalog wrapped as one `Vec<Content>` of `Content::Recipe`
-/// items - the shape the committed `assets/base/recipes/base.content.ron`
-/// file carries.
-pub fn build_recipe_content() -> Vec<Content> {
-    build_recipes().into_iter().map(Content::Recipe).collect()
+/// The recipe catalog as the `.nova` source of the committed
+/// `assets/base/recipes/base.nova` file.
+pub fn build_recipe_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_recipes()
+            .iter()
+            .map(|recipe| nova_lang::ast::Decl::Recipe(nova_assets::nova_recipe_decl(recipe)))
+            .collect(),
+    })
 }
 
 /// The base game's consumables.
@@ -231,26 +269,21 @@ pub fn build_consumables() -> Vec<ConsumableDesign> {
     base_content::build().consumables
 }
 
-/// The consumable catalog wrapped as `Content::Consumable` items - the shape
-/// the committed `assets/base/consumables/base.content.ron` file carries.
-pub fn build_consumable_content() -> Vec<Content> {
-    build_consumables()
-        .into_iter()
-        .map(Content::Consumable)
-        .collect()
-}
-
 /// The base game's research tree, in row order.
 pub fn build_research_nodes() -> Vec<ResearchNodeDesign> {
     base_content::build().research_nodes
 }
 
-/// The research nodes as they appear in the generated content file.
-pub fn build_research_content() -> Vec<Content> {
-    build_research_nodes()
-        .into_iter()
-        .map(Content::ResearchNode)
-        .collect()
+/// The research tree as the `.nova` source of the committed
+/// `assets/base/research/base.nova` file.
+pub fn build_research_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_research_nodes()
+            .iter()
+            .map(|node| nova_lang::ast::Decl::Research(nova_assets::nova_research_decl(node)))
+            .collect(),
+    })
 }
 
 /// The base game's encounters, in the order the file carries them.
@@ -293,15 +326,26 @@ pub fn build_cargo_content() -> Vec<Content> {
     build_cargo().into_iter().map(Content::Cargo).collect()
 }
 
-fn build_hull_repair_content() -> [Content; 1] {
-    use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
-    [Content::HullRepair(HullRepairDecl {
+/// The Hull pane repair rule and the consumables as the `.nova` source of
+/// the committed `assets/base/repairs/base.nova` file: every way the base
+/// game mends a section.
+pub fn build_repair_nova() -> String {
+    use nova_lang::ast::{Decl, HullRepairDecl, IdPattern, SlashId};
+    let hull = Decl::HullRepair(HullRepairDecl {
         target: IdPattern::Any,
         item: SlashId::new(base_content::items::HULL_PLATE),
         health: 45.0,
         duration_secs: 4.0,
         span: Default::default(),
-    })]
+    });
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: std::iter::once(hull)
+            .chain(build_consumables().iter().map(|consumable| {
+                Decl::GlobalEvent(nova_assets::nova_consumable_handler(consumable))
+            }))
+            .collect(),
+    })
 }
 
 /// The base game's training lessons, in the order the file carries them.
@@ -371,18 +415,10 @@ pub fn content_files() -> Vec<(String, String)> {
     let mut files = vec![
         ("base/items/base.nova".to_string(), build_item_nova()),
         ("base/events/base.nova".to_string(), build_event_nova()),
-        (
-            "base/recipes/base.content.ron".to_string(),
-            serialize_content(&build_recipe_content()),
-        ),
-        (
-            "base/consumables/base.content.ron".to_string(),
-            serialize_content(&build_consumable_content()),
-        ),
-        (
-            "base/research/base.content.ron".to_string(),
-            serialize_content(&build_research_content()),
-        ),
+        ("base/sections/base.nova".to_string(), build_section_nova()),
+        ("base/recipes/base.nova".to_string(), build_recipe_nova()),
+        ("base/research/base.nova".to_string(), build_research_nova()),
+        ("base/repairs/base.nova".to_string(), build_repair_nova()),
         (
             "base/encounters/base.content.ron".to_string(),
             serialize_content(&build_encounter_content()),
@@ -427,10 +463,6 @@ pub fn content_files() -> Vec<(String, String)> {
         (
             "base/cargo/base.content.ron".to_string(),
             serialize_content(&build_cargo_content()),
-        ),
-        (
-            "base/repairs/base.content.ron".to_string(),
-            serialize_content(&build_hull_repair_content()),
         ),
         (
             "base/training/base.content.ron".to_string(),

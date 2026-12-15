@@ -68,7 +68,7 @@ fn test_hull(app: &mut App) -> Content {
         .resource::<ModProject>()
         .namespace
         .replace('-', "_");
-    config.base.id = format!("{namespace}__plain_hull");
+    config.base.id = format!("{namespace}/plain_hull");
     config.base.name = "Plain Hull".to_string();
     config.base.health = 100.0;
     config.base.density = 1.0;
@@ -104,9 +104,9 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
     let item_id = if parent.is_none() {
         ItemDesignId::from(format!("{hull}_plate").as_str())
     } else {
-        ItemDesignId::from("base/HullPlate")
+        ItemDesignId::from("base/Frame")
     };
-    let recipe_id = format!("assemble_{hull}");
+    let recipe_id = format!("{hull}_assembly");
     effects.push(ResearchEffectType::UnlockRecipe(recipe_id.as_str().into()));
     let recipe = RecipeDesign {
         id: recipe_id.as_str().into(),
@@ -469,7 +469,7 @@ fn a_rename_updates_the_references_inside_the_project() {
         .into_iter()
         .next()
         .expect("the section stands");
-    assert!(new.ends_with("__long_spar"), "{new}");
+    assert!(new.ends_with("/long_spar"), "{new}");
     assert!(held.users_of("section", &id).is_empty());
     assert!(!held.users_of("section", &new).is_empty());
 
@@ -489,7 +489,7 @@ fn a_rename_on_the_bench_keeps_it_open() {
     app.update();
 
     let open = data(&app).open.clone().expect("it stays open").id;
-    assert!(open.ends_with("__long_spar"), "{open}");
+    assert!(open.ends_with("/long_spar"), "{open}");
     assert_eq!(section(&app).base.id, open, "the bench took the new id");
 }
 
@@ -887,7 +887,7 @@ fn a_copy_of_a_mod_moves_its_sections_to_the_new_namespace() {
     assert_eq!(held.len(), 1);
     let new = held.into_iter().next().expect("one section");
     assert_ne!(new, id);
-    assert!(new.starts_with("copied__"), "{new}");
+    assert!(new.starts_with("copied/"), "{new}");
     assert_eq!(
         copy.open.map(|open| open.id),
         Some(new),
@@ -907,7 +907,7 @@ fn a_duplicate_keeps_the_mod_namespace() {
 
     let copy = data(&app).open.clone().expect("the copy is open").id;
     assert_ne!(copy, id);
-    assert!(copy.starts_with(id.split("__").next().expect("a namespace")));
+    assert!(copy.starts_with(id.split('/').next().expect("a namespace")));
     assert!(data(&app).item("section", &id).is_some());
 }
 
@@ -980,13 +980,12 @@ fn a_copy_of_a_mod_moves_assembly_inputs_with_its_items() {
     let part = "original/plate";
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
-        let file = project.default_file();
-        let item_file = project.file_for("item");
+        let file = project.file_for("recipe");
         let held = project.edit();
-        held.add_item(item_named(part), &item_file);
+        held.add_item(item_named(part), &file);
         held.add_item(
             Content::Recipe(RecipeDesign {
-                id: "original__assembly".into(),
+                id: "original/assembly".into(),
                 inputs: vec![(part.into(), 2)],
                 output: RecipeOutput::Section(id),
                 duration_secs: None,
@@ -1013,12 +1012,12 @@ fn a_typed_id_takes_the_spelling_mod_content_ids_have() {
     let _disk = disk();
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_a-b");
-    assert!(id.starts_with("a_b__"), "{id}");
+    assert!(id.starts_with("a_b/"), "{id}");
 
     rename_asset(app.world_mut(), "section", &id, "thing");
     app.update();
 
-    assert!(data(&app).item("section", "a_b__thing").is_some());
+    assert!(data(&app).item("section", "a_b/thing").is_some());
 }
 
 /// A rename rewrites every string equal to the id, and a string does not say
@@ -1072,7 +1071,7 @@ fn a_rename_refuses_an_id_another_kind_holds() {
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
         let file = project.default_file();
-        project.edit().add_item(item_named("held__taken"), &file);
+        project.edit().add_item(item_named("held/taken"), &file);
     }
 
     rename_asset(app.world_mut(), "section", &id, "taken");

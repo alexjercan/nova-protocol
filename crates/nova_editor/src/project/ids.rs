@@ -106,9 +106,13 @@ pub(crate) fn local_id(published: &str) -> String {
 
 /// Whether a mod writes content `kind` as `.nova`. Its ids are then
 /// `<namespace>/<name>`, which the compiler checks against the namespace the
-/// install record says the mod owns.
+/// install record says the mod owns. A section's presentation goes to the RON
+/// file its `.nova` file pairs with.
 pub(crate) fn is_nova_kind(kind: &str) -> bool {
-    kind == "item"
+    matches!(
+        kind,
+        "item" | "section" | "recipe" | "research node" | "hull repair" | "consumable"
+    )
 }
 
 /// What the ids of `kind` in mod `namespace` start with: `<namespace>/` for a

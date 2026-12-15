@@ -18,7 +18,7 @@ use std::{
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::{
-    lift_nova_file,
+    lift_nova_file, lift_nova_sections,
     mod_cache::prelude::MODS_SOURCE,
     mod_refs::prelude::{rewrite_refs, DepRef, RefScope, SELF_SCHEME},
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
@@ -339,21 +339,37 @@ impl AssetIndex<'_> {
     }
 
     /// Every item of `bundle`: its RON content in file order, then what its
-    /// `.nova` files lift to, as the editor holds a mod's own.
+    /// `.nova` files lift to, as the editor holds a mod's own. A `.nova`
+    /// section lifts with the presentation of its id the bundle's RON holds,
+    /// as the load composes it.
     fn items_of<'a>(&'a self, bundle: &'a BundleAsset) -> impl Iterator<Item = Cow<'a, Content>> {
         let contents = self.contents.as_deref();
         let nova_files = self.nova_files.as_deref();
-        let ron = bundle
-            .content
-            .iter()
-            .filter_map(move |handle| contents?.get(handle))
-            .flat_map(|content| content.0.iter().map(Cow::Borrowed));
+        let ron = move || {
+            bundle
+                .content
+                .iter()
+                .filter_map(move |handle| contents?.get(handle))
+                .flat_map(|content| content.0.iter())
+        };
+        let presentation = move |id: &str| {
+            ron().find_map(|item| match item {
+                Content::SectionPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        };
         let nova = bundle
             .nova_files
             .iter()
             .filter_map(move |handle| nova_files?.get(handle))
-            .flat_map(|file| lift_nova_file(&file.0).content.into_iter().map(Cow::Owned));
-        ron.chain(nova)
+            .flat_map(move |file| {
+                let mut lifted = lift_nova_file(&file.0);
+                lift_nova_sections(&mut lifted, presentation);
+                lifted.content.into_iter().map(Cow::Owned)
+            });
+        ron().map(Cow::Borrowed).chain(nova)
     }
 
     /// Whether the index knows anything at all. A rig with no bundles loaded

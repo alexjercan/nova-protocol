@@ -8,12 +8,16 @@
     expect(dead_code, reason = "the web has no store, so nothing reads one")
 )]
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+};
 
 use bevy::prelude::*;
 use nova_assets::{
-    lift_nova_file, lower_nova_file,
+    lift_nova_file, lift_nova_sections, lower_nova_file,
     mod_refs::prelude::{map_prototype_refs, map_strings_and_keys},
+    split_section,
 };
 use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
@@ -66,6 +70,13 @@ pub(crate) fn nova_file(id: &str) -> String {
     format!("{id}.nova")
 }
 
+/// The RON file that holds the presentations of the sections the `.nova` file
+/// at `nova` declares: the content file of its stem, as the base game pairs
+/// `sections/base.nova` with `sections/base.content.ron`.
+pub(crate) fn presentation_file(nova: &str) -> String {
+    content_file(nova.strip_suffix(".nova").unwrap_or(nova))
+}
+
 /// The manifest `data` writes, listing its content files.
 pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
     BundleManifest {
@@ -76,14 +87,37 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
     }
 }
 
-/// The bytes of one content file.
-pub(crate) fn file_bytes(file: &ContentFile) -> Result<Vec<u8>, String> {
+/// The bytes of one content file of `data`. A RON file also carries the
+/// presentations of the sections of the `.nova` file it pairs with
+/// ([`presentation_file`]).
+pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u8>, String> {
     if is_nova_file(&file.path) {
+        let sections = file
+            .items
+            .iter()
+            .any(|item| matches!(&**item, Content::Section(_)));
+        let paired = presentation_file(&file.path);
+        if sections && !data.files.iter().any(|held| held.path == paired) {
+            return Err(format!(
+                "{}: its sections have no presentation file {paired}",
+                file.path
+            ));
+        }
         let source = lower_nova_file(file.items.iter().map(|item| &**item), &file.kept)
             .map_err(|error| format!("{}: {error}", file.path))?;
         return Ok(format_nova(&source).into_bytes());
     }
-    let items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+    let mut items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+    for nova in data.nova_files_paired_with(&file.path) {
+        for item in &nova.items {
+            let Content::Section(config) = &**item else {
+                continue;
+            };
+            let (_, presentation) = split_section(config)
+                .map_err(|error| format!("{}: section '{}': {error}", nova.path, config.base.id))?;
+            items.push(Content::SectionPresentation(Box::new(presentation)));
+        }
+    }
     serialize_content(&items)
         .map(String::into_bytes)
         .map_err(|error| format!("{}: {error}", file.path))
@@ -121,6 +155,7 @@ pub(crate) fn project_of(
         let bytes = read(&path).ok_or_else(|| format!("{path} is missing"))?;
         files.push(read_file(path, &bytes)?);
     }
+    compose_sections(&mut files);
     let mut data = ProjectData {
         meta: manifest.meta,
         resources: manifest.resources,
@@ -131,6 +166,47 @@ pub(crate) fn project_of(
     let first = data.scenarios().next().map(|scenario| scenario.id.clone());
     data.open = first.map(OpenAsset::scenario);
     Ok(data)
+}
+
+/// Lifts each `.nova` file's sections with the presentations its paired RON
+/// file holds ([`presentation_file`]), and takes those presentations out of
+/// the RON file: the section carries them until a write splits it again. A
+/// section with no presentation there stays kept as written.
+fn compose_sections(files: &mut [ContentFile]) {
+    for at in 0..files.len() {
+        if !is_nova_file(&files[at].path) {
+            continue;
+        }
+        let paired = presentation_file(&files[at].path);
+        let Some(ron) = files.iter().position(|file| file.path == paired) else {
+            continue;
+        };
+        let mut lifted = nova_assets::LiftedNovaFile {
+            content: vec![],
+            kept: files[at].kept.to_vec(),
+        };
+        lift_nova_sections(&mut lifted, |id| {
+            files[ron].items.iter().find_map(|item| match &**item {
+                Content::SectionPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        });
+        let composed: BTreeSet<String> = lifted
+            .content
+            .iter()
+            .map(|item| item.id().to_string())
+            .collect();
+        files[ron].items.retain(|item| {
+            !matches!(&**item, Content::SectionPresentation(presentation)
+                if composed.contains(&presentation.id))
+        });
+        files[at]
+            .items
+            .extend(lifted.content.into_iter().map(Arc::new));
+        files[at].kept = Arc::new(lifted.kept);
+    }
 }
 
 /// Whether `id`'s files are the one-scenario layout saves used to write: the
@@ -367,7 +443,7 @@ mod native {
         let mut files = Vec::new();
         for file in &project.data.files {
             if !project.file_is_written(file) {
-                files.push((file.path.clone(), file_bytes(file)?));
+                files.push((file.path.clone(), file_bytes(&project.data, file)?));
             }
         }
         files.push((project.bundle.clone(), manifest.into_bytes()));
@@ -389,7 +465,7 @@ mod native {
             serialize_manifest(&manifest_of(data)).map_err(|error| format!("manifest: {error}"))?;
         let mut files = Vec::new();
         for file in &data.files {
-            files.push((file.path.clone(), file_bytes(file)?));
+            files.push((file.path.clone(), file_bytes(data, file)?));
         }
         for path in list_mod_files(from) {
             if !is_declared(data, &path) || files.iter().any(|(held, _)| *held == path) {

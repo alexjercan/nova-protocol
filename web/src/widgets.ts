@@ -14727,10 +14727,10 @@ function initSoundLevels(host: HTMLElement): void {
 // ---- crafting-tree --------------------------------------------------------
 
 // The base crafting tree as content generation writes it: the recipes of
-// assets/base/recipes/base.content.ron (from
+// assets/base/recipes/base.nova (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
-// names and categories of their items in assets/base/items/base.content.ron,
-// and whether an `UnlockRecipe` of assets/base/research/base.content.ron opens
+// names and categories of their items in assets/base/items/base.nova,
+// and whether an `unlock_recipe` of assets/base/research/base.nova opens
 // the recipe. tests/widgets.test.ts reads the three files and checks every
 // field. A Craft plans
 // one step per recipe of its chain, each step after the steps that make its

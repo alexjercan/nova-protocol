@@ -28,9 +28,10 @@ use bevy::{
 };
 use nova_gameplay::prelude::AssetRef;
 use nova_modding::prelude::{serialize_content, Content};
-use nova_ship::prelude::{SectionConfig, SectionKind};
+use nova_ship::prelude::{default_joint_speed, SectionConfig, SectionKind};
 
 use super::blank_mesh;
+use crate::project::ids::is_nova_kind;
 
 /// A blank `T`: the least value of every reflected field.
 pub(crate) fn blank<T: FromReflect + Typed>() -> Result<T, String> {
@@ -73,6 +74,11 @@ pub(crate) fn blank_section(kind: &str) -> Result<SectionConfig, String> {
         .ok_or_else(|| format!("a blank {} section did not build", variant.name()))?;
     // The render mesh is the mesh part's row, out of the reflection walk.
     blank_mesh(&mut kind);
+    // The blank rig is one fixed joint, and `.nova` states no speed for one:
+    // it turns at the default speed until it is a pivot.
+    if let SectionKind::Turret(turret) = &mut kind {
+        turret.root.speed = default_joint_speed();
+    }
     Ok(SectionConfig {
         base: blank()?,
         kind,
@@ -88,7 +94,14 @@ pub(crate) fn blank_section(kind: &str) -> Result<SectionConfig, String> {
 /// not one to make.
 pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, String> {
     let item = blank_content(kind, section)?;
-    if let Err(fault) = serialize_content(std::slice::from_ref(&item)) {
+    let written = if is_nova_kind(kind) {
+        nova_assets::nova_decl(&item).map(drop)
+    } else {
+        serialize_content(std::slice::from_ref(&item))
+            .map(drop)
+            .map_err(|fault| fault.to_string())
+    };
+    if let Err(fault) = written {
         let what = section.map_or_else(|| kind.to_string(), spaced);
         return Err(format!("a new {what} does not save: {fault}"));
     }

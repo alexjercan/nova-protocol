@@ -13,9 +13,9 @@ In Hull, your research unlocks assembly recipes for Refit.
 
 ## Research packs
 
-<!-- Items: assets/base/items/base.content.ron; recipes:
-     assets/base/recipes/base.content.ron; pack tiers:
-     assets/base/research/base.content.ron. -->
+<!-- Items: assets/base/items/base.nova; recipes:
+     assets/base/recipes/base.nova; pack tiers:
+     assets/base/research/base.nova. -->
 
 A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it and keep it in the cargo of the ship or station you control. Take packs on board in the [Inventory pane](../interface/#take-and-give), or let a station you own craft the advanced and expert packs in its Production slots.
 

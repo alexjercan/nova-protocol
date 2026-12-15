@@ -4,14 +4,28 @@
 
 #![cfg(unix)]
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use nova_assets::prelude::*;
-use nova_authoring::generation::build_items;
-use nova_gameplay::prelude::{GameItems, GameNovaWorld, ItemCategoryType, ItemDesignId};
+use nova_authoring::generation::{
+    build_consumables, build_items, build_recipes, build_research_nodes, build_section_catalog,
+};
+use nova_gameplay::prelude::{
+    GameConsumables, GameHullRepairs, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
+    ItemCategoryType, ItemDesignId,
+};
 use nova_scenario::prelude::ContentIssues;
+use nova_ship::prelude::{GameSections, SectionCollider, SectionConfig};
+use serde_json::Value;
 
 #[path = "../../nova_assets/tests/support/nova.rs"]
+#[expect(
+    dead_code,
+    reason = "this test loads the shipped base, not the fixture worlds the support file also builds"
+)]
 mod fixture;
 
 /// A mod that overrides a base item and adds one that sits beside it.
@@ -73,8 +87,58 @@ fn refused(app: &bevy::prelude::App) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every place `a` and `b` differ beyond float rounding, as JSON paths. A
+/// lifted section field can sit one rounding step off its builder value (a
+/// degree arc read back as radians).
+fn differences(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => {
+            let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
+            if (x - y).abs() > 1e-5 * x.abs().max(y.abs()).max(1.0) {
+                out.push(format!("{path}: {x} != {y}"));
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (index, (x, y)) in x.iter().zip(y).enumerate() {
+                differences(&format!("{path}[{index}]"), x, y, out);
+            }
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            for key in x.keys().chain(y.keys()).collect::<BTreeSet<_>>() {
+                match (x.get(key), y.get(key)) {
+                    (Some(x), Some(y)) => differences(&format!("{path}.{key}"), x, y, out),
+                    (x, y) => out.push(format!("{path}.{key}: {x:?} != {y:?}")),
+                }
+            }
+        }
+        _ if a == b => {}
+        _ => out.push(format!("{path}: {a} != {b}")),
+    }
+}
+
+/// A builder section as `.nova` states it: a section with no collider is a
+/// unit cube, and a socket list numbers its sockets. Only the unit cube
+/// keeps its face names.
+fn as_nova_states(mut config: SectionConfig, loaded: &SectionConfig) -> SectionConfig {
+    config.base.collider.get_or_insert(SectionCollider::Cuboid {
+        size: bevy::prelude::Vec3::ONE,
+    });
+    let numbered = loaded
+        .base
+        .link_points
+        .iter()
+        .enumerate()
+        .all(|(index, point)| point.id == format!("socket_{index}"));
+    if numbered {
+        for (index, point) in config.base.link_points.iter_mut().enumerate() {
+            point.id = format!("socket_{index}");
+        }
+    }
+    config
+}
+
 #[test]
-fn the_shipped_base_items_load_from_nova_with_every_builder_field() {
+fn the_shipped_base_loads_from_nova_with_every_builder_field() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let app = load(tmp.path(), None);
     let world = app.world();
@@ -95,6 +159,56 @@ fn the_shipped_base_items_load_from_nova_with_every_builder_field() {
         .map(|item| (item.id.clone(), item))
         .collect();
     assert_eq!(loaded, built);
+
+    let recipes = world.resource::<GameRecipes>();
+    let built: BTreeMap<_, _> = build_recipes()
+        .into_iter()
+        .map(|recipe| (recipe.id.clone(), recipe))
+        .collect();
+    assert_eq!(recipes.0, built);
+
+    let research: Vec<_> = world
+        .resource::<GameResearchTree>()
+        .iter()
+        .cloned()
+        .collect();
+    assert_eq!(research, build_research_nodes());
+
+    let consumables: Vec<_> = world
+        .resource::<GameConsumables>()
+        .iter()
+        .cloned()
+        .collect();
+    assert_eq!(consumables, build_consumables());
+    let hull_repairs = world.resource::<GameHullRepairs>();
+    let rule = hull_repairs
+        .resolve("base/light_hull_section")
+        .expect("the base repairs every section");
+    assert_eq!(
+        (rule.item.as_str(), rule.health, rule.duration_secs),
+        ("base/HullPlate", 45.0, 4.0)
+    );
+
+    let sections: BTreeMap<_, _> = world
+        .resource::<GameSections>()
+        .0
+        .iter()
+        .map(|section| (section.base.id.clone(), section))
+        .collect();
+    let built = build_section_catalog();
+    assert_eq!(sections.len(), built.len());
+    let mut found = Vec::new();
+    for built in built {
+        let id = built.base.id.clone();
+        let loaded = sections[&id];
+        differences(
+            &id,
+            &serde_json::to_value(as_nova_states(built, loaded)).expect("serialize"),
+            &serde_json::to_value(loaded).expect("serialize"),
+            &mut found,
+        );
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
 
     // The base handler keeps a destroyed ship's hold dropping.
     assert!(nova.ejects_ship_cargo_on_destroy(None));

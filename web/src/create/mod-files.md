@@ -375,7 +375,7 @@ by replacing a recipe or item is refused.
 <!-- Format and rules: crates/nova_gameplay/src/research.rs
      (`ResearchNodeDesign`, `research_tree_faults`, `GameResearchTree`);
      merged-tree rules: crates/nova_assets/src/items.rs `item_pack_faults`;
-     base: assets/base/research/base.content.ron. -->
+     base: assets/base/research/base.nova. -->
 
 A `ResearchNode` is one node of the station research tree. A station holds a
 set of nodes; the sections those nodes open are what it rebuilds, and the player's nodes are the player's blueprints to fit at a `Refit` station. Its key is
@@ -415,7 +415,7 @@ enough. A mod may replace a research node from a dependency by ID.
      (`ConsumableDesign`, `ConsumableType`, `consumable_faults`,
      CONSUMABLE_DURATION_MAX_SECS 60); merged-catalog rules:
      crates/nova_assets/src/items.rs `item_pack_faults`; base:
-     assets/base/consumables/base.content.ron. -->
+     assets/base/repairs/base.nova. -->
 
 A `Consumable` makes an item usable from the Inventory pane's **Use** button:
 one use takes one item and starts its effect. There is no flight key. Its key

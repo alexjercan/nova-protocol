@@ -24,8 +24,9 @@ mod merge;
 
 #[doc(inline)]
 pub use merge::lift::{
-    authored_item_design, lift_nova_file, lower_nova_file, nova_item_category, nova_item_decl,
-    LiftedNovaFile,
+    authored_item_design, compose_section, lift_nova_file, lift_nova_sections, lower_nova_file,
+    nova_consumable_handler, nova_decl, nova_item_category, nova_item_decl, nova_recipe_decl,
+    nova_research_decl, split_section, LiftedNovaFile,
 };
 #[doc(inline)]
 pub use merge::nova::{

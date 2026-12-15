@@ -357,10 +357,28 @@ impl ProjectData {
     }
 
     /// Add `item` at the end of the first file of `file`'s format, or of a
-    /// new `file`.
+    /// new `file`. A section in a `.nova` file also gets the RON file its
+    /// presentation is written to, when the mod holds none.
     pub(crate) fn add_item(&mut self, item: Content, file: &str) {
         let at = self.file_of_format(file);
+        if matches!(item, Content::Section(_)) && is_nova_file(&self.files[at].path) {
+            let paired = store::presentation_file(&self.files[at].path);
+            if !self.files.iter().any(|held| held.path == paired) {
+                self.files.push(ContentFile::new(paired));
+            }
+        }
         self.files[at].items.push(Arc::new(item));
+    }
+
+    /// The `.nova` files whose section presentations the RON file at `path`
+    /// holds ([`store::presentation_file`]).
+    pub(crate) fn nova_files_paired_with<'a>(
+        &'a self,
+        path: &'a str,
+    ) -> impl Iterator<Item = &'a ContentFile> {
+        self.files.iter().filter(move |file| {
+            is_nova_file(&file.path) && store::presentation_file(&file.path) == path
+        })
     }
 
     /// The first file of `file`'s format (`.nova` or RON), made at `file`
@@ -674,6 +692,15 @@ impl ModProject {
         let Some(disk) = &self.on_disk else {
             return false;
         };
+        // A RON file also writes the presentations of its paired `.nova`
+        // file's sections.
+        if self
+            .data
+            .nova_files_paired_with(&file.path)
+            .any(|nova| !self.file_is_written(nova))
+        {
+            return false;
+        }
         disk.files.iter().any(|held| {
             held.path == file.path
                 && Arc::ptr_eq(&held.kept, &file.kept)

@@ -790,7 +790,7 @@ mod native {
             manifest.into_bytes(),
         )];
         for file in &published.files {
-            files.push((file.path.clone(), file_bytes(file)?));
+            files.push((file.path.clone(), file_bytes(&published, file)?));
         }
         files.extend(other);
         Ok(files)

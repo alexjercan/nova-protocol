@@ -182,7 +182,7 @@ first, so a role that a mod change removed shows `content changed`.
 ## Base start roles
 
 <!-- Kits: crates/nova_authoring/src/base_content/start_roles.rs
-     `start_role_catalog`; prices: assets/base/items/base.content.ron. -->
+     `start_role_catalog`; prices: assets/base/items/base.nova. -->
 
 A kit's worth at ask is its credits plus its items at their `ask_cr` per
 `lot`. An unarmed role starts with 2,200 cr, an armed one with

@@ -152,6 +152,21 @@ function repoRoot(): string {
 
 const REPO = repoRoot();
 
+/**
+ * The bodies of the top-level `<keyword> <id> { ... }` declarations of the
+ * generated base `.nova` file at `rel`, by id, in file order.
+ */
+function novaDecls(rel: string, keyword: string): Map<string, string> {
+    const text = readFileSync(join(REPO, rel), "utf8");
+    return new Map(
+        [
+            ...text.matchAll(
+                new RegExp(`^${keyword} ([\\w/]+) \\{\\n([\\s\\S]*?)^\\}`, "gm")
+            ),
+        ].map((hit) => [hit[1], hit[2]])
+    );
+}
+
 /** The one text `pattern` captures in the game source at `rel`. */
 function rustSays(rel: string, pattern: RegExp): string {
     const text = readFileSync(join(REPO, rel), "utf8");
@@ -1150,19 +1165,17 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // The scope uses per-unit anchors from the base item catalog and engine defaults.
 {
-    const catalog = readFileSync(
-        join(REPO, "assets/base/items/base.content.ron"),
-        "utf8"
-    );
     const priced = new Map(
-        [
-            ...catalog.matchAll(
-                /Item\(\(\s*id: "([\w/]+)",\s*name: "([^"]+)",(?:(?!\)\),)[^])*?target_price_cr: Some\((\d+)\)/g
-            ),
-        ].map(([, id, name, anchor]) => [
-            id,
-            { id, name, anchorCr: Number(anchor) },
-        ])
+        [...novaDecls("assets/base/items/base.nova", "item")].flatMap(
+            ([id, body]) => {
+                const name = (body.match(/^ {2}name = "([^"]+)"/m) ?? [])[1];
+                const anchor = (body.match(/^ {2}target_price_cr = (\d+)/m) ??
+                    [])[1];
+                return anchor === undefined
+                    ? []
+                    : [[id, { id, name, anchorCr: Number(anchor) }] as const];
+            }
+        )
     );
     for (const item of PRICE_ITEMS) assert.deepEqual(item, priced.get(item.id));
     const pricing = "crates/nova_lang/src/ast.rs";
@@ -1375,52 +1388,53 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 // The tree scope's recipes, items and recipe openers are the generated base
 // content.
 {
-    const RECIPES = "assets/base/recipes/base.content.ron";
-    const ITEMS = "assets/base/items/base.content.ron";
-    const RESEARCH = "assets/base/research/base.content.ron";
-    const text = readFileSync(join(REPO, RECIPES), "utf8");
+    const RECIPES = "assets/base/recipes/base.nova";
+    const ITEMS = "assets/base/items/base.nova";
+    const RESEARCH = "assets/base/research/base.nova";
     const opened = new Set(
         [
             ...readFileSync(join(REPO, RESEARCH), "utf8").matchAll(
-                /UnlockRecipe\("([^"]+)"\)/g
+                /unlock_recipe\(([\w/]+)\)/g
             ),
         ].map((hit) => hit[1])
     );
-    const authored: CraftRecipe[] = [
-        ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
-    ]
-        .filter((hit) => hit[1].includes("output: Item("))
-        .map((hit) => {
-            const body = hit[1];
-            const [inputText, outputText] = body.split("output:");
-            const pairs = (part: string): [string, number][] =>
-                [...part.matchAll(/\(\s*"([\w/]+)",\s*(\d+),\s*\)/g)].map(
-                    (pair) => [pair[1], Number(pair[2])]
-                );
-            const id = (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "";
+    const lines = (block: string): string[] =>
+        (block.match(/\{\n([\s\S]*?)\n {2}\}/) ?? [])[1]
+            ?.split("\n")
+            .map((line) => line.trim()) ?? [];
+    const authored: CraftRecipe[] = [...novaDecls(RECIPES, "recipe")]
+        .filter(([, body]) => /^ {4}item /m.test(body))
+        .map(([id, body]) => {
+            const inputs = lines(body.slice(body.indexOf("inputs {"))).map(
+                (line): [string, number] => {
+                    const [item, count] = line.split(" = ");
+                    return [item, Number(count)];
+                }
+            );
+            const output = body.match(/^ {4}item ([\w/]+) = (\d+)/m);
             return {
                 id,
-                inputs: pairs(inputText),
-                output: ((m) => [m[1], Number(m[2])])(
-                    outputText.match(/Item\(\s*"([\w/]+)",\s*(\d+),?\s*\)/)!
-                ),
+                inputs,
+                output: [output[1], Number(output[2])],
                 secs: Number(
-                    (body.match(/duration_secs: Some\(([\d.]+)/) ?? [])[1]
+                    (body.match(/^ {2}duration = ([\d.]+)s/m) ?? [])[1]
                 ),
                 gated: opened.has(id),
             };
         });
     assert.deepEqual(CRAFT_RECIPES, authored);
-    const items = readFileSync(join(REPO, ITEMS), "utf8");
+    const items = novaDecls(ITEMS, "item");
+    const category = (nova: string) => nova[0].toUpperCase() + nova.slice(1);
     for (const [id, item] of Object.entries(CRAFT_ITEMS)) {
-        const body = items.match(
-            new RegExp(`Item\\(\\(\\s*id: "${id}",([\\s\\S]*?)\\)\\),`)
-        );
+        const body = items.get(id);
         assert.ok(body, `${id} is a base item`);
-        assert.equal(item.name, (body[1].match(/name: "([^"]+)"/) ?? [])[1]);
+        assert.equal(
+            item.name,
+            (body.match(/^ {2}name = "([^"]+)"/m) ?? [])[1]
+        );
         assert.equal(
             item.category,
-            (body[1].match(/category: (\w+)/) ?? [])[1],
+            category((body.match(/^ {2}category = (\w+)/m) ?? [])[1] ?? ""),
             `${id} category`
         );
     }

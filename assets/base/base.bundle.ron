@@ -23,15 +23,17 @@
         "items/base.nova",
         // The global `on <Event>` rules: a destroyed ship drops its hold.
         "events/base.nova",
-        "recipes/base.content.ron",
-        "consumables/base.content.ron",
+        "recipes/base.nova",
+        // The Hull pane repair and the repair kit.
+        "repairs/base.nova",
         "encounters/base.content.ron",
         // The songs the music director plays: catalog rows, read by no
         // other content.
         "music/base.content.ron",
+        "sections/base.nova",
         "sections/base.content.ron",
         // Research packs, after the items and recipes they name.
-        "research/base.content.ron",
+        "research/base.nova",
         "styles/base.content.ron",
         // The hull colours the world generator deals to civilizations; read
         // after the styles, whose fixtures their accents name.
@@ -41,7 +43,6 @@
         "jobs/base.content.ron",
         "roles/base.content.ron",
         "cargo/base.content.ron",
-        "repairs/base.content.ron",
         "scenarios/menu_waystation.content.ron",
         "scenarios/menu_gauntlet.content.ron",
         "scenarios/menu_weave.content.ron",

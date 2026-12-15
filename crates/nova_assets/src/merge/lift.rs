@@ -6,12 +6,14 @@
 //! as `.nova` source. A lift keeps only what a declaration authors; derived
 //! values (an anchor price) are not lifted.
 
-use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
+use bevy::prelude::*;
+use nova_gameplay::prelude::*;
 use nova_lang::{
     ast::{self, Decl, ItemDecl, NovaFile, SlashId},
     lexer::Span,
 };
 use nova_modding::prelude::Content;
+use nova_ship::prelude::*;
 
 /// The `.nova` category of a runtime item category.
 pub fn nova_item_category(category: ItemCategoryType) -> ast::ItemCategoryType {
@@ -47,53 +49,731 @@ pub fn authored_item_design(decl: &ItemDecl) -> ItemDesign {
     super::nova_item_design(decl, &Default::default())
 }
 
+/// The `.nova` declaration of a recipe design.
+pub fn nova_recipe_decl(recipe: &RecipeDesign) -> ast::RecipeDecl {
+    let output = match &recipe.output {
+        RecipeOutput::Item(item, count) => ast::RecipeOutput {
+            kind: ast::RecipeOutputKind::Item,
+            id: SlashId::new(item.as_str()),
+            count: u64::from(*count),
+        },
+        RecipeOutput::Section(section) => ast::RecipeOutput {
+            kind: ast::RecipeOutputKind::Section,
+            id: SlashId::new(section.as_str()),
+            count: 1,
+        },
+    };
+    ast::RecipeDecl {
+        id: SlashId::new(recipe.id.as_str()),
+        inputs: recipe
+            .inputs
+            .iter()
+            .map(|(item, count)| (SlashId::new(item.as_str()), u64::from(*count)))
+            .collect(),
+        outputs: vec![output],
+        duration_secs: recipe.duration_secs.map(num),
+        span: Span::default(),
+    }
+}
+
+/// The `.nova` name of a research stat.
+fn research_stat_name(stat: ResearchStatType) -> &'static str {
+    match stat {
+        ResearchStatType::CraftTime => "craft_time",
+        ResearchStatType::AmmoTime => "ammo_time",
+        ResearchStatType::ResearchTime => "research_time",
+        ResearchStatType::StorageCap => "storage_cap",
+        ResearchStatType::RailRecoil => "rail_recoil",
+        ResearchStatType::RailReload => "rail_reload",
+    }
+}
+
+/// A call with positional arguments.
+fn call(name: &str, args: impl IntoIterator<Item = ast::CallArgValue>) -> ast::CallExpr {
+    ast::CallExpr {
+        name: name.to_owned(),
+        args: args
+            .into_iter()
+            .map(|value| ast::CallArg { name: None, value })
+            .collect(),
+        span: Span::default(),
+    }
+}
+
+/// The `.nova` effect call of a research effect.
+fn research_effect_call(effect: &ResearchEffectType) -> ast::CallExpr {
+    use ast::CallArgValue::{Ident, Percent};
+    let stat = |stat| Ident(research_stat_name(stat).to_owned());
+    match effect {
+        ResearchEffectType::UnlockRecipe(recipe) => call(
+            "unlock_recipe",
+            [ast::CallArgValue::SlashId(SlashId::new(recipe.as_str()))],
+        ),
+        ResearchEffectType::Bonus { stat: s, percent } => {
+            call("mod_stat", [stat(*s), Percent(f64::from(*percent))])
+        }
+        ResearchEffectType::Approach { stat: s, percent } => {
+            call("approach_stat", [stat(*s), Percent(f64::from(*percent))])
+        }
+        ResearchEffectType::SalvageRecovery { percent } => {
+            call("salvage_recovery", [Percent(f64::from(*percent))])
+        }
+    }
+}
+
+/// The `.nova` declaration of a research node.
+pub fn nova_research_decl(node: &ResearchNodeDesign) -> ast::ResearchDecl {
+    ast::ResearchDecl {
+        id: SlashId::new(node.id.as_str()),
+        name: node.name.clone(),
+        description: node.about.clone(),
+        needs: node
+            .needs
+            .iter()
+            .map(|need| SlashId::new(need.as_str()))
+            .collect(),
+        repeats: node.repeats,
+        repeat_scale: node.repeat_scale.clone(),
+        cost: node
+            .costs
+            .iter()
+            .map(|line| ast::ResearchCostLine {
+                count: u64::from(line.count),
+                item: SlashId::new(line.item.as_str()),
+                duration_secs: num(line.duration_secs),
+            })
+            .collect(),
+        effects: node.effects.iter().map(research_effect_call).collect(),
+        span: Span::default(),
+    }
+}
+
+/// The global `on OnItemUsed` handler that makes `consumable` usable: it
+/// takes one of the item and runs its effect.
+pub fn nova_consumable_handler(consumable: &ConsumableDesign) -> ast::EventHandler {
+    use ast::CallArgValue::{DurationSecs, Float, Ident, Int};
+    let item = || ast::CallArgValue::SlashId(SlashId::new(consumable.item.as_str()));
+    let named = |name: &str, value| ast::CallArg {
+        name: Some(name.to_owned()),
+        value,
+    };
+    let ConsumableType::Repair {
+        health,
+        duration_secs,
+    } = consumable.effect;
+    ast::EventHandler {
+        event: "OnItemUsed".to_owned(),
+        once: false,
+        filters: vec![ast::CallExpr {
+            name: "item".to_owned(),
+            args: vec![named("id", item())],
+            span: Span::default(),
+        }],
+        actions: vec![
+            call("consume_item", [item(), Int(1)]),
+            ast::CallExpr {
+                name: "repair_section".to_owned(),
+                args: vec![
+                    named("target", Ident("most_damaged".to_owned())),
+                    named("health", Float(num(health))),
+                    named("duration", DurationSecs(num(duration_secs))),
+                ],
+                span: Span::default(),
+            },
+        ],
+        span: Span::default(),
+    }
+}
+
 /// A `.nova` file as an authoring tool holds it: the declarations it edits as
 /// content, and every other declaration, kept as parsed.
 #[derive(Clone, Debug, Default)]
 pub struct LiftedNovaFile {
     /// The lifted declarations, in file order.
     pub content: Vec<Content>,
-    /// The declarations no lift covers yet, in file order.
+    /// The declarations no lift covers, in file order: a section (it needs
+    /// its presentation, [`lift_nova_sections`]), a declaration the live game
+    /// does not run as written, and every kind no lift covers yet.
     pub kept: Vec<Decl>,
 }
 
 /// Splits `file` into what an authoring tool edits and what it keeps. The
 /// `mod` header is dropped: the package that loads the file names it.
+///
+/// A recipe or research node lifts only as the projection reads it, so one
+/// the load refuses stays kept as written. A global `on OnItemUsed` handler
+/// lifts as the consumable it makes; it lowers back in its canonical form.
 pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
     let mut lifted = LiftedNovaFile::default();
     for decl in &file.decls {
-        match decl {
-            Decl::Item(item) => lifted
-                .content
-                .push(Content::Item(authored_item_design(item))),
-            other => lifted.kept.push(other.clone()),
+        let content = match decl {
+            Decl::Item(item) => Some(Content::Item(authored_item_design(item))),
+            Decl::Recipe(recipe) => super::nova::recipe_design(recipe).ok().map(Content::Recipe),
+            Decl::Research(node) => super::nova::research(node).ok().map(Content::ResearchNode),
+            Decl::HullRepair(rule) => Some(Content::HullRepair(rule.clone())),
+            Decl::GlobalEvent(handler) => {
+                super::repair_consumable(handler).map(Content::Consumable)
+            }
+            _ => None,
+        };
+        match content {
+            Some(content) => lifted.content.push(content),
+            None => lifted.kept.push(decl.clone()),
         }
     }
     lifted
 }
 
+/// Lifts the kept section declarations of `lifted` that `presentation` dresses
+/// and that compose. A section with no presentation, or one that does not fit
+/// it, stays kept as written.
+pub fn lift_nova_sections<'a>(
+    lifted: &mut LiftedNovaFile,
+    presentation: impl Fn(&str) -> Option<&'a SectionPresentation>,
+) {
+    let mut kept = Vec::new();
+    for decl in std::mem::take(&mut lifted.kept) {
+        let composed = match &decl {
+            Decl::Section(section) => presentation(section.id.as_str())
+                .and_then(|presentation| compose_section(section, presentation).ok()),
+            _ => None,
+        };
+        match composed {
+            Some(config) => lifted.content.push(Content::Section(Box::new(config))),
+            None => kept.push(decl),
+        }
+    }
+    lifted.kept = kept;
+}
+
+/// The `.nova` declaration of `item`, or why `.nova` does not declare it. A
+/// section lowers to its gameplay only; its presentation is
+/// [`split_section`]'s other half.
+pub fn nova_decl(item: &Content) -> Result<Decl, String> {
+    Ok(match item {
+        Content::Item(design) => Decl::Item(nova_item_decl(design)),
+        Content::Recipe(recipe) => Decl::Recipe(nova_recipe_decl(recipe)),
+        Content::ResearchNode(node) => Decl::Research(nova_research_decl(node)),
+        Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
+        Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
+        Content::Section(config) => Decl::Section(split_section(config)?.0),
+        other => {
+            return Err(format!(
+                "{} '{}' cannot be written to a .nova file",
+                other.kind(),
+                other.id()
+            ))
+        }
+    })
+}
+
 /// The `.nova` file of `content`, then `kept`, with no `mod` header. Fails on
-/// the first content kind `.nova` does not declare.
+/// the first item [`nova_decl`] refuses.
 pub fn lower_nova_file<'a>(
     content: impl IntoIterator<Item = &'a Content>,
     kept: &[Decl],
 ) -> Result<NovaFile, String> {
-    let mut decls = Vec::new();
-    for item in content {
-        match item {
-            Content::Item(design) => decls.push(Decl::Item(nova_item_decl(design))),
-            other => {
-                return Err(format!(
-                    "{} '{}' cannot be written to a .nova file",
-                    other.kind(),
-                    other.id()
-                ))
-            }
-        }
-    }
+    let mut decls = content
+        .into_iter()
+        .map(nova_decl)
+        .collect::<Result<Vec<_>, _>>()?;
     decls.extend(kept.iter().cloned());
     Ok(NovaFile {
         mod_header: None,
         decls,
     })
+}
+
+/// The section a `.nova` declaration and its RON presentation compose to,
+/// as the load projects it.
+///
+/// # Errors
+/// The presentation does not fit the declaration: another kind, or a rig role
+/// or muzzle id with no match on the other side.
+pub fn compose_section(
+    decl: &ast::SectionDecl,
+    presentation: &SectionPresentation,
+) -> Result<SectionConfig, String> {
+    super::nova::section(decl, presentation)
+}
+
+/// `v` as the shortest decimal that reads back as `v`, so a lifted `0.1`
+/// prints as `0.1` and projects back to the same `f32`.
+fn num(v: f32) -> f64 {
+    v.to_string().parse().unwrap_or(f64::from(v))
+}
+
+fn arr(v: Vec3) -> [f64; 3] {
+    [num(v.x), num(v.y), num(v.z)]
+}
+
+fn magazine(ammo: AmmoCapacity, reload: ReloadConfig) -> Result<ast::Magazine, String> {
+    match (ammo, reload) {
+        (AmmoCapacity::Unlimited, ReloadConfig::Disabled) => Ok(ast::Magazine::Unlimited),
+        (AmmoCapacity::Limited(capacity), reload) => Ok(ast::Magazine::Limited {
+            capacity,
+            reload: match reload {
+                ReloadConfig::Disabled => None,
+                ReloadConfig::Batch(SectionReloadConfig { delay, amount }) => {
+                    Some(ast::BatchReload {
+                        delay_secs: num(delay),
+                        amount,
+                    })
+                }
+            },
+        }),
+        (ammo, reload) => Err(format!(
+            "magazine {ammo:?} with {reload:?} has no .nova form"
+        )),
+    }
+}
+
+/// The rig of `joint` and the `.nova` pivots and muzzles that tune it. A
+/// pivot role is its axis name; a second pivot on one axis is numbered.
+fn split_rig(
+    joint: &TurretJoint,
+    pivots: &mut Vec<ast::TurretPivotDecl>,
+    muzzles: &mut Vec<ast::TurretMuzzleDecl>,
+) -> Result<TurretRigJoint, String> {
+    let TurretJoint {
+        offset,
+        axis,
+        speed,
+        min,
+        max,
+        render_mesh,
+        render_mesh_transform,
+        muzzle,
+        name,
+        children,
+    } = joint;
+    let pivot = match axis {
+        None => {
+            if *speed != default_joint_speed() || min.is_some() || max.is_some() {
+                return Err(format!(
+                    "a fixed joint carries speed {speed} or an arc; .nova tunes pivots only"
+                ));
+            }
+            None
+        }
+        Some(axis) => {
+            let stem = if *axis == Vec3::Y {
+                "yaw"
+            } else if *axis == Vec3::X {
+                "pitch"
+            } else {
+                "pivot"
+            };
+            let taken = pivots
+                .iter()
+                .filter(|pivot| pivot.role.starts_with(stem))
+                .count();
+            let role = if taken == 0 {
+                stem.to_owned()
+            } else {
+                format!("{stem}_{}", taken + 1)
+            };
+            let degrees = |radians: f32| num(radians.to_degrees());
+            pivots.push(ast::TurretPivotDecl {
+                role: role.clone(),
+                speed_deg_s: degrees(*speed),
+                min_deg: min.map(degrees),
+                max_deg: max.map(degrees),
+            });
+            Some(TurretPivot { role, axis: *axis })
+        }
+    };
+    let muzzle = muzzle.as_ref().map(|muzzle| {
+        let MuzzleConfig {
+            id,
+            fire_rate,
+            muzzle_effect,
+        } = muzzle;
+        muzzles.push(ast::TurretMuzzleDecl {
+            id: id.clone(),
+            rpm: num(*fire_rate * 60.0),
+        });
+        MuzzlePresentation {
+            id: id.clone(),
+            muzzle_effect: muzzle_effect.clone(),
+        }
+    });
+    Ok(TurretRigJoint {
+        offset: *offset,
+        pivot,
+        render_mesh: render_mesh.clone(),
+        render_mesh_transform: *render_mesh_transform,
+        muzzle,
+        name: name.clone(),
+        children: children
+            .iter()
+            .map(|child| split_rig(child, pivots, muzzles))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+/// `config` as a `.nova` section and its RON presentation: the inverse of
+/// [`compose_section`]. A missing collider is written as the unit cube, and
+/// a socket list other than the unit cube's six faces is numbered on parse.
+///
+/// # Errors
+/// A value `.nova` has no form for: a fixed rig joint with a speed or arc, a
+/// bullet kind other than kinetic or pierce, or a magazine shape `.nova`
+/// cannot state.
+pub fn split_section(
+    config: &SectionConfig,
+) -> Result<(ast::SectionDecl, SectionPresentation), String> {
+    let BaseSectionConfig {
+        id,
+        name,
+        description,
+        health,
+        density,
+        collider,
+        link_points,
+        destroy_sound,
+        strip_yield,
+        strip_keep,
+        hide_in_editor,
+        damage_effects,
+        animations,
+    } = &config.base;
+    let collider = match collider.unwrap_or(SectionCollider::Cuboid { size: Vec3::ONE }) {
+        SectionCollider::Cuboid { size } => ast::ColliderShape::Cuboid(arr(size)),
+        SectionCollider::Sphere { radius } => ast::ColliderShape::Sphere(num(radius)),
+        SectionCollider::Capsule { radius, length } => ast::ColliderShape::Capsule {
+            radius: num(radius),
+            length: num(length),
+        },
+        SectionCollider::Cylinder { radius, height } => ast::ColliderShape::Cylinder {
+            radius: num(radius),
+            height: num(height),
+        },
+    };
+    let link_points = if *link_points == unit_cube_link_points() {
+        ast::LinkPointsSpec::AllSixFaces
+    } else {
+        ast::LinkPointsSpec::Sockets(
+            link_points
+                .iter()
+                .map(|point| ast::LinkSocket {
+                    pos: arr(point.position),
+                    normal: arr(point.normal),
+                })
+                .collect(),
+        )
+    };
+    let (kind, art) = match &config.kind {
+        SectionKind::Hull(HullSectionConfig {
+            render_mesh,
+            render_mesh_transform,
+        }) => (
+            ast::SectionKind::Hull,
+            SectionPresentationType::Hull(MeshPresentation {
+                render_mesh: render_mesh.clone(),
+                render_mesh_transform: *render_mesh_transform,
+            }),
+        ),
+        SectionKind::Thruster(ThrusterSectionConfig {
+            magnitude,
+            render_mesh,
+            render_mesh_transform,
+            loop_sound,
+            exhaust,
+        }) => (
+            ast::SectionKind::Thruster {
+                magnitude: num(*magnitude),
+            },
+            SectionPresentationType::Thruster(ThrusterPresentation {
+                mesh: MeshPresentation {
+                    render_mesh: render_mesh.clone(),
+                    render_mesh_transform: *render_mesh_transform,
+                },
+                loop_sound: loop_sound.clone(),
+                exhaust: exhaust.clone(),
+            }),
+        ),
+        SectionKind::Controller(ControllerSectionConfig {
+            steering_lag,
+            max_torque,
+            render_mesh,
+            render_mesh_transform,
+        }) => (
+            ast::SectionKind::Controller {
+                torque: num(*max_torque),
+                steering_lag_secs: num(*steering_lag),
+            },
+            SectionPresentationType::Controller(MeshPresentation {
+                render_mesh: render_mesh.clone(),
+                render_mesh_transform: *render_mesh_transform,
+            }),
+        ),
+        SectionKind::Turret(TurretSectionConfig {
+            ammo,
+            root,
+            muzzle_speed,
+            projectile_lifetime,
+            bullet_damage,
+            bullet_kind,
+            projectile_render_mesh,
+            fire_sound,
+            dry_fire_sound,
+            stow_open_sound,
+            stow_close_sound,
+            ammunition,
+            reload,
+        }) => {
+            let (mut pivots, mut muzzles) = (Vec::new(), Vec::new());
+            let rig = split_rig(root, &mut pivots, &mut muzzles)?;
+            (
+                ast::SectionKind::Turret {
+                    ammo: ast::SlashId::new(ammo.as_str()),
+                    muzzle_speed_mps: num(muzzle_speed.0),
+                    range_m: num(*projectile_lifetime * muzzle_speed.0),
+                    damage: num(*bullet_damage),
+                    damage_type: match bullet_kind {
+                        DamageType::Kinetic => ast::BulletDamageType::Kinetic,
+                        DamageType::Pierce => ast::BulletDamageType::Pierce,
+                        other => return Err(format!("bullet kind {other:?} has no .nova form")),
+                    },
+                    magazine: magazine(*ammunition, *reload)?,
+                    pivots,
+                    muzzles,
+                },
+                SectionPresentationType::Turret(TurretPresentation {
+                    rig,
+                    projectile_render_mesh: projectile_render_mesh.clone(),
+                    fire_sound: fire_sound.clone(),
+                    dry_fire_sound: dry_fire_sound.clone(),
+                    stow_open_sound: stow_open_sound.clone(),
+                    stow_close_sound: stow_close_sound.clone(),
+                }),
+            )
+        }
+        SectionKind::Torpedo(TorpedoSectionConfig {
+            ammo,
+            render_mesh,
+            render_mesh_transform,
+            projectile_render_mesh,
+            spawn_offset,
+            spawn_rotation,
+            spawn_recess,
+            fire_rate,
+            spawner_speed,
+            projectile_lifetime,
+            arm_time,
+            arm_distance,
+            ignition_delay,
+            nav_constant,
+            linear_damping,
+            blast_radius,
+            blast_damage,
+            blast_effect,
+            launch_effect,
+            launch_sound,
+            door_sound,
+            detonation_sound,
+            dud_sound,
+            intercept_sound,
+            ignition_sound,
+            reload_sound,
+            projectile_health,
+            torpedo_type:
+                TorpedoTypeConfig {
+                    name: torpedo_name,
+                    tint,
+                    max_speed,
+                    weave_angle,
+                    weave_rate,
+                },
+            ammunition,
+            reload,
+        }) => (
+            ast::SectionKind::Torpedo {
+                ammo: ast::SlashId::new(ammo.as_str()),
+                rpm: num(*fire_rate * 60.0),
+                launch_speed_mps: num(spawner_speed.0),
+                range_m: num(*projectile_lifetime * max_speed.0),
+                max_speed_mps: num(max_speed.0),
+                arm_secs: num(*arm_time),
+                arm_distance_m: num(arm_distance.0),
+                ignition_delay_secs: num(*ignition_delay),
+                nav_constant: num(*nav_constant),
+                linear_damping: num(*linear_damping),
+                blast_radius_m: num(blast_radius.0),
+                blast_damage: num(*blast_damage),
+                health: num(*projectile_health),
+                weave_angle_deg: num(weave_angle.to_degrees()),
+                weave_rate_deg_s: num(weave_rate.to_degrees()),
+                magazine: magazine(*ammunition, *reload)?,
+            },
+            SectionPresentationType::Torpedo(TorpedoPresentation {
+                mesh: MeshPresentation {
+                    render_mesh: render_mesh.clone(),
+                    render_mesh_transform: *render_mesh_transform,
+                },
+                projectile_render_mesh: projectile_render_mesh.clone(),
+                spawn_offset: *spawn_offset,
+                spawn_rotation: *spawn_rotation,
+                spawn_recess: *spawn_recess,
+                torpedo_name: torpedo_name.clone(),
+                torpedo_tint: *tint,
+                blast_effect: blast_effect.clone(),
+                launch_effect: launch_effect.clone(),
+                launch_sound: launch_sound.clone(),
+                door_sound: door_sound.clone(),
+                detonation_sound: detonation_sound.clone(),
+                dud_sound: dud_sound.clone(),
+                intercept_sound: intercept_sound.clone(),
+                ignition_sound: ignition_sound.clone(),
+                reload_sound: reload_sound.clone(),
+            }),
+        ),
+        SectionKind::Railgun(RailgunSectionConfig {
+            ammo,
+            render_mesh,
+            render_mesh_transform,
+            muzzle_offset,
+            charge_seconds,
+            slug_speed,
+            slug_damage,
+            slug_power,
+            rake_radius,
+            slug_lifetime,
+            recoil_impulse,
+            fire_sound,
+            charge_sound,
+            reload_sound,
+            impact_sound,
+            ammunition,
+            reload,
+        }) => (
+            ast::SectionKind::Railgun {
+                ammo: ast::SlashId::new(ammo.as_str()),
+                charge_secs: num(*charge_seconds),
+                speed_mps: num(slug_speed.0),
+                range_m: num(*slug_lifetime * slug_speed.0),
+                damage: num(*slug_damage),
+                power: num(*slug_power),
+                rake_radius_m: rake_radius.map(|radius| num(radius.0)),
+                recoil: num(*recoil_impulse),
+                magazine: magazine(*ammunition, *reload)?,
+            },
+            SectionPresentationType::Railgun(RailgunPresentation {
+                mesh: MeshPresentation {
+                    render_mesh: render_mesh.clone(),
+                    render_mesh_transform: *render_mesh_transform,
+                },
+                muzzle_offset: *muzzle_offset,
+                fire_sound: fire_sound.clone(),
+                charge_sound: charge_sound.clone(),
+                reload_sound: reload_sound.clone(),
+                impact_sound: impact_sound.clone(),
+            }),
+        ),
+        SectionKind::Docking(DockingSectionConfig {
+            render_mesh,
+            render_mesh_transform,
+            clamp_sound,
+            release_sound,
+            capture_distance,
+            capture_angle,
+            maximum_relative_speed,
+            maximum_relative_angular_speed,
+        }) => (
+            ast::SectionKind::Docking {
+                capture_radius_m: num(capture_distance.0),
+                capture_angle_deg: num(*capture_angle),
+                max_speed_mps: num(maximum_relative_speed.0),
+                max_angular_speed_deg_s: num(*maximum_relative_angular_speed),
+            },
+            SectionPresentationType::Docking(DockingPresentation {
+                mesh: MeshPresentation {
+                    render_mesh: render_mesh.clone(),
+                    render_mesh_transform: *render_mesh_transform,
+                },
+                clamp_sound: clamp_sound.clone(),
+                release_sound: release_sound.clone(),
+            }),
+        ),
+        SectionKind::CargoIntake(CargoIntakeSectionConfig {
+            render_mesh,
+            render_mesh_transform,
+            canister_mesh,
+            door_sound,
+            eject_sound,
+            take_sound,
+            capture_gap,
+            aperture_width,
+            aperture_height,
+            eject_speed,
+            pull_range,
+            pull_speed,
+        }) => (
+            ast::SectionKind::CargoIntake {
+                reach_m: num(pull_range.0),
+                pull_speed_mps: num(pull_speed.0),
+                capture_gap_m: num(capture_gap.0),
+                aperture_width_m: num(aperture_width.0),
+                aperture_height_m: num(aperture_height.0),
+                eject_speed_mps: num(eject_speed.0),
+            },
+            SectionPresentationType::CargoIntake(CargoIntakePresentation {
+                render_mesh: render_mesh.clone(),
+                render_mesh_transform: *render_mesh_transform,
+                canister_mesh: canister_mesh.clone(),
+                door_sound: door_sound.clone(),
+                eject_sound: eject_sound.clone(),
+                take_sound: take_sound.clone(),
+            }),
+        ),
+        SectionKind::Mining(MiningSectionConfig {
+            render_mesh,
+            render_mesh_transform,
+            pulse_sound,
+            refusal_sound,
+            door_open_sound,
+            door_close_sound,
+            reach,
+            pulse_interval_seconds,
+            carve_radius_cells,
+        }) => (
+            ast::SectionKind::Mining {
+                range_m: num(reach.0),
+                pulse_interval_secs: num(*pulse_interval_seconds),
+                carve_radius_cells: num(*carve_radius_cells),
+            },
+            SectionPresentationType::Mining(MiningPresentation {
+                render_mesh: render_mesh.clone(),
+                render_mesh_transform: *render_mesh_transform,
+                pulse_sound: pulse_sound.clone(),
+                refusal_sound: refusal_sound.clone(),
+                door_open_sound: door_open_sound.clone(),
+                door_close_sound: door_close_sound.clone(),
+            }),
+        ),
+    };
+    Ok((
+        ast::SectionDecl {
+            id: ast::SlashId::new(id.as_str()),
+            name: name.clone(),
+            description: description.clone(),
+            health: num(*health),
+            density: num(*density),
+            collider,
+            link_points,
+            strip_yield: strip_yield.map(num),
+            strip_keep: strip_keep.as_ref().map(|id| ast::SlashId::new(id.as_str())),
+            kind,
+            span: Span::default(),
+        },
+        SectionPresentation {
+            id: id.clone(),
+            destroy_sound: destroy_sound.clone(),
+            hide_in_editor: *hide_in_editor,
+            damage_effects: damage_effects.clone(),
+            animations: animations.clone(),
+            kind: art,
+        },
+    ))
 }

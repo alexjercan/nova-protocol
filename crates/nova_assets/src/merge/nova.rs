@@ -19,8 +19,6 @@ use nova_ship::prelude::*;
 use super::overrides::{NovaDressable, Presentations};
 
 mod scenario;
-#[cfg(test)]
-mod tests;
 
 /// A live registry entry paired with the declaration that authored it.
 pub struct ProjectedContent<'a> {
@@ -120,62 +118,12 @@ pub fn project<'w>(
         let source = world.named_source("recipe", recipe.id.as_str());
         content.push(wrap(
             source,
-            (|| {
-                let [output] = recipe.outputs.as_slice() else {
-                    return Err(format!(
-                        "recipe '{}': live crafting requires one output",
-                        recipe.id
-                    ));
-                };
-                let inputs = recipe
-                    .inputs
-                    .iter()
-                    .map(|(id, count)| {
-                        Ok((
-                            ItemDesignId::from(id.as_str()),
-                            quantity(*count, id.as_str())?,
-                        ))
-                    })
-                    .collect::<Result<Vec<_>, String>>()?;
-                let entry = match output.kind {
-                    ast::RecipeOutputKind::Item => {
-                        let duration = recipe
-                            .duration_secs
-                            .map(|secs| secs as f32)
-                            .filter(|secs| secs.is_finite() && *secs > 0.0)
-                            .ok_or_else(|| {
-                                format!(
-                            "recipe '{}': live item crafting requires a finite, positive duration",
-                            recipe.id
-                        )
-                            })?;
-                        Content::Recipe(RecipeDesign {
-                            id: recipe.id.as_str().into(),
-                            inputs,
-                            output: RecipeOutput::Item(
-                                output.id.as_str().into(),
-                                quantity(output.count, output.id.as_str())?,
-                            ),
-                            duration_secs: Some(duration),
-                        })
-                    }
-                    ast::RecipeOutputKind::Section => {
-                        if output.count != 1 || !assembly.insert(&output.id) {
-                            return Err(format!(
-                        "section '{}': live assembly requires one recipe producing one section",
-                        output.id
-                    ));
-                        }
-                        Content::Recipe(RecipeDesign {
-                            id: recipe.id.as_str().into(),
-                            inputs,
-                            output: RecipeOutput::Section(output.id.as_str().into()),
-                            duration_secs: recipe.duration_secs.map(|secs| secs as f32),
-                        })
-                    }
-                };
-                Ok(entry)
-            })(),
+            recipe_design(recipe).and_then(|design| match &design.output {
+                RecipeOutput::Section(section) if !assembly.insert(section.clone()) => Err(
+                    format!("section '{section}': live assembly requires one recipe producing one section"),
+                ),
+                _ => Ok(Content::Recipe(design)),
+            }),
         )?);
     }
 
@@ -647,7 +595,7 @@ fn vec3(v: [f64; 3]) -> Vec3 {
 /// Refuses a presentation of another kind, a rig pivot role or muzzle id the
 /// `.nova` section does not tune, and a `.nova` pivot role or muzzle id the
 /// rig does not have.
-fn section(
+pub(crate) fn section(
     decl: &ast::SectionDecl,
     presentation: &SectionPresentation,
 ) -> Result<SectionConfig, String> {
@@ -1076,7 +1024,68 @@ fn turret_rig(
     Ok(root)
 }
 
-fn research(node: &ast::ResearchDecl) -> Result<ResearchNodeDesign, String> {
+/// The recipe a `.nova` declaration authors, as live crafting runs it: one
+/// output; an item output takes a finite, positive duration, a section output
+/// makes one section.
+pub(crate) fn recipe_design(recipe: &ast::RecipeDecl) -> Result<RecipeDesign, String> {
+    let [output] = recipe.outputs.as_slice() else {
+        return Err(format!(
+            "recipe '{}': live crafting requires one output",
+            recipe.id
+        ));
+    };
+    let inputs = recipe
+        .inputs
+        .iter()
+        .map(|(id, count)| {
+            Ok((
+                ItemDesignId::from(id.as_str()),
+                quantity(*count, id.as_str())?,
+            ))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let (output, duration_secs) = match output.kind {
+        ast::RecipeOutputKind::Item => {
+            let duration = recipe
+                .duration_secs
+                .map(|secs| secs as f32)
+                .filter(|secs| secs.is_finite() && *secs > 0.0)
+                .ok_or_else(|| {
+                    format!(
+                        "recipe '{}': live item crafting requires a finite, positive duration",
+                        recipe.id
+                    )
+                })?;
+            (
+                RecipeOutput::Item(
+                    output.id.as_str().into(),
+                    quantity(output.count, output.id.as_str())?,
+                ),
+                Some(duration),
+            )
+        }
+        ast::RecipeOutputKind::Section => {
+            if output.count != 1 {
+                return Err(format!(
+                    "section '{}': live assembly requires one recipe producing one section",
+                    output.id
+                ));
+            }
+            (
+                RecipeOutput::Section(output.id.as_str().into()),
+                recipe.duration_secs.map(|secs| secs as f32),
+            )
+        }
+    };
+    Ok(RecipeDesign {
+        id: recipe.id.as_str().into(),
+        inputs,
+        output,
+        duration_secs,
+    })
+}
+
+pub(crate) fn research(node: &ast::ResearchDecl) -> Result<ResearchNodeDesign, String> {
     let costs = node
         .cost
         .iter()

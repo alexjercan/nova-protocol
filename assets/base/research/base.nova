@@ -1,0 +1,577 @@
+research base/t1_core {
+  name = "Core engineering"
+  description = "The refined materials and the first sections. Every station holds it."
+  cost {
+  }
+  effects = [
+    unlock_recipe(base/assemble_light_hull_section),
+    unlock_recipe(base/assemble_basic_thruster_section),
+    unlock_recipe(base/assemble_basic_controller_section),
+    unlock_recipe(base/assemble_docking_port_section),
+    unlock_recipe(base/assemble_cargo_intake_section),
+  ]
+}
+
+research base/pdc_ammo {
+  name = "Point Defence"
+  description = "The single PDC mount, and PDC rounds crafted on your ship. Firing and reloading a mounted PDC need no research."
+  cost {
+    8 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/pdc_round),
+    unlock_recipe(base/assemble_pdc_kinetic_turret_section),
+  ]
+}
+
+research base/structural_parts {
+  name = "Structural parts"
+  description = "Frames and panels crafted on your ship."
+  cost {
+    8 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/frame),
+    unlock_recipe(base/panel),
+  ]
+}
+
+research base/gear_parts {
+  name = "Gear parts"
+  description = "Mechanisms and nozzles crafted on your ship."
+  cost {
+    10 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/mechanism),
+    unlock_recipe(base/nozzle),
+  ]
+}
+
+research base/electronics {
+  name = "Electronics"
+  description = "Circuits and capacitors crafted on your ship."
+  needs = [base/structural_parts, base/gear_parts]
+  cost {
+    12 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/circuit),
+    unlock_recipe(base/capacitor),
+  ]
+}
+
+research base/mining_beam {
+  name = "Mining Beam"
+  description = "The mining beam mount. A mounted beam mines with no research."
+  needs = [base/electronics]
+  cost {
+    10 x base/ResearchPack duration 25s
+  }
+  effects = [
+    unlock_recipe(base/assemble_mining_beam_section),
+  ]
+}
+
+research base/hull_repair {
+  name = "Hull Repair"
+  description = "Hull plates and repair kits crafted on your ship."
+  needs = [base/structural_parts]
+  cost {
+    10 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/hull_plate),
+    unlock_recipe(base/repair_kit),
+  ]
+}
+
+research base/twin_pdc {
+  name = "Twin PDC"
+  description = "The twin PDC mount."
+  needs = [base/pdc_ammo]
+  cost {
+    10 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/assemble_pdc_twin_kinetic_turret_section),
+  ]
+}
+
+research base/line_speed_1 {
+  name = "Craft Speed I"
+  description = "Every recipe runs faster in Production slots."
+  needs = [base/t1_core]
+  cost {
+    20 x base/ResearchPack duration 20s
+  }
+  effects = [
+    mod_stat(craft_time, -10%),
+  ]
+}
+
+research base/research_speed_1 {
+  name = "Research Speed I"
+  description = "Each unit of the player's research takes a tenth less time."
+  needs = [base/t1_core]
+  cost {
+    20 x base/ResearchPack duration 20s
+  }
+  effects = [
+    mod_stat(research_time, -10%),
+  ]
+}
+
+research base/ammo_time_1 {
+  name = "Ammo time I"
+  description = "Ammo recipes run faster in Production slots."
+  needs = [base/pdc_ammo]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    mod_stat(ammo_time, -20%),
+  ]
+}
+
+research base/truss_frames {
+  name = "Truss frames"
+  description = "The truss section."
+  needs = [base/structural_parts]
+  cost {
+    20 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(base/assemble_truss_hull_section),
+  ]
+}
+
+research base/steel_smelting {
+  name = "Steel"
+  description = "Refines iron and graphite into steel."
+  cost {
+    15 x base/ResearchPack duration 25s
+  }
+  effects = [
+    unlock_recipe(base/steel),
+  ]
+}
+
+research base/t2_metallurgy {
+  name = "Advanced metallurgy"
+  description = "Advanced research packs for further research."
+  needs = [base/steel_smelting, base/electronics]
+  cost {
+    40 x base/ResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/advanced_research_pack),
+  ]
+}
+
+research base/armor_plating {
+  name = "Armor plate"
+  description = "Makes armor plate from steel."
+  needs = [base/t2_metallurgy]
+  cost {
+    15 x base/ResearchPack duration 25s
+  }
+  effects = [
+    unlock_recipe(base/armor_plate),
+  ]
+}
+
+research base/pierce_pdc {
+  name = "Pierce PDC"
+  description = "The single Pierce PDC mount. Combine this research with Twin PDC to research the twin Pierce mount."
+  needs = [base/t2_metallurgy, base/pdc_ammo]
+  cost {
+    20 x base/ResearchPack duration 30s
+    10 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_pdc_pierce_turret_section),
+  ]
+}
+
+research base/twin_pierce_pdc {
+  name = "Twin Pierce PDC"
+  description = "The twin Pierce PDC mount."
+  needs = [base/pierce_pdc, base/twin_pdc]
+  cost {
+    16 x base/ResearchPack duration 30s
+    8 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_pdc_twin_pierce_turret_section),
+  ]
+}
+
+research base/vector_thrust {
+  name = "Vector thrust"
+  description = "The vector thruster."
+  needs = [base/t2_metallurgy]
+  cost {
+    20 x base/ResearchPack duration 30s
+    10 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_vector_thruster_section),
+  ]
+}
+
+research base/torpedo_bays {
+  name = "Torpedo bays"
+  description = "The Serpent and Lance torpedo bays, and torpedoes made in Production at every station you own."
+  needs = [base/t2_metallurgy]
+  cost {
+    20 x base/ResearchPack duration 35s
+    20 x base/AdvancedResearchPack duration 35s
+  }
+  effects = [
+    unlock_recipe(base/assemble_torpedo_section),
+    unlock_recipe(base/assemble_lance_torpedo_section),
+    unlock_recipe(base/torpedo),
+  ]
+}
+
+research base/carbon_fibre_making {
+  name = "Carbon fibre"
+  description = "Carbon fibre made in Production at every station you own."
+  needs = [base/t2_metallurgy]
+  cost {
+    15 x base/ResearchPack duration 30s
+    15 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/carbon_fibre),
+  ]
+}
+
+research base/composite_making {
+  name = "Composite"
+  description = "Composite made in Production at every station you own."
+  needs = [base/carbon_fibre_making]
+  cost {
+    20 x base/ResearchPack duration 30s
+    20 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/composite),
+  ]
+}
+
+research base/armored_hulls {
+  name = "Armored hulls"
+  description = "The reinforced hull and the armoured controller."
+  needs = [base/armor_plating]
+  cost {
+    20 x base/ResearchPack duration 30s
+    20 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_reinforced_hull_section),
+    unlock_recipe(base/assemble_armoured_controller_section),
+  ]
+}
+
+research base/freight_hulls {
+  name = "Freight hulls"
+  description = "The cargo and tank hulls and the wide-gate docking port."
+  needs = [base/t2_metallurgy]
+  cost {
+    20 x base/ResearchPack duration 30s
+    20 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_cargo_hull_section),
+    unlock_recipe(base/assemble_tank_hull_section),
+    unlock_recipe(base/assemble_wide_docking_port_section),
+  ]
+}
+
+research base/deep_mining {
+  name = "Deep mining"
+  description = "The wide intake and the long mining beam."
+  needs = [base/t2_metallurgy, base/mining_beam]
+  cost {
+    15 x base/ResearchPack duration 30s
+    15 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/assemble_wide_intake_section),
+    unlock_recipe(base/assemble_long_mining_beam_section),
+  ]
+}
+
+research base/line_speed_2 {
+  name = "Craft Speed II"
+  description = "Every recipe runs faster again in Production slots."
+  needs = [base/t2_metallurgy, base/line_speed_1]
+  cost {
+    30 x base/ResearchPack duration 30s
+    30 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    mod_stat(craft_time, -10%),
+  ]
+}
+
+research base/research_speed_2 {
+  name = "Research Speed II"
+  description = "Each unit of the player's research takes a tenth less time again."
+  needs = [base/t2_metallurgy, base/research_speed_1]
+  cost {
+    25 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    mod_stat(research_time, -10%),
+  ]
+}
+
+research base/refit_cost_1 {
+  name = "Salvage Recovery I"
+  description = "A wreck Strip recovers a tenth of the parts it would lose."
+  needs = [base/t2_metallurgy]
+  cost {
+    25 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    salvage_recovery(10%),
+  ]
+}
+
+research base/storage_1 {
+  name = "Storage I"
+  description = "This station's storage holds more."
+  needs = [base/t2_metallurgy]
+  cost {
+    25 x base/AdvancedResearchPack duration 30s
+  }
+  effects = [
+    mod_stat(storage_cap, 25%),
+  ]
+}
+
+research base/t3_composites {
+  name = "Expert composites"
+  description = "Expert research packs for advanced research."
+  needs = [base/composite_making]
+  cost {
+    40 x base/ResearchPack duration 45s
+    40 x base/AdvancedResearchPack duration 45s
+  }
+  effects = [
+    unlock_recipe(base/expert_research_pack),
+  ]
+}
+
+research base/railgun {
+  name = "Railgun"
+  description = "Rail slugs and the railgun lance."
+  needs = [base/t3_composites, base/pierce_pdc]
+  cost {
+    20 x base/AdvancedResearchPack duration 45s
+    20 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    unlock_recipe(base/rail_slug),
+    unlock_recipe(base/assemble_railgun_lance_section),
+  ]
+}
+
+research base/capital_thrust {
+  name = "Capital thrust"
+  description = "The capital thruster."
+  needs = [base/t3_composites, base/vector_thrust]
+  cost {
+    20 x base/AdvancedResearchPack duration 45s
+    20 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    unlock_recipe(base/assemble_capital_thruster_section),
+  ]
+}
+
+research base/capital_hulls {
+  name = "Capital hulls"
+  description = "The Capital Bulkhead: reinforced plate at half again the health and mass."
+  needs = [base/capital_thrust]
+  cost {
+    25 x base/AdvancedResearchPack duration 48s
+    25 x base/ExpertResearchPack duration 48s
+  }
+  effects = [
+    unlock_recipe(base/assemble_capital_bulkhead_section),
+  ]
+}
+
+research base/solar_panels {
+  name = "Solar panels"
+  description = "The solar panel section."
+  needs = [base/t3_composites]
+  cost {
+    15 x base/AdvancedResearchPack duration 45s
+    15 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    unlock_recipe(base/assemble_solar_panel_section),
+  ]
+}
+
+research base/ammo_time_2 {
+  name = "Ammo time II"
+  description = "Ammo recipes run faster again in Production slots."
+  needs = [base/t3_composites, base/ammo_time_1]
+  cost {
+    25 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    mod_stat(ammo_time, -20%),
+  ]
+}
+
+research base/line_speed_3 {
+  name = "Craft Speed III+"
+  description = "Each level closes a tenth of the gap to the 40% floor of recipe time in Production slots."
+  needs = [base/t3_composites, base/line_speed_2]
+  repeats = true
+  repeat_scale = 1 + 0.5 * level
+  cost {
+    30 x base/ResearchPack duration 60s
+    30 x base/AdvancedResearchPack duration 60s
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    approach_stat(craft_time, 10%),
+  ]
+}
+
+research base/refit_cost_2 {
+  name = "Salvage Recovery II"
+  description = "A wreck Strip recovers a tenth of the parts Salvage Recovery I leaves lost."
+  needs = [base/t3_composites, base/refit_cost_1]
+  cost {
+    30 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    salvage_recovery(10%),
+  ]
+}
+
+research base/research_speed_3 {
+  name = "Research Speed III+"
+  description = "Each level closes a twentieth of the gap to the 50% floor of the player's research unit time."
+  needs = [base/t3_composites, base/research_speed_2]
+  repeats = true
+  repeat_scale = 1 + 0.5 * level
+  cost {
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    approach_stat(research_time, 5%),
+  ]
+}
+
+research base/salvage_recovery_3 {
+  name = "Salvage Recovery III+"
+  description = "Each level of it makes a wreck Strip recover a twentieth of the parts the levels before leave lost."
+  needs = [base/refit_cost_2]
+  repeats = true
+  repeat_scale = 1 + 0.5 * level
+  cost {
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    salvage_recovery(5%),
+  ]
+}
+
+research base/ammo_time_3 {
+  name = "Ammo time III+"
+  description = "Each level closes a twentieth of the gap to the 40% floor of ammo recipe time in Production slots."
+  needs = [base/ammo_time_2]
+  repeats = true
+  repeat_scale = 1 + 0.5 * level
+  cost {
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    approach_stat(ammo_time, 5%),
+  ]
+}
+
+research base/storage_2 {
+  name = "Storage II"
+  description = "This station's storage holds a quarter more again."
+  needs = [base/t3_composites, base/storage_1]
+  cost {
+    25 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    mod_stat(storage_cap, 25%),
+  ]
+}
+
+research base/storage_3 {
+  name = "Storage III+"
+  description = "Each level adds a twentieth of this station's base storage."
+  needs = [base/storage_2]
+  repeats = true
+  repeat_scale = 1 + 0.5 * level
+  cost {
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    mod_stat(storage_cap, 5%),
+  ]
+}
+
+research base/torpedo_bays_2 {
+  name = "Torpedo Bays II"
+  description = "The Dart torpedo bay. It fires the torpedoes Torpedo bays opens."
+  needs = [base/torpedo_bays, base/t3_composites]
+  cost {
+    25 x base/ExpertResearchPack duration 48s
+  }
+  effects = [
+    unlock_recipe(base/assemble_dart_torpedo_section),
+  ]
+}
+
+research base/rail_focus {
+  name = "Rail focus"
+  description = "Railguns on the ship you pilot kick back 25% less when they fire. The slug hits as hard as before."
+  needs = [base/railgun]
+  cost {
+    15 x base/ExpertResearchPack duration 40s
+  }
+  effects = [
+    mod_stat(rail_recoil, -25%),
+  ]
+}
+
+research base/rail_battery {
+  name = "Rail battery"
+  description = "Railguns on the ship you pilot take 15% less time to reload. Charge, damage and the magazine stay as they are."
+  needs = [base/railgun]
+  cost {
+    20 x base/ExpertResearchPack duration 45s
+  }
+  effects = [
+    mod_stat(rail_reload, -15%),
+  ]
+}
+
+research base/heavy_railgun {
+  name = "Heavy railgun"
+  description = "The heavy lance."
+  needs = [base/railgun]
+  cost {
+    30 x base/AdvancedResearchPack duration 60s
+    30 x base/ExpertResearchPack duration 60s
+  }
+  effects = [
+    unlock_recipe(base/assemble_heavy_railgun_section),
+  ]
+}
