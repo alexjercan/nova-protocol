@@ -8,9 +8,11 @@
 
 use bevy::prelude::*;
 use nova_command::prelude::*;
+use nova_events::prelude::ItemTradeType;
+use nova_interface::prelude::JobOperationType;
 
 use crate::{
-    cheats, inspect,
+    actions, cheats, inspect,
     lookup::{self, answered},
     movement, settings,
 };
@@ -51,6 +53,13 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
             }
         }
     }
+    // Checked once, on the class, as the cheat lock is: an action that
+    // forgot to ask would run behind the pause menu or after the outcome.
+    if invocation.class == CommandClass::Action {
+        if let Some(refusal) = actions::refuse_out_of_play(world, invocation.name) {
+            return refusal;
+        }
+    }
     let given = |at: usize| invocation.args.get(at).map(String::as_str);
     // A required argument: the matcher dispatches no line without one.
     let arg = |at: usize| given(at).unwrap_or("");
@@ -81,6 +90,8 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "settings" => settings::settings(world),
         "encounters" => inspect::encounters(world),
         "cheats status" => inspect::cheats_status(world),
+        "jobs" => actions::jobs(world),
+        "market" => actions::market(world),
 
         // Setting.
         "graphics" => settings::graphics(world, given(0)),
@@ -88,6 +99,26 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "window" => settings::window(world, given(0)),
         "bind" => settings::bind(world, arg(0), arg(1)),
         "bind reset" => settings::bind_reset(world, arg(0)),
+
+        // Action. A multi-word item name arrives as one argument per word.
+        "job accept" => actions::job(world, "job accept", JobOperationType::Accept, arg(0)),
+        "job hand-in" => actions::job(world, "job hand-in", JobOperationType::HandIn, arg(0)),
+        "job drop" => actions::job(world, "job drop", JobOperationType::Drop, arg(0)),
+        "job refresh" => actions::job(world, "job refresh", JobOperationType::Refresh, arg(0)),
+        "buy" => actions::trade(
+            world,
+            "buy",
+            ItemTradeType::Buy,
+            arg(0),
+            &invocation.args.get(1..).unwrap_or_default().join(" "),
+        ),
+        "sell" => actions::trade(
+            world,
+            "sell",
+            ItemTradeType::Sell,
+            arg(0),
+            &invocation.args.get(1..).unwrap_or_default().join(" "),
+        ),
 
         // Cheat.
         "cheats enable" => cheats::enable(world),
@@ -505,5 +536,111 @@ mod tests {
         assert!(world
             .resource::<nova_gameplay::prelude::RunCheats>()
             .is_marked());
+    }
+
+    /// An action runs only in live play. It is refused off a run, behind
+    /// the pause menu or the debug window, and after the outcome; the
+    /// command monitor is judged by what it covers, so over flight or over
+    /// the interface the action reaches its operation.
+    #[test]
+    fn an_action_runs_only_in_live_play_and_over_the_monitor_by_what_it_covers() {
+        use nova_gameplay::prelude::{GameStates, PauseStates};
+        use nova_interface::terminal::prelude::NovaOsCloseTransition;
+        use nova_scenario::prelude::{CurrentOutcome, OutcomeActionConfig, ScenarioOutcomeKind};
+
+        let run = |world: &mut World| {
+            execute(
+                world,
+                &CommandInvocation {
+                    name: "job drop",
+                    class: CommandClass::Action,
+                    args: vec!["JOB-1".to_string()],
+                },
+            )
+        };
+        // The bare world holds no Jobs list: an action past the gate
+        // reaches its operation and refuses there.
+        const PAST_THE_GATE: &str = "job drop: No run is loaded";
+
+        let mut world = bare_world();
+        let result = run(&mut world);
+        assert_eq!(result.status, CommandStatus::Refused);
+        assert!(
+            result.detail.contains("no run is in play"),
+            "{}",
+            result.detail
+        );
+
+        world.insert_resource(State::new(GameStates::Playing));
+        for (pause, covered, expected) in [
+            (PauseStates::Unpaused, PauseStates::Unpaused, PAST_THE_GATE),
+            (PauseStates::Interface, PauseStates::Unpaused, PAST_THE_GATE),
+            (PauseStates::Commands, PauseStates::Unpaused, PAST_THE_GATE),
+            (PauseStates::Commands, PauseStates::Interface, PAST_THE_GATE),
+            (
+                PauseStates::Paused,
+                PauseStates::Unpaused,
+                "job drop: the game is paused; resume it first",
+            ),
+            (
+                PauseStates::Commands,
+                PauseStates::Paused,
+                "job drop: the game is paused; resume it first",
+            ),
+            (
+                PauseStates::Debug,
+                PauseStates::Unpaused,
+                "job drop: the debug window is open; close it first",
+            ),
+        ] {
+            world.insert_resource(State::new(pause));
+            world.insert_resource(NovaOsCloseTransition {
+                closing: false,
+                return_to: covered,
+            });
+            let result = run(&mut world);
+            assert_eq!(
+                result.status,
+                CommandStatus::Refused,
+                "{pause:?} over {covered:?}"
+            );
+            assert_eq!(result.detail, expected, "{pause:?} over {covered:?}");
+        }
+
+        world.insert_resource(State::new(PauseStates::Unpaused));
+        world.insert_resource(CurrentOutcome(Some(OutcomeActionConfig::new(
+            ScenarioOutcomeKind::Defeat,
+            "lost",
+        ))));
+        assert_eq!(
+            run(&mut world).detail,
+            "job drop: the run has ended in defeat; start or load a game"
+        );
+    }
+
+    /// An action never needs arming and never marks the run, and an offer
+    /// handle that is not a number from 1 is an error that names the list.
+    #[test]
+    fn an_action_needs_no_arming_and_a_bad_offer_number_is_named() {
+        use nova_gameplay::prelude::{GameStates, PauseStates, RunCheats};
+
+        let mut world = bare_world();
+        world.insert_resource(State::new(GameStates::Playing));
+        world.insert_resource(State::new(PauseStates::Unpaused));
+        let result = execute(
+            &mut world,
+            &CommandInvocation {
+                name: "job accept",
+                class: CommandClass::Action,
+                args: vec!["0".to_string()],
+            },
+        );
+        assert_eq!(result.status, CommandStatus::Error);
+        assert_eq!(
+            result.detail,
+            "job accept: '0' is not an offer number; `jobs` numbers them from 1"
+        );
+        assert!(!world.resource::<RunCheats>().is_marked());
+        assert!(!world.resource::<RunCheats>().is_armed());
     }
 }

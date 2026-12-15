@@ -157,12 +157,13 @@ use crate::{
 /// Glob-import surface: `use nova_interface::jobs::prelude::*`.
 pub mod prelude {
     pub use super::{
-        run_job_operation, GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobOperationDone,
-        JobOperationRefusalType, JobOperationType, JobsRuntime, GOAL_HAND_IN, JOBS_ASSIGNED,
-        JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
-        JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK, JOB_ASK_CONFIRM,
-        JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX, JOB_HAND_IN_PREFIX,
-        JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
+        jobs_view, run_job_command, run_job_operation, GoalHandInCommand, JobAcceptCommand,
+        JobCommandRefusal, JobCommandRefusalType, JobHandInCommand, JobOperationDone,
+        JobOperationRefusalType, JobOperationType, JobRowType, JobsRuntime, GOAL_HAND_IN,
+        JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
+        JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
+        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
+        JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
     };
 }
 
@@ -812,45 +813,318 @@ fn item_sources(
     crafted.chain(stocked).take(SOURCES_MAX).collect()
 }
 
+/// Everything the Jobs list reads: the catalog, the table, the chart, the
+/// jobs, the postings, the clock, the goal, the hail offer, the site, the
+/// hull, the boards, the targets, both balances and the hold. The pane's
+/// rebuild and [`jobs_view`] build the list through it, so a command reads
+/// the rows, the order and the gates the pane shows.
+#[derive(SystemParam)]
+pub(crate) struct JobsRead<'w, 's> {
+    items: Option<Res<'w, GameItems>>,
+    table: Option<Res<'w, GamePriceTable>>,
+    recipes: Option<Res<'w, GameRecipes>>,
+    crafts: CraftStations<'w, 's>,
+    chart: Res<'w, Chart>,
+    jobs: Res<'w, Jobs>,
+    postings: Res<'w, JobPostings>,
+    clock: Res<'w, WorldClock>,
+    progress: Res<'w, GoalProgress>,
+    record: Res<'w, GoalRecord>,
+    encounters: Res<'w, Encounters>,
+    site: StationSite<'w, 's>,
+    hull: PlayerHull<'w, 's>,
+    q_ids: Query<'w, 's, &'static GeneratedBodyId>,
+    q_targets: JobTargets<'w, 's>,
+    q_boards: Query<'w, 's, &'static JobBoard>,
+    q_credits: Query<'w, 's, &'static ShipCredits>,
+    q_holds: Query<'w, 's, &'static ShipInventory>,
+}
+
+impl JobsRead<'_, '_> {
+    /// The three sections, with no row picked and no row asking; `None`
+    /// until the item catalog and the price table load.
+    fn sections(&self) -> Option<SectionsView> {
+        let Self {
+            items,
+            table,
+            recipes,
+            crafts,
+            chart,
+            jobs,
+            postings,
+            clock,
+            progress,
+            record,
+            encounters,
+            site,
+            hull,
+            q_ids,
+            q_targets,
+            q_boards,
+            q_credits,
+            q_holds,
+        } = self;
+        let (Some(items), Some(table)) = (items, table) else {
+            return None;
+        };
+        let fit = hull.fit();
+        let partner = jobs_partner(&site, &q_ids);
+        let now = clock.play_seconds;
+        let rule = table.0.jobs;
+        // The bar's share of the window `SlotPosting::remaining` counts down.
+        let time_left = |job: &Job, remaining: f64| {
+            let window = if matches!(job.kind, JobType::Escort { .. }) {
+                rule.escort_offer_seconds
+            } else {
+                rule.offer_seconds
+            };
+            (
+                (remaining / f64::from(window)) as f32,
+                format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
+            )
+        };
+
+        let player = partner
+            .as_ref()
+            .map(|(player, _, _)| *player)
+            .or_else(|| hull.entity());
+        let hold = player.and_then(|player| q_holds.get(player).ok());
+        let own_cr = player.and_then(|player| q_credits.get(player).ok().map(|credits| credits.0));
+        let hand_in_partner = partner.as_ref().and_then(|(_, station, station_id)| {
+            Some(JobHandInPartner {
+                id: station_id.clone(),
+                credits_cr: q_credits.get(*station).ok()?.0,
+            })
+        });
+        let hand_in_check = |job: &Job| {
+            let (Some(hold), Some(own_cr)) = (hold, own_cr) else {
+                return Some(JobHandInRefusalType::NotDocked);
+            };
+            plan_job_hand_in(job, hand_in_partner.as_ref(), hold, own_cr, &jobs).err()
+        };
+        // The station mark while the chart has found the station, else its
+        // cell, which the Sectors view selects whatever it holds.
+        let station_mark = |id: &GeneratedBodyId| {
+            if chart.station(id).is_some() {
+                MapChartMarkType::Station(id.clone())
+            } else {
+                MapChartMarkType::Cell(id.origin)
+            }
+        };
+        // The plan's refusal decides the box: the station stays until the work
+        // is done and the player is docked there, where only the station's
+        // purse or the player's balance can refuse.
+        let station_hand_in = |job: &Job| match hand_in_check(job) {
+            None => HandInSlotType::Claim,
+            Some(JobHandInRefusalType::StationCannotPay { have, .. }) => HandInSlotType::Refused {
+                word: "NO FUNDS",
+                hint: format!("The station holds {} cr", cr_digits(have.into())),
+            },
+            Some(JobHandInRefusalType::CreditOverflow) => balance_full(),
+            Some(
+                JobHandInRefusalType::NotDocked
+                | JobHandInRefusalType::WrongStation { .. }
+                | JobHandInRefusalType::ShortItems { .. }
+                | JobHandInRefusalType::NotDone,
+            ) => HandInSlotType::Station {
+                mark: station_mark(&job.target),
+                name: station_name(&chart, &job.target),
+            },
+        };
+        // The paid Drop reads the fee and the shortfall off the same check order
+        // as `apply_job_commands`.
+        let offer_refresh = |job: &Job| -> VerbGate {
+            let docked = partner.as_ref().filter(|(_, _, id)| *id == job.id.poster);
+            let station_cr = docked
+                .and_then(|(_, station, _)| q_credits.get(*station).ok())
+                .map_or(0, |credits| credits.0);
+            plan_job_offer_refresh(
+                &job.id,
+                postings
+                    .slot(&job.id)
+                    .is_some_and(|slot| !slot.paid_refresh_requested),
+                jobs.holds(&job.id),
+                postings
+                    .slot(&job.id)
+                    .is_none_or(|slot| slot.is_expired(rule, now)),
+                partner.as_ref().map(|(_, _, id)| id),
+                own_cr.unwrap_or(0),
+                station_cr,
+            )
+            .err()
+            .map_or(VerbGate::Ready, |refusal| offer_refresh_gate(&refusal))
+        };
+
+        // The share and the minutes left of a hail offer's window.
+        let hail_time_left = |offer: &EncounterOffer| {
+            let remaining = offer.expires_at - now;
+            (
+                (remaining / HAIL_OFFER_SECONDS) as f32,
+                format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
+            )
+        };
+        // First: its window is the shortest of the list.
+        let hail = encounters.offer.as_ref();
+        let mut offers: Vec<(&Job, (VerbGate, String), (f32, String))> = hail
+            .map(|offer| {
+                let job = &offer.job;
+                let gate = plan_hail_accept(job, &jobs, encounters.offer_expired(now), &items, fit)
+                    .map_or_else(
+                        |refusal| hail_gate(&refusal),
+                        |()| (VerbGate::Ready, String::new()),
+                    );
+                (job, gate, hail_time_left(offer))
+            })
+            .into_iter()
+            .collect();
+        let board = partner.as_ref().and_then(|(_, station, station_id)| {
+            let board = q_boards.get(*station).ok()?;
+            offers.extend(
+                board
+                    .0
+                    .iter()
+                    .filter(|job| {
+                        !jobs.holds(&job.id)
+                            && !jobs.is_completed(&job.id)
+                            && !jobs.is_dropped(&job.id)
+                            && postings.offers(&job.id, rule, now)
+                    })
+                    .map(|job| {
+                        // A scenario posting has no window to count down.
+                        let left = postings.remaining(&job.id, rule, now).map_or_else(
+                            || (1.0, NO_WINDOW_TEXT.to_string()),
+                            |remaining| time_left(job, remaining),
+                        );
+                        let gate = board_listing(plan_board_accept(
+                            job,
+                            Some(station_id),
+                            &jobs,
+                            false,
+                            target_standing(job, &q_targets),
+                            &items,
+                            fit,
+                        ));
+                        (job, gate, left)
+                    }),
+            );
+            Some(station_name(&chart, station_id))
+        });
+        let available: Vec<AvailableRow> = offers
+            .iter()
+            .map(|(job, accept, left)| {
+                let hail = job.id.is_hail();
+                AvailableRow {
+                    id: job.id.clone(),
+                    icon: JobIconType::of(&job.kind),
+                    kind: job.kind.display_name(),
+                    title: job.title(&items),
+                    time_left: left.clone(),
+                    reward_cr: job.reward.total_cr().into(),
+                    objective: (job.spawns_target() || target_standing(job, &q_targets))
+                        .then(|| job_cell(job)),
+                    accept: accept.0.clone(),
+                    accept_hint: accept.1.clone(),
+                    drop: if hail {
+                        VerbGate::Ready
+                    } else if postings.slot(&job.id).is_some() {
+                        offer_refresh(job)
+                    } else {
+                        VerbGate::Hidden
+                    },
+                    hail,
+                    // Set once the asks are checked below.
+                    asking: false,
+                }
+            })
+            .collect();
+
+        // The body the hull is docked with, a caller's hull too: a hail job is
+        // handed in there.
+        let docked_body = hull.docked_with();
+        // A done hail job is held only while its reward would overflow the
+        // balance; its goods may be gone, so its dock plan no longer allows it.
+        let hail_hand_in = |job: &Job| {
+            let allowed = jobs.is_done(&job.id)
+                || hold.is_some_and(|hold| plan_hail_hand_in(job, docked_body, hold).is_ok());
+            if !allowed {
+                return HandInSlotType::Empty;
+            }
+            match plan_hail_pay(job, own_cr.unwrap_or(0), true) {
+                Err(JobHandInRefusalType::CreditOverflow) => balance_full(),
+                _ => HandInSlotType::Claim,
+            }
+        };
+        let sources = |job: &Job, done: bool| {
+            let (JobType::Procure { item, count } | JobType::Supply { item, count, .. }) =
+                &job.kind
+            else {
+                return String::new();
+            };
+            if done || hold.map_or(0, |hold| hold.count(item)) >= *count {
+                return String::new();
+            }
+            item_sources(
+                item,
+                recipes.as_deref(),
+                &crafts.ship_recipes(),
+                &chart,
+                hold,
+                own_cr.unwrap_or(0),
+            )
+            .join("\n")
+        };
+        let assigned: Vec<AssignedRow> = jobs
+            .held()
+            .iter()
+            .map(|job| {
+                let done = jobs.is_ready(job, hold);
+                let (have, need) = jobs.progress(job, hold);
+                let hail = job.id.is_hail();
+                AssignedRow {
+                    id: job.id.clone(),
+                    code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
+                    icon: JobIconType::of(&job.kind),
+                    kind: job.kind.display_name(),
+                    title: job.title(&items),
+                    have,
+                    need,
+                    done,
+                    short: have < need && job.item_ids().next().is_some(),
+                    sources: sources(job, done),
+                    reward_cr: job.reward.total_cr().into(),
+                    objective: job_cell(job),
+                    hand_in: if hail {
+                        hail_hand_in(job)
+                    } else {
+                        station_hand_in(job)
+                    },
+                    hail,
+                    asking: false,
+                }
+            })
+            .collect();
+
+        let objectives = open_objectives(&chart, &jobs, Some(&items), hold, &progress, &record);
+        let goal = GoalView::of(&progress, &record, &objectives, own_cr.unwrap_or(0), now);
+
+        Some(SectionsView {
+            board,
+            available,
+            assigned,
+            goal,
+            picked: None,
+        })
+    }
+}
+
 /// Rebuild the sections whenever what they show changes: the board, the
 /// hail offer, the jobs, the hold, the hull, the dock, the clock, the role
 /// goal or the pick.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the catalog, the table, the chart, the jobs, the postings, the clock, the goal, the site, the hull, the boards, the targets, both balances and the pane"
-)]
-#[expect(
-    clippy::type_complexity,
-    reason = "the records, the station queries and the pane parts each grouped in one tuple"
-)]
 fn update_jobs_pane(
     mut commands: Commands,
     mut runtime: ResMut<JobsRuntime>,
     icons: Res<InterfaceIcons>,
-    (items, table, recipes, crafts): (
-        Option<Res<GameItems>>,
-        Option<Res<GamePriceTable>>,
-        Option<Res<GameRecipes>>,
-        CraftStations,
-    ),
-    (chart, jobs, postings, clock, progress, record, encounters): (
-        Res<Chart>,
-        Res<Jobs>,
-        Res<JobPostings>,
-        Res<WorldClock>,
-        Res<GoalProgress>,
-        Res<GoalRecord>,
-        Res<Encounters>,
-    ),
-    site: StationSite,
-    hull: PlayerHull,
-    (q_ids, q_targets, q_boards, q_credits, q_holds): (
-        Query<&GeneratedBodyId>,
-        JobTargets,
-        Query<&JobBoard>,
-        Query<&ShipCredits>,
-        Query<&ShipInventory>,
-    ),
+    read: JobsRead,
     q_parts: (
         Query<Entity, With<JobsPaneMarker>>,
         Query<Entity, With<JobsSections>>,
@@ -866,255 +1140,17 @@ fn update_jobs_pane(
     if runtime.built.0 != Some(pane) {
         runtime.built = (Some(pane), None);
     }
-    let (Some(items), Some(table)) = (items, table) else {
+    let Some(mut sections) = read.sections() else {
         return;
     };
-    let fit = hull.fit();
-    let partner = jobs_partner(&site, &q_ids);
-    let now = clock.play_seconds;
-    let rule = table.0.jobs;
-    // The bar's share of the window `SlotPosting::remaining` counts down.
-    let time_left = |job: &Job, remaining: f64| {
-        let window = if matches!(job.kind, JobType::Escort { .. }) {
-            rule.escort_offer_seconds
-        } else {
-            rule.offer_seconds
-        };
-        (
-            (remaining / f64::from(window)) as f32,
-            format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
-        )
-    };
-
-    let player = partner
+    let (jobs, postings) = (&read.jobs, &read.postings);
+    let rule = read
+        .table
         .as_ref()
-        .map(|(player, _, _)| *player)
-        .or_else(|| hull.entity());
-    let hold = player.and_then(|player| q_holds.get(player).ok());
-    let own_cr = player.and_then(|player| q_credits.get(player).ok().map(|credits| credits.0));
-    let hand_in_partner = partner.as_ref().and_then(|(_, station, station_id)| {
-        Some(JobHandInPartner {
-            id: station_id.clone(),
-            credits_cr: q_credits.get(*station).ok()?.0,
-        })
-    });
-    let hand_in_check = |job: &Job| {
-        let (Some(hold), Some(own_cr)) = (hold, own_cr) else {
-            return Some(JobHandInRefusalType::NotDocked);
-        };
-        plan_job_hand_in(job, hand_in_partner.as_ref(), hold, own_cr, &jobs).err()
-    };
-    // The station mark while the chart has found the station, else its
-    // cell, which the Sectors view selects whatever it holds.
-    let station_mark = |id: &GeneratedBodyId| {
-        if chart.station(id).is_some() {
-            MapChartMarkType::Station(id.clone())
-        } else {
-            MapChartMarkType::Cell(id.origin)
-        }
-    };
-    // The plan's refusal decides the box: the station stays until the work
-    // is done and the player is docked there, where only the station's
-    // purse or the player's balance can refuse.
-    let station_hand_in = |job: &Job| match hand_in_check(job) {
-        None => HandInSlotType::Claim,
-        Some(JobHandInRefusalType::StationCannotPay { have, .. }) => HandInSlotType::Refused {
-            word: "NO FUNDS",
-            hint: format!("The station holds {} cr", cr_digits(have.into())),
-        },
-        Some(JobHandInRefusalType::CreditOverflow) => balance_full(),
-        Some(
-            JobHandInRefusalType::NotDocked
-            | JobHandInRefusalType::WrongStation { .. }
-            | JobHandInRefusalType::ShortItems { .. }
-            | JobHandInRefusalType::NotDone,
-        ) => HandInSlotType::Station {
-            mark: station_mark(&job.target),
-            name: station_name(&chart, &job.target),
-        },
-    };
-    // The paid Drop reads the fee and the shortfall off the same check order
-    // as `apply_job_commands`.
-    let offer_refresh = |job: &Job| -> VerbGate {
-        let docked = partner.as_ref().filter(|(_, _, id)| *id == job.id.poster);
-        let station_cr = docked
-            .and_then(|(_, station, _)| q_credits.get(*station).ok())
-            .map_or(0, |credits| credits.0);
-        plan_job_offer_refresh(
-            &job.id,
-            postings
-                .slot(&job.id)
-                .is_some_and(|slot| !slot.paid_refresh_requested),
-            jobs.holds(&job.id),
-            postings
-                .slot(&job.id)
-                .is_none_or(|slot| slot.is_expired(rule, now)),
-            partner.as_ref().map(|(_, _, id)| id),
-            own_cr.unwrap_or(0),
-            station_cr,
-        )
-        .err()
-        .map_or(VerbGate::Ready, |refusal| offer_refresh_gate(&refusal))
-    };
-
-    // The share and the minutes left of a hail offer's window.
-    let hail_time_left = |offer: &EncounterOffer| {
-        let remaining = offer.expires_at - now;
-        (
-            (remaining / HAIL_OFFER_SECONDS) as f32,
-            format!("{} min", (remaining.max(0.0) / 60.0).ceil()),
-        )
-    };
-    // First: its window is the shortest of the list.
-    let hail = encounters.offer.as_ref();
-    let mut offers: Vec<(&Job, (VerbGate, String), (f32, String))> = hail
-        .map(|offer| {
-            let job = &offer.job;
-            let gate = plan_hail_accept(job, &jobs, encounters.offer_expired(now), &items, fit)
-                .map_or_else(
-                    |refusal| hail_gate(&refusal),
-                    |()| (VerbGate::Ready, String::new()),
-                );
-            (job, gate, hail_time_left(offer))
-        })
-        .into_iter()
-        .collect();
-    let board = partner.as_ref().and_then(|(_, station, station_id)| {
-        let board = q_boards.get(*station).ok()?;
-        offers.extend(
-            board
-                .0
-                .iter()
-                .filter(|job| {
-                    !jobs.holds(&job.id)
-                        && !jobs.is_completed(&job.id)
-                        && !jobs.is_dropped(&job.id)
-                        && postings.offers(&job.id, rule, now)
-                })
-                .map(|job| {
-                    // A scenario posting has no window to count down.
-                    let left = postings.remaining(&job.id, rule, now).map_or_else(
-                        || (1.0, NO_WINDOW_TEXT.to_string()),
-                        |remaining| time_left(job, remaining),
-                    );
-                    let gate = board_listing(plan_board_accept(
-                        job,
-                        Some(station_id),
-                        &jobs,
-                        false,
-                        target_standing(job, &q_targets),
-                        &items,
-                        fit,
-                    ));
-                    (job, gate, left)
-                }),
-        );
-        Some(station_name(&chart, station_id))
-    });
-    let available: Vec<AvailableRow> = offers
-        .iter()
-        .map(|(job, accept, left)| {
-            let hail = job.id.is_hail();
-            AvailableRow {
-                id: job.id.clone(),
-                icon: JobIconType::of(&job.kind),
-                kind: job.kind.display_name(),
-                title: job.title(&items),
-                time_left: left.clone(),
-                reward_cr: job.reward.total_cr().into(),
-                objective: (job.spawns_target() || target_standing(job, &q_targets))
-                    .then(|| job_cell(job)),
-                accept: accept.0.clone(),
-                accept_hint: accept.1.clone(),
-                drop: if hail {
-                    VerbGate::Ready
-                } else if postings.slot(&job.id).is_some() {
-                    offer_refresh(job)
-                } else {
-                    VerbGate::Hidden
-                },
-                hail,
-                // Set once the asks are checked below.
-                asking: false,
-            }
-        })
-        .collect();
-
-    // The body the hull is docked with, a caller's hull too: a hail job is
-    // handed in there.
-    let docked_body = hull.docked_with();
-    // A done hail job is held only while its reward would overflow the
-    // balance; its goods may be gone, so its dock plan no longer allows it.
-    let hail_hand_in = |job: &Job| {
-        let allowed = jobs.is_done(&job.id)
-            || hold.is_some_and(|hold| plan_hail_hand_in(job, docked_body, hold).is_ok());
-        if !allowed {
-            return HandInSlotType::Empty;
-        }
-        match plan_hail_pay(job, own_cr.unwrap_or(0), true) {
-            Err(JobHandInRefusalType::CreditOverflow) => balance_full(),
-            _ => HandInSlotType::Claim,
-        }
-    };
-    let sources = |job: &Job, done: bool| {
-        let (JobType::Procure { item, count } | JobType::Supply { item, count, .. }) = &job.kind
-        else {
-            return String::new();
-        };
-        if done || hold.map_or(0, |hold| hold.count(item)) >= *count {
-            return String::new();
-        }
-        item_sources(
-            item,
-            recipes.as_deref(),
-            &crafts.ship_recipes(),
-            &chart,
-            hold,
-            own_cr.unwrap_or(0),
-        )
-        .join("\n")
-    };
-    let assigned: Vec<AssignedRow> = jobs
-        .held()
-        .iter()
-        .map(|job| {
-            let done = jobs.is_ready(job, hold);
-            let (have, need) = jobs.progress(job, hold);
-            let hail = job.id.is_hail();
-            AssignedRow {
-                id: job.id.clone(),
-                code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
-                icon: JobIconType::of(&job.kind),
-                kind: job.kind.display_name(),
-                title: job.title(&items),
-                have,
-                need,
-                done,
-                short: have < need && job.item_ids().next().is_some(),
-                sources: sources(job, done),
-                reward_cr: job.reward.total_cr().into(),
-                objective: job_cell(job),
-                hand_in: if hail {
-                    hail_hand_in(job)
-                } else {
-                    station_hand_in(job)
-                },
-                hail,
-                asking: false,
-            }
-        })
-        .collect();
-
-    let objectives = open_objectives(&chart, &jobs, Some(&items), hold, &progress, &record);
-    let goal = GoalView::of(&progress, &record, &objectives, own_cr.unwrap_or(0), now);
-
-    let mut sections = SectionsView {
-        board,
-        available,
-        assigned,
-        goal,
-        picked: None,
-    };
+        .expect("the sections were built, so the price table is loaded")
+        .0
+        .jobs;
+    let now = read.clock.play_seconds;
     // A pick stays only while its row shows: with no detail to fill, no
     // row is picked for the player.
     let picks = sections.picks();
@@ -1524,6 +1560,10 @@ pub enum JobOperationType {
 pub struct JobOperationDone {
     /// The job's title as the pane prints it.
     pub title: String,
+    /// The job's `JOB-n` while the player holds or held it: the code an
+    /// accept gave it, or the one a hand-in or a drop retired. `None` for a
+    /// refresh, which holds nothing.
+    pub code: Option<String>,
     /// The credits that moved: the reward a hand-in paid the player, the fee
     /// a refresh charged it, `0` for an accept or a drop.
     pub credits_cr: u32,
@@ -1660,10 +1700,12 @@ impl JobOps<'_, '_> {
         })?;
         let title = job.title(items);
         self.jobs.accept(job.clone());
+        let code = self.jobs.mark_code(&job.id);
         info!("nova_interface: accepted the job '{}' ({title})", job.id);
         self.commands.trigger(JobAccepted { job });
         Ok(JobOperationDone {
             title,
+            code,
             credits_cr: 0,
         })
     }
@@ -1733,7 +1775,7 @@ impl JobOps<'_, '_> {
         let handed_in = self.jobs.complete(&job.id);
         self.commands.trigger(JobHandedIn {
             job: handed_in,
-            code,
+            code: code.clone(),
             hull: player,
         });
         info!(
@@ -1758,6 +1800,7 @@ impl JobOps<'_, '_> {
         }
         Ok(JobOperationDone {
             title,
+            code: Some(code),
             credits_cr: plan.reward_cr,
         })
     }
@@ -1774,6 +1817,7 @@ impl JobOps<'_, '_> {
             warn!("nova_interface: the drop of '{id}' finds it not held");
             return Err(JobOperationRefusalType::NotHeld);
         }
+        let code = self.jobs.mark_code(id);
         let job = self.jobs.drop(id);
         let title = job.title(items);
         info!("nova_interface: dropped the job '{}' ({title})", job.id);
@@ -1783,6 +1827,7 @@ impl JobOps<'_, '_> {
         });
         Ok(JobOperationDone {
             title,
+            code,
             credits_cr: 0,
         })
     }
@@ -1864,6 +1909,7 @@ impl JobOps<'_, '_> {
         );
         Ok(JobOperationDone {
             title,
+            code: None,
             credits_cr: plan.fee_cr,
         })
     }
@@ -1888,6 +1934,210 @@ pub fn run_job_operation(
             (operation, id.clone()),
         )
         .unwrap_or(Err(JobOperationRefusalType::NoWorld))
+}
+
+/// The Jobs list as the pane would build it now, with no row picked: the
+/// rows, their order and their verbs. `None` with no run, or until the item
+/// catalog and the price table load. The pane need not be open.
+pub fn jobs_view(world: &mut World) -> Option<JobsPaneView> {
+    world
+        .run_system_once(|read: JobsRead| read.sections().map(|sections| sections.observe()))
+        .ok()
+        .flatten()
+}
+
+/// A Jobs row as a player names it outside the pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum JobRowType {
+    /// An Available row, by its place in the list from 0.
+    Offer(usize),
+    /// A held job, by its `JOB-n`. Any case.
+    Held(String),
+}
+
+/// Why a job command changed nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum JobCommandRefusalType {
+    /// No run reads a Jobs list.
+    NoWorld,
+    /// The Available list has no row there; it has `rows` rows.
+    NoOffer {
+        /// The rows the list has now.
+        rows: usize,
+    },
+    /// No held job carries the code.
+    NoHeld {
+        /// The codes the player holds now.
+        codes: Vec<String>,
+    },
+    /// The row is the standing hail offer, or a held hail job handed in or
+    /// declined: the hail answers it, at the caller, not the board.
+    Hail,
+    /// The operation refuses.
+    Operation(JobOperationRefusalType),
+}
+
+/// A refused job command: what refused, and the reason in the words the
+/// player reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobCommandRefusal {
+    /// What refused.
+    pub refusal: JobCommandRefusalType,
+    /// One sentence that says why and what to do.
+    pub reason: String,
+}
+
+/// Run `operation` on the Jobs row `row`, read off the list as it stands
+/// now, through [`run_job_operation`]: the gates, the change and the events
+/// of the pane's verb. A row the list no longer shows refuses; nothing
+/// read earlier is trusted.
+pub fn run_job_command(
+    world: &mut World,
+    operation: JobOperationType,
+    row: &JobRowType,
+) -> Result<JobOperationDone, JobCommandRefusal> {
+    let refuse = |world: &World, refusal: JobCommandRefusalType| JobCommandRefusal {
+        reason: job_refusal_reason(world, &refusal),
+        refusal,
+    };
+    let Some(sections) = world
+        .run_system_once(|read: JobsRead| read.sections())
+        .ok()
+        .flatten()
+    else {
+        return Err(refuse(world, JobCommandRefusalType::NoWorld));
+    };
+    let (id, hail) = match row {
+        JobRowType::Offer(at) => {
+            let Some(row) = sections.available.get(*at) else {
+                let rows = sections.available.len();
+                return Err(refuse(world, JobCommandRefusalType::NoOffer { rows }));
+            };
+            (row.id.clone(), row.hail)
+        }
+        JobRowType::Held(code) => {
+            let Some(row) = sections
+                .assigned
+                .iter()
+                .find(|row| row.code.eq_ignore_ascii_case(code))
+            else {
+                let codes = sections
+                    .assigned
+                    .iter()
+                    .map(|row| row.code.clone())
+                    .collect();
+                return Err(refuse(world, JobCommandRefusalType::NoHeld { codes }));
+            };
+            (row.id.clone(), row.hail)
+        }
+    };
+    // A hail offer's accept and decline, and a held hail job's hand-in, go
+    // through the hail's own answer; a held hail job drops as any held job.
+    if hail && operation != JobOperationType::Drop {
+        return Err(refuse(world, JobCommandRefusalType::Hail));
+    }
+    run_job_operation(world, operation, &id)
+        .map_err(|refusal| refuse(world, JobCommandRefusalType::Operation(refusal)))
+}
+
+/// The reason a refused job command gives, in the pane's words where the
+/// pane has them.
+fn job_refusal_reason(world: &World, refusal: &JobCommandRefusalType) -> String {
+    let station = |id: &GeneratedBodyId| {
+        world.get_resource::<Chart>().map_or_else(
+            || "its station".to_string(),
+            |chart| station_name(chart, id),
+        )
+    };
+    let item = |id: &ItemDesignId| {
+        world
+            .get_resource::<GameItems>()
+            .map_or_else(|| id.to_string(), |items| items.design(id).name.clone())
+    };
+    match refusal {
+        JobCommandRefusalType::NoWorld
+        | JobCommandRefusalType::Operation(JobOperationRefusalType::NoWorld) => {
+            "No run is loaded".to_string()
+        }
+        JobCommandRefusalType::NoOffer { rows: 0 } => {
+            "No offer is listed; dock at a station that posts jobs".to_string()
+        }
+        JobCommandRefusalType::NoOffer { rows } => {
+            format!("No such offer; the list has {rows}, numbered from 1")
+        }
+        JobCommandRefusalType::NoHeld { codes } if codes.is_empty() => {
+            "You hold no jobs".to_string()
+        }
+        JobCommandRefusalType::NoHeld { codes } => {
+            format!("You hold no such job; you hold {}", codes.join(", "))
+        }
+        JobCommandRefusalType::Hail => {
+            "A hail is answered at the caller, from the Jobs pane".to_string()
+        }
+        JobCommandRefusalType::Operation(refusal) => match refusal {
+            JobOperationRefusalType::NoWorld => unreachable!("matched above"),
+            JobOperationRefusalType::NotDocked => {
+                "Dock at a station that posts jobs first".to_string()
+            }
+            JobOperationRefusalType::OffBoard => {
+                "The offer has left the board; read the list again".to_string()
+            }
+            JobOperationRefusalType::NotHeld => "You do not hold that job".to_string(),
+            JobOperationRefusalType::Accept(BoardAcceptRefusalType::Hull(refusal)) => {
+                hull_gate(refusal).1
+            }
+            JobOperationRefusalType::Accept(BoardAcceptRefusalType::Accept(refusal)) => {
+                match refusal {
+                    JobAcceptRefusalType::NotDocked => {
+                        "Dock at the station that posts it first".to_string()
+                    }
+                    JobAcceptRefusalType::NotPostedHere => "Another station posts it".to_string(),
+                    JobAcceptRefusalType::AlreadyHeld => "You already hold it".to_string(),
+                    JobAcceptRefusalType::AlreadyDone => "It is already done".to_string(),
+                    JobAcceptRefusalType::Expired => "The offer has expired".to_string(),
+                    JobAcceptRefusalType::TargetGone => accept_gate(refusal).1,
+                }
+            }
+            JobOperationRefusalType::HandIn(refusal) => match refusal {
+                JobHandInRefusalType::NotDocked => "Dock at its hand-in station first".to_string(),
+                JobHandInRefusalType::WrongStation { needed } => {
+                    format!("Hand it in at {}", station(needed))
+                }
+                JobHandInRefusalType::ShortItems {
+                    item: id,
+                    need,
+                    have,
+                } => {
+                    format!("Short of {}: needs {need}, you have {have}", item(id))
+                }
+                JobHandInRefusalType::NotDone => "Its work is not done yet".to_string(),
+                JobHandInRefusalType::StationCannotPay { need, have } => format!(
+                    "The station holds {} cr of the {} cr reward",
+                    cr_digits((*have).into()),
+                    cr_digits((*need).into())
+                ),
+                JobHandInRefusalType::CreditOverflow => "Your balance is full".to_string(),
+            },
+            JobOperationRefusalType::Refresh(refusal) => match refusal {
+                JobOfferRefreshRefusalType::Stale => {
+                    "The offer has changed; read the list again".to_string()
+                }
+                JobOfferRefreshRefusalType::Held => "You hold that job".to_string(),
+                JobOfferRefreshRefusalType::Expired => "The offer has expired".to_string(),
+                JobOfferRefreshRefusalType::NotDocked => {
+                    "Dock at the station that posts it first".to_string()
+                }
+                JobOfferRefreshRefusalType::CreditsShort { need, have } => format!(
+                    "The fee is {} cr; you have {} cr",
+                    cr_digits((*need).into()),
+                    cr_digits((*have).into())
+                ),
+                JobOfferRefreshRefusalType::CreditOverflow => {
+                    "The station's balance is full".to_string()
+                }
+            },
+        },
+    }
 }
 
 /// Apply the pane's [`JobAcceptCommand`]s, [`JobHandInCommand`]s,

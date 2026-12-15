@@ -2385,3 +2385,57 @@ fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() 
     );
     assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
 }
+
+/// The market read lists both holds at the prices a trade deals at, and a
+/// trade names its item by the seller's list, in any case: an item the
+/// seller does not list refuses, in words.
+#[test]
+fn the_market_lists_both_holds_at_the_trade_prices_and_a_trade_names_listed_goods() {
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    app.insert_resource(test_items());
+    let player = spawn_player(app.world_mut(), 12);
+    let partner = dock_partner(app.world_mut(), player, "Trader", 8);
+    app.world_mut().entity_mut(player).insert(ShipCredits(100));
+    app.world_mut()
+        .entity_mut(partner)
+        .insert(ShipCredits(1_000));
+
+    let market = market_view(app.world_mut()).expect("docked at a trader");
+    assert_eq!(
+        (market.trader.as_str(), market.trader_cr, market.own_cr),
+        ("Trader", 1_000, 100)
+    );
+    let [row] = market.rows.as_slice() else {
+        panic!("one item on either side: {:?}", market.rows);
+    };
+    assert_eq!(
+        (
+            row.item.as_str(),
+            row.trader_count,
+            row.own_count,
+            row.ask_cr,
+            row.bid_cr
+        ),
+        ("Hull plate", 8, 12, Some(40), Some(30))
+    );
+
+    assert_eq!(
+        listed_goods(app.world_mut(), ItemTradeType::Buy, "hull PLATE"),
+        Ok(plate)
+    );
+    let missing = listed_goods(app.world_mut(), ItemTradeType::Sell, "Iron ore")
+        .expect_err("the hold holds no ore");
+    assert_eq!(missing, TradeRefusalType::NotListed);
+    assert_eq!(
+        trade_refusal_reason(ItemTradeType::Sell, &missing),
+        "Your hold has no item of that name"
+    );
+
+    app.world_mut().entity_mut(player).remove::<DockedShip>();
+    assert_eq!(
+        market_view(app.world_mut()),
+        Err(TradeRefusalType::NotDocked)
+    );
+}

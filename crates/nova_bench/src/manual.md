@@ -187,6 +187,8 @@ Each gesture is one object with one verb:
   minute of game time); anything else is refused, not clamped.
 - `{"command": "<line>"}`: type a line at the ship's computer. The answer
   arrives in `commands` on the next view. `help` lists what it knows.
+  `jobs`, `job accept <n>`, `market` and `buy <count> <item>` do what the
+  Jobs and Inventory pane verbs do, in live play only.
 - `{"pointer": {"to": "<name>"}}`: move to a visible named UI target.
   `{"pointer": {"press": "left"}}` and `{"pointer": {"release": "left"}}`
   click it. Move, press and release in separate acts so picking can update.

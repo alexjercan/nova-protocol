@@ -866,8 +866,169 @@ pub enum TradeRefusalType {
     NoWorld,
     /// The controlled hull is not docked.
     NotDocked,
+    /// The seller's list shows no item of the name a trade named
+    /// ([`listed_goods`]).
+    NotListed,
     /// A trade rule refuses ([`plan_item_trade`]).
     Trade(ItemTradeRefusalType),
+}
+
+/// One item of the docked trader's market: an item either side holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarketRowView {
+    /// The item's name, as the Inventory pane lists it.
+    pub item: String,
+    /// What the trader holds.
+    pub trader_count: u32,
+    /// What the player's hold holds.
+    pub own_count: u32,
+    /// Items in one price lot.
+    pub lot: u32,
+    /// Credits a Buy pays for one lot; `None` while the market does not
+    /// deal in the item.
+    pub ask_cr: Option<u32>,
+    /// Credits a Sell earns for one lot; `None` while the market does not
+    /// deal in the item.
+    pub bid_cr: Option<u32>,
+}
+
+/// The docked trader's market as the Inventory pane deals it now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarketView {
+    /// The trader's name, as the Target list heads it.
+    pub trader: String,
+    /// The trader's balance.
+    pub trader_cr: u32,
+    /// The player's balance.
+    pub own_cr: u32,
+    /// Every item either side holds, by name.
+    pub rows: Vec<MarketRowView>,
+}
+
+/// The docked trader's market now: both holds, both balances and the
+/// prices the trade rule deals at ([`InventoryShips::quote`]).
+pub fn market_view(world: &mut World) -> Result<MarketView, TradeRefusalType> {
+    world
+        .run_system_once(|ships: InventoryShips| {
+            let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+            let partner = pair.partner.ok_or(TradeRefusalType::NotDocked)?;
+            if !ships.partner_terms(pair).is_some_and(|terms| terms.trades) {
+                return Err(TradeRefusalType::Trade(ItemTradeRefusalType::NotTrader));
+            }
+            let (_, own, _, own_cr) = ships.ship(pair.own);
+            let (_, theirs, _, trader_cr) = ships.ship(partner);
+            let mut ids: Vec<&ItemDesignId> = own
+                .stacks()
+                .chain(theirs.stacks())
+                .map(|(item, _)| item)
+                .collect();
+            ids.sort();
+            ids.dedup();
+            let mut rows: Vec<MarketRowView> = ids
+                .into_iter()
+                .map(|item| {
+                    let quote = ships
+                        .deals_in(pair, item)
+                        .then(|| ships.quote(pair, item))
+                        .flatten();
+                    MarketRowView {
+                        item: ships.items().design(item).name.clone(),
+                        trader_count: theirs.count(item),
+                        own_count: own.count(item),
+                        lot: quote.as_ref().map_or(1, |quote| quote.price.lot),
+                        ask_cr: quote.as_ref().map(|quote| quote.price.ask_cr),
+                        bid_cr: quote.as_ref().map(|quote| quote.price.bid_cr),
+                    }
+                })
+                .collect();
+            rows.sort_by(|left, right| left.item.cmp(&right.item));
+            Ok(MarketView {
+                trader: ships.name_or(partner, "Docked"),
+                trader_cr,
+                own_cr,
+                rows,
+            })
+        })
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// The item named `name` (any case) on the seller's list of a `trade`: the
+/// docked partner's hold for a Buy, the player's for a Sell. A name the
+/// list does not show refuses as [`TradeRefusalType::NotListed`].
+pub fn listed_goods(
+    world: &mut World,
+    trade: ItemTradeType,
+    name: &str,
+) -> Result<ItemDesignId, TradeRefusalType> {
+    world
+        .run_system_once_with(
+            |In((trade, name)): In<(ItemTradeType, String)>, ships: InventoryShips| {
+                let pair = ships.pair().ok_or(TradeRefusalType::NoWorld)?;
+                let partner = pair.partner.ok_or(TradeRefusalType::NotDocked)?;
+                let seller = match trade {
+                    ItemTradeType::Buy => partner,
+                    ItemTradeType::Sell => pair.own,
+                };
+                ships
+                    .ship(seller)
+                    .1
+                    .stacks()
+                    .find(|(item, _)| {
+                        ships
+                            .items()
+                            .design(item)
+                            .name
+                            .eq_ignore_ascii_case(name.trim())
+                    })
+                    .map(|(item, _)| item.clone())
+                    .ok_or(TradeRefusalType::NotListed)
+            },
+            (trade, name.to_string()),
+        )
+        .unwrap_or(Err(TradeRefusalType::NoWorld))
+}
+
+/// One sentence that says why a `trade` refused and what to do.
+pub fn trade_refusal_reason(trade: ItemTradeType, refusal: &TradeRefusalType) -> String {
+    let buy = trade == ItemTradeType::Buy;
+    match refusal {
+        TradeRefusalType::NoWorld => "No run is loaded".to_string(),
+        TradeRefusalType::NotDocked => "Dock at a trader first".to_string(),
+        TradeRefusalType::NotListed if buy => "The trader has no item of that name".to_string(),
+        TradeRefusalType::NotListed => "Your hold has no item of that name".to_string(),
+        TradeRefusalType::Trade(refusal) => match refusal {
+            ItemTradeRefusalType::NotTrader => "The docked partner does not trade".to_string(),
+            ItemTradeRefusalType::NotDealt => "This market does not deal in it".to_string(),
+            ItemTradeRefusalType::NoQuantity => "Name a whole count".to_string(),
+            ItemTradeRefusalType::ZeroQuantity => "Name a count above zero".to_string(),
+            ItemTradeRefusalType::ZeroCredits => {
+                "Too few to earn a credit; sell more at once".to_string()
+            }
+            ItemTradeRefusalType::Short { held } if buy => {
+                format!("The trader holds only {held}")
+            }
+            ItemTradeRefusalType::Short { held } => format!("You hold only {held}"),
+            ItemTradeRefusalType::NoRoom { free_g } if buy => {
+                format!("Your hold has room for {}", kg_text(u64::from(*free_g)))
+            }
+            ItemTradeRefusalType::NoRoom { free_g } => format!(
+                "The trader's hold has room for {}",
+                kg_text(u64::from(*free_g))
+            ),
+            ItemTradeRefusalType::NoCredits { credits } if buy => format!(
+                "You have {} cr, short of the price",
+                cr_digits(u64::from(*credits))
+            ),
+            ItemTradeRefusalType::NoCredits { credits } => format!(
+                "The trader has {} cr, short of the price",
+                cr_digits(u64::from(*credits))
+            ),
+            ItemTradeRefusalType::CreditOverflow if buy => {
+                "The trader's balance is full".to_string()
+            }
+            ItemTradeRefusalType::CreditOverflow => "Your balance is full".to_string(),
+        },
+    }
 }
 
 /// Trade `quantity` of `item` with the docked partner now, through the

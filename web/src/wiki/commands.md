@@ -90,7 +90,7 @@ Every command is in one of two groups. `commands normal` and `commands cheat` li
 
 | group | what it may do | marks your run |
 | --- | --- | --- |
-| normal | read the world, change your saved settings, control the shell, load a scenario | no |
+| normal | read the world, change your saved settings, control the shell, load a scenario, do what a pane verb does | no |
 | cheat | change the live world; refused until armed | arming does, once |
 
 The same word can start both kinds: `credits` reads a balance, `credits @player add 500` is a cheat. The full form decides which one runs.
@@ -133,6 +133,30 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `cheats status` | whether cheats are armed, and whether the run is marked |
 
 `graphics`, `volume` and `window` keep one rule: the command **without** a value prints the setting, the command **with** one changes it. A change here is the same change the settings menu makes, and it is saved the same way.
+
+### Actions
+
+<!-- Commands: crates/nova_console/src/actions.rs. Play gate:
+     `refuse_out_of_play`, checked once on the class in dispatch.rs execute.
+     Jobs: crates/nova_interface/src/jobs.rs `run_job_command`, through
+     `run_job_operation`, the function the Jobs pane runs. Trade:
+     crates/nova_interface/src/inventory/act.rs `market_view`,
+     `listed_goods`, `run_trade`, the function the Buy and Sell confirm runs. -->
+
+These do what a verb in the [Jobs or Inventory pane](../interface/) does, through the same operation, with the same price and the same refusals. They are normal commands: they need no arming and do not mark the run.
+
+| command | what it does |
+| --- | --- |
+| `jobs` | the job offers you can accept, numbered from 1, and the jobs you hold, by code |
+| `job accept <offer>` | accept an offer by its number in `jobs`, e.g. `job accept 2` |
+| `job hand-in <job>` | hand in a held job by its code, e.g. `job hand-in JOB-2` |
+| `job drop <job>` | drop a held job, from anywhere, for nothing and with no payout |
+| `job refresh <offer>` | pay the fee to replace a board offer with a fresh one, as the offer's paid Drop does |
+| `market` | what you and the docked trader hold, at the trader's buy and sell prices |
+| `buy <count> <item>` | buy from the docked trader, e.g. `buy 2 Hull plate` |
+| `sell <count> <item>` | sell to the docked trader, e.g. `sell 4 Iron ore` |
+
+An item is its name as the Inventory pane shows it, in any case. An offer number and a job code are read again when the command runs, so run `jobs` again after the list changes. An action runs only in live play: it is refused on the main menu, while the game is paused, while the debug window is open and after the run has ended. Opened over live play, the monitor itself does not stop an action.
 
 ### The ships columns
 
@@ -287,7 +311,7 @@ The monitor sounds like it looks, when SND is up: a key tick per character, a he
      Command scope: crates/nova_command/src/scope.rs PlayerScopedCommands,
      applied in crates/nova_console/src/lookup.rs, dispatch.rs, completion.rs. -->
 
-The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting` or `cheat`) and its result. The first three classes are the normal group. There is no separate wire vocabulary to learn or to drift. The line may start with `;`, the key that opens the prompt: `{"tick":120,"command":";graphics low"}` is the same line.
+The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting`, `action` or `cheat`) and its result. Every class but `cheat` is the normal group. There is no separate wire vocabulary to learn or to drift: the input lane named `action` is refused, and `job accept 1` goes on the `command` lane. The line may start with `;`, the key that opens the prompt: `{"tick":120,"command":";graphics low"}` is the same line.
 
 A channel session refuses every cheat, `cheats enable` included, unless the game was launched with `--cheats`. The refusal holds for lines typed into the prompt and for an armed save you load. `--cheats` arms nothing by itself: `cheats enable` still arms and marks the run.
 

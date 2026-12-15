@@ -1988,3 +1988,102 @@ fn an_accept_off_the_board_or_undocked_refuses_and_holds_nothing() {
     );
     assert!(!app.world().resource::<Jobs>().holds(&job.id));
 }
+
+/// A command names an offer by its place in the list the pane draws, the
+/// hail offer first, and a held job by the code the pane shows. The hail
+/// row refuses, a number past the list names its length, and the board
+/// row accepts as the pane's Accept does, then drops by its code in any
+/// case.
+#[test]
+fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
+    let mut app = pane_app();
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    let (record, _) = pane_hail(HailJobType::Distress);
+    app.insert_resource(record);
+    app.update();
+
+    let pane = observe_jobs(app.world()).expect("the pane is built");
+    let view = jobs_view(app.world_mut()).expect("a run lists jobs");
+    assert_eq!(
+        view.available, pane.available,
+        "the command reads the pane's rows"
+    );
+    assert!(view.available[0].hail);
+
+    let refusal = |result: Result<JobOperationDone, JobCommandRefusal>| {
+        result.expect_err("the command refuses")
+    };
+    let hail = refusal(run_job_command(
+        app.world_mut(),
+        JobOperationType::Accept,
+        &JobRowType::Offer(0),
+    ));
+    assert_eq!(hail.refusal, JobCommandRefusalType::Hail);
+    let past = refusal(run_job_command(
+        app.world_mut(),
+        JobOperationType::Accept,
+        &JobRowType::Offer(2),
+    ));
+    assert_eq!(past.refusal, JobCommandRefusalType::NoOffer { rows: 2 });
+    assert_eq!(
+        past.reason,
+        "No such offer; the list has 2, numbered from 1"
+    );
+
+    let accepted = run_job_command(
+        app.world_mut(),
+        JobOperationType::Accept,
+        &JobRowType::Offer(1),
+    )
+    .expect("the board offer accepts");
+    assert_eq!(accepted.title, view.available[1].title);
+    assert_eq!(accepted.code.as_deref(), Some("JOB-1"));
+    app.update();
+    let pane = observe_jobs(app.world()).expect("the pane is built");
+    assert_eq!(pane.assigned[0].code, "JOB-1");
+
+    let dropped = run_job_command(
+        app.world_mut(),
+        JobOperationType::Drop,
+        &JobRowType::Held("job-1".to_string()),
+    )
+    .expect("a held job drops");
+    assert_eq!(dropped.code.as_deref(), Some("JOB-1"));
+    assert!(app.world().resource::<Jobs>().held().is_empty());
+    let gone = refusal(run_job_command(
+        app.world_mut(),
+        JobOperationType::HandIn,
+        &JobRowType::Held("JOB-1".to_string()),
+    ));
+    assert_eq!(gone.reason, "You hold no jobs");
+}
+
+/// A hand-in named by code while one ore short refuses with the shortfall
+/// in the player's words and moves no goods and no credits.
+#[test]
+fn a_hand_in_by_code_short_of_goods_says_what_is_short_and_moves_nothing() {
+    let mut app = jobs_app();
+    app.init_resource::<GoalProgress>();
+    app.init_resource::<GoalRecord>();
+    app.init_resource::<Encounters>();
+    let (player, job) = hand_in_fixture(&mut app, neutral_civilization());
+    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+    app.world_mut()
+        .get_mut::<ShipInventory>(player)
+        .expect("a hold")
+        .remove(&iron, 1);
+
+    let refused = run_job_command(
+        app.world_mut(),
+        JobOperationType::HandIn,
+        &JobRowType::Held("JOB-1".to_string()),
+    )
+    .expect_err("one ore short");
+    assert_eq!(refused.reason, "Short of Iron ore: needs 4, you have 3");
+    assert_eq!(
+        hand_in_state(&mut app, player, &job),
+        (2_000, 10_000, 3, false)
+    );
+}

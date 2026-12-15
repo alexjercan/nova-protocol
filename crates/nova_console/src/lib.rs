@@ -19,6 +19,7 @@
 
 pub mod dispatch;
 
+mod actions;
 mod cheats;
 mod completion;
 mod inspect;
@@ -78,7 +79,8 @@ impl Plugin for NovaConsolePlugin {
                 run_command_shell.run_if(command_shell_has_work),
                 // Only while the CRT is up: nothing can Tab at a shell that is
                 // not on screen.
-                publish_live_values.run_if(in_state(PauseStates::Commands)),
+                (publish_live_values, actions::publish_action_values)
+                    .run_if(in_state(PauseStates::Commands)),
             )
                 .in_set(ConsoleSystems::Dispatch),
         );

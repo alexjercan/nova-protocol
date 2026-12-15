@@ -298,6 +298,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`. Unlock finishes missing prerequisites and adds one level to the named repeatable. Cheats wear `[CHEAT]`.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
 - Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full integrity. It rebuilds no lost section.
+- Terminal actions `jobs`, `job accept|hand-in|drop|refresh`, `market`, `buy` and `sell` do what the Jobs and Inventory pane verbs do, only in live play, unpaused. No arming, no mark.
 
 ### Audio & Visuals
 
@@ -357,6 +358,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `--channel` session's commands answer only about hulls you own: any other id reads as unknown, Tab offers owned ids only, and `variables`, `encounters` and `encounter start` are refused.
 - **(breaking)** `--channel` snapshot lines are schema 2: a `player` view of what the HUD and Map show. The raw world snapshot moved to `diagnostics`, only under `--channel-diagnostics`.
 - A `--channel` player view shows the open CRT's scrollback and Tab pane: Jobs, Inventory, Hull, Ships, Stations, Production, Research, Factions and Map list rows, verbs, gates and quotes by name.
+- A `--channel` command ack names the new class `action` for a pane-verb command. The `action` input lane stays refused.
 
 ## [0.18.0] - 2026-11-15
 

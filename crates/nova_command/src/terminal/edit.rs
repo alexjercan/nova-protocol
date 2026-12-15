@@ -310,7 +310,7 @@ impl CommandTerminal {
                 Some(CommandWord::Need(_) | CommandWord::May(_)) => scope = Some(word),
                 // Every word left is one value, so what is settled of it
                 // narrows the candidates and only the last word is added.
-                Some(CommandWord::Rest(arg)) => {
+                Some(CommandWord::Rest(arg) | CommandWord::NeedRest(arg)) => {
                     let typed = settled[at..].join(" ");
                     return self
                         .argument_values(*arg, scope, &format!("{typed} {partial}"))
@@ -659,14 +659,14 @@ mod tests {
     #[test]
     fn tab_cycles_ambiguous_completions() {
         let mut terminal = CommandTerminal::default();
-        // Three catalog names share the `se` stem.
+        // Four catalog names share the `se` stem.
         terminal.insert_text("se");
 
         // First Tab lists the matches (sorted) and jumps to the first.
         assert!(terminal.complete());
         assert_eq!(
             terminal.scrollback().last().map(|row| row.text.as_str()),
-            Some("section   sections   settings"),
+            Some("section   sections   sell   settings"),
             "the first Tab on an ambiguous stem lists the matches",
         );
         assert_eq!(terminal.prompt(), "section");
@@ -674,6 +674,8 @@ mod tests {
         // Repeat presses cycle through the rest, then wrap.
         terminal.complete();
         assert_eq!(terminal.prompt(), "sections");
+        terminal.complete();
+        assert_eq!(terminal.prompt(), "sell");
         terminal.complete();
         assert_eq!(terminal.prompt(), "settings");
         terminal.complete();
@@ -687,7 +689,7 @@ mod tests {
         let listings = terminal
             .scrollback()
             .iter()
-            .filter(|row| row.text == "section   sections   settings")
+            .filter(|row| row.text == "section   sections   sell   settings")
             .count();
         assert_eq!(listings, 1);
 

@@ -58,6 +58,9 @@ pub enum CommandWord {
     /// Every word left, none included, as the words of one value. Always the
     /// last position: `help [command]` takes a name of several words.
     Rest(CommandArg),
+    /// Every word left, at least one, as the words of one value. Always the
+    /// last position: `buy <count> <item>` takes a name of several words.
+    NeedRest(CommandArg),
 }
 
 impl CommandWord {
@@ -65,7 +68,10 @@ impl CommandWord {
     pub fn literal(self) -> Option<&'static str> {
         match self {
             CommandWord::Word(word) => Some(word),
-            CommandWord::Need(_) | CommandWord::May(_) | CommandWord::Rest(_) => None,
+            CommandWord::Need(_)
+            | CommandWord::May(_)
+            | CommandWord::Rest(_)
+            | CommandWord::NeedRest(_) => None,
         }
     }
 
@@ -73,7 +79,10 @@ impl CommandWord {
     pub fn arg(self) -> Option<CommandArg> {
         match self {
             CommandWord::Word(_) => None,
-            CommandWord::Need(arg) | CommandWord::May(arg) | CommandWord::Rest(arg) => Some(arg),
+            CommandWord::Need(arg)
+            | CommandWord::May(arg)
+            | CommandWord::Rest(arg)
+            | CommandWord::NeedRest(arg) => Some(arg),
         }
     }
 }
@@ -171,12 +180,12 @@ fn match_form<'a>(form: &[CommandWord], words: &[&'a str]) -> (usize, FormEnd, V
         match (position, typed) {
             (CommandWord::Word(word), Some(typed)) if *word == typed => met += 1,
             (CommandWord::Word(_), Some(_)) => return (met, FormEnd::Stray(at), args),
-            (CommandWord::Word(_) | CommandWord::Need(_), None) => {
+            (CommandWord::Word(_) | CommandWord::Need(_) | CommandWord::NeedRest(_), None) => {
                 return (met, FormEnd::Short, args)
             }
             (CommandWord::Need(_) | CommandWord::May(_), Some(typed)) => args.push(typed),
             (CommandWord::May(_), None) => continue,
-            (CommandWord::Rest(_), _) => {
+            (CommandWord::Rest(_), _) | (CommandWord::NeedRest(_), Some(_)) => {
                 args.extend(&words[at..]);
                 at = words.len();
                 continue;
@@ -267,8 +276,11 @@ fn resolve_sub_verb(words: &[&str], commands: &[TerminalCommandSpec]) -> Option<
         });
     }
     // `help version` asks for the `version` command's help.
-    (!matches!(spec.form.get(opening.len()), Some(CommandWord::Rest(_))))
-        .then_some(ResolvedCommand::Version)
+    (!matches!(
+        spec.form.get(opening.len()),
+        Some(CommandWord::Rest(_) | CommandWord::NeedRest(_))
+    ))
+    .then_some(ResolvedCommand::Version)
 }
 
 /// The first word of a command that `input` most likely misspells.

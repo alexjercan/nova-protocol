@@ -38,6 +38,10 @@ pub enum CommandClass {
     Setting,
     /// Changes the live world. Requires arming, and arming marks the run.
     Cheat,
+    /// Does what a pane verb does, through the operation the verb runs: the
+    /// same rules, the same change and the same events. Runs only in live
+    /// play; never needs arming and never marks the run.
+    Action,
 }
 
 impl CommandClass {
@@ -48,15 +52,17 @@ impl CommandClass {
             CommandClass::ReadOnly => "readonly",
             CommandClass::Setting => "setting",
             CommandClass::Cheat => "cheat",
+            CommandClass::Action => "action",
         }
     }
 
     /// The group `help` and `commands` list this class under.
     pub fn group(self) -> CommandGroupType {
         match self {
-            CommandClass::Utility | CommandClass::ReadOnly | CommandClass::Setting => {
-                CommandGroupType::Normal
-            }
+            CommandClass::Utility
+            | CommandClass::ReadOnly
+            | CommandClass::Setting
+            | CommandClass::Action => CommandGroupType::Normal,
             CommandClass::Cheat => CommandGroupType::Cheat,
         }
     }
@@ -137,6 +143,10 @@ pub mod live {
     pub const COMMAND: &str = "command";
     /// The labels the Map pane's live contact list is showing.
     pub const CONTACT: &str = "contact";
+    /// The codes of the jobs the player holds (`JOB-2`).
+    pub const JOB: &str = "job";
+    /// The names of the items the docked trader and the player's hold list.
+    pub const GOODS: &str = "goods";
     /// Item ids in the loaded item catalog, mod items included.
     pub const ITEM: &str = "item";
     /// Encounter ids in the loaded encounter catalog, mod encounters
@@ -150,7 +160,7 @@ pub mod live {
     /// Every token, so [`noun`] can be pinned against the list by test.
     pub const ALL: &[&str] = &[
         SHIP, STATION, SECTION, SCENARIO, VARIABLE, ACTION, SOURCE, COMMAND, CONTACT, ITEM,
-        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR,
+        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR, JOB, GOODS,
     ];
 
     /// What the player is being ASKED for, as `help` phrases it. Tab is what
@@ -170,6 +180,8 @@ pub mod live {
             SOURCE => "a key, mouse button or pad button",
             COMMAND => "a command name",
             CONTACT => "a contact label on the map",
+            JOB => "a held job's code, as the Jobs pane shows it (JOB-2)",
+            GOODS => "an item's name, as the Inventory pane lists it",
             ITEM => "an item id",
             ENCOUNTER => "an encounter id",
             NODE => "a research node id",
@@ -451,6 +463,94 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         class: CommandClass::ReadOnly,
         form: &[CommandWord::Word("settings")],
         examples: &["settings"],
+    },
+    CommandSpec {
+        name: "jobs",
+        usage: "jobs",
+        summary: "List the job offers and held jobs, as the Jobs pane does",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("jobs")],
+        examples: &["jobs"],
+    },
+    CommandSpec {
+        name: "job accept",
+        usage: "job accept <offer>",
+        summary: "Accept an offer by the number `jobs` lists it under",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("job"),
+            CommandWord::Word("accept"),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["job accept 1"],
+    },
+    CommandSpec {
+        name: "job hand-in",
+        usage: "job hand-in <job>",
+        summary: "Hand a held job in at the docked station",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("job"),
+            CommandWord::Word("hand-in"),
+            CommandWord::Need(CommandArg::Live(live::JOB)),
+        ],
+        examples: &["job hand-in JOB-1"],
+    },
+    CommandSpec {
+        name: "job drop",
+        usage: "job drop <job>",
+        summary: "Drop a held job, with no payout",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("job"),
+            CommandWord::Word("drop"),
+            CommandWord::Need(CommandArg::Live(live::JOB)),
+        ],
+        examples: &["job drop JOB-1"],
+    },
+    CommandSpec {
+        name: "job refresh",
+        usage: "job refresh <offer>",
+        summary: "Pay the station's fee to swap a board offer for a fresh one",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("job"),
+            CommandWord::Word("refresh"),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["job refresh 2"],
+    },
+    CommandSpec {
+        name: "market",
+        usage: "market",
+        summary: "List the docked trader's prices and your hold's",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("market")],
+        examples: &["market"],
+    },
+    CommandSpec {
+        name: "buy",
+        usage: "buy <count> <item>",
+        summary: "Buy items from the docked trader at its price now",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("buy"),
+            CommandWord::Need(CommandArg::Free),
+            CommandWord::NeedRest(CommandArg::Live(live::GOODS)),
+        ],
+        examples: &["buy 2 Hull plate"],
+    },
+    CommandSpec {
+        name: "sell",
+        usage: "sell <count> <item>",
+        summary: "Sell items from your hold to the docked trader at its price now",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("sell"),
+            CommandWord::Need(CommandArg::Free),
+            CommandWord::NeedRest(CommandArg::Live(live::GOODS)),
+        ],
+        examples: &["sell 4 Iron ore"],
     },
     CommandSpec {
         name: "graphics",
@@ -1193,7 +1293,7 @@ fn argument_line(word: CommandWord) -> Option<String> {
     };
     Some(match word {
         CommandWord::May(_) | CommandWord::Rest(_) => format!("optional: {accepts}"),
-        CommandWord::Word(_) | CommandWord::Need(_) => accepts,
+        CommandWord::Word(_) | CommandWord::Need(_) | CommandWord::NeedRest(_) => accepts,
     })
 }
 
@@ -1317,7 +1417,9 @@ mod tests {
             for (typed, word) in usage.into_iter().zip(spec.form) {
                 match word {
                     CommandWord::Word(word) => assert_eq!(typed, *word, "{}", spec.usage),
-                    CommandWord::Need(_) => assert!(typed.starts_with('<'), "{}", spec.usage),
+                    CommandWord::Need(_) | CommandWord::NeedRest(_) => {
+                        assert!(typed.starts_with('<'), "{}", spec.usage);
+                    }
                     CommandWord::May(_) | CommandWord::Rest(_) => {
                         assert!(typed.starts_with('['), "{}", spec.usage);
                     }
@@ -1499,7 +1601,7 @@ mod tests {
                 .iter()
                 .filter_map(|word| match word {
                     CommandWord::Word(word) => Some(*word),
-                    CommandWord::Need(_) => Some("x"),
+                    CommandWord::Need(_) | CommandWord::NeedRest(_) => Some("x"),
                     CommandWord::May(_) | CommandWord::Rest(_) => None,
                 })
                 .collect();
@@ -1552,6 +1654,27 @@ mod tests {
             .filter(|row| row.text.starts_with("  ") && !row.text.starts_with("  Type"))
             .count();
         assert_eq!(listed, command_registry_count());
+    }
+
+    /// The ack vocabulary is the class labels, `action` among them, and an
+    /// action lists in the normal group: it never needs arming.
+    #[test]
+    fn the_ack_classes_are_five_words_and_an_action_is_normal() {
+        let labels: Vec<&str> = [
+            CommandClass::Utility,
+            CommandClass::ReadOnly,
+            CommandClass::Setting,
+            CommandClass::Cheat,
+            CommandClass::Action,
+        ]
+        .into_iter()
+        .map(CommandClass::label)
+        .collect();
+        assert_eq!(
+            labels,
+            ["utility", "readonly", "setting", "cheat", "action"]
+        );
+        assert_eq!(CommandClass::Action.group(), CommandGroupType::Normal);
     }
 
     /// A cheat is refused before arming, and the refusal is part of the

@@ -692,7 +692,7 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
 }
 
 /// Rows under a header, every column padded to its widest cell.
-fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
+pub(crate) fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
     let width = |column: usize| {
         rows.iter()
             .map(|row| row[column].len())
