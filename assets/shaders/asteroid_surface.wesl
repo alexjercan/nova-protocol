@@ -251,10 +251,10 @@ fn paint_noise(point: vec3<f32>) -> f32 {
 
 fn stock_paint(unit: vec3<f32>) -> vec3<f32> {
     let seed_offset = hash_unit3(vec3<i32>(bitcast<i32>(material.paint_seed), 17, 47)) * 67.0;
-    let patch = paint_noise(unit * 0.9 + seed_offset);
+    let region = paint_noise(unit * 0.9 + seed_offset);
     let wobble = paint_noise(unit * 1.1 + seed_offset + vec3<f32>(7.7));
     let band = fract(dot(unit, material.paint_strata.xyz) * material.paint_strata.w + wobble * 0.8);
-    let pick = mix(clamp(0.5 + 0.9 * patch, 0.0, 1.0), band, material.paint_amounts.z);
+    let pick = mix(clamp(0.5 + 0.9 * region, 0.0, 1.0), band, material.paint_amounts.z);
     let tone = u32(clamp(pick, 0.0, 0.999) * 4.0);
     let stain = paint_noise(unit * 1.3 + seed_offset + vec3<f32>(31.0));
     let vein = 1.0 - abs(2.0 * value_noise(unit * 1.25 + seed_offset + vec3<f32>(57.0)) - 1.0);
