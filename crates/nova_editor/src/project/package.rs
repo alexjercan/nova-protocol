@@ -18,7 +18,7 @@ use std::collections::{HashMap, HashSet};
 use bevy::{ecs::system::RunSystemOnce, prelude::*, ui_widgets::Activate};
 use nova_assets::{
     items::{item_pack_faults, ItemPack},
-    merge_bundles,
+    merge_content_bundles,
     mod_cache::prelude::is_safe_id,
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
@@ -151,7 +151,7 @@ fn lint_judged(
         .map(|pack| pack.contents())
         .chain(std::iter::once(own_items.clone()))
         .collect();
-    let outcome = merge_bundles(lists.iter().map(|items| items.iter().copied()));
+    let outcome = merge_content_bundles(lists.iter().map(|items| items.iter().copied()));
     let mut found: Vec<Problem> = outcome.conflicts.iter().map(error).collect();
 
     let sections = KnownSections::from_configs(outcome.sections.iter());

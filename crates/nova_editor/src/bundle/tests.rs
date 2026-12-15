@@ -1012,7 +1012,7 @@ fn two_saves_with_the_same_ship_ids_do_not_collide() {
     let first = lower_as(&mut world_with_document(), "editor_first");
     let second = lower_as(&mut world_with_document(), "editor_second");
 
-    let outcome = nova_assets::merge_bundles([first.iter(), second.iter()]);
+    let outcome = nova_assets::merge_content_bundles([first.iter(), second.iter()]);
 
     assert_eq!(outcome.ships.len(), 2, "each range keeps its own hull");
 }

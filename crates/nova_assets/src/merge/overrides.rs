@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nova_mod_format::deps::{transitive_deps, DepGraph};
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
 use nova_scenario::prelude::{AsteroidPresentation, ShipPresentation};
 use nova_ship::prelude::SectionPresentation;
 
@@ -19,7 +19,7 @@ pub struct OverridePack<'a> {
     /// Declared dependencies. Every mod but the base game also depends on it.
     pub dependencies: &'a [String],
     /// The mod's RON content.
-    pub ron: Vec<&'a Content>,
+    pub ron: Vec<&'a RonAssetType>,
 }
 
 /// Every pack's transitive dependencies. Every mod but the base game also
@@ -75,11 +75,15 @@ impl PresentationTargetType {
     }
 
     /// The presentation of this target type, if `item` is one.
-    pub fn presentation_id(self, item: &Content) -> Option<&str> {
+    pub fn presentation_id(self, item: &RonAssetType) -> Option<&str> {
         match (self, item) {
-            (Self::Section, Content::SectionPresentation(presentation)) => Some(&presentation.id),
-            (Self::Asteroid, Content::AsteroidPresentation(presentation)) => Some(&presentation.id),
-            (Self::Ship, Content::ShipPresentation(presentation)) => Some(&presentation.id),
+            (Self::Section, RonAssetType::SectionPresentation(presentation)) => {
+                Some(&presentation.id)
+            }
+            (Self::Asteroid, RonAssetType::AsteroidPresentation(presentation)) => {
+                Some(&presentation.id)
+            }
+            (Self::Ship, RonAssetType::ShipPresentation(presentation)) => Some(&presentation.id),
             _ => None,
         }
     }
@@ -150,7 +154,7 @@ pub fn presentations<'a>(
         PresentationTargetType::Section,
         &nova.sections,
         |item| match item {
-            Content::SectionPresentation(presentation) => Some(&**presentation),
+            RonAssetType::SectionPresentation(presentation) => Some(&**presentation),
             _ => None,
         },
         &mut faults,
@@ -161,7 +165,7 @@ pub fn presentations<'a>(
         PresentationTargetType::Asteroid,
         &nova.asteroids,
         |item| match item {
-            Content::AsteroidPresentation(presentation) => Some(presentation),
+            RonAssetType::AsteroidPresentation(presentation) => Some(presentation),
             _ => None,
         },
         &mut faults,
@@ -172,7 +176,7 @@ pub fn presentations<'a>(
         PresentationTargetType::Ship,
         &nova.ships,
         |item| match item {
-            Content::ShipPresentation(presentation) => Some(&**presentation),
+            RonAssetType::ShipPresentation(presentation) => Some(&**presentation),
             _ => None,
         },
         &mut faults,
@@ -194,7 +198,7 @@ fn resolve<'a, T>(
     ancestors: &BTreeMap<&'a str, BTreeSet<String>>,
     target: PresentationTargetType,
     nova_ids: &BTreeSet<&str>,
-    presentation: impl Fn(&'a Content) -> Option<&'a T>,
+    presentation: impl Fn(&'a RonAssetType) -> Option<&'a T>,
     faults: &mut Vec<PresentationFault>,
 ) -> BTreeMap<&'a str, &'a T> {
     let noun = target.noun();

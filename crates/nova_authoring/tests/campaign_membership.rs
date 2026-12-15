@@ -7,7 +7,7 @@
 //! here: the shipped list must resolve, and a mod-declared list must merge over
 //! base without a conflict.
 
-use nova_assets::merge_bundles;
+use nova_assets::merge_content_bundles;
 use nova_authoring::generation;
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::CampaignConfig;
@@ -39,7 +39,7 @@ fn base_content() -> Vec<Content> {
 #[test]
 fn the_shipped_campaign_resolves_its_chapters() {
     let base = base_content();
-    let outcome = merge_bundles([base.iter()]);
+    let outcome = merge_content_bundles([base.iter()]);
     assert!(
         outcome.conflicts.is_empty(),
         "base content merges clean: {:?}",
@@ -86,7 +86,7 @@ fn a_merged_mod_campaign_resolves_members_in_play_order() {
         scenarios: vec![MEMBER.to_string()],
     })];
 
-    let outcome = merge_bundles([base.iter(), story.iter()]);
+    let outcome = merge_content_bundles([base.iter(), story.iter()]);
     assert!(
         outcome.conflicts.is_empty(),
         "base and campaign content merge clean: {:?}",

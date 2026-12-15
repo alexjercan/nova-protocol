@@ -31,7 +31,7 @@ pub mod prelude {
 
 use std::collections::{HashMap, HashSet};
 
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_modding::prelude::{Content, RonAssetType, BASE_MOD_ID};
 
 /// The reserved scheme for a ref to the owning mod's OWN folder.
 pub const SELF_SCHEME: &str = "self://";
@@ -184,7 +184,32 @@ enum ResourceRef {
 /// `*.content.ron` produces. When it does fire, the item's refs are left literal
 /// (they fail to load loudly as an unknown source), never silently mis-resolved.
 pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
-    let mut value = match content.to_json() {
+    rewrite_refs_with(
+        content,
+        content.to_json(),
+        |value| content.with_json(value),
+        scope,
+    )
+}
+
+/// Check and rewrite a RON asset without widening it to gameplay content.
+pub(crate) fn resolve_ron_refs(
+    asset: &RonAssetType,
+    scope: &RefScope,
+) -> (RonAssetType, Vec<String>) {
+    let value = serde_json::to_value(asset);
+    let violations = ref_violations(value.as_ref().ok(), scope);
+    let rewritten = rewrite_refs_with(asset, value, serde_json::from_value, scope);
+    (rewritten, violations)
+}
+
+fn rewrite_refs_with<T: Clone>(
+    content: &T,
+    value: Result<serde_json::Value, serde_json::Error>,
+    rebuild: impl FnOnce(serde_json::Value) -> Result<T, serde_json::Error>,
+    scope: &RefScope,
+) -> T {
+    let mut value = match value {
         Ok(value) => value,
         Err(err) => {
             bevy::log::error!(
@@ -198,7 +223,7 @@ pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
         // No resource-ref leaf anywhere - skip the deserialize round-trip.
         return content.clone();
     }
-    match content.with_json(value) {
+    match rebuild(value) {
         Ok(rewritten) => rewritten,
         Err(err) => {
             bevy::log::error!(
@@ -273,15 +298,6 @@ fn parse_leaf(s: &str) -> Option<ResourceRef> {
     None
 }
 
-/// Every resource ref (`self://` or `dep://`) a content item names.
-fn collect_refs(content: &Content) -> Vec<ResourceRef> {
-    let mut out = Vec::new();
-    if let Ok(value) = content.to_json() {
-        collect_value(&value, &mut out);
-    }
-    out
-}
-
 fn collect_value(value: &serde_json::Value, out: &mut Vec<ResourceRef>) {
     match value {
         serde_json::Value::String(s) => {
@@ -299,10 +315,15 @@ fn collect_value(value: &serde_json::Value, out: &mut Vec<ResourceRef>) {
 /// validation gate's finding set, sorted and deduplicated. Empty means every
 /// `self://` and `dep://` ref names a declared resource of a valid target.
 pub fn resource_ref_violations(content: &Content, scope: &RefScope) -> Vec<String> {
-    let mut out: Vec<String> = collect_refs(content)
-        .iter()
-        .filter_map(|r| scope.violation(r))
-        .collect();
+    ref_violations(content.to_json().as_ref().ok(), scope)
+}
+
+fn ref_violations(value: Option<&serde_json::Value>, scope: &RefScope) -> Vec<String> {
+    let mut refs = Vec::new();
+    if let Some(value) = value {
+        collect_value(value, &mut refs);
+    }
+    let mut out: Vec<String> = refs.iter().filter_map(|r| scope.violation(r)).collect();
     out.sort();
     out.dedup();
     out

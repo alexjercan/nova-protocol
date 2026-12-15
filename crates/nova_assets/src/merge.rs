@@ -1,17 +1,12 @@
-//! The content MERGE: flatten every enabled bundle's `Content` in dependency
-//! order and overlay it by id into the game's registries (`GameSections`,
-//! `GameShipDesigns`, `GameScenarios`, `GameCampaigns`, `GameStyles`,
-//! `GameItems`, `GameStationDesigns`, `GameStartRoles`, `GameCargoTables`,
-//! `GameRecipes`, `GameConsumables`, `GameResearchTree`,
-//! `GameEncounters`, `GameMusicTracks`), linting the result
-//! as it goes.
+//! Merge RON assets and compiled `.nova` gameplay from enabled bundles into
+//! the game's registries in dependency order.
 
 /// Glob-import surface: `use nova_assets::merge::prelude::*` re-exports the
 /// public API of this module.
 pub mod prelude {
     pub use super::{
-        merge_bundles, register_bundles, ContentCatalogDigest, LoadedSectionPack,
-        LoadedSectionPacks, MergeOutcome, NOVA_WORLD_ISSUES_KEY,
+        merge_bundles, merge_content_bundles, register_bundles, ContentCatalogDigest,
+        LoadedSectionPack, LoadedSectionPacks, MergeOutcome, NOVA_WORLD_ISSUES_KEY,
     };
 }
 
@@ -35,7 +30,7 @@ use nova_gameplay::prelude::{
     ItemCategoryType, ItemDesign, ItemDesignId, JobDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, NovaFileAsset, BASE_MOD_ID,
+    BundleAsset, Content, ContentAsset, InstalledCatalog, NovaFileAsset, RonAssetType, BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
@@ -187,9 +182,8 @@ pub fn register_bundles(
         ordered.push((active.id, handle));
     }
 
-    // Each bundle's loaded RON assets, as the content the gate and the item
-    // rule read beside its projected `.nova` content.
-    let ron_items: HashMap<&str, Vec<Content>> = ordered
+    // Read the original RON assets for presentation resolution and music lint.
+    let ron_items: HashMap<&str, Vec<&RonAssetType>> = ordered
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
@@ -197,7 +191,7 @@ pub fn register_bundles(
                 .content
                 .iter()
                 .filter_map(|handle| contents.get(handle))
-                .flat_map(|content| content.0.iter().cloned().map(Content::from))
+                .flat_map(|content| &content.0)
                 .collect();
             Some((*mod_id, items))
         })
@@ -241,7 +235,7 @@ pub fn register_bundles(
                 dependencies: &bundle.meta.dependencies,
                 nova,
                 missing,
-                ron: ron_items.get(mod_id).into_iter().flatten().collect(),
+                ron: ron_items.get(mod_id).cloned().unwrap_or_default(),
             })
         })
         .collect();
@@ -254,12 +248,7 @@ pub fn register_bundles(
         .iter()
         .filter_map(|(mod_id, handle)| {
             let bundle = bundles.get(*handle)?;
-            let content: Vec<&Content> = ron_items
-                .get(mod_id)
-                .into_iter()
-                .flatten()
-                .chain(gate.projected.get(*mod_id).into_iter().flatten())
-                .collect();
+            let content = gate.projected.get(*mod_id).map_or(&[][..], Vec::as_slice);
             Some(crate::items::ItemPack {
                 id: mod_id,
                 dependencies: &bundle.meta.dependencies,
@@ -298,10 +287,12 @@ pub fn register_bundles(
                         _ => None,
                     })
                     .collect(),
-                music_tracks: content
-                    .iter()
-                    .filter_map(|item| match item {
-                        Content::MusicTrack(design) => Some(design),
+                music_tracks: ron_items
+                    .get(mod_id)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|asset| match asset {
+                        RonAssetType::MusicTrack(design) => Some(design),
                         _ => None,
                     })
                     .collect(),
@@ -492,7 +483,7 @@ pub fn register_bundles(
         .filter_map(|id| by_id.get(id.as_str()).map(|handle| (id.as_str(), *handle)))
         .collect();
 
-    // Flatten each enabled bundle into its ordered `Content` items (missing
+    // Flatten each enabled bundle into its ordered RON assets (missing
     // content is logged and skipped), rewriting the bundle's resource refs -
     // `self:/` against its own folder and `dep:/<id>/` against a declared
     // dependency's folder. Items are OWNED because the rewrite produces new
@@ -564,7 +555,7 @@ pub fn register_bundles(
             deps: &dep_refs,
         };
 
-        let mut items: Vec<Content> = Vec::new();
+        let mut items = Vec::new();
         for content_handle in &bundle.content {
             let Some(content) = contents.get(content_handle) else {
                 let path = content_handle
@@ -578,16 +569,13 @@ pub fn register_bundles(
                 );
                 continue;
             };
-            for item in content.0.iter().cloned().map(Content::from) {
-                let item = &item;
-                for message in mod_refs::resource_ref_violations(item, &scope) {
+            for asset in &content.0 {
+                let (rewritten, violations) = mod_refs::resolve_ron_refs(asset, &scope);
+                for message in violations {
                     error!("register_bundles: content {message}");
-                    // Every kind, not just scenarios: a section or campaign
-                    // with a bad ref was logged and merged anyway, so the
-                    // runtime gate never saw it.
-                    undeclared_ref_issues.push((item.id().to_string(), message));
+                    undeclared_ref_issues.push((asset.id().to_string(), message));
                 }
-                items.push(mod_refs::rewrite_refs(item, &scope));
+                items.push(rewritten);
             }
         }
         bundle_items.push((mod_id, bundle, items));
@@ -658,7 +646,7 @@ pub fn register_bundles(
     let mut content_issues = nova_scenario::prelude::ContentIssues::default();
     // Collect every enabled bundle in topological dependency order and compile
     // their `.nova` files into `GameNovaWorld`. A RON-only bundle is a package
-    // too: it carries dependencies and the RON ids a `.nova` override may target.
+    // too: it carries dependencies and the RON style IDs `.nova` can name.
     let mut nova_packages: Vec<nova_lang::compile::ModPackage> = Vec::new();
     let mut missing_nova_file = false;
     for (mod_id, bundle, items) in &bundle_items {
@@ -698,7 +686,7 @@ pub fn register_bundles(
             files,
             external: items
                 .iter()
-                .filter_map(Content::external_declaration)
+                .filter_map(RonAssetType::external_declaration)
                 .collect(),
         });
     }
@@ -1373,7 +1361,7 @@ const CONTENT_CATALOG_DIGEST_VERSION: u32 = 4;
 
 /// One merged bundle: its mod id, its asset and its rewritten content items,
 /// in merge order.
-type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<Content>);
+type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<RonAssetType>);
 
 /// The identity of the whole effective loaded catalog: every merged RON
 /// content item with the mod it came from, every merged mod's metadata, and
@@ -1399,12 +1387,8 @@ pub struct LoadedSectionPack {
     /// The mods this one overlays: its declared dependencies and, for every
     /// mod but the base game, the base game. Sorted, without repeats.
     pub dependencies: Vec<String>,
-    /// The sections the mod defines: its RON sections, refs rewritten, in
-    /// authored order, then the `.nova` sections the linker credits to it, by
-    /// file in manifest order and then by position in the file. A repeated
-    /// RON id stays, so a consumer can refuse it. A `.nova` section is the
-    /// effective `.nova` declaration of its id; a RON section of a dependency
-    /// may share the id, and the dependency order makes the `.nova` one win.
+    /// The effective `.nova` sections the linker credits to this mod, with
+    /// refs rewritten, in manifest file order and then by position in the file.
     pub sections: Vec<SectionConfig>,
 }
 
@@ -1450,7 +1434,7 @@ fn loaded_section_packs(
         .sort_by(|a, b| (&a.package, a.file, a.offset).cmp(&(&b.package, b.file, b.offset)));
     let mut packs: Vec<LoadedSectionPack> = bundles
         .iter()
-        .map(|(id, bundle, items)| {
+        .map(|(id, bundle, _)| {
             let mut dependencies: BTreeSet<String> =
                 bundle.meta.dependencies.iter().cloned().collect();
             if *id != BASE_MOD_ID {
@@ -1459,13 +1443,7 @@ fn loaded_section_packs(
             LoadedSectionPack {
                 id: (*id).to_string(),
                 dependencies: dependencies.into_iter().collect(),
-                sections: items
-                    .iter()
-                    .filter_map(|item| match item {
-                        Content::Section(config) => Some(config.as_ref().clone()),
-                        _ => None,
-                    })
-                    .collect(),
+                sections: Vec::new(),
             }
         })
         .collect();
@@ -1498,7 +1476,7 @@ fn content_catalog_digest(
     nova: Option<&nova_lang::gameplay::CompiledGameplay>,
     nova_section_credits: &BTreeMap<&str, &str>,
 ) -> Result<ContentCatalogDigest, String> {
-    let mut effective: BTreeMap<(&str, &str), (&str, &Content)> = BTreeMap::new();
+    let mut effective: BTreeMap<(&str, &str), (&str, &RonAssetType)> = BTreeMap::new();
     for (source, _, items) in bundles {
         let mut seen = HashSet::new();
         for item in items {
@@ -1527,13 +1505,8 @@ fn content_catalog_digest(
         canonical::write_canonical(&metadata, &mut bytes)
             .map_err(|fault| format!("mod '{id}' metadata: {fault}"))?;
     }
-    for ((kind, id), (source, item)) in effective {
-        // A bundle's items are its RON assets; the digest hashes their file
-        // form, so a gameplay item here is a merge bug.
-        let asset = item.clone().into_ron().map_err(|_| {
-            format!("{kind} '{id}' from mod '{source}' is gameplay in a RON bundle")
-        })?;
-        canonical::write_canonical(&(source, &asset), &mut bytes)
+    for ((kind, id), (source, asset)) in effective {
+        canonical::write_canonical(&(source, asset), &mut bytes)
             .map_err(|fault| format!("{kind} '{id}' from mod '{source}': {fault}"))?;
     }
     canonical::write_canonical(&(nova, nova_section_credits), &mut bytes)
@@ -1636,14 +1609,12 @@ pub struct MergeOutcome {
     pub conflicts: Vec<String>,
 }
 
-/// Merge an ORDERED list of bundles into the id-keyed registries. Each bundle is
-/// an ordered list of its `&Content` items (already flattened across the bundle's
-/// content files).
+/// Merge bundles' RON assets into the id-keyed registries in dependency order.
+/// Each bundle is an ordered list of its assets across its content files.
 ///
 /// Two overlay rules, mirroring Wesnoth's base+addons model:
 /// - CROSS-bundle (a later bundle vs an earlier one): last-wins overlay by id -
-///   a mod's `Content` with the same id as the base REPLACES it. This is the
-///   whole point of mods.
+///   a mod's asset with the same kind and id as the base replaces it.
 /// - INTRA-bundle (the same id twice in ONE bundle - including the BASE bundle,
 ///   whose content files flatten into one bundle): a conflict. The first item is
 ///   kept, the duplicate is skipped, and a message is recorded. This is an
@@ -1653,33 +1624,69 @@ pub struct MergeOutcome {
 pub fn merge_bundles<'a, B, I>(bundles: B) -> MergeOutcome
 where
     B: IntoIterator<Item = I>,
+    I: IntoIterator<Item = &'a RonAssetType>,
+{
+    merge_ordered(bundles, |asset| (asset.kind(), asset.id()), merge_ron_item)
+}
+
+/// Overlay already composed in-memory content for editor and authoring previews.
+/// Runtime bundles must merge RON assets and link `.nova` packages separately.
+pub fn merge_content_bundles<'a, B, I>(bundles: B) -> MergeOutcome
+where
+    B: IntoIterator<Item = I>,
     I: IntoIterator<Item = &'a Content>,
 {
+    merge_ordered(bundles, |item| (item.kind(), item.id()), merge_content_item)
+}
+
+fn merge_ordered<'a, T: 'a, I: IntoIterator<Item = &'a T>>(
+    bundles: impl IntoIterator<Item = I>,
+    key: impl Fn(&'a T) -> (&'static str, &'a str),
+    apply: impl Fn(&T, &mut MergeOutcome),
+) -> MergeOutcome {
     let mut outcome = MergeOutcome::default();
-
     for bundle in bundles {
-        // Ids seen in THIS bundle, per kind - reset each bundle so a later
-        // bundle may overlay an earlier one, while a repeat within one bundle
-        // conflicts. Keyed by `Content::kind` rather than one set per kind: the
-        // seven near-identical blocks this replaces all did the same thing, and
-        // an eighth content kind meant writing the block again.
-        let mut seen: HashMap<&'static str, HashSet<&str>> = HashMap::new();
-
+        let mut seen = HashSet::new();
         for item in bundle {
-            if !seen.entry(item.kind()).or_default().insert(item.id()) {
+            let (kind, id) = key(item);
+            if !seen.insert((kind, id)) {
                 outcome.conflicts.push(format!(
-                    "{} id '{}' appears more than once in one bundle; \
-                     keeping the first, skipping the duplicate",
-                    item.kind(),
-                    item.id()
+                    "{kind} id '{id}' appears more than once in one bundle; \
+                     keeping the first, skipping the duplicate"
                 ));
                 continue;
             }
-            merge_content_item(item, &mut outcome);
+            apply(item, &mut outcome);
         }
     }
-
     outcome
+}
+
+fn overlay<T: Clone, K: PartialEq + ?Sized>(
+    entries: &mut Vec<T>,
+    value: &T,
+    id: impl Fn(&T) -> &K,
+) {
+    match entries.iter_mut().find(|entry| id(entry) == id(value)) {
+        Some(existing) => *existing = value.clone(),
+        None => entries.push(value.clone()),
+    }
+}
+
+fn merge_ron_item(asset: &RonAssetType, into: &mut MergeOutcome) {
+    match asset {
+        // The `.nova` projection composes these with their gameplay declarations.
+        RonAssetType::SectionPresentation(_)
+        | RonAssetType::AsteroidPresentation(_)
+        | RonAssetType::ShipPresentation(_) => {}
+        RonAssetType::Campaign(cfg) => {
+            into.campaigns.insert(cfg.id.clone(), cfg.clone());
+        }
+        RonAssetType::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
+        RonAssetType::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
+        RonAssetType::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
+        RonAssetType::MusicTrack(track) => overlay(&mut into.music_tracks, track, |t| &t.id),
+    }
 }
 
 /// The merged styles whose greeble rules compile. A style that does not is
@@ -1728,8 +1735,7 @@ fn compiled_catalog(
 /// bundle) with the same id replaces the earlier one rather than appending a
 /// shadowed duplicate. Sections keep a Vec (order matters for the editor palette)
 /// so overlay is a linear replace-in-place; scenarios and campaigns are maps so
-/// overlay is a plain `insert`. Called by [`merge_bundles`] once per accepted
-/// item.
+/// overlay is a plain `insert`. Used for `.nova` projection and editor previews.
 fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
     match item {
         // Read by the `.nova` projection, which composes it into its section.
@@ -1751,10 +1757,7 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
         // A Vec like the sections, for the same reason: a style catalog has an
         // order, and overlaying in place keeps a mod's restyle where the base
         // one stood.
-        Content::Style(cfg) => match into.styles.iter_mut().find(|s| s.id == cfg.id) {
-            Some(existing) => *existing = cfg.clone(),
-            None => into.styles.push(cfg.clone()),
-        },
+        Content::Style(cfg) => overlay(&mut into.styles, cfg, |s| &s.id),
         Content::Palette(cfg) => match into.palettes.iter_mut().find(|p| p.id == cfg.id) {
             Some(existing) => *existing = cfg.clone(),
             None => into.palettes.push(cfg.clone()),
@@ -1770,17 +1773,11 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
         // order comes from the lessons' `category`/`order` rather than from
         // this Vec, so an overlay here is about REPLACING a lesson, never
         // about where it draws.
-        Content::Lesson(lesson) => match into.lessons.iter_mut().find(|l| l.id == lesson.id) {
-            Some(existing) => *existing = lesson.clone(),
-            None => into.lessons.push(lesson.clone()),
-        },
+        Content::Lesson(lesson) => overlay(&mut into.lessons, lesson, |l| &l.id),
         // A Vec, overlaid in place, because this order IS the Settings picker's
         // order: a mod that restyles `base/phosphor` must leave the default
         // where the player expects to find it.
-        Content::UiTheme(cfg) => match into.ui_themes.iter_mut().find(|t| t.id == cfg.id) {
-            Some(existing) => *existing = cfg.as_ref().clone(),
-            None => into.ui_themes.push(cfg.as_ref().clone()),
-        },
+        Content::UiTheme(cfg) => overlay(&mut into.ui_themes, cfg, |t| &t.id),
         Content::Item(design) => match into.items.iter_mut().find(|i| i.id == design.id) {
             Some(existing) => *existing = design.clone(),
             None => into.items.push(design.clone()),
@@ -1840,12 +1837,7 @@ fn merge_content_item(item: &Content, into: &mut MergeOutcome) {
                 None => into.encounters.push(encounter.clone()),
             }
         }
-        Content::MusicTrack(track) => {
-            match into.music_tracks.iter_mut().find(|t| t.id == track.id) {
-                Some(existing) => *existing = track.clone(),
-                None => into.music_tracks.push(track.clone()),
-            }
-        }
+        Content::MusicTrack(track) => overlay(&mut into.music_tracks, track, |t| &t.id),
     }
 }
 
@@ -1883,7 +1875,7 @@ mod tests {
         ];
         let modded = [Content::Section(Box::new(section("hull", 999.0)))];
 
-        let outcome = merge_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
 
         // No duplicate appended: still two sections, original order kept.
         let sections = outcome.sections;
@@ -1963,7 +1955,7 @@ mod tests {
         let base = [Content::Scenario(base)];
         let modded = [Content::Scenario(modded)];
 
-        let outcome = merge_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
 
         assert_eq!(outcome.scenarios.len(), 1, "overlay must replace, not add");
         assert_eq!(
@@ -1983,7 +1975,7 @@ mod tests {
     #[test]
     fn a_mod_overlays_a_base_lesson_by_id_and_adds_its_own() {
         let lesson = |id: &str, category, order, title: &str| {
-            Content::Lesson(nova_training::prelude::Lesson {
+            RonAssetType::Lesson(nova_training::prelude::Lesson {
                 id: id.to_string(),
                 category,
                 order,
@@ -2033,7 +2025,7 @@ mod tests {
     #[test]
     fn a_mod_overlays_a_base_style_by_id_and_adds_its_own() {
         let style = |id: &str, name: &str| {
-            Content::Style(ShipStyleConfig {
+            RonAssetType::Style(ShipStyleConfig {
                 id: id.to_string(),
                 name: name.to_string(),
                 ..Default::default()
@@ -2076,7 +2068,7 @@ mod tests {
             ship("raider", "Raider"),
         ];
 
-        let outcome = merge_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
 
         assert!(outcome.conflicts.is_empty(), "{:?}", outcome.conflicts);
         assert_eq!(
@@ -2105,7 +2097,7 @@ mod tests {
         let base = [encounter("base/ambush", 2), encounter("base/find", 3)];
         let modded = [encounter("base/ambush", 9), encounter("mod/find", 1)];
 
-        let outcome = merge_bundles([base.iter(), modded.iter()]);
+        let outcome = merge_content_bundles([base.iter(), modded.iter()]);
 
         assert!(outcome.conflicts.is_empty(), "{:?}", outcome.conflicts);
         let merged = GameEncounters::new(outcome.encounters);
@@ -2119,44 +2111,6 @@ mod tests {
         );
     }
 
-    /// A later bundle (a mod) overlays an earlier bundle (the base) by id:
-    /// last-wins across bundles, with a fresh section left added. No conflicts -
-    /// same id in DIFFERENT bundles is the intended overlay, not an error.
-    #[test]
-    fn merge_bundles_overlays_later_bundle_by_id() {
-        let base = [
-            Content::Section(Box::new(section("hull", 100.0))),
-            Content::Section(Box::new(section("thruster", 50.0))),
-        ];
-        let modded = [
-            // Overrides the base hull by id.
-            Content::Section(Box::new(section("hull", 999.0))),
-            // Adds a brand-new section.
-            Content::Section(Box::new(section("shield", 25.0))),
-        ];
-
-        let outcome = merge_bundles([base.iter(), modded.iter()]);
-
-        assert!(
-            outcome.conflicts.is_empty(),
-            "same id across bundles is overlay, not a conflict: {:?}",
-            outcome.conflicts
-        );
-        // hull overlaid in place (order preserved), thruster kept, shield appended.
-        assert_eq!(
-            outcome
-                .sections
-                .iter()
-                .map(|s| s.base.id.as_str())
-                .collect::<Vec<_>>(),
-            vec!["hull", "thruster", "shield"]
-        );
-        assert_eq!(
-            outcome.sections[0].base.health, 999.0,
-            "the mod's hull must win over the base's"
-        );
-    }
-
     /// Dependency order drives the merge: a DEPENDENT mod overlays its
     /// DEPENDENCY, so the topological order (dependency before dependent) must
     /// merge the dependent LAST even when it comes FIRST in catalog order. This
@@ -2167,11 +2121,10 @@ mod tests {
     fn dependency_order_merges_a_dependent_after_its_dependency() {
         use nova_mod_format::deps::{topological_order, DepGraph};
 
-        // `dependent` (id "mod") overrides the `hull` section that `dependency`
-        // (id "dep") defines. Catalog/input order lists the dependent FIRST.
-        let dependency = vec![Content::Section(Box::new(section("hull", 100.0)))];
-        let dependent = vec![Content::Section(Box::new(section("hull", 999.0)))];
-        let bundles: HashMap<&str, &Vec<Content>> =
+        // Catalog order lists the style overlay before its dependency.
+        let dependency = styles(&[("industrial", 0.3)]);
+        let dependent = styles(&[("industrial", 0.9)]);
+        let bundles: HashMap<&str, &Vec<RonAssetType>> =
             HashMap::from([("dep", &dependency), ("mod", &dependent)]);
         let ids = vec!["mod".to_string(), "dep".to_string()];
         let graph: DepGraph = HashMap::from([("mod".to_string(), vec!["dep".to_string()])]);
@@ -2181,9 +2134,9 @@ mod tests {
         assert_eq!(topo.order, vec!["dep".to_string(), "mod".to_string()]);
 
         let outcome = merge_bundles(topo.order.iter().map(|id| bundles[id.as_str()].iter()));
-        assert_eq!(outcome.sections.len(), 1);
+        assert_eq!(outcome.styles.len(), 1);
         assert_eq!(
-            outcome.sections[0].base.health, 999.0,
+            outcome.styles[0].palette.top.roughness, 0.9,
             "the dependent overlays its dependency regardless of catalog order"
         );
     }
@@ -2194,22 +2147,17 @@ mod tests {
     /// overlay.
     #[test]
     fn merge_bundles_intra_bundle_duplicate_is_a_conflict() {
-        let bundle = [
-            Content::Section(Box::new(section("hull", 100.0))),
-            // Duplicate id in the SAME bundle - a conflict, not an overlay.
-            Content::Section(Box::new(section("hull", 999.0))),
-        ];
-
+        let bundle = styles(&[("industrial", 0.3), ("industrial", 0.9)]);
         let outcome = merge_bundles([bundle.iter()]);
 
-        assert_eq!(outcome.sections.len(), 1, "the duplicate must be skipped");
+        assert_eq!(outcome.styles.len(), 1, "the duplicate must be skipped");
         assert_eq!(
-            outcome.sections[0].base.health, 100.0,
-            "the FIRST occurrence is kept within a bundle"
+            outcome.styles[0].palette.top.roughness, 0.3,
+            "the first occurrence is kept within a bundle"
         );
         assert_eq!(outcome.conflicts.len(), 1, "the conflict is recorded");
         assert!(
-            outcome.conflicts[0].contains("hull"),
+            outcome.conflicts[0].contains("industrial"),
             "the conflict names the offending id: {}",
             outcome.conflicts[0]
         );
@@ -2235,7 +2183,7 @@ mod tests {
 
     /// A bundle's RON assets: one style per `(id, roughness)`. The digest
     /// hashes a bundle's RON file form; its `.nova` gameplay is hashed apart.
-    fn styles(styles: &[(&str, f32)]) -> Vec<Content> {
+    fn styles(styles: &[(&str, f32)]) -> Vec<RonAssetType> {
         styles
             .iter()
             .map(|(id, roughness)| {
@@ -2244,7 +2192,7 @@ mod tests {
                     ..Default::default()
                 };
                 style.palette.top.roughness = *roughness;
-                Content::Style(style)
+                RonAssetType::Style(style)
             })
             .collect()
     }

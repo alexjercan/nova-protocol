@@ -403,43 +403,6 @@ impl Content {
         })
     }
 
-    /// This item as a declaration a `.nova` override may target, or `None`
-    /// for a kind `.nova` cannot declare.
-    ///
-    /// Lint and load both build the `.nova` compiler input through this, so
-    /// they resolve the same override targets.
-    pub fn external_declaration(&self) -> Option<nova_lang::compile::ExternalDeclaration> {
-        use nova_lang::compile::DeclarationType;
-        let kind = match self {
-            Content::Section(_) => DeclarationType::Section,
-            Content::Scenario(_) => DeclarationType::Scenario,
-            Content::Style(_) => DeclarationType::Style,
-            Content::Palette(_) => DeclarationType::FactionProfile,
-            Content::Ship(_) => DeclarationType::Ship,
-            Content::Item(_) => DeclarationType::Item,
-            Content::Station(_) => DeclarationType::Station,
-            Content::StartRole(_) => DeclarationType::StartRole,
-            Content::Job(_) => DeclarationType::Job,
-            Content::Cargo(_) => DeclarationType::Cargo,
-            Content::Recipe(_) => DeclarationType::Recipe,
-            Content::ResearchNode(_) => DeclarationType::Research,
-            Content::Encounter(_) => DeclarationType::Encounter,
-            Content::SectionPresentation(_)
-            | Content::AsteroidPresentation(_)
-            | Content::ShipPresentation(_)
-            | Content::Campaign(_)
-            | Content::Lesson(_)
-            | Content::UiTheme(_)
-            | Content::HullRepair(_)
-            | Content::Consumable(_)
-            | Content::MusicTrack(_) => return None,
-        };
-        Some(nova_lang::compile::ExternalDeclaration {
-            kind,
-            id: self.id().to_owned(),
-        })
-    }
-
     /// The scenario this item is, or `None` for any other kind.
     ///
     /// A content file is heterogeneous, so a caller that wants the scenario out
@@ -478,6 +441,47 @@ pub enum RonAssetType {
     UiTheme(Box<UiThemeConfig>),
     /// See [`Content::MusicTrack`].
     MusicTrack(MusicTrackDesign),
+}
+
+impl RonAssetType {
+    /// The kind label used in authoring diagnostics and catalog keys.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::SectionPresentation(_) => "section presentation",
+            Self::AsteroidPresentation(_) => "asteroid presentation",
+            Self::ShipPresentation(_) => "ship presentation",
+            Self::Campaign(_) => "campaign",
+            Self::Style(_) => "style",
+            Self::Lesson(_) => "lesson",
+            Self::UiTheme(_) => "ui theme",
+            Self::MusicTrack(_) => "music track",
+        }
+    }
+
+    /// The asset's authored id within its kind.
+    pub fn id(&self) -> &str {
+        match self {
+            Self::SectionPresentation(asset) => &asset.id,
+            Self::AsteroidPresentation(asset) => &asset.id,
+            Self::ShipPresentation(asset) => &asset.id,
+            Self::Campaign(asset) => &asset.id,
+            Self::Style(asset) => &asset.id,
+            Self::Lesson(asset) => &asset.id,
+            Self::UiTheme(asset) => &asset.id,
+            Self::MusicTrack(asset) => asset.id.as_str(),
+        }
+    }
+
+    /// A style declaration the `.nova` compiler can resolve from RON.
+    pub fn external_declaration(&self) -> Option<nova_lang::compile::ExternalDeclaration> {
+        match self {
+            Self::Style(style) => Some(nova_lang::compile::ExternalDeclaration {
+                kind: nova_lang::compile::DeclarationType::Style,
+                id: style.id.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 impl From<RonAssetType> for Content {

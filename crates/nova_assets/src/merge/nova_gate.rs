@@ -4,14 +4,13 @@
 //! dressed and projected on its own, as `content lint` does. A fault charged
 //! to the bundle refuses it like any other content error, so a broken mod is
 //! taken out alone and the base `.nova` world still loads. The bundle's own
-//! projected content joins the RON item rule, so RON content that names a
-//! `.nova` item resolves at load as it does at lint.
+//! projected content feeds the item and recipe rule.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use nova_lang::{ast::NovaFile, compile::ModPackage};
 use nova_mod_format::deps::{topological_order, transitive_deps, DepGraph};
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_modding::prelude::{Content, RonAssetType, BASE_MOD_ID};
 
 use super::{nova, overrides};
 
@@ -28,7 +27,7 @@ pub(crate) struct GatePackage<'a> {
     /// The `.nova` files of the bundle that failed to load.
     pub missing: Vec<String>,
     /// Its RON content.
-    pub ron: Vec<&'a Content>,
+    pub ron: Vec<&'a RonAssetType>,
 }
 
 /// A fault and the mods it is charged to.

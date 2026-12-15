@@ -18,14 +18,14 @@ use nova_gameplay::prelude::{
 use nova_input::prelude::InputSource;
 use nova_lang::{
     ast::NovaFile,
-    compile::{compile_world, DeclarationSource, ExternalDeclaration, ModPackage},
+    compile::{compile_world, DeclarationSource, ModPackage},
     parser::parse_nova,
 };
 use nova_mod_format::{
     deps::{transitive_deps, DepGraph},
     is_nova_content_path, BundleManifest, BASE_MOD_ID,
 };
-use nova_modding::prelude::Content;
+use nova_modding::prelude::{Content, RonAssetType};
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
     CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownAsteroidDesigns,
@@ -245,39 +245,32 @@ impl WalkedBundle {
 }
 
 fn project_nova_bundles(all: &mut [WalkedBundle]) {
-    // RON ids a `.nova` override may target, taken before any projection
-    // appends `.nova` content to a bundle.
-    let external: BTreeMap<String, Vec<ExternalDeclaration>> = all
+    // Keep only RON assets in the inputs shared with the runtime projection.
+    let ron: BTreeMap<String, Vec<(String, RonAssetType)>> = all
         .iter()
         .map(|walked| {
-            let declarations = walked
+            let assets = walked
                 .content
                 .iter()
-                .filter_map(|(_, item)| item.external_declaration())
+                .filter_map(|(file, item)| Some((file.clone(), item.clone().into_ron().ok()?)))
                 .collect();
-            (walked.id.clone(), declarations)
+            (walked.id.clone(), assets)
         })
         .collect();
-    // Each bundle's RON items, before its projected `.nova` items join them.
-    let ron_len_of: BTreeMap<String, usize> = all
-        .iter()
-        .map(|walked| (walked.id.clone(), walked.content.len()))
-        .collect();
-    let dresses = |walked: &WalkedBundle| {
-        walked.content.iter().any(|(_, item)| {
-            matches!(
-                item,
-                Content::SectionPresentation(_)
-                    | Content::AsteroidPresentation(_)
-                    | Content::ShipPresentation(_)
-            )
-        })
-    };
     for index in 0..all.len() {
         let bundle = &all[index];
         // A bundle that only dresses `.nova` content still resolves its presentations
         // against the `.nova` world it sees, or each one is an orphan.
-        if bundle.nova.is_empty() && !dresses(bundle) {
+        if bundle.nova.is_empty()
+            && !ron[&bundle.id].iter().any(|(_, asset)| {
+                matches!(
+                    asset,
+                    RonAssetType::SectionPresentation(_)
+                        | RonAssetType::AsteroidPresentation(_)
+                        | RonAssetType::ShipPresentation(_)
+                )
+            })
+        {
             continue;
         }
         let mut errors = Vec::new();
@@ -300,7 +293,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 }
             }
             // A RON-only bundle is a package too, as at load: it carries
-            // dependencies and override targets.
+            // dependencies and style IDs.
             let mut dependencies = dependency.manifest.meta.dependencies.clone();
             if dependency.id != BASE_MOD_ID && !dependencies.iter().any(|dep| dep == BASE_MOD_ID) {
                 dependencies.push(BASE_MOD_ID.to_string());
@@ -311,7 +304,10 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 namespace: nova_assets::mod_cache::package_namespace(&dependency.id),
                 dependencies,
                 files,
-                external: external[&dependency.id].clone(),
+                external: ron[&dependency.id]
+                    .iter()
+                    .filter_map(|(_, asset)| asset.external_declaration())
+                    .collect(),
             });
         }
         let path =
@@ -333,10 +329,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 id: &walked.id,
                 namespace: nova_assets::mod_cache::package_namespace(&walked.id),
                 dependencies: &walked.manifest.meta.dependencies,
-                ron: walked.content[..ron_len_of[&walked.id]]
-                    .iter()
-                    .map(|(_, item)| item)
-                    .collect(),
+                ron: ron[&walked.id].iter().map(|(_, item)| item).collect(),
             })
             .collect();
         // A presentation fault, at the content file that declares the
@@ -346,7 +339,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
                 .iter()
                 .find(|walked| walked.id == fault.pack)
                 .and_then(|walked| {
-                    walked.content.iter().find(|(_, item)| {
+                    ron[&walked.id].iter().find(|(_, item)| {
                         fault.target.presentation_id(item) == Some(fault.id.as_str())
                     })
                 })
