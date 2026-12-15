@@ -284,8 +284,10 @@ at load:
 - A presentation of another kind, or a rig role or muzzle id with no `.nova`
   match, in either direction.
 
-A `.nova` socket list names its sockets `socket_0`, `socket_1` and so on, in
-order; `all_six_faces()` names the six faces. A `.nova` section with a socket
+Each `.nova` socket needs a non-empty string `id`, as in
+`socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1))`. Two sockets
+with one id in a section fail (`duplicate_socket_id`). `all_six_faces()` names
+the six faces `positive_x` to `negative_z`. A `.nova` section with a socket
 on the face it fires, opens or docks through refuses its mod at load, and the
 error names the section. That face is `+Y` for a turret, `+Z`
 for a thruster, and `-Z` for a railgun, docking port, cargo intake or mining

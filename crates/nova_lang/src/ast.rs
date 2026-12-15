@@ -422,7 +422,12 @@ pub struct ItemDecl {
     /// Mass of one unit in grams (`1..=canister_max_mass_g`).
     pub mass_g: u64,
     /// Optional desired equilibrium credit price at 100% station stock.
+    /// With no price, an item made by one single-output recipe takes a
+    /// derived anchor.
     pub target_price_cr: Option<u64>,
+    /// `craft_only = true`: no market deals in the item and no anchor is
+    /// derived for it. Contradicts an explicit `target_price_cr`.
+    pub craft_only: bool,
     /// Source span.
     pub span: Span,
 }
@@ -512,6 +517,9 @@ pub enum ColliderShape {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct LinkSocket {
+    /// Socket id, unique in its section. Ship parts and the editor name the
+    /// socket by it.
+    pub id: String,
     /// Local cell position `(x, y, z)`.
     pub pos: [f64; 3],
     /// Outward unit normal `(nx, ny, nz)`.

@@ -146,6 +146,7 @@ mod tests {
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 3)]);
         let progress = GoalProgress {

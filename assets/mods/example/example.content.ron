@@ -901,7 +901,8 @@
     // A NEW item id, so it ADDS to the catalog. Any ship stock, canister or
     // trade may carry it. Every field is required: `mass_g` above 0 grams and
     // `target_price_cr` (Some(cr) for a traded equilibrium price per unit, or
-    // None for an unpriced craft-only item). The role ids the game itself uses
+    // None for an unpriced item), and `craft_only` (true for an item no market
+    // deals in; it then has no price). The role ids the game itself uses
     // - "base/HullPlate", the ammunition, the ores, "base/Rations",
     // "base/SalvagedParts" and "base/Medkit" - belong to base. A mod may
     // replace one whole, with its own mass and price but the same category,
@@ -913,6 +914,7 @@
         category: Parts,
         mass_g: 5000,
         target_price_cr: Some(52),
+        craft_only: false,
     )),
     // A NEW recipe id ADDS a recipe to the Craft list; a base id such as
     // "base/pdc_round" replaces that recipe whole. Every field is required.

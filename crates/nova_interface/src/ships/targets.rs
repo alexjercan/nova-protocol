@@ -303,6 +303,7 @@ mod tests {
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
+            craft_only: false,
         };
         GameItems::new([
             design("base/IronOre", "Iron ore"),

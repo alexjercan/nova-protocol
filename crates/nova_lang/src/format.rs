@@ -580,6 +580,9 @@ fn write_decl(out: &mut String, decl: &Decl) {
             if let Some(price) = item.target_price_cr {
                 let _ = writeln!(out, "  target_price_cr = {price}");
             }
+            if item.craft_only {
+                out.push_str("  craft_only = true\n");
+            }
             out.push_str("}\n");
         }
         Decl::Section(sec) => {
@@ -627,7 +630,8 @@ fn write_decl(out: &mut String, decl: &Decl) {
                     for sock in sockets {
                         let _ = writeln!(
                             out,
-                            "    socket(pos = {}, normal = {}),",
+                            "    socket(id = {}, pos = {}, normal = {}),",
+                            quote_str(&sock.id),
                             fmt_vec3(sock.pos),
                             fmt_vec3(sock.normal)
                         );

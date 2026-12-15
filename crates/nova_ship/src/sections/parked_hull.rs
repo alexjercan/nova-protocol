@@ -298,6 +298,7 @@ pub(crate) mod tests {
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
                 target_price_cr: Some(8),
+                craft_only: false,
             },
             ItemDesign {
                 id: "ore".into(),
@@ -306,6 +307,7 @@ pub(crate) mod tests {
                 category: ItemCategoryType::Raw,
                 mass_g: 2_000,
                 target_price_cr: Some(3),
+                craft_only: false,
             },
         ])
     }

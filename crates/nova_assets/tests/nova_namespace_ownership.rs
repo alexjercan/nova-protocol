@@ -35,6 +35,7 @@ fn write_world(root: &std::path::Path, refit_nova: &str) {
         category: Repair,
         mass_g: 1000,
         target_price_cr: Some(20),
+        craft_only: false,
     )),
 ]"#,
     );

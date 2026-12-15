@@ -139,6 +139,7 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
             target_price_cr: Some(10),
+            craft_only: false,
         })));
     }
     file.items.push(Arc::new(Content::Recipe(recipe)));
@@ -195,7 +196,7 @@ fn edit(app: &mut App, label: &'static str, change: impl FnOnce(&mut Content)) {
 }
 
 /// A section built on the bench is the same section after a save and a reopen,
-/// sockets and all.
+/// sockets and all: a socket the bench renames keeps its id exactly.
 #[test]
 fn a_built_section_round_trips_through_save_and_reopen_equal() {
     let _disk = disk();
@@ -216,7 +217,21 @@ fn a_built_section_round_trips_through_save_and_reopen_equal() {
         .expect("it stands")
         .translation = Vec3::new(0.0, 0.5, 1.0);
     commit_edit_now(app.world_mut(), "Move Socket");
+    app.world_mut()
+        .get_mut::<crate::node::NodeId>(node)
+        .expect("a socket has an id")
+        .0 = "spar tip".to_string();
+    commit_edit_now(app.world_mut(), "Edit Socket Id");
     let built = section(&app);
+    assert!(
+        built
+            .base
+            .link_points
+            .iter()
+            .any(|point| point.id == "spar tip"),
+        "{:?}",
+        built.base.link_points
+    );
 
     save_project(app.world_mut());
     let saved = read_project("editor_bench").expect("the mod reads back");

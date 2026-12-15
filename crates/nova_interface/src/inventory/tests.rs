@@ -893,6 +893,7 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
         target_price_cr: Some(52),
+        craft_only: false,
     }]));
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));

@@ -254,6 +254,7 @@ mod tests {
                 category: ItemCategoryType::Parts,
                 mass_g: 50_000,
                 target_price_cr: Some(1),
+                craft_only: false,
             },
             ItemDesign {
                 id: ItemDesignId::from("pack"),
@@ -262,6 +263,7 @@ mod tests {
                 category: ItemCategoryType::Material,
                 mass_g: 40_000,
                 target_price_cr: None,
+                craft_only: false,
             },
         ])
     }

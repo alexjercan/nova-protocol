@@ -249,6 +249,11 @@ pub(crate) fn form_fault(item: &Content) -> Option<String> {
             target_price_cr: Some(0),
             ..
         }) => Some("price must be above 0".to_string()),
+        Content::Item(ItemDesign {
+            target_price_cr: Some(_),
+            craft_only: true,
+            ..
+        }) => Some("a craft-only item has no price".to_string()),
         _ => None,
     }
 }

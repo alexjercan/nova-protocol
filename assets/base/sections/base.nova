@@ -46,8 +46,8 @@ section base/truss_hull_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "negative_z", pos = (0, 0, -0.5), normal = (0, 0, -1)),
   ]
   kind = hull()
 }
@@ -59,8 +59,8 @@ section base/solar_panel_section {
   density = 1
   collider = cuboid(1, 0.1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
   ]
   kind = hull()
 }
@@ -82,7 +82,7 @@ section base/basic_thruster_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+    socket(id = "base", pos = (0, 0, -0.5), normal = (0, 0, -1)),
   ]
   strip_keep = base/Nozzle
   kind = thruster(
@@ -97,15 +97,15 @@ section base/vector_thruster_section {
   density = 1
   collider = cuboid(3, 3, 2)
   link_points = [
-    socket(pos = (0, 0, -1), normal = (0, 0, -1)),
-    socket(pos = (-1, 0, -1), normal = (0, 0, -1)),
-    socket(pos = (0, -1, -1), normal = (0, 0, -1)),
-    socket(pos = (0, 1, -1), normal = (0, 0, -1)),
-    socket(pos = (1, 0, -1), normal = (0, 0, -1)),
-    socket(pos = (-1, -1, -1), normal = (0, 0, -1)),
-    socket(pos = (-1, 1, -1), normal = (0, 0, -1)),
-    socket(pos = (1, -1, -1), normal = (0, 0, -1)),
-    socket(pos = (1, 1, -1), normal = (0, 0, -1)),
+    socket(id = "base_1_1", pos = (0, 0, -1), normal = (0, 0, -1)),
+    socket(id = "base_0_1", pos = (-1, 0, -1), normal = (0, 0, -1)),
+    socket(id = "base_1_0", pos = (0, -1, -1), normal = (0, 0, -1)),
+    socket(id = "base_1_2", pos = (0, 1, -1), normal = (0, 0, -1)),
+    socket(id = "base_2_1", pos = (1, 0, -1), normal = (0, 0, -1)),
+    socket(id = "base_0_0", pos = (-1, -1, -1), normal = (0, 0, -1)),
+    socket(id = "base_0_2", pos = (-1, 1, -1), normal = (0, 0, -1)),
+    socket(id = "base_2_0", pos = (1, -1, -1), normal = (0, 0, -1)),
+    socket(id = "base_2_2", pos = (1, 1, -1), normal = (0, 0, -1)),
   ]
   strip_yield = 0.3
   kind = thruster(
@@ -120,31 +120,31 @@ section base/capital_thruster_section {
   density = 1
   collider = cuboid(5, 5, 3)
   link_points = [
-    socket(pos = (0, 0, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-1, 0, -1.5), normal = (0, 0, -1)),
-    socket(pos = (0, -1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (0, 1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (1, 0, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-1, -1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-1, 1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (1, -1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (1, 1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-2, 0, -1.5), normal = (0, 0, -1)),
-    socket(pos = (0, -2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (0, 2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (2, 0, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-2, -1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-2, 1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-1, -2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-1, 2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (1, -2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (1, 2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (2, -1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (2, 1, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-2, -2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (-2, 2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (2, -2, -1.5), normal = (0, 0, -1)),
-    socket(pos = (2, 2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_2_2", pos = (0, 0, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_1_2", pos = (-1, 0, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_2_1", pos = (0, -1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_2_3", pos = (0, 1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_3_2", pos = (1, 0, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_1_1", pos = (-1, -1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_1_3", pos = (-1, 1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_3_1", pos = (1, -1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_3_3", pos = (1, 1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_0_2", pos = (-2, 0, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_2_0", pos = (0, -2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_2_4", pos = (0, 2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_4_2", pos = (2, 0, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_0_1", pos = (-2, -1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_0_3", pos = (-2, 1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_1_0", pos = (-1, -2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_1_4", pos = (-1, 2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_3_0", pos = (1, -2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_3_4", pos = (1, 2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_4_1", pos = (2, -1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_4_3", pos = (2, 1, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_0_0", pos = (-2, -2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_0_4", pos = (-2, 2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_4_0", pos = (2, -2, -1.5), normal = (0, 0, -1)),
+    socket(id = "base_4_4", pos = (2, 2, -1.5), normal = (0, 0, -1)),
   ]
   strip_yield = 0.3
   kind = thruster(
@@ -185,7 +185,7 @@ section base/pdc_kinetic_turret_section {
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
-    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+    socket(id = "base", pos = (0, -0.25, 0), normal = (0, -1, 0)),
   ]
   kind = turret(
     ammo = base/PdcRound,
@@ -206,7 +206,7 @@ section base/pdc_pierce_turret_section {
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
-    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+    socket(id = "base", pos = (0, -0.25, 0), normal = (0, -1, 0)),
   ]
   kind = turret(
     ammo = base/PdcRound,
@@ -227,7 +227,7 @@ section base/pdc_twin_kinetic_turret_section {
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
-    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+    socket(id = "base", pos = (0, -0.25, 0), normal = (0, -1, 0)),
   ]
   kind = turret(
     ammo = base/PdcRound,
@@ -248,7 +248,7 @@ section base/pdc_twin_pierce_turret_section {
   density = 1
   collider = cuboid(0.5, 0.5, 0.5)
   link_points = [
-    socket(pos = (0, -0.25, 0), normal = (0, -1, 0)),
+    socket(id = "base", pos = (0, -0.25, 0), normal = (0, -1, 0)),
   ]
   kind = turret(
     ammo = base/PdcRound,
@@ -269,15 +269,15 @@ section base/torpedo_section {
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
-    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
-    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(id = "positive_x_fore", pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(id = "positive_x_aft", pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(id = "negative_x_fore", pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(id = "negative_x_aft", pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(id = "positive_y_fore", pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(id = "positive_y_aft", pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(id = "negative_y_fore", pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(id = "negative_y_aft", pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
   ]
   kind = torpedo(
     ammo = base/Torpedo,
@@ -306,15 +306,15 @@ section base/lance_torpedo_section {
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
-    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
-    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(id = "positive_x_fore", pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(id = "positive_x_aft", pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(id = "negative_x_fore", pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(id = "negative_x_aft", pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(id = "positive_y_fore", pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(id = "positive_y_aft", pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(id = "negative_y_fore", pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(id = "negative_y_aft", pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
   ]
   kind = torpedo(
     ammo = base/Torpedo,
@@ -343,15 +343,15 @@ section base/dart_torpedo_section {
   density = 1
   collider = cuboid(1, 1, 2)
   link_points = [
-    socket(pos = (0, 0, 1), normal = (0, 0, 1)),
-    socket(pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 1), normal = (0, 0, 1)),
+    socket(id = "positive_x_fore", pos = (0.5, 0, -0.5), normal = (1, 0, 0)),
+    socket(id = "positive_x_aft", pos = (0.5, 0, 0.5), normal = (1, 0, 0)),
+    socket(id = "negative_x_fore", pos = (-0.5, 0, -0.5), normal = (-1, 0, 0)),
+    socket(id = "negative_x_aft", pos = (-0.5, 0, 0.5), normal = (-1, 0, 0)),
+    socket(id = "positive_y_fore", pos = (0, 0.5, -0.5), normal = (0, 1, 0)),
+    socket(id = "positive_y_aft", pos = (0, 0.5, 0.5), normal = (0, 1, 0)),
+    socket(id = "negative_y_fore", pos = (0, -0.5, -0.5), normal = (0, -1, 0)),
+    socket(id = "negative_y_aft", pos = (0, -0.5, 0.5), normal = (0, -1, 0)),
   ]
   kind = torpedo(
     ammo = base/Torpedo,
@@ -380,19 +380,19 @@ section base/railgun_lance_section {
   density = 1
   collider = cuboid(1, 1, 3)
   link_points = [
-    socket(pos = (0, 0, 1.5), normal = (0, 0, 1)),
-    socket(pos = (0.5, 0, -1), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 1), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, -1), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 1), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, -1), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 1), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 1.5), normal = (0, 0, 1)),
+    socket(id = "positive_x_fore", pos = (0.5, 0, -1), normal = (1, 0, 0)),
+    socket(id = "positive_x_mid", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "positive_x_aft", pos = (0.5, 0, 1), normal = (1, 0, 0)),
+    socket(id = "negative_x_fore", pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
+    socket(id = "negative_x_mid", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "negative_x_aft", pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
+    socket(id = "positive_y_fore", pos = (0, 0.5, -1), normal = (0, 1, 0)),
+    socket(id = "positive_y_mid", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_aft", pos = (0, 0.5, 1), normal = (0, 1, 0)),
+    socket(id = "negative_y_fore", pos = (0, -0.5, -1), normal = (0, -1, 0)),
+    socket(id = "negative_y_mid", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_aft", pos = (0, -0.5, 1), normal = (0, -1, 0)),
   ]
   kind = railgun(
     ammo = base/RailSlug,
@@ -414,19 +414,19 @@ section base/heavy_railgun_section {
   density = 1
   collider = cuboid(1, 1, 3)
   link_points = [
-    socket(pos = (0, 0, 1.5), normal = (0, 0, 1)),
-    socket(pos = (0.5, 0, -1), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (0.5, 0, 1), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, -1), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, 0.5, 1), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, -1), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, -0.5, 1), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 1.5), normal = (0, 0, 1)),
+    socket(id = "positive_x_fore", pos = (0.5, 0, -1), normal = (1, 0, 0)),
+    socket(id = "positive_x_mid", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "positive_x_aft", pos = (0.5, 0, 1), normal = (1, 0, 0)),
+    socket(id = "negative_x_fore", pos = (-0.5, 0, -1), normal = (-1, 0, 0)),
+    socket(id = "negative_x_mid", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "negative_x_aft", pos = (-0.5, 0, 1), normal = (-1, 0, 0)),
+    socket(id = "positive_y_fore", pos = (0, 0.5, -1), normal = (0, 1, 0)),
+    socket(id = "positive_y_mid", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_aft", pos = (0, 0.5, 1), normal = (0, 1, 0)),
+    socket(id = "negative_y_fore", pos = (0, -0.5, -1), normal = (0, -1, 0)),
+    socket(id = "negative_y_mid", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_aft", pos = (0, -0.5, 1), normal = (0, -1, 0)),
   ]
   kind = railgun(
     ammo = base/RailSlug,
@@ -448,11 +448,11 @@ section base/docking_port_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   kind = docking(
     capture_radius_m = 10,
@@ -469,11 +469,11 @@ section base/wide_docking_port_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   kind = docking(
     capture_radius_m = 15,
@@ -490,22 +490,22 @@ section base/cargo_intake_section {
   density = 1
   collider = cuboid(3, 2, 1)
   link_points = [
-    socket(pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
-    socket(pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
-    socket(pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
-    socket(pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
-    socket(pos = (-1, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (0, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (1, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (-1, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (0, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (1, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x_a", pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
+    socket(id = "positive_x_b", pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x_a", pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
+    socket(id = "negative_x_b", pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y_a", pos = (-1, 1, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_b", pos = (0, 1, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_c", pos = (1, 1, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y_a", pos = (-1, -1, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_b", pos = (0, -1, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_c", pos = (1, -1, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z_a_a", pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_a_b", pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_b_a", pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_b_b", pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_c_a", pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_c_b", pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
   ]
   kind = cargo_intake(
     reach_m = 120,
@@ -524,22 +524,22 @@ section base/wide_intake_section {
   density = 1
   collider = cuboid(3, 2, 1)
   link_points = [
-    socket(pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
-    socket(pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
-    socket(pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
-    socket(pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
-    socket(pos = (-1, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (0, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (1, 1, 0), normal = (0, 1, 0)),
-    socket(pos = (-1, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (0, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (1, -1, 0), normal = (0, -1, 0)),
-    socket(pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
-    socket(pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x_a", pos = (1.5, -0.5, 0), normal = (1, 0, 0)),
+    socket(id = "positive_x_b", pos = (1.5, 0.5, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x_a", pos = (-1.5, -0.5, 0), normal = (-1, 0, 0)),
+    socket(id = "negative_x_b", pos = (-1.5, 0.5, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y_a", pos = (-1, 1, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_b", pos = (0, 1, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y_c", pos = (1, 1, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y_a", pos = (-1, -1, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_b", pos = (0, -1, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y_c", pos = (1, -1, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z_a_a", pos = (-1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_a_b", pos = (-1, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_b_a", pos = (0, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_b_b", pos = (0, 0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_c_a", pos = (1, -0.5, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z_c_b", pos = (1, 0.5, 0.5), normal = (0, 0, 1)),
   ]
   kind = cargo_intake(
     reach_m = 160,
@@ -558,11 +558,11 @@ section base/mining_beam_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   strip_keep = base/Capacitor
   kind = mining(
@@ -579,11 +579,11 @@ section base/long_mining_beam_section {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   strip_keep = base/Capacitor
   kind = mining(

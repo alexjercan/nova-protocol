@@ -819,6 +819,7 @@ mod tests {
             category,
             mass_g: 1_000,
             target_price_cr: Some((ask_cr + bid_cr) / 2),
+            craft_only: false,
         }
     }
 

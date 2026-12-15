@@ -129,7 +129,7 @@ section base/thruster {
   density = 1.2
   collider = cylinder(radius = 0.45, height = 1.0)
   link_points = [
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
   ]
   strip_yield = 0.6
   strip_keep = base/thruster_nozzle
@@ -143,7 +143,7 @@ section base/docking {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
   kind = docking(
     capture_radius_m = 45,
@@ -160,7 +160,7 @@ section base/mining_laser {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
   kind = mining(range_m = 180, pulse_interval = 0.5s, carve_radius_cells = 1.5)
 }
@@ -172,7 +172,7 @@ section base/cargo_scoop {
   density = 0.9
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
   kind = cargo_intake(
     reach_m = 90,
@@ -191,7 +191,7 @@ section base/turret {
   density = 1.15
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
   ]
   kind = turret(
     ammo = base/ammo_slug,
@@ -495,7 +495,7 @@ section frontier/ion_thruster {
   density = 1.05
   collider = cylinder(radius = 0.4, height = 1.1)
   link_points = [
-    socket(pos = (0, 0.55, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y", pos = (0, 0.55, 0), normal = (0, 1, 0)),
   ]
   kind = thruster(magnitude = 42)
 }
@@ -739,6 +739,113 @@ fn anchor_prices_derive_from_unambiguous_single_output_recipes() {
     assert_eq!(
         world.anchor_prices.get(&SlashId::new("frontier/ion_core")),
         Some(&420)
+    );
+}
+
+/// The base fixture with `base/research_pack` marked `craft_only`, plus
+/// `extra` appended to its items.
+fn base_with_craft_only_pack(extra: &str) -> Vec<ModPackage> {
+    const PACK: &str = "  mass_g = 1500\n}";
+    assert_eq!(BASE_ITEMS_NOVA.matches(PACK).count(), 1);
+    let items = format!(
+        "{}{extra}",
+        BASE_ITEMS_NOVA.replace(PACK, "  mass_g = 1500\n  craft_only = true\n}")
+    );
+    vec![ModPackage {
+        id: "base".to_string(),
+        namespace: "base".to_string(),
+        dependencies: vec![],
+        external: ron_styles(&["base/industrial"]),
+        files: parse_files(&[
+            BASE_CONSTS_NOVA,
+            &items,
+            BASE_SECTIONS_NOVA,
+            BASE_RECIPES_NOVA,
+            BASE_RESEARCH_NOVA,
+            BASE_CARGO_EVENTS_NOVA,
+            BASE_WORLD_NOVA,
+        ]),
+    }]
+}
+
+#[test]
+fn a_craft_only_item_takes_no_derived_anchor_while_other_items_still_derive() {
+    let world = compile_world(&base_with_craft_only_pack("")).expect("the world compiles");
+    assert_eq!(
+        world.anchor_prices.get(&SlashId::new("base/research_pack")),
+        None
+    );
+    assert_eq!(
+        world.anchor_prices.get(&SlashId::new("base/iron_plate")),
+        Some(&39)
+    );
+    assert_eq!(
+        world.anchor_prices.get(&SlashId::new("base/steel")),
+        Some(&67)
+    );
+    assert_eq!(
+        world.quote_station_price(&SlashId::new("base/research_pack"), 30.0, 30.0),
+        None
+    );
+    assert!(world
+        .quote_station_price(&SlashId::new("base/steel"), 30.0, 30.0)
+        .is_some());
+}
+
+#[test]
+fn a_craft_only_item_with_a_price_is_refused() {
+    let priced = r#"
+item base/priced_pack {
+  name = "Priced pack"
+  description = "Both."
+  category = material
+  mass_g = 100
+  target_price_cr = 5
+  craft_only = true
+}
+"#;
+    let errors = compile_world(&base_with_craft_only_pack(priced)).expect_err("refused");
+    let codes: Vec<_> = errors.iter().map(|error| error.code).collect();
+    assert_eq!(codes, ["craft_only_price"], "{errors:?}");
+    assert!(errors[0].to_string().contains("base/priced_pack"));
+}
+
+#[test]
+fn two_sockets_with_one_id_in_a_section_are_refused() {
+    let doubled = BASE_SECTIONS_NOVA.replace(
+        r#"socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),"#,
+        r#"socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),"#,
+    );
+    assert_ne!(doubled, BASE_SECTIONS_NOVA);
+    let base = ModPackage {
+        id: "base".to_string(),
+        namespace: "base".to_string(),
+        dependencies: vec![],
+        external: ron_styles(&["base/industrial"]),
+        files: parse_files(&[
+            BASE_CONSTS_NOVA,
+            BASE_ITEMS_NOVA,
+            &doubled,
+            BASE_RECIPES_NOVA,
+            BASE_RESEARCH_NOVA,
+            BASE_CARGO_EVENTS_NOVA,
+            BASE_WORLD_NOVA,
+        ]),
+    };
+    let errors = compile_world(&[base]).expect_err("refused");
+    let codes: Vec<_> = errors.iter().map(|error| error.code).collect();
+    assert_eq!(codes, ["duplicate_socket_id"], "{errors:?}");
+    assert!(errors[0].to_string().contains("positive_y"));
+}
+
+#[test]
+fn a_socket_without_an_id_fails_to_parse() {
+    let error = parse_nova(&BASE_SECTIONS_NOVA.replace(r#"id = "positive_y", "#, ""))
+        .expect_err("an unnamed socket must not parse");
+    assert!(
+        error.to_string().contains("non-empty string `id`"),
+        "{error}"
     );
 }
 

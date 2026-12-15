@@ -122,6 +122,7 @@ pub fn test_items() -> crate::inventory::GameItems {
         category,
         mass_g,
         target_price_cr: Some(target_price_cr),
+        craft_only: false,
     };
     let pack = |id: &str, name: &str, mass_g| ItemDesign {
         id: ItemDesignId::from(id),
@@ -130,6 +131,7 @@ pub fn test_items() -> crate::inventory::GameItems {
         category: Material,
         mass_g,
         target_price_cr: None,
+        craft_only: true,
     };
     GameItems::new([
         item("base/HullPlate", "Hull plate", Repair, 10_000, 28),

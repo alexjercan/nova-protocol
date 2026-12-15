@@ -2199,6 +2199,7 @@ mod tests {
         category: Repair,
         mass_g: 1000,
         target_price_cr: Some(20),
+        craft_only: false,
     )),
 ]"#;
         let item = |header: &str, keyword: &str, id: &str| {
@@ -2619,7 +2620,7 @@ section base/plate {
             vec![],
             r#"
 item ore/raw { name = "Ore", description = "Raw ore", category = material, mass_g = 100, target_price_cr = 10 }
-section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
+section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
 "#,
         );
         let valid = r#"
@@ -2973,6 +2974,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
                 target_price_cr: Some(7),
+                craft_only: false,
             })
         };
         let all = vec![

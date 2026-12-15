@@ -1188,19 +1188,15 @@ pub fn register_bundles(
     commands.insert_resource(merged_items);
 }
 
-fn nova_item_design(
-    decl: &nova_lang::ast::ItemDecl,
-    anchor_prices: &BTreeMap<nova_lang::ast::SlashId, u64>,
-) -> ItemDesign {
+fn nova_item_design(decl: &nova_lang::ast::ItemDecl, price_cr: Option<u64>) -> ItemDesign {
     ItemDesign {
         id: ItemDesignId::from(decl.id.as_str()),
         name: decl.name.clone(),
         about: decl.description.clone(),
         category: item_category(decl.category),
         mass_g: decl.mass_g.min(u64::from(u32::MAX)) as u32,
-        target_price_cr: anchor_prices
-            .get(&decl.id)
-            .map(|&cr| cr.min(u64::from(u32::MAX)) as u32),
+        target_price_cr: price_cr.map(|cr| cr.min(u64::from(u32::MAX)) as u32),
+        craft_only: decl.craft_only,
     }
 }
 

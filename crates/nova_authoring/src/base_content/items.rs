@@ -21,8 +21,9 @@
 //! The unmarked cores are the one contraband item: a lawful station's
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).
 //!
-//! The three research packs are craft-only: no market buys or sells them and
-//! no station stocks them. Recipes make them.
+//! The three research packs are `craft_only`: no market buys or sells them,
+//! no station stocks them, and `.nova` derives no price from their recipes.
+//! Recipes make them.
 
 pub(crate) const HULL_PLATE: &str = "base/HullPlate";
 pub(crate) const PDC_ROUND: &str = "base/PdcRound";
@@ -110,6 +111,7 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         category,
         mass_g,
         target_price_cr: Some(target_price_cr),
+        craft_only: false,
     };
     let mut catalog: Vec<ItemDesign> = [
         (
@@ -310,6 +312,7 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             category,
             mass_g,
             target_price_cr: Some(target_price_cr),
+            craft_only: false,
         });
     }
     catalog.extend(
@@ -356,6 +359,7 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             category: Material,
             mass_g,
             target_price_cr: None,
+            craft_only: true,
         }),
     );
     catalog

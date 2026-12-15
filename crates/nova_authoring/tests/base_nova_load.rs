@@ -17,6 +17,7 @@ use nova_gameplay::prelude::{
     GameConsumables, GameHullRepairs, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
     ItemCategoryType, ItemDesignId,
 };
+use nova_lang::ast::SlashId;
 use nova_scenario::prelude::ContentIssues;
 use nova_ship::prelude::{GameSections, SectionCollider, SectionConfig};
 use serde_json::Value;
@@ -89,9 +90,13 @@ fn refused(app: &bevy::prelude::App) -> Vec<(String, String)> {
 
 /// Every place `a` and `b` differ beyond float rounding, as JSON paths. A
 /// lifted section field can sit one rounding step off its builder value (a
-/// degree arc read back as radians).
+/// degree arc read back as radians). A builder's `self://` asset path is the
+/// loaded `base/` one: the load resolves it against the bundle.
 fn differences(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     match (a, b) {
+        (Value::String(x), Value::String(y))
+            if x.strip_prefix("self://")
+                .is_some_and(|rest| y.strip_prefix("base/") == Some(rest)) => {}
         (Value::Number(x), Value::Number(y)) => {
             let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
             if (x - y).abs() > 1e-5 * x.abs().max(y.abs()).max(1.0) {
@@ -117,23 +122,11 @@ fn differences(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
 }
 
 /// A builder section as `.nova` states it: a section with no collider is a
-/// unit cube, and a socket list numbers its sockets. Only the unit cube
-/// keeps its face names.
-fn as_nova_states(mut config: SectionConfig, loaded: &SectionConfig) -> SectionConfig {
+/// unit cube.
+fn as_nova_states(mut config: SectionConfig) -> SectionConfig {
     config.base.collider.get_or_insert(SectionCollider::Cuboid {
         size: bevy::prelude::Vec3::ONE,
     });
-    let numbered = loaded
-        .base
-        .link_points
-        .iter()
-        .enumerate()
-        .all(|(index, point)| point.id == format!("socket_{index}"));
-    if numbered {
-        for (index, point) in config.base.link_points.iter_mut().enumerate() {
-            point.id = format!("socket_{index}");
-        }
-    }
     config
 }
 
@@ -159,6 +152,18 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         .map(|item| (item.id.clone(), item))
         .collect();
     assert_eq!(loaded, built);
+
+    // The craft-only packs have a single-output recipe each, yet no anchor:
+    // neither the compiled world nor the live registry prices them.
+    for pack in [
+        "base/ResearchPack",
+        "base/AdvancedResearchPack",
+        "base/ExpertResearchPack",
+    ] {
+        assert_eq!(nova.anchor_price(&SlashId::new(pack)), None, "{pack}");
+        let design = &loaded[&ItemDesignId::from(pack)];
+        assert!(design.craft_only && !design.is_traded(), "{pack}");
+    }
 
     let recipes = world.resource::<GameRecipes>();
     let built: BTreeMap<_, _> = build_recipes()
@@ -203,7 +208,7 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         let loaded = sections[&id];
         differences(
             &id,
-            &serde_json::to_value(as_nova_states(built, loaded)).expect("serialize"),
+            &serde_json::to_value(as_nova_states(built)).expect("serialize"),
             &serde_json::to_value(loaded).expect("serialize"),
             &mut found,
         );

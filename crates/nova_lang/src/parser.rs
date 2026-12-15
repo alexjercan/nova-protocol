@@ -448,6 +448,7 @@ impl Parser {
         let mut category = None;
         let mut mass_g = None;
         let mut target_price_cr = None;
+        let mut craft_only = false;
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
             let (field, fsp) = self.expect_ident("item field")?;
             self.expect(&TokenKind::Eq, "`=`")?;
@@ -470,10 +471,11 @@ impl Parser {
                 }
                 "mass_g" => mass_g = Some(self.expect_u64()?),
                 "target_price_cr" => target_price_cr = Some(self.expect_u64()?),
+                "craft_only" => craft_only = self.expect_bool()?,
                 other => {
                     return Err(ParseError {
                         span: fsp,
-                        message: format!("unknown `item` field `{other}` (items carry only name, description, category, mass_g, target_price_cr)"),
+                        message: format!("unknown `item` field `{other}` (items carry only name, description, category, mass_g, target_price_cr, craft_only)"),
                     });
                 }
             }
@@ -499,6 +501,7 @@ impl Parser {
                 message: "`item` requires `mass_g`".to_string(),
             })?,
             target_price_cr,
+            craft_only,
             span,
         })
     }
@@ -622,9 +625,18 @@ impl Parser {
                     message: format!("expected `socket(...)`, got `{}`", call.name),
                 });
             }
-            let pos = call_vec3(&call, "pos", 0)?;
-            let normal = call_vec3(&call, "normal", 1)?;
-            sockets.push(LinkSocket { pos, normal });
+            let id = match call.arg("id", 0) {
+                Some(CallArgValue::Str(id)) if !id.is_empty() => id.clone(),
+                _ => {
+                    return Err(ParseError {
+                        span: call.span,
+                        message: "`socket` requires a non-empty string `id`".to_string(),
+                    })
+                }
+            };
+            let pos = call_vec3(&call, "pos", 1)?;
+            let normal = call_vec3(&call, "normal", 2)?;
+            sockets.push(LinkSocket { id, pos, normal });
             if !self.eat(&TokenKind::Comma) {
                 break;
             }

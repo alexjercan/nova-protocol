@@ -27,7 +27,7 @@ section base/cargo_scoop {
   health = 75
   density = 0.9
   collider = cuboid(1, 1, 1)
-  link_points = [socket(pos = (0, -0.5, 0), normal = (0, -1, 0))]
+  link_points = [socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0))]
   kind = cargo_intake(reach_m = 90, pull_speed_mps = 30, capture_gap_m = 2, aperture_width_m = 8, aperture_height_m = 6, eject_speed_mps = 15)
 }
 

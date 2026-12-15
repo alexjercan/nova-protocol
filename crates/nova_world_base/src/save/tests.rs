@@ -5800,6 +5800,7 @@ fn items_with_lost_core() -> GameItems {
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
         target_price_cr: Some(52),
+        craft_only: false,
     });
     GameItems::new(designs)
 }

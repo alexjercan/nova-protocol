@@ -563,6 +563,11 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
     if item.target_price_cr == Some(0) {
         faults.push(format!("item '{id}' has a target_price_cr of 0"));
     }
+    if item.craft_only && item.target_price_cr.is_some() {
+        faults.push(format!(
+            "item '{id}' is craft_only and has a target_price_cr; a craft-only item has no market price"
+        ));
+    }
     faults
 }
 
@@ -611,6 +616,7 @@ mod tests {
             category,
             mass_g,
             target_price_cr: Some(7),
+            craft_only: false,
         }
     }
 
@@ -836,6 +842,7 @@ mod tests {
         let deps = [BASE_MOD_ID.to_string()];
         let unpriced = [ItemDesign {
             target_price_cr: None,
+            craft_only: false,
             ..spar
         }];
         let faults = catalog_faults(&[base, pack("no-price", &deps, &unpriced)]);
@@ -849,6 +856,7 @@ mod tests {
         let mut items = base_items();
         items.push(ItemDesign {
             target_price_cr: Some(1),
+            craft_only: false,
             ..item("Spar", 1_000)
         });
         let mut lance = railgun("base/lance");

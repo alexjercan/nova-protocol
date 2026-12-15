@@ -39,6 +39,7 @@ pub fn nova_item_decl(item: &ItemDesign) -> ItemDecl {
         category: nova_item_category(item.category),
         mass_g: u64::from(item.mass_g),
         target_price_cr: item.target_price_cr.map(u64::from),
+        craft_only: item.craft_only,
         span: Span::default(),
     }
 }
@@ -46,7 +47,7 @@ pub fn nova_item_decl(item: &ItemDesign) -> ItemDecl {
 /// The item design a `.nova` declaration authors, with its authored price
 /// only. The load fills a derived anchor price; an editor must not.
 pub fn authored_item_design(decl: &ItemDecl) -> ItemDesign {
-    super::nova_item_design(decl, &Default::default())
+    super::nova_item_design(decl, decl.target_price_cr)
 }
 
 /// The `.nova` declaration of a recipe design.
@@ -457,6 +458,7 @@ pub fn split_section(
             link_points
                 .iter()
                 .map(|point| ast::LinkSocket {
+                    id: point.id.clone(),
                     pos: arr(point.position),
                     normal: arr(point.normal),
                 })

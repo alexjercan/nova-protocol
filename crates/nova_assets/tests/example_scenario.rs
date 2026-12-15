@@ -1111,6 +1111,7 @@ fn fixture_item(id: &str) -> ItemDesign {
         category: ItemCategoryType::Parts,
         mass_g: 1_000,
         target_price_cr: Some(7),
+        craft_only: false,
     }
 }
 

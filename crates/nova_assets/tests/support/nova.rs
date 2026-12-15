@@ -137,7 +137,7 @@ section base/thruster {
   density = 1.2
   collider = cylinder(radius = 0.45, height = 1.0)
   link_points = [
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
   ]
   strip_yield = 0.6
   strip_keep = base/thruster_nozzle
@@ -155,11 +155,11 @@ section base/turret {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
-    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "negative_z", pos = (0, 0, -0.5), normal = (0, 0, -1)),
   ]
   kind = turret(
     ammo = base/ammo_slug,
@@ -183,11 +183,11 @@ section base/docking {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   kind = docking(capture_radius_m = 40, capture_angle_deg = 30, max_speed_mps = 5, max_angular_speed_deg_s = 20)
 }
@@ -199,11 +199,11 @@ section base/intake {
   density = 1.0
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   kind = cargo_intake(reach_m = 20, pull_speed_mps = 30, capture_gap_m = 2, aperture_width_m = 8, aperture_height_m = 6, eject_speed_mps = 15)
 }
@@ -417,7 +417,7 @@ section frontier/ion_thruster {
   density = 1.05
   collider = cylinder(radius = 0.4, height = 1.1)
   link_points = [
-    socket(pos = (0, 0.55, 0), normal = (0, 1, 0)),
+    socket(id = "positive_y", pos = (0, 0.55, 0), normal = (0, 1, 0)),
   ]
   kind = thruster(magnitude = 42)
 }

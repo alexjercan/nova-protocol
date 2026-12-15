@@ -733,6 +733,15 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 ),
             ));
         }
+        if item.craft_only && item.target_price_cr.is_some() {
+            errors.push(CompileError::new(
+                "craft_only_price",
+                format!(
+                    "item `{}` is `craft_only` and also sets `target_price_cr`; a craft-only item has no market price",
+                    item.id
+                ),
+            ));
+        }
         locate_errors(&mut errors[start..], source("item", item.id.as_str()));
     }
     for sec in sections.values() {
@@ -748,6 +757,20 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
                 "invalid_section_density",
                 format!("section `{}` density must be positive and finite", sec.id),
             ));
+        }
+        if let LinkPointsSpec::Sockets(sockets) = &sec.link_points {
+            let mut seen = BTreeSet::new();
+            for socket in sockets {
+                if !seen.insert(socket.id.as_str()) {
+                    errors.push(CompileError::new(
+                        "duplicate_socket_id",
+                        format!(
+                            "section `{}` names two sockets `{}`; a socket id is unique in its section",
+                            sec.id, socket.id
+                        ),
+                    ));
+                }
+            }
         }
         if let Some(keep) = &sec.strip_keep {
             if !items.contains_key(keep) {
@@ -2407,7 +2430,7 @@ fn compute_anchor_prices(
     for _ in 0..=items.len() {
         let mut changed = false;
         for item in items.values() {
-            if prices.contains_key(&item.id) {
+            if item.craft_only || prices.contains_key(&item.id) {
                 continue;
             }
             let Some(recs) = producers.get(&item.id) else {

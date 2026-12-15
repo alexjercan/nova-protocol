@@ -2429,6 +2429,7 @@ mod tests {
                     category,
                     mass_g: 1_000,
                     target_price_cr: Some(7),
+                    craft_only: false,
                 }),
         );
         // A civilization that knows the small drive but not the wide one.
@@ -2521,6 +2522,7 @@ mod tests {
                     category,
                     mass_g,
                     target_price_cr: Some(7),
+                    craft_only: false,
                 }),
         );
         let request = request(1, StationArchetypeType::Ring, 0.0);
@@ -2631,6 +2633,7 @@ mod tests {
                     category,
                     mass_g: 1_000,
                     target_price_cr: Some(7),
+                    craft_only: false,
                 }),
         );
         let request = request(1, StationArchetypeType::Ring, 1.0);
@@ -2723,6 +2726,7 @@ mod tests {
                 1_000
             },
             target_price_cr: Some(7),
+            craft_only: false,
         }));
         let request = request(1, StationArchetypeType::Ring, 0.0);
         let living = Civilization {
@@ -2796,6 +2800,7 @@ mod tests {
                     1_000
                 },
                 target_price_cr: Some(7),
+                craft_only: false,
             }))
         };
         let request = request(1, StationArchetypeType::Ring, 1.0);
@@ -2862,6 +2867,7 @@ mod tests {
                 category,
                 mass_g: 1_000,
                 target_price_cr: Some(7),
+                craft_only: false,
             },
         ));
         let request = request(1, StationArchetypeType::Ring, advancement);

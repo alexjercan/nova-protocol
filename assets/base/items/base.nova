@@ -227,6 +227,7 @@ item base/ResearchPack {
   description = "Basic research pack"
   category = material
   mass_g = 1000
+  craft_only = true
 }
 
 item base/AdvancedResearchPack {
@@ -234,6 +235,7 @@ item base/AdvancedResearchPack {
   description = "Advanced research pack"
   category = material
   mass_g = 1000
+  craft_only = true
 }
 
 item base/ExpertResearchPack {
@@ -241,4 +243,5 @@ item base/ExpertResearchPack {
   description = "Expert research pack"
   category = material
   mass_g = 1000
+  craft_only = true
 }

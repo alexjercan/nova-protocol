@@ -1150,6 +1150,7 @@ fn a_canister_of_a_catalog_only_item_is_taken_into_the_hold() {
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
         target_price_cr: Some(52),
+        craft_only: false,
     };
     let fixture_id = ItemDesignId::from("fixture_core");
     // One plate, because a stock stack may not be zero.

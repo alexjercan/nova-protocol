@@ -32,6 +32,12 @@ sets how strongly stock affects prices. The multiplier range bounds that
 change before the spread is applied. The labor rate is used to calculate
 recipe-derived anchors in `.nova` content.
 
+A `.nova` item with no `target_price_cr` that one single-output recipe
+makes takes a derived anchor: the recipe's input anchors plus its labor,
+divided by its output count. An item marked `craft_only = true` takes no
+anchor, so no market buys, sells or stocks it. A craft-only item that also
+sets `target_price_cr` is an error (`craft_only_price`).
+
 ## Station economy
 
 Stock recovery, job offer windows, worker rates and slot prices are engine

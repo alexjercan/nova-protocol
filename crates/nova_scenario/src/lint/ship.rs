@@ -2875,6 +2875,7 @@ mod tests {
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
             target_price_cr: Some(1),
+            craft_only: false,
         }]);
         let partial = recipe_section(&[("Gold", 2)], 0.5);
         assert!(recipe_issues(&partial, &items).is_empty());

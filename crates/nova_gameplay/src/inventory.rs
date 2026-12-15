@@ -121,6 +121,9 @@ pub struct ItemDesign {
     pub mass_g: u32,
     /// Equilibrium credits per unit. `None` means no market price.
     pub target_price_cr: Option<u32>,
+    /// Authored as never traded: no price, and `.nova` derives none from a
+    /// recipe. A price on a craft-only item fails lint and load.
+    pub craft_only: bool,
 }
 
 impl ItemDesign {

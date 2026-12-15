@@ -60,6 +60,25 @@ pub fn dressable(world: &CompiledWorld) -> NovaDressable<'_> {
     }
 }
 
+/// The declarations of one `kind` in authored order: by declaring package,
+/// then manifest file, then place in the file. A registry keeps the order its
+/// content arrives in (the research tree, the start roles), and panes list by
+/// it, so projection must not reorder by id.
+fn authored<'w, T>(
+    world: &'w CompiledWorld,
+    kind: &'static str,
+    decls: &'w BTreeMap<ast::SlashId, T>,
+) -> Vec<(&'w T, &'w DeclarationSource)> {
+    let mut ordered: Vec<_> = decls
+        .iter()
+        .map(|(id, decl)| (decl, world.named_source(kind, id.as_str())))
+        .collect();
+    ordered.sort_by(|(_, a), (_, b)| {
+        (&a.package, a.file, a.span.offset).cmp(&(&b.package, b.file, b.span.offset))
+    });
+    ordered
+}
+
 /// Builds live registry content and dispatched global handlers from a
 /// compiled `.nova` world and the RON presentation of each of its sections,
 /// asteroids, ships and stations (see
@@ -80,8 +99,7 @@ pub fn project<'w>(
             .map(|content| ProjectedContent { content, source })
             .map_err(|message| ProjectionError { source, message })
     };
-    for decl in world.cargo_tables.values() {
-        let source = world.named_source("cargo", decl.id.as_str());
+    for (decl, source) in authored(world, "cargo", &world.cargo_tables) {
         content.push(wrap(
             source,
             (|| {
@@ -114,8 +132,7 @@ pub fn project<'w>(
         )?);
     }
     let mut assembly = BTreeSet::new();
-    for recipe in world.recipes.values() {
-        let source = world.named_source("recipe", recipe.id.as_str());
+    for (recipe, source) in authored(world, "recipe", &world.recipes) {
         content.push(wrap(
             source,
             recipe_design(recipe).and_then(|design| match &design.output {
@@ -127,9 +144,8 @@ pub fn project<'w>(
         )?);
     }
 
-    for item in world.items.values() {
-        let design = super::nova_item_design(item, &world.anchor_prices);
-        let source = world.named_source("item", item.id.as_str());
+    for (item, source) in authored(world, "item", &world.items) {
+        let design = super::nova_item_design(item, world.anchor_prices.get(&item.id).copied());
         content.push(ProjectedContent {
             content: Content::Item(design),
             source,
@@ -143,8 +159,7 @@ pub fn project<'w>(
         Content::Recipe(recipe) => Some(recipe.clone()),
         _ => None,
     }));
-    for decl in world.sections.values() {
-        let source = world.named_source("section", decl.id.as_str());
+    for (decl, source) in authored(world, "section", &world.sections) {
         content.push(wrap(
             source,
             (|| {
@@ -198,12 +213,10 @@ pub fn project<'w>(
             })(),
         )?);
     }
-    for node in world.research.values() {
-        let source = world.named_source("research", node.id.as_str());
+    for (node, source) in authored(world, "research", &world.research) {
         content.push(wrap(source, research(node).map(Content::ResearchNode))?);
     }
-    for decl in world.ships.values() {
-        let source = world.named_source("ship", decl.id.as_str());
+    for (decl, source) in authored(world, "ship", &world.ships) {
         content.push(wrap(
             source,
             hull(decl, "ship", &presentations.ships).map(|design| {
@@ -215,14 +228,13 @@ pub fn project<'w>(
             }),
         )?);
     }
-    let research = world
-        .research
-        .values()
+    let research = authored(world, "research", &world.research)
+        .into_iter()
+        .map(|(node, _)| node)
         .filter(|node| world.research_advancement[&node.id] == 0.0)
         .map(|node| ResearchNodeDesignId::from(node.id.as_str()))
         .collect::<Vec<_>>();
-    for decl in world.stations.values() {
-        let source = world.named_source("station", decl.id.as_str());
+    for (decl, source) in authored(world, "station", &world.stations) {
         content.push(wrap(
             source,
             (|| {
@@ -239,8 +251,7 @@ pub fn project<'w>(
             })(),
         )?);
     }
-    for decl in world.jobs.values() {
-        let source = world.named_source("job", decl.id.as_str());
+    for (decl, source) in authored(world, "job", &world.jobs) {
         content.push(ProjectedContent {
             content: Content::Job(JobDesign {
                 id: decl.id.as_str().into(),
@@ -257,15 +268,13 @@ pub fn project<'w>(
             source,
         });
     }
-    for decl in world.start_roles.values() {
-        let source = world.named_source("start_role", decl.id.as_str());
+    for (decl, source) in authored(world, "start_role", &world.start_roles) {
         content.push(wrap(
             source,
             start_role(world, decl).map(Content::StartRole),
         )?);
     }
-    for decl in world.faction_profiles.values() {
-        let source = world.named_source("faction_profile", decl.id.as_str());
+    for (decl, source) in authored(world, "faction_profile", &world.faction_profiles) {
         content.push(wrap(source, palette(decl).map(Content::Palette))?);
     }
     let stations = GameStationDesigns(
@@ -293,15 +302,13 @@ pub fn project<'w>(
             });
         }
     }
-    for decl in world.scenarios.values() {
-        let source = world.named_source("scenario", decl.id.as_str());
+    for (decl, source) in authored(world, "scenario", &world.scenarios) {
         content.push(wrap(
             source,
             scenario(world, &stations, &cargo, presentations, decl).map(Content::Scenario),
         )?);
     }
-    for decl in world.encounters.values() {
-        let source = world.named_source("encounter", decl.id.as_str());
+    for (decl, source) in authored(world, "encounter", &world.encounters) {
         content.push(wrap(source, encounter(decl).map(Content::Encounter))?);
     }
     let mut consumables = BTreeSet::new();
@@ -617,9 +624,8 @@ pub(crate) fn section(
     let link_points = match &decl.link_points {
         ast::LinkPointsSpec::Sockets(sockets) => sockets
             .iter()
-            .enumerate()
-            .map(|(i, socket)| LinkPoint {
-                id: format!("socket_{i}"),
+            .map(|socket| LinkPoint {
+                id: socket.id.clone(),
                 position: vec3(socket.pos),
                 normal: vec3(socket.normal),
             })

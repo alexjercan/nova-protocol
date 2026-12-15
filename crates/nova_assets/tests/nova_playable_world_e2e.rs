@@ -38,11 +38,11 @@ section base/miner {
   density = 1
   collider = cuboid(1, 1, 1)
   link_points = [
-    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
-    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
-    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
-    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
-    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
   ]
   kind = mining(range_m = 180, pulse_interval = 0.5s, carve_radius_cells = 1.5)
 }

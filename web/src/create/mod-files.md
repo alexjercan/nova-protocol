@@ -253,6 +253,7 @@ nineteen item kinds:
         category: Parts,
         mass_g: 5000,
         target_price_cr: Some(60),
+        craft_only: false,
     )),
     Recipe((
         id: "my_mod/survey_core",
@@ -295,12 +296,15 @@ depends on. Every field is required: `id`, `name` and `about` are not blank;
 A lawful market does not deal in `Contraband`; see [Stations](../stations/).
 `mass_g` must be above 0 and no greater than `1000000`, so one item fits a
 canister. `target_price_cr` is a positive credit anchor or `None` for an item
-that is not traded.
+that is not traded. `craft_only` is `true` for an item no market deals in; it
+then must have no price.
 
 A `.nova` `item` takes the same fields: `name`, `description`, `category` in
-lower case (`raw` to `contraband`), `mass_g`, and an optional
-`target_price_cr`. Every field but the price is required, so a missing or
-unknown `category` fails to parse. The base items are `.nova`, and the Mod
+lower case (`raw` to `contraband`), `mass_g`, an optional
+`target_price_cr` and an optional `craft_only = true`. Every field but these
+two is required, so a missing or unknown `category` fails to parse. With no
+price, an item that one single-output recipe makes takes a derived price
+(see [Prices](../prices/)); `craft_only = true` stops that. The base items are `.nova`, and the Mod
 Editor writes a new item to the mod's `.nova` file.
 
 ```nova

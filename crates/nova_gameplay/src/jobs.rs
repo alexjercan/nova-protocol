@@ -3540,6 +3540,7 @@ mod tests {
             category,
             mass_g: 1_000,
             target_price_cr: Some(target_price_cr),
+            craft_only: false,
         }
     }
 
@@ -4812,6 +4813,7 @@ mod tests {
     fn a_job_fallback_never_picks_a_research_pack() {
         let pack = ItemDesign {
             target_price_cr: None,
+            craft_only: false,
             ..item("base/ResearchPack", ItemCategoryType::Material, 0)
         };
         let items = GameItems::new([
@@ -6033,6 +6035,7 @@ mod tests {
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 6)]);
         let mut jobs = Jobs::default();
@@ -6095,6 +6098,7 @@ mod tests {
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
             target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let hold = |count: u32| ShipInventory::new(&items, 10_000, [(ore.clone(), count)]);
         let mut jobs = Jobs::default();
@@ -6150,6 +6154,7 @@ mod tests {
             category: ItemCategoryType::Repair,
             mass_g: 1_000,
             target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let here = JobHandInPartner {
             id: poster,
