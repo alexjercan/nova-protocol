@@ -55,7 +55,7 @@ fn items() -> GameItems {
     GameItems::new([
         item(ItemRoleType::HullPlate, 10_000),
         item(ItemRoleType::Rations, 2_000),
-        item(ItemRoleType::SalvagedParts, 25_000),
+        item(ItemRoleType::Frame, 25_000),
     ])
 }
 
@@ -128,9 +128,9 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     assert_eq!(
         stock,
         [
+            (ItemRoleType::Frame.id().to_string(), 3),
             (ItemRoleType::HullPlate.id().to_string(), 8),
             (ItemRoleType::Rations.id().to_string(), 20),
-            (ItemRoleType::SalvagedParts.id().to_string(), 3),
         ]
     );
     assert!(

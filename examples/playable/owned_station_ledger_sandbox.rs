@@ -83,7 +83,7 @@ const PLAYER_AT: Meters3 = Meters3::new(600.0, 0.0, 0.0);
 const TRADER_HULL: &str = "light_freighter";
 
 /// The item HOME trades: it holds [`HOME_STOCK`] and keeps [`HOME_KEEPS`].
-const TRADE_ITEM: &str = "SalvagedParts";
+const TRADE_ITEM: &str = "Frame";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;

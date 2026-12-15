@@ -265,7 +265,7 @@ nineteen item kinds:
     )),
     Recipe((
         id: "my_mod/survey_core",
-        inputs: [("SalvagedParts", 1)],
+        inputs: [("Frame", 1)],
         output: ("my_mod/survey_core", 1),
         duration_secs: 12.0,
         station_fee_cr: 2,
@@ -319,14 +319,15 @@ recipe and named by a `ResearchPack` design, see
 [Research packs](#research-packs). A recipe input, a section build part, a
 trade profile and a station stock never name a `CraftOnly` item. Any ship's stock, a cargo
 canister, or a trade may carry the id, mod items included. The base game
-must define eleven role ids that the game itself uses: `HullPlate` feeds a
+must define fourteen role ids that the game itself uses: `HullPlate` feeds a
 repair, the ammunition feeds a weapon's reload, the ores are mining yield,
-generated ships draw the two trade goods `Rations` and
-`SalvagedParts`, and a supply job that asks for `Medkit` reads as a
-rescue. A role id keeps its category: `HullPlate` and `Medkit` are `Repair`;
-`PdcRound`, `RailSlug` and `Torpedo` are `Ammo`; `StoneOre`, `IronOre`,
-`WaterIce` and `CarbonOre` are `Raw`; `Rations` is `Food`; `SalvagedParts`
-is `Parts`. Every item fits one cargo canister, so its `mass_g` is at most
+generated ships draw the two trade goods `Rations` and `Frame`, a supply
+job that asks for `Medkit` reads as a rescue, and refurbishment charges
+`Frame`, `Panel`, `Mechanism` and `Nozzle`. Those four parts must also
+keep a recipe that makes them. A role id keeps its category: `HullPlate`
+and `Medkit` are `Repair`; `PdcRound`, `RailSlug` and `Torpedo` are `Ammo`;
+`StoneOre`, `IronOre`, `WaterIce` and `CarbonOre` are `Raw`; `Rations` is
+`Food`; `Frame`, `Panel`, `Mechanism` and `Nozzle` are `Parts`. Every item fits one cargo canister, so its `mass_g` is at most
 `1000000`. A mod that depends on the base game may replace a role id whole,
 with its own `name`, `about`, `mass_g` and `market`, but not another
 `category`. A replacement that breaks either rule is an

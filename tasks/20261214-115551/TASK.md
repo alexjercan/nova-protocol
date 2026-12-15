@@ -36,8 +36,23 @@
 - Work time is proportional to the actual required material quantities: 3 game seconds per required item unit (`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts). A plan always debits at least one unit, so no baseline. Preview, live progress and saved remaining time use this one rule.
 - Preserve atomic debit/repair/claim, cargo and credits, prior stripping, optional damage, cancellation, and no station workers, supplies or market grants.
 
+## Approved follow-up criteria (#869, #870)
+
+- Remove base item `SalvagedParts` with no alias, migration or load substitution. Holds, station goods, trade profiles, the editor default and examples use craftable parts; `Frame` is the baseline.
+- A ship's refurbishment is at least 10 item units. Keep every real patch and replacement; top up a shortfall from Frame, Panel, Mechanism, Nozzle in turn; do not top up a larger repair.
+- An intact station takes one Frame to commission. A station with real work pays that work alone.
+- Rank candidate fits on the whole charged debit. Each added part must have a base recipe; lint refuses a catalog without one.
+- Keep 3 s per unit, the atomic debit on a successful claim, optional damage and ownership rules. A save naming the removed item is refused.
+
+## #869/#870 implementation evidence
+
+- [Runtime proof](refurbishment-proof.html) separates the captured damaged ship and station quotes from unit-only quote cases. The ship cost 10 units / 30 game seconds and the damaged station cost 7 units / 21 game seconds. Both resumed mid-work through Save/Load, debited exactly once on claim, and kept title on reopening. Only the ship run measured cancellation for lost materials and undocking.
+- Local runtime artifacts: `/tmp/claude-1000/refurb2/job5/` and `station5/` hold `game.log`, game frames and checkpoints. `job5/prior/` holds the refused copies of `job4/saves/refurbishment-proof/`. The as-saved copy was refused by catalog digest; the current-digest copy was refused for the removed item. `handoff/prior-bytes.log` records matching state hashes and headers apart from the deliberate digest edit.
+
+- The generation run changed only base items, stations and trade profiles. Final content lint: 0 errors, warnings or findings. Final checks in `/tmp/claude-1000/refurb2/handoff/`: 17 item catalog tests, the save check/open no-rewrite test, debug compilation of the proof driver and nine affected examples, mdBook, and web CI. The nine examples were compiled, not played.
+
 ## Design handoff
 
 - [Interactive HTML design](refurbishment-design.html): worked ship and station plans, claim and refusal states, conservation rules, and candidate Jobs adoption, Save/Load, and freeze/thaw rules.
 - Offline Chromium verified both flows at 1440 px and 360 px, with an additional overflow check at 320 px. This is mock evidence, not game validation.
-- Owner approved the design. Implementation is deferred within v0.19.0 and requires a separate start request. Keep this Tatr task open.
+- The owner approved the design and started implementation for v0.19.0. Keep this Tatr task open.

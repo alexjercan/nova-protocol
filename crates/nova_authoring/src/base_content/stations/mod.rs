@@ -88,15 +88,14 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
         // Repair and rescue stock, the two trade goods and enough section
         // parts to rebuild a PDC, a small drive, a controller and three
         // light hull blocks: 80 kg of plates, 8 kg of medkits, 40 kg of
-        // food, 250 kg of salvage and 480 kg of section parts in a 1.7 t
-        // hold.
+        // food, 300 kg of trade frames and 480 kg of section parts in a
+        // 1.7 t hold. The 15 frames are 10 to trade and 5 for the rebuild.
         stock: ShipInventoryStock::new([
             (ItemRoleType::HullPlate.into(), 8),
             (ItemRoleType::Medkit.into(), 4),
             (ItemRoleType::Rations.into(), 20),
-            (ItemRoleType::SalvagedParts.into(), 10),
             (PANEL.into(), 6),
-            (FRAME.into(), 5),
+            (FRAME.into(), 15),
             (MECHANISM.into(), 2),
             (NOZZLE.into(), 1),
             (CIRCUIT.into(), 2),

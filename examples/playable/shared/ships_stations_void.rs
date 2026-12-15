@@ -113,7 +113,7 @@ const SHOP_STOCK: [(&str, u32); 4] = [
     ("Rations", 40),
     ("HullPlate", 12),
     ("IronOre", 30),
-    ("SalvagedParts", 8),
+    ("Frame", 8),
 ];
 
 /// HOME's hold.
@@ -121,7 +121,7 @@ const HOME_STOCK: [(&str, u32); 5] = [
     ("IronOre", 60),
     ("CarbonOre", 20),
     ("Graphite", 3),
-    ("SalvagedParts", 20),
+    ("Frame", 20),
     ("HullPlate", 4),
 ];
 
@@ -129,7 +129,7 @@ const HOME_STOCK: [(&str, u32); 5] = [
 pub const HOME_RECIPE: &str = "base/graphite";
 
 /// HOME's keep targets: over, under and on what it holds.
-pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("SalvagedParts", 20)];
+pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("Frame", 20)];
 
 /// What the Home Hauler carries to sell.
 const HAULER_CARGO: (&str, u32) = ("IronOre", 10);

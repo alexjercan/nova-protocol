@@ -426,7 +426,7 @@ The editor writes the same pair. A ship marked **Station** in its
 inspector saves as a `Station` item under the ship's node id and a `Station`
 object that spawns it. The editor writes the hull and its side and fills the
 rest: every research node, a 100 kg storage cap, 5000 credits, and the base
-waystation's hull plates, rations and salvaged parts cut to fit the hull's
+waystation's hull plates, rations and frames cut to fit the hull's
 cargo. Driver **None** saves `derelict: true`. The content lint checks the
 saved station like any other.
 
@@ -522,7 +522,7 @@ when every node it needs is held. The parts hold at least one
 recipe of every section it rebuilds: for each item, the largest count any
 one of those recipes asks, so it can sell the parts of each of those
 sections from its own stock. Each of those made items has at least one unit. Its goods are hull
-plates, medkits, rations, salvaged parts and ammunition, by fixed weights. They hold
+plates, medkits, rations, frames and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
 (`PdcRound`, `RailSlug`, `Torpedo`): at least 4,000 `PdcRound` when one of
 those weapons reloads from it, and at least one unit of each other such
@@ -768,7 +768,7 @@ board is seeded from.
 
 | id | what it is |
 |---|---|
-| `block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, salvaged parts and a few of each hull, drive, controller and PDC part |
+| `block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, frames to trade and a few of each hull, drive, controller and PDC part |
 
 The waystation collapses at half its hull pool, as every generated station
 does.

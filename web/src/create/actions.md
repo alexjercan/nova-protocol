@@ -127,7 +127,7 @@ SpawnScenarioObject((
         controller: None,
         initial_velocity: (0.0, 0.0, 0.0),
         allegiance: Some(Neutral),
-        inventory: {"HullPlate": 4, "SalvagedParts": 2},
+        inventory: {"HullPlate": 4, "Frame": 2},
         lootable: true,
         credits: 250,
     )),

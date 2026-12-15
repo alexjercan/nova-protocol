@@ -13065,9 +13065,9 @@ function initGeneratedShipRoles(host: HTMLElement): void {
 
 // The base price table, from crates/nova_authoring/src/base_content/market.rs
 // (CLAMP :14-16, STARVED :20, GLUT :26, GLUT_SHARE :28, UNKEPT :31, the
-// cluster and role factors :45-65), and the ten base items with their
-// category and reference ask and bid
-// (crates/nova_authoring/src/base_content/items.rs:49-136,
+// cluster and role factors :45-65), and nine base role items with an
+// authored category and reference ask and bid
+// (crates/nova_authoring/src/base_content/items.rs `item_catalog`,
 // nova_gameplay/src/inventory.rs `ItemRoleType::category`). The pricing is
 // nova_gameplay/src/market.rs `price`: every factor is an f32, so the scope
 // rounds each step to f32 with Math.fround and lands on the game's credit.
@@ -13120,7 +13120,8 @@ export const PRICE_ROLE_RULES: [PriceRole, PriceCategory, number][] = [
     ["Armored", "Repair", 1.15],
 ];
 /**
- * The ten base items, in `ItemRoleType::ALL` order. `askCr` and `bidCr`
+ * Nine base role items with an authored price row, in
+ * `ItemRoleType::ALL` order. `askCr` and `bidCr`
  * price one `priceLot` items, not one item: `crates/nova_authoring/src/
  * base_content/items.rs` `item_catalog`.
  */
@@ -13203,14 +13204,6 @@ export const PRICE_ITEMS: {
         priceLot: 1,
         askCr: 8,
         bidCr: 6,
-    },
-    {
-        id: "SalvagedParts",
-        name: "Salvaged parts",
-        category: "Parts",
-        priceLot: 1,
-        askCr: 120,
-        bidCr: 90,
     },
 ];
 

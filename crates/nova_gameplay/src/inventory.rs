@@ -105,8 +105,9 @@ impl std::fmt::Display for ItemDesignId {
 /// Every item engine code names, with the category it must keep. Content lint
 /// and the merge refuse a catalog without one of these ids and a definition
 /// that files one under another category: the repair, the rescue, the
-/// weapon reloads, the mining yield and the sector hold draws would otherwise
-/// spend or make something else. A closed enum, so a match over the roles is exhaustive
+/// weapon reloads, the mining yield, the sector hold draws and refurbishment
+/// would otherwise spend or make something else. A [`crafted`](Self::crafted)
+/// role also needs a recipe that makes it. A closed enum, so a match over the roles is exhaustive
 /// where a match over id strings is not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ItemRoleType {
@@ -130,17 +131,24 @@ pub enum ItemRoleType {
     CarbonOre,
     /// Packed crew food. Generated sector ship holds draw it.
     Rations,
-    /// Reusable ship components. Generated sector ship holds draw them.
-    SalvagedParts,
     /// Emergency medical supplies. A supply job that asks for them reads as
     /// a rescue (`SupplyFramingType::Rescue`), so a mod item under another id
     /// never does.
     Medkit,
+    /// Structural members, the baseline part: generated holds, station goods
+    /// and an intact station's commissioning take it.
+    Frame,
+    /// Skin plating, in a ship's refurbishment basket.
+    Panel,
+    /// Motors and gearing, in a ship's refurbishment basket.
+    Mechanism,
+    /// Thrust chamber and bell, in a ship's refurbishment basket.
+    Nozzle,
 }
 
 impl ItemRoleType {
     /// Every role, in base catalog order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::HullPlate,
         Self::PdcRound,
         Self::RailSlug,
@@ -150,8 +158,11 @@ impl ItemRoleType {
         Self::WaterIce,
         Self::CarbonOre,
         Self::Rations,
-        Self::SalvagedParts,
         Self::Medkit,
+        Self::Frame,
+        Self::Panel,
+        Self::Mechanism,
+        Self::Nozzle,
     ];
 
     /// The authored catalog id the base game defines this role under.
@@ -166,8 +177,11 @@ impl ItemRoleType {
             Self::WaterIce => "WaterIce",
             Self::CarbonOre => "CarbonOre",
             Self::Rations => "Rations",
-            Self::SalvagedParts => "SalvagedParts",
             Self::Medkit => "Medkit",
+            Self::Frame => "Frame",
+            Self::Panel => "Panel",
+            Self::Mechanism => "Mechanism",
+            Self::Nozzle => "Nozzle",
         }
     }
 
@@ -180,8 +194,18 @@ impl ItemRoleType {
                 ItemCategoryType::Raw
             }
             Self::Rations => ItemCategoryType::Food,
-            Self::SalvagedParts => ItemCategoryType::Parts,
+            Self::Frame | Self::Panel | Self::Mechanism | Self::Nozzle => ItemCategoryType::Parts,
         }
+    }
+
+    /// Whether the player gets this item only by craft or trade, so the base
+    /// game must keep a recipe that makes it. Refurbishment charges these
+    /// parts on top of a wreck's real repairs.
+    pub const fn crafted(self) -> bool {
+        matches!(
+            self,
+            Self::Frame | Self::Panel | Self::Mechanism | Self::Nozzle
+        )
     }
 }
 

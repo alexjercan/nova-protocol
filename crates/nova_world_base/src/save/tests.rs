@@ -6117,8 +6117,9 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
 
 /// A saved world that holds an item the loaded catalog lacks is refused by
 /// the Load list's check and by open, with the item and its holder, in every
-/// holder class and in a chart summary; the check takes no lock. The same
-/// world opens once the catalog holds the item.
+/// holder class and in a chart summary; the check takes no lock. Neither
+/// refusal rewrites the save. The same world opens once the catalog holds
+/// the item.
 #[test]
 fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
     let root = tempfile::tempdir().unwrap();
@@ -6141,6 +6142,15 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         &state_with_player_item(1, &item),
     )
     .unwrap();
+    let saved_files = || {
+        std::fs::read_dir(&folder.path)
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .filter(|entry| entry.file_name() != "world.lock")
+            .map(|entry| (entry.file_name(), std::fs::read(entry.path()).unwrap()))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let before = saved_files();
     // check_world takes no lock: it still answers while `lock` is held.
     assert_eq!(
         check_world(
@@ -6178,6 +6188,7 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         .map(|_| ()),
         refused(1, "the player ship 'player'")
     );
+    assert_eq!(saved_files(), before, "refusal leaves the save intact");
 
     let mut cases: Vec<(FrozenSectors, String)> = vec![
         (

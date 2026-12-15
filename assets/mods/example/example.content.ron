@@ -949,9 +949,10 @@
     // per lot). A Buy rounds its credits up, a Sell rounds them down and is
     // refused when it earns 0 cr. Only a Research item is `CraftOnly`: no
     // market buys, sells or stocks it, and it needs a `ResearchPack` design
-    // that names its tier. The ten
+    // that names its tier. The
     // ids the game itself uses - "HullPlate", the ammunition, the ores,
-    // "Rations" and "SalvagedParts" - belong to base. A mod may replace one
+    // "Rations", "Medkit" and the parts "Frame", "Panel", "Mechanism" and
+    // "Nozzle" - belong to base. A mod may replace one
     // whole, with its own mass and prices but the same category, because base
     // is a dependency of every mod.
     Item((
@@ -981,7 +982,7 @@
     Recipe((
         id: "example/survey_core",
         inputs: [
-            ("SalvagedParts", 1),
+            ("Frame", 1),
         ],
         output: ("example_survey_core", 1),
         duration_secs: 12.0,

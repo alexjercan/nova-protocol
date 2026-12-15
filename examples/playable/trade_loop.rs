@@ -22,7 +22,7 @@
 //! 4. click Rations on the trader's side and Confirm: you pay 8 cr.
 //! 5. click Hull plate on your side, pick Sell, Max and Confirm: you earn
 //!    120 cr.
-//! 6. click Salvaged parts on the trader's side and Max: 240 cr is more than
+//! 6. click Mechanism on the trader's side and Max: 248 cr is more than
 //!    you hold, so the price shows red, Confirm is disabled, and a click on
 //!    it moves nothing.
 //!
@@ -77,11 +77,11 @@ const TRADER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 
 /// What the tender carries at spawn: plates to sell.
 const TENDER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4)];
-/// The tender's credits at spawn: enough for Rations, short of two Salvaged
-/// parts after the plates sell.
+/// The tender's credits at spawn: enough for Rations, short of two
+/// mechanisms after the plates sell.
 const TENDER_CREDITS: u32 = 100;
 /// What the trader carries at spawn.
-const TRADER_STOCK: &[(&str, u32)] = &[("Rations", 10), ("SalvagedParts", 2)];
+const TRADER_STOCK: &[(&str, u32)] = &[("Rations", 10), ("Mechanism", 2)];
 /// The trader's credits at spawn: enough to buy the plates.
 const TRADER_CREDITS: u32 = 1_000;
 
@@ -109,9 +109,9 @@ const PORT_LINE_TOLERANCE: f32 = 0.5 * std::f32::consts::PI / 180.0;
 #[cfg(feature = "debug")]
 const PORT_LINE_SPIN: f32 = 0.5 * std::f32::consts::PI / 180.0;
 
-/// The form's price for the refused Buy: 2 Salvaged parts ask 240 cr.
+/// The form's price for the refused Buy: 2 mechanisms ask 248 cr.
 #[cfg(feature = "debug")]
-const REFUSED_PRICE: &str = "240 cr";
+const REFUSED_PRICE: &str = "248 cr";
 
 /// The frames the capture path writes, one per result. The Sell frame is the
 /// 0.15.0 news still: both holds and balances after a checked Sell.
@@ -238,7 +238,7 @@ const AFTER_BUY: (Ledger, Ledger) = (
         credits: 92,
     },
     Ledger {
-        stacks: &[("Rations", 9), ("SalvagedParts", 2)],
+        stacks: &[("Rations", 9), ("Mechanism", 2)],
         credits: 1_008,
     },
 );
@@ -255,7 +255,7 @@ const AFTER_SELL: (Ledger, Ledger) = (
         stacks: &[
             (ItemRoleType::HullPlate.id(), 4),
             ("Rations", 9),
-            ("SalvagedParts", 2),
+            ("Mechanism", 2),
         ],
         credits: 888,
     },
@@ -584,14 +584,14 @@ fn trade_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         .add();
     let script = shoot_result(script, "Sell", SELL_SHOT);
 
-    // REFUSED: Max asks for both Salvaged parts, 240 cr against 212. One
-    // part, 120 cr, is affordable, so the red 240 cr price is the proof Max
+    // REFUSED: Max asks for both mechanisms, 248 cr against 212. One
+    // mechanism, 124 cr, is affordable, so the red 248 cr price is the proof Max
     // set the quantity to two. The refusal disables Confirm; a real click on
     // it must send nothing.
     let script = script
         .click_named(
-            "refused: pick Salvaged parts",
-            "InventoryRowPartnerSalvagedParts",
+            "refused: pick Mechanism",
+            "InventoryRowPartnerMechanism",
             ui_node_present("InventoryDraftConfirm"),
             STEP_DEADLINE,
         )

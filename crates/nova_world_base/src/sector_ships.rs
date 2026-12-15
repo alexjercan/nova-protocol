@@ -610,12 +610,12 @@ pub fn ship_stock(
             (ItemRoleType::IronOre, 2.0),
             (ItemRoleType::WaterIce, 2.0),
             (ItemRoleType::CarbonOre, 2.0),
-            (ItemRoleType::SalvagedParts, 3.0),
+            (ItemRoleType::Frame, 3.0),
             (ItemRoleType::Rations, 1.0),
         ],
         ShipRoleType::Civilian => &[
             (ItemRoleType::Rations, 5.0),
-            (ItemRoleType::SalvagedParts, 3.0),
+            (ItemRoleType::Frame, 3.0),
             (ItemRoleType::WaterIce, 1.0),
             (ItemRoleType::HullPlate, 1.0),
             (ItemRoleType::Medkit, 1.0),
@@ -625,7 +625,7 @@ pub fn ship_stock(
             (ItemRoleType::RailSlug, 1.0),
             (ItemRoleType::Torpedo, 1.0),
             (ItemRoleType::HullPlate, 3.0),
-            (ItemRoleType::SalvagedParts, 3.0),
+            (ItemRoleType::Frame, 3.0),
             (ItemRoleType::Rations, 1.0),
         ],
         ShipRoleType::Armored => &[
@@ -633,7 +633,7 @@ pub fn ship_stock(
             (ItemRoleType::RailSlug, 2.0),
             (ItemRoleType::Torpedo, 1.0),
             (ItemRoleType::HullPlate, 3.0),
-            (ItemRoleType::SalvagedParts, 2.0),
+            (ItemRoleType::Frame, 2.0),
             (ItemRoleType::Rations, 1.0),
         ],
     };

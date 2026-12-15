@@ -4,10 +4,10 @@
 //! Three hulls, at rest, start docked as one assembly:
 //!
 //! - **Tender**, the player: hull plates and rations in the hold, 500 cr;
-//! - **Depot**, a station hub with a port at each end: rations and salvaged
-//!   parts for sale, empty storage;
+//! - **Depot**, a station hub with a port at each end: rations and frames
+//!   for sale, empty storage;
 //! - **Hauler**, the player's own ship on the Depot's far port: hull plates
-//!   and salvaged parts in its hold.
+//!   and frames in its hold.
 //!
 //! THE DEPOT IS DISCLOSED FIXTURE STATE: a moored spar from
 //! `shared/docking_pair.rs` with a second port, marked as the shipped
@@ -100,9 +100,9 @@ const HAULER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -110.0);
 /// What each hull carries at spawn, and its credits.
 const TENDER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 6), ("Rations", 2)];
 const TENDER_CREDITS: u32 = 500;
-const DEPOT_STOCK: &[(&str, u32)] = &[("Rations", 10), ("SalvagedParts", 2)];
+const DEPOT_STOCK: &[(&str, u32)] = &[("Rations", 10), ("Frame", 2)];
 const DEPOT_CREDITS: u32 = 5_000;
-const HAULER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4), ("SalvagedParts", 1)];
+const HAULER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4), ("Frame", 1)];
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();

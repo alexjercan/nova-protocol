@@ -16,8 +16,10 @@
 //! its ask, so buying and selling back loses credits. A PDC round prices by
 //! the lot of 100: one round is worth less than a credit.
 //!
-//! The materials and parts below have no role: no system spends them by
-//! id. A ship or a station refines ore into materials (`super::recipes`), a
+//! The crafted materials and parts below have no fixed price. Four parts
+//! are roles all the same: frame, panel, mechanism and nozzle stock holds
+//! and pay refurbishment, so the base game must keep each and a recipe that
+//! makes it. The others have no role: no system spends them by id. A ship or a station refines ore into materials (`super::recipes`), a
 //! ship assembles materials into parts, and section build recipes name the
 //! parts, so a lost section is rebuilt from them and the recipe lint holds
 //! each recipe above its strip value. A material's or a part's price is
@@ -54,15 +56,15 @@ pub(crate) const STEEL: &str = "Steel";
 /// Graphite spun at a T3 station.
 pub(crate) const CARBON_FIBRE: &str = "CarbonFibre";
 /// Structure: every large section spends some.
-pub(crate) const FRAME: &str = "Frame";
+pub(crate) const FRAME: &str = ItemRoleType::Frame.id();
 /// Skin: nearly every section and the repair kit spend some.
-pub(crate) const PANEL: &str = "Panel";
+pub(crate) const PANEL: &str = ItemRoleType::Panel.id();
 /// Moving parts: turrets, bays, ports, intakes, beams and torpedoes.
-pub(crate) const MECHANISM: &str = "Mechanism";
+pub(crate) const MECHANISM: &str = ItemRoleType::Mechanism.id();
 /// Control electronics: controllers, bays, solar panels and torpedoes.
 pub(crate) const CIRCUIT: &str = "Circuit";
 /// Thrust chambers: thrusters and torpedoes.
-pub(crate) const NOZZLE: &str = "Nozzle";
+pub(crate) const NOZZLE: &str = ItemRoleType::Nozzle.id();
 /// Energy store: mining beams and railguns.
 pub(crate) const CAPACITOR: &str = "Capacitor";
 /// The T2 mark: every second-tier section spends one.
@@ -207,16 +209,6 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             1,
             8,
             6,
-        ),
-        (
-            ItemRoleType::SalvagedParts.id(),
-            "Salvaged parts",
-            "Reusable ship components. Traders buy and sell them.",
-            Parts,
-            25_000,
-            1,
-            120,
-            90,
         ),
         (
             ItemRoleType::Medkit.id(),

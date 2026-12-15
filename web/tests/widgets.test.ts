@@ -1230,7 +1230,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         assert.equal(item.askCr, Number(field(5)), `${item.id} ask`);
         assert.equal(item.bidCr, Number(field(6)), `${item.id} bid`);
     }
-    assert.equal(PRICE_ITEMS.length, 10, "the ten ItemRoleType items");
+    assert.equal(PRICE_ITEMS.length, 9, "the nine priced ItemRoleType rows");
 }
 
 // A trader prices reference x scarcity x cluster x civilization, clamped,
@@ -1269,13 +1269,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.deepEqual([planets.bidCr, rocks.bidCr], [14, 6]);
     assert.equal(planets.bidDeltaPercent, 16, "14 on 12 is +16%, toward zero");
     assert.equal(rocks.bidDeltaPercent, -50);
-    const wrecks = priceFactors(
-        "SalvagedParts",
-        "DerelictField",
-        "Scavenger",
-        1
-    );
-    assert.equal(wrecks.askCr, 67, "120 x 0.7 x 0.8");
     const plate = priceFactors("HullPlate", "DerelictField", "Armored", 1);
     assert.equal(plate.askCr, 39, "40 x 0.85 x 1.15");
     // The scope's note: with one role at full weight the base table never

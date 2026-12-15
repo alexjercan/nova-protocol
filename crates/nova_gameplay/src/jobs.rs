@@ -4744,7 +4744,7 @@ mod tests {
         ] {
             assert!(ids.contains(&wanted), "{wanted} is in the pool: {ids:?}");
         }
-        for unwanted in ["UnmarkedCores", "SalvagedParts", "Frame", "Composite"] {
+        for unwanted in ["UnmarkedCores", "Frame", "Composite"] {
             assert!(
                 !ids.contains(&unwanted),
                 "{unwanted} is contraband or dear salvage: {ids:?}"

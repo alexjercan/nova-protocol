@@ -76,7 +76,8 @@ pub struct ItemPack<'a> {
 /// A pack is refused for an invalid item it defines, an item id it defines
 /// twice, an item id it shares with a pack it has no one-way dependency
 /// chain with, and a dependency chain too deep to walk. The base game is
-/// also refused when it lacks one of [`ItemRoleType::ALL`].
+/// also refused when it lacks one of [`ItemRoleType::ALL`] or a recipe for
+/// a [`crafted`](ItemRoleType::crafted) one.
 ///
 /// A recipe is judged against the catalog the merge keeps: its pack is
 /// refused for each [`recipe_shape_faults`] finding, such as an unknown
@@ -639,6 +640,26 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
             if !base.items.iter().any(|item| item.id.as_str() == role.id()) {
                 fault(BASE_MOD_ID, format!("item '{}' is not defined", role.id()));
             }
+            if role.crafted() {
+                if !base
+                    .recipes
+                    .iter()
+                    .any(|recipe| recipe.output_item().as_str() == role.id())
+                {
+                    fault(
+                        BASE_MOD_ID,
+                        format!("item '{}' has no base recipe that makes it", role.id()),
+                    );
+                } else if !kept_recipes
+                    .iter()
+                    .any(|(_, recipe)| recipe.output_item().as_str() == role.id())
+                {
+                    fault(
+                        BASE_MOD_ID,
+                        format!("item '{}' has no recipe after the merge", role.id()),
+                    );
+                }
+            }
         }
     }
     faults
@@ -757,12 +778,37 @@ mod tests {
             .collect()
     }
 
+    /// One recipe per [`crafted`](ItemRoleType::crafted) role, from ten
+    /// iron ore so a test that cheapens the ore keeps it above the bid.
+    fn role_recipes() -> &'static [RecipeDesign] {
+        static RECIPES: std::sync::LazyLock<Vec<RecipeDesign>> = std::sync::LazyLock::new(|| {
+            ItemRoleType::ALL
+                .into_iter()
+                .filter(|role| role.crafted())
+                .map(|role| {
+                    recipe(
+                        &format!("base/{}", role.id()),
+                        &[(ItemRoleType::IronOre.id(), 10)],
+                        role.id(),
+                        0,
+                    )
+                })
+                .collect()
+        });
+        &RECIPES
+    }
+
+    /// The pack `id`: the base game's also keeps [`role_recipes`].
     fn pack<'a>(id: &'a str, deps: &'a [String], items: &'a [ItemDesign]) -> ItemPack<'a> {
         ItemPack {
             id,
             dependencies: deps,
             items: items.iter().collect(),
-            recipes: Vec::new(),
+            recipes: if id == BASE_MOD_ID {
+                role_recipes().iter().collect()
+            } else {
+                Vec::new()
+            },
             consumables: Vec::new(),
             research_packs: Vec::new(),
             research_nodes: Vec::new(),
@@ -843,7 +889,7 @@ mod tests {
         let mut rations = priced(item(ItemRoleType::Rations.id(), 3_000), 20, 15);
         let plate = [
             item(ItemRoleType::HullPlate.id(), 12_000),
-            item(ItemRoleType::SalvagedParts.id(), 30_000),
+            item(ItemRoleType::Medkit.id(), 4_000),
             rations.clone(),
         ];
         let core = [item("deep-salvage/reactor_core", 80_000)];
@@ -890,7 +936,7 @@ mod tests {
     fn the_base_game_keeps_every_role_and_no_pack_repeats_or_weightless_items() {
         let mut base = base_items();
         base.retain(|item| {
-            ![ItemRoleType::Torpedo, ItemRoleType::SalvagedParts]
+            ![ItemRoleType::Torpedo, ItemRoleType::Medkit]
                 .iter()
                 .any(|role| role.id() == item.id.as_str())
         });
@@ -916,8 +962,31 @@ mod tests {
                 "item 'Scrap' has a mass_g of 0",
                 "item 'Scrap' is defined more than once",
                 "item 'Torpedo' is not defined",
-                "item 'SalvagedParts' is not defined",
+                "item 'Medkit' is not defined",
             ]
+        );
+    }
+
+    /// The base game keeps a recipe for each crafted role: refurbishment
+    /// charges those parts, so the player must be able to make them.
+    #[test]
+    fn the_base_game_keeps_a_recipe_for_each_crafted_role() {
+        let base = base_items();
+        let none: [String; 0] = [];
+        let mut base_pack = pack(BASE_MOD_ID, &none, &base);
+        let mut nozzle = role_recipes()
+            .iter()
+            .find(|recipe| recipe.output_item().as_str() == ItemRoleType::Nozzle.id())
+            .unwrap()
+            .clone();
+        base_pack.recipes.retain(|recipe| recipe.id != nozzle.id);
+        nozzle.id = RecipeDesignId::from("addon/nozzle");
+        let dependencies = [BASE_MOD_ID.to_string()];
+        let mut addon = pack("addon", &dependencies, &[]);
+        addon.recipes.push(&nozzle);
+        assert_eq!(
+            catalog_faults(&[base_pack, addon])[BASE_MOD_ID],
+            ["item 'Nozzle' has no base recipe that makes it"]
         );
     }
 
@@ -1015,7 +1084,7 @@ mod tests {
             pack
         }
         let mut base_pack = pack(BASE_MOD_ID, &none, &base);
-        base_pack.recipes = vec![&makes_pack];
+        base_pack.recipes.extend([&makes_pack]);
         base_pack.research_packs = vec![&t2];
         assert!(catalog_faults(std::slice::from_ref(&base_pack)).is_empty());
 
@@ -1060,7 +1129,7 @@ mod tests {
         let cheap = [priced(item(ItemRoleType::IronOre.id(), 1_000), 1, 1)];
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.recipes = vec![&alloy_recipe];
+        base.recipes.extend([&alloy_recipe]);
         assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
         let faults = catalog_faults(&[base, pack("cheap-ore", &none, &cheap)]);
         assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap-ore"]);
@@ -1096,7 +1165,7 @@ mod tests {
         let (base_items, alloy_recipe) = base_with_alloy();
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.recipes = vec![&alloy_recipe];
+        base.recipes.extend([&alloy_recipe]);
         let twin = recipe(
             "twin/alloy",
             &[(ItemRoleType::IronOre.id(), 2)],
@@ -1158,7 +1227,7 @@ mod tests {
         let (lance, heavy) = (railgun("lance", 0.5), railgun("heavy", 0.6));
         let low = slugs(CraftTierType::T2);
         let mut base = pack(BASE_MOD_ID, &[], &base_items);
-        base.recipes = vec![&low];
+        base.recipes.extend([&low]);
         base.sections = vec![&lance, &heavy];
         let faults = catalog_faults(&[base.clone()]);
         assert_eq!(faults.len(), 1, "{faults:?}");
@@ -1168,7 +1237,7 @@ mod tests {
         );
 
         let floor = slugs(CraftTierType::T3);
-        base.recipes = vec![&floor];
+        *base.recipes.last_mut().expect("the low recipe") = &floor;
         assert!(catalog_faults(&[base.clone()]).is_empty());
 
         let raised = railgun("lance", 0.7);
@@ -1203,7 +1272,7 @@ mod tests {
             ..recipe("base/bolt", &[("Plate", 1)], "Bolt", 10)
         };
         let mut base = pack(BASE_MOD_ID, &[], &items);
-        base.recipes = vec![&plate, &bolt];
+        base.recipes.extend([&plate, &bolt]);
         assert!(catalog_faults(&[base.clone()]).is_empty());
 
         let low_bolt = recipe("base/bolt", &[("Plate", 1)], "Bolt", 10);
@@ -1414,7 +1483,7 @@ mod tests {
 
         fn pack<'a>(&'a self, none: &'a [String]) -> ItemPack<'a> {
             let mut base = pack(BASE_MOD_ID, none, &self.items);
-            base.recipes = vec![&self.recipe];
+            base.recipes.extend([&self.recipe]);
             base.research_packs = vec![&self.pack];
             base.research_nodes = self.nodes.iter().collect();
             base

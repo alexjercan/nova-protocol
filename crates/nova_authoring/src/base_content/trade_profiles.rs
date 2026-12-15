@@ -77,7 +77,7 @@ pub(crate) fn trade_profile_catalog() -> Vec<TradeProfileDesign> {
             ],
             jobs: vec![
                 procure(ItemRoleType::WaterIce, 6, 180),
-                procure(ItemRoleType::SalvagedParts, 3, 150),
+                procure(ItemRoleType::Frame, 3, 150),
             ],
         },
         TradeProfileDesign {
@@ -86,7 +86,7 @@ pub(crate) fn trade_profile_catalog() -> Vec<TradeProfileDesign> {
             trades: vec![
                 sell(ItemRoleType::Rations.into(), 10),
                 sell(ItemRoleType::Medkit.into(), 4),
-                buy(ItemRoleType::SalvagedParts, 4),
+                buy(ItemRoleType::Frame, 4),
                 buy(ItemRoleType::WaterIce, 6),
             ],
             jobs: vec![procure(ItemRoleType::HullPlate, 3, 220)],
@@ -95,7 +95,7 @@ pub(crate) fn trade_profile_catalog() -> Vec<TradeProfileDesign> {
             id: TradeProfileDesignId::from("base/salvage_broker"),
             generated: generated(&[(ShipRoleType::Scavenger, 2)]),
             trades: vec![
-                sell(ItemRoleType::SalvagedParts.into(), 6),
+                sell(ItemRoleType::Frame.into(), 6),
                 sell(UNMARKED_CORES.into(), 2),
                 buy(ItemRoleType::HullPlate, 2),
                 buy(ItemRoleType::PdcRound, 20),

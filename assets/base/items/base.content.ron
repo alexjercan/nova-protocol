@@ -108,18 +108,6 @@
         ),
     )),
     Item((
-        id: "SalvagedParts",
-        name: "Salvaged parts",
-        about: "Reusable ship components. Traders buy and sell them.",
-        category: Parts,
-        mass_g: 25000,
-        market: Traded(
-            lot: 1,
-            ask_cr: 120,
-            bid_cr: 90,
-        ),
-    )),
-    Item((
         id: "Medkit",
         name: "Medkit",
         about: "Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.",

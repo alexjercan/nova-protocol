@@ -126,7 +126,7 @@ The ship assembles six T1 parts anywhere once you hold their nodes. Armor plate 
 | Torpedo | 2 steel, 1 nozzle, 1 circuit, 1 mechanism | 1 torpedo | 30 s | T2 | 14 iron, 10 carbon, 6 stone, 2 ice |
 | Rail slug | 1 steel | 2 rail slugs | 10 s | T3 | 4 iron, 2 carbon |
 
-Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
+Rations have no recipe: buy them, or take them from a wreck.
 
 ### Research
 

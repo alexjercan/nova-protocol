@@ -175,7 +175,7 @@ const fn visitor(radius: f32, front: f32, back: f32, reach: f32) -> PortExtent {
 const STOCK_SHARE: (f32, f32) = (0.04, 0.08);
 
 /// The goods a station stocks, by weight. Ammunition for the weapons of the
-/// ships it serves, plates to patch them, medkits, food and salvage to
+/// ships it serves, plates to patch them, medkits, food and frames to
 /// trade and to bring to the supply jobs its board posts. An ammunition item is stocked only
 /// when a weapon its civilization knows reloads from it.
 const GOODS: [(ItemRoleType, f32); 7] = [
@@ -185,7 +185,7 @@ const GOODS: [(ItemRoleType, f32); 7] = [
     (ItemRoleType::HullPlate, 3.0),
     (ItemRoleType::Medkit, 2.0),
     (ItemRoleType::Rations, 3.0),
-    (ItemRoleType::SalvagedParts, 2.0),
+    (ItemRoleType::Frame, 2.0),
 ];
 
 /// The goods weight of each usable item ([`GameConsumables`]): a station
@@ -2414,14 +2414,14 @@ mod tests {
             ItemRoleType::HullPlate,
             ItemRoleType::Medkit,
             ItemRoleType::Rations,
-            ItemRoleType::SalvagedParts,
+            ItemRoleType::Frame,
         ];
         let items = GameItems::new(
             goods
                 .iter()
                 .map(|role| (role.id(), ItemCategoryType::Raw))
                 .chain(
-                    ["Panel", "Nozzle", "WideBell", "Frame"]
+                    ["Panel", "Nozzle", "WideBell"]
                         .into_iter()
                         .map(|id| (id, ItemCategoryType::Parts)),
                 )
@@ -2525,7 +2525,7 @@ mod tests {
             ItemRoleType::HullPlate,
             ItemRoleType::Medkit,
             ItemRoleType::Rations,
-            ItemRoleType::SalvagedParts,
+            ItemRoleType::Frame,
         ];
         // Three bells are 1.5 t of a 1.505 t kit; the parts budget is 2 kg
         // per hull cell at advancement 0, so under 250 hull cells the bell's
@@ -2537,7 +2537,6 @@ mod tests {
                 .map(|role| (role.id(), ItemCategoryType::Raw, 1_000))
                 .chain([
                     ("Panel", ItemCategoryType::Parts, 1_000),
-                    ("Frame", ItemCategoryType::Parts, 1_000),
                     ("Nozzle", ItemCategoryType::Parts, 500_000),
                 ])
                 .map(|(id, category, mass_g)| ItemDesign {
@@ -2656,7 +2655,7 @@ mod tests {
                 ItemRoleType::HullPlate,
                 ItemRoleType::Medkit,
                 ItemRoleType::Rations,
-                ItemRoleType::SalvagedParts,
+                ItemRoleType::Frame,
             ]
             .iter()
             .map(|role| (role.id(), ItemCategoryType::Raw))

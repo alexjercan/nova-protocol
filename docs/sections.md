@@ -666,8 +666,8 @@ With a live dock to an unowned derelict or neutralized hull, Inventory
 shows Refurbish alongside Strip. The item list shows the whole cost;
 a short quantity reads `have/need`. No credits change hands. The work
 takes 3 game seconds per required item unit
-(`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts): 3 units take
-9 s, 7 units take 21 s. The quote, the countdown and a saved remainder use
+(`REFURBISHMENT_SECONDS_PER_UNIT` times the summed counts): a ship's
+10-unit minimum takes 30 s, a 7-unit station repair 21 s. The quote, the countdown and a saved remainder use
 this one rule. When you start, close Inventory to let the work run on the
 play clock. The wreck stays unowned until completion. A ship needs a free
 fleet slot: while both are taken, Refurbish reads `FLEET FULL`. Cancel,
@@ -679,8 +679,17 @@ prior removals stay.
 Refurbish restores the minimum working fit, not a factory hull. A ship
 needs a controller and enough thrust. A station needs a controller and
 serviceable berths. Missing required sections use their build parts;
-needed patches use plates. A sound abandoned fit takes a service part
-to commission. Unneeded damage, missing weapons, cargo, credits, and
+needed patches use plates. A ship is charged at least
+`REFURBISHMENT_SHIP_MIN_UNITS` (10) item units: when its real patches and
+replacements come to fewer, the plan adds one part at a time from
+`REFURBISHMENT_SHIP_BASKET` (Frame, Panel, Mechanism, Nozzle, then
+again) until it reaches 10. An intact ship pays 3 Frame, 3 Panel, 2
+Mechanism and 2 Nozzle. A larger repair is charged as it is. An intact
+station takes one Frame (`REFURBISHMENT_STATION_PART`) to commission; a
+station with real work pays that work alone. Every added part is a T1
+part a ship crafts from ore, and lint refuses a base catalog without a
+recipe for it. The plan ranks candidate fits by the reference price of
+this whole debit. Unneeded damage, missing weapons, cargo, credits, and
 salvage history stay. The hull keeps its id and ports and drops its
 faction identity.
 

@@ -19,6 +19,7 @@ pub mod prelude {
     pub use super::{
         plan_refurbishment_fit, restore_refurbished_hull, RefurbishmentFit,
         RefurbishmentSectionType, OWNED_SHIP_NAME, REFURBISHMENT_SECONDS_PER_UNIT,
+        REFURBISHMENT_SHIP_BASKET, REFURBISHMENT_SHIP_MIN_UNITS, REFURBISHMENT_STATION_PART,
     };
 }
 
@@ -48,6 +49,42 @@ pub enum RefurbishmentSectionType {
 /// Game seconds of work per required item unit. Three seconds a unit keeps a
 /// one-part commission short and makes a heavy rebuild visibly longer.
 pub const REFURBISHMENT_SECONDS_PER_UNIT: f64 = 3.0;
+
+/// The fewest item units a ship's refurbishment takes. A ship whose real
+/// patches and replacements come to fewer is topped up from
+/// [`REFURBISHMENT_SHIP_BASKET`]; a larger repair is charged as it is.
+pub const REFURBISHMENT_SHIP_MIN_UNITS: u32 = 10;
+
+/// The T1 parts that top up a ship's refurbishment, one each in turn. Each
+/// is a crafted role ([`ItemRoleType::crafted`]), so the base game keeps a
+/// recipe for it, and each comes from carried ore on any ship.
+pub const REFURBISHMENT_SHIP_BASKET: [ItemRoleType; 4] = [
+    ItemRoleType::Frame,
+    ItemRoleType::Panel,
+    ItemRoleType::Mechanism,
+    ItemRoleType::Nozzle,
+];
+
+/// The one part an intact station takes to commission. A station that
+/// needs any real work is charged that work alone.
+pub const REFURBISHMENT_STATION_PART: ItemRoleType = ItemRoleType::Frame;
+
+/// Add the commissioning parts to the real repair `parts`: a ship tops up
+/// to [`REFURBISHMENT_SHIP_MIN_UNITS`] from [`REFURBISHMENT_SHIP_BASKET`],
+/// an intact station takes one [`REFURBISHMENT_STATION_PART`].
+fn commission(parts: &mut BTreeMap<ItemDesignId, u32>, station: bool) {
+    if station {
+        if parts.is_empty() {
+            parts.insert(REFURBISHMENT_STATION_PART.into(), 1);
+        }
+        return;
+    }
+    let units: u32 = parts.values().sum();
+    let short = REFURBISHMENT_SHIP_MIN_UNITS.saturating_sub(units) as usize;
+    for role in REFURBISHMENT_SHIP_BASKET.iter().cycle().take(short) {
+        *parts.entry((*role).into()).or_default() += 1;
+    }
+}
 
 /// The name a refurbished ship carries in place of its wreck or job name,
 /// until the player renames it. A refurbished station takes
@@ -314,16 +351,15 @@ pub fn plan_refurbishment_fit(
                 _ => {}
             }
         }
+        // Rank on the whole debit, commissioning included, so a cheap
+        // repair topped up to the minimum is weighed as it will be charged.
+        commission(&mut parts, station);
         let cost = price(items, &parts);
         if best.as_ref().is_none_or(|(old, _, _, _)| cost < *old) {
             best = Some((cost, work, parts, systems));
         }
     }
-    let (_, work, mut parts, systems) = best?;
-    // Intact but abandoned fits still need a service part for commissioning.
-    if parts.is_empty() {
-        parts.insert(ItemRoleType::SalvagedParts.into(), 1);
-    }
+    let (_, work, parts, systems) = best?;
     Some(RefurbishmentFit {
         work,
         parts,
@@ -460,11 +496,54 @@ mod tests {
 
     #[test]
     fn work_time_grows_with_required_units_not_item_types() {
-        let one = fit(&[(ItemRoleType::SalvagedParts, 1)]);
+        let one = fit(&[(REFURBISHMENT_STATION_PART, 1)]);
         let small = fit(&[(ItemRoleType::HullPlate, 3)]);
         let large = fit(&[(ItemRoleType::HullPlate, 12)]);
         assert_eq!(one.seconds(), 3.0, "a commission part alone");
         assert_eq!(small.seconds(), 9.0);
         assert_eq!(large.seconds(), 36.0, "one item type, four times the units");
+    }
+
+    fn commissioned(parts: &[(ItemRoleType, u32)], station: bool) -> Vec<(&'static str, u32)> {
+        let mut parts = fit(parts).parts;
+        commission(&mut parts, station);
+        ItemRoleType::ALL
+            .into_iter()
+            .filter_map(|role| Some((role.id(), *parts.get(&ItemDesignId::from(role))?)))
+            .collect()
+    }
+
+    #[test]
+    fn a_ship_tops_up_to_ten_units_and_a_station_takes_one_frame_only_when_intact() {
+        assert_eq!(
+            commissioned(&[], false),
+            [("Frame", 3), ("Panel", 3), ("Mechanism", 2), ("Nozzle", 2)],
+            "an intact ship takes the whole basket"
+        );
+        assert_eq!(
+            commissioned(
+                &[(ItemRoleType::HullPlate, 2), (ItemRoleType::Panel, 1)],
+                false
+            ),
+            [
+                ("HullPlate", 2),
+                ("Frame", 2),
+                ("Panel", 3),
+                ("Mechanism", 2),
+                ("Nozzle", 1)
+            ],
+            "a small repair keeps every real part and tops up the rest"
+        );
+        assert_eq!(
+            commissioned(&[(ItemRoleType::HullPlate, 12)], false),
+            [("HullPlate", 12)],
+            "a large repair is charged as it is"
+        );
+        assert_eq!(commissioned(&[], true), [("Frame", 1)]);
+        assert_eq!(
+            commissioned(&[(ItemRoleType::Mechanism, 2)], true),
+            [("Mechanism", 2)],
+            "a station is charged its real work alone"
+        );
     }
 }

@@ -40,7 +40,7 @@
                 reward_cr: 180,
             ),
             Procure(
-                item: "SalvagedParts",
+                item: "Frame",
                 count: 3,
                 reward_cr: 150,
             ),
@@ -68,10 +68,10 @@
                 limit_cr: 22,
             ),
             (
-                item: "SalvagedParts",
+                item: "Frame",
                 side: Buy,
                 quantity: 4,
-                limit_cr: 180,
+                limit_cr: 150,
             ),
             (
                 item: "WaterIce",
@@ -98,10 +98,10 @@
         ],
         trades: [
             (
-                item: "SalvagedParts",
+                item: "Frame",
                 side: Sell,
                 quantity: 6,
-                limit_cr: 45,
+                limit_cr: 37,
             ),
             (
                 item: "UnmarkedCores",

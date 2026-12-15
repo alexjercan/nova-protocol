@@ -45,7 +45,7 @@ const CREDITS: u32 = 5_000;
 const STOCK: [(ItemRoleType, u32); 3] = [
     (ItemRoleType::HullPlate, 8),
     (ItemRoleType::Rations, 20),
-    (ItemRoleType::SalvagedParts, 10),
+    (ItemRoleType::Frame, 10),
 ];
 
 /// What a sandbox station says about itself in a picker.

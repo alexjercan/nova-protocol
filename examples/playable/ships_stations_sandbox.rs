@@ -58,7 +58,7 @@
 //! both themes (`ships-polish-all-<theme>.png`,
 //! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
 //! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, opens Add item and closes
-//! it with Escape (no change), puts Salvaged parts back with a search and a
+//! it with Escape (no change), puts Frame back with a search and a
 //! pick (kept at 10), puts the Home Lighter back on Patrol and Moves it to OUTPOST. Then it
 //! walks Job by clicks: the Home Hauler to Fleet, Idle at HOME, onto Trade, and
 //! shoots each in both themes
@@ -210,7 +210,7 @@ mod smoke {
     const TRADER_SHOT: &str = "ships-trader-game.png";
     const IDLE_SHOT: &str = "ships-idle-game.png";
     /// The item the walk takes off HOME's Trade targets and puts back.
-    const REMOVED_ITEM: &str = "SalvagedParts";
+    const REMOVED_ITEM: &str = "Frame";
     /// The themes the removed row is shot on, by id and file tag.
     const THEMES: [(&str, &str); 2] = [
         (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),
@@ -389,7 +389,7 @@ mod smoke {
         let before = Arc::new(Mutex::new(Vec::<(String, u32)>::new()));
         let remove = format!("{SHIPS_TARGET_REMOVE_PREFIX}{REMOVED_ITEM}");
         let mut script = script.click_named(
-            "ships stations sandbox: Remove Salvaged parts from HOME's targets",
+            "ships stations sandbox: Remove Frame from HOME's targets",
             &remove,
             when(|world| !listed(world)),
             BEAT_SECS,
@@ -410,7 +410,7 @@ mod smoke {
                     "ships_stations_sandbox: the Trade targets table keeps its Add item button"
                 );
                 info!(
-                    "ships_stations_sandbox: PASS Remove takes Salvaged parts off HOME's \
+                    "ships_stations_sandbox: PASS Remove takes Frame off HOME's \
                      target list"
                 );
             })
@@ -476,7 +476,7 @@ mod smoke {
                 move |world: &mut World| {
                     assert!(
                         !listed(world),
-                        "ships_stations_sandbox: Escape on Add item keeps Salvaged parts off the list"
+                        "ships_stations_sandbox: Escape on Add item keeps Frame off the list"
                     );
                     assert_eq!(
                         keep_snapshot(world),
@@ -502,14 +502,13 @@ mod smoke {
                 ui_node_present(pick.clone()),
                 BEAT_SECS,
             )
-            // Salvaged parts is past the list's first ten rows; the search
-            // brings it to the top.
-            .step("ships stations sandbox: search Salvaged parts")
-            .on_enter(type_text("Salvaged"))
+            // The search brings Frame to the top of the list.
+            .step("ships stations sandbox: search Frame")
+            .on_enter(type_text("Frame"))
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "ships stations sandbox: pick Salvaged parts",
+                "ships stations sandbox: pick Frame",
                 &pick,
                 when(listed),
                 BEAT_SECS,
@@ -526,7 +525,7 @@ mod smoke {
                             .and_then(|books| books.keep.get(&ItemDesignId::from(REMOVED_ITEM)))
                             .copied(),
                         Some(KEEP_ADD_COUNT),
-                        "ships_stations_sandbox: the pick keeps Salvaged parts at {KEEP_ADD_COUNT}"
+                        "ships_stations_sandbox: the pick keeps Frame at {KEEP_ADD_COUNT}"
                     );
                     let mut expected = before.lock().unwrap().clone();
                     expected.push((REMOVED_ITEM.to_string(), KEEP_ADD_COUNT));
@@ -534,7 +533,7 @@ mod smoke {
                     assert_eq!(
                         keep_snapshot(world),
                         expected,
-                        "ships_stations_sandbox: the pick changes only Salvaged parts"
+                        "ships_stations_sandbox: the pick changes only Frame"
                     );
                     assert!(
                         !has_node(world, &pick),
@@ -546,7 +545,7 @@ mod smoke {
                         "ships_stations_sandbox: Add item puts the row back: {targets:?}"
                     );
                     info!(
-                        "ships_stations_sandbox: PASS Add item pick keeps Salvaged parts at \
+                        "ships_stations_sandbox: PASS Add item pick keeps Frame at \
                          {KEEP_ADD_COUNT}, closes the popup and puts the row back"
                     );
                 }

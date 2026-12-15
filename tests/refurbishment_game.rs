@@ -6,6 +6,11 @@
 //! drives the claimed ship through the Ships pane. `station` claims a staged
 //! combat station, freezes and thaws it, then claims a derelict ship and
 //! assigns it to the claimed station from the Ships pane.
+//!
+//! `NOVA_REFURBISHMENT_PRIOR_SAVE` may name a world folder saved by an earlier
+//! build. Before the walk the driver checks a copy with the real Load check and
+//! logs the refusal, then checks it again with the current catalog digest
+//! written into the copy's header, to show which state item the catalog lacks.
 #![cfg(feature = "debug")]
 #![feature(custom_test_frameworks)]
 #![test_runner(run)]
@@ -166,6 +171,73 @@ fn press(world: &mut World) {
     world.flush();
 }
 
+/// Check a copy of the prior-build world in `prior` against the loaded
+/// content, as the Load list does, once as saved and once with the current
+/// catalog digest. Both must refuse; neither substitutes an item.
+fn check_prior_save(world: &World, walk: &Walk, prior: &std::path::Path) {
+    let root = walk.path.join("prior");
+    let check = |slug: &str| {
+        check_world(
+            &root,
+            slug,
+            world.resource::<LoadedSectionPacks>(),
+            world.resource::<GameStartRoles>(),
+            world.resource::<GameItems>(),
+            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            world.resource::<GameShipDesigns>(),
+            world.resource::<GameTradeProfiles>(),
+            world.resource::<GameRecipes>(),
+            world.resource::<GameConsumables>(),
+            world.resource::<GameEncounters>(),
+            world.resource::<GameResearchTree>(),
+        )
+    };
+    let copy = |slug: &str| {
+        let to = root.join(slug);
+        std::fs::create_dir_all(&to).unwrap();
+        for file in std::fs::read_dir(prior).unwrap() {
+            let file = file.unwrap();
+            if file.file_name() != "world.lock" {
+                std::fs::copy(file.path(), to.join(file.file_name())).unwrap();
+            }
+        }
+        to
+    };
+    copy("as-saved");
+    let refusal = check("as-saved").expect_err("the prior catalog refuses");
+    assert!(
+        matches!(refusal, WorldRefusal::Catalog { .. }),
+        "{refusal:?}"
+    );
+    info!("PROOF prior save as saved: {refusal:?}");
+
+    let forced = copy("current-digest");
+    let header = std::fs::read_to_string(forced.join("world.ron")).unwrap();
+    let digest = world.resource::<LoadedSectionPacks>().digest.0;
+    let header: String = header
+        .lines()
+        .map(|line| {
+            if line.trim_start().starts_with("catalog:") {
+                format!("    catalog: {digest},")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(forced.join("world.ron"), header).unwrap();
+    let refusal = check("current-digest").expect_err("the removed item refuses");
+    let WorldRefusal::Unreadable(reason) = &refusal else {
+        panic!("{refusal:?}")
+    };
+    assert!(reason.contains("unknown item 'SalvagedParts'"), "{reason}");
+    assert!(world
+        .resource::<GameItems>()
+        .get(&ItemDesignId::from("SalvagedParts"))
+        .is_none());
+    info!("PROOF prior save with the current digest: {reason}");
+}
+
 fn read_checkpoint(
     world: &World,
     path: &std::path::Path,
@@ -324,6 +396,12 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 quote.fit.seconds(),
                 REFURBISHMENT_SECONDS_PER_UNIT * f64::from(quote.fit.units())
             );
+            if !walk.station || walk.tag == "assign" {
+                assert!(
+                    quote.fit.units() >= REFURBISHMENT_SHIP_MIN_UNITS,
+                    "a ship pays the minimum"
+                );
+            }
             info!(
                 "PROOF {} quote: {} units, {} s work, {materials_cr} cr of material at reference ask / {design_cr} cr full authored build, {:?}",
                 walk.tag,
@@ -629,6 +707,9 @@ fn step(world: &mut World) {
         let next = match phase {
             0 => {
                 if !stage::window_settled(world) || world.get::<DockedShip>(payer).is_none() { return; }
+                if let Ok(prior) = std::env::var("NOVA_REFURBISHMENT_PRIOR_SAVE") {
+                    check_prior_save(world, &walk, std::path::Path::new(&prior));
+                }
                 world.trigger(DockingReleaseRequest { entity: payer });
                 1
             }
