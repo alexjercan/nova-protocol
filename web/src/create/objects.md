@@ -258,12 +258,10 @@ id or authored inline.
 | `lootable` | bool | required | `true` lets a ship docked to this one Take from its inventory although it was never neutralized: a derelict. `false` allows Take only once it is neutralized. Give is always allowed |
 | `credits` | whole number | required | the credits the ship holds at spawn. A docked player Buys from and Sells to any ship that is neither neutralized nor lootable, paid from these real credits. Base content gives a live ship `2000` and a derelict `0` |
 
-`design = inline(..)` carries the same fields a [ship design](../ships/) does
-- `sections` and `presentation`. Author one for a genuine one-off (a
-scripted battery that is a single torpedo tube); anything a second scenario
-would spawn belongs in the ship catalog. An inline design takes no
-`section_patches`: it is already this spawn's own, so anything a patch would
-say it can simply say.
+`design = inline(..)` carries the section list and required `voice` for a
+[one-off hull](../ships/#one-off-designs). It takes no `section_patches`.
+The optional `look` goes on the spawn, not the design. Omit it for a bare
+hull, or set `look = { style = "base/armoured" }` next to `design`.
 
 ### Capabilities
 
@@ -478,7 +476,7 @@ kind = spaceship(
         source = prototype(id = "base/torpedo_section"),
       },
     ],
-    presentation = {},
+    voice = { warn_hull_fraction = 0.0 },
   ),
   controller = none,
   initial_velocity = (0, 0, 0),

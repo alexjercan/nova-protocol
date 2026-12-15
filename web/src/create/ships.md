@@ -144,7 +144,7 @@ kind = spaceship(
         source = prototype(id = "base/torpedo_section"),
       },
     ],
-    presentation = {},
+    voice = { warn_hull_fraction = 0.0 },
   ),
   controller = none,
   initial_velocity = (0, 0, 0),
@@ -154,10 +154,15 @@ kind = spaceship(
 )
 ```
 
-`inline(..)` holds the section list and the presentation of this spawn
-alone. Use it for a scripted battery that is a single tube or a derelict that
-is five plates; anything a second scenario would spawn belongs in the
-catalog. It takes no `section_patches`: it is already this spawn's own.
+`inline(..)` holds the section list and requires a `voice` with a
+`warn_hull_fraction`. `0.0` disables the hull alarm. Omitted sound fields
+are silent. The optional `look` belongs on `spaceship(..)`, next to `design`;
+for example, `look = { style = "base/armoured" }`. With no `look`, the hull
+is bare.
+
+Use an inline design for a scripted battery that is a single tube or a
+derelict that is five plates. Anything a second scenario would spawn belongs
+in the catalog. An inline design takes no `section_patches`.
 
 ## Overlay and lint
 
