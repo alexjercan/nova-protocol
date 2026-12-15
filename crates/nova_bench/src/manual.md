@@ -43,7 +43,7 @@ its scenario id or its AI target.
 - `pane`: only while the Tab interface is open. `shown` is the pane on
   screen; `tabs` gives each tab's button name; `inputs` gives the wire
   names that act on it. `jobs`, `inventory`, `hull`, `ships`, `stations`,
-  `production`, `research` and `factions` carry what those panes show:
+  `production`, `research`, `factions` and `map` carry what those panes show:
   each row's and each verb's `button` (a `ui.targets` name), and each
   verb's `state` with its `tag` and `hint`. A verb whose state reads
   refused has no button: its cause word stands in its place. A select's
@@ -70,7 +70,12 @@ its scenario id or its AI target.
   met that its `relation` filter shows; a click on a row picks it. `detail`
   is the picked one's Neighbours with their relations and, for an Enemy,
   the Ceasefire price and verb, live wherever you are while you hold the
-  price.
+  price. `map` is the Map's `view` (Local or Sectors), its `switch` and
+  `reframe` buttons and, in Sectors, the `layer` stepper. `detail` is your
+  pick as the panel prints it, `null` with nothing picked: its head, its
+  `facts` and, for a Sectors cell, its charted `stations` (a click on a
+  row picks that station) and held `jobs`. `destination` names your GOTO;
+  `verbs` hold Stop and Go to.
 - `ui.computer`: only while the command prompt is open. `prompt` and
   `cursor` are the line you are typing; `scrollback` is every row on the
   screen, oldest first, as `{kind, text}`.

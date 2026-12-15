@@ -25,6 +25,68 @@ use crate::{
     pane::ActionCue,
 };
 
+/// The Local / Sectors switch's options: `true` for Sectors, the label and
+/// the option's `Name`. Local is first, so `usize::from(sectors)` indexes
+/// a view's option.
+pub(crate) const MAP_VIEW_OPTIONS: [(bool, &str, &str); 2] = [
+    (false, "Local", "MapViewLocal"),
+    (true, "Sectors", "MapViewSectors"),
+];
+/// The layer stepper's buttons: the step, the glyph, the action its key
+/// chip names and the button's `Name`.
+pub(crate) const MAP_LAYER_STEPS: [(i32, &str, &str, &str); 2] = [
+    (-1, "-", "map_layer_down", "MapLayerDown"),
+    (1, "+", "map_layer_up", "MapLayerUp"),
+];
+/// The `Name` of the Reframe button.
+pub(crate) const MAP_REFRAME: &str = "MapReframe";
+/// The `Name` of the Go to button.
+pub(crate) const MAP_GOTO: &str = "MapGoto";
+/// The Go to button's word.
+pub(crate) const GOTO_VERB: &str = "Go to";
+/// The `Name` of the Stop button.
+pub(crate) const MAP_CANCEL: &str = "MapCancel";
+/// The Stop button's word.
+pub(crate) const STOP_VERB: &str = "Stop";
+
+/// The layer stepper's number: `Layer -2`.
+pub(crate) fn layer_words(layer: i32) -> String {
+    format!("Layer {layer}")
+}
+
+/// The overlay controls as last shown
+/// ([`sync_map_view_controls`](super::sync_map_view_controls)).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct MapViewControls {
+    /// The Local / Sectors switch shows.
+    pub(crate) switch: bool,
+    /// The layer stepper's focused layer, while the stepper shows.
+    pub(crate) layer: Option<i32>,
+}
+
+/// The panel foot as last written
+/// ([`update_map_panel`](super::update_map_panel)).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MapFoot {
+    /// The destination line: `GOTO ENEMY-1  500 m`; empty with no GOTO.
+    pub(crate) destination: String,
+    /// The Go to button's gate.
+    pub(crate) goto: VerbGate,
+    /// The Stop button's gate.
+    pub(crate) stop: VerbGate,
+}
+
+impl Default for MapFoot {
+    /// The foot as spawned: no GOTO flown and nothing picked.
+    fn default() -> Self {
+        Self {
+            destination: String::new(),
+            goto: VerbGate::Hidden,
+            stop: VerbGate::Hidden,
+        }
+    }
+}
+
 /// The map pane's viewport node (holds the RTT image + blip children).
 #[derive(Component)]
 pub(crate) struct MapViewportMarker;
@@ -165,21 +227,22 @@ pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, _icons: &Interf
                     .with_children(|verbs| {
                         // Hidden at spawn: the map opens with no GOTO flown
                         // and nothing picked.
+                        let foot = MapFoot::default();
                         verbs
                             .spawn((
                                 MapCancelButton,
-                                Name::new("MapCancel"),
-                                button(ButtonSpec::control("Stop")),
-                                VerbGate::Hidden,
+                                Name::new(MAP_CANCEL),
+                                button(ButtonSpec::control(STOP_VERB)),
+                                foot.stop,
                             ))
                             .observe(on_map_cancel_button);
                         verbs
                             .spawn((
                                 MapGotoButton,
                                 MapKeyChip("map_goto"),
-                                Name::new("MapGoto"),
-                                button(ButtonSpec::control("Go to").primary().key("")),
-                                VerbGate::Hidden,
+                                Name::new(MAP_GOTO),
+                                button(ButtonSpec::control(GOTO_VERB).primary().key("")),
+                                foot.goto,
                             ))
                             .observe(on_map_goto_button);
                     });
@@ -230,10 +293,7 @@ pub(crate) fn spawn_map_overlays(
             segmented_container(),
         ))
         .with_children(|seg| {
-            for (sectors, label, name) in [
-                (false, "Local", "MapViewLocal"),
-                (true, "Sectors", "MapViewSectors"),
-            ] {
+            for (sectors, label, name) in MAP_VIEW_OPTIONS {
                 seg.spawn((
                     MapViewOption(sectors),
                     Name::new(name),
@@ -261,15 +321,12 @@ pub(crate) fn spawn_map_overlays(
             },
         ))
         .with_children(|layers| {
-            for (step, glyph, action, name) in [
-                (-1, "-", "map_layer_down", "MapLayerDown"),
-                (1, "+", "map_layer_up", "MapLayerUp"),
-            ] {
+            for (step, glyph, action, name) in MAP_LAYER_STEPS {
                 if step > 0 {
                     layers.spawn((
                         MapLayerText,
                         Name::new("MapLayer"),
-                        text("Layer 0", TextRole::Value),
+                        text(layer_words(0), TextRole::Value),
                     ));
                 }
                 layers
@@ -284,7 +341,7 @@ pub(crate) fn spawn_map_overlays(
             }
         });
         bar.spawn((
-            Name::new("MapReframe"),
+            Name::new(MAP_REFRAME),
             button(ButtonSpec::control("Reframe")),
         ))
         .observe(on_map_reframe_button);
@@ -471,6 +528,15 @@ pub(crate) struct MapRuntime {
     /// The last action result's cue: a GOTO or view key press the map
     /// refuses.
     pub(crate) cue: ActionCue,
+    /// The detail body as last built: what it was built for and the pick it
+    /// shows, `None` with nothing picked
+    /// ([`update_map_detail`](super::update_map_detail)). `None` while the
+    /// panel stands no body.
+    pub(crate) built: Option<(super::MapDetailBuild, Option<super::PickView>)>,
+    /// The overlay controls as last shown.
+    pub(crate) controls: MapViewControls,
+    /// The panel foot as last written.
+    pub(crate) foot: MapFoot,
 }
 
 #[cfg(test)]

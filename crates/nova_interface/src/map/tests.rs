@@ -4296,3 +4296,230 @@ fn the_map_camera_keeps_its_up_at_both_poles_and_turns_with_yaw_there() {
         assert!(jump < 0.01, "theta {theta}: {jump} rad across the plane");
     }
 }
+
+/// The Map pane open on its Local view in a streamed world, with its panel,
+/// its overlays and the systems that fill them: the player at the origin
+/// and a raider 50 units ahead that the player does not own, with an id and
+/// a health pool of its own.
+fn observed_map_rig() -> (PanePointerRig, Entity) {
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.add_plugins((StatesPlugin, nova_ui::NovaUiPlugin));
+    app.insert_state(PauseStates::Interface);
+    app.insert_resource(InterfacePaneType::Map);
+    nova_gameplay::test_support::show_every_interface_feature(app);
+    app.register_input_actions(crate::bindings::interface_bindings());
+    app.insert_resource(CHART_EDGE);
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<MapRuntime>();
+    app.init_resource::<Chart>();
+    app.init_resource::<Jobs>();
+    app.init_resource::<Encounters>();
+    app.init_resource::<NovaOsCloseTransition>();
+    detail_resources(app);
+    app.add_systems(
+        Update,
+        (
+            assign_map_contact_codes,
+            map_input,
+            sync_map_view_controls,
+            update_map_detail,
+            update_map_panel,
+        )
+            .chain(),
+    );
+    let content = rig.content_root;
+    app.world_mut()
+        .commands()
+        .entity(content)
+        .with_children(|content| {
+            spawn_map_overlays(content, |_| {});
+            spawn_map_panel(content, &InterfaceIcons::blank());
+        });
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        GlobalTransform::default(),
+        Name::new("NOVA"),
+    ));
+    let raider = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            Allegiance::Enemy,
+            EntityId::new("raider_seven"),
+            Health {
+                current: 37.5,
+                max: 120.0,
+            },
+            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
+            Name::new("RAIDER"),
+        ))
+        .id();
+    app.world_mut().resource_mut::<MapRuntime>().active = true;
+    settle(app);
+    (rig, raider)
+}
+
+/// The pane's block of the player view.
+fn map_export(app: &mut App) -> crate::observe::MapPaneView {
+    crate::observe::observe_pane(app.world_mut())
+        .expect("the Map pane is shown")
+        .map
+        .expect("the Map block")
+}
+
+/// The player view's Map block is what the pane drew for a Local pick with
+/// a GOTO flying: the Local option lit on the switch, Reframe, no layer
+/// stepper, the pick's head and key values as the panel built and printed
+/// them, the destination line, and Stop and Go to ready on their buttons.
+#[test]
+fn the_map_export_reads_a_local_pick_and_its_goto_as_the_panel_draws_them() {
+    use crate::observe::{FactView, VerbStateType};
+
+    let (mut rig, raider) = observed_map_rig();
+    let app = &mut rig.app;
+    {
+        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+        runtime.selected = Some(raider);
+        runtime.goto_requested = true;
+    }
+    settle(app);
+
+    let map = map_export(app);
+    assert_eq!(map.view, "Local");
+    let switch: Vec<(&str, &str, bool)> = map
+        .switch
+        .iter()
+        .map(|option| {
+            (
+                option.label.as_str(),
+                option.button.as_str(),
+                option.selected,
+            )
+        })
+        .collect();
+    assert_eq!(
+        switch,
+        [
+            ("Local", "MapViewLocal", true),
+            ("Sectors", "MapViewSectors", false)
+        ]
+    );
+    for option in &map.switch {
+        let node = named(app.world_mut(), &option.button)
+            .unwrap_or_else(|| panic!("{} is drawn", option.button));
+        assert_eq!(app.world().get::<Selected>(node).is_some(), option.selected);
+    }
+    assert_eq!(map.reframe, "MapReframe");
+    named(app.world_mut(), &map.reframe).expect("Reframe is drawn");
+    assert_eq!(map.layer, None, "the Local view shows no layer stepper");
+
+    let model = app
+        .world()
+        .resource::<MapRuntime>()
+        .built
+        .clone()
+        .and_then(|(_, pick)| pick)
+        .expect("the panel built the raider's pick");
+    let detail = map.detail.clone().expect("the raider is picked");
+    assert_eq!(detail, model.observe());
+    let fact = |label: &str, value: &str, unit: &str| FactView {
+        label: label.to_string(),
+        value: value.to_string(),
+        unit: unit.to_string(),
+        note: String::new(),
+    };
+    assert_eq!(
+        (
+            detail.icon,
+            detail.title.as_str(),
+            detail.faction.as_deref(),
+            detail.sub.as_deref(),
+            detail.facts.clone(),
+        ),
+        (
+            "Ship",
+            "RAIDER",
+            None,
+            Some("ENEMY-1"),
+            vec![fact("Status", "Live", ""), fact("Distance", "500", "m")],
+        )
+    );
+    let texts = detail_texts(app.world_mut());
+    for printed in ["RAIDER", "ENEMY-1", "Status", "Live", "Distance", "500"] {
+        assert!(
+            texts.iter().any(|text| text == printed),
+            "{printed} in {texts:?}"
+        );
+    }
+
+    assert_eq!(
+        map.destination.as_deref(),
+        Some(destination_text(app.world_mut()).as_str())
+    );
+    assert_eq!(map.destination.as_deref(), Some("GOTO ENEMY-1  500 m"));
+    let verbs: Vec<(&str, Option<&str>, VerbStateType)> = map
+        .verbs
+        .iter()
+        .map(|verb| (verb.verb, verb.button.as_deref(), verb.state))
+        .collect();
+    assert_eq!(
+        verbs,
+        [
+            ("Stop", Some("MapCancel"), VerbStateType::Ready),
+            ("Go to", Some("MapGoto"), VerbStateType::Ready),
+        ]
+    );
+    for verb in &map.verbs {
+        let button = verb.button.as_deref().expect("a foot verb has a button");
+        let node = named(app.world_mut(), button).unwrap_or_else(|| panic!("{button} is drawn"));
+        assert_eq!(app.world().get::<VerbGate>(node), Some(&VerbGate::Ready));
+    }
+}
+
+/// With nothing picked the Map block's detail is empty, as the body is: no
+/// head, no key values, no destination and neither foot verb.
+#[test]
+fn the_map_export_with_nothing_picked_has_an_empty_detail_and_no_verb() {
+    let (mut rig, _) = observed_map_rig();
+    let app = &mut rig.app;
+    let map = map_export(app);
+    assert_eq!(
+        (map.view, map.detail, map.destination, map.verbs),
+        ("Local", None, None, Vec::new())
+    );
+    let texts = detail_texts(app.world_mut());
+    assert!(texts.is_empty(), "the body is empty: {texts:?}");
+    for button in ["MapGoto", "MapCancel"] {
+        let node = named(app.world_mut(), button).unwrap_or_else(|| panic!("{button} stands"));
+        assert_eq!(app.world().get::<VerbGate>(node), Some(&VerbGate::Hidden));
+    }
+}
+
+/// A pick of a hull the player does not own names it by its map code and
+/// the words the panel prints: its id, its entity and its health, which the
+/// panel does not print, appear nowhere in the block.
+#[test]
+fn a_non_owned_pick_exports_no_id_entity_or_health() {
+    let (mut rig, raider) = observed_map_rig();
+    let app = &mut rig.app;
+    app.world_mut().resource_mut::<MapRuntime>().selected = Some(raider);
+    settle(app);
+    let map = map_export(app);
+    assert_eq!(
+        map.detail.as_ref().and_then(|detail| detail.sub.as_deref()),
+        Some("ENEMY-1")
+    );
+    let block = format!("{map:?}");
+    for unseen in [
+        "raider_seven".to_string(),
+        "37.5".to_string(),
+        "120".to_string(),
+        "Health".to_string(),
+        format!("{raider}"),
+        raider.to_bits().to_string(),
+    ] {
+        assert!(!block.contains(&unseen), "{unseen} in {block}");
+    }
+}

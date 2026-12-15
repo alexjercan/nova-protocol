@@ -15,7 +15,8 @@
 //! names an entity.
 //!
 //! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships,
-//! Stations, Production, Research and Factions. Every other pane reports
+//! Stations, Production, Research, Factions and Map (its view, overlay
+//! controls, pick detail and foot). Every other pane reports
 //! only that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
@@ -39,8 +40,9 @@ pub mod prelude {
         HireOfferView, HoldCategoryView, HoldSummaryView, HullCataloguePageView, HullPaneView,
         HullSectionsPageView, HullSummaryView, InputHandleView, InventoryDetailView,
         InventoryPaneView, ItemListView, ItemRowView, JobOfferView, JobsPaneView, KeybindView,
-        OptionView, OwnedStationView, PaneTabView, PaneView, PartDetailView, PartRowView,
-        PickedItemView, ProductionAddView, ProductionCardView, ProductionDetailView,
+        MapCellJobView, MapDetailView, MapHeldJobView, MapLayerView, MapPaneView,
+        MapStationRowView, OptionView, OwnedStationView, PaneTabView, PaneView, PartDetailView,
+        PartRowView, PickedItemView, ProductionAddView, ProductionCardView, ProductionDetailView,
         ProductionNeedView, ProductionPaneView, ProductionRecipeRowView, ProductionRowView,
         RepairFormView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
         ResearchNodeView, ResearchPaneView, ResearchPlayerView, ResearchQueueView,
@@ -77,6 +79,9 @@ pub struct PaneView {
     pub research: Option<ResearchPaneView>,
     /// The Factions pane, while it is shown and built.
     pub factions: Option<FactionsPaneView>,
+    /// The Map pane's view, overlay controls, detail panel and foot, while
+    /// it is shown and built.
+    pub map: Option<MapPaneView>,
 }
 
 /// One title-row tab.
@@ -1337,6 +1342,107 @@ pub struct FactionCeasefireView {
     pub verb: VerbView,
 }
 
+/// The Map pane: the view it shows, its overlay controls, the detail panel
+/// for the player's pick and the panel foot. The contacts and their codes
+/// are the player view's `contacts`, not this block's.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapPaneView {
+    /// The view that shows: `Local` or `Sectors`.
+    pub view: &'static str,
+    /// The Local / Sectors switch; empty while it is hidden, in a scene
+    /// with no streamed world.
+    pub switch: Vec<OptionView>,
+    /// The Reframe button's `Name`.
+    pub reframe: String,
+    /// The layer stepper, shown in the Sectors view of a world with more
+    /// than one layer only.
+    pub layer: Option<MapLayerView>,
+    /// The detail panel for the player's pick; `None` with nothing picked:
+    /// the body is empty.
+    pub detail: Option<MapDetailView>,
+    /// The foot's destination line, `GOTO ENEMY-1  500 m` or `GOTO LOST`;
+    /// `None` while no GOTO flies.
+    pub destination: Option<String>,
+    /// The foot's verbs, left to right: Stop while a GOTO flies, then Go to
+    /// while the pick has a place to fly to.
+    pub verbs: Vec<VerbView>,
+}
+
+/// The layer stepper: `-`, the focused layer and `+`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapLayerView {
+    /// The focused layer as printed: `Layer -2`.
+    pub layer: String,
+    /// The `-` button's `Name`.
+    pub down: String,
+    /// The `+` button's `Name`.
+    pub up: String,
+}
+
+/// The Map detail panel for one pick, as printed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapDetailView {
+    /// The kind of the icon that leads the head: `Ship`, `Station`,
+    /// `Asteroid`, `Sector`.
+    pub icon: &'static str,
+    /// The head's title: a body's name, a charted station's `STN-n` when
+    /// the chart knows no name, or a cell's coordinates `4, -2, 0`.
+    pub title: String,
+    /// The dim words before the title: a body's faction, `Lux /`.
+    pub faction: Option<String>,
+    /// The dim words after the title: a body's map code, or a cell's class.
+    /// A body a held job marks shows its `JOB-n` in `job` instead.
+    pub sub: Option<String>,
+    /// A cell's `Not visited` chip.
+    pub chip: Option<&'static str>,
+    /// The key values: Status, Distance, then Closing or Opening.
+    pub facts: Vec<FactView>,
+    /// The held job a body pick shows under its key values.
+    pub job: Option<MapHeldJobView>,
+    /// A Sectors cell's charted stations, in found order.
+    pub stations: Vec<MapStationRowView>,
+    /// A Sectors cell's held jobs.
+    pub jobs: Vec<MapCellJobView>,
+}
+
+/// The held job block of a body a held job marks.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapHeldJobView {
+    /// `JOB-n`.
+    pub code: String,
+    /// The kind word: `Delivery`.
+    pub kind: &'static str,
+    /// `Assigned`, or `Done` once only the hand-in is left.
+    pub state: &'static str,
+    /// The job's objective line.
+    pub objective: String,
+    /// Reward, then Hand in at.
+    pub facts: Vec<FactView>,
+}
+
+/// One charted station row of a Sectors cell; a click selects the station.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapStationRowView {
+    /// The row's `Name`.
+    pub row: String,
+    /// `STN-n`.
+    pub code: String,
+    /// The name the chart knows, as printed; `None`: the row reads its code
+    /// alone.
+    pub name: Option<String>,
+}
+
+/// One held job row of a Sectors cell. The row takes no click.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MapCellJobView {
+    /// `JOB-n  title`.
+    pub title: String,
+    /// `Assigned`, or `Done` once only the hand-in is left.
+    pub state: &'static str,
+    /// The row the Jobs pane's Show on map lit.
+    pub lit: bool,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -1386,6 +1492,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let factions = (pane == InterfacePaneType::Factions)
         .then(|| crate::factions::observe_factions(world))
         .flatten();
+    let map = (pane == InterfacePaneType::Map)
+        .then(|| crate::map::observe_map(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -1398,6 +1507,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         production,
         research,
         factions,
+        map,
     })
 }
 

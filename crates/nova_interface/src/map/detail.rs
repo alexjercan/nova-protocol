@@ -33,7 +33,9 @@
 //! nothing picked the body is empty in either view.
 //!
 //! The sim is paused while the interface shows, so every value is static:
-//! the body is respawned only when what it reads differs ([`PickView`]).
+//! the body is respawned only when what it reads differs ([`PickView`]), and
+//! [`MapRuntime`]'s `built` keeps the pick it drew, which the player view
+//! reads ([`PickView::observe`]).
 //!
 //! Touch this module when changing what the detail panel shows for a pick.
 
@@ -57,6 +59,7 @@ use super::{app::*, contacts::*, *};
 use crate::{
     icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
     jobs::hand_in_name,
+    observe::{FactView, MapCellJobView, MapDetailView, MapHeldJobView, MapStationRowView},
 };
 
 /// The job table's columns of a Sectors cell: the kind icon and the job,
@@ -195,6 +198,111 @@ pub(crate) struct PickView {
     jobs: Vec<MarkJobRowView>,
     /// The live body the image well films; none: the well shows the icon.
     picture: Option<Entity>,
+}
+
+/// A pick's head words as drawn after its icon.
+struct PickHeadWords<'a> {
+    /// The title: a body's name, a charted station's code when the chart
+    /// knows no name, or a cell's coordinates.
+    title: &'a str,
+    /// The dim words before the title: a body's `Faction /`.
+    before: Option<String>,
+    /// The dim words after the title: a body's map code or a cell's class.
+    after: Option<String>,
+    /// A cell's Not visited chip.
+    chip: Option<(&'static str, StateChipType)>,
+}
+
+impl PickView {
+    /// The head's words as [`spawn_pick`] draws them.
+    fn head_words(&self) -> PickHeadWords<'_> {
+        match &self.head {
+            PickHeadType::Body { name, code } => match name {
+                Some(name) => PickHeadWords {
+                    title: name.body.as_str(),
+                    before: name.faction.as_ref().map(|faction| format!("{faction} /")),
+                    after: code.clone(),
+                    chip: None,
+                },
+                None => PickHeadWords {
+                    title: code.as_deref().unwrap_or_default(),
+                    before: None,
+                    after: None,
+                    chip: None,
+                },
+            },
+            PickHeadType::Cell {
+                coords,
+                class,
+                chip,
+            } => PickHeadWords {
+                title: coords.as_str(),
+                before: None,
+                after: (!class.is_empty()).then(|| class.clone()),
+                chip: *chip,
+            },
+        }
+    }
+
+    /// The pick as the player view reads it ([`crate::observe`]): the
+    /// panel's printed words, never the well's picture, a station's id or
+    /// an entity.
+    pub(crate) fn observe(&self) -> MapDetailView {
+        let PickHeadWords {
+            title,
+            before,
+            after,
+            chip,
+        } = self.head_words();
+        MapDetailView {
+            icon: self.icon.0.word(),
+            title: title.to_string(),
+            faction: before,
+            sub: after,
+            chip: chip.map(|(word, _)| word),
+            facts: self.facts.iter().map(fact_view).collect(),
+            job: self.job.as_ref().map(|job| MapHeldJobView {
+                code: job.code.clone(),
+                kind: job.kind,
+                state: job.state.0,
+                objective: job.objective.clone(),
+                facts: job.facts.iter().map(fact_view).collect(),
+            }),
+            stations: self
+                .stations
+                .iter()
+                .map(|row| MapStationRowView {
+                    row: mark_station_row_name(&row.code),
+                    code: row.code.clone(),
+                    name: row.name.as_ref().map(ToString::to_string),
+                })
+                .collect(),
+            jobs: self
+                .jobs
+                .iter()
+                .map(|row| MapCellJobView {
+                    title: row.title.clone(),
+                    state: row.state.0,
+                    lit: row.lit,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A key value as its row prints it: the label, the figure and the unit.
+fn fact_view((label, figure, unit): &Fact) -> FactView {
+    FactView {
+        label: (*label).to_string(),
+        value: figure.clone(),
+        unit: (*unit).to_string(),
+        note: String::new(),
+    }
+}
+
+/// The `Name` of a Sectors cell's station row: `MapMarkStationSTN-2`.
+pub(crate) fn mark_station_row_name(code: &str) -> String {
+    format!("{MAP_MARK_STATION_PREFIX}{code}")
 }
 
 /// What the body was last computed for, so it is computed again only on a
@@ -509,7 +617,7 @@ pub fn chart_station_name(station: &ChartStation) -> Option<ContactName> {
 )]
 pub(crate) fn update_map_detail(
     mut commands: Commands,
-    runtime: Res<MapRuntime>,
+    mut runtime: ResMut<MapRuntime>,
     contacts: MapContacts,
     (chart, jobs, encounters, clock, relations): (
         Res<Chart>,
@@ -528,10 +636,11 @@ pub(crate) fn update_map_detail(
     q_motion: Query<(&GlobalTransform, &LinearVelocity)>,
     icons: Res<InterfaceIcons>,
     bodies: PictureBodies,
-    mut built: Local<Option<(MapDetailBuild, Option<PickView>)>>,
 ) {
     let Ok(body) = q_body.single() else {
-        *built = None;
+        if runtime.built.is_some() {
+            runtime.built = None;
+        }
         return;
     };
     if !runtime.active {
@@ -548,7 +657,10 @@ pub(crate) fn update_map_detail(
         // A rig with no render assets has no picture to show.
         picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
     };
-    if built.as_ref().is_some_and(|(last, _)| *last == build)
+    if runtime
+        .built
+        .as_ref()
+        .is_some_and(|(last, _)| *last == build)
         && !chart.is_changed()
         && !jobs.is_changed()
         && !encounters.is_changed()
@@ -615,8 +727,12 @@ pub(crate) fn update_map_detail(
         picture: build.picture,
         ..pick
     });
-    if built.as_ref().is_some_and(|(_, last)| *last == view) {
-        *built = Some((build, view));
+    if runtime
+        .built
+        .as_ref()
+        .is_some_and(|(_, last)| *last == view)
+    {
+        runtime.built = Some((build, view));
         return;
     }
     commands
@@ -627,7 +743,7 @@ pub(crate) fn update_map_detail(
                 spawn_pick(panel, pick, &icons, runtime.picture.as_ref());
             }
         });
-    *built = Some((build, view));
+    runtime.built = Some((build, view));
 }
 
 /// A pick's head, image well, key values, a body's held job and a Sectors
@@ -641,27 +757,12 @@ fn spawn_pick(
     icons: &InterfaceIcons,
     picture: Option<&Handle<Image>>,
 ) {
-    let (title, before, after, chip) = match &pick.head {
-        PickHeadType::Body { name, code } => match name {
-            Some(name) => (
-                name.body.as_str(),
-                name.faction.as_ref().map(|faction| format!("{faction} /")),
-                code.clone(),
-                None,
-            ),
-            None => (code.as_deref().unwrap_or_default(), None, None, None),
-        },
-        PickHeadType::Cell {
-            coords,
-            class,
-            chip,
-        } => (
-            coords.as_str(),
-            None,
-            (!class.is_empty()).then(|| class.clone()),
-            *chip,
-        ),
-    };
+    let PickHeadWords {
+        title,
+        before,
+        after,
+        chip,
+    } = pick.head_words();
     let mut head = panel.spawn(detail_head(title, ""));
     let (icon, tone) = pick.icon;
     let image = match icon {
@@ -811,7 +912,7 @@ fn spawn_mark_station_row(
 ) {
     block
         .spawn((
-            Name::new(format!("{MAP_MARK_STATION_PREFIX}{}", row.code)),
+            Name::new(mark_station_row_name(&row.code)),
             MapMarkStationRow(row.id.clone()),
             table_row(),
             // The press handler cues the selection, as a label's does.

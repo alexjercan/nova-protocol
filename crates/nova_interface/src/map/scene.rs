@@ -83,6 +83,9 @@ pub(crate) fn manage_map_scene(
         runtime.chart_selected = None;
         runtime.chart_show = None;
         runtime.chart_job = None;
+        // A reopened panel spawns its foot hidden and its body empty.
+        runtime.built = None;
+        runtime.foot = MapFoot::default();
         return;
     }
 
@@ -1261,7 +1264,7 @@ enum GotoLegType {
     reason = "the foot's line and buttons, and the autopilot, waypoint and dock they read"
 )]
 pub(crate) fn update_map_panel(
-    runtime: Res<MapRuntime>,
+    mut runtime: ResMut<MapRuntime>,
     contacts: MapContacts,
     (chart, edge): (Res<Chart>, Option<Res<ChartSectorEdge>>),
     (q_autopilot, q_waypoint, q_goto_target): (
@@ -1343,14 +1346,6 @@ pub(crate) fn update_map_panel(
         },
         _ => String::new(),
     };
-    for (mut text, mut themed) in &mut q_destination {
-        if text.0 != destination {
-            text.0.clone_from(&destination);
-        }
-        if themed.color != UiColorType::Accent {
-            themed.color = UiColorType::Accent;
-        }
-    }
 
     // The docked partner moves with the pair, so a GOTO to it never closes.
     let partner = contacts
@@ -1382,20 +1377,35 @@ pub(crate) fn update_map_panel(
         Some(_) => VerbGate::Disabled,
         None => VerbGate::Hidden,
     };
-    let cancel_gate = if goto_target.is_some() {
-        VerbGate::Ready
-    } else {
-        VerbGate::Hidden
+    let foot = MapFoot {
+        destination,
+        goto: goto_gate,
+        stop: if goto_target.is_some() {
+            VerbGate::Ready
+        } else {
+            VerbGate::Hidden
+        },
     };
+    for (mut text, mut themed) in &mut q_destination {
+        if text.0 != foot.destination {
+            text.0.clone_from(&foot.destination);
+        }
+        if themed.color != UiColorType::Accent {
+            themed.color = UiColorType::Accent;
+        }
+    }
     for mut gate in &mut q_goto_button {
-        if *gate != goto_gate {
-            *gate = goto_gate.clone();
+        if *gate != foot.goto {
+            *gate = foot.goto.clone();
         }
     }
     for mut gate in &mut q_cancel_button {
-        if *gate != cancel_gate {
-            *gate = cancel_gate.clone();
+        if *gate != foot.stop {
+            *gate = foot.stop.clone();
         }
+    }
+    if runtime.foot != foot {
+        runtime.foot = foot;
     }
 }
 

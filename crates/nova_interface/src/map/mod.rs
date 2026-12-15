@@ -55,6 +55,7 @@
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
 //! | `detail` | The detail panel body for a pick. |
+//! | `observe` | The pane's block of the channel player view, read off what the pane showed. |
 //! | `picture` | The pick camera that films the picked body into the image well. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
@@ -62,6 +63,7 @@ mod app;
 mod chart;
 mod contacts;
 mod detail;
+mod observe;
 mod picture;
 mod scene;
 
@@ -75,7 +77,9 @@ use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
 pub use self::contacts::{MapContact, MapContactKind, MapContacts};
-pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*};
+pub(crate) use self::{
+    app::*, chart::*, contacts::*, detail::*, observe::observe_map, picture::*, scene::*,
+};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {

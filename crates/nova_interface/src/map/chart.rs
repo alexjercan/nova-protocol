@@ -432,7 +432,7 @@ pub(crate) fn switch_map_view(
 )]
 pub(crate) fn sync_map_view_controls(
     mut commands: Commands,
-    runtime: Res<MapRuntime>,
+    mut runtime: ResMut<MapRuntime>,
     (edge, extent, features): (
         Option<Res<ChartSectorEdge>>,
         Option<Res<ChartExtent>>,
@@ -443,11 +443,15 @@ pub(crate) fn sync_map_view_controls(
     mut q_layers: Query<&mut Node, (With<MapLayerControls>, Without<MapViewSwitch>)>,
     mut q_layer_text: Query<&mut Text, With<MapLayerText>>,
 ) {
-    let switch = if sectors_shown(features.as_deref(), edge.as_deref()) {
-        Display::Flex
-    } else {
-        Display::None
+    let one_layer = extent
+        .and_then(|extent| extent.0.layers())
+        .is_some_and(|(low, high)| low == high);
+    let controls = MapViewControls {
+        switch: sectors_shown(features.as_deref(), edge.as_deref()),
+        layer: (runtime.chart && !one_layer).then_some(runtime.chart_layer),
     };
+    let display = |shown: bool| if shown { Display::Flex } else { Display::None };
+    let switch = display(controls.switch);
     for mut node in &mut q_switch {
         if node.display != switch {
             node.display = switch;
@@ -461,24 +465,20 @@ pub(crate) fn sync_map_view_controls(
             commands.entity(entity).remove::<Selected>();
         }
     }
-    let one_layer = extent
-        .and_then(|extent| extent.0.layers())
-        .is_some_and(|(low, high)| low == high);
-    let layers = if runtime.chart && !one_layer {
-        Display::Flex
-    } else {
-        Display::None
-    };
+    let layers = display(controls.layer.is_some());
     for mut node in &mut q_layers {
         if node.display != layers {
             node.display = layers;
         }
     }
-    let layer = format!("Layer {}", runtime.chart_layer);
+    let layer = layer_words(runtime.chart_layer);
     for mut text in &mut q_layer_text {
         if text.0 != layer {
             text.0.clone_from(&layer);
         }
+    }
+    if runtime.controls != controls {
+        runtime.controls = controls;
     }
 }
 
