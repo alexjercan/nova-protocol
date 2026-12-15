@@ -459,7 +459,7 @@ impl ProjectData {
         self.items()
             .filter(|item| item.id() != except)
             // A design names itself: it keeps the node's id as its display name.
-            .filter(|item| !matches!(item, Content::Ship(_) | Content::Station(_)))
+            .filter(|item| !matches!(item, Content::Ship(_)))
             .any(|item| string_leaves(item).iter().any(|held| held == leaf))
     }
 
@@ -541,7 +541,7 @@ impl ProjectData {
         written: &ScenarioConfig,
     ) -> Vec<(&'static str, String)> {
         let fresh: HashSet<&str> = fresh.iter().map(Content::id).collect();
-        let is_design = |item: &&Content| matches!(item, Content::Ship(_) | Content::Station(_));
+        let is_design = |item: &&Content| matches!(item, Content::Ship(_));
         let still = prototype_refs(&Content::Scenario(written.clone()));
         self.items()
             .filter(is_design)
@@ -555,7 +555,7 @@ impl ProjectData {
     pub(crate) fn remove_scenario(&mut self, id: &str) {
         let owned: Vec<(&'static str, String)> = self
             .items()
-            .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
+            .filter(|item| matches!(item, Content::Ship(_)))
             .filter(|item| owned_node(id, item.id()).is_some() && !self.mentioned(item.id(), id))
             .map(|item| (item.kind(), item.id().to_string()))
             .collect();

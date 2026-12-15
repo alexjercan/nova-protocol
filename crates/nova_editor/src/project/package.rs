@@ -246,15 +246,9 @@ fn lint_judged(
                 &styles,
                 ship.id.as_str(),
             )),
-            Content::Station(station) => issues.extend(lint_station_design(
-                station.id.as_str(),
-                &station.design,
-                &sections,
-                &items,
-                &styles,
-                &research,
-                station.id.as_str(),
-            )),
+            // Project data holds no station design: RON refuses the kind and
+            // the `.nova` lift keeps a station a declaration.
+            Content::Station(_) => {}
             Content::StartRole(role) => issues.extend(lint_start_role(
                 role,
                 &ships,

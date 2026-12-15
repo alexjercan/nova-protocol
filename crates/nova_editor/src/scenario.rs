@@ -257,16 +257,9 @@ pub(crate) fn setup_scenario(
 ) {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
     let fleet = lower_fleet(&q_ships, &nodes);
-    let mut stations = stations;
     let mut scenarios = scenarios;
     if let Some(project) = project.as_deref() {
-        register_project_content(
-            project,
-            &assets,
-            ships,
-            stations.as_deref_mut(),
-            scenarios.as_deref_mut(),
-        );
+        register_project_content(project, &assets, ships, scenarios.as_deref_mut());
     }
     let scenario = assets.resolved(catalogs.with_stock(|stock| {
         sandbox_scenario(
@@ -330,7 +323,6 @@ fn register_project_content(
     project: &ModProject,
     assets: &AssetIndex,
     mut ships: Option<ResMut<GameShipDesigns>>,
-    mut stations: Option<&mut GameStationDesigns>,
     mut scenarios: Option<&mut GameScenarios>,
 ) {
     for item in project.data.items() {
@@ -339,12 +331,6 @@ fn register_project_content(
                 if let Some(ships) = ships.as_deref_mut() {
                     ships.0.retain(|held| held.id != design.id);
                     ships.0.push(design);
-                }
-            }
-            Content::Station(design) => {
-                if let Some(stations) = stations.as_deref_mut() {
-                    stations.0.retain(|held| held.id != design.id);
-                    stations.0.push(design);
                 }
             }
             Content::Scenario(scenario) => {

@@ -19,7 +19,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{GameItems, GameResearchTree, ItemCategoryType, ShipInventoryStock};
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesign, ShipDesignSource, StationDesign, StationDesignId, StationDesignPrototype,
+    ShipDesignSource, StationDesign, StationDesignId, StationDesignPrototype,
 };
 use nova_ship::prelude::{GameSections, GameStyles};
 
@@ -64,19 +64,6 @@ pub(crate) fn station_design(
             research: research.iter().map(|node| node.id.clone()).collect(),
         },
     }
-}
-
-/// Whether `held` is the design [`station_design`] writes for `ship`, as far as
-/// a hull says: `research` follows the catalog, and a hand-written station
-/// differs in what it says about itself long before that.
-pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip) -> bool {
-    let hull = ShipDesign {
-        presentation: held.design.hull.presentation.clone(),
-        ..ship_design(ship)
-    };
-    held.name == ship.station_name()
-        && held.about == ABOUT
-        && format!("{:?}", held.design.hull) == format!("{hull:?}")
 }
 
 /// The catalogs a sandbox station spawn is built against: its opening stock

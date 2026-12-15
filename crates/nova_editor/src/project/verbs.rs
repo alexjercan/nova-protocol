@@ -585,8 +585,7 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
         };
         let mut items = Vec::new();
         for item in project.data.items() {
-            let owned = matches!(item, Content::Ship(_) | Content::Station(_))
-                && owned_node(&id, item.id()).is_some();
+            let owned = matches!(item, Content::Ship(_)) && owned_node(&id, item.id()).is_some();
             if !owned && item.id() != id {
                 continue;
             }

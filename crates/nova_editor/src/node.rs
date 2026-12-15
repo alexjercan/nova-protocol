@@ -1217,12 +1217,10 @@ fn drawn_designs(
     project: Option<&ModProject>,
 ) -> (GameShipDesigns, GameStationDesigns) {
     let mut ships = ships.cloned().unwrap_or_default();
-    let mut stations = stations.cloned().unwrap_or_default();
+    let stations = stations.cloned().unwrap_or_default();
     for item in project.iter().flat_map(|project| project.data.items()) {
-        match item {
-            Content::Ship(design) => ships.0.insert(0, design.clone()),
-            Content::Station(design) => stations.0.insert(0, design.clone()),
-            _ => {}
+        if let Content::Ship(design) = item {
+            ships.0.insert(0, design.clone());
         }
     }
     (ships, stations)
