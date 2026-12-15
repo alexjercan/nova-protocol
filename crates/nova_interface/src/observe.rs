@@ -14,8 +14,8 @@
 //! wire name of the bound input (as it appears in `input.live`). No block
 //! names an entity.
 //!
-//! Mirrored panes: Jobs, Inventory (with its Craft list) and Hull. Every
-//! other pane reports only that it is shown, with its tabs and inputs.
+//! Mirrored panes: Jobs, Inventory (with its Craft list), Hull and Ships.
+//! Every other pane reports only that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -31,14 +31,15 @@ use crate::pane::{tab_name, InterfacePaneType};
 /// Glob-import surface: `use nova_interface::observe::prelude::*`.
 pub mod prelude {
     pub use super::{
-        observe_pane, CraftCardView, CraftListView, CraftRowView, CraftStepView, DistressView,
-        DraftFigureView, DraftView, FactView, GoalSectionView, GoalStepPhaseType, GoalStepView,
-        HeldJobView, HoldCategoryView, HoldSummaryView, HullCataloguePageView, HullPaneView,
-        HullSectionsPageView, HullSummaryView, InputHandleView, InventoryDetailView,
-        InventoryPaneView, ItemListView, ItemRowView, JobOfferView, JobsPaneView, KeybindView,
-        OptionView, PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView,
-        RepairFormView, SectionBadgeView, SectionPanelView, SectionWorkView, SelectView,
-        VerbStateType, VerbView,
+        observe_pane, ChoiceView, CraftCardView, CraftListView, CraftRowView, CraftStepView,
+        DistressView, DraftFigureView, DraftView, FactView, GoalSectionView, GoalStepPhaseType,
+        GoalStepView, HeldJobView, HireOfferView, HoldCategoryView, HoldSummaryView,
+        HullCataloguePageView, HullPaneView, HullSectionsPageView, HullSummaryView,
+        InputHandleView, InventoryDetailView, InventoryPaneView, ItemListView, ItemRowView,
+        JobOfferView, JobsPaneView, KeybindView, OptionView, PaneTabView, PaneView, PartDetailView,
+        PartRowView, PickedItemView, RepairFormView, SectionBadgeView, SectionPanelView,
+        SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
+        TradeTargetRowView, TradeTargetsView, VerbStateType, VerbView,
     };
 }
 
@@ -57,6 +58,8 @@ pub struct PaneView {
     pub inventory: Option<InventoryPaneView>,
     /// The Hull pane, while it is shown.
     pub hull: Option<HullPaneView>,
+    /// The Ships pane, while it is shown and built.
+    pub ships: Option<ShipsPaneView>,
 }
 
 /// One title-row tab.
@@ -713,6 +716,155 @@ pub struct PartDetailView {
     pub craft: Option<VerbView>,
 }
 
+/// The Ships pane.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ShipsPaneView {
+    /// The head's Station select: `All`, then each owned station.
+    pub station: SelectView,
+    /// The head's Job select; `For hire` only while the docked station
+    /// offers a worker.
+    pub job: SelectView,
+    /// The head's State select: `All`, then each state a ship of the
+    /// player's reads.
+    pub state: SelectView,
+    /// The rows the table shows under the filter, in table order: the
+    /// player's ships by the sort, then the docked station's offers by name.
+    pub rows: Vec<ShipRowView>,
+    /// The picked row's detail panel; `None` with no row.
+    pub detail: Option<ShipDetailView>,
+}
+
+/// One Ships table row, its cells as printed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ShipRowView {
+    /// The row's `Name`; a click picks it.
+    pub row: String,
+    /// The Ship cell.
+    pub ship: String,
+    /// The tags after the name: `Hired`, `Allies`.
+    pub tags: Vec<&'static str>,
+    /// The Station cell: a station's name, `Fleet` or `None`.
+    pub station: String,
+    /// The Job cell: `Mine`, `Fleet`, `For hire`, `None`.
+    pub job: &'static str,
+    /// The State chip: `Docked`, `Following`, `PLAYER`.
+    pub state: &'static str,
+    /// The State chip's hover; empty for none.
+    pub state_hint: String,
+    /// The Where cell: `Home 1.2 km`, `You`, `-`.
+    pub place: String,
+    /// The Cargo cell: `1350/3000 kg`, or `-` with no hold.
+    pub cargo: String,
+    /// The Integrity cell: `87%`, or `-` for a ship frozen with its sector.
+    pub integrity: String,
+    /// The Fee cell: `1,200 cr`, or `-`.
+    pub fee: String,
+    /// The fee reads red: the payer is short of it.
+    pub short: bool,
+    /// An offer of the docked station, muted: not the player's ship.
+    pub offer: bool,
+    /// The picked row.
+    pub picked: bool,
+}
+
+/// The Ships detail panel of the picked row: its head, then each verb the
+/// row has, top to bottom.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ShipDetailView {
+    /// The head's name.
+    pub name: String,
+    /// The title's pen `Name`, while the title renames the ship: a ship of
+    /// the player's own, never a hire or an offer.
+    pub rename: Option<String>,
+    /// The head's `Hired` tag.
+    pub hired: bool,
+    /// The head's State chip.
+    pub state: &'static str,
+    /// The State chip's hover; empty for none.
+    pub state_hint: String,
+    /// Info: the hull in the Hull pane's view. Off with `Out of sector` for
+    /// a ship frozen with its sector.
+    pub info: VerbView,
+    /// Switch, while the player may move to the hull.
+    pub switch: Option<VerbView>,
+    /// The Job segment; empty for a row with no Job. A press on the
+    /// selected option sends nothing.
+    pub jobs: Vec<ChoiceView>,
+    /// The Station select of a station ship, while the player owns two
+    /// stations or more.
+    pub station: Option<SelectView>,
+    /// The Order segment of a fleet ship: `Follow`, `Hold`; empty for
+    /// another row.
+    pub order: Vec<ChoiceView>,
+    /// The Ore list of a station miner; empty for another row.
+    pub ores: Vec<ChoiceView>,
+    /// The Trade targets of a station trader.
+    pub targets: Option<TradeTargetsView>,
+    /// Dismiss, for a hire.
+    pub dismiss: Option<VerbView>,
+    /// The Hire block, for an offer.
+    pub hire: Option<HireOfferView>,
+}
+
+/// One option of a segment or list: a Job, an Order or an Ore.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ChoiceView {
+    /// The option's word.
+    pub label: String,
+    /// The option's `Name`.
+    pub button: String,
+    /// The lit option.
+    pub selected: bool,
+    /// `ready`, or `disabled` while off.
+    pub state: VerbStateType,
+    /// The hover: why it is off, or what it does; empty for none.
+    pub hint: String,
+}
+
+/// A trader's Trade targets.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TradeTargetsView {
+    /// One row per item on the list, by item name.
+    pub rows: Vec<TradeTargetRowView>,
+    /// Add item's `Name`, the table's last row: a click opens the items off
+    /// the list.
+    pub add: String,
+}
+
+/// One Trade targets row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TradeTargetRowView {
+    /// The Item cell.
+    pub item: String,
+    /// The Have cell.
+    pub have: u32,
+    /// The Target field's value.
+    pub target: u32,
+    /// The Next run cell: `Sell 3`, `Buy 36`, `-`.
+    pub next: String,
+    /// The Target field's `Name`: click it, type, then submit.
+    pub field: String,
+    /// The row's Remove `Name`.
+    pub remove: String,
+}
+
+/// An offer's Hire block.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HireOfferView {
+    /// The shift fee: `1,200 cr`.
+    pub fee: String,
+    /// The fee reads red: the balance is short of it.
+    pub short: bool,
+    /// The shift it pays for: `1 h shift`.
+    pub shift: String,
+    /// Hire asks: its confirm stands in its place, the cancel at its left.
+    pub asking: bool,
+    /// Hire, or while it asks the confirm (`ShipsHireConfirm`), which hires.
+    pub hire: Option<VerbView>,
+    /// The cancel's `Name`, while Hire asks.
+    pub cancel: Option<String>,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -747,6 +899,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let hull = (pane == InterfacePaneType::Hull)
         .then(|| crate::hull::observe_hull(world))
         .flatten();
+    let ships = (pane == InterfacePaneType::Ships)
+        .then(|| crate::ships::observe_ships(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -754,6 +909,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         jobs,
         inventory,
         hull,
+        ships,
     })
 }
 

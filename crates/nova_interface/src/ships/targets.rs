@@ -149,6 +149,16 @@ pub(crate) fn targets_view(
     }
 }
 
+/// The `Name` of the Target field of `item`.
+pub(crate) fn target_field_name(item: &ItemDesignId) -> String {
+    format!("{SHIPS_TARGET_PREFIX}{item}")
+}
+
+/// The `Name` of the Remove of `item`.
+pub(crate) fn target_remove_name(item: &ItemDesignId) -> String {
+    format!("{SHIPS_TARGET_REMOVE_PREFIX}{item}")
+}
+
 /// A Target field: the station and the item its submit keeps.
 #[derive(Component, Clone, Debug)]
 pub(crate) struct TargetField {
@@ -209,7 +219,7 @@ pub(crate) fn spawn_targets(
                             .spawn(table_cell(&cols[1]))
                             .with_child(cell_text(row.have.to_string(), CellInkType::Body));
                         cells.spawn(table_cell(&cols[2])).with_child((
-                            Name::new(format!("{SHIPS_TARGET_PREFIX}{}", row.item)),
+                            Name::new(target_field_name(&row.item)),
                             text_field(
                                 TextFieldSpec::new(row.target.to_string())
                                     .tool()
@@ -230,7 +240,7 @@ pub(crate) fn spawn_targets(
                         };
                         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
                             cell.spawn((
-                                Name::new(format!("{SHIPS_TARGET_REMOVE_PREFIX}{}", row.item)),
+                                Name::new(target_remove_name(&row.item)),
                                 icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Remove"),
                             ))
                             .observe(

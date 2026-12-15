@@ -14,11 +14,12 @@
 //! prompt and the revealed CRT `scrollback`, oldest first, as `{kind, text}`.
 //! While the TAB interface is open on a pane the run shows, `player.pane`
 //! names it, with its tabs and the inputs that act on it, else it is `null`;
-//! Jobs, Inventory (trade, loot, the Craft list) and Hull (the badges on
-//! screen, the picked section, the parts table) carry the rows, verbs,
-//! gates, picks and figures the pane draws, each control by its `ui.targets`
-//! name (`nova_interface::observe`). It still omits every other pane's
-//! content (Map detail, Research, Ships, Stations, Production, Factions),
+//! Jobs, Inventory (trade, loot, the Craft list), Hull (the badges on
+//! screen, the picked section, the parts table) and Ships (the filtered
+//! table, the picked ship's verbs, the docked station's offers) carry the
+//! rows, verbs, gates, picks and figures the pane draws, each control by its
+//! `ui.targets` name (`nova_interface::observe`). It still omits every other
+//! pane's content (Map detail, Research, Stations, Production, Factions),
 //! the Craft plan's steps, and the Hull part in hand. `diagnostics` is
 //! `nova_probe::capture_snapshot`, the
 //! raw world, present only under `--channel-diagnostics`; without the flag it
