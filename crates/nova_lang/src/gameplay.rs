@@ -113,6 +113,13 @@ fn call(call: &CallExpr) -> CallExpr {
 fn value_of(value: &CallArgValue) -> CallArgValue {
     match value {
         CallArgValue::List(values) => CallArgValue::List(values.iter().map(value_of).collect()),
+        CallArgValue::Tuple(values) => CallArgValue::Tuple(values.iter().map(value_of).collect()),
+        CallArgValue::Record(fields) => CallArgValue::Record(
+            fields
+                .iter()
+                .map(|(key, value)| (key.clone(), value_of(value)))
+                .collect(),
+        ),
         CallArgValue::Call(inner) => CallArgValue::Call(call(inner)),
         CallArgValue::SlashId(_)
         | CallArgValue::Ident(_)
@@ -131,13 +138,18 @@ fn handler(handler: &EventHandler) -> EventHandler {
     let EventHandler {
         event,
         once,
+        label: _,
+        at: _,
         filters,
         actions,
         span: _,
     } = handler;
+    // A label and a canvas point are authoring notes the runtime never acts on.
     EventHandler {
         event: event.clone(),
         once: *once,
+        label: None,
+        at: None,
         filters: filters.iter().map(call).collect(),
         actions: actions.iter().map(call).collect(),
         span: Span::default(),
@@ -336,10 +348,14 @@ fn scenario(decl: &ScenarioDecl) -> ScenarioDecl {
         role: _,
         cubemap: _,
         world,
+        skybox_brightness: _,
+        thumbnail: _,
+        watches,
         handlers,
         span,
     } = &mut decl;
     *world = call(world);
+    *watches = watches.iter().map(value_of).collect();
     *handlers = handlers.iter().map(handler).collect();
     *span = Span::default();
     decl

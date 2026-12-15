@@ -20,6 +20,8 @@ use super::overrides::{NovaDressable, Presentations};
 
 mod scenario;
 
+pub(crate) use scenario::SCENARIO_SURFACE;
+
 /// A live registry entry paired with the declaration that authored it.
 pub struct ProjectedContent<'a> {
     /// Registry entry.
@@ -291,10 +293,16 @@ pub fn project<'w>(
             });
         }
     }
+    let designs = scenario::Designs {
+        world,
+        stations: &stations,
+        cargo: &cargo,
+        presentations,
+    };
     for (decl, source) in authored(world, "scenario", &world.scenarios) {
         content.push(wrap(
             source,
-            scenario(world, &stations, &cargo, presentations, decl).map(Content::Scenario),
+            scenario(Some(&designs), decl).map(Content::Scenario),
         )?);
     }
     for (decl, source) in authored(world, "encounter", &world.encounters) {
@@ -305,7 +313,7 @@ pub fn project<'w>(
     for (index, handler) in world.global_events.iter().enumerate() {
         let source = world.global_event_source(index);
         if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
-            let config = scenario::global_event(world, &stations, &cargo, presentations, handler)
+            let config = scenario::global_event(&designs, handler)
                 .map_err(|message| ProjectionError { source, message })?;
             global_events.push(GlobalEventHandler { index, config });
             continue;
@@ -522,68 +530,36 @@ pub(crate) fn palette(decl: &ast::FactionProfileDecl) -> Result<FactionPaletteCo
     })
 }
 
-fn scenario(
-    world: &CompiledWorld,
-    stations: &GameStationDesigns,
-    cargo: &GameCargoTables,
-    presentations: &Presentations<'_>,
+/// The runtime scenario of a `.nova` scenario. Without `designs`, a
+/// `spawn_ship`, `spawn_station` or `spawn_asteroid` fails: the editor lifts
+/// a scenario with no compiled world.
+pub(crate) fn scenario(
+    designs: Option<&scenario::Designs<'_>>,
     decl: &ast::ScenarioDecl,
 ) -> Result<ScenarioConfig, String> {
-    use ast::CallArgValue::{Ident, Int, List};
-    let bad_world = || {
-        format!(
-            "scenario '{}': unsupported world parameters in '{}'",
-            decl.id, decl.world.name
-        )
+    let fail = |what: &'static str| {
+        move |error: String| format!("scenario '{}': {what}: {error}", decl.id)
     };
-    let world_config = match decl.world.name.as_str() {
-        "void" if decl.world.args.len() == 1 => {
-            let Some(List(features)) = decl.world.arg("interface", 0) else {
-                return Err(bad_world());
-            };
-            let features = features
-                .iter()
-                .map(|feature| {
-                    let Ident(name) = feature else {
-                        return Err(bad_world());
-                    };
-                    match name.as_str() {
-                        "map" => Ok(InterfaceFeatureType::Map),
-                        "hull" => Ok(InterfaceFeatureType::Hull),
-                        "inventory" => Ok(InterfaceFeatureType::Inventory),
-                        "craft" => Ok(InterfaceFeatureType::Craft),
-                        _ => Err(format!(
-                            "scenario '{}': unsupported void feature '{name}'",
-                            decl.id
-                        )),
-                    }
-                })
-                .collect::<Result<Vec<_>, String>>()?;
-            ScenarioWorldType::Void(VoidWorldConfig {
-                interface: features,
-            })
-        }
-        "generated" if decl.world.args.len() <= 1 => {
-            let seed = match decl.world.arg("seed", 0) {
-                None if decl.world.args.is_empty() => None,
-                Some(Int(seed)) => Some(u32::try_from(*seed).map_err(|_| bad_world())?),
-                _ => return Err(bad_world()),
-            };
-            ScenarioWorldType::Generated(GeneratedWorldConfig {
-                seed,
-                bounds: None,
-                extent: WorldExtentType::Unbounded,
-            })
-        }
-        _ => return Err(bad_world()),
-    };
+    let world = scenario::bridged::<ScenarioWorldType>(&decl.world).map_err(fail("world"))?;
     let mut config = ScenarioConfig::new(
         decl.id.to_string(),
         decl.name.clone(),
         AssetRef::from(decl.cubemap.clone()),
-        world_config,
+        world,
     );
-    config.events = scenario::events(world, stations, cargo, presentations, decl)?;
+    if let Some(brightness) = decl.skybox_brightness {
+        config.skybox_brightness = brightness as f32;
+    }
+    config.thumbnail = decl.thumbnail.clone().map(AssetRef::from);
+    config.watches = decl
+        .watches
+        .iter()
+        .map(|watch| {
+            nova_lang::value::from_value(watch, scenario::SCENARIO_SURFACE)
+                .map_err(|error| fail("watch")(error.to_string()))
+        })
+        .collect::<Result<_, String>>()?;
+    config.events = scenario::events(designs, decl)?;
     config.description.clone_from(&decl.description);
     config.role = match decl.role.as_str() {
         "chapter" => ScenarioRole::Chapter,

@@ -197,6 +197,16 @@ fn write_call_arg_value(out: &mut String, value: &CallArgValue) {
         }
         CallArgValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         CallArgValue::Vec3(v) => out.push_str(&fmt_vec3(*v)),
+        CallArgValue::Tuple(items) => {
+            out.push('(');
+            for (idx, item) in items.iter().enumerate() {
+                if idx > 0 {
+                    out.push_str(", ");
+                }
+                write_call_arg_value(out, item);
+            }
+            out.push(')');
+        }
         CallArgValue::List(items) => {
             out.push('[');
             for (idx, item) in items.iter().enumerate() {
@@ -207,9 +217,100 @@ fn write_call_arg_value(out: &mut String, value: &CallArgValue) {
             }
             out.push(']');
         }
+        CallArgValue::Record(fields) => {
+            out.push('{');
+            for (idx, (key, value)) in fields.iter().enumerate() {
+                out.push_str(if idx > 0 { ", " } else { " " });
+                write_record_key(out, key);
+                out.push_str(" = ");
+                write_call_arg_value(out, value);
+            }
+            out.push_str(if fields.is_empty() { "}" } else { " }" });
+        }
         CallArgValue::Call(call) => write_call_expr(out, call),
         CallArgValue::Expr(expr) => write_expr(out, expr, 0),
     }
+}
+
+fn write_record_key(out: &mut String, key: &str) {
+    let bare = key
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+        && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && !matches!(key, "true" | "false");
+    if bare {
+        out.push_str(key);
+    } else {
+        out.push_str(&quote_str(key));
+    }
+}
+
+/// The widest line a value stays on before [`write_call_arg_value_block`]
+/// breaks it over lines.
+const LINE_WIDTH: usize = 96;
+
+/// Write `value` on one line when it fits [`LINE_WIDTH`] from `indent`, and
+/// otherwise one record field, list item or call argument a line, each
+/// broken the same way.
+fn write_call_arg_value_block(out: &mut String, value: &CallArgValue, indent: usize) {
+    let mut line = String::new();
+    write_call_arg_value(&mut line, value);
+    if indent + line.len() <= LINE_WIDTH {
+        out.push_str(&line);
+        return;
+    }
+    let pad = " ".repeat(indent + 2);
+    match value {
+        CallArgValue::Record(fields) => {
+            out.push_str("{\n");
+            for (key, value) in fields {
+                out.push_str(&pad);
+                write_record_key(out, key);
+                out.push_str(" = ");
+                write_call_arg_value_block(out, value, indent + 2);
+                out.push_str(",\n");
+            }
+            out.push_str(&" ".repeat(indent));
+            out.push('}');
+        }
+        CallArgValue::List(items) => {
+            out.push_str("[\n");
+            for item in items {
+                out.push_str(&pad);
+                write_call_arg_value_block(out, item, indent + 2);
+                out.push_str(",\n");
+            }
+            out.push_str(&" ".repeat(indent));
+            out.push(']');
+        }
+        CallArgValue::Call(call) => write_call_expr_block(out, call, indent),
+        _ => out.push_str(&line),
+    }
+}
+
+/// Write `call` as [`write_call_arg_value_block`] writes a value.
+fn write_call_expr_block(out: &mut String, call: &CallExpr, indent: usize) {
+    let mut line = String::new();
+    write_call_expr(&mut line, call);
+    if indent + line.len() <= LINE_WIDTH {
+        out.push_str(&line);
+        return;
+    }
+    let pad = " ".repeat(indent + 2);
+    out.push_str(&call.name);
+    out.push_str("(\n");
+    for arg in &call.args {
+        out.push_str(&pad);
+        if let Some(name) = &arg.name {
+            out.push_str(name);
+            out.push_str(" = ");
+        }
+        write_call_arg_value_block(out, &arg.value, indent + 2);
+        out.push_str(",\n");
+    }
+    out.push_str(&" ".repeat(indent));
+    out.push(')');
 }
 
 fn write_call_expr(out: &mut String, call: &CallExpr) {
@@ -472,24 +573,32 @@ fn write_cargo_body(out: &mut String, body: &CargoBody, indent: &str) {
 }
 
 fn write_event_handler(out: &mut String, handler: &EventHandler, indent: &str) {
+    let _ = write!(out, "{indent}on {}", handler.event);
     if handler.once {
-        let _ = writeln!(out, "{indent}on {} once {{", handler.event);
-    } else {
-        let _ = writeln!(out, "{indent}on {} {{", handler.event);
+        out.push_str(" once");
     }
+    if let Some(label) = &handler.label {
+        let _ = write!(out, " label {}", quote_str(label));
+    }
+    if let Some([x, y]) = handler.at {
+        let _ = write!(out, " at ({}, {})", fmt_num(x), fmt_num(y));
+    }
+    out.push_str(" {\n");
+    let depth = indent.len() + 2;
     if !handler.filters.is_empty() {
         let _ = write!(out, "{indent}  filter ");
         for (idx, f) in handler.filters.iter().enumerate() {
             if idx > 0 {
-                out.push_str(", ");
+                out.push_str(",\n");
+                let _ = write!(out, "{indent}         ");
             }
-            write_call_expr(out, f);
+            write_call_expr_block(out, f, depth);
         }
         out.push('\n');
     }
     for action in &handler.actions {
         let _ = write!(out, "{indent}  ");
-        write_call_expr(out, action);
+        write_call_expr_block(out, action, depth);
         out.push('\n');
     }
     let _ = writeln!(out, "{indent}}}");
@@ -852,8 +961,19 @@ fn write_decl(out: &mut String, decl: &Decl) {
             let _ = writeln!(out, "  role = {}", sc.role);
             let _ = writeln!(out, "  cubemap = {}", quote_str(&sc.cubemap));
             out.push_str("  world = ");
-            write_call_expr(out, &sc.world);
+            write_call_expr_block(out, &sc.world, 2);
             out.push('\n');
+            if let Some(brightness) = sc.skybox_brightness {
+                let _ = writeln!(out, "  skybox_brightness = {}", fmt_num(brightness));
+            }
+            if let Some(thumbnail) = &sc.thumbnail {
+                let _ = writeln!(out, "  thumbnail = {}", quote_str(thumbnail));
+            }
+            if !sc.watches.is_empty() {
+                out.push_str("  watches = ");
+                write_call_arg_value_block(out, &CallArgValue::List(sc.watches.clone()), 2);
+                out.push('\n');
+            }
             for handler in &sc.handlers {
                 write_event_handler(out, handler, "  ");
             }

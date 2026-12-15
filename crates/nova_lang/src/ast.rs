@@ -194,8 +194,14 @@ pub enum CallArgValue {
     Bool(bool),
     /// 3D vector `(x, y, z)`.
     Vec3([f64; 3]),
+    /// Tuple `(a, b)` of any shape but three numbers, which is a
+    /// [`Vec3`](Self::Vec3).
+    Tuple(Vec<CallArgValue>),
     /// List of argument values.
     List(Vec<CallArgValue>),
+    /// Record `{ name = value, "key" = value }`: the fields of a struct or
+    /// the entries of a map, in written order, each key once.
+    Record(Vec<(String, CallArgValue)>),
     /// Nested call (`ai(engage_delay = 6s)`).
     Call(CallExpr),
     /// Nested arithmetic/comparison expression (used inside `expr(...)`).
@@ -914,6 +920,11 @@ pub struct EventHandler {
     pub event: String,
     /// If true, retires the first time all filters pass.
     pub once: bool,
+    /// What the handler is for, in the author's words (`label "wake"`).
+    pub label: Option<String>,
+    /// Where the editor's script canvas draws the handler, in canvas pixels
+    /// (`at (120, 40)`). The runtime never reads it.
+    pub at: Option<[f64; 2]>,
     /// Zero or more filter calls that must all pass.
     pub filters: Vec<CallExpr>,
     /// Ordered action/effect calls executed when filters pass.
@@ -1132,6 +1143,13 @@ pub struct ScenarioDecl {
     pub cubemap: String,
     /// World configuration call (`void(interface = [...])` or `generated(...)`).
     pub world: CallExpr,
+    /// Skybox brightness in lux; `None` takes the runtime default.
+    pub skybox_brightness: Option<f64>,
+    /// Menu thumbnail image asset reference; `None` shows no thumbnail.
+    pub thumbnail: Option<String>,
+    /// Read-only queries sampled into scenario variables, each the record
+    /// its runtime watch serializes to.
+    pub watches: Vec<CallArgValue>,
     /// Scenario-scoped event handlers.
     pub handlers: Vec<EventHandler>,
     /// Source span.

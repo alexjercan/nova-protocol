@@ -1038,6 +1038,32 @@ impl Parser {
         } else {
             false
         };
+        let label = if self.peek_keyword("label") {
+            self.bump();
+            Some(self.expect_str()?)
+        } else {
+            None
+        };
+        let at = if self.peek_keyword("at") {
+            let at_span = self.bump().span;
+            match self.parse_call_arg_value()? {
+                CallArgValue::Tuple(items) => match items.as_slice() {
+                    [x, y] => match (number_of(x), number_of(y)) {
+                        (Some(x), Some(y)) => Some([x, y]),
+                        _ => None,
+                    },
+                    _ => None,
+                },
+                _ => None,
+            }
+            .map(Some)
+            .ok_or_else(|| ParseError {
+                span: at_span,
+                message: "`at` takes a canvas point `(x, y)`".to_string(),
+            })?
+        } else {
+            None
+        };
         self.expect(&TokenKind::LBrace, "`{`")?;
         let mut filters = Vec::new();
         let mut actions = Vec::new();
@@ -1059,6 +1085,8 @@ impl Parser {
         Ok(EventHandler {
             event,
             once,
+            label,
+            at,
             filters,
             actions,
             span,
@@ -1619,6 +1647,9 @@ impl Parser {
         let mut role = "chapter".to_string();
         let mut cubemap = None;
         let mut world = None;
+        let mut skybox_brightness = None;
+        let mut thumbnail = None;
+        let mut watches = Vec::new();
         let mut handlers = Vec::new();
 
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
@@ -1635,6 +1666,17 @@ impl Parser {
                 "role" => role = self.expect_ident("scenario role")?.0,
                 "cubemap" => cubemap = Some(self.expect_str()?),
                 "world" => world = Some(self.parse_call_expr()?),
+                "skybox_brightness" => skybox_brightness = Some(self.expect_f64()?),
+                "thumbnail" => thumbnail = Some(self.expect_str()?),
+                "watches" => {
+                    let CallArgValue::List(items) = self.parse_call_arg_value()? else {
+                        return Err(ParseError {
+                            span: fsp,
+                            message: "`watches` takes a list of watch records".to_string(),
+                        });
+                    };
+                    watches = items;
+                }
                 other => {
                     return Err(ParseError {
                         span: fsp,
@@ -1665,6 +1707,9 @@ impl Parser {
                 span,
                 message: "`scenario` requires `world`".to_string(),
             })?,
+            skybox_brightness,
+            thumbnail,
+            watches,
             handlers,
             span,
         })
@@ -1795,7 +1840,48 @@ impl Parser {
                 self.bump();
                 Ok(CallArgValue::Float(v))
             }
-            TokenKind::LParen => Ok(CallArgValue::Vec3(self.expect_vec3()?)),
+            TokenKind::LParen => {
+                self.bump();
+                let mut items = Vec::new();
+                while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+                    items.push(self.parse_call_arg_value()?);
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`")?;
+                Ok(tuple_value(items))
+            }
+            TokenKind::LBrace => {
+                let open = self.bump().span;
+                let mut fields: Vec<(String, CallArgValue)> = Vec::new();
+                while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+                    let (key, key_span) = match &self.peek().kind {
+                        TokenKind::Str(key) => {
+                            let key = key.clone();
+                            (key, self.bump().span)
+                        }
+                        _ => self.expect_ident("record key")?,
+                    };
+                    if fields.iter().any(|(held, _)| *held == key) {
+                        return Err(ParseError {
+                            span: key_span,
+                            message: format!("record key `{key}` is written twice"),
+                        });
+                    }
+                    self.expect(&TokenKind::Eq, "`=`")?;
+                    fields.push((key, self.parse_call_arg_value()?));
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RBrace, "`}`")
+                    .map_err(|error| ParseError {
+                        span: open,
+                        message: error.message,
+                    })?;
+                Ok(CallArgValue::Record(fields))
+            }
             TokenKind::LBracket => {
                 self.bump();
                 let mut list = Vec::new();
@@ -2158,5 +2244,24 @@ fn call_vec3(call: &CallExpr, key: &str, idx: usize) -> Result<[f64; 3], ParseEr
             span: call.span,
             message: format!("`{}` expects 3D vector argument `{key}`", call.name),
         }),
+    }
+}
+
+/// A parenthesized value list: three numbers are a vector, anything else a
+/// tuple.
+fn tuple_value(items: Vec<CallArgValue>) -> CallArgValue {
+    if let [x, y, z] = items.as_slice() {
+        if let (Some(x), Some(y), Some(z)) = (number_of(x), number_of(y), number_of(z)) {
+            return CallArgValue::Vec3([x, y, z]);
+        }
+    }
+    CallArgValue::Tuple(items)
+}
+
+fn number_of(value: &CallArgValue) -> Option<f64> {
+    match value {
+        CallArgValue::Int(i) => Some(*i as f64),
+        CallArgValue::Float(f) => Some(*f),
+        _ => None,
     }
 }

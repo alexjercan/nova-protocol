@@ -152,10 +152,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built health, a station at 50%.
-- Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base items, sections, recipes, research, repairs, hulls, cargo and handlers are `.nova`.
+- Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base gameplay and scenarios are `.nova`.
 - **(breaking)** A `.nova` `item` needs a `category`; a `craft_only = true` item gets no price. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. A `once` handler fires once per run, kept across Load.
+- A `.nova` `scenario` takes every filter and action as a snake-case call, with `{}` records, tuples and `none`. A handler may carry `label` and `at` for the editor graph.
 - New `OnItemUsed` event fires when an item use starts its effect. `.nova` global `OnItemUsed` and `OnAsteroidMined` handlers may also run comms, objective, outcome, timer and destroy actions.
 - `OnMined` from a `.nova` asteroid carries `asteroid` in place of `item`, and fires per pulse that cuts the rock.
 - A `.nova` `faction_profile` names a RON style per ship role and for stations, worn by its generated hulls. `.nova` declares no styles. Role `blueprints` and `name_variants` are refused.

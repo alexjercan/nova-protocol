@@ -12,8 +12,8 @@ use std::{
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
     build_cargo, build_consumables, build_encounters, build_items, build_jobs, build_palettes,
-    build_recipes, build_research_nodes, build_section_catalog, build_ships, build_start_roles,
-    build_stations,
+    build_recipes, build_research_nodes, build_scenarios, build_section_catalog, build_ships,
+    build_start_roles, build_stations,
 };
 use nova_gameplay::prelude::{
     GameCargoTables, GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns,
@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
 };
 use nova_lang::ast::SlashId;
 use nova_scenario::prelude::{
-    ContentIssues, GameShipDesigns, GameStartRoles, GameStationDesigns, ShipDesign,
+    ContentIssues, GameScenarios, GameShipDesigns, GameStartRoles, GameStationDesigns, ShipDesign,
 };
 use nova_ship::prelude::{GameSections, GameStyles, SectionCollider, SectionConfig};
 use serde_json::Value;
@@ -331,6 +331,26 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
         "encounters",
         &serde_json::to_value(&built).expect("serialize"),
         &serde_json::to_value(&world.resource::<GameEncounters>().0).expect("serialize"),
+        &mut found,
+    );
+    assert!(found.is_empty(), "{}", found.join("\n"));
+
+    // Scenarios load from `.nova` as built: every world, watch, filter and
+    // action, handler labels and canvas points included.
+    let built: BTreeMap<_, _> = build_scenarios()
+        .into_iter()
+        .map(|scenario| (scenario.id.clone(), scenario))
+        .collect();
+    let loaded: BTreeMap<_, _> = world
+        .resource::<GameScenarios>()
+        .0
+        .iter()
+        .filter(|(id, _)| built.contains_key(*id))
+        .collect();
+    differences(
+        "scenarios",
+        &serde_json::to_value(&built).expect("serialize"),
+        &serde_json::to_value(&loaded).expect("serialize"),
         &mut found,
     );
     assert!(found.is_empty(), "{}", found.join("\n"));

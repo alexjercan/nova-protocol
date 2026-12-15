@@ -29,6 +29,8 @@ pub(crate) fn global_handlers() -> Vec<EventHandler> {
     vec![EventHandler {
         event: "OnDestroyed".to_string(),
         once: false,
+        label: None,
+        at: None,
         filters: vec![call(
             "entity",
             vec![("type", CallArgValue::Ident("ship".to_string()))],

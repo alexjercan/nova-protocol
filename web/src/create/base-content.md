@@ -367,7 +367,8 @@ The builders behind this page live under
 prototypes, one module per family (`hull`, `controller`, `thruster`, `turret`,
 `torpedo_bay`, `railgun`, `docking_port`), `styles.rs` the
 skin styles, `ships/` owns the block hulls,
-`scenarios/` groups the training range and the main-menu backdrops,
+`scenarios/` groups the training range and the main-menu backdrops
+(generated into `assets/base/scenarios/*.nova`),
 `lessons.rs` owns the handbook screens, `start_roles.rs` owns the New Game
 start roles (generated into `assets/base/roles/base.nova`), and
 `items.rs` owns the item catalog (generated into

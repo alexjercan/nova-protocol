@@ -381,6 +381,8 @@ pub fn nova_consumable_handler(consumable: &ConsumableDesign) -> ast::EventHandl
     ast::EventHandler {
         event: "OnItemUsed".to_owned(),
         once: false,
+        label: None,
+        at: None,
         filters: vec![ast::CallExpr {
             name: "item".to_owned(),
             args: vec![named("id", item())],
@@ -444,6 +446,9 @@ pub fn lift_nova_file(file: &NovaFile) -> LiftedNovaFile {
             Decl::Encounter(encounter) => super::nova::encounter(encounter)
                 .ok()
                 .map(Content::Encounter),
+            Decl::Scenario(scenario) => super::nova::scenario(None, scenario)
+                .ok()
+                .map(Content::Scenario),
             Decl::GlobalEvent(handler) => {
                 super::repair_consumable(handler).map(Content::Consumable)
             }
@@ -530,6 +535,7 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::Job(job) => Decl::Job(nova_job_decl(job)),
         Content::StartRole(role) => Decl::StartRole(nova_start_role_decl(role)?),
         Content::Encounter(encounter) => Decl::Encounter(nova_encounter_decl(encounter)),
+        Content::Scenario(scenario) => Decl::Scenario(nova_scenario_decl(scenario)?),
         Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
         Content::Section(config) => Decl::Section(split_section(config)?.0),
         Content::Ship(ship) => {
@@ -1124,4 +1130,81 @@ pub fn split_hull(
         },
         presentation,
     ))
+}
+
+/// The `.nova` declaration of a scenario. The world, every watch, filter and
+/// action are written as the call or record their runtime value serializes
+/// to ([`nova_lang::value`]), so the declaration lowers back to `config`.
+///
+/// # Errors
+/// An asset reference that names no path, or a value with no `.nova` form.
+pub fn nova_scenario_decl(
+    config: &nova_scenario::prelude::ScenarioConfig,
+) -> Result<ast::ScenarioDecl, String> {
+    use nova_lang::value::{to_value, to_variant_call, ValueError};
+    let surface = super::nova::SCENARIO_SURFACE;
+    use nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS;
+    let id = &config.id;
+    let failed =
+        |what: &'static str| move |error: ValueError| format!("scenario '{id}': {what}: {error}");
+    let path = |what: &'static str, asset: Option<&str>| {
+        asset
+            .map(str::to_owned)
+            .ok_or_else(|| format!("scenario '{id}': {what} names no asset path"))
+    };
+    let role = match to_value(&config.role, surface).map_err(failed("role"))? {
+        ast::CallArgValue::Ident(role) => role,
+        other => return Err(format!("scenario '{id}': role wrote {other:?}")),
+    };
+    let handlers = config
+        .events
+        .iter()
+        .map(|event| {
+            Ok(ast::EventHandler {
+                event: event.name.name().to_owned(),
+                once: event.once,
+                label: event.label.clone(),
+                at: event.position.map(|at| [shortest(at.x), shortest(at.y)]),
+                filters: event
+                    .filters
+                    .iter()
+                    .map(|filter| to_variant_call(filter, surface).map_err(failed("filter")))
+                    .collect::<Result<_, String>>()?,
+                actions: event
+                    .actions
+                    .iter()
+                    .map(|action| to_variant_call(action, surface).map_err(failed("action")))
+                    .collect::<Result<_, String>>()?,
+                span: Span::default(),
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(ast::ScenarioDecl {
+        id: SlashId::new(id.as_str()),
+        name: config.name.clone(),
+        description: config.description.clone(),
+        role,
+        cubemap: path("cubemap", config.cubemap.path())?,
+        world: to_variant_call(&config.world, surface).map_err(failed("world"))?,
+        skybox_brightness: (config.skybox_brightness != DEFAULT_SKYBOX_BRIGHTNESS)
+            .then(|| shortest(config.skybox_brightness)),
+        thumbnail: config
+            .thumbnail
+            .as_ref()
+            .map(|thumbnail| path("thumbnail", thumbnail.path()))
+            .transpose()?,
+        watches: config
+            .watches
+            .iter()
+            .map(|watch| to_value(watch, surface).map_err(failed("watch")))
+            .collect::<Result<_, String>>()?,
+        handlers,
+        span: Span::default(),
+    })
+}
+
+/// The shortest `f64` that reads back as `value`, so a lifted `f32` writes
+/// `0.1` and not `0.10000000149011612`.
+fn shortest(value: f32) -> f64 {
+    value.to_string().parse().unwrap_or(f64::from(value))
 }

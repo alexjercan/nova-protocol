@@ -36,7 +36,7 @@ pub mod prelude {
         build_cargo_nova, build_consumables, build_encounter_nova, build_encounters,
         build_event_nova, build_item_nova, build_items, build_jobs, build_lesson_content,
         build_lessons, build_palette_nova, build_palettes, build_recipe_nova, build_recipes,
-        build_repair_nova, build_research_nodes, build_research_nova, build_scenario_contents,
+        build_repair_nova, build_research_nodes, build_research_nova, build_scenario_nova,
         build_scenarios, build_section_catalog, build_section_content, build_section_nova,
         build_ship_content, build_ship_nova, build_ships, build_start_role_nova, build_start_roles,
         build_station_content, build_station_nova, build_stations, build_style_content,
@@ -484,14 +484,22 @@ pub fn build_ui_theme_content() -> Vec<Content> {
         .collect()
 }
 
-/// The built-in scenarios, each wrapped as its own single-item
-/// `Vec<Content>` (`[Content::Scenario(..)]`) keyed by scenario id - the
-/// shape each committed `assets/scenarios/<id>.content.ron` file carries. The
-/// parity test serializes each.
-pub fn build_scenario_contents() -> Vec<(String, Vec<Content>)> {
+/// The built-in scenarios, each as the `.nova` source of its committed
+/// `assets/base/scenarios/<local>.nova` file, keyed by scenario id.
+///
+/// # Panics
+/// A scenario holds a value with no `.nova` form.
+pub fn build_scenario_nova() -> Vec<(String, String)> {
     build_scenarios()
-        .into_iter()
-        .map(|scenario| (scenario.id.clone(), vec![Content::Scenario(scenario)]))
+        .iter()
+        .map(|scenario| {
+            let decl =
+                nova_assets::nova_scenario_decl(scenario).unwrap_or_else(|error| panic!("{error}"));
+            (
+                scenario.id.clone(),
+                nova_file(std::iter::once(nova_lang::ast::Decl::Scenario(decl))),
+            )
+        })
         .collect()
 }
 
@@ -562,15 +570,15 @@ pub fn content_files() -> Vec<(String, String)> {
             serialize_content(&build_ui_theme_content()),
         ),
     ];
-    files.extend(build_scenario_contents().into_iter().map(|(id, content)| {
-        // `base/tutorial` is `scenarios/tutorial.content.ron`, the path
+    files.extend(build_scenario_nova().into_iter().map(|(id, nova)| {
+        // `base/tutorial` is `scenarios/tutorial.nova`, the path
         // `base.bundle.ron` lists.
         (
             format!(
-                "base/scenarios/{}.content.ron",
+                "base/scenarios/{}.nova",
                 crate::base_content::base_local_name(&id)
             ),
-            serialize_content(&content),
+            nova,
         )
     }));
     // After the scenarios: a campaign is a list of ids that must already exist,

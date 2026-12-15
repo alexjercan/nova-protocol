@@ -48,25 +48,25 @@
         "cargo/base.nova",
         // The asteroid drop tables a RON scenario rock mines by its kind.
         "cargo/base.content.ron",
-        "scenarios/menu_waystation.content.ron",
-        "scenarios/menu_gauntlet.content.ron",
-        "scenarios/menu_weave.content.ron",
-        "scenarios/menu_duel.content.ron",
-        "scenarios/tutorial.content.ron",
+        "scenarios/menu_waystation.nova",
+        "scenarios/menu_gauntlet.nova",
+        "scenarios/menu_weave.nova",
+        "scenarios/menu_duel.nova",
+        "scenarios/tutorial.nova",
         // Season 1, chapter one. A picker row of its own, and the campaign
         // file below lists it as the season's first chapter.
-        "scenarios/season_one_chapter_one.content.ron",
-        // The handbook's practice ranges. Not chapters: each is `role: Lesson`,
+        "scenarios/season_one_chapter_one.nova",
+        // The handbook's practice ranges. Not chapters: each is `role = lesson`,
         // so the picker renders no row and the only way in is the Practice
         // button on the lesson that names it.
-        "scenarios/drill_momentum.content.ron",
-        "scenarios/drill_stop.content.ron",
-        "scenarios/drill_autopilot.content.ron",
-        "scenarios/drill_gunnery.content.ron",
+        "scenarios/drill_momentum.nova",
+        "scenarios/drill_stop.nova",
+        "scenarios/drill_autopilot.nova",
+        "scenarios/drill_gunnery.nova",
         // The New Game start, declared below. Its world is
-        // `Generated((seed: None))`, so it takes the typed seed and the
+        // `generated(seed = none, ...)`, so it takes the typed seed and the
         // picker renders no row.
-        "scenarios/open_world.content.ron",
+        "scenarios/open_world.nova",
         // The training handbook itself: one item per lesson.
         "training/base.content.ron",
         // The campaigns, last: a campaign is a list of scenario ids, so it

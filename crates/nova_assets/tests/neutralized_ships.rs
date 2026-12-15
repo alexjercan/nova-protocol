@@ -21,14 +21,14 @@ use nova_events::prelude::{
 use nova_gameplay::prelude::GameObjectives;
 use nova_scenario::prelude::*;
 
-const TUTORIAL_RON: &str = include_str!("../../../assets/base/scenarios/tutorial.content.ron");
+const TUTORIAL_NOVA: &str = include_str!("../../../assets/base/scenarios/tutorial.nova");
 
 /// The scenario the range queues when the player loses the helm: itself.
 const TUTORIAL_ID: &str = "base/tutorial";
 
 /// The beat the range's defeat gate sits below: the outro beat in the authored
 /// script. Spelled out here rather than imported, because the point of the
-/// test is that the RON carries the gate - importing the constant would let a
+/// test is that the scenario file carries the gate - importing the constant would let a
 /// script that dropped the guard still pass.
 const TUTORIAL_OUTRO: f64 = 12.0;
 
@@ -40,10 +40,10 @@ const TUTORIAL_LIVE: f64 = 2.0;
 /// pointing at the old id would still pass against a constant.
 const TUTORIAL_PLAYER: &str = "trainer";
 
-fn scenario_from(ron: &str) -> ScenarioConfig {
-    let items: Vec<nova_modding::prelude::Content> =
-        ron::de::from_str(ron).expect("content parses");
-    items
+fn scenario_from(nova: &str) -> ScenarioConfig {
+    let file = nova_lang::parser::parse_nova(nova).expect("the scenario parses");
+    nova_assets::lift_nova_file(&file)
+        .content
         .into_iter()
         .find_map(|c| match c {
             nova_modding::prelude::Content::Scenario(s) => Some(s),
@@ -127,7 +127,7 @@ fn queued_scenario(app: &App) -> Option<String> {
 #[test]
 fn a_tutorial_player_neutralize_is_a_gated_terminal_defeat() {
     let (id, ship) = (TUTORIAL_ID, TUTORIAL_PLAYER);
-    let scenario = scenario_from(TUTORIAL_RON);
+    let scenario = scenario_from(TUTORIAL_NOVA);
 
     // On a live beat: an immediate Defeat with the run queued for retry.
     let mut app = slice_app();
@@ -172,7 +172,7 @@ fn a_tutorial_player_neutralize_is_a_gated_terminal_defeat() {
 /// exists for.
 #[test]
 fn nothing_but_the_player_can_end_the_range() {
-    let scenario = scenario_from(TUTORIAL_RON);
+    let scenario = scenario_from(TUTORIAL_NOVA);
     let mut app = slice_app();
     register_non_start_handlers(&mut app, &scenario);
     seed_var(&mut app, "beat", 11.0);

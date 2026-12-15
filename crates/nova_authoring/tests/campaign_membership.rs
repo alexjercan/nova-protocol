@@ -22,10 +22,10 @@ const MEMBER: &str = "base/tutorial";
 
 /// Base's own content, merged the way the game merges it.
 fn base_content() -> Vec<Content> {
-    let mut base: Vec<Content> = Vec::new();
-    for (_, content) in generation::build_scenario_contents() {
-        base.extend(content);
-    }
+    let mut base: Vec<Content> = generation::build_scenarios()
+        .into_iter()
+        .map(Content::Scenario)
+        .collect();
     base.extend(generation::build_campaign_content());
     base
 }

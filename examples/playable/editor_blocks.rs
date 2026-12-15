@@ -49,14 +49,18 @@ struct WalkWindow(f32, f32);
 fn install_the_demo_mod() {
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/assets/base/scenarios/tutorial.content.ron"
+        "/assets/base/scenarios/tutorial.nova"
     );
     let content = std::fs::read_to_string(source)
         .expect("the tutorial ships in the repository")
         .replace("self://", "base/")
-        .replacen("id: \"base/tutorial\"", "id: \"blocks_tutorial\"", 1);
+        .replacen(
+            "scenario base/tutorial {",
+            "scenario editor_blocks_demo/tutorial {",
+            1,
+        );
     let bundle = format!("{MOD_ID}.bundle.ron");
-    let file = format!("{MOD_ID}.content.ron");
+    let file = format!("{MOD_ID}.nova");
     let manifest = format!(
         "(\n    content: [\n        \"{file}\",\n    ],\n    meta: (\n        name: \"Blocks Demo\",\n        \
          description: \"A copy of the tutorial.\",\n        author: \"\",\n        version: \"1.0.0\",\n        \
@@ -985,9 +989,9 @@ mod smoke {
             .on_enter(|_world: &mut World| {
                 let root = std::env::var(nova_assets::mod_cache::MOD_CACHE_ROOT_ENV)
                     .expect("the run sets its own mod root");
-                let file = format!("{root}/mods/{MOD_ID}/{MOD_ID}.content.ron");
+                let file = format!("{root}/mods/{MOD_ID}/{MOD_ID}.nova");
                 let saved = std::fs::read_to_string(&file).expect("the save wrote the mod");
-                assert!(saved.contains("position:"), "no position in {file}");
+                assert!(saved.contains(" at ("), "no canvas point in {file}");
                 assert!(saved.contains(FIRED), "the authored key is not in {file}");
             })
             .add();

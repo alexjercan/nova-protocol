@@ -38,6 +38,65 @@ A scenario can have its own content file:
 List the file in the bundle manifest. See [Mod files](../mod-files/) for the
 folder and bundle shape.
 
+### `.nova` scenarios
+
+A `.nova` `scenario` holds the same fields and the same script. The base
+scenarios are `.nova`, in `assets/base/scenarios/`:
+
+```text
+scenario freight_wars/arrival {
+  name = "Freight Wars: Arrival"
+  description = "Clear the shipping lane."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart once label "Opening" at (0, 120) {
+    objective(id = "clear_lane", text = "Clear the shipping lane.")
+  }
+  on OnDestroyed once {
+    filter entity(id = "lane_blocker")
+    objective_complete(id = "clear_lane")
+    outcome(kind = victory, message = "The shipping lane is open.")
+  }
+}
+```
+
+The optional scenario fields are `role`, `thumbnail`, `skybox_brightness` and
+`watches = [...]`. A handler is `on <Event> [once] [label "..."] [at (x, y)]`;
+`label` and `at` place it in the Mod Editor graph. Each `filter` line and each
+action is one call.
+
+Every filter and action in this page takes the snake-case variant name as its
+call and the RON fields as named arguments. Leading arguments may be
+positional: they fill the fields in RON order, so
+`outcome(victory, message = "...")` is `outcome(kind = victory, ...)`. The
+values follow the RON shapes:
+
+| RON | `.nova` |
+|---|---|
+| `Victory`, `Map` | `victory`, `map` |
+| `Some(x)` / `None` | `x` / `none` |
+| `(x: 1, y: 2)` struct, `{"a": 1}` map | `{ x = 1, y = 2 }`, `{ "a" = 1 }` |
+| `[a, b]` | `[a, b]` |
+| `(1.0, 2.0, 3.0)`, `(a, b)` tuples | `(1, 2, 3)`, `(a, b)` |
+| `Spaceship((...))`, `Limited(600)` | `spaceship(...)`, `limited(600)` |
+
+Some fields read better under another name:
+
+| call | `.nova` argument | RON field |
+|---|---|---|
+| `objective` | `text` | `message` |
+| `outcome` | `kind`, `auto_advance` (duration, such as `5s`) | `outcome`, `auto_advance_secs` |
+| `narrative_cue` | `speaker` may be left out; `dwell` is a duration | `speaker: ""`, `dwell` |
+| `entity` filter | `type`, `other_type`; `ship` is a spaceship | `type_name`, `other_type_name` |
+
+A short form exists for common spawns. Its ids are `.nova` designs:
+`spawn_ship(id, ship, style, cargo, controller, pos, rot)`,
+`spawn_station(id, station, style, cargo, pos, rot)`,
+`spawn_asteroid(id, asteroid, radius_m, pos)`, `spawn_zone(id, radius_m, pos)`,
+`spawn_light(id, dir, illuminance, color, shadows)` and
+`start_timer(key, duration)`. `spawn_scenario_object(base = {...}, kind = ...)`
+takes the full object form. An unknown call, argument or field is a load error.
+
 ## Fields
 
 | field | type | default | meaning |

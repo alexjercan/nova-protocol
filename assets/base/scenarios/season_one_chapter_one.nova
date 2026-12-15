@@ -1,0 +1,890 @@
+scenario base/season_one_chapter_one {
+  name = "A Useful Job"
+  description = "Season 1, chapter one. Kaveri is running home to Baikal with a replacement pump assembly when a stranded ship calls for help. Thread the working lane, come about, and bring three people off Gantry. No weapons."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/season_one_chapter_one.png"
+  on OnStart once {
+    spawn_scenario_object(
+      base = { id = "kaveri", name = "Kaveri", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "base/mining_tug",
+          style = "base/industrial",
+          section_patches = {
+            bridge = { config = { health = 1800 } },
+            port_collar = { config = { health = 1800 } },
+          },
+        ),
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "gantry", name = "Gantry", position = (2400, 0, -6000), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "base/freighter_derelict",
+          style = "base/civilian",
+          section_patches = { port_collar = { config = { health = 1800 } } },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gantry_debris_transom",
+        name = "Debris",
+        position = (2460, 20, -5910),
+        rotation = (0.17889123, 0.4262952, -0.08641431, 0.88249815),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gantry_debris_tank",
+        name = "Debris",
+        position = (2405, -35, -5870),
+        rotation = (-0.14006945, 0.8574256, 0.31298476, 0.38372198),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gantry_debris_wing",
+        name = "Debris",
+        position = (2485, 5, -5945),
+        rotation = (0.3933902, 0.59205955, -0.4050497, 0.57501686),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate", style = "base/industrial"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "moon_near",
+        name = "Ice Moon",
+        position = (-7800, -900, -4200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1350, planet_type = ice_world, seed = 20780101, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "moon_far",
+        name = "Grey Moon",
+        position = (9600, 1400, -11000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1900, planet_type = barren_rock, seed = 20780102, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "moon_hazy",
+        name = "Hazy Moon",
+        position = (-2600, 2600, -17500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 2600, planet_type = greenhouse, seed = 20780103, mass = 4000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "season_one_chapter_one_key",
+        name = "Key Light",
+        position = (-1500, 1250, -1500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "season_one_chapter_one_rim",
+        name = "Rim Light",
+        position = (750, 1000, -5000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "season_one_chapter_one_fill",
+        name = "Fill Light",
+        position = (1750, -500, -2000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    scatter_objects(
+      id_prefix = "lane_rock_",
+      count = 96,
+      seed = 433757350450364417,
+      region = box(min = (-900, -420, -5200), max = (900, 420, -600)),
+      template = {
+        base = { id = "lane_rock_", name = "Lane Rock", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          radius = 6,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "ice",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (6, 16),
+      asteroid_kinds = [("ice", 10), ("rock", 4), ("carbon", 2)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "drift_rock_",
+      count = 34,
+      seed = 433757350450364418,
+      region = box(min = (700, -500, -6600), max = (1900, 500, -4800)),
+      template = {
+        base = {
+          id = "drift_rock_",
+          name = "Drift Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          radius = 8,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "ice",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (8, 22),
+      asteroid_kinds = [("ice", 10), ("rock", 4), ("carbon", 2)],
+      min_separation = 400,
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "kaveri",
+      offset = (120, 45, 150),
+      frame = world,
+      look_at = object("kaveri"),
+    )
+    cinematic(
+      key = "open",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "SATURN, THE INNER LANES",
+              date = "2078",
+              note = "Kaveri, homebound for Baikal with a pump assembly.",
+              seconds = 9,
+            ),
+          ],
+        },
+        {
+          after = 2.5,
+          actions = [
+            narrative_cue(
+              speaker = "Rina",
+              text = "Load's secured, covers on. Passage is clear.",
+              icon = "self://portraits/rina.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "Rock is thick on the direct line.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "I can take us around it, or thread it and save us the hour.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Leila",
+              text = "Baikal loses production for every hour that assembly is out here. Thread it.",
+              icon = "self://portraits/leila.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Jonah",
+              text = "Thread it. Slowly - there is only the one assembly.",
+              icon = "self://portraits/jonah.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "Marks are up. She is carrying something today.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "Slide her across with the thrusters - [SHIFT] and the mouse. Do not swing her.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once {
+    filter cinematic(key = "open")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective(id = "lane", text = "Thread the lane home.")
+    spawn_scenario_object(
+      base = { id = "lane_one", name = "LANE-1", position = (0, 0, -1200), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "LANE-1",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 220,
+      ),
+    )
+    objective_marker_attach(target_id = "lane_one", label = "LANE-1")
+    create_scenario_area(
+      id = "lane_one_gate",
+      name = "LANE-1 Gate",
+      position = (0, 0, -1200),
+      rotation = (0, 0, 0, 1),
+      radius = 220,
+    )
+    hint_emphasis_set(verb = "RCS")
+  }
+  on OnEnter once {
+    filter entity(id = "lane_one_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    objective_marker_detach(target_id = "lane_one")
+    despawn_scenario_object(id = "lane_one")
+    despawn_scenario_object(id = "lane_one_gate")
+    narrative_cue(
+      speaker = "Tomas",
+      text = "LANE-1. Next one is off to port and a little high.",
+      icon = "self://portraits/tomas.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    sequence(
+      key = "beat_3",
+      steps = [
+        {
+          after = 3,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(3))))),
+            spawn_scenario_object(
+              base = {
+                id = "lane_two",
+                name = "LANE-2",
+                position = (-340, 90, -2300),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "LANE-2",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 180,
+              ),
+            ),
+            objective_marker_attach(target_id = "lane_two", label = "LANE-2"),
+            create_scenario_area(
+              id = "lane_two_gate",
+              name = "LANE-2 Gate",
+              position = (-340, 90, -2300),
+              rotation = (0, 0, 0, 1),
+              radius = 180,
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "lane_two_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    objective_marker_detach(target_id = "lane_two")
+    despawn_scenario_object(id = "lane_two")
+    despawn_scenario_object(id = "lane_two_gate")
+    narrative_cue(
+      speaker = "Leila",
+      text = "That is the way. The boom does not care for being turned with two tonnes on it.",
+      icon = "self://portraits/leila.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    sequence(
+      key = "beat_4",
+      steps = [
+        {
+          after = 3,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(4))))),
+            spawn_scenario_object(
+              base = {
+                id = "lane_three",
+                name = "LANE-3",
+                position = (300, -110, -3400),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "LANE-3",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 180,
+              ),
+            ),
+            objective_marker_attach(target_id = "lane_three", label = "LANE-3"),
+            create_scenario_area(
+              id = "lane_three_gate",
+              name = "LANE-3 Gate",
+              position = (300, -110, -3400),
+              rotation = (0, 0, 0, 1),
+              radius = 180,
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "lane_three_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    objective_marker_detach(target_id = "lane_three")
+    despawn_scenario_object(id = "lane_three")
+    despawn_scenario_object(id = "lane_three_gate")
+    narrative_cue(
+      speaker = "Rina",
+      text = "Tight through there. Nothing touched.",
+      icon = "self://portraits/rina.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    sequence(
+      key = "beat_5",
+      steps = [
+        {
+          after = 3,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(5))))),
+            spawn_scenario_object(
+              base = {
+                id = "lane_four",
+                name = "LANE-4",
+                position = (-140, 60, -4500),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = beacon(
+                label = "LANE-4",
+                radius = 20,
+                color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+                area_radius = 200,
+              ),
+            ),
+            objective_marker_attach(target_id = "lane_four", label = "LANE-4"),
+            create_scenario_area(
+              id = "lane_four_gate",
+              name = "LANE-4 Gate",
+              position = (-140, 60, -4500),
+              rotation = (0, 0, 0, 1),
+              radius = 200,
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "lane_four_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    objective_marker_detach(target_id = "lane_four")
+    despawn_scenario_object(id = "lane_four")
+    despawn_scenario_object(id = "lane_four_gate")
+    hint_emphasis_clear(verb = "RCS")
+    objective_complete(id = "lane")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    narrative_cue(
+      speaker = "Tomas",
+      text = "LANE-4, and clear of the worst of it. Baikal in four hours.",
+      icon = "self://portraits/tomas.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    suspend_player_control(())
+    zero_ship_motion(id = "kaveri")
+    set_camera_anchor(
+      anchor = "gantry",
+      offset = (150, 45, -120),
+      frame = world,
+      look_at = object("gantry"),
+    )
+    cinematic(
+      key = "call",
+      skippable = true,
+      steps = [
+        {
+          after = 6,
+          actions = [
+            narrative_cue(
+              speaker = "Samir",
+              text = "Traffic. Distress, broad channel, and it is close.",
+              icon = "self://portraits/samir.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Nadia - Gantry",
+              text = "Gantry, requesting assistance. Main propulsion disabled.",
+              icon = "self://portraits/nadia.png",
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Samir",
+              text = "That's the captain from Aquila.",
+              icon = "self://portraits/samir.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Jonah",
+              text = "Gantry, Kaveri. We hear you. How many aboard?",
+              icon = "self://portraits/jonah.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Nadia - Gantry",
+              text = "Three. All alive. Owen's hurt. We've isolated the damaged spaces.",
+              icon = "self://portraits/nadia.png",
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "We can reach them before their reserves run out. The scheduled recovery can't.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Tomas",
+              text = "It costs us the repair plan. Ebro's load won't be ready.",
+              icon = "self://portraits/tomas.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Rina",
+              text = "Then let's get them off it.",
+              icon = "self://portraits/rina.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Elena - Baikal",
+              text = "Kaveri, Baikal. I asked EarthWorks to cover the diversion.",
+              icon = "self://portraits/elena.png",
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Elena - Baikal",
+              text = "Reed has three of his own people on that hull, and the answer was no.",
+              icon = "self://portraits/elena.png",
+            ),
+          ],
+        },
+        {
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "Elena - Baikal",
+              text = "Clearwell will cover it. Bring them home.",
+              icon = "self://portraits/elena.png",
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "Jonah",
+              text = "Tomas. Take the intercept.",
+              icon = "self://portraits/jonah.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        { after = 4.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once {
+    filter cinematic(key = "call")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    objective(id = "reach", text = "Come about and close on Gantry.")
+    objective_marker_attach(target_id = "gantry", label = "Gantry")
+    create_scenario_area(
+      id = "gantry_approach_gate",
+      name = "Gantry Gate",
+      position = (2400, 0, -6000),
+      rotation = (0, 0, 0, 1),
+      radius = 700,
+    )
+    hint_emphasis_set(verb = "RADAR")
+  }
+  on OnEnter once {
+    filter entity(id = "gantry_approach_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    objective_complete(id = "reach")
+    despawn_scenario_object(id = "gantry_approach_gate")
+    narrative_cue(
+      speaker = "Tomas",
+      text = "Gantry in sight. Matching their motion.",
+      icon = "self://portraits/tomas.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    create_scenario_area(
+      id = "gantry_standoff_gate",
+      name = "Gantry Gate",
+      position = (2400, 0, -6000),
+      rotation = (0, 0, 0, 1),
+      radius = 450,
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "gantry_standoff_gate", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    despawn_scenario_object(id = "gantry_standoff_gate")
+    sequence(
+      key = "approach",
+      steps = [
+        {
+          after = 2,
+          actions = [
+            narrative_cue(
+              speaker = "Leila",
+              text = "Gantry, did the fault reach your docking equipment?",
+              icon = "self://portraits/leila.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+          ],
+        },
+        {
+          after = 6,
+          actions = [
+            narrative_cue(
+              speaker = "Nadia - Gantry",
+              text = "Not that branch. The collar on our port side is sound, and we can hold attitude.",
+              icon = "self://portraits/nadia.png",
+            ),
+          ],
+        },
+        {
+          after = 6,
+          actions = [
+            narrative_cue(
+              speaker = "Jonah",
+              text = "Understood, we come to you. Tomas - hold her on the radar.",
+              icon = "self://portraits/jonah.png",
+              accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+            ),
+            timer_start(key = "dock_card", seconds = term(factor(literal(number(5))))),
+          ],
+        },
+      ],
+    )
+  }
+  on OnTimerEnd once {
+    filter timer(key = "dock_card"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(8)))))
+    objective(id = "dock", text = "Bring Kaveri's collar onto Gantry's port side.")
+    hint_emphasis_set(verb = "DOCK")
+    hint_emphasis_set(verb = "RCS")
+  }
+  on OnDocked once {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "gantry")
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    narrative_cue(
+      speaker = "Leila",
+      text = "Connection secure. Checking the seal.",
+      icon = "self://portraits/leila.png",
+    )
+    timer_start(key = "transfer_start", seconds = term(factor(literal(number(4)))))
+  }
+  on OnDocked {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "DOCK")
+    hint_emphasis_clear(verb = "RCS")
+    objective_complete(id = "dock")
+    objective_marker_detach(target_id = "gantry")
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    narrative_cue(
+      speaker = "Leila",
+      text = "Connection secure. Checking the seal.",
+      icon = "self://portraits/leila.png",
+    )
+    timer_start(key = "transfer_start", seconds = term(factor(literal(number(4)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "transfer_start"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(10)))))
+    objective(id = "hold", text = "Hold the clamp while Gantry's crew come across.")
+    timer_start(key = "transfer_owen", seconds = term(factor(literal(number(6)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "transfer_owen"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    narrative_cue(
+      speaker = "Rina",
+      text = "I'm Rina. Tell me what he can manage, and we move together.",
+      icon = "self://portraits/rina.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    timer_start(key = "transfer_aboard", seconds = term(factor(literal(number(6)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "transfer_aboard"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    narrative_cue(
+      speaker = "Samir",
+      text = "Owen is aboard and supported. Ivo behind him.",
+      icon = "self://portraits/samir.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    timer_start(key = "transfer_all", seconds = term(factor(literal(number(6)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "transfer_all"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    narrative_cue(
+      speaker = "Nadia - Gantry",
+      text = "That's everyone. Three aboard Kaveri.",
+      icon = "self://portraits/nadia.png",
+    )
+    timer_start(key = "transfer_done", seconds = term(factor(literal(number(4)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "transfer_done"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(11)))))
+    objective_complete(id = "hold")
+    objective(id = "release", text = "Let go and take them home.")
+    hint_emphasis_set(verb = "DOCK")
+  }
+  on OnUndocked {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    narrative_cue(
+      speaker = "Rina",
+      text = "We have not got them all. Get back on that collar.",
+      icon = "self://portraits/rina.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
+    timer_start(key = "regrip", seconds = term(factor(literal(number(2.5)))))
+  }
+  on OnUndocked {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    objective_complete(id = "hold")
+    narrative_cue(
+      speaker = "Rina",
+      text = "We have not got them all. Get back on that collar.",
+      icon = "self://portraits/rina.png",
+      accent = srgba(red = 0.21176471, green = 1, blue = 0.4745098, alpha = 1),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
+    timer_start(key = "regrip", seconds = term(factor(literal(number(2.5)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "regrip"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(8)))))
+    objective(id = "dock", text = "Get back on Gantry's collar.")
+    objective_marker_attach(target_id = "gantry", label = "Gantry")
+    hint_emphasis_set(verb = "DOCK")
+  }
+  on OnDocked {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    narrative_cue(
+      speaker = "Leila",
+      text = "Connection secure. Checking the seal.",
+      icon = "self://portraits/leila.png",
+    )
+    timer_start(key = "transfer_start", seconds = term(factor(literal(number(4)))))
+  }
+  on OnUndocked once {
+    filter entity(id = "gantry", other_id = "kaveri"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
+    hint_emphasis_clear(verb = "DOCK")
+    objective_complete(id = "release")
+    variable_set(key = "beat", expression = term(factor(literal(number(12)))))
+    narrative_cue(
+      speaker = "Jonah",
+      text = "Baikal, Kaveri. We have all three. Coming home.",
+      icon = "self://portraits/jonah.png",
+    )
+    sequence(
+      key = "outro",
+      steps = [
+        {
+          after = 4,
+          actions = [
+            narrative_cue(
+              speaker = "Elena - Baikal",
+              text = "The load is late and Foundation has already called. That one is mine. Come home.",
+              icon = "self://portraits/elena.png",
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            variable_set(key = "beat", expression = term(factor(literal(number(13))))),
+            outcome(
+              kind = victory,
+              message = "Three people are coming home. Ebro's load is not, and Clearwell carries the cost.",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnDestroyed once {
+    filter entity(id = "kaveri"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    outcome(kind = defeat, message = "Kaveri broke up in the rock, with the assembly aboard.")
+    next_scenario(scenario_id = "base/season_one_chapter_one", linger = true)
+  }
+  on OnDestroyed once {
+    filter entity(id = "gantry"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    outcome(kind = defeat, message = "Gantry came apart with its crew still on it.")
+    next_scenario(scenario_id = "base/season_one_chapter_one", linger = true)
+  }
+}

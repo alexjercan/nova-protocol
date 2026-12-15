@@ -4,6 +4,7 @@ use ast::CallArgValue::{
     self, Bool, Call, DurationSecs, Float, Ident, Int, SlashId, Str, Vec3 as Vector,
 };
 use nova_events::prelude::SPACESHIP_TYPE_NAME;
+use nova_lang::value::{from_value, VariantSurface};
 use nova_scenario::variables::{
     VariableConditionNode, VariableExpressionNode, VariableFactorNode, VariableLiteral,
     VariableTermNode,
@@ -12,16 +13,23 @@ use rand::{rngs::StdRng, SeedableRng};
 
 use super::*;
 
+/// What the `spawn_ship`, `spawn_station` and `spawn_asteroid` verbs read:
+/// each lowers a `.nova` design into its spawn. Every other verb lowers from
+/// the call alone.
+pub(crate) struct Designs<'a> {
+    pub(crate) world: &'a CompiledWorld,
+    pub(crate) stations: &'a GameStationDesigns,
+    pub(crate) cargo: &'a GameCargoTables,
+    pub(crate) presentations: &'a Presentations<'a>,
+}
+
 pub(super) fn events(
-    world: &CompiledWorld,
-    stations: &GameStationDesigns,
-    cargo: &GameCargoTables,
-    presentations: &Presentations<'_>,
+    designs: Option<&Designs<'_>>,
     decl: &ast::ScenarioDecl,
 ) -> Result<Vec<ScenarioEventConfig>, String> {
     decl.handlers
         .iter()
-        .map(|handler| lower(world, stations, cargo, presentations, Some(decl), handler))
+        .map(|handler| lower(designs, Some(decl), handler))
         .collect()
 }
 
@@ -29,21 +37,63 @@ pub(super) fn events(
 /// to no scenario, so an action that reads its scenario fails here; the
 /// compiler refuses those first.
 pub(super) fn global_event(
-    world: &CompiledWorld,
-    stations: &GameStationDesigns,
-    cargo: &GameCargoTables,
-    presentations: &Presentations<'_>,
+    designs: &Designs<'_>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
-    lower(world, stations, cargo, presentations, None, handler)
+    lower(Some(designs), None, handler)
         .map_err(|message| format!("global `on {}`: {message}", handler.event))
 }
 
+/// The `.nova` spelling of the scenario variants whose authored form is not
+/// their serde form, at every depth they are written (a `sequence` step, a
+/// `conditional` filter).
+pub(crate) const SCENARIO_SURFACE: &[VariantSurface] = &[
+    VariantSurface {
+        enum_name: "EventActionConfig",
+        variant: "Objective",
+        renames: &[("message", "text")],
+        default_texts: &[],
+        words: &[],
+        durations: &[],
+    },
+    VariantSurface {
+        enum_name: "EventActionConfig",
+        variant: "Outcome",
+        renames: &[("outcome", "kind"), ("auto_advance_secs", "auto_advance")],
+        default_texts: &[],
+        words: &[],
+        durations: &["auto_advance_secs"],
+    },
+    VariantSurface {
+        enum_name: "EventActionConfig",
+        variant: "NarrativeCue",
+        renames: &[],
+        default_texts: &[("speaker", "")],
+        words: &[],
+        durations: &["dwell"],
+    },
+    VariantSurface {
+        enum_name: "EventFilterConfig",
+        variant: "Entity",
+        renames: &[("type_name", "type"), ("other_type_name", "other_type")],
+        default_texts: &[],
+        words: &[
+            ("type_name", "ship", SPACESHIP_TYPE_NAME),
+            ("other_type_name", "ship", SPACESHIP_TYPE_NAME),
+        ],
+        durations: &[],
+    },
+];
+
+/// A runtime value written as the `.nova` call its serde form is, in the
+/// [`SCENARIO_SURFACE`] spelling ([`nova_lang::value`]).
+pub(super) fn bridged<T: serde::de::DeserializeOwned>(call: &ast::CallExpr) -> Result<T, String> {
+    from_value(&Call(call.clone()), SCENARIO_SURFACE)
+        .map_err(|error| format!("{error} at {}", call.span))
+}
+
 fn lower(
-    world: &CompiledWorld,
-    stations: &GameStationDesigns,
-    cargo: &GameCargoTables,
-    presentations: &Presentations<'_>,
+    designs: Option<&Designs<'_>>,
     scenario: Option<&ast::ScenarioDecl>,
     handler: &ast::EventHandler,
 ) -> Result<ScenarioEventConfig, String> {
@@ -59,8 +109,8 @@ fn lower(
             .ok_or_else(|| format!("unsupported scenario event '{event}' at {}", handler.span))?,
     };
     Ok(ScenarioEventConfig {
-        label: None,
-        position: None,
+        label: handler.label.clone(),
+        position: handler.at.map(|[x, y]| Vec2::new(x as f32, y as f32)),
         name,
         once: handler.once,
         filters: handler
@@ -71,7 +121,7 @@ fn lower(
         actions: handler
             .actions
             .iter()
-            .map(|call| action(world, stations, cargo, presentations, scenario, call))
+            .map(|call| action(designs, scenario, call))
             .collect::<Result<_, _>>()?,
     })
 }
@@ -91,41 +141,8 @@ fn filter(
                 ..default()
             }))
         }
-        "entity" => {
-            let args = Args::new(call, &["id", "type", "other_id", "other_type"])?;
-            if call.args.is_empty() {
-                return Err(args.bad("entity", "at least one field"));
-            }
-            Ok(EventFilterConfig::Entity(EntityFilterConfig {
-                id: args.optional_text("id")?,
-                type_name: entity_type(&args, "type")?,
-                other_id: args.optional_text("other_id")?,
-                other_type_name: entity_type(&args, "other_type")?,
-            }))
-        }
         "expr" if event == EventConfig::OnDamage => damage_filter(call),
-        "timer" if event == EventConfig::OnTimerEnd => {
-            let args = Args::new(call, &["key"])?;
-            Ok(EventFilterConfig::Timer(TimerFilterConfig {
-                key: args.text("key")?.to_owned(),
-            }))
-        }
-        name => Err(format!(
-            "unsupported scenario filter '{name}' for {} at {}",
-            event.name(),
-            call.span
-        )),
-    }
-}
-
-fn entity_type(args: &Args<'_>, key: &str) -> Result<Option<String>, String> {
-    match args.get(key) {
-        None => Ok(None),
-        Some(Str(value) | Ident(value)) if value == "ship" => {
-            Ok(Some(SPACESHIP_TYPE_NAME.to_owned()))
-        }
-        Some(Str(value) | Ident(value)) => Ok(Some(value.clone())),
-        _ => Err(args.bad(key, "an entity type name")),
+        _ => bridged(call),
     }
 }
 
@@ -185,13 +202,18 @@ fn damage_filter(call: &ast::CallExpr) -> Result<EventFilterConfig, String> {
 }
 
 fn action(
-    world: &CompiledWorld,
-    stations: &GameStationDesigns,
-    cargo: &GameCargoTables,
-    presentations: &Presentations<'_>,
+    designs: Option<&Designs<'_>>,
     scenario: Option<&ast::ScenarioDecl>,
     call: &ast::CallExpr,
 ) -> Result<EventActionConfig, String> {
+    let designs = || {
+        designs.ok_or_else(|| {
+            format!(
+                "`{}` lowers a `.nova` design, which this lowering does not read, at {}",
+                call.name, call.span
+            )
+        })
+    };
     let (args, kind) = match call.name.as_str() {
         "spawn_light" => {
             let args = Args::new(call, &["id", "dir", "illuminance", "color", "shadows"])?;
@@ -231,6 +253,12 @@ fn action(
                 call,
                 &["id", "ship", "style", "cargo", "controller", "pos", "rot"],
             )?;
+            let Designs {
+                world,
+                cargo,
+                presentations,
+                ..
+            } = designs()?;
             let id = args.slash("ship")?;
             let design = world
                 .ships
@@ -291,6 +319,12 @@ fn action(
         }
         "spawn_station" => {
             let args = Args::new(call, &["id", "station", "style", "cargo", "pos", "rot"])?;
+            let Designs {
+                world,
+                stations,
+                cargo,
+                ..
+            } = designs()?;
             let id = args.slash("station")?;
             let mut design = stations
                 .get_design(&id.as_str().into())
@@ -321,6 +355,11 @@ fn action(
         }
         "spawn_asteroid" => {
             let args = Args::new(call, &["id", "asteroid", "radius_m", "pos"])?;
+            let Designs {
+                world,
+                presentations,
+                ..
+            } = designs()?;
             let id = args.slash("asteroid")?;
             let asteroid = world
                 .asteroids
@@ -369,57 +408,6 @@ fn action(
                 radius: Meters(radius),
             }));
         }
-        "objective" => {
-            let args = Args::new(call, &["id", "text"])?;
-            return Ok(EventActionConfig::Objective(ObjectiveActionConfig::new(
-                args.text("id")?,
-                args.text("text")?,
-            )));
-        }
-        "objective_complete" => {
-            let args = Args::new(call, &["id"])?;
-            return Ok(EventActionConfig::ObjectiveComplete(
-                ObjectiveCompleteActionConfig {
-                    id: args.text("id")?.to_owned(),
-                },
-            ));
-        }
-        "outcome" => {
-            let args = Args::new(call, &["kind", "message"])?;
-            let outcome = match args.get("kind") {
-                Some(Ident(kind)) if kind == "victory" => ScenarioOutcomeKind::Victory,
-                Some(Ident(kind)) if kind == "defeat" => ScenarioOutcomeKind::Defeat,
-                _ => return Err(args.bad("kind", "victory or defeat")),
-            };
-            return Ok(EventActionConfig::Outcome(OutcomeActionConfig {
-                outcome,
-                message: args.optional_text("message")?,
-                auto_advance_secs: None,
-            }));
-        }
-        "set_skybox" => {
-            let args = Args::new(call, &["cubemap", "brightness"])?;
-            return Ok(EventActionConfig::SetSkybox(SetSkyboxActionConfig {
-                cubemap: AssetRef::from(args.text("cubemap")?),
-                brightness: args.optional_number("brightness")?,
-            }));
-        }
-        "narrative_cue" => {
-            let args = Args::new(call, &["text", "speaker", "dwell", "icon"])?;
-            return Ok(EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                text: args.text("text")?.to_owned(),
-                speaker: args.optional_text("speaker")?.unwrap_or_default(),
-                dwell: args.duration("dwell")?,
-                icon: args.optional_text("icon")?.map(AssetRef::from),
-                accent: default_comms_accent(),
-            }));
-        }
-        "destroy_ship" => {
-            let args = Args::new(call, &["id"])?;
-            return Ok(EventActionConfig::DestroyShip(DestroyShipActionConfig {
-                id: args.text("id")?.to_owned(),
-            }));
-        }
         "start_timer" => {
             let args = Args::new(call, &["key", "duration"])?;
             let duration = args
@@ -432,12 +420,7 @@ fn action(
                 )),
             }));
         }
-        name => {
-            return Err(format!(
-                "unsupported scenario action '{name}' at {}",
-                call.span
-            ))
-        }
+        _ => return bridged(call),
     };
     // Euler rotations use degrees, in XYZ order. Positions remain in meters until spawn.
     let rotation = match args.get("rot") {

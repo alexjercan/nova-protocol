@@ -13,6 +13,8 @@ pub mod format;
 pub mod gameplay;
 pub mod lexer;
 pub mod parser;
+#[cfg(feature = "serde")]
+pub mod value;
 
 /// Glob-import surface for `.nova` parsing, formatting, expression evaluation, and compilation.
 pub mod prelude {
