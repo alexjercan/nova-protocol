@@ -1,6 +1,6 @@
 # Design refurbishment and ownership of derelict ships and stations
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 90
 - TAGS: v0.19.0
 
@@ -49,10 +49,10 @@
 - [Runtime proof](refurbishment-proof.html) separates the captured damaged ship and station quotes from unit-only quote cases. The ship cost 10 units / 30 game seconds and the damaged station cost 7 units / 21 game seconds. Both resumed mid-work through Save/Load, debited exactly once on claim, and kept title on reopening. Only the ship run measured cancellation for lost materials and undocking.
 - Local runtime artifacts: `/tmp/claude-1000/refurb2/job5/` and `station5/` hold `game.log`, game frames and checkpoints. `job5/prior/` holds the refused copies of `job4/saves/refurbishment-proof/`. The as-saved copy was refused by catalog digest; the current-digest copy was refused for the removed item. `handoff/prior-bytes.log` records matching state hashes and headers apart from the deliberate digest edit.
 
-- The generation run changed only base items, stations and trade profiles. Final content lint: 0 errors, warnings or findings. Final checks in `/tmp/claude-1000/refurb2/handoff/`: 17 item catalog tests, the save check/open no-rewrite test, debug compilation of the proof driver and nine affected examples, mdBook, and web CI. The nine examples were compiled, not played.
+- The generation run changed only base items, stations and trade profiles. Final content lint: 0 errors, warnings or findings. Final checks in `/tmp/claude-1000/refurb2/handoff/`: 2 generated-content parity tests, 17 item catalog tests, the save check/open no-rewrite test, debug compilation of the proof driver and nine affected examples, mdBook, and web CI. The nine examples were compiled, not played.
 
 ## Design handoff
 
 - [Interactive HTML design](refurbishment-design.html): worked ship and station plans, claim and refusal states, conservation rules, and candidate Jobs adoption, Save/Load, and freeze/thaw rules.
 - Offline Chromium verified both flows at 1440 px and 360 px, with an additional overflow check at 320 px. This is mock evidence, not game validation.
-- The owner approved the design and started implementation for v0.19.0. Keep this Tatr task open.
+- The owner approved the completed implementation for v0.19.0. Permanent ownership landed in `8b9032dd5`; the materials and quote follow-up landed in `4f4b5f21f`.
