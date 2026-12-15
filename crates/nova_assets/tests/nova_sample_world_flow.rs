@@ -57,7 +57,6 @@ job base/first_station {
   name = "Claim First Station"
   kind = own_station
   weight = 0
-  count = 1
   reward_cr = 5000
 }
 

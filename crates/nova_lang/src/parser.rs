@@ -1348,7 +1348,6 @@ impl Parser {
         let mut category = None;
         let mut qty = None;
         let mut targets = Vec::new();
-        let mut count = None;
         let mut reward_cr = None;
 
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
@@ -1381,7 +1380,6 @@ impl Parser {
                 "category" => category = Some(self.expect_item_category()?),
                 "qty" => qty = Some(self.expect_int_range()?),
                 "targets" => targets = self.expect_slash_id_list()?,
-                "count" => count = Some(self.expect_u64()?),
                 "reward_cr" => reward_cr = Some(self.parse_expr()?),
                 other => {
                     return Err(ParseError {
@@ -1413,7 +1411,6 @@ impl Parser {
             category,
             qty,
             targets,
-            count,
             reward_cr: reward_cr.ok_or_else(|| ParseError {
                 span,
                 message: "`job` requires `reward_cr`".to_string(),

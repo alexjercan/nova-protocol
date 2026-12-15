@@ -430,7 +430,6 @@ job base/first_station {
   name = "Claim First Station"
   kind = own_station
   weight = 0
-  count = 1
   reward_cr = 5000
 }
 
@@ -1484,7 +1483,6 @@ job base/j {
   name = "J"
   kind = own_station
   weight = 0
-  count = 1
   reward_cr = 100
 }
 start_role base/overloaded {

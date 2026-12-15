@@ -96,7 +96,6 @@ pub fn nova_job_decl(job: &JobDesign) -> ast::JobDecl {
         category: job.item_category.map(nova_item_category),
         qty: job.qty,
         targets: job.targets.iter().map(|ship| SlashId::new(ship)).collect(),
-        count: None,
         reward_cr: job.reward_cr.clone(),
         span: Span::default(),
     }

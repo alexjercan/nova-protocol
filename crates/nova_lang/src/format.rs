@@ -790,9 +790,6 @@ fn write_decl(out: &mut String, decl: &Decl) {
                 write_slash_id_list(out, &job.targets);
                 out.push('\n');
             }
-            if let Some(count) = job.count {
-                let _ = writeln!(out, "  count = {count}");
-            }
             let _ = writeln!(out, "  reward_cr = {}", format_expr(&job.reward_cr));
             out.push_str("}\n");
         }

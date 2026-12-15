@@ -1046,8 +1046,6 @@ pub struct JobDecl {
     pub qty: Option<IntRange>,
     /// Candidate target ship blueprints for `bounty` jobs.
     pub targets: Vec<SlashId>,
-    /// Target count for milestone jobs such as `own_station`.
-    pub count: Option<u64>,
     /// Formula or constant expression for credit payout.
     pub reward_cr: Expr,
     /// Source span.

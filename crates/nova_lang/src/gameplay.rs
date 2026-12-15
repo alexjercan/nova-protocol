@@ -284,7 +284,6 @@ fn job(decl: &JobDecl) -> JobDecl {
         category: _,
         qty: _,
         targets: _,
-        count: _,
         reward_cr: _,
         span,
     } = &mut decl;
