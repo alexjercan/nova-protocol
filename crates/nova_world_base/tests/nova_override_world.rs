@@ -1,6 +1,7 @@
-//! A `.nova` mod that overrides a shipped RON base section, loaded beside the
-//! real base content through the production merge, reaches the section
-//! registry and the open-world generator, and a New Game start resolves.
+//! A dependent `.nova` mod that overrides a shipped `.nova` base section with
+//! its own RON presentation, loaded beside the real base content through the
+//! production merge, reaches the section registry and the open-world
+//! generator, and a New Game start resolves.
 
 #![cfg(unix)]
 
@@ -18,7 +19,7 @@ use nova_world_base::prelude::{starting_station, NovaLayeredWorld};
 #[path = "../../nova_assets/tests/support/nova.rs"]
 mod fixture;
 
-/// A shipped base hull section that the base RON declares.
+/// A shipped base hull section that `assets/base/sections/base.nova` declares.
 const SECTION: &str = "base/light_hull_section";
 
 const REFIT_NOVA: &str = r#"mod "refit"
@@ -45,7 +46,7 @@ const REFIT_ART_RON: &str = r#"[SectionPresentation((
 const SEED: u32 = 42;
 
 #[test]
-fn a_nova_override_of_a_shipped_ron_base_section_reaches_the_generator_and_a_start() {
+fn a_nova_override_of_a_shipped_base_section_reaches_the_generator_and_a_start() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let root = tmp.path();
     // The shipped base, read in place: the asset root holds a link to it, the
