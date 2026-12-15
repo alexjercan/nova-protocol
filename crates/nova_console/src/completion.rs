@@ -17,7 +17,7 @@ use nova_events::prelude::{EntityId, SectorCoord, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::{DockingSectionMarker, TravelLock};
+use nova_ship::prelude::{DockingSectionMarker, GameSections, ShipDesignSections, TravelLock};
 use nova_world::prelude::{loaded_sectors, FrozenSectors, SectorRoot};
 
 use crate::{
@@ -32,17 +32,20 @@ use crate::{
 /// terminal as changed.
 pub(crate) fn publish_live_values(
     mut terminal: ResMut<CommandTerminal>,
-    mut published_ships: Local<Vec<String>>,
+    (mut published_ships, mut published_sockets): (Local<Vec<String>>, Local<Vec<String>>),
     scope: Option<Res<PlayerScopedCommands>>,
     q_ships: Query<(Entity, &EntityId), With<SpaceshipRootMarker>>,
     q_owned: Query<(), OwnedHull>,
     q_controlled: Query<(Entity, Option<&TravelLock>), Controlled>,
     q_stations: Query<(Entity, &EntityId), (With<SpaceshipRootMarker>, With<StationMarker>)>,
-    q_sections: Query<(&ChildOf, &EntityId, Has<DockingSectionMarker>), With<SectionMarker>>,
+    (q_sections, q_designs): (
+        Query<(&ChildOf, &EntityId, Has<DockingSectionMarker>), With<SectionMarker>>,
+        Query<&ShipDesignSections>,
+    ),
     q_sectors: Query<(Entity, &SectorRoot)>,
     frozen: Option<Res<FrozenSectors>>,
     scenarios: Option<Res<GameScenarios>>,
-    items: Option<Res<GameItems>>,
+    (items, parts): (Option<Res<GameItems>>, Option<Res<GameSections>>),
     encounters: Option<Res<GameEncounters>>,
     research: Option<Res<GameResearchTree>>,
     events: Option<Res<NovaEventWorld>>,
@@ -83,8 +86,50 @@ pub(crate) fn publish_live_values(
         codes
     };
     let sections_of = |ship: Entity| codes_of(ship, false);
+    let mut sockets = Vec::new();
+    let mut lost = Vec::new();
+    if let Some((ship, _)) = controlled {
+        if let Ok(design) = q_designs.get(ship) {
+            let live = sections_of(ship);
+            for section in &design.0 {
+                if live.contains(&section.id) {
+                    let key = format!("{}:{}", live::SOCKET, section.id);
+                    let points = section
+                        .config
+                        .base
+                        .link_points
+                        .iter()
+                        .map(|point| point.id.clone())
+                        .collect();
+                    entries.push((key.clone(), points));
+                    sockets.push(key);
+                } else {
+                    lost.push(section.id.clone());
+                }
+            }
+        }
+    }
+    for key in published_sockets
+        .iter()
+        .filter(|key| !sockets.contains(key))
+    {
+        entries.push((key.clone(), Vec::new()));
+    }
+    *published_sockets = sockets;
+    entries.push((
+        live::PART.to_string(),
+        parts.map_or_else(Vec::new, |parts| {
+            parts.iter().map(|part| part.base.id.clone()).collect()
+        }),
+    ));
     let ports_of = |ship: Entity| codes_of(ship, true);
     for (entity, id) in &ships {
+        let lost = if controlled.is_some_and(|(player, _)| player == *entity) {
+            lost.clone()
+        } else {
+            Vec::new()
+        };
+        entries.push((format!("{}:{id}", live::LOST_SECTION), lost));
         entries.push((format!("{}:{id}", live::SECTION), sections_of(*entity)));
         entries.push((format!("{}:{id}", live::PORT), ports_of(*entity)));
     }
@@ -112,12 +157,14 @@ pub(crate) fn publish_live_values(
             stations.push(alias.to_string());
         }
     }
+    entries.push((format!("{}:{PLAYER_ALIAS}", live::LOST_SECTION), lost));
     entries.push((live::STATION.to_string(), stations));
     // A ship that died keeps its key, so empty it: `merge_live_values` only
     // ever adds, and a dead hull must stop completing.
     let live_ids: Vec<String> = ships.into_iter().map(|(_, id)| id).collect();
     for gone in published_ships.iter().filter(|id| !live_ids.contains(id)) {
         entries.push((format!("{}:{gone}", live::SECTION), Vec::new()));
+        entries.push((format!("{}:{gone}", live::LOST_SECTION), Vec::new()));
         entries.push((format!("{}:{gone}", live::PORT), Vec::new()));
     }
     *published_ships = live_ids;

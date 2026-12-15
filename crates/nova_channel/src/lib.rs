@@ -69,10 +69,11 @@
 //! ## Command scope
 //!
 //! Every channel session, `--cheats` or not, inserts
-//! [`PlayerScopedCommands`]: a command answers only about what the player
-//! owns. A ship or station argument resolves only an owned hull, a miss lists
-//! only owned ids, and `variables`, `encounters` and `encounter start` are
-//! refused. Tab completion publishes the same owned set.
+//! [`PlayerScopedCommands`]: a ship or station ID resolves only an owned hull,
+//! and a miss or Tab completion lists only owned IDs. `variables`,
+//! `encounters` and `encounter start` are refused. `contacts` and `lock` use
+//! Local map codes, not hull IDs. `lock` refuses a contact out of sensor sight
+//! or a code shared by several contacts.
 #![warn(missing_docs)]
 
 pub mod apply;

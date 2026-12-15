@@ -55,6 +55,7 @@ pub use self::{
         release_player_control, resume_player_control, suspend_player_control,
         PlayerControlSuspended,
     },
+    flight_rig::{run_player_dock, run_player_goto, run_player_stop, run_player_travel_lock},
     hints::{FlightVerbHints, StopVerbType, VerbHint},
     weapons::{
         SectionInputBindingChanged, SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding,
@@ -70,8 +71,9 @@ use crate::{
 /// `SpaceshipPlayerInputPlugin`.
 pub mod prelude {
     pub use super::{
-        release_player_control, resume_player_control, suspend_player_control,
-        FlightVerbHintSystems, FlightVerbHints, PlayerControlSuspended, SectionInputBindingChanged,
+        release_player_control, resume_player_control, run_player_dock, run_player_goto,
+        run_player_stop, run_player_travel_lock, suspend_player_control, FlightVerbHintSystems,
+        FlightVerbHints, PlayerControlSuspended, SectionInputBindingChanged,
         SpaceshipMiningInputBinding, SpaceshipPlayerInputPlugin, SpaceshipRailgunInputBinding,
         SpaceshipThrusterInputBinding, SpaceshipTorpedoInputBinding, SpaceshipTurretInputBinding,
         StopVerbType, VerbHint,

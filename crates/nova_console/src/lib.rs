@@ -25,7 +25,9 @@ mod completion;
 mod inspect;
 mod lookup;
 mod movement;
+mod production;
 mod settings;
+mod ship_edits;
 mod surface;
 mod worlds;
 

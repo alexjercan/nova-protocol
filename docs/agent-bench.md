@@ -28,9 +28,21 @@ The game side is the process channel (`nova_channel`, see
 may think for a minute and its observation never goes stale. `--cheats` lets
 the agent arm cheats with `cheats enable`, which marks the run as in a
 player's game; the referee scores that mark. A channel launched without it
-refuses every cheat.
+refuses every cheat, including `cheats enable`, even after loading an armed
+save. Passing `--cheats` permits arming but does not arm or mark the run.
 
-Each snapshot line carries two halves. `player` is the player view: what the
+For stdin-only play without a referee, launch `nova-protocol --norender
+--channel step` without `--cheats` or `--channel-diagnostics`. Send prompt
+lines on the `command` lane. The next snapshot reports answers in
+`applied`, with `line`, `tick`, `command`, `class`, `state`, `detail`,
+and `rows`. Read the answer and check the outcome in `player`: for example,
+`world load <world>` acknowledges that the read started, not that play
+resumed. The wire class `action` describes normal gameplay commands such as
+`flight dock`; it is not an input lane. See the [command guide][commands].
+
+[commands]: https://alexjercan.github.io/nova-protocol/wiki/commands/
+
+Each bench snapshot line carries two views. `player` is the player view: what the
 HUD, the Map and the Sectors chart show. `diagnostics` is the raw world
 snapshot, there only because the bench passes `--channel-diagnostics`. The
 referee scores, checks the New Game seed and ends the run from

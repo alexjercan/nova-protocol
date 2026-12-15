@@ -22,7 +22,10 @@
 //! a station's roster (`StationLedgerCommand::Assign`), and the station pays
 //! its job fee.
 
-use bevy::prelude::*;
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+};
 use nova_gameplay::prelude::PlayerFleetMarker;
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AIOrderInterrupted, DockedShip, DockingReleaseRequest,
@@ -102,48 +105,71 @@ pub(crate) fn retire_fleet_orders(
 /// escort changes nothing and logs a warning.
 pub(crate) fn apply_fleet_orders(
     mut orders: MessageReader<FleetOrderCommand>,
-    mut commands: Commands,
+    mut ops: FleetOrderOps,
+) {
+    for command in orders.read() {
+        if let Err(why) = ops.apply(command) {
+            warn!("fleet orders: {command:?} refused: {why}");
+        }
+    }
+}
+
+/// Apply the same fleet order as the Ships pane and return its actual ruling.
+pub fn run_fleet_order(world: &mut World, command: FleetOrderCommand) -> Result<(), &'static str> {
+    world
+        .run_system_once_with(
+            |In(command): In<FleetOrderCommand>, mut ops: FleetOrderOps| ops.apply(&command),
+            command,
+        )
+        .expect("the fleet order system has no required resources")
+}
+
+#[derive(SystemParam)]
+pub(crate) struct FleetOrderOps<'w, 's> {
+    commands: Commands<'w, 's>,
     escorts: Query<
+        'w,
+        's,
         (
-            Option<&ShipHelmOrder>,
+            Option<&'static ShipHelmOrder>,
             Has<DockedShip>,
             Has<ShipOrderReports>,
         ),
         (With<PlayerFleetMarker>, With<AIFollow>),
     >,
-) {
-    for command in orders.read() {
+}
+
+impl FleetOrderOps<'_, '_> {
+    fn apply(&mut self, command: &FleetOrderCommand) -> Result<(), &'static str> {
         let ship = command.ship;
-        let Ok((held, docked, has_reports)) = escorts.get(ship) else {
-            warn!("fleet orders: {command:?} refused: no fleet escort");
-            continue;
-        };
+        let (held, docked, has_reports) = self.escorts.get(ship).map_err(|_| "no fleet escort")?;
         let directive = match &command.order {
             FleetOrderType::Follow => None,
             FleetOrderType::Hold => Some((FLEET_HOLD_KEY, ShipOrderDirective::Hold)),
         };
         let ours = held.is_some_and(|order| order.key == FLEET_HOLD_KEY);
         if held.is_some() && !ours {
-            warn!("fleet orders: {command:?} refused: a script holds the escort's helm");
-            continue;
+            return Err("a script holds the escort's helm");
         }
         info!("fleet orders: {ship:?} takes {:?}", command.order);
-        commands.queue(move |world: &mut World| {
+        self.commands.queue(move |world: &mut World| {
             cancel_ship_order(world, ship);
             if docked {
                 world.trigger(DockingReleaseRequest { entity: ship });
             }
         });
-        let Some((key, directive)) = directive else {
-            continue;
-        };
-        if !has_reports {
-            commands.entity(ship).insert(ShipOrderReports::default());
+        if let Some((key, directive)) = directive {
+            if !has_reports {
+                self.commands
+                    .entity(ship)
+                    .insert(ShipOrderReports::default());
+            }
+            self.commands.entity(ship).insert((
+                ShipHelmOrder::new(key.to_string(), directive),
+                ShipOrderHelmAuthority,
+            ));
         }
-        commands.entity(ship).insert((
-            ShipHelmOrder::new(key.to_string(), directive),
-            ShipOrderHelmAuthority,
-        ));
+        Ok(())
     }
 }
 
@@ -193,12 +219,26 @@ mod tests {
     fn hold_takes_the_helm_and_follow_gives_it_back() {
         let mut app = app();
         let ship = escort(&mut app);
-        order(&mut app, ship, FleetOrderType::Hold);
+        run_fleet_order(
+            app.world_mut(),
+            FleetOrderCommand {
+                ship,
+                order: FleetOrderType::Hold,
+            },
+        )
+        .unwrap();
         assert_eq!(
             held(&app, ship),
             Some((FLEET_HOLD_KEY.to_string(), ShipOrderDirective::Hold, true))
         );
-        order(&mut app, ship, FleetOrderType::Follow);
+        run_fleet_order(
+            app.world_mut(),
+            FleetOrderCommand {
+                ship,
+                order: FleetOrderType::Follow,
+            },
+        )
+        .unwrap();
         assert_eq!(held(&app, ship), None);
         assert!(app.world().entity(ship).contains::<AIFollow>());
         assert!(app.world().entity(ship).contains::<PlayerFleetMarker>());
@@ -241,7 +281,14 @@ mod tests {
             ShipHelmOrder::new("beat".to_string(), ShipOrderDirective::Stop),
             ShipOrderHelmAuthority,
         ));
-        order(&mut app, ship, FleetOrderType::Hold);
+        assert!(run_fleet_order(
+            app.world_mut(),
+            FleetOrderCommand {
+                ship,
+                order: FleetOrderType::Hold
+            }
+        )
+        .is_err());
         assert_eq!(
             held(&app, ship).map(|(key, ..)| key),
             Some("beat".to_string())

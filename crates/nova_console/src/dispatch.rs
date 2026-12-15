@@ -14,7 +14,7 @@ use nova_interface::prelude::JobVerbType;
 use crate::{
     actions, cheats, inspect,
     lookup::{self, answered},
-    movement, settings, worlds,
+    movement, production, settings, ship_edits, worlds,
 };
 
 /// The commands whose whole answer is scenario internals a player never sees
@@ -56,7 +56,8 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
     // Checked once, on the class, as the cheat lock is: an action that
     // forgot to ask would run behind the pause menu or after the outcome.
     if invocation.class == CommandClass::Action {
-        if let Some(refusal) = actions::refuse_out_of_play(world, invocation.name) {
+        if let Some(refusal) = actions::refuse_out_of_play(world, invocation.name, invocation.class)
+        {
             return refusal;
         }
     }
@@ -93,6 +94,11 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "inventory" => answered(inspect::inventory(world, given(0))),
         "credits" => answered(inspect::credits(world, given(0))),
         "research" => inspect::research(world, given(0)),
+        "research start" | "research cancel" | "research move" => {
+            production::research(world, invocation.name, arg(0), given(1))
+        }
+        "recipes" => production::recipes(world),
+        "craft" => production::craft(world, arg(0), given(1)),
         "where" => answered(inspect::position(world, given(0))),
         "objectives" => inspect::objectives(world),
         "log" => inspect::log(world),
@@ -101,6 +107,26 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "settings" => settings::settings(world),
         "encounters" => inspect::encounters(world),
         "cheats status" => inspect::cheats_status(world),
+        "contacts" => actions::contacts(world),
+        "lock" => actions::lock(world, arg(0)),
+        "goto" => actions::goto(world),
+        "stop" => actions::stop(world),
+        "flight dock" => actions::flight_dock(world, false),
+        "flight undock" => actions::flight_dock(world, true),
+        "fleet hold" => actions::fleet(
+            world,
+            arg(0),
+            nova_world_base::prelude::FleetOrderType::Hold,
+        ),
+        "fleet follow" => actions::fleet(
+            world,
+            arg(0),
+            nova_world_base::prelude::FleetOrderType::Follow,
+        ),
+        "workers" => actions::workers(world),
+        "worker" => actions::worker(world, "worker", arg(0), arg(1), ""),
+        "worker assign" => actions::worker(world, "worker assign", arg(0), "assign", arg(1)),
+        "worker move" => actions::worker(world, "worker move", arg(0), "move", arg(1)),
         "jobs" => actions::jobs(world),
         "market" => actions::market(world),
 
@@ -142,6 +168,10 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "ammo infinite" => answered(cheats::ammo_infinite(world, arg(0), arg(1))),
         "rcs refill" => answered(cheats::rcs_refill(world, arg(0))),
         "repair" => answered(cheats::repair(world, arg(0), given(1))),
+        "section rebuild" => answered(ship_edits::rebuild(world, arg(0), arg(1))),
+        "section add" => answered(ship_edits::add(world, arg(0), arg(1), arg(2), arg(3))),
+        "section damage" => answered(ship_edits::damage(world, arg(0), arg(1), arg(2))),
+        "ship destroy" => answered(ship_edits::destroy(world, arg(0))),
         "research unlock" => cheats::research_unlock(world, arg(0)),
         "encounter start" => cheats::encounter_start(world, arg(0)),
         "teleport near" => answered(movement::teleport_near(world, arg(0), arg(1))),

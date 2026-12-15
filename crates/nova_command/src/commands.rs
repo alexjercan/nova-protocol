@@ -159,11 +159,42 @@ pub mod live {
     pub const UNLOCK: &str = "unlock";
     /// Start role ids in the loaded content, for `world new`.
     pub const ROLE: &str = "role";
+    /// Worker IDs on the player's station books.
+    pub const WORKER: &str = "worker";
+    /// A recipe in the loaded production catalog.
+    pub const RECIPE: &str = "recipe";
+    /// A lost section in the controlled hull's design.
+    pub const LOST_SECTION: &str = "lost_section";
+    /// A named link point of the selected section.
+    pub const SOCKET: &str = "socket";
+    /// A prototype from the shipped or modded section catalogue.
+    pub const PART: &str = "part";
 
     /// Every token, so [`noun`] can be pinned against the list by test.
     pub const ALL: &[&str] = &[
-        SHIP, STATION, SECTION, SCENARIO, VARIABLE, ACTION, SOURCE, COMMAND, CONTACT, ITEM,
-        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR, JOB, GOODS, ROLE,
+        SHIP,
+        STATION,
+        SECTION,
+        SCENARIO,
+        VARIABLE,
+        ACTION,
+        SOURCE,
+        COMMAND,
+        CONTACT,
+        ITEM,
+        ENCOUNTER,
+        NODE,
+        UNLOCK,
+        PORT,
+        SECTOR,
+        JOB,
+        GOODS,
+        ROLE,
+        WORKER,
+        RECIPE,
+        LOST_SECTION,
+        SOCKET,
+        PART,
     ];
 
     /// What the player is being ASKED for, as `help` phrases it. Tab is what
@@ -190,6 +221,11 @@ pub mod live {
             NODE => "a research node id",
             UNLOCK => "a research node id, T2 or T3",
             ROLE => "a start role id, as the New Game role list names it",
+            WORKER => "an owned station worker id, as `workers` lists it",
+            RECIPE => "a recipe id, as `recipes` lists it",
+            LOST_SECTION => "a lost design section id on the controlled hull",
+            SOCKET => "a named socket on the selected section",
+            PART => "a section catalogue prototype id",
             _ => UNNAMED,
         }
     }
@@ -503,6 +539,186 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         examples: &["settings"],
     },
     CommandSpec {
+        name: "contacts",
+        usage: "contacts",
+        summary: "List Local map contact codes and ranges",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("contacts")],
+        examples: &["contacts"],
+    },
+    CommandSpec {
+        name: "lock",
+        usage: "lock <contact>",
+        summary: "Set the travel lock on a contact in sensor sight",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("lock"),
+            CommandWord::Need(CommandArg::Live(live::CONTACT)),
+        ],
+        examples: &["lock AST-1"],
+    },
+    CommandSpec {
+        name: "goto",
+        usage: "goto",
+        summary: "Fly to the current travel lock with ordinary GOTO",
+        class: CommandClass::Action,
+        form: &[CommandWord::Word("goto")],
+        examples: &["goto"],
+    },
+    CommandSpec {
+        name: "stop",
+        usage: "stop",
+        summary: "Brake the controlled hull with ordinary STOP",
+        class: CommandClass::Action,
+        form: &[CommandWord::Word("stop")],
+        examples: &["stop"],
+    },
+    CommandSpec {
+        name: "flight dock",
+        usage: "flight dock",
+        summary: "Capture a dock with the locked hull at the current pose",
+        class: CommandClass::Action,
+        form: &[CommandWord::Word("flight"), CommandWord::Word("dock")],
+        examples: &["flight dock"],
+    },
+    CommandSpec {
+        name: "flight undock",
+        usage: "flight undock",
+        summary: "Release the controlled hull's dock",
+        class: CommandClass::Action,
+        form: &[CommandWord::Word("flight"), CommandWord::Word("undock")],
+        examples: &["flight undock"],
+    },
+    CommandSpec {
+        name: "fleet hold",
+        usage: "fleet <ship> hold",
+        summary: "Order a fleet escort to brake and hold position",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("fleet"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("hold"),
+        ],
+        examples: &["fleet escort_1 hold"],
+    },
+    CommandSpec {
+        name: "fleet follow",
+        usage: "fleet <ship> follow",
+        summary: "Order a fleet escort back into formation",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("fleet"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("follow"),
+        ],
+        examples: &["fleet escort_1 follow"],
+    },
+    CommandSpec {
+        name: "recipes",
+        usage: "recipes",
+        summary: "List recipes at the controlled hull's Craft site",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("recipes")],
+        examples: &["recipes"],
+    },
+    CommandSpec {
+        name: "craft",
+        usage: "craft <recipe> [batches]",
+        summary: "Pay the live Craft plan and queue its work",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("craft"),
+            CommandWord::Need(CommandArg::Live(live::RECIPE)),
+            CommandWord::May(CommandArg::Free),
+        ],
+        examples: &["craft base/hull_plate", "craft base/pdc_round 2"],
+    },
+    CommandSpec {
+        name: "research start",
+        usage: "research start <node>",
+        summary: "Queue a research node with its unmet prerequisites",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("research"),
+            CommandWord::Word("start"),
+            CommandWord::Need(CommandArg::Live(live::NODE)),
+        ],
+        examples: &["research start base/hull_repair"],
+    },
+    CommandSpec {
+        name: "research cancel",
+        usage: "research cancel <node>",
+        summary: "Cancel a node and its queued dependents, keeping completed units",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("research"),
+            CommandWord::Word("cancel"),
+            CommandWord::Need(CommandArg::Live(live::NODE)),
+        ],
+        examples: &["research cancel base/hull_repair"],
+    },
+    CommandSpec {
+        name: "research move",
+        usage: "research move <node> <first|up|down>",
+        summary: "Move a queued node without breaking prerequisite order",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("research"),
+            CommandWord::Word("move"),
+            CommandWord::Need(CommandArg::Live(live::NODE)),
+            CommandWord::Need(CommandArg::Words(&["first", "up", "down"])),
+        ],
+        examples: &["research move base/hull_repair first"],
+    },
+    CommandSpec {
+        name: "workers",
+        usage: "workers",
+        summary: "List workers on owned station books",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("workers")],
+        examples: &["workers"],
+    },
+    CommandSpec {
+        name: "worker",
+        usage: "worker <id> <idle|mine|trade|patrol|release>",
+        summary: "Give an owned station worker a job or release it to the fleet",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("worker"),
+            CommandWord::Need(CommandArg::Live(live::WORKER)),
+            CommandWord::Need(CommandArg::Words(&[
+                "idle", "mine", "trade", "patrol", "release",
+            ])),
+        ],
+        examples: &["worker sector_0_1_n6_owned_hull_0 idle"],
+    },
+    CommandSpec {
+        name: "worker assign",
+        usage: "worker <ship> assign <station>",
+        summary: "Assign an owned fleet ship to an owned station on Idle",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("worker"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("assign"),
+            CommandWord::Need(CommandArg::Live(live::STATION)),
+        ],
+        examples: &["worker sector_0_1_n6_owned_hull_0 assign sector_0_1_n6_station_0"],
+    },
+    CommandSpec {
+        name: "worker move",
+        usage: "worker <id> move <station>",
+        summary: "Move a worker to another owned station",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("worker"),
+            CommandWord::Need(CommandArg::Live(live::WORKER)),
+            CommandWord::Word("move"),
+            CommandWord::Need(CommandArg::Live(live::STATION)),
+        ],
+        examples: &["worker sector_0_1_n6_owned_hull_0 move sector_0_1_n6_station_0"],
+    },
+    CommandSpec {
         name: "jobs",
         usage: "jobs",
         summary: "List the job offers and held jobs, as the Jobs pane does",
@@ -807,6 +1023,60 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::UNLOCK)),
         ],
         examples: &["research unlock base/pdc_ammo", "research unlock T2"],
+    },
+    CommandSpec {
+        name: "section rebuild",
+        usage: "section <ship> rebuild <lost-section>",
+        summary: "Pay the ordinary Rebuild cost for a lost section on the controlled hull",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("section"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("rebuild"),
+            CommandWord::Need(CommandArg::Live(live::LOST_SECTION)),
+        ],
+        examples: &["section @player rebuild drive_dorsal"],
+    },
+    CommandSpec {
+        name: "section add",
+        usage: "section <ship> add <section> <socket> <part>",
+        summary: "Pay for ordinary Refit placement at a named socket on the controlled hull",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("section"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("add"),
+            CommandWord::Need(CommandArg::Live(live::SECTION)),
+            CommandWord::Need(CommandArg::Live(live::SOCKET)),
+            CommandWord::Need(CommandArg::Live(live::PART)),
+        ],
+        examples: &["section @player add plate_0 positive_x light_hull_section"],
+    },
+    CommandSpec {
+        name: "section damage",
+        usage: "section <ship> damage <section> <hp>",
+        summary: "Apply normal integrity damage to a live section",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("section"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("damage"),
+            CommandWord::Need(CommandArg::Live(live::SECTION)),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["section @player damage bridge 100"],
+    },
+    CommandSpec {
+        name: "ship destroy",
+        usage: "ship <ship> destroy",
+        summary: "Start ordinary structural collapse on a non-controlled ship",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("ship"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("destroy"),
+        ],
+        examples: &["ship patrol_picket destroy"],
     },
     CommandSpec {
         name: "encounter start",
@@ -1689,7 +1959,7 @@ mod tests {
             assert_eq!(title.contains(CHEAT_TAG), cheat, "{title}");
             let listed = listing
                 .iter()
-                .find(|row| row.text.starts_with(&format!("  {} ", spec.usage)))
+                .find(|row| listed_usage(&row.text) == Some(spec.usage))
                 .unwrap_or_else(|| panic!("{} is not listed", spec.usage));
             assert_eq!(listed.text.contains(CHEAT_TAG), cheat, "{}", listed.text);
             assert!(
@@ -1786,7 +2056,7 @@ mod tests {
             let listed = cheats
                 .rows
                 .iter()
-                .any(|row| row.text.starts_with(&format!("  {} ", spec.usage)));
+                .any(|row| listed_usage(&row.text) == Some(spec.usage));
             assert_eq!(listed, spec.class == CommandClass::Cheat, "{}", spec.name);
         }
         let CommandOutcome::Answer(bad) = resolve_command_line("commands nonsense", specs) else {
@@ -1794,6 +2064,12 @@ mod tests {
         };
         assert_eq!(bad.status, CommandStatus::Error);
         assert!(bad.detail.contains("cheat"), "{}", bad.detail);
+    }
+
+    fn listed_usage(row: &str) -> Option<&str> {
+        row.strip_prefix("  ")?
+            .split_once("  ")
+            .map(|(usage, _)| usage)
     }
 
     /// The introduction reports the computed registry count and the live cheat

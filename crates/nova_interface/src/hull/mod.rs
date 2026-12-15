@@ -168,7 +168,8 @@ pub mod prelude {
             HULL_CONTROL, HULL_JOB_CANCEL_PREFIX, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY,
         },
         queue::HULL_QUEUE_PANEL,
-        refit::SectionAddCommand,
+        recovery::run_section_rebuild,
+        refit::{run_section_add, SectionAddCommand},
         scene::{
             cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
             HULL_BLOCK_FILL_SCALE,

@@ -165,11 +165,30 @@ These do what a verb in the [Jobs or Inventory pane](../interface/) does, throug
 | `job drop <job>` | drop a held job, from anywhere, for nothing and with no payout |
 | `job refresh <offer>` | pay the fee to replace a board offer with a fresh one, as the offer's paid Drop does |
 | `job decline <offer>` | decline the standing hail offer, for no fee; the caller stays where it is |
+| `contacts` | list Local map contact codes, names and distances in meters |
+| `lock <contact>` | set the travel lock by Local map code. Ambiguous codes and contacts out of sensor sight are refused. |
+| `goto` | fly to the current travel lock with ordinary GOTO. A later lock does not reroute the trip until another `goto`. |
+| `stop` | brake the controlled hull with ordinary STOP. Repeating the order does not cancel it. A docked hull needs the helm. |
+| `flight dock` | capture a real dock with the locked hull. The ports must already be close, facing and within the relative motion limits. Does not move the hulls into place. |
+| `flight undock` | release the controlled hull's current dock using normal undocking |
+| `fleet <ship> hold` | order a fleet escort to brake and hold position |
+| `fleet <ship> follow` | order a fleet escort to resume formation |
+| `workers` | list the worker IDs and home stations on your station books |
+| `worker <id> <idle\|mine\|trade\|patrol\|release>` | change a worker's job, mine the nearest ore, or release a live worker to the fleet |
+| `worker <ship> assign <station>` | put an owned fleet ship on an owned station's books on Idle |
+| `worker <id> move <station>` | move a worker to another owned station |
+| `recipes` | list the recipe IDs available at the controlled hull's Craft site |
+| `craft <recipe> [batches]` | queue the same Craft plan as Inventory. Defaults to one batch and pays inputs, fees and purchases at once. Work runs on the play clock. |
+| `research start <node>` | queue the node and its unmet prerequisites, in order |
+| `research cancel <node>` | remove the node and its queued dependents, keeping finished units |
+| `research move <node> <first\|up\|down>` | move a node without breaking prerequisite order |
 | `market` | what you and the docked trader hold, at the trader's buy and sell prices |
 | `buy <count> <item>` | buy from the docked trader, e.g. `buy 2 Hull plate` |
 | `sell <count> <item>` | sell to the docked trader, e.g. `sell 4 Iron ore` |
 
 An item is its name as the Inventory pane shows it, in any case. An offer number and a job code are read again when the command runs, so run `jobs` again after the list changes. An action runs only in live play: it is refused on the main menu, while the game is paused, while the debug window is open and after the run has ended. Opened over live play, the monitor itself does not stop an action.
+
+The monitor pauses the flight clock. After `flight undock`, close the monitor and let flight resume before you open it again to lock a newly visible contact. A contact in the Local list is not necessarily in sensor sight.
 
 ### The ships columns
 
@@ -216,6 +235,10 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
 | `rcs <target> refill` | fill a hull's RCS budget |
 | `repair <target> [section]` | restore every surviving section of a hull to full integrity, or one, e.g. `repair @lock` |
+| `section <ship> rebuild <lost-section>` | rebuild a lost section on the controlled hull. Uses the ordinary Hull Rebuild site, anchor, parts, station purchase and credit rules. May queue the missing parts instead of fitting immediately. |
+| `section <ship> add <section> <socket> <part>` | place a catalogue part in its default orientation on the controlled hull. Requires a valid Refit site, a fitting socket, clear placement, and the normal payment from cargo, owned Storage or purchases. |
+| `section <ship> damage <section> <hp>` | apply positive, unattributed HP damage through normal integrity and severing. Refuses a hit that would sever a section or start collapse on the controlled hull. |
+| `ship <ship> destroy` | start normal structural collapse. Ordinary destruction, loot and mission rules still apply. Refuses the controlled hull and stations. |
 | `research unlock <node\|T2\|T3>` | finish one level of a node and its missing prerequisites |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
@@ -254,6 +277,8 @@ Every one of these is refused until you run `cheats enable`. That command is the
 **`give` and `take` change the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The count is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. `take` is the same the other way: a hull that holds fewer than the count loses none. An unknown hull or a bad count changes nothing either. The idle reload then loads from the new stock as usual.
 
 **`credits ... add` and `credits ... set` change the purse.** The amount is a whole number: `add` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits @player add -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
+
+**`ship destroy` is not direct deletion.** It starts normal collapse. There is no `ship delete` command. Save/Load keeps the resulting game state, not the command line.
 
 **`repair` rebuilds nothing.** It spends no hull plate and works on any live ship or station, away from a dock. A lost section stays lost, and so does one that is breaking off: naming either is refused. A dead hull, such as a derelict, is refused whole.
 
@@ -328,4 +353,4 @@ The development process channel carries the same lines. `{"tick":120,"command":"
 
 A channel session refuses every cheat, `cheats enable` included, unless the game was launched with `--cheats`. The refusal holds for lines typed into the prompt and for an armed save you load. `--cheats` arms nothing by itself: `cheats enable` still arms and marks the run.
 
-A channel session's commands answer only about what you own: the hull you control, your fleet, your other ships and your stations. Any other hull reads as an id no hull has, `ships` and `status` list and count only yours, <kbd>Tab</kbd> offers only their ids, and `variables`, `encounters` and `encounter start` are refused.
+In a channel session, a ship or station ID resolves only a hull you control or own, including your fleet. `ships` and `status` list and count only yours, and <kbd>Tab</kbd> offers only their IDs in ship or station arguments. `contacts` and `lock` use Local map codes, not hull IDs or diagnostic state. `variables`, `encounters` and `encounter start` are refused.

@@ -3,7 +3,11 @@
 //! fine-adjust.
 
 use avian3d::prelude::LinearVelocity;
-use bevy::{ecs::system::SystemParam, input::mouse::AccumulatedMouseMotion, prelude::*};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    input::mouse::AccumulatedMouseMotion,
+    prelude::*,
+};
 use bevy_enhanced_input::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
@@ -605,19 +609,55 @@ pub(super) fn on_autopilot_stop_input(
             debug!("on_autopilot_stop_input: disengaging STOP");
             commands.entity(entity).remove::<Autopilot>();
         }
-        //...but braking overrides any other maneuver (or engages fresh) -
-        // only if this ship has STOP. Withheld, and the press is a no-op
-        // (matches the dark hint).
-        _ if capabilities.stop_enabled => {
-            debug!("on_autopilot_stop_input: engaging STOP");
-            commands
-                .entity(entity)
-                .insert(Autopilot::engage(AutopilotAction::Stop));
-        }
         _ => {
-            debug!("on_autopilot_stop_input: STOP is not enabled on this ship");
+            if let Err(why) = engage_stop(&mut commands, entity, capabilities.stop_enabled) {
+                debug!("on_autopilot_stop_input: {why}");
+            }
         }
     }
+}
+
+fn engage_stop(commands: &mut Commands, entity: Entity, enabled: bool) -> Result<(), &'static str> {
+    if !enabled {
+        return Err("STOP is not enabled on this ship");
+    }
+    commands
+        .entity(entity)
+        .insert(Autopilot::engage(AutopilotAction::Stop));
+    Ok(())
+}
+
+/// Engage ordinary STOP on the controlled hull. The caller must check that
+/// play is live. Repeating the order does not cancel the brake or reset it.
+pub fn run_player_stop(world: &mut World) -> Result<(), &'static str> {
+    world
+        .run_system_once(
+            |mut commands: Commands,
+             ship: Query<
+                (Entity, Option<&Autopilot>, Option<&DockedShip>),
+                With<PlayerSpaceshipMarker>,
+            >,
+             capabilities: ShipCapabilityQuery,
+             control: Option<Res<PlayerControlSuspended>>| {
+                if super::control::player_control_is_suspended(control) {
+                    return Err("flight control is suspended");
+                }
+                let (entity, autopilot, docked) =
+                    ship.single().map_err(|_| "no single controlled hull")?;
+                if docked.is_some_and(|docked| !docked.drives) {
+                    return Err("a docked hull needs the helm to brake");
+                }
+                if autopilot.is_some_and(|ap| matches!(ap.action, AutopilotAction::Stop)) {
+                    return Ok(());
+                }
+                engage_stop(
+                    &mut commands,
+                    entity,
+                    ship_capabilities(entity, &capabilities).stop_enabled,
+                )
+            },
+        )
+        .expect("the STOP system has no required resources")
 }
 
 /// GOTO, or DOCK while [`RcsModifierInput`] is held.
@@ -669,47 +709,119 @@ pub(super) fn on_autopilot_goto_input(
         return;
     }
 
-    if let Some(docked) = docked.filter(|docked| !docked.drives) {
-        if q_connections
-            .get(docked.connection)
-            .is_ok_and(|connection| connection.measurement_fault)
-        {
-            debug!("on_autopilot_goto_input: a docked pair that cannot be measured flies no GOTO");
-        } else {
-            debug!("on_autopilot_goto_input: a docked hull flies GOTO only with the helm");
-        }
-        return;
+    let connection = docked.and_then(|docked| q_connections.get(docked.connection).ok());
+    match goto_target(
+        docked,
+        connection,
+        ship_capabilities(entity, &q_capabilities).goto_enabled,
+        travel,
+    ) {
+        Ok(target) => engage_goto(&mut commands, entity, target),
+        Err(why) => debug!("on_autopilot_goto_input: {why}"),
     }
+}
 
-    // GOTO is the ship's own capability: withheld (the tutorial holds it
-    // back until the first lesson) and the press is a no-op, matching the
-    // dark hint.
-    if !ship_capabilities(entity, &q_capabilities).goto_enabled {
-        debug!("on_autopilot_goto_input: GOTO is not enabled on this ship");
-        return;
+fn goto_target(
+    docked: Option<&DockedShip>,
+    connection: Option<&DockingConnection>,
+    enabled: bool,
+    travel: Option<&TravelLock>,
+) -> Result<Entity, &'static str> {
+    if docked.is_some_and(|docked| !docked.drives) {
+        return Err(
+            if connection.is_some_and(|connection| connection.measurement_fault) {
+                "a docked pair that cannot be measured flies no GOTO"
+            } else {
+                "a docked hull needs the helm for GOTO"
+            },
+        );
     }
-
-    // A destination needs a TRAVEL lock (the deliberate-radar designation);
-    // without one this is a no-op (the status line keeps reading MAN). The
-    // target is CAPTURED here, at [G]: re-designating the
-    // travel lock later does not re-route the engaged trip.
-    let Some(target) = travel.and_then(|travel| travel.0) else {
-        debug!("on_autopilot_goto_input: no travel lock, nothing to fly to");
-        return;
-    };
-    // The partner moves with the pair, so a trip to it never closes.
-    let partner = docked
-        .and_then(|docked| q_connections.get(docked.connection).ok())
-        .is_some_and(|connection| connection.joins(target));
-    if partner {
-        debug!("on_autopilot_goto_input: the travel lock is the docked partner");
-        return;
+    if !enabled {
+        return Err("GOTO is not enabled on this ship");
     }
+    let target = travel.and_then(|travel| travel.0).ok_or("no travel lock")?;
+    if connection.is_some_and(|connection| connection.joins(target)) {
+        return Err("the travel lock is the docked partner");
+    }
+    Ok(target)
+}
 
-    debug!("on_autopilot_goto_input: engaging GOTO {target:?}");
+fn engage_goto(commands: &mut Commands, entity: Entity, target: Entity) {
     commands
         .entity(entity)
         .insert(Autopilot::engage(AutopilotAction::Goto { target }));
+}
+
+/// Designate a target on the travel channel, leaving the combat lock and
+/// the destination of any current GOTO alone. The caller must enforce live
+/// play and resolve the target from an authorized contact list.
+pub fn run_player_travel_lock(world: &mut World, target: Entity) -> Result<(), &'static str> {
+    world
+        .run_system_once_with(
+            |In(target): In<Entity>,
+             mut ships: Query<
+                (Entity, &SensorContacts, &mut TravelLock),
+                With<PlayerSpaceshipMarker>,
+            >,
+             capabilities: ShipCapabilityQuery,
+             live: Query<Entity>,
+             control: Option<Res<PlayerControlSuspended>>| {
+                if super::control::player_control_is_suspended(control) {
+                    return Err("flight control is suspended");
+                }
+                let (ship, contacts, mut lock) = ships
+                    .single_mut()
+                    .map_err(|_| "no single controlled hull with sensors")?;
+                if !ship_capabilities(ship, &capabilities).lock_enabled {
+                    return Err("LOCK is not enabled on this ship");
+                }
+                if !live.contains(target) || !contacts.in_sight(target) {
+                    return Err("contact is not in sensor sight");
+                }
+                lock.0 = Some(target);
+                Ok(())
+            },
+            target,
+        )
+        .expect("the LOCK system has no required resources")
+}
+
+/// Fly to the controlled hull's current travel lock. The caller must check
+/// that play is live. A new lock does not reroute the trip until another GOTO.
+pub fn run_player_goto(world: &mut World) -> Result<(), &'static str> {
+    world
+        .run_system_once(
+            |mut commands: Commands,
+             ship: Query<
+                (Entity, Option<&Autopilot>, Option<&TravelLock>, Option<&DockedShip>),
+                With<PlayerSpaceshipMarker>,
+             >,
+             capabilities: ShipCapabilityQuery,
+             connections: Query<&DockingConnection>,
+             live: Query<Entity>,
+             control: Option<Res<PlayerControlSuspended>>| {
+                if super::control::player_control_is_suspended(control) {
+                    return Err("flight control is suspended");
+                }
+                let (entity, autopilot, travel, docked) =
+                    ship.single().map_err(|_| "no single controlled hull")?;
+                let connection = docked.and_then(|docked| connections.get(docked.connection).ok());
+                let target = goto_target(
+                    docked,
+                    connection,
+                    ship_capabilities(entity, &capabilities).goto_enabled,
+                    travel,
+                )?;
+                if !live.contains(target) {
+                    return Err("the travel lock target is gone");
+                }
+                if !autopilot.is_some_and(|ap| matches!(ap.action, AutopilotAction::Goto { target: current } if current == target)) {
+                    engage_goto(&mut commands, entity, target);
+                }
+                Ok(())
+            },
+        )
+        .expect("the GOTO system has no required resources")
 }
 
 /// ORBIT, or HELM while [`RcsModifierInput`] is held: the chord rule of
@@ -875,26 +987,90 @@ impl DockPress<'_, '_> {
             return;
         };
 
-        if self.q_roots.contains(target)
-            && self.admission.admits(entity, target)
-            && self.ports.best_candidate(entity, target).is_none()
-        {
-            // With no candidate the nearest pair fails `is_eligible`, so a
-            // pair past the first two gates failed the last one.
-            self.refusals.write(DockPressRefusal(
-                match self.ports.nearest_pair(entity, target) {
-                    None => DockPressRefusalType::NoFreePort,
-                    Some(pair) if !pair.gap_holds() => DockPressRefusalType::TooFar,
-                    Some(pair) if !pair.facing_holds() => DockPressRefusalType::NotFacing,
-                    Some(_) => DockPressRefusalType::TooFast,
-                },
-            ));
+        if self.q_roots.contains(target) && self.admission.admits(entity, target) {
+            if let Some(why) = self.port_refusal(entity, target) {
+                self.refusals.write(DockPressRefusal(why));
+            }
         }
 
         debug!("DockPress: requesting a dock with {target:?}");
         self.commands
             .trigger(DockingConnectionRequest { entity, target });
     }
+
+    fn port_refusal(&self, entity: Entity, target: Entity) -> Option<DockPressRefusalType> {
+        if self.ports.best_candidate(entity, target).is_some() {
+            return None;
+        }
+        // If no pair is eligible, the nearest pair fails at least one gate.
+        Some(match self.ports.nearest_pair(entity, target) {
+            None => DockPressRefusalType::NoFreePort,
+            Some(pair) if !pair.gap_holds() => DockPressRefusalType::TooFar,
+            Some(pair) if !pair.facing_holds() => DockPressRefusalType::NotFacing,
+            Some(_) => DockPressRefusalType::TooFast,
+        })
+    }
+}
+
+/// Run the player's normal capture or release, with no repositioning. The
+/// caller must check that play is live. Success is checked after the request
+/// observer and its deferred joint changes have run.
+pub fn run_player_dock(world: &mut World, release: bool) -> Result<(), &'static str> {
+    let entity = world
+        .run_system_once_with(
+            |In(release): In<bool>,
+             mut dock: DockPress,
+             control: Option<Res<PlayerControlSuspended>>| {
+                if super::control::player_control_is_suspended(control) {
+                    return Err("flight control is suspended");
+                }
+                let (entity, lock, docked, hub) = *dock.ship;
+                if hub {
+                    return Err("a station neither docks nor undocks; control a ship first");
+                }
+                if release && docked.is_none() {
+                    return Err("the controlled hull is not docked");
+                }
+                if !release {
+                    if docked.is_some() {
+                        return Err("the controlled hull is already docked");
+                    }
+                    if !ship_capabilities(entity, &dock.q_capabilities).dock_enabled {
+                        return Err("DOCK is not enabled on this ship");
+                    }
+                    let target = lock.and_then(|lock| lock.0).ok_or("no travel lock")?;
+                    if !dock.q_roots.contains(target) {
+                        return Err("the travel lock is not on a hull");
+                    }
+                    if !dock.admission.admits(entity, target) {
+                        return Err("the target refuses docking");
+                    }
+                    if let Some(why) = dock.port_refusal(entity, target) {
+                        return Err(match why {
+                            DockPressRefusalType::NoLock => "no travel lock",
+                            DockPressRefusalType::NoFreePort => "no free pair of docking ports",
+                            DockPressRefusalType::TooFar => "the ports are too far apart",
+                            DockPressRefusalType::NotFacing => "the ports do not face each other",
+                            DockPressRefusalType::TooFast => {
+                                "the relative speed or spin is too high"
+                            }
+                        });
+                    }
+                }
+                dock.press();
+                Ok(entity)
+            },
+            release,
+        )
+        .map_err(|_| "no single controlled hull")??;
+    if world.get::<DockedShip>(entity).is_some() == release {
+        return Err(if release {
+            "the dock did not release"
+        } else {
+            "no dock was captured"
+        });
+    }
+    Ok(())
 }
 
 /// The DOCK key. See [`DockPress::press`].

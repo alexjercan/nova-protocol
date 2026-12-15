@@ -8,13 +8,15 @@
 //! command runs, never off an earlier read, and the operation then checks
 //! its own rules again. Nothing here names an entity or a raw id.
 
-use bevy::prelude::*;
+use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_command::prelude::*;
-use nova_events::prelude::ItemTradeType;
+use nova_events::prelude::{GeneratedBodyId, ItemTradeType, Meters};
 use nova_gameplay::prelude::{
-    cr_digits, GameItems, GameStates, Jobs, PauseStates, PlayerSpaceshipMarker, ShipInventory,
+    cr_digits, GameItems, GameRecipes, GameStates, Jobs, MineOreType, PauseStates,
+    PlayerSpaceshipMarker, ShipInventory, WorkerRunType,
 };
 use nova_interface::{
+    map::prelude::{MapContact, MapContactKind, MapContacts},
     prelude::{
         jobs_view, listed_goods, market_view, run_job_command, run_trade, trade_refusal_reason,
         JobRowType, JobVerbType, MarketRowView, TradeRefusalType, VerbStateType, VerbView,
@@ -22,9 +24,16 @@ use nova_interface::{
     terminal::prelude::NovaOsCloseTransition,
 };
 use nova_scenario::prelude::{CurrentOutcome, GameStartRoles, ScenarioOutcomeKind};
-use nova_ship::prelude::{DockedShip, DockingConnection};
+use nova_ship::prelude::{
+    run_player_dock, run_player_goto, run_player_stop, run_player_travel_lock, DockedShip,
+    DockingConnection,
+};
+use nova_world_base::prelude::{
+    run_fleet_order, run_station_ledger_command, FleetOrderCommand, FleetOrderType,
+    StationLedgerCommand, StationLedgers,
+};
 
-use crate::inspect::table;
+use crate::{inspect::table, lookup};
 
 const CLASS: CommandClass = CommandClass::Action;
 
@@ -32,11 +41,15 @@ const CLASS: CommandClass = CommandClass::Action;
 /// the debug window, or after the run's outcome. The command monitor over
 /// flight or over the interface is live play: it is where the player types.
 /// `None` lets the action run.
-pub(crate) fn refuse_out_of_play(world: &World, name: &str) -> Option<CommandResult> {
+pub(crate) fn refuse_out_of_play(
+    world: &World,
+    name: &str,
+    class: CommandClass,
+) -> Option<CommandResult> {
     let refuse = |why: &str| {
         Some(CommandResult::refused(
             name,
-            CLASS,
+            class,
             format!("{name}: {why}"),
         ))
     };
@@ -73,6 +86,220 @@ pub(crate) fn refuse_out_of_play(world: &World, name: &str) -> Option<CommandRes
         }
         None => None,
     }
+}
+
+fn local_contacts(contacts: &MapContacts) -> Vec<MapContact> {
+    let mut list = contacts.collect();
+    if list
+        .first()
+        .is_none_or(|contact| contact.kind != MapContactKind::OwnShip)
+    {
+        return Vec::new();
+    }
+    list.remove(0);
+    list.sort_unstable_by(|a, b| a.range.total_cmp(&b.range));
+    list
+}
+
+/// `contacts`: the Local map's contact codes, not internal hull identifiers.
+pub fn contacts(world: &mut World) -> CommandResult {
+    const NAME: &str = "contacts";
+    const READ: CommandClass = CommandClass::ReadOnly;
+    let Ok(list) = world.run_system_once(|contacts: MapContacts| local_contacts(&contacts)) else {
+        return CommandResult::refused(NAME, READ, "contacts: the Local map is unavailable");
+    };
+    if list.is_empty() {
+        return CommandResult::ok(NAME, READ, "0 contacts")
+            .with_rows(vec![TerminalRow::output("No Local map contacts.")]);
+    }
+    let detail = format!("{} contacts", list.len());
+    let rows = list
+        .into_iter()
+        .map(|contact| {
+            vec![
+                contact.code,
+                contact.name.to_string(),
+                format!("{:.0}", Meters::from_engine(contact.range).get()),
+            ]
+        })
+        .collect();
+    CommandResult::ok(NAME, READ, detail).with_rows(table(&["CODE", "NAME", "RANGE (m)"], rows))
+}
+
+/// `lock <contact>`: designate a single Local map contact on the travel channel.
+pub fn lock(world: &mut World, code: &str) -> CommandResult {
+    const NAME: &str = "lock";
+    let refused = |why: &str| CommandResult::refused(NAME, CLASS, format!("{NAME}: {why}"));
+    let Ok(list) = world.run_system_once(|contacts: MapContacts| local_contacts(&contacts)) else {
+        return refused("the Local map is unavailable");
+    };
+    let mut matches = list
+        .iter()
+        .filter(|contact| contact.code.eq_ignore_ascii_case(code));
+    let Some(found) = matches.next() else {
+        return refused("no such Local contact; use `contacts` for its code");
+    };
+    if matches.next().is_some() {
+        return refused("that Local contact code is ambiguous");
+    }
+    match run_player_travel_lock(world, found.entity) {
+        Ok(()) => {
+            let detail = format!("travel lock: {}", found.code);
+            CommandResult::ok(NAME, CLASS, detail.clone())
+                .with_rows(vec![TerminalRow::output(detail)])
+        }
+        Err(why) => refused(why),
+    }
+}
+
+/// `goto`: engage ordinary GOTO on the travel lock.
+pub fn goto(world: &mut World) -> CommandResult {
+    flight_result("goto", "GOTO engaged", run_player_goto(world))
+}
+
+fn flight_result(
+    name: &str,
+    detail: &'static str,
+    result: Result<(), &'static str>,
+) -> CommandResult {
+    match result {
+        Ok(()) => {
+            CommandResult::ok(name, CLASS, detail).with_rows(vec![TerminalRow::output(detail)])
+        }
+        Err(why) => CommandResult::refused(name, CLASS, format!("{name}: {why}")),
+    }
+}
+
+/// `flight dock` or `flight undock`: normal capture or release, not the cheat.
+pub fn flight_dock(world: &mut World, release: bool) -> CommandResult {
+    let (name, detail) = if release {
+        ("flight undock", "Undocked")
+    } else {
+        ("flight dock", "Dock captured")
+    };
+    flight_result(name, detail, run_player_dock(world, release))
+}
+
+/// `fleet <ship> hold|follow`: order an escort through the Ships pane operation.
+pub fn fleet(world: &mut World, id: &str, order: FleetOrderType) -> CommandResult {
+    let (name, detail) = match order {
+        FleetOrderType::Hold => ("fleet hold", "Fleet Hold ordered"),
+        FleetOrderType::Follow => ("fleet follow", "Fleet Follow ordered"),
+    };
+    let ship = match lookup::ship(world, id).or_error(name, CLASS) {
+        Ok(ship) => ship,
+        Err(error) => return error,
+    };
+    flight_result(
+        name,
+        detail,
+        run_fleet_order(world, FleetOrderCommand { ship, order }),
+    )
+}
+
+/// `workers`: the worker IDs in the player's station ledgers, live or frozen.
+pub fn workers(world: &World) -> CommandResult {
+    const NAME: &str = "workers";
+    const READ: CommandClass = CommandClass::ReadOnly;
+    let rows: Vec<_> = world
+        .get_resource::<StationLedgers>()
+        .into_iter()
+        .flat_map(StationLedgers::iter)
+        .flat_map(|(station, ledger)| {
+            ledger
+                .workers
+                .keys()
+                .map(move |worker| vec![worker.to_string(), station.to_string()])
+        })
+        .collect();
+    let detail = format!("{} workers", rows.len());
+    let rows = if rows.is_empty() {
+        vec![TerminalRow::output("No worker on your station books.")]
+    } else {
+        table(&["WORKER ID", "HOME STATION ID"], rows)
+    };
+    CommandResult::ok(NAME, READ, detail).with_rows(rows)
+}
+
+/// `worker <id> ...`: run the Ships pane's ledger operation by owned ID.
+pub fn worker(
+    world: &mut World,
+    name: &str,
+    id: &str,
+    verb: &str,
+    destination: &str,
+) -> CommandResult {
+    let refused = |why: &str| CommandResult::refused(name, CLASS, format!("{name}: {why}"));
+    let destination = || destination.parse::<GeneratedBodyId>().ok();
+    let command = if verb == "assign" {
+        let Some(station) = destination() else {
+            return refused("use an owned station ID");
+        };
+        let ship = match lookup::ship(world, id).or_error(name, CLASS) {
+            Ok(ship) => ship,
+            Err(error) => return error,
+        };
+        StationLedgerCommand::Assign {
+            station,
+            ship,
+            run: WorkerRunType::Idle,
+        }
+    } else {
+        let Some((worker, station)) = id.parse::<GeneratedBodyId>().ok().and_then(|worker| {
+            let ledgers = world.get_resource::<StationLedgers>()?;
+            let mut homes = ledgers
+                .iter()
+                .filter(|(_, ledger)| ledger.workers.contains_key(&worker));
+            let station = homes.next()?.0;
+            homes.next().is_none().then(|| (worker, station.clone()))
+        }) else {
+            return refused("no unique worker by that ID on your station books; see `workers`");
+        };
+        match verb {
+            "release" => StationLedgerCommand::Release { station, worker },
+            "move" => {
+                let Some(to) = destination() else {
+                    return refused("use an owned station ID");
+                };
+                StationLedgerCommand::Move {
+                    station,
+                    worker,
+                    to,
+                }
+            }
+            "mine" => StationLedgerCommand::Ore {
+                station,
+                worker,
+                ore: MineOreType::Nearest,
+            },
+            "idle" | "trade" | "patrol" => {
+                let run = match verb {
+                    "idle" => WorkerRunType::Idle,
+                    "trade" => WorkerRunType::Trade,
+                    _ => WorkerRunType::Patrol,
+                };
+                StationLedgerCommand::Job {
+                    station,
+                    worker,
+                    run,
+                }
+            }
+            _ => return refused("unknown worker order"),
+        }
+    };
+    match run_station_ledger_command(world, command) {
+        Ok(()) => {
+            let detail = format!("{id}: {verb} accepted");
+            CommandResult::ok(name, CLASS, detail.clone())
+                .with_rows(vec![TerminalRow::output(detail)])
+        }
+        Err(why) => refused(&why),
+    }
+}
+
+/// `stop`: engage the controlled hull's ordinary braking autopilot.
+pub fn stop(world: &mut World) -> CommandResult {
+    flight_result("stop", "STOP engaged", run_player_stop(world))
 }
 
 /// A verb as a cell: its word, and why it does not work or what it costs.
@@ -333,6 +560,9 @@ pub(crate) fn publish_action_values(
     q_connections: Query<&DockingConnection>,
     q_holds: Query<&ShipInventory>,
     roles: Option<Res<GameStartRoles>>,
+    contacts: Option<MapContacts>,
+    ledgers: Option<Res<StationLedgers>>,
+    recipes: Option<Res<GameRecipes>>,
 ) {
     let codes = jobs.map_or_else(Vec::new, |jobs| {
         jobs.held()
@@ -369,7 +599,28 @@ pub(crate) fn publish_action_values(
     let roles = roles.map_or_else(Vec::new, |roles| {
         roles.iter().map(|role| role.id.to_string()).collect()
     });
+    let contact_codes = contacts.map_or_else(Vec::new, |contacts| {
+        let mut codes: Vec<_> = local_contacts(&contacts)
+            .into_iter()
+            .map(|row| row.code)
+            .collect();
+        codes.sort_unstable();
+        codes.dedup();
+        codes
+    });
+    let workers = ledgers
+        .as_deref()
+        .into_iter()
+        .flat_map(StationLedgers::iter)
+        .flat_map(|(_, ledger)| ledger.workers.keys().map(ToString::to_string))
+        .collect();
+    let recipes = recipes.map_or_else(Vec::new, |recipes| {
+        recipes.iter().map(|recipe| recipe.id.to_string()).collect()
+    });
     terminal.merge_live_values([
+        (live::RECIPE, recipes),
+        (live::WORKER, workers),
+        (live::CONTACT, contact_codes),
         (live::JOB, codes),
         (live::GOODS, goods),
         (live::ROLE, roles),

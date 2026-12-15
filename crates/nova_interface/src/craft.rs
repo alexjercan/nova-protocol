@@ -62,7 +62,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{
-    ecs::change_detection::Tick, input::mouse::MouseWheel, picking::hover::Hovered, prelude::*,
+    ecs::{
+        change_detection::Tick,
+        system::{RunSystemOnce, SystemParam},
+    },
+    input::mouse::MouseWheel,
+    picking::hover::Hovered,
+    prelude::*,
     ui_widgets::Activate,
 };
 use nova_gameplay::prelude::*;
@@ -92,9 +98,10 @@ use crate::{
 /// Glob-import surface: `use nova_interface::craft::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_cancel_name, craft_row_name, craft_step_name, CraftAskType, CraftRuntime,
-        CraftStartCommand, CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_CHAIN, CRAFT_COST, CRAFT_DONE_IN,
-        CRAFT_MAX, CRAFT_PLAN, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
+        craft_cancel_name, craft_row_name, craft_step_name, player_recipe_ids, run_player_craft,
+        CraftAskType, CraftRuntime, CraftStartCommand, CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_CHAIN,
+        CRAFT_COST, CRAFT_DONE_IN, CRAFT_MAX, CRAFT_PLAN, CRAFT_RECIPE, CRAFT_RECIPES,
+        CRAFT_SLIDER,
     };
 }
 
@@ -2962,34 +2969,98 @@ fn start_craft(
 /// A buy moves its items out of the partner's hold and is reported on the
 /// player ship as a [`ShipInventoryReport::Traded`] Buy, as the Items
 /// view's Buy is; the fee is a [`CreditChangeCauseType::Craft`] change.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the catalogs, the ships, both sites and the runtime"
-)]
 pub(crate) fn apply_craft_start_commands(
     mut starts: MessageReader<CraftStartCommand>,
-    recipes: Option<Res<GameRecipes>>,
-    sections: Option<Res<GameSections>>,
-    mut ships: InventoryShips,
-    q_player: PlayerCraftQuery,
-    stations: CraftStations,
-    place: crate::hull::StationSite,
-    mut runtime: ResMut<CraftRuntime>,
-    mut commands: Commands,
+    mut ops: CraftStartOps,
 ) {
-    let Some(recipes) = recipes.as_deref() else {
-        starts.clear();
-        return;
-    };
     while let Some(start) = starts.read().next() {
-        let Some(site) = player_site(&ships, &q_player, &stations) else {
-            continue;
-        };
-        let planned = match &start.ask {
-            CraftAskType::Recipe { recipe, batches } => {
-                let Some(recipe) = recipes.get(recipe) else {
-                    continue;
+        match ops.apply(&start.ask) {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(refusal) => {
+                info!("apply_craft_start_commands: {refusal}");
+                ops.runtime.cue = Some(ActionOutcomeType::Refused);
+            }
+        }
+    }
+}
+
+/// List recipes the controlled hull can run at its current Craft site.
+pub fn player_recipe_ids(world: &mut World) -> Vec<RecipeDesignId> {
+    world
+        .run_system_once(
+            |recipes: Option<Res<GameRecipes>>,
+             ships: InventoryShips,
+             q_player: PlayerCraftQuery,
+             stations: CraftStations| {
+                let (Some(recipes), Some(site)) =
+                    (recipes, player_site(&ships, &q_player, &stations))
+                else {
+                    return Vec::new();
                 };
+                recipes
+                    .iter()
+                    .filter(|recipe| runs_here(recipe, &site))
+                    .map(|recipe| recipe.id.clone())
+                    .collect()
+            },
+        )
+        .unwrap_or_default()
+}
+
+/// Queue one craft through the Inventory pane's production operation.
+/// Returns only after the plan has paid its inputs and written its steps.
+pub fn run_player_craft(
+    world: &mut World,
+    recipe: RecipeDesignId,
+    batches: u32,
+) -> Result<(), String> {
+    world
+        .run_system_once_with(
+            |In((recipe, batches)): In<(RecipeDesignId, u32)>, mut ops: CraftStartOps| {
+                if ops.apply(&CraftAskType::Recipe { recipe, batches })? {
+                    Ok(())
+                } else {
+                    Err("no craft was queued".to_string())
+                }
+            },
+            (recipe, batches),
+        )
+        .map_err(|_| "craft is unavailable".to_string())?
+}
+
+#[derive(SystemParam)]
+pub(crate) struct CraftStartOps<'w, 's> {
+    recipes: Option<Res<'w, GameRecipes>>,
+    sections: Option<Res<'w, GameSections>>,
+    ships: InventoryShips<'w, 's>,
+    q_player: PlayerCraftQuery<'w, 's>,
+    stations: CraftStations<'w, 's>,
+    place: crate::hull::StationSite<'w, 's>,
+    runtime: ResMut<'w, CraftRuntime>,
+    commands: Commands<'w, 's>,
+}
+
+impl CraftStartOps<'_, '_> {
+    fn apply(&mut self, ask: &CraftAskType) -> Result<bool, String> {
+        let Self {
+            recipes,
+            sections,
+            ships,
+            q_player,
+            stations,
+            place,
+            runtime,
+            commands,
+        } = self;
+        let recipes = recipes.as_deref().ok_or("no recipes are loaded")?;
+        let site = player_site(ships, q_player, stations)
+            .ok_or("no craft site for the controlled hull")?;
+        let planned = match ask {
+            CraftAskType::Recipe { recipe, batches } => {
+                let recipe = recipes
+                    .get(recipe)
+                    .ok_or_else(|| format!("unknown recipe '{recipe}'"))?;
                 let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
                 let pending_g =
                     queue.map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
@@ -3012,20 +3083,16 @@ pub(crate) fn apply_craft_start_commands(
             }
             CraftAskType::SectionParts { prototype } => {
                 let Some(build) = sections.as_deref().and_then(|sections| {
-                    section_parts_build(
-                        recipes, sections, prototype, &ships, &q_player, &place, &site,
-                    )
+                    section_parts_build(recipes, sections, prototype, ships, q_player, place, &site)
                 }) else {
-                    info!("apply_craft_start_commands: {prototype} may not be fitted here");
-                    runtime.cue = Some(ActionOutcomeType::Refused);
-                    continue;
+                    return Err(format!("{prototype} may not be fitted here"));
                 };
                 if !build.wants() {
                     // A second catalogue Craft of parts the first one queued.
                     info!(
                         "apply_craft_start_commands: the parts of {prototype} are held or queued"
                     );
-                    continue;
+                    return Ok(false);
                 }
                 let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
                 let pending_g =
@@ -3035,24 +3102,17 @@ pub(crate) fn apply_craft_start_commands(
                     .map_err(|refusal| format!("the parts of {prototype} refused: {refusal:?}"))
             }
         };
-        match planned {
-            Ok(plan) => {
-                take_craft_inputs(&mut ships, &site, &plan);
-                let steps = plan.steps;
-                commands
-                    .entity(site.ship)
-                    .entry::<ShipCraftQueue>()
-                    .or_default()
-                    .and_modify(move |mut queue| queue.push(&steps, None));
-                runtime.batches = 1;
-                runtime.cue = Some(ActionOutcomeType::Done);
-                return;
-            }
-            Err(refusal) => {
-                info!("apply_craft_start_commands: {refusal}");
-                runtime.cue = Some(ActionOutcomeType::Refused);
-            }
-        }
+        let plan = planned?;
+        take_craft_inputs(ships, &site, &plan);
+        let steps = plan.steps;
+        commands
+            .entity(site.ship)
+            .entry::<ShipCraftQueue>()
+            .or_default()
+            .and_modify(move |mut queue| queue.push(&steps, None));
+        runtime.batches = 1;
+        runtime.cue = Some(ActionOutcomeType::Done);
+        Ok(true)
     }
 }
 

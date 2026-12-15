@@ -147,7 +147,7 @@ pub(crate) struct RebuildPress<'w, 's> {
 /// What a Rebuild press did.
 enum RebuildOutcome {
     /// Nothing changed.
-    Refused,
+    Refused(String),
     /// The station rebuilt the section at once.
     Rebuilt,
     /// A rebuild job starts and queues `steps`, the craft of its shortage,
@@ -161,22 +161,18 @@ enum RebuildOutcome {
 impl RebuildPress<'_, '_> {
     /// Rebuild lost section `section` at once, or start its rebuild job with
     /// the craft of its shortage, or refuse; see the module docs.
-    ///
-    /// # Panics
-    ///
-    /// When the player ship's design has no section `section`: every writer
-    /// takes it from the design's lost sections.
     fn press(&mut self, section: &str) -> RebuildOutcome {
         let Some(items) = self.items.as_deref() else {
-            return RebuildOutcome::Refused;
+            return RebuildOutcome::Refused("no item catalogue is loaded".into());
         };
         let Some(resolved) = self.site.resolve() else {
             play_menu_deny(&mut self.commands, self.bank.as_deref());
-            return RebuildOutcome::Refused;
+            return RebuildOutcome::Refused("no rebuild site for the controlled hull".into());
         };
-        let design = resolved.design.get(section).unwrap_or_else(|| {
-            panic!("rebuild: the player ship's design has no section '{section}'")
-        });
+        let Some(design) = resolved.design.get(section) else {
+            play_menu_deny(&mut self.commands, self.bank.as_deref());
+            return RebuildOutcome::Refused(format!("the design has no section '{section}'"));
+        };
         let code = ShipSectionCodes::of(self.q_codes.get(resolved.player).ok(), resolved.design)
             .get(&design.id)
             .expect("a design section has a code")
@@ -189,7 +185,7 @@ impl RebuildPress<'_, '_> {
             .unwrap_or_default();
         if jobs.get(section).is_some() {
             play_menu_deny(&mut self.commands, self.bank.as_deref());
-            return RebuildOutcome::Refused;
+            return RebuildOutcome::Refused(format!("'{section}' already has a recovery job"));
         }
         let (planned, stock) = {
             let q_holds = self.holds.p0();
@@ -231,7 +227,7 @@ impl RebuildPress<'_, '_> {
                 );
                 let Some(mut planner) = self.holds.p1() else {
                     play_menu_deny(&mut self.commands, self.bank.as_deref());
-                    return RebuildOutcome::Refused;
+                    return RebuildOutcome::Refused("missing parts and no craft site".into());
                 };
                 match planner.rebuild_parts_plan(&job, &stock) {
                     Ok(planned) => {
@@ -248,14 +244,14 @@ impl RebuildPress<'_, '_> {
                     Err(refusal) => {
                         info!("rebuild: the parts of {section} refused: {refusal:?}");
                         play_menu_deny(&mut self.commands, self.bank.as_deref());
-                        RebuildOutcome::Refused
+                        RebuildOutcome::Refused(format!("the parts plan was refused: {refusal:?}"))
                     }
                 }
             }
             Err(refusal) => {
                 info!("rebuild: {section} refused: {refusal:?}");
                 play_menu_deny(&mut self.commands, self.bank.as_deref());
-                RebuildOutcome::Refused
+                RebuildOutcome::Refused(format!("{refusal:?}"))
             }
         }
     }
@@ -301,11 +297,30 @@ pub(crate) fn apply_hull_recovery_commands(
                 let outcome = rebuild.get_mut(world).expect(VALID).press(&press.section);
                 rebuild.apply(world);
                 match outcome {
-                    RebuildOutcome::Refused => {}
+                    RebuildOutcome::Refused(_) => {}
                     RebuildOutcome::Rebuilt => rebuilt = true,
                     RebuildOutcome::Pending { job, steps } => start_rebuild_job(world, job, &steps),
                 }
             }
+        }
+    }
+}
+
+/// Apply the same paid Rebuild operation as the Hull pane, and report if
+/// it rebuilt at once or started an ordinary craft and rebuild job.
+pub fn run_section_rebuild(world: &mut World, section: &str) -> Result<&'static str, String> {
+    let mut system = SystemState::<RebuildPress>::new(world);
+    let outcome = system
+        .get_mut(world)
+        .map_err(|_| "rebuild is unavailable")?
+        .press(section);
+    system.apply(world);
+    match outcome {
+        RebuildOutcome::Refused(why) => Err(why),
+        RebuildOutcome::Rebuilt => Ok("rebuilt"),
+        RebuildOutcome::Pending { job, steps } => {
+            start_rebuild_job(world, job, &steps);
+            Ok("rebuild queued")
         }
     }
 }

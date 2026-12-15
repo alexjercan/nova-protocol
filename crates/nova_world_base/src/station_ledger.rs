@@ -93,7 +93,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bevy::{ecs::system::SystemParam, prelude::*};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
     apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftSpeed,
@@ -1574,61 +1577,104 @@ pub(crate) fn derive_researched_builds(
 
 /// Apply each [`StationLedgerCommand`]: settle the station, live or frozen,
 /// then change its books. A refusal changes nothing.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the books live and frozen, the player's balance and the catalogs, read as one"
-)]
 pub(crate) fn apply_station_ledger_commands(
     mut commands_in: MessageReader<StationLedgerCommand>,
-    mut commands: Commands,
-    clock: Res<WorldClock>,
-    items: Res<GameItems>,
-    recipes: Res<GameRecipes>,
-    research: Option<Res<GameResearchTree>>,
-    table: Res<GamePriceTable>,
-    mut ledgers: ResMut<StationLedgers>,
-    research_done: Res<PlayerResearch>,
-    mut stations: OwnedStations,
-    mut frozen: Option<ResMut<FrozenSectors>>,
-    mut player: Query<
-        &mut ShipCredits,
+    mut ops: StationLedgerOps,
+) {
+    // The fleet sides this frame's releases took: their follow lands with
+    // the commands.
+    let mut taken_sides = Vec::new();
+    for command in commands_in.read() {
+        if let Err(why) = ops.apply(command, &mut taken_sides) {
+            warn!("station ledger: {command:?} refused: {why}");
+        }
+    }
+}
+
+/// Apply the same ledger operation as the station and Ships panes.
+pub fn run_station_ledger_command(
+    world: &mut World,
+    command: StationLedgerCommand,
+) -> Result<(), String> {
+    world
+        .run_system_once_with(
+            |In(command): In<StationLedgerCommand>, mut ops: StationLedgerOps| {
+                ops.apply(&command, &mut Vec::new())
+            },
+            command,
+        )
+        .map_err(|_| "the station ledger is unavailable".to_string())?
+}
+
+#[derive(SystemParam)]
+pub(crate) struct StationLedgerOps<'w, 's> {
+    commands: Commands<'w, 's>,
+    clock: Res<'w, WorldClock>,
+    items: Res<'w, GameItems>,
+    recipes: Res<'w, GameRecipes>,
+    research: Option<Res<'w, GameResearchTree>>,
+    table: Res<'w, GamePriceTable>,
+    ledgers: ResMut<'w, StationLedgers>,
+    research_done: Res<'w, PlayerResearch>,
+    stations: OwnedStations<'w, 's>,
+    frozen: Option<ResMut<'w, FrozenSectors>>,
+    player: Query<
+        'w,
+        's,
+        &'static mut ShipCredits,
         (
             With<PlayerSpaceshipMarker>,
             With<SpaceshipRootMarker>,
             Without<StationMarker>,
         ),
     >,
-    fleet: AssignableShips,
-    mut workers: LedgerWorkers,
-    sites: StationSites,
-) {
-    let recipes = &*recipes;
-    // A rig that merged no content has no tree, and its stations hold no
-    // node.
-    let no_tree = GameResearchTree::default();
-    let tree = research.as_deref().unwrap_or(&no_tree);
-    let world = SettleWorld {
-        items: &items,
-        recipes,
-        tree,
-        table: &table.0,
-    };
-    let now = clock.play_seconds;
-    // The fleet sides this frame's releases took: their follow lands with
-    // the commands.
-    let mut taken_sides = Vec::new();
-    for command in commands_in.read() {
+    fleet: AssignableShips<'w, 's>,
+    workers: LedgerWorkers<'w, 's>,
+    sites: StationSites<'w, 's>,
+}
+
+impl StationLedgerOps<'_, '_> {
+    fn apply(
+        &mut self,
+        command: &StationLedgerCommand,
+        taken_sides: &mut Vec<Vec3>,
+    ) -> Result<(), String> {
+        let Self {
+            commands,
+            clock,
+            items,
+            recipes,
+            research,
+            table,
+            ledgers,
+            research_done,
+            stations,
+            frozen,
+            player,
+            fleet,
+            workers,
+            sites,
+        } = self;
+        let recipes = &**recipes;
+        // A rig that merged no content has no tree, and its stations hold no
+        // node.
+        let no_tree = GameResearchTree::default();
+        let tree = research.as_deref().unwrap_or(&no_tree);
+        let world = SettleWorld {
+            items: &items,
+            recipes,
+            tree,
+            table: &table.0,
+        };
+        let now = clock.play_seconds;
         let id = command.station();
-        let Some(ledger) = ledgers.get_mut(id) else {
-            warn!("station ledger: {command:?} refused: '{id}' is not an owned station");
-            continue;
-        };
-        let Some(mut books) = station_books(&mut stations, frozen.as_deref_mut(), id) else {
-            warn!("station ledger: {command:?} refused: {}", books_fault(id));
-            continue;
-        };
-        let unpaid = books.settle(ledger, &research_done, now, world).unpaid;
-        idle_unpaid(&mut commands, id, unpaid);
+        let ledger = ledgers
+            .get_mut(id)
+            .ok_or_else(|| format!("'{id}' is not an owned station"))?;
+        let mut books =
+            station_books(stations, frozen.as_deref_mut(), id).ok_or_else(|| books_fault(id))?;
+        let unpaid = books.settle(ledger, research_done, now, world).unpaid;
+        idle_unpaid(commands, id, unpaid);
         let StationBooks {
             mut credits,
             research: own,
@@ -1637,24 +1683,18 @@ pub(crate) fn apply_station_ledger_commands(
         } = books;
         match command {
             StationLedgerCommand::Transfer { credits_cr, .. } => {
-                let Ok(mut own) = player.single_mut() else {
-                    warn!("station ledger: {command:?} refused: no player ship");
-                    continue;
-                };
-                match transfer_credits(&mut own.0, credits.get(), *credits_cr) {
-                    Ok(()) => info!(
-                        "station ledger: '{id}' balance {} cr after a transfer of {credits_cr} cr",
-                        *credits.get()
-                    ),
-                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
-                }
+                let mut own = player.single_mut().map_err(|_| "no player ship")?;
+                transfer_credits(&mut own.0, credits.get(), *credits_cr)?;
+                info!(
+                    "station ledger: '{id}' balance {} cr after a transfer of {credits_cr} cr",
+                    *credits.get()
+                );
             }
             StationLedgerCommand::Keep { item, count, .. } => {
                 if items.get(item).is_none() {
-                    warn!("station ledger: {command:?} refused: no item '{item}'");
-                } else {
-                    ledger.keep.insert(item.clone(), *count);
+                    return Err(format!("no item '{item}'"));
                 }
+                ledger.keep.insert(item.clone(), *count);
             }
             StationLedgerCommand::Ignore { item, .. } => {
                 ledger.keep.remove(item);
@@ -1668,13 +1708,8 @@ pub(crate) fn apply_station_ledger_commands(
                     make_fault(recipes, tree, id, (own, advancement, &*research_done))
                 });
                 match (ledger.slots.get_mut(*slot), fault) {
-                    (None, _) => warn!(
-                        "station ledger: {command:?} refused: '{id}' runs {} slots",
-                        ledger.slots.len()
-                    ),
-                    (Some(_), Some(fault)) => {
-                        warn!("station ledger: {command:?} refused: {fault}")
-                    }
+                    (None, _) => return Err(format!("'{id}' runs {} slots", ledger.slots.len())),
+                    (Some(_), Some(fault)) => return Err(fault.to_string()),
                     (Some(each), None) => {
                         if each.make != *wanted {
                             each.make.clone_from(wanted);
@@ -1684,37 +1719,26 @@ pub(crate) fn apply_station_ledger_commands(
                 }
             }
             StationLedgerCommand::BuySlot { price_cr, .. } => {
-                let Ok(mut own) = player.single_mut() else {
-                    warn!("station ledger: {command:?} refused: no player ship");
-                    continue;
-                };
-                match buy_slot(ledger, &mut own.0, &table.0.stations, *price_cr) {
-                    Ok(price_cr) => info!(
-                        "station ledger: '{id}' bought slot {} for {price_cr} cr",
-                        ledger.slots.len()
-                    ),
-                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
-                }
+                let mut own = player.single_mut().map_err(|_| "no player ship")?;
+                let price_cr = buy_slot(ledger, &mut own.0, &table.0.stations, *price_cr)?;
+                info!(
+                    "station ledger: '{id}' bought slot {} for {price_cr} cr",
+                    ledger.slots.len()
+                );
             }
             StationLedgerCommand::Settle { .. } => {}
             StationLedgerCommand::Assign { ship, run, .. } => {
-                let Some(worker) = fleet.assignable(*ship) else {
-                    warn!(
-                        "station ledger: {command:?} refused: {ship:?} is no live fleet ship of \
-                         the player's own under a generated id"
-                    );
-                    continue;
-                };
+                let worker = fleet
+                    .assignable(*ship)
+                    .ok_or("not a live owned fleet ship with a generated ID")?;
                 if ledger.workers.contains_key(&worker) {
-                    warn!("station ledger: {command:?} refused: '{worker}' is on its books");
-                    continue;
+                    return Err(format!("'{worker}' is already on its books"));
                 }
                 if matches!(run, WorkerRunType::Mine { .. })
                     && sites.mine_run(id, &MineOreType::Nearest, frozen.as_deref())
                         != Some(run.clone())
                 {
-                    warn!("station ledger: {command:?} refused: no Mine run of '{id}'");
-                    continue;
+                    return Err(format!("no Mine run of '{id}'"));
                 }
                 let mut record = WorkerRecord::new();
                 record.take_job(run);
@@ -1733,51 +1757,36 @@ pub(crate) fn apply_station_ledger_commands(
                     ));
                 info!("station ledger: '{worker}' is homed at '{id}' on {run:?}");
             }
-            StationLedgerCommand::Job { worker, run, .. } => {
-                if let Err(reason) = job_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    &mut workers,
-                    (id, worker, run),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Ore { worker, ore, .. } => {
-                if let Err(reason) = mine_ore(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &sites),
-                    (id, worker, ore),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Move { worker, to, .. } => {
-                if let Err(reason) = move_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &sites),
-                    (id, worker, to),
-                    (now, world, &research_done),
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
-            StationLedgerCommand::Release { worker, .. } => {
-                if let Err(reason) = release_worker(
-                    &mut commands,
-                    (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                    (&mut workers, &mut taken_sides),
-                    (id, worker),
-                    world,
-                ) {
-                    warn!("station ledger: {command:?} refused: {reason}");
-                }
-            }
+            StationLedgerCommand::Job { worker, run, .. } => job_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                workers,
+                (id, worker, run),
+                world,
+            )?,
+            StationLedgerCommand::Ore { worker, ore, .. } => mine_ore(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, sites),
+                (id, worker, ore),
+                world,
+            )?,
+            StationLedgerCommand::Move { worker, to, .. } => move_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, sites),
+                (id, worker, to),
+                (now, world, research_done),
+            )?,
+            StationLedgerCommand::Release { worker, .. } => release_worker(
+                commands,
+                (ledgers, stations, frozen.as_deref_mut()),
+                (workers, taken_sides),
+                (id, worker),
+                world,
+            )?,
         }
+        Ok(())
     }
 }
 

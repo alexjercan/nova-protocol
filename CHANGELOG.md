@@ -302,6 +302,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full integrity. It rebuilds no lost section.
 - Terminal actions `jobs`, `job accept|hand-in|drop|refresh|decline`, `market`, `buy` and `sell` do what Jobs and Inventory pane verbs do, hails too, in live unpaused play. No arming, no mark.
 - Terminal on the main menu: `world new <seed> <role> [name]` starts a New Game as Create does; `world load <world>` opens a save as Load does; `worlds` lists saves and refusals.
+- `contacts`, `lock`, `goto` and `stop` let the controlled hull fly to Local map contacts and brake from the terminal or process channel.
+- `flight dock` and `flight undock` capture and release normal docking joints from the terminal without teleporting.
+- `fleet <ship> hold` and `fleet <ship> follow` give an escort the same orders as the Ships pane.
+- `workers` and `worker` list owned station workers and apply Ships pane job, assignment, move and release orders.
+- `recipes`, `craft` and the research queue commands use the same production rules as Inventory and Research.
+- Cheat commands `section damage` and `ship destroy` use normal integrity and destruction. They protect the controlled hull from severing and collapse.
+- Cheat commands `section rebuild` and `section add` use normal Hull Rebuild and Refit costs and rules for the controlled hull.
 
 ### Audio & Visuals
 

@@ -13,7 +13,10 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use bevy::prelude::*;
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemParam},
+    prelude::*,
+};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::InputSource;
@@ -274,62 +277,89 @@ impl ResolvedSite<'_> {
 /// purchases, pay the station, queue one `Added` report,
 /// and raise the [`SectionAddRequest`] that mounts the part at full health
 /// under [`added_section_id`]. A refusal changes nothing and buzzes.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the catalogue, the site, the bindings and both holds"
-)]
 pub(crate) fn apply_hull_add_commands(
     mut messages: MessageReader<SectionAddCommand>,
-    mut runtime: ResMut<HullRuntime>,
-    mut commands: Commands,
-    items: Option<Res<GameItems>>,
-    sections: Option<Res<GameSections>>,
-    site: StationSite,
-    q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
-    mut q_holds: SiteHolds,
-    mut q_storage: Query<&mut StationStorage, With<StationMarker>>,
-    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut ops: HullAddOps,
 ) {
-    if messages.is_empty() {
-        return;
-    }
-    let (Some(resolved), Some(items), Some(sections)) =
-        (site.resolve(StationSiteType::Refit), items, sections)
-    else {
-        messages.clear();
-        return;
-    };
-    // One add a frame: the site was read before it, and the section it mounts
-    // is not in the design until the commands run.
+    // One add a frame: the added section does not enter the design until
+    // Commands flush. Consume the remaining clicks without a stale fit.
     let mut added = false;
     for command in messages.read() {
-        if added {
-            continue;
+        if !added {
+            match ops.apply(command) {
+                Ok(_) => added = true,
+                Err(_) => play_menu_deny(&mut ops.commands, ops.bank.as_deref()),
+            }
         }
-        let section = resolved.design.get(&command.section).unwrap_or_else(|| {
-            panic!(
-                "add: the player ship's design has no section '{}'",
-                command.section
-            )
-        });
+    }
+}
+
+/// Place and pay for a named section at the controlled hull's Refit site,
+/// using the same operation as the Hull pane. Return the new section ID.
+pub fn run_section_add(world: &mut World, command: SectionAddCommand) -> Result<String, String> {
+    world
+        .run_system_once_with(
+            |In(command): In<SectionAddCommand>, mut ops: HullAddOps| ops.apply(&command),
+            command,
+        )
+        .map_err(|_| "Refit is unavailable".to_string())?
+}
+
+#[derive(SystemParam)]
+pub(crate) struct HullAddOps<'w, 's> {
+    runtime: ResMut<'w, HullRuntime>,
+    commands: Commands<'w, 's>,
+    items: Option<Res<'w, GameItems>>,
+    sections: Option<Res<'w, GameSections>>,
+    site: StationSite<'w, 's>,
+    q_bindings: Query<'w, 's, SectionBindingRow, With<SectionMarker>>,
+    q_holds: SiteHolds<'w, 's>,
+    q_storage: Query<'w, 's, &'static mut StationStorage, With<StationMarker>>,
+    bank: Option<Res<'w, SoundBank<UiSfx>>>,
+}
+
+impl HullAddOps<'_, '_> {
+    fn apply(&mut self, command: &SectionAddCommand) -> Result<String, String> {
+        let Self {
+            runtime,
+            commands,
+            items,
+            sections,
+            site,
+            q_bindings,
+            q_holds,
+            q_storage,
+            bank,
+        } = self;
+        let resolved = site
+            .resolve(StationSiteType::Refit)
+            .ok_or("no Refit site for the controlled hull")?;
+        let items = items.as_deref().ok_or("no item catalogue is loaded")?;
+        let sections = sections
+            .as_deref()
+            .ok_or("no section catalogue is loaded")?;
+        let section = resolved
+            .design
+            .get(&command.section)
+            .ok_or_else(|| format!("the design has no section '{}'", command.section))?;
+        if !resolved.live.iter().any(|live| live.id == section.id) {
+            return Err("the socket's section is not live".into());
+        }
         let point = section
             .config
             .base
             .link_points
             .iter()
             .position(|socket| socket.id == command.point)
-            .unwrap_or_else(|| {
-                panic!(
-                    "add: section '{}' has no socket '{}'",
+            .ok_or_else(|| {
+                format!(
+                    "section '{}' has no socket '{}'",
                     command.section, command.point
                 )
-            });
-        let offered = sections.get_section(&command.prototype).unwrap_or_else(|| {
-            panic!(
-                "add: the section catalogue has no part '{}'",
-                command.prototype
-            )
-        });
+            })?;
+        let offered = sections
+            .get_section(&command.prototype)
+            .ok_or_else(|| format!("the section catalogue has no part '{}'", command.prototype))?;
         let codes = resolved.codes();
         let code = codes
             .get(&section.id)
@@ -347,7 +377,7 @@ pub(crate) fn apply_hull_add_commands(
                 &site.partner_colliders(&resolved),
                 &largest_visitor(),
             );
-            let bound = live_bindings(&resolved, &q_bindings);
+            let bound = live_bindings(&resolved, q_bindings);
             let (own, own_cr, _) = q_holds
                 .get(resolved.player)
                 .expect("the player ship carries a ShipInventory and ShipCredits");
@@ -358,17 +388,9 @@ pub(crate) fn apply_hull_add_commands(
                     .map(|(stock, credits, _)| (stock, credits.0))
             });
             let storage = resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok());
-            resolved.plan_add(
-                &items, offered, fit, &bound, own, own_cr.0, partner, storage,
-            )
+            resolved.plan_add(items, offered, fit, &bound, own, own_cr.0, partner, storage)
         };
-        let plan = match planned {
-            Ok(plan) => plan,
-            Err(_) => {
-                play_menu_deny(&mut commands, bank.as_deref());
-                continue;
-            }
-        };
+        let plan = planned.map_err(|why| format!("{} ({why:?})", add_refusal_tag(&why)))?;
         let payment = &plan.payment;
         let (site, ..) = resolved.partner.expect("a planned add has a site");
         if !payment.from_storage.is_empty() {
@@ -380,7 +402,7 @@ pub(crate) fn apply_hull_add_commands(
             }
         }
         pay_at_site(
-            &mut q_holds,
+            q_holds,
             resolved.player,
             site,
             payment,
@@ -408,8 +430,8 @@ pub(crate) fn apply_hull_add_commands(
             rotation: plan.rotation,
             bindings: plan.bindings.clone(),
         });
-        runtime.reselect = Some(id);
-        play_menu_select(&mut commands, bank.as_deref());
-        added = true;
+        runtime.reselect = Some(id.clone());
+        play_menu_select(commands, bank.as_deref());
+        Ok(id)
     }
 }
