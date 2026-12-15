@@ -13,7 +13,7 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::BORDER_W};
 
 use super::{InventoryPickType, InventoryRuntime};
-use crate::craft::CraftCard;
+use crate::{craft::CraftCard, observe::OptionView};
 
 /// The name prefix of the Ship, Target and Craft switch's options.
 pub const INVENTORY_LIST_PREFIX: &str = "InventoryList-";
@@ -103,6 +103,97 @@ pub(crate) fn inventory_layout(width_px: f32, lists: usize) -> InventoryLayoutTy
     }
 }
 
+/// The lists a run shows, in switch order: Ship, Target, and Craft unless
+/// the run hides it.
+pub(crate) fn run_lists(craft: bool) -> Vec<InventoryListType> {
+    [
+        InventoryListType::Ship,
+        InventoryListType::Target,
+        InventoryListType::Craft,
+    ]
+    .into_iter()
+    .filter(|list| craft || *list != InventoryListType::Craft)
+    .collect()
+}
+
+/// Whether `list`'s column shows in the fit `runtime` holds: every listed
+/// column in the full fit, else only the switch's.
+fn column_shown(
+    runtime: &InventoryRuntime,
+    lists: &[InventoryListType],
+    list: InventoryListType,
+) -> bool {
+    let listed = lists.contains(&list);
+    match runtime.layout {
+        InventoryLayoutType::Lists => listed,
+        InventoryLayoutType::OneList | InventoryLayoutType::OneColumn => {
+            listed && list == runtime.list
+        }
+    }
+}
+
+/// Whether the one-part layout shows the detail in place of every list.
+fn detail_alone(runtime: &InventoryRuntime) -> bool {
+    runtime.layout == InventoryLayoutType::OneColumn && runtime.detail_shown
+}
+
+/// Whether the detail column is on screen: beside the lists, or in place of
+/// them in the one-part layout once a pick opened it.
+pub(crate) fn detail_on_screen(runtime: &InventoryRuntime) -> bool {
+    match runtime.layout {
+        InventoryLayoutType::Lists | InventoryLayoutType::OneList => true,
+        InventoryLayoutType::OneColumn => detail_alone(runtime),
+    }
+}
+
+/// Whether `list` is on screen: its column shows and the lists panel is not
+/// replaced by the detail.
+pub(crate) fn list_on_screen(
+    runtime: &InventoryRuntime,
+    lists: &[InventoryListType],
+    list: InventoryListType,
+) -> bool {
+    !detail_alone(runtime) && column_shown(runtime, lists, list)
+}
+
+/// The switch as the player view reads it: its options while the pane is
+/// below the full fit, each with its `Name`; empty in the full fit, where
+/// the bar is hidden.
+pub(crate) fn switch_options(runtime: &InventoryRuntime) -> Vec<OptionView> {
+    let Some(view) = runtime
+        .view
+        .switch
+        .as_ref()
+        .filter(|_| runtime.layout != InventoryLayoutType::Lists)
+    else {
+        return Vec::new();
+    };
+    view.lists
+        .iter()
+        .map(|list| OptionView {
+            label: list.label().to_string(),
+            button: switch_name(*list),
+            selected: view.shown == Some(*list),
+        })
+        .collect()
+}
+
+/// The `Name` of the switch's option for `list`: `InventoryList-Ship`.
+fn switch_name(list: InventoryListType) -> String {
+    format!("{INVENTORY_LIST_PREFIX}{}", list.label())
+}
+
+impl InventoryLayoutType {
+    /// The layout's word in the player view.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Lists => "lists",
+            Self::OneList => "one_list",
+            Self::OneColumn => "one_column",
+        }
+    }
+}
+
 /// The page split the fit measures.
 #[derive(Component)]
 pub(crate) struct InventorySplit;
@@ -185,7 +276,7 @@ fn spawn_switch(bar: &mut ChildSpawnerCommands, view: &SwitchView) {
     bar.spawn(segmented_container()).with_children(|seg| {
         for list in view.lists.iter().copied() {
             let mut option = seg.spawn((
-                Name::new(format!("{INVENTORY_LIST_PREFIX}{}", list.label())),
+                Name::new(switch_name(list)),
                 segmented_option_fit(list.label()),
                 ButtonCueType::Owned,
             ));
@@ -278,14 +369,7 @@ pub(crate) fn fit_inventory_pane(
     mut parts: FitParts,
 ) {
     let craft = InterfaceFeatures::shown(features.as_deref(), InterfaceFeatureType::Craft);
-    let lists: Vec<InventoryListType> = [
-        InventoryListType::Ship,
-        InventoryListType::Target,
-        InventoryListType::Craft,
-    ]
-    .into_iter()
-    .filter(|list| craft || *list != InventoryListType::Craft)
-    .collect();
+    let lists = run_lists(craft);
     if !lists.contains(&runtime.list) {
         runtime.list = InventoryListType::Ship;
     }
@@ -299,7 +383,7 @@ pub(crate) fn fit_inventory_pane(
         }
     }
     let layout = runtime.layout;
-    let detail_alone = layout == InventoryLayoutType::OneColumn && runtime.detail_shown;
+    let detail_alone = detail_alone(&runtime);
 
     for (entity, mut node) in &mut parts.bar {
         show(&mut node, layout != InventoryLayoutType::Lists);
@@ -328,28 +412,19 @@ pub(crate) fn fit_inventory_pane(
         }
     }
     for (column, mut node) in &mut parts.columns {
-        let listed = lists.contains(&column.0);
-        let shown = match layout {
-            InventoryLayoutType::Lists => listed,
-            InventoryLayoutType::OneList | InventoryLayoutType::OneColumn => {
-                listed && column.0 == runtime.list
-            }
-        };
-        show(&mut node, shown);
+        show(&mut node, column_shown(&runtime, &lists, column.0));
     }
     for mut node in &mut parts.side {
-        let (shown, width, grow, shrink, min_width) = match layout {
+        let shown = detail_on_screen(&runtime);
+        let (width, grow, shrink, min_width) = match layout {
             InventoryLayoutType::Lists => (
-                true,
                 px(metrics::SIDE_PANEL_W),
                 0.0,
                 0.0,
                 px(metrics::SIDE_PANEL_W),
             ),
-            InventoryLayoutType::OneList => {
-                (true, px(metrics::SIDE_PANEL_W), 0.0, 1.0, px(SIDE_MIN_W))
-            }
-            InventoryLayoutType::OneColumn => (detail_alone, Val::Auto, 1.0, 1.0, px(0)),
+            InventoryLayoutType::OneList => (px(metrics::SIDE_PANEL_W), 0.0, 1.0, px(SIDE_MIN_W)),
+            InventoryLayoutType::OneColumn => (Val::Auto, 1.0, 1.0, px(0)),
         };
         show(&mut node, shown);
         if node.width != width {

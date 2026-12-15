@@ -175,7 +175,7 @@ impl Plugin for InventoryPanePlugin {
                 update_inventory_view,
                 fit_inventory_pane,
                 sync_inventory_draft,
-                update_inventory_use_button,
+                read_use_gate.pipe(update_inventory_use_button),
                 scroll_inventory_pane,
                 update_strip_block,
                 place_loot_row,

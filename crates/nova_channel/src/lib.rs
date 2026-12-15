@@ -10,8 +10,16 @@
 //! tick. `player` is `nova_probe::capture_player_view`: what the HUD, the
 //! Map, the target inset and the Sectors chart show, with other hulls named
 //! by Map code and no other hull's health, scenario id, allegiance or AI
-//! target. It omits the panes it does not mirror: the CRT scrollback, trade,
-//! fitting and research. `diagnostics` is `nova_probe::capture_snapshot`, the
+//! target. While the command modal is up, `player.ui.computer` carries the
+//! prompt and the revealed CRT `scrollback`, oldest first, as `{kind, text}`.
+//! While the TAB interface is open on a pane the run shows, `player.pane`
+//! names it, with its tabs and the inputs that act on it, else it is `null`;
+//! Jobs and Inventory (trade, loot, the Craft list) carry the rows, verbs,
+//! gates, picks and figures the pane draws, each control by its `ui.targets`
+//! name (`nova_interface::observe`). It still omits every other pane's
+//! content (Map detail, Hull and fitting, Research, Ships, Stations,
+//! Production, Factions) and the Craft plan's steps. `diagnostics` is
+//! `nova_probe::capture_snapshot`, the
 //! raw world, present only under `--channel-diagnostics`; without the flag it
 //! is never captured. The `command` lane takes one
 //! Command-shell line; a leading `;`, the key that opens the prompt in game,

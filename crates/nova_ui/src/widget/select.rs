@@ -282,7 +282,7 @@ pub(super) fn open_select(
                     select: owner,
                     index,
                 };
-                let name = Name::new(format!("Select Option {option}"));
+                let name = Name::new(select_option_name(option));
                 if let Some(chip) = dimmed.chip(index) {
                     rows.spawn((name, dim_option_row(option, chip), row));
                     continue;
@@ -374,6 +374,11 @@ pub(super) fn pick_select_option(
         entity: option.select,
         chosen: option.index,
     });
+}
+
+/// The `Name` of the popup row of `option`: `Select Option <option>`.
+pub fn select_option_name(option: &str) -> String {
+    format!("Select Option {option}")
 }
 
 #[cfg(test)]

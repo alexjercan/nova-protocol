@@ -26,6 +26,12 @@
 //!
 //! - `reason`, `scenario`, `game_state`. No world seed: that is diagnostics.
 //! - `ui`, `mission`, `camera` - the raw snapshot's own blocks, unchanged.
+//!   `ui.computer.scrollback` is the CRT's revealed rows while the modal is
+//!   up.
+//! - `pane` - the shown TAB pane while the interface is open on a pane the
+//!   run shows, else `null`: `nova_interface::observe::observe_pane`, read
+//!   off the pane's own last-built view model. Jobs and Inventory carry
+//!   their content; every other pane only its tabs and inputs.
 //! - `ship` - the hull the player controls, or `null`: pose, velocities,
 //!   health and its flags, weapons hot, capabilities, cargo, the locks, the
 //!   autopilot, the radar gesture and the docking approach with references as
@@ -141,6 +147,8 @@ pub fn capture_player_view(world: &mut World, reason: &str) -> serde_json::Value
         .expect("the player view reads the edge arrows' torpedoes");
     let docking = world.run_system_once(docking_pairs).unwrap_or_default();
     let ui = ui_block(world);
+    let pane = serde_json::to_value(nova_interface::observe::observe_pane(world))
+        .expect("the pane view serializes");
     let camera = camera_block(world);
 
     let world: &World = world;
@@ -272,6 +280,7 @@ pub fn capture_player_view(world: &mut World, reason: &str) -> serde_json::Value
         "scenario": scenario,
         "game_state": game_state,
         "ui": ui,
+        "pane": pane,
         "mission": mission_block(world),
         "camera": camera,
         "ship": ship,

@@ -40,6 +40,16 @@ its scenario id or its AI target.
   it. In MainMenu or while `ui.pause` is `Interface`, `ui.targets`
   lists visible named nodes and their logical-pixel rectangles. It is absent
   outside these screens. Use only visible names for pointer movement.
+- `pane`: only while the Tab interface is open. `shown` is the pane on
+  screen; `tabs` gives each tab's button name; `inputs` gives the wire
+  names that act on it. `jobs` and `inventory` carry what those panes show:
+  each row's and each verb's `button` (a `ui.targets` name), and each verb's
+  `state` with its `tag` and `hint`. A verb whose state reads refused has no
+  button: its cause word stands in its place. A select's option buttons
+  show only after a click on the select.
+- `ui.computer`: only while the command prompt is open. `prompt` and
+  `cursor` are the line you are typing; `scrollback` is every row on the
+  screen, oldest first, as `{kind, text}`.
 - `objectives`: what the scenario asks of you now. An objective disappears
   when it is met. `objective_log` is every card posted and completed so far,
   in order, so a card that came and went between two acts still shows.

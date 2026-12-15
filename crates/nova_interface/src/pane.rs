@@ -108,6 +108,15 @@ impl InterfacePaneType {
         (Self::Factions, "Factions"),
     ];
 
+    /// The pane's tab label: `Jobs`.
+    pub(crate) fn label(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(pane, _)| *pane == self)
+            .map(|(_, label)| *label)
+            .expect("every pane has a tab")
+    }
+
     /// The per-pane action context id its verbs are bound under.
     pub(crate) fn context_id(self) -> &'static str {
         match self {
@@ -139,7 +148,7 @@ impl InterfacePaneType {
     }
 
     /// The panes `features` shows, in title-row order, with their labels.
-    fn shown(
+    pub(crate) fn shown(
         features: Option<&InterfaceFeatures>,
     ) -> impl Iterator<Item = (Self, &'static str)> + '_ {
         Self::ALL
@@ -993,7 +1002,7 @@ fn spawn_head_row(
                 tab(label, false),
                 ButtonValue(value),
                 ButtonCueType::Owned,
-                Name::new(format!("InterfaceTab{label}")),
+                Name::new(tab_name(label)),
             ));
             option.observe(on_interface_tab_click);
             if value == pane {
@@ -1147,6 +1156,11 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Research => research_body(body),
         InterfacePaneType::Factions => factions_body(body),
     }
+}
+
+/// The `Name` of the title-row tab labelled `label`: `InterfaceTabJobs`.
+pub(crate) fn tab_name(label: &str) -> String {
+    format!("InterfaceTab{label}")
 }
 
 /// Click once when a tab that is not the shown pane is activated. The

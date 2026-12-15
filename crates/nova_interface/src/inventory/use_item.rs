@@ -26,7 +26,7 @@ pub const INVENTORY_USE_BUTTON: &str = "InventoryUse";
 pub(crate) struct InventoryUseButton;
 
 /// Spawn the Use verb into the verb row of a [`selected_consumable`]'s
-/// detail, hidden until [`update_inventory_use_button`] reads the picked row.
+/// detail, hidden until [`update_inventory_use_button`] writes [`read_use_gate`].
 pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
     gated_verb(
         verbs,
@@ -51,26 +51,49 @@ pub(crate) fn selected_consumable<'a>(
 /// Show the Use verb while the selected row is the player's own row of a
 /// consumable item, and enable it while a use would pass.
 pub(crate) fn update_inventory_use_button(
+    In(wanted): In<VerbGate>,
+    mut q_button: Query<&mut VerbGate, With<InventoryUseButton>>,
+) {
+    for mut gate in &mut q_button {
+        gate.set_if_neq(wanted.clone());
+    }
+}
+
+/// The Use verb's gate as [`use_gate`] reads it now: the button's and the
+/// player view's.
+pub(crate) fn read_use_gate(
     runtime: Res<InventoryRuntime>,
     consumables: Option<Res<GameConsumables>>,
     player: Option<Single<(Entity, &ShipInventory), With<PlayerSpaceshipMarker>>>,
     q_facts: ConsumableFactsQuery,
-    mut q_button: Query<&mut VerbGate, With<InventoryUseButton>>,
-) {
-    let usable = consumables.as_deref().and_then(|consumables| {
-        let item = selected_consumable(&runtime, consumables)?;
+) -> VerbGate {
+    use_gate(
+        &runtime,
+        consumables.as_deref(),
+        player.as_deref().copied(),
+        &q_facts,
+    )
+}
+
+/// The Use verb's gate: hidden unless the selected row is the player's own
+/// row of a consumable item, then ready while a use would pass.
+pub(crate) fn use_gate(
+    runtime: &InventoryRuntime,
+    consumables: Option<&GameConsumables>,
+    player: Option<(Entity, &ShipInventory)>,
+    q_facts: &ConsumableFactsQuery,
+) -> VerbGate {
+    let usable = consumables.and_then(|consumables| {
+        let item = selected_consumable(runtime, consumables)?;
         let design = consumables.design(item);
-        let (ship, hold) = *player.as_deref()?;
+        let (ship, hold) = player?;
         let facts = q_facts.facts(ship, design, hold)?;
         Some(plan_consumable_use(design, &facts).is_ok())
     });
-    let wanted = match usable {
+    match usable {
         None => VerbGate::Hidden,
         Some(false) => VerbGate::Disabled,
         Some(true) => VerbGate::Ready,
-    };
-    for mut gate in &mut q_button {
-        gate.set_if_neq(wanted.clone());
     }
 }
 

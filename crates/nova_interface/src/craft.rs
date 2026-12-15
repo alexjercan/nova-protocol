@@ -78,10 +78,11 @@ use nova_ui::{
 use crate::{
     icons::InterfaceIcons,
     inventory::{
-        clear_pick_under_rows, duration_text, item_card, list_column, spawn_column_head,
-        spawn_dense_cell, InventoryListColumn, InventoryListType, InventoryPickType,
-        InventoryRuntime, InventoryShips,
+        category_label, clear_pick_under_rows, duration_text, item_card, list_column,
+        spawn_column_head, spawn_dense_cell, InventoryListColumn, InventoryListType,
+        InventoryPickType, InventoryRuntime, InventoryShips,
     },
+    observe::{CraftCardView, CraftListView, CraftRowView, CraftStepView, VerbView},
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
     price::{lot_price, unit_price_row, ItemPriceType},
 };
@@ -290,6 +291,63 @@ impl CraftRuntime {
     /// The batch count the amount row shows: 0 when the ship can make none.
     pub fn batches(&self) -> u32 {
         self.batches
+    }
+
+    /// The Craft list, with `shown` for whether it is on screen, and the
+    /// picked recipe's panel, as last built; the list is `None` before it is
+    /// built.
+    pub(crate) fn observe(&self, shown: bool) -> (Option<CraftListView>, Option<CraftCardView>) {
+        let list = self.view.table.as_ref().map(|table| CraftListView {
+            shown,
+            rows: table
+                .rows
+                .iter()
+                .map(|row| CraftRowView {
+                    row: craft_row_name(&row.recipe),
+                    item: row.name.clone(),
+                    category: category_label(row.category),
+                    count: format!("x{}", cr_digits(row.units.into())),
+                    picked: table.picked.as_ref() == Some(&row.recipe),
+                })
+                .collect(),
+            queue: self
+                .view
+                .queue
+                .iter()
+                .flatten()
+                .flat_map(|queue| &queue.steps)
+                .map(|step| CraftStepView {
+                    row: craft_step_name(step.id),
+                    item: step.name.clone(),
+                    progress: format!("{} / {}", step.done, step.queued),
+                    state: match step.state {
+                        StepStateType::Run => "run",
+                        StepStateType::Waiting => "waiting",
+                        StepStateType::Dock => "dock",
+                    },
+                    cancel: step.cancel.as_ref().and_then(|gate| {
+                        VerbView::gated("Cancel", craft_cancel_name(step.id), gate, String::new())
+                    }),
+                })
+                .collect(),
+        });
+        let card = self.view.card.iter().flatten().next().and_then(|card| {
+            let verb = VerbView::gated(
+                "Craft",
+                CRAFT_BUTTON.to_string(),
+                &craft_gate(self.ready),
+                String::new(),
+            )?;
+            Some(CraftCardView {
+                item: card.presentation.item.name.clone(),
+                verb,
+                batches: craft_amount(self.batches, self.max_batches).value,
+                max_batches: self.max_batches,
+                field: CRAFT_BATCHES.to_string(),
+                max: CRAFT_MAX.to_string(),
+            })
+        });
+        (list, card)
     }
 }
 

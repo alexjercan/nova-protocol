@@ -14,9 +14,11 @@
 //! `game_state`, `world_seed`, `reason`), then:
 //!
 //! - `ui` - the screen a GUI player sees, as data: the pause rung, the command
-//!   terminal model while the modal owns the screen, every named visible UI rect with
-//!   a button flag, and the CRT glass slice (map contact code -> window px).
-//!   What the process channel's pointer lane resolves against.
+//!   terminal model while the modal owns the screen (prompt, caret, parse,
+//!   hint and the revealed scrollback rows with their kind), every named
+//!   visible UI rect with a button flag, and the CRT glass slice (map contact
+//!   code -> window px). What the process channel's pointer lane resolves
+//!   against.
 //! - `ships` - every [`SpaceshipRootMarker`]: identity, transform, velocity,
 //!   aggregate health, mass, the collapse/defeat/neutralize flags, weapon
 //!   locks, its `capabilities`, its `skin`, and its `sections`.
@@ -148,7 +150,7 @@ use nova_gameplay::{
 };
 use nova_hud::prelude::StoryFeed;
 use nova_interface::{
-    nova_command::prelude::CommandTerminal,
+    nova_command::prelude::{CommandTerminal, TerminalRowKind},
     terminal::{nova_os_window_px_showing, NovaOsFlightLog, NovaOsFlightLogEntryKind},
 };
 use nova_scenario::{
@@ -877,6 +879,7 @@ pub(crate) fn ui_block(world: &mut World) -> serde_json::Value {
                 "cursor": terminal.cursor(),
                 "parse": format!("{:?}", terminal.parse_status()),
                 "hint": terminal.completion_hint(),
+                "scrollback": scrollback(terminal),
             })
         });
     serde_json::json!({
@@ -885,6 +888,28 @@ pub(crate) fn ui_block(world: &mut World) -> serde_json::Value {
         "targets": ui_targets(world),
         "glass": glass_census(world),
     })
+}
+
+/// The CRT's scrollback as the player can scroll it: every revealed row,
+/// oldest first, with its kind. The rows a reveal still holds back
+/// ([`CommandTerminal::has_pending_boot_rows`]) are not rows yet, and the
+/// terminal keeps no more than the UI draws, so this is the whole reach.
+fn scrollback(terminal: &CommandTerminal) -> Vec<serde_json::Value> {
+    terminal
+        .scrollback()
+        .iter()
+        .map(|row| {
+            let kind = match row.kind {
+                TerminalRowKind::Input => "input",
+                TerminalRowKind::Output => "output",
+                TerminalRowKind::Dim => "dim",
+                TerminalRowKind::Info => "info",
+                TerminalRowKind::Warn => "warn",
+                TerminalRowKind::Error => "error",
+            };
+            serde_json::json!({ "kind": kind, "text": row.text })
+        })
+        .collect()
 }
 
 /// Every laid-out, visible, named UI node: its logical-pixel rect and whether
@@ -2505,5 +2530,34 @@ mod tests {
         assert!(parse_snapshots("")
             .expect("an empty file is an empty sink")
             .is_empty());
+    }
+
+    /// The exported scrollback is the rows the CRT has revealed, oldest first,
+    /// with their kind: a row the intro still holds back is not in it.
+    #[test]
+    fn the_scrollback_exports_only_revealed_rows() {
+        let mut world = World::new();
+        world.insert_resource(State::new(PauseStates::Commands));
+        let mut terminal = CommandTerminal::default();
+        terminal.begin_reveal(vec![
+            nova_interface::nova_command::prelude::TerminalRow::info("NOVA OS"),
+            nova_interface::nova_command::prelude::TerminalRow::dim("POST ok"),
+            nova_interface::nova_command::prelude::TerminalRow::output("type help"),
+        ]);
+        assert!(terminal.reveal_next_boot_row());
+        world.insert_resource(terminal);
+
+        let ui = ui_block(&mut world);
+        assert_eq!(
+            ui["computer"]["scrollback"],
+            serde_json::json!([{ "kind": "info", "text": "NOVA OS" }])
+        );
+        assert!(world.resource::<CommandTerminal>().has_pending_boot_rows());
+
+        world.insert_resource(State::new(PauseStates::Unpaused));
+        assert!(
+            ui_block(&mut world)["computer"].is_null(),
+            "the modal is down"
+        );
     }
 }

@@ -192,6 +192,11 @@ world seed.
 - `tick`, `game_seconds`, `game_state`, `scenario`, `over`, `ended_by`, `budget_left`, `game_errors`; `ui.targets`
   lists visible named pointer targets, only on the main menu and while the
   Tab interface is open (`ui.pause` is `Interface`).
+- `pane` (only while the Tab interface is open): the shown pane, its tabs and
+  the inputs that act on it, and for Jobs and Inventory the rows, verbs,
+  gates, picks and figures that pane draws, each control by its `ui.targets`
+  name. `ui.computer` (only while the command prompt is open): the prompt and
+  the revealed CRT `scrollback` as `{kind, text}`.
 - `objectives`, `outcome` (`null` until Victory or Defeat), `comms` (the last
   twelve radio lines).
 - `me`: id, `position_m`, `speed_mps`, `velocity_bearing_deg`,

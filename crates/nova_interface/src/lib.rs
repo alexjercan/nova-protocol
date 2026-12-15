@@ -34,6 +34,7 @@
 //! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
 //! | `viewer` | The orbit camera and selection cycle both panes run on. |
+//! | `observe` | What the shown pane says, as public structs for the player view. |
 
 #![warn(missing_docs)]
 
@@ -46,6 +47,7 @@ mod icons;
 pub mod inventory;
 pub mod jobs;
 pub mod map;
+pub mod observe;
 pub mod pane;
 mod price;
 pub mod production;
@@ -90,6 +92,7 @@ pub mod prelude {
         inventory::prelude::*,
         jobs::prelude::*,
         map::prelude::*,
+        observe::prelude::*,
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         production::prelude::*,
         rename::{HULL_RENAME, HULL_RENAME_FIELD},

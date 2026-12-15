@@ -431,21 +431,17 @@ struct QuickMoveLog {
     before: Snapshot,
 }
 
-/// The item and the column a row's name holds: `InventoryRow<side><item>`,
-/// where an own hold's side is `Hold(<entity>)`.
+/// The item and the column a row's name holds: `InventoryRow<side><item>`.
 fn row_parts(name: &str) -> Option<(&'static str, &str)> {
     let rest = name.strip_prefix("InventoryRow")?;
-    for (prefix, side) in [
+    [
         ("Own", "your hold"),
         ("Partner", "the station"),
         ("Storage", "storage"),
-    ] {
-        if let Some(item) = rest.strip_prefix(prefix) {
-            return Some((side, item));
-        }
-    }
-    let item = rest.strip_prefix("Hold(")?.split_once(')')?.1;
-    Some(("an own hold", item))
+        ("Hold", "an own hold"),
+    ]
+    .into_iter()
+    .find_map(|(prefix, side)| Some((side, rest.strip_prefix(prefix)?)))
 }
 
 /// Note the row a click picks, and a press of the detail's verb on it.
@@ -657,11 +653,10 @@ mod smoke {
         info!("storage_quick_loop: PASS {stage} {got:?}");
     }
 
-    /// The Hauler's hull plate row: an own hold's row is named by its ship.
-    fn hauler_row(world: &mut World) -> String {
-        let hauler = ship(world, HAULER_ID);
+    /// The Hauler's hull plate row: the Target shows one own hold at a time.
+    fn hauler_row() -> String {
         format!(
-            "InventoryRowHold({hauler:?}){}",
+            "InventoryRowHold{}",
             ItemDesignId::from(ItemRoleType::HullPlate)
         )
     }
@@ -689,15 +684,11 @@ mod smoke {
             .add()
     }
 
-    /// `AutopilotPlugin::click_named` on the Hauler's row, whose name holds
-    /// an entity the script cannot know up front.
+    /// `AutopilotPlugin::click_named` on the Hauler's row.
     fn pick_hauler_row(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
             .step("own ship: pick the Hauler's Hull plate")
-            .on_enter(|world: &mut World| {
-                let row = hauler_row(world);
-                click_named(row)(world);
-            })
+            .on_enter(|world: &mut World| click_named(hauler_row())(world))
             .each(|world: &mut World, _, frame| {
                 if frame == 1 {
                     release_mouse(MouseButton::Left)(world);

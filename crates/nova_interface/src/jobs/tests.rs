@@ -9,7 +9,10 @@ use nova_ship::prelude::*;
 use nova_world_base::prelude::{CivilizationField, CivilizationStatusType};
 
 use super::*;
-use crate::pointer_rig::{hear_ui_cues, take_cues};
+use crate::{
+    observe::VerbStateType,
+    pointer_rig::{hear_ui_cues, take_cues},
+};
 
 /// A price table with every factor at one: the hand-in reads only its
 /// offer window.
@@ -1745,4 +1748,118 @@ fn a_delivery_s_map_opens_the_posting_station_s_cell() {
     let map = app.world().resource::<MapRuntime>();
     assert_eq!(map.chart_show, Some(MapChartMarkType::Cell(poster.origin)));
     assert_eq!(map.chart_job, Some(held.id));
+}
+
+/// The gate on the node named `name`; a verb with none works.
+fn gate_of(app: &mut App, name: &str) -> VerbGate {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, Option<&VerbGate>)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, gate)| gate.cloned().unwrap_or(VerbGate::Ready))
+        .unwrap_or_else(|| panic!("the pane draws {name}"))
+}
+
+/// The hover on the node named `name`; empty for none.
+fn hint_of(app: &mut App, name: &str) -> String {
+    let world = app.world_mut();
+    world
+        .query::<(&Name, &Tooltip)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, hint)| hint.0.clone())
+        .unwrap_or_default()
+}
+
+/// Assert each exported row is a drawn row and its verbs are the buttons
+/// drawn under it, in order, with the drawn gate and hover.
+fn assert_rows_drawn(app: &mut App, panel: &str, rows: &[(String, Vec<VerbView>)]) {
+    let names: Vec<String> = rows.iter().map(|(row, _)| row.clone()).collect();
+    assert_eq!(names, pane_rows(app, panel), "{panel}: the drawn rows");
+    for (row, verbs) in rows {
+        let buttons: Vec<String> = verbs
+            .iter()
+            .filter_map(|verb| verb.button.clone())
+            .collect();
+        assert_eq!(buttons, verbs_under(app, row), "{row}: the drawn verbs");
+        for verb in verbs {
+            let Some(button) = &verb.button else {
+                continue;
+            };
+            let (state, tag) = match gate_of(app, button) {
+                VerbGate::Ready => (VerbStateType::Ready, None),
+                VerbGate::Disabled => (VerbStateType::Disabled, None),
+                VerbGate::Tagged(word) => (VerbStateType::Tagged, Some(word)),
+                VerbGate::Hidden => panic!("{button}: an exported verb is shown"),
+            };
+            assert_eq!((verb.state, verb.tag), (state, tag), "{button}: the gate");
+            assert_eq!(verb.hint, hint_of(app, button), "{button}: the hover");
+        }
+    }
+}
+
+/// The player view's Jobs block is the pane's own last-built model: docked
+/// at a board with a hail offer and a held job, every row and verb it lists
+/// is the one drawn, with the drawn gate and hover, and it names no entity.
+#[test]
+fn the_jobs_export_lists_the_drawn_rows_and_verbs_docked_at_a_board() {
+    let mut app = pane_app();
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    let (record, _) = pane_hail(HailJobType::Distress);
+    let (_, held) = pane_hail(HailJobType::Supply);
+    let held = Job {
+        id: JobId::slot(held.id.poster.clone(), 7, 0),
+        ..held
+    };
+    app.insert_resource(record);
+    app.world_mut().resource_mut::<Jobs>().accept(held);
+    app.update();
+    app.update();
+
+    let view = observe_jobs(app.world()).expect("the pane has built its sections");
+    assert!(view.board.is_some(), "docked at a board, the head names it");
+    assert_eq!(view.available.len(), 2, "the hail offer, then the board's");
+    assert!(view.available[0].hail && !view.available[1].hail);
+    assert_eq!(view.available[1].reward, "146 cr");
+    assert_eq!(view.assigned.len(), 1);
+    let available: Vec<(String, Vec<VerbView>)> = view
+        .available
+        .iter()
+        .map(|row| (row.row.clone(), row.verbs.clone()))
+        .collect();
+    assert_rows_drawn(&mut app, JOBS_AVAILABLE, &available);
+    let assigned: Vec<(String, Vec<VerbView>)> = view
+        .assigned
+        .iter()
+        .map(|row| (row.row.clone(), row.verbs.clone()))
+        .collect();
+    assert_rows_drawn(&mut app, JOBS_ASSIGNED, &assigned);
+
+    let text = format!("{view:?}");
+    for entity in [player, station] {
+        assert!(!text.contains(&format!("{entity:?}")), "no entity: {text}");
+        assert!(
+            !text.contains(&entity.to_bits().to_string()),
+            "no entity: {text}"
+        );
+    }
+}
+
+/// Away from any board and with no offer, the Jobs block lists no board
+/// and no Available row.
+#[test]
+fn the_jobs_export_lists_no_board_and_no_offer_undocked() {
+    let mut app = pane_app();
+    pane_player(&mut app);
+    pane_station(&mut app);
+    app.update();
+    app.update();
+
+    let view = observe_jobs(app.world()).expect("the pane has built its sections");
+    assert_eq!(view.board, None);
+    assert!(view.available.is_empty() && view.assigned.is_empty());
+    assert!(pane_rows(&mut app, JOBS_AVAILABLE).is_empty());
 }

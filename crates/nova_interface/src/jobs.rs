@@ -117,7 +117,7 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `page` | The sections and their rows, as spawned. |
+//! | `page` | The sections and their rows as spawned, and each row's verbs rule. |
 //!
 //! Touch this module when changing what the sections show, what gates an
 //! offer, or what a hand-in moves.
@@ -136,11 +136,15 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll};
 use nova_world_base::prelude::{record_merit, PlayerHull};
 
-use self::page::spawn_sections;
+use self::page::{spawn_sections, JobVerb, RowVerbs, VerbPlaceType};
 use crate::{
     hull::{StationSite, StationSiteType},
     icons::{InterfaceIcons, JobIconType},
     map::{job_cell, MapChartMarkType, MapRuntime},
+    observe::{
+        GoalSectionView, GoalStepPhaseType, GoalStepView, HeldJobView, JobOfferView, JobsPaneView,
+        VerbView,
+    },
     pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
 };
 
@@ -270,6 +274,9 @@ pub struct JobsRuntime {
     pub(crate) confirm_refresh: Option<JobId>,
     /// The last command result's sound.
     pub cue: ActionCue,
+    /// The pane body the sections were last built into, and the sections
+    /// as built: what the pane shows, read back by [`observe_jobs`].
+    pub(crate) built: (Option<Entity>, Option<SectionsView>),
 }
 
 impl JobsRuntime {
@@ -313,7 +320,7 @@ pub(crate) enum JobListType {
 pub(crate) struct HailDeclineButton;
 
 /// Accept or Hand in.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Clone, Debug, PartialEq)]
 pub(crate) struct JobActionButton {
     pub(crate) list: JobListType,
     pub(crate) id: JobId,
@@ -331,14 +338,14 @@ pub(crate) enum JobAskStepType {
 }
 
 /// A held job's Drop, Confirm or Back.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Clone, Debug, PartialEq)]
 pub(crate) struct JobDropButton {
     pub(crate) step: JobAskStepType,
     pub(crate) id: JobId,
 }
 
 /// A board offer's paid Drop, Confirm or Back.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Clone, Debug, PartialEq)]
 pub(crate) struct JobRefreshButton {
     pub(crate) step: JobAskStepType,
     pub(crate) id: JobId,
@@ -351,7 +358,7 @@ pub(crate) struct GoalHandInButton(pub(crate) usize);
 /// A row's Map or hand-in station mark: the mark it opens the Sectors view
 /// on, and the held job whose row it lights there; none for an offer and
 /// for the station.
-#[derive(Component, Clone, Debug)]
+#[derive(Component, Clone, Debug, PartialEq)]
 pub(crate) struct JobShowOnMap {
     pub(crate) mark: MapChartMarkType,
     pub(crate) job: Option<JobId>,
@@ -841,15 +848,16 @@ fn update_jobs_pane(
         Query<Entity, With<JobsPaneMarker>>,
         Query<Entity, With<JobsSections>>,
     ),
-    mut built: Local<(Option<Entity>, Option<SectionsView>)>,
 ) {
     let (q_pane, q_sections) = q_parts;
     let Ok(pane) = q_pane.single() else {
-        *built = (None, None);
+        if runtime.built != (None, None) {
+            runtime.built = (None, None);
+        }
         return;
     };
-    if built.0 != Some(pane) {
-        *built = (Some(pane), None);
+    if runtime.built.0 != Some(pane) {
+        runtime.built = (Some(pane), None);
     }
     let (Some(items), Some(table)) = (items, table) else {
         return;
@@ -1139,7 +1147,7 @@ fn update_jobs_pane(
     }
     sections.picked = picked;
 
-    if built.1.as_ref() != Some(&sections) {
+    if runtime.built.1.as_ref() != Some(&sections) {
         debug!(
             "nova_interface: the Jobs sections rebuild: {} available, {} assigned, docked {}",
             sections.available.len(),
@@ -1152,7 +1160,122 @@ fn update_jobs_pane(
                 .entity(scroll)
                 .with_children(|scroll| spawn_sections(scroll, &sections, &icons));
         }
-        built.1 = Some(sections);
+        runtime.built.1 = Some(sections);
+    }
+}
+
+/// The Jobs pane as last built, as the player view reads it; `None` until
+/// the pane has built its sections.
+pub(crate) fn observe_jobs(world: &World) -> Option<JobsPaneView> {
+    let sections = world.get_resource::<JobsRuntime>()?.built.1.as_ref()?;
+    Some(sections.observe())
+}
+
+/// A Reward cell's text: `1,200 cr`.
+fn reward_text(reward_cr: u64) -> String {
+    format!("{} cr", cr_digits(reward_cr))
+}
+
+/// A verbs column as the player view lists it, left to right.
+fn verb_views(verbs: &RowVerbs) -> Vec<VerbView> {
+    let button = |verb: &JobVerb| {
+        VerbView::gated(
+            verb.kind.word(),
+            verb.name.clone(),
+            verb.gate.as_ref().unwrap_or(&VerbGate::Ready),
+            verb.hint.clone(),
+        )
+    };
+    let mut views: Vec<VerbView> = verbs.map.iter().flatten().filter_map(button).collect();
+    match &verbs.verb {
+        VerbPlaceType::Button(verb) => views.extend(button(verb)),
+        VerbPlaceType::Refused { word, hint } => {
+            views.push(VerbView::refused("Hand in", word, hint.clone()));
+        }
+        VerbPlaceType::Paid(_) | VerbPlaceType::EmptyBox | VerbPlaceType::Nothing => {}
+    }
+    views.extend(verbs.x.iter().filter_map(button));
+    views
+}
+
+impl SectionsView {
+    /// The sections as the player view reads them: each row's cells as the
+    /// page prints them and its verbs from the page's own verbs rule.
+    fn observe(&self) -> JobsPaneView {
+        let picked = |pick: JobsPickType| self.picked.as_ref() == Some(&pick);
+        let available = self
+            .available
+            .iter()
+            .enumerate()
+            .map(|(index, row)| JobOfferView {
+                row: page::row_name(JOBS_AVAILABLE_ROW_PREFIX, index),
+                kind: row.kind,
+                title: row.title.clone(),
+                time_left: row.time_left.1.clone(),
+                reward: reward_text(row.reward_cr),
+                hail: row.hail,
+                picked: picked(JobsPickType::Job(row.id.clone())),
+                asking: row.asking,
+                verbs: verb_views(&page::available_verbs(index, row)),
+            })
+            .collect();
+        let assigned = self
+            .assigned
+            .iter()
+            .enumerate()
+            .map(|(index, row)| HeldJobView {
+                row: page::row_name(JOBS_ASSIGNED_ROW_PREFIX, index),
+                code: row.code.clone(),
+                kind: row.kind,
+                title: row.title.clone(),
+                progress: if row.done {
+                    "Done".to_string()
+                } else {
+                    page::progress_text(row.have, row.need)
+                },
+                short: row.short,
+                sources: row.sources.lines().map(str::to_string).collect(),
+                reward: reward_text(row.reward_cr),
+                picked: picked(JobsPickType::Job(row.id.clone())),
+                asking: row.asking,
+                verbs: verb_views(&page::assigned_verbs(index, row)),
+            })
+            .collect();
+        let goal = self.goal.as_ref().map(|goal| GoalSectionView {
+            title: goal.title.clone(),
+            steps: goal
+                .steps
+                .iter()
+                .enumerate()
+                .map(|(index, step)| {
+                    let verbs = page::goal_verbs(index, step);
+                    GoalStepView {
+                        row: page::row_name(JOBS_GOAL_STEP_PREFIX, index),
+                        code: step.code.clone(),
+                        line: step.line.label.clone(),
+                        progress: page::progress_text(step.line.have, step.line.need),
+                        reward: reward_text(step.reward_cr.into()),
+                        phase: match step.state {
+                            GoalStepStateType::Paid(_) => GoalStepPhaseType::Paid,
+                            GoalStepStateType::Current { .. } => GoalStepPhaseType::Current,
+                            GoalStepStateType::Later => GoalStepPhaseType::Later,
+                        },
+                        paid: match &verbs.verb {
+                            VerbPlaceType::Paid(text) => Some(text.clone()),
+                            _ => None,
+                        },
+                        picked: picked(JobsPickType::Goal(index)),
+                        verbs: verb_views(&verbs),
+                    }
+                })
+                .collect(),
+        });
+        JobsPaneView {
+            board: self.board.clone(),
+            available,
+            assigned,
+            goal,
+        }
     }
 }
 

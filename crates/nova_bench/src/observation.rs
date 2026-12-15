@@ -166,6 +166,14 @@ pub fn condense(line: &Value, held: &BTreeSet<String>, expand: &[String]) -> Val
     if player["game_state"] == "MainMenu" || player["ui"]["pause"] == "Interface" {
         view["ui"]["targets"] = player["ui"]["targets"].clone();
     }
+    // The CRT while its modal is up, and the shown TAB pane while the
+    // interface is open: each is `null` in the player view otherwise.
+    if !player["ui"]["computer"].is_null() {
+        view["ui"]["computer"] = player["ui"]["computer"].clone();
+    }
+    if !player["pane"].is_null() {
+        view["pane"] = player["pane"].clone();
+    }
     // Both of these are absent far more often than they are present, and an
     // absent key is the cheapest way to say "no".
     if !mission["cinematic"]["playing"].is_null() {
@@ -1044,6 +1052,25 @@ mod tests {
         assert!(condense(&line, &BTreeSet::new(), &[])["ui"]
             .get("targets")
             .is_none());
+    }
+
+    /// The CRT and the shown pane reach the agent from `player` only while
+    /// each is up; the same keys under `diagnostics` never do.
+    #[test]
+    fn the_crt_and_the_shown_pane_reach_the_agent_only_from_the_player_view() {
+        let mut line = line();
+        let pane =
+            json!({ "shown": "Jobs", "tabs": [], "inputs": [], "jobs": null, "inventory": null });
+        let computer =
+            json!({ "prompt": "", "scrollback": [{ "kind": "input", "text": "cmd> help" }] });
+        line["diagnostics"] = json!({ "pane": pane, "ui": { "computer": computer } });
+        let view = condense(&line, &BTreeSet::new(), &[]);
+        assert!(view.get("pane").is_none() && view["ui"].get("computer").is_none());
+
+        line["player"]["pane"] = pane.clone();
+        line["player"]["ui"]["computer"] = computer.clone();
+        let view = condense(&line, &BTreeSet::new(), &[]);
+        assert_eq!((&view["pane"], &view["ui"]["computer"]), (&pane, &computer));
     }
 
     #[test]
