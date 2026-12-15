@@ -82,6 +82,9 @@ pub(crate) fn kind_mark(kind: Option<&SectionKind>) -> (&'static str, &'static s
     }
 }
 
+/// BLACK CIRCLE - a rock.
+const ASTEROID_MARK: (&str, &str) = ("\u{25cf}", "ASTEROID");
+
 /// The mark a world object wears, and its kind.
 ///
 /// Distinct from every section mark, and from every other object's - a mark
@@ -93,8 +96,7 @@ pub(crate) fn object_mark(object: &ObjectNode) -> (&'static str, &'static str) {
     match &object.kind {
         // BULLSEYE - a well with a centre and no body.
         ScenarioObjectKind::Anchor(_) => ("\u{25ce}", "ANCHOR"),
-        // BLACK CIRCLE - a rock.
-        ScenarioObjectKind::Asteroid(_) => ("\u{25cf}", "ASTEROID"),
+        ScenarioObjectKind::Asteroid(_) => ASTEROID_MARK,
         // A HULL, and the tree says so. Told apart by who is at the controls,
         // exactly as a ship node is.
         ScenarioObjectKind::Spaceship(config) => spaceship_mark(&config.controller),
@@ -174,7 +176,11 @@ pub(crate) fn asset_mark(kind: &str) -> &'static str {
 /// The same glyph the created node will wear in the tree, which is how the menu
 /// teaches the tree's alphabet without a legend.
 pub(crate) fn choice_mark(choice: ObjectChoice) -> &'static str {
-    object_mark(&choice.stock()).0
+    // A stock rock needs the base rock designs, and its mark does not.
+    match choice.stock(None) {
+        Some(stock) => object_mark(&stock).0,
+        None => ASTEROID_MARK.0,
+    }
 }
 
 /// The chip that opens a picker on a row naming something the document holds.

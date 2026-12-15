@@ -8,7 +8,7 @@ use bevy::{
     ui_widgets::observe,
 };
 use nova_gameplay::prelude::{GuardedLeave, UnsavedWork};
-use nova_scenario::prelude::SectionSource;
+use nova_scenario::prelude::{RockDesigns, SectionSource};
 
 use super::*;
 use crate::{
@@ -109,6 +109,7 @@ pub(crate) fn history_app() -> App {
     app.init_resource::<Time>();
     app.init_resource::<EditHistory>();
     app.insert_resource(crate::scenario::range_test_catalog());
+    app.insert_resource(crate::node::test_rocks());
     app.init_resource::<crate::ui::canvas::BlockPopup>();
     app.add_message::<ObjectBodyStale>();
     app.add_systems(Update, reflow_auto_ships);
@@ -272,6 +273,27 @@ fn every_document_verb_here_undoes_and_redoes_to_an_equal_lowered_document() {
         let mut app = history_app();
         assert_one_step(&mut app, label, verb);
     }
+}
+
+#[test]
+fn a_base_free_editor_refuses_a_stock_asteroid_and_keeps_the_document() {
+    let mut app = history_app();
+    app.world_mut().remove_resource::<RockDesigns>();
+    let before = lowered(&mut app);
+
+    press(
+        &mut app,
+        (ObjectChoice::Asteroid, observe(create_scenario_object)),
+    );
+
+    assert_eq!(lowered(&mut app), before);
+    assert_eq!(
+        app.world()
+            .resource::<EditorStatus>()
+            .line()
+            .map(|(message, _)| message),
+        Some("the base game names no rock designs, so there is no stock asteroid")
+    );
 }
 
 #[test]

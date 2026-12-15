@@ -11,7 +11,9 @@ use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_assets::mod_refs::prelude::{map_string_leaves, string_leaves, DEP_SCHEME};
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::{Content, ModMeta, BASE_MOD_ID};
-use nova_scenario::prelude::{ScenarioConfig, ScenarioObjectConfig, ScenarioObjectKind};
+use nova_scenario::prelude::{
+    RockDesigns, ScenarioConfig, ScenarioObjectConfig, ScenarioObjectKind,
+};
 use nova_ship::prelude::{GameSections, TargetingSettings};
 use nova_ui::theme::UiColorType;
 
@@ -114,6 +116,7 @@ fn lowered_items(
     catalogs: StationCatalogs,
     project: Option<Res<ModProject>>,
     sections: Option<Res<nova_ship::prelude::GameSections>>,
+    rocks: Option<Res<RockDesigns>>,
 ) -> Vec<Content> {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
     let world = world_objects(&context, &q_objects, sections.as_deref());
@@ -136,7 +139,7 @@ fn lowered_items(
             file,
             world,
             &fleet,
-            world_script(&context, &script),
+            world_script(&context, &script, rocks.as_deref()),
             &targeting,
             stock,
         )
@@ -371,10 +374,17 @@ fn found_from_template(world: &mut World, template: ScenarioTemplate) {
     // Taken out and put back: the catalog is read while the commands hold the
     // world.
     let sections = world.remove_resource::<GameSections>();
+    let rocks = world.get_resource::<RockDesigns>().cloned();
     let mut held = std::mem::take(&mut *world.resource_mut::<EditContext>());
     {
         let mut commands = world.commands();
-        found_document(&mut commands, sections.as_ref(), &mut held, template);
+        found_document(
+            &mut commands,
+            sections.as_ref(),
+            rocks.as_ref(),
+            &mut held,
+            template,
+        );
     }
     *world.resource_mut::<EditContext>() = held;
     world.flush();

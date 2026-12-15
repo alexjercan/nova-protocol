@@ -254,6 +254,7 @@ pub(crate) fn setup_scenario(
     ships: Option<ResMut<GameShipDesigns>>,
     project: Option<Res<ModProject>>,
     sections: Option<Res<GameSections>>,
+    rocks: Option<Res<RockDesigns>>,
 ) {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
     let fleet = lower_fleet(&q_ships, &nodes);
@@ -266,7 +267,7 @@ pub(crate) fn setup_scenario(
             &world_settings(&context, &q_settings),
             world_objects(&context, &q_objects, sections.as_deref()),
             &fleet,
-            world_script(&context, &script),
+            world_script(&context, &script, rocks.as_deref()),
             &targeting,
             stock,
         )
@@ -386,10 +387,11 @@ pub(crate) fn world_settings(
 pub(crate) fn world_script(
     context: &EditContext,
     script: &ScriptNodes,
+    rocks: Option<&RockDesigns>,
 ) -> Vec<ScenarioEventConfig> {
     match context.scenario() {
         Some(scenario) => script.lower(scenario),
-        None => default_script(),
+        None => default_script(rocks),
     }
 }
 
@@ -1321,7 +1323,13 @@ fn standing_station(
 }
 
 /// One belt as a seeded scatter action.
-fn belt_scatter(belt: &Belt) -> EventActionConfig {
+fn belt_scatter(belt: &Belt, rocks: &RockDesigns) -> EventActionConfig {
+    let design = |kind: &str| {
+        rocks
+            .design(kind)
+            .expect("RockDesigns names every natural kind")
+            .clone()
+    };
     EventActionConfig::ScatterObjects(ScatterObjectsConfig {
         id_prefix: belt.id_prefix.to_string(),
         count: belt.count,
@@ -1338,7 +1346,7 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
+                design: design(KIND_ROCK),
                 // DIRECT paths, not dep://: the editor's world is built at
                 // runtime outside the mod merge, so scheme refs would never
                 // rewrite.
@@ -1360,26 +1368,10 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
         // Stone-heavy all the same: this is a shooting range, and the kinds
         // are here to be noticed, not to be the subject.
         asteroid_designs: vec![
-            (
-                nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
-                KIND_ROCK.into(),
-                10,
-            ),
-            (
-                nova_world_base::prelude::CARBON_ASTEROID_ID.into(),
-                KIND_CARBON.into(),
-                3,
-            ),
-            (
-                nova_world_base::prelude::ICE_ASTEROID_ID.into(),
-                KIND_ICE.into(),
-                2,
-            ),
-            (
-                nova_world_base::prelude::METAL_ASTEROID_ID.into(),
-                KIND_METAL.into(),
-                1,
-            ),
+            (design(KIND_ROCK), KIND_ROCK.into(), 10),
+            (design(KIND_CARBON), KIND_CARBON.into(), 3),
+            (design(KIND_ICE), KIND_ICE.into(), 2),
+            (design(KIND_METAL), KIND_METAL.into(), 1),
         ],
         min_separation: Some(Meters::from_engine(belt.separation)),
     })
@@ -1625,7 +1617,10 @@ pub(crate) fn retarget_retries(actions: &mut [EventActionConfig], from: &str, to
 /// first thing a builder sees in the EVENTS tab is a working scenario they can
 /// read - a briefing, an objective, two ways to wake a picket, a sky that
 /// swaps, and a death that offers a retry.
-pub(crate) fn default_script() -> Vec<ScenarioEventConfig> {
+///
+/// The belts are rock the base manifest's `rock_designs` name, so with none the
+/// range stands up without them.
+pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventConfig> {
     let mut events = vec![
         // The range stands ITSELF up: the two rock belts, the proximity trips
         // the wake-ups fire on, and the guard variable each wake reads. The
@@ -1636,9 +1631,9 @@ pub(crate) fn default_script() -> Vec<ScenarioEventConfig> {
             name: EventConfig::OnStart,
             once: false,
             filters: vec![],
-            actions: BELTS
-                .iter()
-                .map(belt_scatter)
+            actions: rocks
+                .into_iter()
+                .flat_map(|rocks| BELTS.iter().map(move |belt| belt_scatter(belt, rocks)))
                 .chain(PICKETS.iter().map(trip_area))
                 .chain(PICKETS.iter().map(|picket| {
                     EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -1860,7 +1855,11 @@ mod tests {
     }
 
     fn events() -> Vec<ScenarioEventConfig> {
-        range_events(sandbox(), objects(), default_script())
+        range_events(
+            sandbox(),
+            objects(),
+            default_script(Some(&crate::node::test_rocks())),
+        )
     }
 
     /// Every id the SCRIPT names: the entities its filters match on, and the
@@ -1988,7 +1987,11 @@ mod tests {
         ];
 
         for (what, objects) in ranges {
-            let events = range_events(sandbox(), objects, default_script());
+            let events = range_events(
+                sandbox(),
+                objects,
+                default_script(Some(&crate::node::test_rocks())),
+            );
             let defined = defined_ids(&events);
             let mut dangling: Vec<String> = referenced_ids(&events)
                 .difference(&defined)
@@ -2256,6 +2259,53 @@ mod tests {
                 belt.id_prefix
             );
         }
+    }
+
+    /// The range's belts draw the rock designs the base manifest names, one
+    /// per kind; with no base rock designs the range has no belts at all.
+    #[test]
+    fn the_range_belts_draw_the_named_rock_designs_and_a_base_free_range_has_none() {
+        fn belt_designs(script: &[ScenarioEventConfig]) -> Vec<Vec<(String, String)>> {
+            script
+                .iter()
+                .flat_map(|event| &event.actions)
+                .filter_map(|action| match action {
+                    EventActionConfig::ScatterObjects(scatter) => Some(
+                        scatter
+                            .asteroid_designs
+                            .iter()
+                            .map(|(design, kind, _)| (kind.to_string(), design.to_string()))
+                            .collect(),
+                    ),
+                    _ => None,
+                })
+                .collect()
+        }
+        let pairs = [
+            (KIND_ROCK, "granite/granite"),
+            (KIND_METAL, "base/metal"),
+            (KIND_ICE, "base/ice"),
+            (KIND_CARBON, "base/carbon"),
+        ];
+        let rocks = RockDesigns::checked(pairs, |design| {
+            pairs
+                .iter()
+                .find(|(_, id)| *id == design.as_str())
+                .map(|(kind, _)| *kind)
+        })
+        .expect("four designs of their own kinds");
+
+        let belts = belt_designs(&default_script(Some(&rocks)));
+        assert_eq!(belts.len(), BELTS.len());
+        for mix in belts {
+            for (kind, design) in mix {
+                assert_eq!(
+                    Some(design.as_str()),
+                    rocks.design(&kind).map(|id| id.as_str())
+                );
+            }
+        }
+        assert!(belt_designs(&default_script(None)).is_empty());
     }
 
     /// Every rock belt keeps its copies apart, sized on the WIDEST pair of
@@ -2545,6 +2595,8 @@ mod tests {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/cubemap_alt.png".to_string()],
             resource_base: "base".to_string(),
         });

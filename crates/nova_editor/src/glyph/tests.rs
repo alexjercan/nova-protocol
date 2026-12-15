@@ -80,7 +80,7 @@ fn an_add_row_wears_the_mark_the_node_it_creates_will() {
     for choice in ObjectChoice::ALL {
         assert_eq!(
             choice_mark(choice),
-            object_mark(&choice.stock()).0,
+            object_mark(&choice.stock(Some(&crate::node::test_rocks())).unwrap()).0,
             "{choice:?} is drawn twice and has to read the same both times"
         );
     }

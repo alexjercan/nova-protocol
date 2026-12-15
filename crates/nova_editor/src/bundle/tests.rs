@@ -429,7 +429,7 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
                             Some(&crate::scenario::range_test_catalog()),
                         ),
                         &fleet,
-                        world_script(&context, &script),
+                        world_script(&context, &script, Some(&crate::node::test_rocks())),
                         &TargetingSettings::default(),
                         stock,
                     )

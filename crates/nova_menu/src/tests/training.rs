@@ -5,13 +5,13 @@
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::{BindingSpec, InputBindings, InputSource};
-use nova_scenario::prelude::{GameScenarios, OpenWorldSession};
+use nova_scenario::prelude::{GameScenarios, OpenWorldSession, TrainingStart};
 use nova_training::prelude::*;
 use nova_ui::prelude::Selected;
 
 use super::support::{
     all_texts, app, dummy_lesson_range, dummy_lessons, dummy_progress, dummy_scenarios,
-    entity_by_name, FIXTURE_NOTE, FIXTURE_NOTE_LESSON, TEST_RANGE_ID,
+    entity_by_name, FIXTURE_NOTE, FIXTURE_NOTE_LESSON, TEST_RANGE_ID, TEST_TRAINING_ID,
 };
 use crate::{
     scenarios::NewGameScenario,
@@ -495,7 +495,7 @@ fn start_training_plays_basic_training_and_answers_the_offer() {
 
     assert_eq!(
         app.world().resource::<NewGameScenario>().0.as_deref(),
-        Some(TUTORIAL_SCENARIO_ID)
+        Some(TEST_TRAINING_ID)
     );
     assert_eq!(*app.world().resource::<GameMode>(), GameMode::NewGame);
     assert_eq!(
@@ -574,7 +574,7 @@ fn practice_launches_the_lessons_own_range_through_new_game() {
 #[test]
 fn a_basic_training_click_selects_and_only_start_plays_it() {
     let mut app = answered_prompt_app();
-    let (tutorial, config) = dummy_lesson_range(TUTORIAL_SCENARIO_ID);
+    let (tutorial, config) = dummy_lesson_range(TEST_TRAINING_ID);
     app.world_mut()
         .resource_mut::<GameScenarios>()
         .0
@@ -623,7 +623,7 @@ fn a_basic_training_click_selects_and_only_start_plays_it() {
 
     assert_eq!(
         app.world().resource::<NewGameScenario>().0.as_deref(),
-        Some(TUTORIAL_SCENARIO_ID)
+        Some(TEST_TRAINING_ID)
     );
     assert_eq!(*app.world().resource::<GameMode>(), GameMode::NewGame);
     assert_eq!(
@@ -680,6 +680,32 @@ fn not_now_takes_the_offer_down_for_good() {
         visibility(&mut app, "Training Panel Root"),
         Visibility::Visible
     );
+}
+
+/// Basic Training is the base manifest's declared start and nothing else:
+/// with none declared, the corner offer stays down and the details pane
+/// draws no Start, even with the prompt setting on.
+#[test]
+fn no_declared_training_start_draws_no_offer_and_no_start() {
+    let mut app = training_app_with(|app| {
+        app.insert_resource(TrainingStart(None));
+        let (tutorial, config) = dummy_lesson_range(TEST_TRAINING_ID);
+        app.world_mut()
+            .resource_mut::<GameScenarios>()
+            .0
+            .insert(tutorial, config);
+    });
+    assert!(app.world().resource::<TrainingPromptSetting>().shown());
+    assert_eq!(visibility(&mut app, "Training Prompt"), Visibility::Hidden);
+
+    click(&mut app, "Lessons Button");
+    click(&mut app, "Training Basic Training");
+
+    assert_eq!(
+        app.world().resource::<SelectedTrainingEntry>().0,
+        Some(TrainingEntryType::BasicTraining)
+    );
+    assert!(entity_by_name(&mut app, "Training Start Button").is_none());
 }
 
 /// The player who switched the prompt back on in Settings gets it back on the

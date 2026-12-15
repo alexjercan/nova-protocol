@@ -59,7 +59,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
-    ScenarioWorldType,
+    RockDesigns, ScenarioWorldType,
 };
 use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
 #[cfg(not(target_arch = "wasm32"))]
@@ -215,12 +215,11 @@ pub mod prelude {
         StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
         StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
         WaypointSystems, WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
-        CARBON_ASTEROID_ID, CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_HOLD_KEY,
-        HAIL_CHIP, HAULER_CRUISE, HULL_NAME_MAX_CHARS, ICE_ASTEROID_ID, INDUSTRIAL_STYLE_ID,
-        MAX_SHIP_SECTIONS, METAL_ASTEROID_ID, OPEN_WORLD_ACTIVE_RADIUS,
-        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
-        PATROL_STYLE_ID, PLAIN_ASTEROID_ID, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE,
-        RELATION_NEIGHBOUR_RADIUS, ROCK_ASTEROID_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
+        CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
+        HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
+        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
+        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE,
+        RELATION_NEIGHBOUR_RADIUS, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
         START_PREVIEW_REACH, STATION_STYLE_ID, TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
@@ -276,23 +275,6 @@ pub const PATROL_STYLE_ID: &str = "base/patrol";
 
 /// The id the station look is named by. The ring station wears it.
 pub const STATION_STYLE_ID: &str = "base/station";
-
-/// The `.nova` asteroid a generated `rock` body is. Its engine
-/// `OnAsteroidMined` handler names the stone ore a cut pays.
-pub const ROCK_ASTEROID_ID: &str = "base/rock";
-
-/// The `.nova` asteroid a generated `metal` body is.
-pub const METAL_ASTEROID_ID: &str = "base/metal";
-
-/// The `.nova` asteroid a generated `ice` body is.
-pub const ICE_ASTEROID_ID: &str = "base/ice";
-
-/// The `.nova` asteroid a generated `carbon` body is.
-pub const CARBON_ASTEROID_ID: &str = "base/carbon";
-
-/// The `.nova` asteroid of the `plain` rendering control: no handler names
-/// it, so a cut pays nothing. The generator never draws it.
-pub const PLAIN_ASTEROID_ID: &str = "base/plain";
 
 /// The open world's cell edge.
 ///
@@ -734,6 +716,12 @@ fn sync_open_world(world: &mut World) {
              content merge refused the catalog and logged why"
         );
     };
+    let Some(rocks) = world.get_resource::<RockDesigns>() else {
+        panic!(
+            "nova_world_base: a generated-world scenario is live with no RockDesigns; the base \
+             manifest declares no rock_designs or the content merge refused them and logged why"
+        );
+    };
     let armed = world.get_resource::<WorldConfig<NovaLayeredWorld>>();
     let generator = match armed {
         Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
@@ -742,20 +730,24 @@ fn sync_open_world(world: &mut World) {
             armed.generator.catalog().0,
             loaded.digest.0
         ),
+        Some(armed) if armed.generator.rocks() != rocks => panic!(
+            "nova_world_base: the rock designs changed under an armed open world; the world is \
+             generated from the designs it armed with"
+        ),
         Some(armed) => armed.generator.over(extent),
-        None => {
-            NovaLayeredWorld::from_loaded(loaded, styles, items, recipes, research, cargo, extent)
-                .unwrap_or_else(|faults| {
-                    panic!(
-                        "nova_world_base: the loaded content does not arm the open world:\n  {}",
-                        faults
-                            .iter()
-                            .map(ToString::to_string)
-                            .collect::<Vec<_>>()
-                            .join("\n  ")
-                    )
-                })
-        }
+        None => NovaLayeredWorld::from_loaded(
+            loaded, styles, items, recipes, research, cargo, rocks, extent,
+        )
+        .unwrap_or_else(|faults| {
+            panic!(
+                "nova_world_base: the loaded content does not arm the open world:\n  {}",
+                faults
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("\n  ")
+            )
+        }),
     };
     let config = WorldConfig {
         seed,

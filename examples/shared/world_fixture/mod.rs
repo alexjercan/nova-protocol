@@ -119,6 +119,7 @@ pub fn featured_world_config(
             &GameRecipes::default(),
             &base_research(),
             &GameCargoTables::new(nova_authoring::generation::build_cargo()),
+            &nova_authoring::generation::build_rock_designs(),
             WorldExtentType::Unbounded,
         )
         .unwrap_or_else(|faults| {
@@ -167,6 +168,7 @@ pub fn clustered_world_config(
         &GameRecipes::default(),
         &base_research(),
         &GameCargoTables::new(nova_authoring::generation::build_cargo()),
+        &nova_authoring::generation::build_rock_designs(),
         WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| {

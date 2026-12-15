@@ -80,6 +80,8 @@ The bundle tells the loader which files belong to the mod:
 | `meta.icon` | `Option` path | `None` | Mod icon relative to this folder. Use `Some("icon.png")`. |
 | `meta.screenshots` | list of paths | `[]` | Mod screenshots relative to this folder. |
 | `new_game_scenario` | `Option` scenario id | `None` | Base-game-only setting. The game warns and ignores it in ordinary mods. |
+| `training_scenario` | `Option` scenario id | `None` | Base-game-only setting: the scenario Basic Training starts. The game warns and ignores it in ordinary mods. |
+| `rock_designs` | `Option` of `(rock, metal, ice, carbon)` asteroid ids | `None` | Base-game-only setting: the asteroid each natural kind is where the game makes a rock with no authored design. The game warns and ignores it in ordinary mods. |
 
 `resources` lists files, not folders. A `.meta` sidecar next to a listed image
 travels with that image automatically and is not listed separately.

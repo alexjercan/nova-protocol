@@ -30,6 +30,10 @@ use crate::{
 
 /// Fixture ids: the tests own their registry; production names no scenario ids.
 pub(crate) const TEST_START_ID: &str = "story_start";
+
+/// The fixture's declared Basic Training start: not the shipped id, so a test
+/// that reaches it read the manifest's start.
+pub(crate) const TEST_TRAINING_ID: &str = "drills/basic";
 pub(crate) const TEST_BACKDROP_ID: &str = "test_backdrop";
 /// The practice range the fixture handbook's lessons hand off to.
 pub(crate) const TEST_RANGE_ID: &str = "test_range";
@@ -167,6 +171,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // The base bundle's declared New Game start (register_bundles writes
     // this in production).
     app.insert_resource(NewGameStart(Some(TEST_START_ID.to_string())));
+    app.insert_resource(TrainingStart(Some(TEST_TRAINING_ID.to_string())));
     // The handbook's material and a record with some history in it. In
     // production the catalog is merged content (`register_bundles` inserts it
     // too) and the record is the player's, loaded by `TrainingProgressPlugin`;
@@ -195,6 +200,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.insert_resource(nova_world_base::test_support::fixture_job_designs());
     app.init_resource::<GameShipDesigns>();
     app.insert_resource(nova_world_base::test_support::fixture_cargo());
+    app.insert_resource(nova_world_base::test_support::fixture_rocks());
     app.insert_resource(nova_world_base::test_support::fixture_recipes());
     app.init_resource::<nova_gameplay::prelude::GameConsumables>();
     app.init_resource::<nova_gameplay::prelude::GameEncounters>();

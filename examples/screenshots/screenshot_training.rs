@@ -31,7 +31,6 @@ use clap::Parser;
 use nova_protocol::nova_debug::harness::CAPTURE_RESOLUTION;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_training::prelude::TUTORIAL_SCENARIO_ID;
 #[cfg(feature = "debug")]
 use nova_ui::{
     theme::{ActiveUiTheme, SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
@@ -300,7 +299,9 @@ fn training_script(
             world
                 .get_resource::<CurrentScenario>()
                 .and_then(|current| current.0.as_ref())
-                .is_some_and(|config| config.id == TUTORIAL_SCENARIO_ID)
+                .is_some_and(|config| {
+                    world.resource::<TrainingStart>().0.as_ref() == Some(&config.id)
+                })
         }))
         .deadline(STEP_DEADLINE_SECS)
         .add()

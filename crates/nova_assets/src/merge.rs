@@ -39,8 +39,9 @@ use nova_modding::prelude::{
 };
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
-    GameStationDesigns, GlobalEventHandlers, MusicTrackDesign, NewGameStart, ScenarioConfig,
-    SectionSource, ShipDesignPrototype, StartRole, StationDesignPrototype,
+    GameStationDesigns, GlobalEventHandlers, MusicTrackDesign, NewGameStart, RockDesigns,
+    ScenarioConfig, SectionSource, ShipDesignPrototype, StartRole, StationDesignPrototype,
+    TrainingStart,
 };
 use nova_ship::prelude::*;
 use nova_training::prelude::{Lesson, LessonSeverity, TrainingCatalog};
@@ -592,38 +593,57 @@ pub fn register_bundles(
     for conflict in &outcome.conflicts {
         error!("register_bundles: {conflict}");
     }
-    // The New Game start comes from the BASE bundle's manifest and ONLY from
-    // it: any other bundle declaring `new_game_scenario` - shipped or
-    // downloaded - is warned about and ignored, so a mod can never redirect
-    // what New Game launches.
+    // The New Game start, the Basic Training start and the rock design
+    // defaults come from the BASE bundle's manifest and ONLY from it: any
+    // other bundle declaring one - shipped or downloaded - is warned about and
+    // ignored, so a mod can never redirect them. A mod changes a default rock
+    // by overriding the named design, by the usual namespace rule.
     let mut new_game: Option<String> = None;
+    let mut training: Option<String> = None;
+    let mut rock_ids: Option<nova_modding::prelude::RockDesignIds> = None;
+    let declared = |bundle: &BundleAsset| {
+        [
+            bundle
+                .new_game_scenario
+                .as_ref()
+                .map(|_| "new_game_scenario"),
+            bundle
+                .training_scenario
+                .as_ref()
+                .map(|_| "training_scenario"),
+            bundle.rock_designs.as_ref().map(|_| "rock_designs"),
+        ]
+        .into_iter()
+        .flatten()
+    };
     if let Some(catalog) = catalog {
         for entry in &catalog.entries {
             let Some(bundle) = catalog_bundle(entry, &optional).and_then(|h| bundles.get(h)) else {
                 continue;
             };
-            let Some(declared) = &bundle.new_game_scenario else {
-                continue;
-            };
             if entry.decl.base {
-                new_game = Some(declared.clone());
-            } else {
+                new_game.clone_from(&bundle.new_game_scenario);
+                training.clone_from(&bundle.training_scenario);
+                rock_ids.clone_from(&bundle.rock_designs);
+                continue;
+            }
+            for field in declared(bundle) {
                 warn!(
-                    "register_bundles: mod '{}' declares new_game_scenario '{declared}'; \
-                     ignored - only the base bundle picks the New Game start",
+                    "register_bundles: mod '{}' declares {field}; ignored - only the base \
+                     bundle declares it",
                     entry.decl.id
                 );
             }
         }
     }
     for m in &downloaded.0 {
-        if let Some(declared) = bundles
-            .get(&m.bundle)
-            .and_then(|b| b.new_game_scenario.as_ref())
-        {
+        let Some(bundle) = bundles.get(&m.bundle) else {
+            continue;
+        };
+        for field in declared(bundle) {
             warn!(
-                "register_bundles: downloaded mod '{}' declares new_game_scenario '{declared}'; \
-                 ignored - only the base bundle picks the New Game start",
+                "register_bundles: downloaded mod '{}' declares {field}; ignored - only the \
+                 base bundle declares it",
                 m.record.id
             );
         }
@@ -839,6 +859,34 @@ pub fn register_bundles(
         commands.remove_resource::<GlobalEventHandlers>();
     }
 
+    // The rock defaults resolve against the compiled asteroids, overrides
+    // applied. A base manifest that names an undeclared or wrong-kind design
+    // is a load error, and no generated world arms without the defaults. A
+    // world that did not compile has already refused, so it is not checked.
+    let rocks = match (&nova_gameplay, rock_ids) {
+        (Ok(_), Some(ids)) => Some(known_asteroids.rock_designs(ids.pairs())),
+        _ => None,
+    };
+    match rocks {
+        Some(Ok(rocks)) => commands.insert_resource(rocks),
+        Some(Err(faults)) => {
+            for message in faults {
+                error!("register_bundles: base manifest: {message}");
+                content_issues
+                    .0
+                    .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+                    .or_default()
+                    .push(nova_scenario::prelude::LintIssue {
+                        severity: nova_scenario::prelude::LintSeverity::Error,
+                        scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                        message,
+                    });
+            }
+            commands.remove_resource::<RockDesigns>();
+        }
+        None => commands.remove_resource::<RockDesigns>(),
+    }
+
     // No packs rather than empty packs: an open world arms only over a catalog
     // that really loaded, and refuses to arm without one.
     let loaded = match (catalog, nova_gameplay) {
@@ -891,6 +939,38 @@ pub fn register_bundles(
         .filter(|(_, scenario)| !scenario.role.is_backdrop())
         .map(|(id, _)| id.clone())
         .collect();
+    // Basic Training launches with no world setup: its start must be a
+    // registered scenario a player flies, with a world of its own. Anything
+    // else is a load error and the menu offers no Basic Training start.
+    let training_fault = training
+        .as_ref()
+        .and_then(|start| match merged_by_id.get(start) {
+            None => Some(format!(
+                "base declares training_scenario '{start}', which no bundle provides"
+            )),
+            Some(scenario) if scenario.role.is_backdrop() => Some(format!(
+                "base declares training_scenario '{start}', which is a backdrop"
+            )),
+            Some(scenario) if scenario.world.needs_session() => Some(format!(
+                "base declares training_scenario '{start}', whose world takes its seed from New \
+             Game"
+            )),
+            Some(_) => None,
+        });
+    if let Some(message) = training_fault {
+        error!("register_bundles: base manifest: {message}");
+        content_issues
+            .0
+            .entry(NOVA_WORLD_ISSUES_KEY.to_string())
+            .or_default()
+            .push(nova_scenario::prelude::LintIssue {
+                severity: nova_scenario::prelude::LintSeverity::Error,
+                scenario: NOVA_WORLD_ISSUES_KEY.to_string(),
+                message,
+            });
+        training = None;
+    }
+    commands.insert_resource(TrainingStart(training));
     let merged_items = GameItems::new(outcome.items);
     // The same compiled catalog the game runs with: a style dropped here for
     // bad greebles must show up as an unknown-style content issue below, not
@@ -2200,6 +2280,8 @@ mod tests {
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: Vec::new(),
             resource_base: format!("mods/{id}"),
         }

@@ -392,7 +392,10 @@ impl ObjectChoice {
     /// A fresh object of this kind: the smallest config that reads as the thing
     /// it is. Every number here is a starting point the builder retunes, not a
     /// tuned value - a placed rock is a rock you can see, not the right rock.
-    pub(crate) fn stock(self) -> ObjectNode {
+    ///
+    /// `None` for an asteroid when `rocks` is `None`: the base manifest names
+    /// the stock rock's design, and a world without it has no stock rock.
+    pub(crate) fn stock(self, rocks: Option<&RockDesigns>) -> Option<ObjectNode> {
         let kind = match self {
             // Inert: the well exists at zero strength, so a placed anchor frames
             // and anchors without pulling the player into something invisible.
@@ -400,18 +403,7 @@ impl ObjectChoice {
                 body_radius: Meters(50.0),
                 mass: None,
             }),
-            ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(AsteroidConfig {
-                design: nova_world_base::prelude::ROCK_ASTEROID_ID.into(),
-                radius: Meters(30.0),
-                // Stationary start: a placed rock is a rock you can see, not
-                // one already moving somewhere the builder did not choose.
-                initial_velocity: MetersPerSecond3::ZERO,
-                texture: AssetRef::from(ASTEROID_TEXTURE),
-                kind: KIND_ROCK.into(),
-                destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
-                seed: None,
-                lock_signature: None,
-            }),
+            ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(stock_rock(rocks?)),
             // Small, so a placed planet is a planet you can see, not a
             // backdrop that fills the frame the moment it lands. Every planet
             // is a well now, so the mass is authored here too, scaled to this
@@ -445,10 +437,47 @@ impl ObjectChoice {
                 aim: None,
             }),
         };
-        ObjectNode {
+        Some(ObjectNode {
             name: self.label().to_string(),
             kind,
-        }
+        })
+    }
+}
+
+/// The rock designs the shipped base manifest names, for tests.
+#[cfg(test)]
+pub(crate) fn test_rocks() -> RockDesigns {
+    let pairs = [
+        (KIND_ROCK, "base/rock"),
+        (KIND_METAL, "base/metal"),
+        (KIND_ICE, "base/ice"),
+        (KIND_CARBON, "base/carbon"),
+    ];
+    RockDesigns::checked(pairs, |design| {
+        pairs
+            .iter()
+            .find(|(_, id)| *id == design.as_str())
+            .map(|(kind, _)| *kind)
+    })
+    .expect("each test design names its own kind")
+}
+
+/// A fresh rock of kind `rock`, as the base manifest's [`RockDesigns`] names
+/// it. Stationary: a placed rock is a rock you can see, not one already moving
+/// somewhere the builder did not choose.
+pub(crate) fn stock_rock(rocks: &RockDesigns) -> AsteroidConfig {
+    AsteroidConfig {
+        design: rocks
+            .design(KIND_ROCK)
+            .expect("RockDesigns names every natural kind")
+            .clone(),
+        radius: Meters(30.0),
+        initial_velocity: MetersPerSecond3::ZERO,
+        texture: AssetRef::from(ASTEROID_TEXTURE),
+        kind: KIND_ROCK.into(),
+        destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
+        seed: None,
+        lock_signature: None,
     }
 }
 
@@ -1007,6 +1036,7 @@ pub(crate) fn ensure_document(world: &mut World) {
 pub(crate) fn found_document(
     commands: &mut Commands,
     sections: Option<&GameSections>,
+    rocks: Option<&RockDesigns>,
     context: &mut EditContext,
     template: ScenarioTemplate,
 ) -> Entity {
@@ -1030,7 +1060,7 @@ pub(crate) fn found_document(
     // a template that stands a range up is one that WORKS - a briefing, an
     // objective, pickets that wake and a death that offers a retry - rather
     // than a world nothing ever reacts to.
-    lift(commands, scenario, template.script());
+    lift(commands, scenario, template.script(rocks));
     scenario
 }
 
@@ -1084,13 +1114,14 @@ pub(crate) fn insert_object_node(
     )
 }
 
-/// Add a fresh object of `choice` to the world at `transform`, under a minted
-/// id.
+/// Add `stock`, a fresh object of `choice`, to the world at `transform`,
+/// under a minted id.
 pub(crate) fn spawn_object_node(
     commands: &mut Commands,
     ordinals: &mut Query<&mut NextChildOrdinal>,
     scenario: Entity,
     choice: ObjectChoice,
+    stock: ObjectNode,
     transform: Transform,
 ) -> Entity {
     let id = mint_id(ordinals, scenario, choice.stem());
@@ -1098,7 +1129,7 @@ pub(crate) fn spawn_object_node(
     // tree rather than two rows both reading "Asteroid".
     let object = ObjectNode {
         name: minted_name(&id.0),
-        ..choice.stock()
+        ..stock
     };
     insert_object(commands, scenario, id, object, transform)
 }
@@ -2348,7 +2379,9 @@ mod tests {
         let rock = world
             .spawn((
                 EditorNode,
-                ObjectChoice::Asteroid.stock(),
+                ObjectChoice::Asteroid
+                    .stock(Some(&crate::node::test_rocks()))
+                    .unwrap(),
                 NodeId("asteroid_1".to_string()),
                 Transform::default(),
                 Visibility::Inherited,
@@ -2396,7 +2429,7 @@ mod tests {
                 EditorNode,
                 // The anchor: the one stock kind that reaches for no texture,
                 // so the test needs no asset directory behind it.
-                ObjectChoice::Anchor.stock(),
+                ObjectChoice::Anchor.stock(None).unwrap(),
                 NodeId("anchor_1".to_string()),
                 Transform::default(),
                 Visibility::Inherited,

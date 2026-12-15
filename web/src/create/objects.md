@@ -112,7 +112,9 @@ spawn_scenario_object(
 
 The base game declares `base/rock`, `base/metal`, `base/ice` and
 `base/carbon`, each paying one ore of its kind per cut corner, and the barren
-`base/plain`.
+`base/plain`. The first four are the base manifest's `rock_designs`: the rocks
+the open world generates and the editor places (see
+[Base content](../base-content/)).
 
 ### What a rock is made of
 

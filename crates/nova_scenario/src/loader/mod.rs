@@ -90,8 +90,9 @@ pub mod prelude {
         ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
         ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
         ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
-        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, UnloadScenario,
-        VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
+        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, TrainingStart,
+        UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX,
+        ORBIT_LAP_GRACE_SECS,
     };
 }
 
@@ -164,6 +165,13 @@ pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
 /// first listed scenario.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewGameStart(pub Option<ScenarioId>);
+
+/// The scenario Basic Training starts, declared by the base bundle's manifest
+/// (`training_scenario` in `base.bundle.ron`) and written by the bundle merge.
+/// Honored only from the base bundle, like [`NewGameStart`]. `None` when base
+/// declares nothing; the training menu then offers no Basic Training start.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrainingStart(pub Option<ScenarioId>);
 
 /// Lint findings per registered scenario, written by the bundle merge against
 /// the MERGED registries - the runtime half of the content gate
@@ -848,6 +856,7 @@ impl Plugin for ScenarioLoaderPlugin {
         // Default None until the bundle merge writes the base declaration, so
         // a `Res<NewGameStart>` never panics on ordering.
         app.init_resource::<NewGameStart>();
+        app.init_resource::<TrainingStart>();
         // The runtime content gate's two channels (empty until the merge
         // writes findings / a load refuses).
         app.init_resource::<ContentIssues>();

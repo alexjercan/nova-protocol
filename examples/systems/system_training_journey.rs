@@ -63,9 +63,7 @@ use clap::Parser;
 #[cfg(feature = "debug")]
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_training::prelude::{
-    LessonStatus, TrainingCatalog, TrainingProgress, TUTORIAL_SCENARIO_ID,
-};
+use nova_training::prelude::{LessonStatus, TrainingCatalog, TrainingProgress};
 
 #[derive(Parser)]
 #[command(name = "system_training_journey")]
@@ -594,7 +592,9 @@ fn relaunch_app(root: &std::path::Path) -> App {
                 BEAT_DEADLINE_SECS,
             )
             .step("training journey: Basic Training loads from the handbook")
-            .until(scenario_is(TUTORIAL_SCENARIO_ID))
+            .until(std::sync::Arc::new(|world: &World| {
+                live_scenario(world) == Some(training_start(world))
+            }))
             .diagnose(|world: &World| format!("the live scenario is {:?}", live_scenario(world)))
             .deadline(STEP_DEADLINE_SECS)
             .add()
@@ -626,21 +626,32 @@ fn assert_basic_training_selected_not_started(world: &mut World) {
 /// world New Game now starts.
 #[cfg(feature = "debug")]
 fn assert_basic_training_launched_from_the_handbook(world: &mut World) {
+    let start = training_start(world);
     assert_eq!(
         live_scenario(world).as_deref(),
-        Some(TUTORIAL_SCENARIO_ID),
+        Some(start.as_str()),
         "the handbook's Basic Training row must load the tutorial"
     );
     assert!(
         world.get_resource::<OpenWorldSession>().is_none(),
         "Basic Training needs no open-world session"
     );
-    info!("training journey: PASS Lessons -> Basic Training loaded '{TUTORIAL_SCENARIO_ID}'");
+    info!("training journey: PASS Lessons -> Basic Training loaded '{start}'");
     nova_probe::probe_marker(
         world,
         "outcome: Lessons -> Basic Training loads the tutorial",
-        serde_json::json!({ "scenario": TUTORIAL_SCENARIO_ID }),
+        serde_json::json!({ "scenario": start }),
     );
+}
+
+/// The Basic Training start the base manifest declares.
+#[cfg(feature = "debug")]
+fn training_start(world: &World) -> String {
+    world
+        .resource::<TrainingStart>()
+        .0
+        .clone()
+        .expect("the base manifest declares training_scenario")
 }
 
 /// The load, before anything on screen: the resource the handbook draws from

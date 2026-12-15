@@ -1984,7 +1984,7 @@ mod tests {
                 .spawn((
                     AsteroidMarker,
                     rock_id.clone(),
-                    AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
+                    AsteroidDesignId::from("base/rock"),
                     GlobalTransform::default(),
                 ))
                 .id();
@@ -2594,7 +2594,7 @@ mod tests {
             .spawn((
                 AsteroidMarker,
                 rock(1),
-                AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
+                AsteroidDesignId::from("base/metal"),
                 place(10.0),
             ))
             .id();
@@ -2604,7 +2604,7 @@ mod tests {
             .spawn((
                 AsteroidMarker,
                 rock(2),
-                AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
+                AsteroidDesignId::from("base/rock"),
                 place(50.0),
             ))
             .id();

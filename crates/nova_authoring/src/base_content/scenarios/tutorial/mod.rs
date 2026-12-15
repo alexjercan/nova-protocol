@@ -20,7 +20,10 @@ use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
-use nova_training::prelude::TUTORIAL_SCENARIO_ID;
+
+/// The scenario id Basic Training runs under. `base.bundle.ron` names it as
+/// `training_scenario`, and the base lessons practise on it.
+pub(crate) const TUTORIAL_SCENARIO_ID: &str = "base/tutorial";
 
 pub(crate) mod range;
 mod script;

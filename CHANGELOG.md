@@ -108,6 +108,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- The base manifest names `rock_designs` (an asteroid per natural kind) and `training_scenario`. World generation, editor stock rocks and Basic Training read them; a bad id refuses the load.
 - **(breaking)** `SetStance(body, stance)` is now `SetRelation(body, relation)`, and the event `OnStanceChanged` is `OnRelationChanged`. A mod with an old name does not load.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts. A section is built only from a `Section` recipe.
 - **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.

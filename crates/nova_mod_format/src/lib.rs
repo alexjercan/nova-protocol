@@ -123,6 +123,48 @@ pub struct BundleManifest {
     /// `new_game_scenario: Some("shakedown_run")`, never a bare string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_game_scenario: Option<String>,
+    /// The scenario id the training menu's Basic Training entry and the
+    /// first-launch offer start. Honored only from the base bundle, like
+    /// `new_game_scenario`: the merge warns and ignores it on any other
+    /// bundle. Strict RON: `training_scenario: Some("base/tutorial")`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub training_scenario: Option<String>,
+    /// The `.nova` asteroid each natural rock kind is where the game makes a
+    /// rock without an authored design: the open-world generator and the
+    /// editor's stock rocks. Honored only from the base bundle. Each design
+    /// must be a compiled `.nova` asteroid of that kind; a dependency override
+    /// of a named design applies by the usual namespace rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rock_designs: Option<RockDesignIds>,
+}
+
+/// One `.nova` asteroid design id per natural rock kind. Every kind is
+/// mandatory and no other kind is accepted, so a manifest cannot leave a kind
+/// the generator draws without a design. A mod may declare more asteroids of
+/// any kind; only these ids are the defaults.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RockDesignIds {
+    /// The design of a `rock` kind body.
+    pub rock: String,
+    /// The design of a `metal` kind body.
+    pub metal: String,
+    /// The design of an `ice` kind body.
+    pub ice: String,
+    /// The design of a `carbon` kind body.
+    pub carbon: String,
+}
+
+impl RockDesignIds {
+    /// Each `(kind, design)` pair, in the order the kinds are listed above.
+    pub fn pairs(&self) -> [(&'static str, &str); 4] {
+        [
+            ("rock", self.rock.as_str()),
+            ("metal", self.metal.as_str()),
+            ("ice", self.ice.as_str()),
+            ("carbon", self.carbon.as_str()),
+        ]
+    }
 }
 
 /// One INSTALLED mod's catalog DECLARATION: identity + where to find it +
@@ -281,6 +323,8 @@ mod tests {
                 screenshots: ["shots/a.png"],
             ),
             new_game_scenario: Some("story_start"),
+            training_scenario: Some("drills"),
+            rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice", carbon: "a/carbon")),
         )"#;
         let manifest: BundleManifest =
             ron::de::from_bytes(ron.as_bytes()).expect("meta manifest should decode");
@@ -291,6 +335,24 @@ mod tests {
         assert_eq!(manifest.meta.dependencies, vec!["other-mod".to_string()]);
         assert_eq!(manifest.meta.icon.as_deref(), Some("icon.png"));
         assert_eq!(manifest.meta.screenshots, vec!["shots/a.png".to_string()]);
+        assert_eq!(manifest.training_scenario.as_deref(), Some("drills"));
+        assert_eq!(
+            manifest
+                .rock_designs
+                .map(|designs| designs.pairs().map(|(_, id)| id.to_string())),
+            Some(["a/rock", "a/metal", "a/ice", "a/carbon"].map(String::from))
+        );
+    }
+
+    /// A rock design set must name all four natural kinds and no other.
+    #[test]
+    fn rock_designs_refuse_a_missing_or_unknown_kind() {
+        let missing = r#"(content: [], rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice")))"#;
+        let error = ron::de::from_str::<BundleManifest>(missing).unwrap_err();
+        assert!(error.to_string().contains("carbon"), "{error}");
+        let unknown = r#"(content: [], rock_designs: Some((rock: "a/rock", metal: "a/metal", ice: "a/ice", carbon: "a/carbon", plain: "a/plain")))"#;
+        let error = ron::de::from_str::<BundleManifest>(unknown).unwrap_err();
+        assert!(error.to_string().contains("plain"), "{error}");
     }
 
     /// A `mods.catalog.ron` body decodes into a [`CatalogManifest`] carrying the

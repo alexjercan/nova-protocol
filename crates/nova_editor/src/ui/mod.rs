@@ -2972,7 +2972,10 @@ mod tests {
             &mut app,
             scenario,
             "asteroid_1",
-            ObjectChoice::Asteroid.stock().kind,
+            ObjectChoice::Asteroid
+                .stock(Some(&crate::node::test_rocks()))
+                .unwrap()
+                .kind,
         );
         spawn_object(
             &mut app,

@@ -1577,7 +1577,7 @@ fn a_filter_is_switched_to_any_other_kind_from_its_own_row() {
 #[test]
 fn an_action_is_switched_to_any_other_kind_from_its_own_row() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::Outcome.stock(),
+        kind: ActionChoice::Outcome.stock(Some(&crate::node::test_rocks())),
     });
 
     let kind = row(&rows, "Action");
@@ -1601,7 +1601,7 @@ fn an_action_is_switched_to_any_other_kind_from_its_own_row() {
 #[test]
 fn a_row_explains_itself_from_the_config_that_declares_it() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::NarrativeCue.stock(),
+        kind: ActionChoice::NarrativeCue.stock(Some(&crate::node::test_rocks())),
     });
 
     assert!(
@@ -1616,7 +1616,7 @@ fn a_row_explains_itself_from_the_config_that_declares_it() {
 #[test]
 fn a_choice_explains_the_option_it_is_on() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::Outcome.stock(),
+        kind: ActionChoice::Outcome.stock(Some(&crate::node::test_rocks())),
     });
 
     assert!(
@@ -1741,7 +1741,7 @@ fn an_operator_is_offered_the_kinds_its_place_allows() {
 #[test]
 fn an_asset_reference_is_authored_as_its_path() {
     let mut node = ActionNode {
-        kind: ActionChoice::SetSkybox.stock(),
+        kind: ActionChoice::SetSkybox.stock(Some(&crate::node::test_rocks())),
     };
     let config = action_config_mut(&mut node.kind).expect("a skybox has a config");
 
@@ -1998,7 +1998,7 @@ fn a_wrapper_that_is_not_a_quantity_is_labelled_with_no_unit() {
 #[test]
 fn a_whole_field_scrubs_by_one_with_nothing_declared_about_it() {
     let node = ActionNode {
-        kind: ActionChoice::ScatterObjects.stock(),
+        kind: ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks())),
     };
     let rows = action_rows(&node);
 
@@ -2031,7 +2031,7 @@ fn a_whole_field_scrubs_by_one_with_nothing_declared_about_it() {
 #[test]
 fn a_declared_fractional_field_keeps_its_own_step() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::ScatterObjects.stock(),
+        kind: ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks())),
     });
 
     let seed = row(&rows, "Seed");
@@ -2501,7 +2501,7 @@ fn a_hull_held_as_an_object_says_it_is_preserved_as_authored() {
 /// A stock action of `choice`, as the palette drops it.
 fn stock_action(choice: ActionChoice) -> ActionNode {
     ActionNode {
-        kind: choice.stock(),
+        kind: choice.stock(Some(&crate::node::test_rocks())),
     }
 }
 
@@ -2545,7 +2545,7 @@ fn a_spawned_object_switched_to_a_beacon_takes_the_palette_beacon() {
         &[PathStep::Field("kind".to_string()), PathStep::Slot(0)],
     )
     .expect("the beacon");
-    let ScenarioObjectKind::Beacon(stock) = ObjectChoice::Beacon.stock().kind else {
+    let ScenarioObjectKind::Beacon(stock) = ObjectChoice::Beacon.stock(None).unwrap().kind else {
         panic!("the palette beacon is a beacon");
     };
     assert_eq!(held.reflect_partial_eq(&stock), Some(true));

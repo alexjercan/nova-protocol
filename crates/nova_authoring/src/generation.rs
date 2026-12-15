@@ -394,6 +394,12 @@ pub fn build_cargo() -> Vec<CargoDesign> {
     base_content::build().cargo
 }
 
+/// The base rock designs `base.bundle.ron` names, for a rig that arms the
+/// open world from these builders rather than through the merge.
+pub fn build_rock_designs() -> nova_scenario::prelude::RockDesigns {
+    base_content::asteroids::rock_designs()
+}
+
 /// The ship and station cargo tables as the `.nova` source of the committed
 /// `assets/base/cargo/base.nova` file.
 pub fn build_cargo_nova() -> String {

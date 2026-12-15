@@ -40,7 +40,7 @@ use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectio
 use nova_authoring::{
     generation::{
         build_cargo, build_items, build_jobs, build_palettes, build_recipes, build_research_nodes,
-        build_section_catalog, build_ships, build_start_roles, build_styles,
+        build_rock_designs, build_section_catalog, build_ships, build_start_roles, build_styles,
     },
     lint_walk::repo_ship_part_packs,
 };
@@ -57,7 +57,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     goal_progress, resolve_ship_design, GameShipDesigns, GameStartRoles, GoalFacts,
-    OpenWorldSession, ShipDesignSource, StartRole, StartingStation,
+    OpenWorldSession, RockDesigns, ShipDesignSource, StartRole, StartingStation,
 };
 use nova_ship::prelude::{
     hull_price_cr, AmmoCapacity, DockingSectionMarker, GameSections, GameStyles, SectionKind,
@@ -495,6 +495,7 @@ fn catalog() -> Catalog {
         &recipes,
         &GameResearchTree::new(build_research_nodes()),
         &GameCargoTables::new(build_cargo()),
+        &build_rock_designs(),
         WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| panic!("the base part packs build a generator: {faults:?}"));

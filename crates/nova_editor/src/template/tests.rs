@@ -27,8 +27,10 @@ fn the_range_template_is_the_stock_range() {
         default_world_objects(Some(&crate::scenario::range_test_catalog())).len()
     );
     assert_eq!(
-        ScenarioTemplate::Range.script().len(),
-        default_script().len()
+        ScenarioTemplate::Range
+            .script(Some(&crate::node::test_rocks()))
+            .len(),
+        default_script(Some(&crate::node::test_rocks())).len()
     );
 }
 
@@ -47,7 +49,7 @@ fn the_arena_scatters_its_dressing_rather_than_authoring_it() {
     );
 
     let scatters: usize = ScenarioTemplate::Arena
-        .script()
+        .script(Some(&crate::node::test_rocks()))
         .iter()
         .flat_map(|event| event.actions.iter())
         .filter(|action| matches!(action, EventActionConfig::ScatterObjects(_)))
@@ -70,7 +72,9 @@ fn the_arena_rock_rings_clear_the_planet_well() {
     );
     let planet_center = planet.base.position.to_engine();
     for ring in &ARENA_RINGS {
-        let EventActionConfig::ScatterObjects(scatter) = ring_scatter(ring) else {
+        let EventActionConfig::ScatterObjects(scatter) =
+            ring_scatter(ring, &crate::node::test_rocks())
+        else {
             panic!("each arena ring must scatter rocks");
         };
         let ScatterRegion::Ring {
@@ -122,5 +126,5 @@ fn the_arena_lights_itself() {
 #[test]
 fn the_empty_template_seeds_nothing() {
     assert!(ScenarioTemplate::Empty.objects(None).is_empty());
-    assert!(ScenarioTemplate::Empty.script().is_empty());
+    assert!(ScenarioTemplate::Empty.script(None).is_empty());
 }

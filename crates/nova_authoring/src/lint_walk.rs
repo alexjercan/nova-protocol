@@ -905,6 +905,59 @@ fn lint_bundle<'a>(
                 ));
             }
         }
+        // Basic Training launches with no world setup, so its start must be a
+        // scenario a player is sent into and must bring its own world.
+        if let Some(start) = &bundle.manifest.training_scenario {
+            let message = match scenarios_by_id.get(start) {
+                None => Some(format!(
+                    "base declares training_scenario '{start}', which no bundle provides"
+                )),
+                Some(scenario) if scenario.role.is_backdrop() => Some(format!(
+                    "base declares training_scenario '{start}', which is a backdrop; Basic \
+                     Training must start a scenario a player flies"
+                )),
+                Some(scenario) if scenario.world.needs_session() => Some(format!(
+                    "base declares training_scenario '{start}', whose world takes its seed \
+                     from New Game; Basic Training has no world setup to supply one"
+                )),
+                Some(_) => None,
+            };
+            if let Some(message) = message {
+                issues.push((
+                    bundle.id.clone(),
+                    bundle.file_of("scenario", start),
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: start.clone(),
+                        message,
+                    },
+                ));
+            }
+        }
+    }
+    // The base rock defaults resolve against the compiled asteroids each
+    // bundle sees, so a mod's override of a named design is checked with the
+    // mod: an override to another kind breaks every generated world.
+    // A bundle whose world did not compile sees no asteroid; its compile
+    // errors already stand.
+    let base_rocks = bundles_by_id
+        .get(BASE_MOD_ID)
+        .and_then(|base| base.manifest.rock_designs.as_ref())
+        .filter(|_| !bundle.asteroids.is_empty());
+    if let Some(ids) = base_rocks {
+        if let Err(faults) = bundle.asteroids.rock_designs(ids.pairs()) {
+            for message in faults {
+                issues.push((
+                    bundle.id.clone(),
+                    None,
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: bundle.id.clone(),
+                        message: format!("base {message}"),
+                    },
+                ));
+            }
+        }
     }
 
     // Campaign membership: every scenario a campaign lists must resolve to a
@@ -1994,8 +2047,8 @@ mod tests {
     };
 
     use super::{
-        build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
-        WalkedBundle,
+        build_report, extent_issues, lint_bundle, scenario_input_overlaps, KnownAsteroidDesigns,
+        ReportSeverity, WalkedBundle,
     };
     use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
 
@@ -2013,6 +2066,8 @@ mod tests {
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
         };
         std::fs::write(
             dir.path().join("test.bundle.ron"),
@@ -2327,6 +2382,8 @@ section base/plate {
                     ..Default::default()
                 },
                 new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
             };
             std::fs::write(
                 dir.join("test.bundle.ron"),
@@ -2545,6 +2602,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                     ..Default::default()
                 },
                 new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
             },
             items,
             sections,
@@ -2648,6 +2707,8 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
             .to_vec(),
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
         };
         std::fs::write(
             dir.path().join("sounds.bundle.ron"),
@@ -3314,6 +3375,90 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
                 "start '{start}': {msgs:?}"
             );
         }
+    }
+
+    /// Basic Training launches with no world setup, so the base
+    /// `training_scenario` must be a scenario that exists and brings its own
+    /// world.
+    #[test]
+    fn a_training_start_that_is_missing_or_takes_a_session_seed_is_a_lint_error() {
+        let session = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            seed: None,
+            bounds: None,
+            extent: WorldExtentType::Unbounded,
+        });
+        let void = ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD);
+        for (start, scenarios, clean) in [
+            (
+                "drills",
+                vec![generated_scenario("drills", void.clone())],
+                true,
+            ),
+            (
+                "open_world",
+                vec![generated_scenario("open_world", session)],
+                false,
+            ),
+            ("missing", vec![generated_scenario("drills", void)], false),
+        ] {
+            let mut base = walked("base", &[], &["textures/cubemap.png"], scenarios);
+            base.manifest.training_scenario = Some(start.to_string());
+            let msgs = messages(&base, std::slice::from_ref(&base));
+            assert_eq!(
+                count_containing(&msgs, "training_scenario") == 0,
+                clean,
+                "start '{start}': {msgs:?}"
+            );
+        }
+    }
+
+    /// The base rock defaults are checked against what each bundle compiles:
+    /// a second design of a kind is clean, and an override of a named design
+    /// to another kind is an error on the overriding mod.
+    #[test]
+    fn a_mod_override_of_a_base_rock_default_to_another_kind_is_a_lint_error() {
+        let declared = |extra: &[(&str, &str)]| {
+            KnownAsteroidDesigns::new(
+                [
+                    ("base/rock", "rock"),
+                    ("base/metal", "metal"),
+                    ("base/ice", "ice"),
+                    ("base/carbon", "carbon"),
+                ]
+                .iter()
+                .chain(extra)
+                .map(|(id, kind)| ((*id).into(), (*kind).into())),
+            )
+        };
+        let mut base = walked("base", &[], &[], vec![]);
+        base.manifest.rock_designs = Some(nova_modding::prelude::RockDesignIds {
+            rock: "base/rock".into(),
+            metal: "base/metal".into(),
+            ice: "base/ice".into(),
+            carbon: "base/carbon".into(),
+        });
+        base.asteroids = declared(&[]);
+        let mut granite = walked("granite", &["base"], &[], vec![]);
+        granite.asteroids = declared(&[("granite/granite", "rock")]);
+        let mut slush = walked("slush", &["base"], &[], vec![]);
+        slush.asteroids = declared(&[("base/ice", "rock")]);
+        let all = vec![base, granite, slush];
+
+        assert_eq!(
+            count_containing(&messages(&all[0], &all), "rock_designs"),
+            0
+        );
+        assert_eq!(
+            count_containing(&messages(&all[1], &all), "rock_designs"),
+            0
+        );
+        let msgs = messages(&all[2], &all);
+        assert!(
+            msgs.iter().any(|m| m.contains(
+                "base rock_designs names 'base/ice' for kind 'ice', but that asteroid is kind 'rock'"
+            )),
+            "{msgs:?}"
+        );
     }
 
     #[test]

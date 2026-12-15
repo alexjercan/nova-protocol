@@ -34,7 +34,7 @@ use nova_gameplay::prelude::{SectionInactiveMarker, SectionMarker, StationKeptPo
 use nova_scenario::prelude::{
     parked_envelopes, PendingParkedHulls, StationBerth, StationBerthType,
 };
-use nova_scenario::prelude::{OpenWorldSession, StartRoleDesignId, StartingStation};
+use nova_scenario::prelude::{OpenWorldSession, RockDesigns, StartRoleDesignId, StartingStation};
 use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
@@ -281,6 +281,7 @@ pub fn start_session(
     recipes: &GameRecipes,
     research: &GameResearchTree,
     cargo: &GameCargoTables,
+    rocks: &RockDesigns,
 ) -> Result<OpenWorldSession, String> {
     let generator = NovaLayeredWorld::from_loaded(
         loaded,
@@ -289,6 +290,7 @@ pub fn start_session(
         recipes,
         research,
         cargo,
+        rocks,
         WorldExtentType::Unbounded,
     )
     .map_err(|faults| {

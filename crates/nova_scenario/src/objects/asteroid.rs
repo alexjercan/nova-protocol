@@ -21,7 +21,10 @@ use super::{
         pristine_rock_mesh, AsteroidField, AsteroidFieldSeedRequest, AsteroidFieldSeeding,
         AsteroidFieldSnapshot, AsteroidRemesh, LandedSurface, PendingRemesh, CARVE_DUE_FRAMES,
     },
-    asteroid_kind::prelude::{asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
+    asteroid_kind::prelude::{
+        asteroid_kind_look, AsteroidKind, AsteroidKindId, ASTEROID_KINDS, KIND_CARBON, KIND_ICE,
+        KIND_METAL, KIND_ROCK,
+    },
     asteroid_surface::prelude::{AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt},
 };
 use crate::mining::prelude::{MinedCanisterQueue, MinedOre};
@@ -35,8 +38,8 @@ pub mod prelude {
         freeze_asteroid, prepare_asteroid_geometry, prepare_frozen_asteroid, thaw_asteroid,
         AsteroidConfig, AsteroidDesignId, AsteroidMarker, AsteroidPlugin, AsteroidPresentation,
         AsteroidRadius, AsteroidRenderMesh, AsteroidSeed, AsteroidTexture, FrozenAsteroid,
-        PlanetHeight, PlanetHeightNoise, PreparedAsteroid, ASTEROID_GEOMETRIC_FACTOR_MAX,
-        ASTEROID_GEOMETRIC_FACTOR_MIN,
+        PlanetHeight, PlanetHeightNoise, PreparedAsteroid, RockDesigns,
+        ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_GEOMETRIC_FACTOR_MIN,
     };
 }
 
@@ -469,6 +472,80 @@ impl AsteroidDesignId {
 impl From<&str> for AsteroidDesignId {
     fn from(id: &str) -> Self {
         Self(id.to_string())
+    }
+}
+
+/// The `.nova` asteroid each natural rock kind is where the game makes a rock
+/// with no authored design: the open-world generator and the editor's stock
+/// rocks. The bundle merge writes it from the base manifest's `rock_designs`
+/// only after every id names a compiled asteroid of its kind. It is absent
+/// when base declares none or a check fails; a generated world then refuses
+/// to arm, and the editor places no stock rock.
+#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+pub struct RockDesigns {
+    rock: AsteroidDesignId,
+    metal: AsteroidDesignId,
+    ice: AsteroidDesignId,
+    carbon: AsteroidDesignId,
+}
+
+impl RockDesigns {
+    /// The four natural rock kinds, in the order the manifest lists them.
+    pub const KINDS: [&'static str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
+
+    /// Check each `(kind, design)` pair against the compiled asteroids `kind_of`
+    /// knows, in [`Self::KINDS`] order.
+    ///
+    /// # Errors
+    ///
+    /// One message per pair out of order, per design no `.nova` asteroid
+    /// declares, and per design whose kind is not the kind it stands for.
+    pub fn checked<'a>(
+        pairs: [(&str, &str); 4],
+        kind_of: impl Fn(&AsteroidDesignId) -> Option<&'a str>,
+    ) -> Result<Self, Vec<String>> {
+        let mut faults = Vec::new();
+        let designs = pairs.map(|(_, design)| AsteroidDesignId::from(design));
+        for (((kind, design), expected), id) in pairs.iter().zip(Self::KINDS).zip(&designs) {
+            if *kind != expected {
+                faults.push(format!(
+                    "rock_designs lists kind '{kind}' where '{expected}' belongs"
+                ));
+            }
+            match kind_of(id) {
+                None => faults.push(format!(
+                    "rock_designs names '{design}' for kind '{kind}', but no .nova asteroid \
+                     declares it"
+                )),
+                Some(found) if found != *kind => faults.push(format!(
+                    "rock_designs names '{design}' for kind '{kind}', but that asteroid is \
+                     kind '{found}'"
+                )),
+                Some(_) => {}
+            }
+        }
+        if !faults.is_empty() {
+            return Err(faults);
+        }
+        let [rock, metal, ice, carbon] = designs;
+        Ok(Self {
+            rock,
+            metal,
+            ice,
+            carbon,
+        })
+    }
+
+    /// The design of a `kind` rock, or `None` for a kind that is not one of
+    /// [`Self::KINDS`].
+    pub fn design(&self, kind: &str) -> Option<&AsteroidDesignId> {
+        match kind {
+            KIND_ROCK => Some(&self.rock),
+            KIND_METAL => Some(&self.metal),
+            KIND_ICE => Some(&self.ice),
+            KIND_CARBON => Some(&self.carbon),
+            _ => None,
+        }
     }
 }
 

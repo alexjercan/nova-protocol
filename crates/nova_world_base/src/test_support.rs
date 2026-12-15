@@ -21,8 +21,8 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
     InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
-    OwnedHullIdAllocator, RoleGoal, RoleGoalStep, ScenarioConfig, ScenarioMusic, ScenarioWorldType,
-    SpaceshipConfig, SpentHandlers, StartKit, StartRole,
+    OwnedHullIdAllocator, RockDesigns, RoleGoal, RoleGoalStep, ScenarioConfig, ScenarioMusic,
+    ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -34,6 +34,23 @@ use nova_world::prelude::{
 };
 
 use crate::{save, GameStyles, NovaLayeredWorld, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE};
+
+/// The rock defaults of the generated-world fixture, under the base ids.
+pub fn fixture_rocks() -> RockDesigns {
+    let pairs = [
+        ("rock", "base/rock"),
+        ("metal", "base/metal"),
+        ("ice", "base/ice"),
+        ("carbon", "base/carbon"),
+    ];
+    RockDesigns::checked(pairs, |design| {
+        pairs
+            .iter()
+            .find(|(_, id)| *id == design.as_str())
+            .map(|(kind, _)| *kind)
+    })
+    .expect("each fixture design names its own kind")
+}
 
 /// A small, explicit cargo catalog for the generated-world fixture.
 pub fn fixture_cargo() -> GameCargoTables {
@@ -266,6 +283,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &fixture_recipes(),
         &fixture_research(),
         &fixture_cargo(),
+        &fixture_rocks(),
         WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and station archetype has a style");
@@ -336,6 +354,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
         &[],
     ));
     world.insert_resource(fixture_cargo());
+    world.insert_resource(fixture_rocks());
     // A Load checks each saved craft job against the recipe catalog.
     if !world.contains_resource::<nova_gameplay::prelude::GameRecipes>() {
         world.insert_resource(fixture_recipes());

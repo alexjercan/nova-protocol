@@ -196,6 +196,7 @@ fn start_the_world(
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
     cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -212,6 +213,7 @@ fn start_the_world(
         &recipes,
         &research,
         &cargo,
+        &rocks,
     )
     .unwrap_or_else(|refusal| panic!("job sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!("job sandbox: the start docks at '{}'", session.start.id);

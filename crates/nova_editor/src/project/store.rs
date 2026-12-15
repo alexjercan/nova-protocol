@@ -83,6 +83,8 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
         resources: data.resources.clone(),
         meta: data.meta.clone(),
         new_game_scenario: data.new_game_scenario.clone(),
+        training_scenario: data.training_scenario.clone(),
+        rock_designs: data.rock_designs.clone(),
     }
 }
 
@@ -167,6 +169,8 @@ pub(crate) fn project_of(
         meta: manifest.meta,
         resources: manifest.resources,
         new_game_scenario: manifest.new_game_scenario,
+        training_scenario: manifest.training_scenario,
+        rock_designs: manifest.rock_designs,
         files,
         open: None,
     };

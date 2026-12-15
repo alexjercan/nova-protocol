@@ -62,7 +62,8 @@ use nova_gameplay::prelude::{
 // crate so the portal generator builds without bevy; re-exported here so game
 // code keeps importing them from nova_modding.
 pub use nova_mod_format::{
-    is_nova_content_path, BundleManifest, CatalogManifest, ModEntry, ModMeta, BASE_MOD_ID,
+    is_nova_content_path, BundleManifest, CatalogManifest, ModEntry, ModMeta, RockDesignIds,
+    BASE_MOD_ID,
 };
 use nova_scenario::prelude::{
     AsteroidPresentation, CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype,
@@ -83,7 +84,7 @@ pub mod prelude {
         serialize_content, serialize_manifest, serialize_nova_file, BundleAsset, BundleAssetLoader,
         BundleManifest, CatalogEntry, CatalogLoader, CatalogManifest, Content, ContentAsset,
         ContentAssetLoader, InstalledCatalog, ModEntry, ModMeta, ModdingLoaderError,
-        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, BASE_MOD_ID,
+        NovaAssetLoader, NovaFileAsset, NovaModdingPlugin, RockDesignIds, BASE_MOD_ID,
     };
 }
 
@@ -456,6 +457,12 @@ pub struct BundleAsset {
     /// The manifest's New Game declaration, carried through verbatim; the
     /// merge honors it only from the base bundle (see `BundleManifest`).
     pub new_game_scenario: Option<String>,
+    /// The manifest's Basic Training declaration; honored only from the base
+    /// bundle (see `BundleManifest::training_scenario`).
+    pub training_scenario: Option<String>,
+    /// The manifest's rock design defaults; honored only from the base bundle
+    /// (see `BundleManifest::rock_designs`).
+    pub rock_designs: Option<RockDesignIds>,
     /// The binary resource files the manifest declared (bundle-dir-relative),
     /// carried verbatim. The merge validates every `self://` content ref against
     /// this list before rewriting it (see `BundleManifest::resources`).
@@ -754,6 +761,8 @@ impl AssetLoader for BundleAssetLoader {
             nova_files,
             meta: manifest.meta,
             new_game_scenario: manifest.new_game_scenario,
+            training_scenario: manifest.training_scenario,
+            rock_designs: manifest.rock_designs,
             resources: manifest.resources,
             resource_base,
         })

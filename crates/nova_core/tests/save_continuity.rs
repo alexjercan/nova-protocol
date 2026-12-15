@@ -67,7 +67,7 @@ use nova_interface::{
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
-    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, StationBerth,
+    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns, StationBerth,
     StationBerthType,
 };
 use nova_ship::prelude::{
@@ -248,6 +248,7 @@ fn new_game(app: &mut App, worlds: &Path) {
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
         world.resource::<GameCargoTables>(),
+        world.resource::<RockDesigns>(),
         WorldExtentType::Unbounded,
     )
     .expect("the base content builds the generator");

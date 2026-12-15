@@ -240,6 +240,8 @@ pub(crate) fn saved_and_read(items: &[Content]) -> (String, Vec<Content>) {
         meta: ModMeta::default(),
         resources: vec![],
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         files: vec![
             ContentFile {
                 path: "kept.nova".to_string(),
@@ -760,6 +762,8 @@ pub(crate) fn load_bundle(app: &mut App, id: &str, resources: &[&str]) {
         nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });
@@ -915,6 +919,8 @@ fn a_package_refuses_a_shipped_id() {
         },
         resources: vec![],
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         files: vec![],
         open: None,
     };

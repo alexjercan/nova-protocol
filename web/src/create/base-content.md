@@ -189,7 +189,16 @@ ship ids are tabled in [Ships](../ships/#base-ships), the start role ids in
 
 New Game is base-owned: `new_game_scenario: Some("base/open_world")` in
 `assets/base/base.bundle.ron` is honored only from the base bundle; a mod
-declaring it is warned and ignored.
+declaring it is warned and ignored. Basic Training is base-owned the same way:
+`training_scenario: Some("base/tutorial")`.
+
+The rock defaults are base-owned too. `rock_designs` names one asteroid for
+each natural kind, `base/rock`, `base/metal`, `base/ice` and `base/carbon`.
+The open-world generator and the editor's stock rocks use them. Each id must
+be a `.nova` asteroid of its kind, or the load refuses the defaults and no
+generated world starts. A mod changes a default by overriding the named
+asteroid with the same kind. A mod may add other asteroids of any kind; they
+appear only where content names them.
 
 ## UI theme ids
 

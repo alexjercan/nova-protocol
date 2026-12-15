@@ -180,6 +180,7 @@ pub(crate) struct ProblemSources<'w, 's> {
     catalogs: StationCatalogs<'w>,
     targeting: Option<Res<'w, TargetingSettings>>,
     sections: Option<Res<'w, GameSections>>,
+    rocks: Option<Res<'w, RockDesigns>>,
     ships: Option<Res<'w, GameShipDesigns>>,
     stations: Option<Res<'w, GameStationDesigns>>,
     research: Option<Res<'w, GameResearchTree>>,
@@ -355,7 +356,7 @@ impl ProblemSources<'_, '_> {
                 linted_range(world),
                 world_objects(&self.context, &self.q_objects, self.sections.as_deref()),
                 &fleet,
-                world_script(&self.context, &self.script),
+                world_script(&self.context, &self.script, self.rocks.as_deref()),
                 &targeting,
                 stock,
             )

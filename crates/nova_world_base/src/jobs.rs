@@ -3946,6 +3946,7 @@ mod tests {
                 &crate::test_support::fixture_recipes(),
                 &crate::test_support::fixture_research(),
                 &crate::test_support::fixture_cargo(),
+                &crate::test_support::fixture_rocks(),
                 WorldExtentType::Unbounded,
             )
             .unwrap(),

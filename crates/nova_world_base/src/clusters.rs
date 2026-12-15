@@ -101,9 +101,8 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
-    PlanetType, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
-    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_CARBON, KIND_ICE, KIND_METAL,
-    KIND_ROCK,
+    PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
 use nova_world::prelude::*;
 
@@ -334,21 +333,15 @@ const BACKGROUND_SPREAD: (Meters, Meters) = (Meters(1_000.0), Meters(3_000.0));
 /// position at a few hundred kilometres.
 const ROUNDING_SLACK: Meters = Meters(1.0);
 
-/// Every natural asteroid kind. `plain` is the rendering control, not a rock a
-/// world would contain.
-const ROCK_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
-
 /// The `.nova` asteroid a generated rock of `kind` is. The generator draws
-/// only [`ROCK_KINDS`], so any other kind is a generator bug.
-fn rock_design(kind: &str) -> AsteroidDesignId {
-    let id = match kind {
-        KIND_ROCK => crate::ROCK_ASTEROID_ID,
-        KIND_METAL => crate::METAL_ASTEROID_ID,
-        KIND_ICE => crate::ICE_ASTEROID_ID,
-        KIND_CARBON => crate::CARBON_ASTEROID_ID,
-        other => panic!("the generator drew rock kind '{other}' outside ROCK_KINDS"),
-    };
-    AsteroidDesignId::from(id)
+/// only [`RockDesigns::KINDS`], so any other kind is a generator bug.
+fn rock_design(rocks: &RockDesigns, kind: &str) -> AsteroidDesignId {
+    rocks
+        .design(kind)
+        .unwrap_or_else(|| {
+            panic!("the generator drew rock kind '{kind}' outside RockDesigns::KINDS")
+        })
+        .clone()
 }
 
 /// The fewest and most worlds a cluster of `cluster_type` draws.
@@ -1068,8 +1061,9 @@ impl SectorPlan {
         Ok(())
     }
 
-    /// The placed bodies as the manifest `nova_world` checks.
-    pub(crate) fn manifest(&self) -> Result<SectorManifest, SectorFault> {
+    /// The placed bodies as the manifest `nova_world` checks, each rock the
+    /// design `rocks` names for its kind.
+    pub(crate) fn manifest(&self, rocks: &RockDesigns) -> Result<SectorManifest, SectorFault> {
         let settings = GravitySettings::default();
         let wells: Vec<_> = self
             .clusters
@@ -1109,7 +1103,7 @@ impl SectorPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
-                        design: rock_design(kind),
+                        design: rock_design(rocks, kind),
                         radius: *radius,
                         initial_velocity: generated_initial_velocity(
                             &planned.id.to_string(),
@@ -1329,7 +1323,7 @@ fn rock_kind(environment: Environment, draw: f32) -> &'static str {
         volatiles: v,
         human_activity: h,
     } = environment;
-    let [rock, metal, ice, carbon] = ROCK_KINDS;
+    let [rock, metal, ice, carbon] = RockDesigns::KINDS;
     pick(
         &[
             (rock, 0.3 + 0.4 * m * (1.0 - v)),
@@ -2594,6 +2588,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use nova_gameplay::prelude::GravityWell;
+    use nova_scenario::prelude::KIND_ROCK;
 
     use super::*;
     use crate::NovaLayeredWorld;
@@ -3515,7 +3510,7 @@ mod tests {
         let mut named = Vec::new();
         for (coord, plan) in window_plans() {
             let manifest = plan
-                .manifest()
+                .manifest(&crate::test_support::fixture_rocks())
                 .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
             if manifest.planets.is_empty() {
                 continue;
@@ -3707,7 +3702,9 @@ mod tests {
                 .position
         );
         assert_eq!(first.summary(), second.summary());
-        let manifest = first.manifest().unwrap();
+        let manifest = first
+            .manifest(&crate::test_support::fixture_rocks())
+            .unwrap();
         assert_eq!(
             manifest
                 .asteroids
@@ -3811,7 +3808,9 @@ mod tests {
                     world.input(coord),
                 )
                 .unwrap();
-                let manifest = plan.manifest().unwrap();
+                let manifest = plan
+                    .manifest(&crate::test_support::fixture_rocks())
+                    .unwrap();
                 let wells: Vec<_> = plan
                     .clusters
                     .iter()

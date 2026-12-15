@@ -483,6 +483,8 @@ mod tests {
                     nova_files: vec![],
                     meta: ModMeta::default(),
                     new_game_scenario: None,
+                    training_scenario: None,
+                    rock_designs: None,
                     resources: vec![],
                     resource_base: format!("mods/{id}"),
                 });
@@ -914,6 +916,8 @@ mod tests {
                     ..default()
                 },
                 new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "mods/late".to_string(),
             });

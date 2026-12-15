@@ -122,6 +122,23 @@ impl KnownAsteroidDesigns {
     pub fn kind(&self, design: &AsteroidDesignId) -> Option<&AsteroidKindId> {
         self.entries.get(design)
     }
+
+    /// Whether no `.nova` asteroid is known.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The manifest's `(kind, design)` defaults checked against these
+    /// asteroids; see [`RockDesigns::checked`].
+    ///
+    /// # Errors
+    ///
+    /// Every fault [`RockDesigns::checked`] reports.
+    pub fn rock_designs(&self, pairs: [(&str, &str); 4]) -> Result<RockDesigns, Vec<String>> {
+        RockDesigns::checked(pairs, |design| {
+            self.kind(design).map(AsteroidKindId::as_str)
+        })
+    }
 }
 
 /// Last-wins design view used by scenario lint: the design each visible id

@@ -12,12 +12,26 @@ use nova_lang::{
     ast::{AsteroidDecl, CallArg, CallArgValue, CallExpr, EventHandler, SlashId},
     lexer::Span,
 };
-use nova_scenario::prelude::AsteroidPresentation;
-use nova_world_base::prelude::{
-    CARBON_ASTEROID_ID, ICE_ASTEROID_ID, METAL_ASTEROID_ID, PLAIN_ASTEROID_ID, ROCK_ASTEROID_ID,
-};
+use nova_scenario::prelude::{AsteroidPresentation, RockDesigns};
 
 use super::items::{CARBON_ORE, IRON_ORE, STONE_ORE, WATER_ICE};
+
+/// The `.nova` asteroid `base.bundle.ron` names for a `rock` body. Its
+/// engine `OnAsteroidMined` handler names the stone ore a cut pays.
+const ROCK_ASTEROID_ID: &str = "base/rock";
+
+/// The `.nova` asteroid `base.bundle.ron` names for a `metal` body.
+const METAL_ASTEROID_ID: &str = "base/metal";
+
+/// The `.nova` asteroid `base.bundle.ron` names for an `ice` body.
+const ICE_ASTEROID_ID: &str = "base/ice";
+
+/// The `.nova` asteroid `base.bundle.ron` names for a `carbon` body.
+const CARBON_ASTEROID_ID: &str = "base/carbon";
+
+/// The `.nova` asteroid of the `plain` rendering control: no handler names
+/// it, so a cut pays nothing. The manifest names it for no kind.
+const PLAIN_ASTEROID_ID: &str = "base/plain";
 
 /// Each base asteroid: its id, its engine kind and the ore one cut corner
 /// pays, if any.
@@ -43,6 +57,25 @@ fn call(name: &str, arg: &str, value: CallArgValue) -> CallExpr {
         }],
         span: Span::default(),
     }
+}
+
+/// The rock designs `base.bundle.ron` names, checked against the kinds the
+/// asteroids above declare. For builder-based rigs that arm a world without
+/// the merge; the merge reads the manifest itself.
+pub(crate) fn rock_designs() -> RockDesigns {
+    let pairs = [
+        ("rock", ROCK_ASTEROID_ID),
+        ("metal", METAL_ASTEROID_ID),
+        ("ice", ICE_ASTEROID_ID),
+        ("carbon", CARBON_ASTEROID_ID),
+    ];
+    RockDesigns::checked(pairs, |design| {
+        ASTEROIDS
+            .iter()
+            .find(|(id, _, _)| *id == design.as_str())
+            .map(|(_, kind, _)| *kind)
+    })
+    .expect("each base rock design is an asteroid of its kind")
 }
 
 /// The asteroid declarations, in file order.

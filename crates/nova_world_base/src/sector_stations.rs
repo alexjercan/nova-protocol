@@ -357,7 +357,7 @@ mod tests {
                                     config.generator.cargo(),
                                     config.input(coord),
                                 )
-                                .and_then(|plan| plan.manifest())
+                                .and_then(|plan| plan.manifest(config.generator.rocks()))
                                 .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"))
                             });
                             let placed: Vec<&SectorStation> = manifest

@@ -5,7 +5,7 @@
 use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_interface::prelude::InterfaceIcons;
-use nova_scenario::prelude::{GameStartRoles, OpenWorldSession};
+use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, RockDesigns};
 use nova_ui::widget::{TextFieldError, TextFieldValue};
 use nova_world_base::{
     prelude::{create_world, start_session, WorldSaveSession},
@@ -319,6 +319,7 @@ fn create_starts_the_declared_new_game_on_the_typed_seed_as_the_selected_role() 
         app.world().resource::<GameRecipes>(),
         app.world().resource::<GameResearchTree>(),
         app.world().resource::<GameCargoTables>(),
+        app.world().resource::<RockDesigns>(),
     )
     .expect("the fixture seed has a living ally station near the origin");
     assert_eq!(

@@ -35,7 +35,8 @@ use nova_hud::prelude::{
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
-    RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
+    RockDesigns, RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
+    StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
@@ -1408,6 +1409,7 @@ pub(crate) fn refresh_seed_preview(
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
     cargo: Res<GameCargoTables>,
+    rocks: Option<Res<RockDesigns>>,
 ) {
     let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
         (seeds.iter_mut().next(), previews.single())
@@ -1444,15 +1446,21 @@ pub(crate) fn refresh_seed_preview(
     if drawn.is_some_and(|drawn| drawn.seed == seed) {
         return;
     }
-    let (loaded, styles, items, recipes, research, cargo) = (
+    let (loaded, styles, items, recipes, research, cargo, rocks) = (
         loaded.clone(),
         styles.clone(),
         items.clone(),
         recipes.clone(),
         research.clone(),
         cargo.clone(),
+        rocks.as_deref().cloned(),
     );
     let task = AsyncComputeTaskPool::get().spawn(async move {
+        // The merge logged why: base declares no rock designs, or one failed
+        // its check.
+        let rocks = rocks.ok_or_else(|| {
+            "the base manifest gives no valid rock_designs, so no world generates".to_string()
+        })?;
         let generator = NovaLayeredWorld::from_loaded(
             &loaded,
             &styles,
@@ -1460,6 +1468,7 @@ pub(crate) fn refresh_seed_preview(
             &recipes,
             &research,
             &cargo,
+            &rocks,
             WorldExtentType::Unbounded,
         )
         .map_err(|faults| {

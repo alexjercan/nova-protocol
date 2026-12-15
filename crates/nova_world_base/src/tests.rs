@@ -52,6 +52,7 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
         &crate::test_support::fixture_recipes(),
         &crate::test_support::fixture_research(),
         &crate::test_support::fixture_cargo(),
+        &crate::test_support::fixture_rocks(),
         WorldExtentType::Unbounded,
     )
     .expect("the fixture packs build a snapshot and every role and archetype has a style")
@@ -105,6 +106,7 @@ fn world(on: ScenarioWorldType) -> World {
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.insert_resource(crate::test_support::fixture_recipes());
     world.insert_resource(crate::test_support::fixture_cargo());
+    world.insert_resource(crate::test_support::fixture_rocks());
     world.insert_resource(crate::test_support::fixture_research());
     world
 }
@@ -188,6 +190,7 @@ fn a_generated_station_wears_its_palette_station_style() {
             &crate::test_support::fixture_recipes(),
             &crate::test_support::fixture_research(),
             &crate::test_support::fixture_cargo(),
+            &crate::test_support::fixture_rocks(),
             WorldExtentType::Unbounded,
         )
     };

@@ -17,6 +17,8 @@ fn installed(id: &str, resources: &[&str]) -> World {
         nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });
@@ -75,6 +77,8 @@ fn download(world: &mut World, id: &str, resources: &[&str]) {
         nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     };

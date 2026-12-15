@@ -159,6 +159,24 @@ pub(crate) struct ProjectData {
         )
     )]
     pub(crate) new_game_scenario: Option<String>,
+    /// Kept for the write. The merge ignores it on any mod but the base game.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            dead_code,
+            reason = "only Package reads this, and the web has no Package"
+        )
+    )]
+    pub(crate) training_scenario: Option<String>,
+    /// Kept for the write. The merge ignores it on any mod but the base game.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            dead_code,
+            reason = "only Package reads this, and the web has no Package"
+        )
+    )]
+    pub(crate) rock_designs: Option<nova_modding::prelude::RockDesignIds>,
     /// The content, in the mod's own file grouping.
     pub(crate) files: Vec<ContentFile>,
     /// The asset open in the document. `None` in a mod that holds no scenario
@@ -626,6 +644,8 @@ impl ModProject {
             meta: new_meta(name, author),
             resources: vec![],
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             files: vec![],
             open: None,
         };

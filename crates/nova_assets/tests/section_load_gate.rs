@@ -102,6 +102,8 @@ fn bundle_entry(
                 ..default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: format!("mods/{id}"),
         });

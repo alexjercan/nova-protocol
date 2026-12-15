@@ -14,7 +14,7 @@ use nova_gameplay::prelude::{
     Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
     ShipInventoryStock, ShipRoleType,
 };
-use nova_scenario::prelude::ShipDesign;
+use nova_scenario::prelude::{RockDesigns, ShipDesign};
 use nova_ship::prelude::{GameStyles, SectionKind};
 use nova_world::prelude::*;
 use rand::{RngExt, SeedableRng};
@@ -54,10 +54,10 @@ const SECTOR_EDGE_MAX: Meters = Meters(128_000.0);
 /// lattice node or the cell, in a fixed order, so a cell is the same cell in
 /// any visit order.
 ///
-/// No content list from a caller. The rocks and worlds it draws from are the
-/// shipped content the policy names - every natural asteroid kind and every
-/// `PlanetType` - so there is no list a caller could leave empty or fill with
-/// an id the game does not ship. The ship parts it pins are the snapshot of
+/// No content list from a caller. It draws every natural asteroid kind and
+/// every `PlanetType`, so there is no list a caller could leave empty. Each
+/// drawn rock kind is the `.nova` asteroid the base manifest's
+/// [`RockDesigns`] names for it. The ship parts it pins are the snapshot of
 /// the loaded catalog it was built from, with that catalog's digest; every
 /// ship and station it plans is laid out from them. Generated stock reads
 /// masses from the pinned item catalog.
@@ -70,17 +70,19 @@ pub struct NovaLayeredWorld {
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
     cargo: Arc<GameCargoTables>,
+    rocks: RockDesigns,
     extent: WorldExtentType,
 }
 
-/// Equal when both pin one catalog and one ship-part snapshot and fill one
-/// extent. Compares two digests, never the parts, so the arming check stays
+/// Equal when both pin one catalog, one ship-part snapshot and one set of
+/// rock designs, and fill one extent. Compares two digests, never the parts, so the arming check stays
 /// cheap every frame. The catalog digest also covers the items. The extent
 /// takes part, so a Retry on another extent re-arms the world.
 impl PartialEq for NovaLayeredWorld {
     fn eq(&self, other: &Self) -> bool {
         self.catalog == other.catalog
             && self.parts.content_hash() == other.parts.content_hash()
+            && self.rocks == other.rocks
             && self.extent == other.extent
     }
 }
@@ -113,6 +115,7 @@ impl NovaLayeredWorld {
         recipes: &GameRecipes,
         research: &GameResearchTree,
         cargo: &GameCargoTables,
+        rocks: &RockDesigns,
         extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
         let packs: Vec<ShipPartPack> = loaded
@@ -166,6 +169,7 @@ impl NovaLayeredWorld {
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
                         cargo: Arc::new(cargo.clone()),
+                        rocks: rocks.clone(),
                         extent,
                     })
                 } else {
@@ -196,6 +200,11 @@ impl NovaLayeredWorld {
 
     pub(crate) fn cargo(&self) -> &GameCargoTables {
         &self.cargo
+    }
+
+    /// The rock designs this world was armed with.
+    pub fn rocks(&self) -> &RockDesigns {
+        &self.rocks
     }
 
     /// The cells this world fills.
@@ -252,7 +261,7 @@ impl SectorGenerator for NovaLayeredWorld {
             &self.cargo,
             input,
         )?
-        .manifest()
+        .manifest(&self.rocks)
     }
 }
 

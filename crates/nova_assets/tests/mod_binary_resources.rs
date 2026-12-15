@@ -235,6 +235,8 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             // Declares NO resources, so the self:// ref above is undeclared.
             resources: vec![],
             resource_base: "mods/greedy".to_string(),
@@ -293,6 +295,8 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: art_resources.iter().map(|s| s.to_string()).collect(),
             resource_base: "mods/art".to_string(),
         });
@@ -322,6 +326,8 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
@@ -434,6 +440,8 @@ fn a_nested_dep_ref_is_rewritten() {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/rock.png".to_string()],
             resource_base: "mods/art".to_string(),
         });
@@ -485,6 +493,8 @@ fn a_nested_dep_ref_is_rewritten() {
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
@@ -512,6 +522,8 @@ fn a_nested_dep_ref_is_rewritten() {
             nova_files: vec![rock],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/rock.png".to_string()],
             resource_base: "base".to_string(),
         });
@@ -605,6 +617,8 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/cubemap.png".to_string()],
             resource_base: "base".to_string(),
         });
@@ -629,6 +643,8 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });

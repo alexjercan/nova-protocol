@@ -329,7 +329,9 @@ fn rock(app: &mut App, at: Vec3, body: Collider) -> Entity {
             EditorNode,
             ObjectNode {
                 name: "Rock".to_string(),
-                ..ObjectChoice::Asteroid.stock()
+                ..ObjectChoice::Asteroid
+                    .stock(Some(&crate::node::test_rocks()))
+                    .unwrap()
             },
             Transform::from_translation(at),
         ))
@@ -524,7 +526,9 @@ fn kinds_up(tool: StageToolType) -> Vec<HandleKind> {
             EditorNode,
             ObjectNode {
                 name: "Rock".to_string(),
-                ..ObjectChoice::Asteroid.stock()
+                ..ObjectChoice::Asteroid
+                    .stock(Some(&crate::node::test_rocks()))
+                    .unwrap()
             },
             Transform::default(),
         ))

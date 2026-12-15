@@ -210,12 +210,18 @@ fn seeded(info: &'static TypeInfo) -> Option<Box<dyn PartialReflect>> {
 
 /// Every [`seeded`] start, built once: a walk asks on every frame the panel
 /// shows a choice.
+///
+/// No rock: the stock rock's design is the base manifest's, which this pure
+/// walk cannot read, so a switch to an asteroid builds its fields empty and
+/// lint asks the builder to name a design and kind.
 fn seeds() -> &'static [Box<dyn PartialReflect>] {
     static SEEDS: std::sync::OnceLock<Vec<Box<dyn PartialReflect>>> = std::sync::OnceLock::new();
     SEEDS.get_or_init(|| {
         let mut seeds: Vec<Box<dyn PartialReflect>> = Vec::new();
         for choice in ObjectChoice::ALL {
-            let stock = choice.stock().kind;
+            let Some(stock) = choice.stock(None).map(|stock| stock.kind) else {
+                continue;
+            };
             if let ReflectRef::Enum(kind) = stock.reflect_ref() {
                 if let Some(payload) = kind.field_at(0) {
                     seeds.push(

@@ -1556,7 +1556,7 @@ fn a_variable_set_writes_a_value_its_own_page_builds() {
         .spawn((
             EditorNode,
             ActionNode {
-                kind: ActionChoice::VariableSet.stock(),
+                kind: ActionChoice::VariableSet.stock(Some(&crate::node::test_rocks())),
             },
             NodeId("set_1".to_string()),
             ChildOf(scenario),
@@ -1856,6 +1856,8 @@ fn installed_bundle(app: &mut App, id: &str, resources: &[&str]) {
         nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });

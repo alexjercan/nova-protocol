@@ -591,6 +591,8 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
             nova_files: vec![],
             meta: Default::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: Vec::new(),
             resource_base: "mods/nan-fixture".to_string(),
         });
@@ -807,6 +809,8 @@ fn new_game_declaration_is_honored_only_from_base() {
                 nova_files: vec![],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("base_start".to_string()),
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "base".to_string(),
             }),
@@ -815,6 +819,8 @@ fn new_game_declaration_is_honored_only_from_base() {
                 nova_files: vec![],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("hijacked_start".to_string()),
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "mods/hijack".to_string(),
             }),
@@ -944,6 +950,8 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
             nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/broken".to_string(),
         });
@@ -1071,6 +1079,8 @@ fn fixture_item_bundle(
                 ..ModMeta::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/fixture".to_string(),
         })

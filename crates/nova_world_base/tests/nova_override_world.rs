@@ -12,7 +12,7 @@ use nova_events::prelude::WorldExtentType;
 use nova_gameplay::prelude::{
     GameCargoTables, GameItems, GameNovaWorld, GameRecipes, GameResearchTree,
 };
-use nova_scenario::prelude::ContentIssues;
+use nova_scenario::prelude::{ContentIssues, RockDesigns};
 use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 use nova_world_base::prelude::{starting_station, NovaLayeredWorld};
 
@@ -111,6 +111,7 @@ fn a_nova_override_of_a_shipped_base_section_reaches_the_generator_and_a_start()
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
         world.resource::<GameCargoTables>(),
+        world.resource::<RockDesigns>(),
         WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| panic!("the overridden base builds the generator: {faults:?}"));

@@ -17,6 +17,7 @@ use bevy::{
 };
 use nova_input::prelude::InputSource;
 use nova_modding::prelude::Content;
+use nova_scenario::prelude::RockDesigns;
 use nova_ship::prelude::*;
 use nova_ui::{prelude::DoubleClick, theme::UiColorType};
 
@@ -281,9 +282,17 @@ pub(crate) fn create_scenario_object(
     mut selected: ResMut<SelectedNode>,
     mut says: EditorSays,
     benches: Query<(), With<AssetNode>>,
-    (stage, places): (Query<&GlobalTransform>, Query<&PlaceAt>),
+    (stage, places, rocks): (
+        Query<&GlobalTransform>,
+        Query<&PlaceAt>,
+        Option<Res<RockDesigns>>,
+    ),
 ) {
     let Ok(choice) = choices.get(activate.entity) else {
+        return;
+    };
+    let Some(stock) = choice.stock(rocks.as_deref()) else {
+        says.refuse("the base game names no rock designs, so there is no stock asteroid");
         return;
     };
     if !benches.is_empty() {
@@ -313,6 +322,7 @@ pub(crate) fn create_scenario_object(
         &mut ordinals,
         scenario,
         *choice,
+        stock,
         Transform::from_translation(at),
     );
     selected.set(Some(object));

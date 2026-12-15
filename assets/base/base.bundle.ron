@@ -370,4 +370,17 @@
     // The New Game start. Honored ONLY from the base bundle; the merge warns
     // and ignores it on any other bundle (mods cannot redirect New Game).
     new_game_scenario: Some("base/open_world"),
+    // The Basic Training start: the training menu entry and the first-launch
+    // offer. Honored ONLY from the base bundle, like new_game_scenario.
+    training_scenario: Some("base/tutorial"),
+    // The asteroid each natural rock kind is where the game makes a rock with
+    // no authored design: the open-world generator and the editor's stock
+    // rocks. Honored ONLY from the base bundle. A mod changes one by
+    // overriding the named design; it may add more asteroids of any kind.
+    rock_designs: Some((
+        rock: "base/rock",
+        metal: "base/metal",
+        ice: "base/ice",
+        carbon: "base/carbon",
+    )),
 )

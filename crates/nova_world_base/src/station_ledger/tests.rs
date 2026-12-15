@@ -1561,7 +1561,7 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     app.world_mut().spawn((
         GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 5),
         AsteroidMarker,
-        AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
+        AsteroidDesignId::from("base/metal"),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     app.update();
@@ -2102,7 +2102,7 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
     app.world_mut().spawn((
         iron_rock.clone(),
         AsteroidMarker,
-        AsteroidDesignId::from(crate::METAL_ASTEROID_ID),
+        AsteroidDesignId::from("base/metal"),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     send(

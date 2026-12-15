@@ -81,7 +81,7 @@ fn named(id: &str) -> EventFilterConfig {
 /// so it is the one the round trip has to survive.
 #[test]
 fn the_seeded_script_survives_a_lift_and_a_lowering() {
-    let script = default_script();
+    let script = default_script(Some(&crate::node::test_rocks()));
     assert_eq!(spelled(&round_trip(script.clone())), spelled(&script));
 }
 
@@ -530,7 +530,7 @@ fn operands(world: &mut World, node: Entity) -> Vec<Entity> {
 /// and the reflect attribute is what tells them apart.
 #[test]
 fn a_handler_names_what_it_places_and_what_it_expects() {
-    let mut object = stock_object();
+    let mut object = stock_object(Some(&crate::node::test_rocks()));
     object.base.id = "beacon_1".to_string();
     let event = ScenarioEventConfig {
         label: None,
@@ -562,7 +562,7 @@ fn a_handler_names_what_it_places_and_what_it_expects() {
 #[test]
 fn a_scatter_declares_a_prefix_rather_than_an_id() {
     let ActionKind::Leaf(EventActionConfig::ScatterObjects(mut scatter)) =
-        ActionChoice::ScatterObjects.stock()
+        ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks()))
     else {
         unreachable!("the catalog builds a scatter")
     };

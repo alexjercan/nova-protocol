@@ -574,7 +574,7 @@ fn a_long_choice_lists_what_each_option_does() {
         .spawn((
             EditorNode,
             ActionNode {
-                kind: ActionChoice::NarrativeCue.stock(),
+                kind: ActionChoice::NarrativeCue.stock(Some(&crate::node::test_rocks())),
             },
             NodeId("action_1".to_string()),
             ChildOf(scenario),
@@ -700,7 +700,7 @@ fn an_enum_popup_pick_is_one_undo_step() {
         .spawn((
             EditorNode,
             ActionNode {
-                kind: ActionChoice::NarrativeCue.stock(),
+                kind: ActionChoice::NarrativeCue.stock(Some(&crate::node::test_rocks())),
             },
             NodeId("action_1".to_string()),
             ChildOf(scenario),

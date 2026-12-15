@@ -5997,7 +5997,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
                 AsteroidSeed(1),
                 AsteroidRadius(1.0),
                 AsteroidKind(AsteroidKindId::from("rock")),
-                AsteroidDesignId::from(crate::ROCK_ASTEROID_ID),
+                AsteroidDesignId::from("base/rock"),
                 AsteroidTexture(AssetRef::from("asteroid.png".to_string())),
                 DestroySound(None),
                 LockSignature(1.0),
