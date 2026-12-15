@@ -15,9 +15,9 @@ use std::{
 
 use bevy::prelude::*;
 use nova_assets::{
-    lift_nova_file, lift_nova_sections, lower_nova_file,
+    lift_nova_file, lift_nova_sections, lift_nova_ships, lower_nova_file,
     mod_refs::prelude::{map_prototype_refs, map_strings_and_keys},
-    split_section,
+    split_hull, split_section,
 };
 use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
@@ -88,18 +88,18 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
 }
 
 /// The bytes of one content file of `data`. A RON file also carries the
-/// presentations of the sections of the `.nova` file it pairs with
+/// presentations of the sections and ships of the `.nova` file it pairs with
 /// ([`presentation_file`]).
 pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u8>, String> {
     if is_nova_file(&file.path) {
-        let sections = file
+        let presented = file
             .items
             .iter()
-            .any(|item| matches!(&**item, Content::Section(_)));
+            .any(|item| matches!(&**item, Content::Section(_) | Content::Ship(_)));
         let paired = presentation_file(&file.path);
-        if sections && !data.files.iter().any(|held| held.path == paired) {
+        if presented && !data.files.iter().any(|held| held.path == paired) {
             return Err(format!(
-                "{}: its sections have no presentation file {paired}",
+                "{}: its sections and ships have no presentation file {paired}",
                 file.path
             ));
         }
@@ -110,12 +110,20 @@ pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u
     let mut items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
     for nova in data.nova_files_paired_with(&file.path) {
         for item in &nova.items {
-            let Content::Section(config) = &**item else {
-                continue;
-            };
-            let (_, presentation) = split_section(config)
-                .map_err(|error| format!("{}: section '{}': {error}", nova.path, config.base.id))?;
-            items.push(Content::SectionPresentation(Box::new(presentation)));
+            match &**item {
+                Content::Section(config) => {
+                    let (_, presentation) = split_section(config).map_err(|error| {
+                        format!("{}: section '{}': {error}", nova.path, config.base.id)
+                    })?;
+                    items.push(Content::SectionPresentation(Box::new(presentation)));
+                }
+                Content::Ship(ship) => {
+                    let (_, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)
+                        .map_err(|error| format!("{}: ship '{}': {error}", nova.path, ship.id))?;
+                    items.push(Content::ShipPresentation(Box::new(presentation)));
+                }
+                _ => {}
+            }
         }
     }
     serialize_content(&items)
@@ -168,10 +176,10 @@ pub(crate) fn project_of(
     Ok(data)
 }
 
-/// Lifts each `.nova` file's sections with the presentations its paired RON
-/// file holds ([`presentation_file`]), and takes those presentations out of
-/// the RON file: the section carries them until a write splits it again. A
-/// section with no presentation there stays kept as written.
+/// Lifts each `.nova` file's sections and ships with the presentations its
+/// paired RON file holds ([`presentation_file`]), and takes those
+/// presentations out of the RON file: the item carries them until a write
+/// splits it again. One with no presentation there stays kept as written.
 fn compose_sections(files: &mut [ContentFile]) {
     for at in 0..files.len() {
         if !is_nova_file(&files[at].path) {
@@ -193,14 +201,23 @@ fn compose_sections(files: &mut [ContentFile]) {
                 _ => None,
             })
         });
+        lift_nova_ships(&mut lifted, |id| {
+            files[ron].items.iter().find_map(|item| match &**item {
+                Content::ShipPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        });
         let composed: BTreeSet<String> = lifted
             .content
             .iter()
             .map(|item| item.id().to_string())
             .collect();
-        files[ron].items.retain(|item| {
-            !matches!(&**item, Content::SectionPresentation(presentation)
-                if composed.contains(&presentation.id))
+        files[ron].items.retain(|item| match &**item {
+            Content::SectionPresentation(presentation) => !composed.contains(&presentation.id),
+            Content::ShipPresentation(presentation) => !composed.contains(&presentation.id),
+            _ => true,
         });
         files[at]
             .items

@@ -338,6 +338,45 @@ pub struct ShipPresentation {
 }
 
 impl ShipPresentation {
+    /// The voice of `config` under `id`. `None` when `config` names a style
+    /// or a palette: a presentation carries neither, so a split that kept
+    /// only the voice would lose the look.
+    pub fn of(id: impl Into<String>, config: &ShipPresentationConfig) -> Option<Self> {
+        let ShipPresentationConfig {
+            style,
+            palette,
+            warn_hull_fraction,
+            collapse_sound,
+            lock_on_sound,
+            lock_off_sound,
+            radar_deny_sound,
+            radar_retarget_sound,
+            safety_on_sound,
+            warn_lock_sound,
+            ammo_dry_sound,
+            warn_hull_sound,
+            kill_confirm_sound,
+            torpedo_closing_sound,
+            rcs_loop_sound,
+        } = config.clone();
+        (style.is_none() && palette.is_none()).then(|| Self {
+            id: id.into(),
+            warn_hull_fraction,
+            collapse_sound,
+            lock_on_sound,
+            lock_off_sound,
+            radar_deny_sound,
+            radar_retarget_sound,
+            safety_on_sound,
+            warn_lock_sound,
+            ammo_dry_sound,
+            warn_hull_sound,
+            kill_confirm_sound,
+            torpedo_closing_sound,
+            rcs_loop_sound,
+        })
+    }
+
     /// The design presentation this voice gives: no style and no palette,
     /// which the spawn sets.
     pub fn config(&self) -> ShipPresentationConfig {

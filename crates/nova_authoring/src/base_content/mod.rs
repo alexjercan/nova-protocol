@@ -13,7 +13,6 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
-    StationDesignPrototype,
 };
 use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
 use nova_training::prelude::Lesson;
@@ -60,7 +59,8 @@ pub(crate) struct BaseContent {
     pub(crate) music_tracks: Vec<MusicTrackDesign>,
     pub(crate) sections: Vec<SectionConfig>,
     pub(crate) ships: Vec<ShipDesignPrototype>,
-    pub(crate) stations: Vec<StationDesignPrototype>,
+    /// Station blueprints: an id, a name and a hull each.
+    pub(crate) stations: Vec<ShipDesignPrototype>,
     pub(crate) start_roles: Vec<StartRole>,
     pub(crate) cargo: Vec<CargoDesign>,
     pub(crate) scenarios: Vec<ScenarioConfig>,

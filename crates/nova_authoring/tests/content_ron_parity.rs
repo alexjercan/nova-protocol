@@ -1,15 +1,12 @@
 //! Parity guard for the built-in content files: the committed
-//! `assets/base/**/*.content.ron` must match its builders byte for byte.
+//! `assets/base/**/*.nova` and `assets/base/**/*.content.ron` must match their
+//! builders byte for byte.
 //!
-//! The config builders (`build_section_catalog` / `build_scenarios`) are the
-//! SINGLE definition of each built-in; at runtime `register_bundles` loads the
-//! committed RON (via each bundle) and routes each item into `GameSections` /
-//! `GameScenarios`. The `content` CLI's `gen` subcommand is the one writer of
-//! those files; this test is assert-only: a MISSING file fails like a drifted
-//! one, so `cargo test` never mutates the assets tree.
-//!
-//! - `assets/base/sections/base.content.ron` = one `Vec<Content>` of `Section((..))`.
-//! - `assets/base/scenarios/<id>.content.ron` = a `Vec<Content>` with one `Scenario((..))`.
+//! The builders are the SINGLE definition of each built-in; at runtime
+//! `register_bundles` loads the committed files (via each bundle) into the
+//! registries. The `content` CLI's `gen` subcommand is the one writer of those
+//! files; this test is assert-only: a MISSING file fails like a drifted one,
+//! so `cargo test` never mutates the assets tree.
 //!
 //! A second guard pins the UNIFORMITY invariant (every generated bundle's
 //! content file is builder-backed): each bundle must ship exactly the

@@ -152,7 +152,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
 - **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built health, a station at 50%.
-- Mods may list `.nova` files in the bundle manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base items, sections, recipes, research, repairs, cargo and handlers are `.nova`.
+- Mods may list `.nova` files in the manifest, beside RON. A `.nova` fault refuses only its mod and dependents. Base items, sections, recipes, research, repairs, hulls, cargo and handlers are `.nova`.
 - **(breaking)** A `.nova` `item` needs a `category`; a `craft_only = true` item gets no price. The Mod Editor writes `.nova` gameplay kinds as `<namespace>/<name>`.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run in every scenario: repair, mined drops, wreck cargo, objective, comms, outcome, timer and destroy actions. A `once` handler fires once per run, kept across Load.
@@ -165,6 +165,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** `.nova` sections build generated ships, credited to the mod that wins the id. Each socket needs an `id` unique in its section. Load refuses a socket on the exit face.
 - A `.nova` section declares per-kind gameplay, turret arcs and rates by rig role; a RON `SectionPresentation` of its id gives meshes, sounds and rig. Lint and load refuse misfits.
 - A `.nova` asteroid declares only its kind; a RON `AsteroidPresentation` of its id gives its texture and destroy sound. Lint and load refuse a missing or orphan one.
+- **(breaking)** Base ships and the waystation carry no style: each base start role names its hull's style. The waystation holds the root research nodes and has no `about`.
 - A `.nova` ship or station needs a RON `ShipPresentation` of its id for its sounds and hull alarm; style comes from the spawn, role or faction. Lint and load refuse a missing or orphan one.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 

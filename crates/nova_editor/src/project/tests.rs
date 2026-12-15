@@ -203,6 +203,14 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
                         _ => None,
                     })
                 });
+                nova_assets::lift_nova_ships(&mut lifted, |id| {
+                    presentations.iter().find_map(|item| match item {
+                        Content::ShipPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
                 for item in lifted.content {
                     found.entry(item.kind()).or_insert(item);
                 }
@@ -211,6 +219,11 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     }
     let mut found = BTreeMap::new();
     walk(Path::new("../../assets/base"), &mut found);
+    // TODO(#738): the base ships no RON station, and the editor lifts no
+    // `.nova` one: only a scenario makes a station. The example mod's outpost
+    // stands for the kind. Remove when editor stations lift from `.nova`
+    // scenarios (#738-4d).
+    walk(Path::new("../../assets/mods/example"), &mut found);
     assert_eq!(
         found.len(),
         KINDS.len(),

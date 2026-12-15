@@ -52,6 +52,7 @@ Every field is required.
 | `icon` | `Drill`, `Claw`, `Container`, `Star`, `Shield` or `Blades` | the shape drawn beside the name in the New Game role list and on the Load list. Lint refuses any other value |
 | `about` | string | how the role plays, for a reader |
 | `hull` | string | the id of a [ship design](../ships/) the player starts in: a base ship id, one of your mod's own, or one from a mod you depend on |
+| `style` | `Option` string | the [style](../styles/) the start ship wears, `Some("base/industrial")`. Omitted, it wears its design's style; a `.nova` hull has none, so a role on one names it. Each base role names the style of its hull |
 | `kit` | kit | what the ship starts with, see below |
 | `goal` | goal | the role's goal, a chain of steps, see [The goal](#the-goal) |
 | `research_grants` | list of research node ids | the [research nodes](../research/) the player holds from the New Game on, see [Research grants](#research-grants). `[]` grants nothing |

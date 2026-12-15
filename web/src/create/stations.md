@@ -71,6 +71,12 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 A spawn states the station's `advancement`, its opening `inventory` and its
 `credits`, see [Station](../objects/#station).
 
+A `.nova` `station` declares only its `name` and `sections`, as a
+[`.nova` ship](../ships/#nova-ships-and-stations) does, and takes its voice
+from a RON `ShipPresentation` with its id. It has no `about`. It holds the
+research at advancement 0: every node with no `needs`. `spawn_station` names
+its style.
+
 The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
 what levels the station, see below.
 
@@ -716,7 +722,7 @@ board is seeded from.
 
 | id | what it is |
 |---|---|
-| `base/block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, salvaged parts and a few of each hull, drive, controller and PDC part |
+| `base/block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft. A `.nova` station in `assets/base/stations/base.nova`: it holds the root research nodes and wears the style its spawn names |
 
 The waystation collapses at half its hull pool, as every generated station
 does.

@@ -202,6 +202,9 @@ anything a second scenario would spawn belongs in the catalog. It takes no
 
 Every base design is BUILT: cells on a build grid, clad by the derived skin and
 painted by a [style](../styles/). Nothing in the base game is a modelled mesh.
+The base ships are `.nova` ships in `assets/base/ships/base.nova`, voiced by
+`assets/base/ships/base.content.ron`. They carry no style: each start role
+names the style of its hull, and a RON spawn of a base ship by id wears none.
 
 | id | what it is |
 |---|---|

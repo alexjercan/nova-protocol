@@ -2,9 +2,9 @@
 //! materials and credits aboard, and run recipes from the Craft list of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
-//! one of its services, so the Station recipes its research opens (T1 core
-//! and T2 metallurgy) run here as well as the Ship recipes; rail slugs (T3,
-//! the railgun node it lacks) are not listed. The player's hull is the
+//! one of its services, so the Station recipes its research opens (the root
+//! nodes, which a `.nova` station holds) run here as well as the Ship
+//! recipes; rail slugs (the railgun node it lacks) are not listed. The player's hull is the
 //! tender from `shared/docking_pair.rs`.
 //! THE HOLD, THE BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: 8
 //! iron plate, 4 graphite, 2 ceramic and 300 cr, and no silicon, so the

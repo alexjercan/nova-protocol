@@ -2703,7 +2703,7 @@ const CARGO_INTAKE: SectionProto = {
     cells: [3, 2, 1],
 };
 
-// One authored cell of a built hull, in the terms `assets/base/ships/base.content.ron`
+// One authored cell of a built hull, in the terms `assets/base/ships/base.nova`
 // writes it: a build-grid position and the prototype seated there. The box is
 // the prototype's box as authored, so the authored rotation is not applied.
 // A section turned off its own axes (a door-up cargo intake) is written as an
@@ -2726,7 +2726,7 @@ function cell(
     };
 }
 
-// The Interceptor (`interceptor` in assets/base/ships/base.content.ron), the
+// The Interceptor (`interceptor` in assets/base/ships/base.nova), the
 // small military boat and the hull the drydock figures pose. A one-deck
 // armoured arrowhead: a one-cell tip, a body that steps out to seven cells
 // across the wings, a PDC mount on each wing tip, the bridge and a cargo
@@ -2829,7 +2829,7 @@ function gridMates(parts: ShipPart[]): [string, string][] {
 export const INTERCEPTOR_MATES = gridMates(INTERCEPTOR_CELLS);
 
 // A hull the widgets only need the STRUCTURE weight of, written as the bill of
-// materials `assets/base/ships/base.content.ron` assembles it from. A section
+// materials `assets/base/ships/base.nova` assembles it from. A section
 // weighs the volume of its own box times its density, 1 for each one here. This
 // is NOT the flying mass: every base hull is clad (ships/mod.rs:303) and each
 // skin plate adds its own volume at SKIN_DENSITY 0.25 (shell_skin.rs:96),
@@ -6162,7 +6162,7 @@ function initTorpedoRun(host: HTMLElement): void {
 // every base hull carries are heavier still (see bomMass), so each curve is an
 // upper bound on what the clad ship does.
 // The tug flies three basic thrusters and the interceptor five, in
-// assets/base/ships/base.content.ron, so the heavier hull out-accelerates
+// assets/base/ships/base.nova, so the heavier hull out-accelerates
 // the lighter one by drive count alone. The training picket carries two
 // basic thrusters on a light-plate frame.
 interface DriveRig {
@@ -10674,7 +10674,7 @@ const STANDOFF_TARGETS: [number, string][] = [
     [2250, "large planetoid"],
 ];
 
-// The Training Picket (`training_picket` in assets/base/ships/base.content.ron),
+// The Training Picket (`training_picket` in assets/base/ships/base.nova),
 // the smallest crewed hull and the one the tutorial and drills fly: a slim
 // dart of light plate with a dorsal spine, a PDC on the nose face, two bell
 // drives and a port collar.

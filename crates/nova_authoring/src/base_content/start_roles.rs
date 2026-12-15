@@ -26,8 +26,8 @@ use nova_scenario::prelude::{RoleGoal, RoleGoalStep, StartKit, StartRole};
 use super::{
     items::{FRAME, PANEL, REPAIR_KIT},
     ships::{
-        INTERCEPTOR_SHIP_ID, LIGHT_FREIGHTER_SHIP_ID, MINING_TUG_SHIP_ID, PATROL_PICKET_SHIP_ID,
-        RAIDER_SHIP_ID, SALVAGE_HAULER_SHIP_ID,
+        self, INTERCEPTOR_SHIP_ID, LIGHT_FREIGHTER_SHIP_ID, MINING_TUG_SHIP_ID,
+        PATROL_PICKET_SHIP_ID, RAIDER_SHIP_ID, SALVAGE_HAULER_SHIP_ID,
     },
 };
 use crate::base_content::items::{HULL_PLATE, PDC_ROUND, RATIONS, TORPEDO, WATER_ICE};
@@ -205,7 +205,9 @@ fn role(
         icon,
         about: about.to_string(),
         hull: hull.into(),
-        style: None,
+        // A `.nova` hull carries no style: the role names the one its block
+        // hull is built to wear.
+        style: Some(ships::hull_style(hull).to_string()),
         kit: StartKit {
             credits,
             stock: ShipInventoryStock::new(

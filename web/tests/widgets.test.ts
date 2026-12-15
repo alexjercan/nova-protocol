@@ -257,7 +257,7 @@ function rustPx(rel: string, name: string): number {
         Math.abs(state.arm - INTERCEPTOR_ARM_U) < 5e-3,
         `the constant against the derived arm, got ${state.arm}`
     );
-    // assets/base/ships/base.content.ron, interceptor: 38 sections and the
+    // assets/base/ships/base.nova, interceptor: 38 sections and the
     // volume of their boxes, with nothing anywhere authoring a mass.
     assert.equal(
         INTERCEPTOR_CELLS.length,

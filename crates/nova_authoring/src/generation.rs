@@ -17,7 +17,7 @@ use nova_gameplay::prelude::{
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, ShipDesignSource,
-    SpaceshipConfig, SpaceshipSectionConfig, StartRole, StationDesignPrototype,
+    ShipPresentation, SpaceshipConfig, SpaceshipSectionConfig, StartRole,
 };
 use nova_ship::prelude::{
     FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
@@ -38,9 +38,9 @@ pub mod prelude {
         build_lessons, build_palette_content, build_palettes, build_recipe_nova, build_recipes,
         build_repair_nova, build_research_nodes, build_research_nova, build_scenario_contents,
         build_scenarios, build_section_catalog, build_section_content, build_section_nova,
-        build_ship_content, build_ships, build_start_role_content, build_start_roles,
-        build_station_content, build_stations, build_style_content, build_styles, content_files,
-        serialize_content, spawned_ship_sections,
+        build_ship_content, build_ship_nova, build_ships, build_start_role_content,
+        build_start_roles, build_station_content, build_station_nova, build_stations,
+        build_style_content, build_styles, content_files, serialize_content, spawned_ship_sections,
     };
 }
 
@@ -201,25 +201,76 @@ pub fn spawned_ship_sections(ship: &SpaceshipConfig) -> Vec<SpaceshipSectionConf
     }
 }
 
-/// The ship catalog wrapped as one `Vec<Content>` of `Content::Ship` items -
-/// the shape the committed `assets/base/ships/base.content.ron` file carries.
+/// Each hull split into its `.nova` blueprint and its RON voice. A builder
+/// hull wears the style its block names; the blueprint carries none, so the
+/// split drops it, and the base start roles name it again.
 ///
-/// ONE file for every ship, like the sections and the styles: the set is short
-/// and a hull is read against the others it shares parts with.
-pub fn build_ship_content() -> Vec<Content> {
-    build_ships().into_iter().map(Content::Ship).collect()
+/// # Panics
+/// A builder hull `.nova` cannot state: the builders must place catalog
+/// sections only.
+fn split_hulls(
+    hulls: Vec<ShipDesignPrototype>,
+) -> Vec<(nova_lang::ast::HullBlueprintDecl, ShipPresentation)> {
+    hulls
+        .into_iter()
+        .map(|mut hull| {
+            hull.design.presentation.style = None;
+            nova_assets::split_hull(hull.id.as_str(), &hull.name, &hull.design)
+                .unwrap_or_else(|fault| panic!("base hull {} has no .nova form: {fault}", hull.id))
+        })
+        .collect()
 }
 
-/// The base game's station designs, in the order the file carries them.
-pub fn build_stations() -> Vec<StationDesignPrototype> {
+/// The `.nova` source of hull blueprints, each declared by `decl`.
+fn hull_nova(
+    hulls: Vec<ShipDesignPrototype>,
+    decl: fn(nova_lang::ast::HullBlueprintDecl) -> nova_lang::ast::Decl,
+) -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: split_hulls(hulls)
+            .into_iter()
+            .map(|(blueprint, _)| decl(blueprint))
+            .collect(),
+    })
+}
+
+/// The voices of hull blueprints as `Content::ShipPresentation` items.
+fn hull_content(hulls: Vec<ShipDesignPrototype>) -> Vec<Content> {
+    split_hulls(hulls)
+        .into_iter()
+        .map(|(_, presentation)| Content::ShipPresentation(Box::new(presentation)))
+        .collect()
+}
+
+/// The ship catalog as the `.nova` source of the committed
+/// `assets/base/ships/base.nova` file.
+pub fn build_ship_nova() -> String {
+    hull_nova(build_ships(), nova_lang::ast::Decl::Ship)
+}
+
+/// The ship voices - the shape the committed `assets/base/ships/base.content.ron`
+/// file carries.
+pub fn build_ship_content() -> Vec<Content> {
+    hull_content(build_ships())
+}
+
+/// The base game's station blueprints (an id, a name and a hull each), in the
+/// order the file carries them.
+pub fn build_stations() -> Vec<ShipDesignPrototype> {
     base_content::build().stations
 }
 
-/// The station catalog wrapped as one `Vec<Content>` of `Content::Station`
-/// items - the shape the committed `assets/base/stations/base.content.ron`
-/// file carries.
+/// The station catalog as the `.nova` source of the committed
+/// `assets/base/stations/base.nova` file.
+pub fn build_station_nova() -> String {
+    hull_nova(build_stations(), nova_lang::ast::Decl::Station)
+}
+
+/// The station voices - the shape the committed
+/// `assets/base/stations/base.content.ron` file carries.
 pub fn build_station_content() -> Vec<Content> {
-    build_stations().into_iter().map(Content::Station).collect()
+    hull_content(build_stations())
 }
 
 /// The base game's start roles, in the order the file carries them.
@@ -442,6 +493,8 @@ pub fn content_files() -> Vec<(String, String)> {
         ("base/recipes/base.nova".to_string(), build_recipe_nova()),
         ("base/research/base.nova".to_string(), build_research_nova()),
         ("base/repairs/base.nova".to_string(), build_repair_nova()),
+        ("base/ships/base.nova".to_string(), build_ship_nova()),
+        ("base/stations/base.nova".to_string(), build_station_nova()),
         (
             "base/encounters/base.content.ron".to_string(),
             serialize_content(&build_encounter_content()),

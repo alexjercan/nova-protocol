@@ -1202,7 +1202,16 @@ fn hull(
             decl.id
         )
     })?;
-    Ok(ShipDesign {
+    Ok(hull_design(decl, presentation))
+}
+
+/// The design a `.nova` hull blueprint and its RON voice compose to. A
+/// rotation reads as YXZ Euler degrees.
+pub(crate) fn hull_design(
+    decl: &ast::HullBlueprintDecl,
+    presentation: &ShipPresentation,
+) -> ShipDesign {
+    ShipDesign {
         sections: decl
             .sections
             .iter()
@@ -1217,7 +1226,7 @@ fn hull(
             })
             .collect(),
         presentation: presentation.config(),
-    })
+    }
 }
 
 fn encounter(decl: &ast::EncounterDecl) -> Result<EncounterDesign, String> {

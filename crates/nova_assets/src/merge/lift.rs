@@ -273,9 +273,36 @@ pub fn lift_nova_sections<'a>(
     lifted.kept = kept;
 }
 
+/// Lifts the kept ship declarations of `lifted` that `presentation` voices.
+/// A ship with no presentation stays kept as written. A station stays kept:
+/// its research is the load's, and only a scenario makes one in the editor.
+pub fn lift_nova_ships<'a>(
+    lifted: &mut LiftedNovaFile,
+    presentation: impl Fn(&str) -> Option<&'a nova_scenario::prelude::ShipPresentation>,
+) {
+    let mut kept = Vec::new();
+    for decl in std::mem::take(&mut lifted.kept) {
+        let composed = match &decl {
+            Decl::Ship(ship) => presentation(ship.id.as_str()).map(|presentation| {
+                Content::Ship(nova_scenario::prelude::ShipDesignPrototype {
+                    id: ship.id.as_str().into(),
+                    name: ship.name.clone(),
+                    design: super::nova::hull_design(ship, presentation),
+                })
+            }),
+            _ => None,
+        };
+        match composed {
+            Some(content) => lifted.content.push(content),
+            None => kept.push(decl),
+        }
+    }
+    lifted.kept = kept;
+}
+
 /// The `.nova` declaration of `item`, or why `.nova` does not declare it. A
-/// section lowers to its gameplay only; its presentation is
-/// [`split_section`]'s other half.
+/// section or ship lowers to its gameplay only; its presentation is
+/// [`split_section`]'s or [`split_hull`]'s other half.
 pub fn nova_decl(item: &Content) -> Result<Decl, String> {
     Ok(match item {
         Content::Item(design) => Decl::Item(nova_item_decl(design)),
@@ -285,6 +312,9 @@ pub fn nova_decl(item: &Content) -> Result<Decl, String> {
         Content::HullRepair(rule) => Decl::HullRepair(rule.clone()),
         Content::Consumable(consumable) => Decl::GlobalEvent(nova_consumable_handler(consumable)),
         Content::Section(config) => Decl::Section(split_section(config)?.0),
+        Content::Ship(ship) => {
+            Decl::Ship(split_hull(ship.id.as_str(), &ship.name, &ship.design)?.0)
+        }
         other => {
             return Err(format!(
                 "{} '{}' cannot be written to a .nova file",
@@ -804,5 +834,74 @@ pub fn split_section(
             animations: animations.clone(),
             kind: art,
         },
+    ))
+}
+
+/// A whole degree when `degrees` is within a thousandth of one, else
+/// `degrees` itself. A cell-built hull turns by whole degrees, and its
+/// quaternion reads back a few millionths off them.
+fn whole_degrees(degrees: f32) -> f64 {
+    let rounded = degrees.round();
+    if (degrees - rounded).abs() < 1e-3 {
+        f64::from(rounded)
+    } else {
+        num(degrees)
+    }
+}
+
+/// A catalog hull split into its `.nova` blueprint and its RON voice, keyed
+/// by `id`. The blueprint lowers as `ship` or `station`: the two share one
+/// form. A rotation lifts as the YXZ Euler degrees the projection reads.
+///
+/// # Errors
+/// The design names a style or a palette, which the spawn names, or a
+/// section is inline or patched, which a blueprint cannot state.
+pub fn split_hull(
+    id: &str,
+    name: &str,
+    design: &nova_scenario::prelude::ShipDesign,
+) -> Result<
+    (
+        ast::HullBlueprintDecl,
+        nova_scenario::prelude::ShipPresentation,
+    ),
+    String,
+> {
+    use nova_scenario::prelude::{SectionSource, ShipPresentation};
+    let presentation = ShipPresentation::of(id, &design.presentation)
+        .ok_or_else(|| format!("hull '{id}' names a style or a palette; the spawn names them"))?;
+    let sections = design
+        .sections
+        .iter()
+        .map(|placed| {
+            let SectionSource::Prototype { id: section, patch } = &placed.source else {
+                return Err(format!(
+                    "hull '{id}' section '{}' is inline; a blueprint places catalog sections",
+                    placed.id
+                ));
+            };
+            if !patch.is_empty() {
+                return Err(format!(
+                    "hull '{id}' section '{}' is patched; a blueprint places sections as they are",
+                    placed.id
+                ));
+            }
+            let (y, x, z) = placed.rotation.to_euler(EulerRot::YXZ);
+            Ok(ast::PlacedSection {
+                id: placed.id.clone(),
+                section: SlashId::new(section.as_str()),
+                pos: arr(placed.position),
+                rot: [x, y, z].map(|radians| whole_degrees(radians.to_degrees())),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok((
+        ast::HullBlueprintDecl {
+            id: SlashId::new(id),
+            name: name.to_string(),
+            sections,
+            span: Span::default(),
+        },
+        presentation,
     ))
 }

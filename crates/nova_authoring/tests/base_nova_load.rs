@@ -12,14 +12,14 @@ use std::{
 use nova_assets::prelude::*;
 use nova_authoring::generation::{
     build_cargo, build_consumables, build_items, build_recipes, build_research_nodes,
-    build_section_catalog,
+    build_section_catalog, build_ships, build_stations,
 };
 use nova_gameplay::prelude::{
     GameCargoTables, GameConsumables, GameHullRepairs, GameItems, GameNovaWorld, GameRecipes,
     GameResearchTree, ItemCategoryType, ItemDesignId,
 };
 use nova_lang::ast::SlashId;
-use nova_scenario::prelude::ContentIssues;
+use nova_scenario::prelude::{ContentIssues, GameShipDesigns, GameStationDesigns, ShipDesign};
 use nova_ship::prelude::{GameSections, SectionCollider, SectionConfig};
 use serde_json::Value;
 
@@ -122,6 +122,29 @@ fn differences(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
     }
 }
 
+/// A builder hull as `.nova` states it: no style, which the spawn names.
+fn hull_as_nova_states(mut design: ShipDesign) -> ShipDesign {
+    design.presentation.style = None;
+    design
+}
+
+/// `design` with each section turn written as the one of `q` and `-q` whose
+/// first non-zero component is positive. Both are the same turn; a half turn
+/// read back from Euler degrees can come out as either.
+fn one_sign_per_turn(mut design: ShipDesign) -> ShipDesign {
+    for section in &mut design.sections {
+        let q = section.rotation;
+        let first = [q.w, q.x, q.y, q.z]
+            .into_iter()
+            .find(|component| component.abs() > 1e-6)
+            .unwrap_or(1.0);
+        if first < 0.0 {
+            section.rotation = -q;
+        }
+    }
+    design
+}
+
 /// A builder section as `.nova` states it: a section with no collider is a
 /// unit cube.
 fn as_nova_states(mut config: SectionConfig) -> SectionConfig {
@@ -219,6 +242,50 @@ fn the_shipped_base_loads_from_nova_with_every_builder_field() {
             &id,
             &serde_json::to_value(as_nova_states(built)).expect("serialize"),
             &serde_json::to_value(loaded).expect("serialize"),
+            &mut found,
+        );
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+
+    // Ships and stations load from `.nova` hulls dressed by their RON voices.
+    let ships = world.resource::<GameShipDesigns>();
+    let built = build_ships();
+    assert_eq!(ships.len(), built.len());
+    for built in built {
+        let loaded = ships.get_design(&built.id).expect("the base ship loads");
+        assert_eq!(loaded.name, built.name);
+        differences(
+            built.id.as_str(),
+            &serde_json::to_value(one_sign_per_turn(hull_as_nova_states(built.design)))
+                .expect("serialize"),
+            &serde_json::to_value(one_sign_per_turn(loaded.design.clone())).expect("serialize"),
+            &mut found,
+        );
+    }
+    // A `.nova` station holds the research at advancement 0, the roots.
+    let roots: Vec<_> = build_research_nodes()
+        .into_iter()
+        .filter(|node| node.needs.is_empty())
+        .map(|node| node.id)
+        .collect();
+    let stations = world.resource::<GameStationDesigns>();
+    let built = build_stations();
+    assert_eq!(stations.len(), built.len());
+    for built in built {
+        let loaded = stations
+            .get_design(&built.id.as_str().into())
+            .expect("the base station loads");
+        assert_eq!(
+            (loaded.name.as_str(), loaded.about.as_str()),
+            (built.name.as_str(), "")
+        );
+        assert_eq!(loaded.design.research, roots);
+        differences(
+            built.id.as_str(),
+            &serde_json::to_value(one_sign_per_turn(hull_as_nova_states(built.design)))
+                .expect("serialize"),
+            &serde_json::to_value(one_sign_per_turn(loaded.design.hull.clone()))
+                .expect("serialize"),
             &mut found,
         );
     }

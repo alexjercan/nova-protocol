@@ -56,8 +56,9 @@ pub const FREIGHTER_DERELICT_SHIP_ID: &str = "base/freighter_derelict";
 /// Loose debris plating: no computer, drive or gun.
 pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 
-/// Every shipped ship, in stable generated-content order.
-pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
+/// Every shipped block hull with its id and name, in stable
+/// generated-content order.
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 10] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -90,9 +91,29 @@ pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototyp
         ),
         (DEBRIS_PLATE_SHIP_ID, "Debris Plate", block::debris_plate()),
     ]
-    .into_iter()
-    .map(|(id, name, design)| block_ship(assets, id, name, design))
-    .collect()
+}
+
+/// Every shipped ship, in stable generated-content order, dressed in the
+/// style its block hull names. The `.nova` blueprint drops the style; a start
+/// role names it again ([`hull_style`]).
+pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
+    blocks()
+        .into_iter()
+        .map(|(id, name, design)| block_ship(assets, id, name, design))
+        .collect()
+}
+
+/// The style the shipped ship `id` is built to wear.
+///
+/// # Panics
+/// `id` is not a shipped ship.
+pub(crate) fn hull_style(id: &str) -> &'static str {
+    blocks()
+        .into_iter()
+        .find(|(ship, _, _)| *ship == id)
+        .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
+        .2
+        .style
 }
 
 /// A spawn of one CATALOG design, by id, with nothing patched.

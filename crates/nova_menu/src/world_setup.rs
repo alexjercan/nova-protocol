@@ -1059,17 +1059,18 @@ fn hull_name(hull: &ShipDesignId, designs: &GameShipDesigns) -> String {
 }
 
 /// A role's hull for the hull view: the sections it places, resolved
-/// against the catalogs, and the skin and style it wears. `None` when the
-/// catalog lacks the hull. A placed section whose prototype the catalog
-/// lacks is skipped the way the spawn skips it.
+/// against the catalogs, and the skin and style it wears: the role's style
+/// over the hull's, as the start spawn dresses it. `None` when the catalog
+/// lacks the hull. A placed section whose prototype the catalog lacks is
+/// skipped the way the spawn skips it.
 fn role_hull_preview(
-    hull: &ShipDesignId,
+    role: &StartRole,
     designs: &GameShipDesigns,
     sections: &GameSections,
 ) -> Option<MenuHullPreview> {
-    designs.get_design(hull)?;
+    designs.get_design(&role.hull)?;
     let source = ShipDesignSource::Prototype {
-        id: hull.clone(),
+        id: role.hull.clone(),
         section_patches: Default::default(),
     };
     let (resolved, _) = resolve_ship_design(&source, designs, sections);
@@ -1085,7 +1086,7 @@ fn role_hull_preview(
             })
             .collect(),
         style: ShipStyle {
-            style: resolved.presentation.style,
+            style: role.style.clone().or(resolved.presentation.style),
             palette: resolved.presentation.palette,
         },
     })
@@ -1205,7 +1206,7 @@ pub(crate) fn refresh_start_role_details(
     let Some(role) = selection.0.as_ref().and_then(|id| roles.get_role(id)) else {
         return;
     };
-    let hull = role_hull_preview(&role.hull, &designs, &sections);
+    let hull = role_hull_preview(role, &designs, &sections);
     // The lint refuses a kit item the catalog lacks; only a mod reload that
     // dropped it since leaves one with no name or icon to draw.
     let cargo: Vec<_> = role

@@ -22,7 +22,7 @@ fn styled_hulls() -> Vec<(String, ShipDesign)> {
         .map(|ship| (ship.id.to_string(), ship.design));
     let stations = build_stations()
         .into_iter()
-        .map(|station| (station.id.to_string(), station.design.hull));
+        .map(|station| (station.id.to_string(), station.design));
     ships
         .chain(stations)
         .filter(|(_, design)| design.presentation.style.is_some())
