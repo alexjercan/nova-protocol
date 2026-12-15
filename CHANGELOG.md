@@ -170,6 +170,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Base ships and the waystation carry no style. A start role needs `style`; a `Prototype` ship spawn may name one. The waystation holds the root research nodes and has no `about`.
 - A `.nova` `job` may name an item `category` (`category = raw`) its requested items must have. Base jobs, start roles and encounters are `.nova`.
 - A `.nova` ship or station needs a RON `ShipPresentation` of its id for its sounds and hull alarm; style comes from the spawn, role or faction. Lint and load refuse a missing or orphan one.
+- New `content migrate --target <mod>` moves a RON mod's gameplay to `.nova` in place: ids take the mod namespace, styles move to spawns, and each dropped value is printed.
+- **(breaking)** The example mod, Gauntlet and The Ledger ship `.nova` gameplay under their namespace, such as `example/arena`. The Mod Editor no longer opens a save from before the `.nova` layout.
 - **(breaking)** Base items, sections, ships, styles, the waystation, start roles, palettes and scenarios take `base/` ids (`base/HullPlate`). Lint refuses a bare reference; overrides need `base/`.
 
 ### Interface & HUD

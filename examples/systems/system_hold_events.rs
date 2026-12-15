@@ -2,7 +2,7 @@
 //! owns the change, and the example mod's objectives completing on them.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod, and
-//! starts its `example_prospect` berth the way the Scenarios list does. Then
+//! starts its `example/prospect` berth the way the Scenarios list does. Then
 //! it performs each hold verb on its production path and reads what fired:
 //!
 //! - DOCK with the real key and Buy the tender's rations through the
@@ -98,7 +98,7 @@ mod walk {
 
     /// The mod and the berth under test, as the example mod ships them.
     const EXAMPLE_MOD: &str = "example";
-    const SCENARIO: &str = "example_prospect";
+    const SCENARIO: &str = "example/prospect";
     /// The scenario ids the berth spawns.
     const PLAYER_ID: &str = "player_spaceship";
     const TENDER_ID: &str = "example_tender";

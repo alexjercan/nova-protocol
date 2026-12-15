@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0
+
+- **(breaking)** Gameplay moves to `example.nova`; `example.content.ron`
+  keeps the section and station presentations and the music track. Every id
+  takes the `example/` namespace: `example/arena`, `example/outpost`.
+- The outpost holds the root research, and its `about` text is gone.
+
 ## 1.10.0
 
 - `example_bounds` is now a one-sector world: `extent: Sectors([(x: 0, y: 0,

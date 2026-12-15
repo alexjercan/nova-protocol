@@ -103,7 +103,7 @@ streaming sectors past the edge. Lint: the radius is at most
 edge, Error); a handler spawning its own `bounds` object doubles the id
 (Error); a `bounds` no `OnExit` handler or `Sequence` gate filters on is a
 sensor with no outcome (Warn). A `Void` scenario cannot carry `bounds`
-structurally. The example mod's `example_bounds` is the shipped instance, and
+structurally. The example mod's `example/bounds` is the shipped instance, and
 `system_world_bounds` the asserted range.
 
 `extent` is required, with no default: `Unbounded` or `Sectors([cells])`
@@ -139,7 +139,7 @@ Lint for `extent`:
   area outside is a Warn. The base `new_game_scenario` must be `Unbounded`
   (Error).
 
-The example mod's `example_bounds` is the one-sector reference, on cell
+The example mod's `example/bounds` is the one-sector reference, on cell
 (0, 0, 0), and `one_sector_world` its playable example.
 
 Some vocabulary only a generated world can serve: a `Void` has no station
@@ -373,7 +373,7 @@ Three consequences, each with its owner:
   The world save lists the map (`SavedScenario::marks`) and a resumed load
   puts it back before the first cell streams in.
 
-`system_generated_marks` is the proof: the example mod's `example_survey`
+`system_generated_marks` is the proof: the example mod's `example/survey`
 chapter marks a rock through `$other_id`, a one-cell jump retires its sector,
 and the thawed body wears the same id and the same chip with the `once`
 handler still at one firing.

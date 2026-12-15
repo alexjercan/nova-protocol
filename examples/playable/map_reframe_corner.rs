@@ -1,12 +1,12 @@
 //! map_reframe_corner: the Map's Reframe button in one place, by hand.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod and
-//! starts its void `example_arena`: a scenario with no Sectors view. Back to
-//! Main Menu then starts its generated `example_survey`, which has one.
+//! starts its void `example/arena`: a scenario with no Sectors view. Back to
+//! Main Menu then starts its generated `example/survey`, which has one.
 //!
-//! Try: in `example_arena`, TAB, Map: Reframe sits in the top right of the
+//! Try: in `example/arena`, TAB, Map: Reframe sits in the top right of the
 //! view and no Local / Sectors switch shows. Back to Main Menu starts
-//! `example_survey`: TAB, Map: the switch is top left and Reframe is in the
+//! `example/survey`: TAB, Map: the switch is top left and Reframe is in the
 //! same top-right place. `C` for Sectors: the layer stepper shows directly
 //! left of Reframe, and Reframe does not move.
 //!
@@ -34,9 +34,9 @@ struct Cli;
 /// The mod the two worlds come from.
 const EXAMPLE_MOD: &str = "example";
 /// A void scenario: its Map has no Sectors view.
-const VOID_SCENARIO: &str = "example_arena";
+const VOID_SCENARIO: &str = "example/arena";
 /// A generated world: its Map has a Sectors view with more than one layer.
-const GENERATED_SCENARIO: &str = "example_survey";
+const GENERATED_SCENARIO: &str = "example/survey";
 
 /// What the sandbox is for, for the diagnostics intro.
 const INTRO: &str = "TAB, Map: Reframe is top right. Back to Main Menu starts a generated world.";

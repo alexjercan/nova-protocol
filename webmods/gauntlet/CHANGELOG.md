@@ -3,6 +3,11 @@
 All notable changes to the Gauntlet Run mod. Versions are the `meta.version`
 in `gauntlet.bundle.ron`; the portal keeps every published version.
 
+## 2.0.0
+
+- **(breaking)** The course moves to `gauntlet.nova` as `gauntlet/run`. Needs
+  a base game that loads `.nova` gameplay.
+
 ## 1.15.0
 
 - The course is now flown in the base game's `light_freighter`. Required: the

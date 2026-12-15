@@ -145,7 +145,7 @@ fn example_mod_self_refs_resolve_against_its_own_folder() {
     let app = merge_with_enabled(&["base", "example"]);
     let scenarios = app.world().resource::<GameScenarios>();
     let scenario = scenarios
-        .get("example_arena")
+        .get("example/arena")
         .expect("the example scenario merged");
 
     // The skybox is a top-level AssetRef: it must point at the mod's own folder.
@@ -171,7 +171,7 @@ fn example_mod_self_refs_resolve_against_its_own_folder() {
     assert!(
         app.world()
             .resource::<ContentIssues>()
-            .errors("example_arena")
+            .errors("example/arena")
             .is_empty(),
         "the example scenario has no content-gate errors",
     );

@@ -1,0 +1,891 @@
+// The example mod's gameplay: a guided tour of what a mod can do. Copy this
+// folder to start your own mod.
+//
+// A `.nova` file holds declarations: `<kind> <namespace>/<name> { ... }`. This
+// mod owns the `example` namespace, its id. A declaration in the `base`
+// namespace REPLACES that base declaration, because base is a dependency of
+// every mod. A new id ADDS.
+//
+// Art and sound stay RON, in `example.content.ron`: each section and the
+// station has a presentation of the same id there (meshes, sounds, rig,
+// cockpit voice). The music track is RON too.
+//
+// The tour, in file order:
+//
+//   1. OVERRIDE a base section  - `base/reinforced_hull_section`
+//   2. ADD a section            - `example/plated_hull_section`
+//   3. ADD a research node      - `example/plated_hulls` (opens the plated
+//                                  hull), and OVERRIDE `base/t2_metallurgy`
+//                                  so the T2 node needs it
+//   4. ADD a playable scenario  - `example/arena` (mod-shipped skybox and
+//                                  rocks, a comms beat, an objective, a win
+//                                  check, and victory and defeat outcomes)
+//   5. ADD a menu backdrop      - `example/menu` (`role = backdrop`)
+//   6. ADD an item and a recipe - `example/survey_core`
+//   7. ADD a bounded world      - `example/bounds` (the base generator on a
+//                                  fixed seed, with a `bounds` sphere whose
+//                                  `OnExit` ends the run)
+//   8. ADD a cargo tour         - `example/prospect` (one objective per hold
+//                                  event: `OnTraded`, `OnCreditsChanged`,
+//                                  `OnRepaired`, `OnJettisoned`,
+//                                  `OnPickedUp` and `OnMined`)
+//   9. ADD a survey contact     - `example/survey` (an `OnEnter` marks a
+//                                  GENERATED body through `$other_id`)
+//  10. ADD a station            - `example/outpost`
+//  11. ADD a start role         - `example/surveyor`
+//  12. ADD an encounter         - `example/survey_call`
+//  13. OVERRIDE and ADD recipes - the hull section recipes
+//
+// For the fields of each kind see the wiki: "Author a section", "Author a
+// scenario" and "Make and publish a mod".
+
+// 1. SECTION OVERRIDE. The base id, so this replaces the base section
+// everywhere: the editor palette and every ship that places it. Its
+// presentation in `example.content.ron` must come with it.
+section base/reinforced_hull_section {
+  name = "Reinforced Hull Section (Example Mod)"
+  description = "Base hull, up-armored by the example mod to show section overlay by id."
+  health = 400
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+// 2. NEW SECTION. A new id adds a section. A recipe below builds it, and the
+// research node below opens that recipe.
+section example/plated_hull_section {
+  name = "Plated Hull Section (Example Mod)"
+  description = "A brand-new section the example mod adds: the toughest hull on the board at 500 hp."
+  health = 500
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+
+// 3. RESEARCH. A new node needs a base node and opens a recipe. The override
+// of `base/t2_metallurgy` adds this node to what T2 needs.
+research example/plated_hulls {
+  name = "Plated hulls (Example Mod)"
+  description = "The plated hull section."
+  needs = [base/t1_core]
+  cost {
+    15 x base/ResearchPack duration 20s
+  }
+  effects = [
+    unlock_recipe(example/assemble_example_plated_hull_section),
+  ]
+}
+
+research base/t2_metallurgy {
+  name = "Advanced metallurgy"
+  description = "Advanced research packs for further research."
+  needs = [base/steel_smelting, base/electronics, example/plated_hulls]
+  cost {
+    40 x base/ResearchPack duration 30s
+  }
+  effects = [
+    unlock_recipe(base/advanced_research_pack),
+  ]
+}
+
+// 4. PLAYABLE SCENARIO. A `self://` path names a file this mod ships and lists
+// under `resources` in its manifest. Each `on` handler takes the same filters
+// and actions as a global handler; see "Author a scenario".
+scenario example/arena {
+  name = "Example Arena"
+  description = "The example mod's playable scenario: destroy two drifting rocks under a mod-shipped skybox."
+  role = chapter
+  cubemap = "self://textures/nebula.png"
+  world = void(interface = [map, hull, inventory])
+  watches = [{ variable = "scenario_elapsed", query = scenario(property = elapsed) }]
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "example_key",
+        name = "Key Light",
+        position = (-600, 500, 600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_rim",
+        name = "Rim Light",
+        position = (300, 400, -800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_fill",
+        name = "Fill Light",
+        position = (700, -200, 400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    debug_message(message = "Example arena loaded from the example mod's overlaid bundle.")
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Welcome to the range. Two derelicts on the board - clear them at your leisure.",
+    )
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Player Spaceship",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "hull_front",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_rear",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "example/plated_hull_section"),
+            },
+            {
+              id = "thruster",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "turret",
+              position = (0, 0, -0.75),
+              rotation = (-0.70710677, 0, 0, 0.70710677),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = player(input_mapping = { turret = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        inventory = { "example/survey_core" = 2 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_beacon",
+        name = "Range Beacon",
+        position = (0, 0, -600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "RANGE",
+        radius = 20,
+        color = srgba(red = 0.4, green = 0.8, blue = 1, alpha = 1),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_target_1",
+        name = "Derelict 1",
+        position = (-140, 40, -450),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 2.5,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/rock.png",
+        kind = "rock",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_target_2",
+        name = "Derelict 2",
+        position = (150, -50, -600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 3,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/rock.png",
+        kind = "ice",
+      ),
+    )
+    variable_set(key = "destroyed", expression = term(factor(literal(number(0)))))
+    variable_set(key = "arena_done", expression = term(factor(literal(number(0)))))
+    objective(
+      id = "clear_range",
+      text = "Destroy the two derelict rocks. Aim with the mouse, [Left Mouse] fires.",
+    )
+    objective_marker_attach(target_id = "example_target_1", label = "DERELICT")
+    objective_marker_attach(target_id = "example_target_2", label = "DERELICT")
+  }
+  on OnDestroyed once {
+    filter entity(id = "example_target_1")
+    variable_set(
+      key = "destroyed",
+      expression = add(factor(name("destroyed")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "example_target_1")
+  }
+  on OnDestroyed once {
+    filter entity(id = "example_target_2")
+    variable_set(
+      key = "destroyed",
+      expression = add(factor(name("destroyed")), term(factor(literal(number(1))))),
+    )
+    objective_marker_detach(target_id = "example_target_2")
+  }
+  on OnUpdate once {
+    filter expression(greater_than(term(factor(name("destroyed"))), term(factor(literal(number(1))))))
+    variable_set(key = "arena_done", expression = term(factor(literal(number(1)))))
+    objective_complete(id = "clear_range")
+    outcome(
+      kind = victory,
+      message = "Range cleared - both derelicts are scrap. Nice shooting: the range is yours.",
+    )
+  }
+  on OnUpdate once {
+    filter expression(
+      greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(25))))),
+    ),
+           expression(equal(term(factor(name("arena_done"))), term(factor(literal(number(0))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Clock's running. Put your reticle on a derelict and hold the trigger.",
+    )
+  }
+  on OnUpdate once {
+    filter expression(
+      greater_than(term(factor(name("scenario_elapsed"))), term(factor(literal(number(45))))),
+    ),
+           expression(equal(term(factor(name("arena_done"))), term(factor(literal(number(0))))))
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Late contact drifting onto the range - bonus target if you want it.",
+      accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_target_3",
+        name = "Late Drifter",
+        position = (600, 150, -1400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/rock.png",
+        kind = "metal",
+      ),
+    )
+  }
+  on OnDestroyed once {
+    filter entity(id = "player_spaceship")
+    outcome(kind = defeat, message = "Your ship broke apart on the range.")
+  }
+}
+
+// 5. MENU BACKDROP. `role = backdrop` puts the scene behind the main menu.
+// The menu picks one backdrop of the enabled mods.
+scenario example/menu {
+  name = "Example Menu Backdrop"
+  description = "A menu-ambience scene shipped by the example mod, under its own skybox."
+  role = backdrop
+  cubemap = "self://textures/nebula.png"
+  world = void(interface = [])
+  on OnStart {
+    set_camera(position = (0, 1000, 3350), look_at = (0, 0, 0))
+    spawn_scenario_object(
+      base = {
+        id = "example_menu_key",
+        name = "Key Light",
+        position = (-1200, 1000, 1200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_menu_rim",
+        name = "Rim Light",
+        position = (600, 800, -1600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_menu_fill",
+        name = "Fill Light",
+        position = (1400, -400, 800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "menu_planetoid",
+        name = "Planetoid",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 450, planet_type = temperate, seed = 1729727263, mass = 36000),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_menu_orbiter",
+        name = "Orbiter",
+        position = (1300, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "hull_front",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "thruster",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = ai(orbit = authored("menu_planetoid")),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    timer_start(key = "example_menu_rotate", seconds = term(factor(literal(number(150)))))
+  }
+  on OnTimerEnd {
+    filter timer(key = "example_menu_rotate")
+    backdrop_done(())
+  }
+}
+
+// 6. ITEM AND RECIPE. An item and a recipe may share an id: ids are unique
+// per kind. `target_price_cr` sets the price stations trade it at. Leave it
+// out and an item with one recipe takes its price from that recipe.
+item example/survey_core {
+  name = "Survey core"
+  description = "A sealed sensor core from the example mod. Traders buy and sell it."
+  category = parts
+  mass_g = 5000
+  target_price_cr = 52
+}
+
+recipe example/survey_core {
+  inputs {
+    base/SalvagedParts = 1
+  }
+  outputs {
+    item example/survey_core = 1
+  }
+  duration = 12s
+}
+
+// 7. BOUNDED WORLD. The base generator on a fixed seed. `OnExit` on the
+// `bounds` area ends the run.
+scenario example/bounds {
+  name = "Example Bounded Range"
+  description = "One sector of the generated world on a fixed seed: stay within 2 km of your start or the range closes."
+  role = chapter
+  cubemap = "self://textures/nebula.png"
+  world = generated(
+    seed = 1701,
+    bounds = { position = (0, 0, 0), radius = 2000 },
+    extent = sectors([{ x = 0, y = 0, z = 0 }]),
+  )
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "example_bounds_key",
+        name = "Key Light",
+        position = (-600, 500, 600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_bounds_fill",
+        name = "Fill Light",
+        position = (700, -200, 400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    debug_message(
+      message = "Example bounded range loaded: fixed seed 1701, one sector, bounds 2 km.",
+    )
+    narrative_cue(
+      speaker = "Range Control",
+      text = "Fixed-seed slice. Stay within two kilometres of your start - the sensor is live.",
+    )
+    variable_set(key = "bounds_exits", expression = term(factor(literal(number(0)))))
+    objective(id = "hold_the_bounds", text = "Stay within 2 km of your start.")
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Player Spaceship",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "hull_front",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_rear",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "example/plated_hull_section"),
+            },
+            {
+              id = "thruster",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "turret",
+              position = (0, 0, -0.75),
+              rotation = (-0.70710677, 0, 0, 0.70710677),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = player(input_mapping = { turret = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+  }
+  on OnExit {
+    filter entity(id = "bounds", other_id = "player_spaceship")
+    variable_set(
+      key = "bounds_exits",
+      expression = add(factor(name("bounds_exits")), term(factor(literal(number(1))))),
+    )
+    outcome(kind = defeat, message = "You crossed the line. Range closed.")
+  }
+  on OnDestroyed once {
+    filter entity(id = "player_spaceship")
+    outcome(kind = defeat, message = "Your ship broke apart on the range.")
+  }
+}
+
+// 8. CARGO TOUR. One objective per hold event.
+scenario example/prospect {
+  name = "Example Prospect Berth"
+  description = "Trade, repair, jettison, pick up and mine from a berth: one objective per hold event."
+  role = chapter
+  cubemap = "self://textures/nebula.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "example_prospect_key",
+        name = "Key Light",
+        position = (-600, 500, 600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    debug_message(
+      message = "Example prospect berth loaded: a trader alongside, an ore rock ahead.",
+    )
+    narrative_cue(
+      speaker = "Berth Control",
+      text = "Dock with the tender, trade and patch up. Then jettison, take the canister back and cut some ore.",
+    )
+    variable_set(key = "prospect_done", expression = term(factor(literal(number(0)))))
+    objective(id = "prospect_trade", text = "Buy rations from the tender.")
+    objective(id = "prospect_credits", text = "Spend or earn credits.")
+    objective(id = "prospect_repair", text = "Repair a section with hull plates.")
+    objective(id = "prospect_jettison", text = "Jettison cargo through the intake.")
+    objective(id = "prospect_pickup", text = "Take a canister aboard.")
+    objective(id = "prospect_mine", text = "Cut ore from the rock ahead. [V] fires the beam.")
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Player Spaceship",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/mining_tug"),
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/HullPlate" = 2 },
+        lootable = false,
+        credits = 500,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_tender",
+        name = "Supply Tender",
+        position = (-55, 0, -30),
+        rotation = (0, 1, 0, 0),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/Rations" = 4 },
+        lootable = false,
+        credits = 1000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "example_ore_rock",
+        name = "Ore Rock",
+        position = (0, 0, -225),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 25,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/rock.png",
+        kind = "rock",
+        seed = 7,
+      ),
+    )
+  }
+  on OnTraded once {
+    filter entity(id = "example_tender", other_id = "player_spaceship")
+    objective_complete(id = "prospect_trade")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnCreditsChanged once {
+    filter entity(id = "player_spaceship")
+    objective_complete(id = "prospect_credits")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnRepaired once {
+    filter entity(id = "player_spaceship")
+    objective_complete(id = "prospect_repair")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnJettisoned once {
+    filter entity(id = "player_spaceship")
+    objective_complete(id = "prospect_jettison")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnPickedUp once {
+    filter entity(id = "player_spaceship")
+    objective_complete(id = "prospect_pickup")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnMined once {
+    filter entity(id = "example_ore_rock", other_id = "player_spaceship")
+    objective_complete(id = "prospect_mine")
+    variable_set(
+      key = "prospect_done",
+      expression = add(factor(name("prospect_done")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once {
+    filter expression(
+      greater_than(term(factor(name("prospect_done"))), term(factor(literal(number(5))))),
+    )
+    outcome(
+      kind = victory,
+      message = "Cargo tour complete: traded, patched, dropped, taken and mined.",
+    )
+  }
+  on OnDestroyed once {
+    filter entity(id = "player_spaceship")
+    outcome(kind = defeat, message = "Your ship broke apart at the berth.")
+  }
+}
+
+// 9. SURVEY CONTACT. An `OnEnter` handler marks the generated body that set it
+// off, through `$other_id`. The mark stays when the body's sector unloads.
+scenario example/survey {
+  name = "Example Survey Contact"
+  description = "A fixed-seed slice of the generated world: the first body to drift into the survey sphere wears a marker chip that outlives its sector."
+  role = chapter
+  cubemap = "self://textures/nebula.png"
+  world = generated(seed = 1701, bounds = none, extent = unbounded)
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "example_survey_key",
+        name = "Key Light",
+        position = (-600, 500, 600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    variable_set(key = "contacts", expression = term(factor(literal(number(0)))))
+    objective(id = "survey_contact", text = "Mark the first contact in the survey sphere.")
+    create_scenario_area(
+      id = "survey",
+      name = "Survey Sphere",
+      position = (-64000, 0, 12000),
+      rotation = (0, 0, 0, 1),
+      radius = 1000,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Player Spaceship",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "hull_front",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_rear",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "example/plated_hull_section"),
+            },
+            {
+              id = "thruster",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "turret",
+              position = (0, 0, -0.75),
+              rotation = (-0.70710677, 0, 0, 0.70710677),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          presentation = {},
+        ),
+        controller = player(input_mapping = { turret = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "survey")
+    objective_marker_attach(target_id = "$other_id", label = "CONTACT")
+    variable_set(
+      key = "contacts",
+      expression = add(factor(name("contacts")), term(factor(literal(number(1))))),
+    )
+    objective_complete(id = "survey_contact")
+  }
+  on OnDestroyed once {
+    filter entity(id = "player_spaceship")
+    outcome(kind = defeat, message = "Survey ship lost.")
+  }
+}
+
+// 10. STATION. A station is a name and its sections: a collar to dock at and a
+// controller, no drive. It holds the root research nodes. A spawn names its
+// style, stock and credits (see `example/prospect`).
+station example/outpost {
+  name = "Outpost (Example Mod)"
+  sections = [
+    { id = "plate_0", section = base/reinforced_hull_section, pos = (0, 0, 0) },
+    { id = "plate_1", section = base/reinforced_hull_section, pos = (1, 0, 0) },
+    { id = "plate_2", section = base/reinforced_hull_section, pos = (0, 0, 1) },
+    { id = "plate_3", section = base/reinforced_hull_section, pos = (1, 0, 1) },
+    { id = "bridge", section = base/basic_controller_section, pos = (0, 1, 0) },
+    { id = "collar", section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+  ]
+}
+
+// 11. START ROLE. One row in the New Game list: the ship, its style, the
+// starting cargo and a charter of job steps.
+start_role example/surveyor {
+  name = "Surveyor (Example Mod)"
+  icon = container
+  description = "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need."
+  lore = "Survey crews map the rock fields and sell the data cores to any station that pays."
+  ship = base/light_freighter
+  style = base/civilian
+  cargo {
+    credits = 1500
+    items = [
+      { item = base/Rations, qty = 20 },
+      { item = example/survey_core, qty = 10 },
+    ]
+  }
+  goal {
+    title = "Survey runs"
+    steps = [2 x base/freight_delivery, 1 x base/first_station]
+  }
+}
+
+// 12. ENCOUNTER. A boat that may hail the player in the open world and ask
+// for supplies.
+encounter example/survey_call {
+  weight = 1
+  player_filter = any
+  kind = hail(supply, "Survey boat calling any ship. Our stores are empty. Can you spare some?")
+}
+
+// 13. RECIPES. The base id replaces the base recipe; the new id adds one.
+// A section output goes to the Hull pane.
+recipe base/assemble_reinforced_hull_section {
+  inputs {
+    base/Frame = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/reinforced_hull_section = 1
+  }
+}
+
+recipe example/assemble_example_plated_hull_section {
+  inputs {
+    base/Frame = 1
+    base/Panel = 2
+  }
+  outputs {
+    section example/plated_hull_section = 1
+  }
+}

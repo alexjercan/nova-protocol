@@ -65,10 +65,9 @@ pub(crate) struct KindRow {
 }
 
 /// Every content kind, in Assets tab order.
-pub(crate) const KINDS: [KindRow; 19] = [
+pub(crate) const KINDS: [KindRow; 18] = [
     KindRow::made("scenario", "Scenarios"),
     KindRow::made("ship", "Ships"),
-    KindRow::placed("station", "Stations"),
     KindRow::made("section", "Sections"),
     KindRow::made("campaign", "Campaigns"),
     KindRow::made("style", "Styles"),
@@ -95,18 +94,6 @@ impl KindRow {
             heading,
             opens: true,
             add: true,
-        }
-    }
-
-    /// A design only a scenario makes, from a ship marked as a station there.
-    /// It opens through that scenario. A free station design has no document
-    /// that opens it, writes it back and places it, so none is made here.
-    const fn placed(kind: &'static str, heading: &'static str) -> Self {
-        Self {
-            kind,
-            heading,
-            opens: true,
-            add: false,
         }
     }
 
@@ -482,11 +469,9 @@ impl ProjectData {
     /// world, its thumbnail. Only what the document owns is replaced.
     ///
     /// A design `id` owned and no longer writes goes, unless a spawn that stands
-    /// as authored still names it. So does, for an old save, the bare design a
-    /// spawn named before this write renamed it, unless something else still
-    /// names it. A hand-written design stays either way: a mod may publish one
-    /// for other mods to spawn.
-    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<Content>, migrating: bool, file: &str) {
+    /// as authored still names it. A hand-written design stays: a mod may
+    /// publish one for other mods to spawn.
+    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<Content>, file: &str) {
         let mut designs = Vec::new();
         let mut written = None;
         for item in lowered {
@@ -499,7 +484,7 @@ impl ProjectData {
             return;
         };
         let held = self.scenario(id).cloned();
-        let stale = self.stale_designs(id, &designs, held.as_ref(), migrating, &written);
+        let stale = self.stale_designs(id, &designs, &written);
         for held_file in &mut self.files {
             held_file
                 .items
@@ -553,33 +538,17 @@ impl ProjectData {
         &self,
         id: &str,
         fresh: &[Content],
-        held: Option<&ScenarioConfig>,
-        migrating: bool,
         written: &ScenarioConfig,
     ) -> Vec<(&'static str, String)> {
         let fresh: HashSet<&str> = fresh.iter().map(Content::id).collect();
         let is_design = |item: &&Content| matches!(item, Content::Ship(_) | Content::Station(_));
         let still = prototype_refs(&Content::Scenario(written.clone()));
-        let mut stale: Vec<(&'static str, String)> = self
-            .items()
+        self.items()
             .filter(is_design)
             .filter(|item| owned_node(id, item.id()).is_some() && !fresh.contains(item.id()))
             .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
             .map(|item| (item.kind(), item.id().to_string()))
-            .collect();
-        if let (true, Some(held)) = (migrating, held) {
-            let named = prototype_refs(&Content::Scenario(held.clone()));
-            stale.extend(
-                self.items()
-                    .filter(is_design)
-                    .filter(|item| owned_node(id, item.id()).is_none())
-                    .filter(|item| named.iter().any(|leaf| leaf == item.id()))
-                    .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
-                    .filter(|item| !self.mentioned(item.id(), id))
-                    .map(|item| (item.kind(), item.id().to_string())),
-            );
-        }
-        stale
+            .collect()
     }
 
     /// Remove the scenario `id` and the designs only it owned.
@@ -641,8 +610,6 @@ pub(crate) struct ModProject {
     /// The data as last read or written, so a save can leave alone a file
     /// nothing touched.
     pub(crate) on_disk: Option<Arc<ProjectData>>,
-    /// The scenario of an old save, until a lowering writes it the new way.
-    pub(crate) migrate: Option<String>,
     /// The template the first scenario is founded from, on the way into the
     /// editor.
     pub(crate) seed: Option<ScenarioTemplate>,
@@ -674,7 +641,6 @@ impl ModProject {
             bundle,
             data: Arc::new(data),
             on_disk: None,
-            migrate: None,
             seed: Some(seed),
         }
     }

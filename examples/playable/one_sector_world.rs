@@ -1,7 +1,7 @@
 //! one_sector_world: the example mod's one-sector generated world, to fly by hand.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod, and
-//! starts its `example_bounds` chapter the way the Scenarios list does. The
+//! starts its `example/bounds` chapter the way the Scenarios list does. The
 //! chapter authors `extent: Sectors([(x: 0, y: 0, z: 0)])` on seed 1701: the
 //! generator fills cell (0, 0, 0) as the open world would and leaves every
 //! other cell empty. The window still streams its 5x5x5 roots round the
@@ -40,8 +40,8 @@ struct Cli;
 
 /// The mod and the chapter under test, as the example mod ships them.
 const EXAMPLE_MOD: &str = "example";
-const SCENARIO: &str = "example_bounds";
-/// The seed `example_bounds` authors.
+const SCENARIO: &str = "example/bounds";
+/// The seed `example/bounds` authors.
 const SEED: u32 = 1701;
 
 /// What the sandbox is for, for the diagnostics intro.

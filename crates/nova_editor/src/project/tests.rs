@@ -14,13 +14,12 @@ use bevy::{
 };
 use nova_assets::{
     mod_cache::{self, prelude::read_mod_file},
-    mod_refs::prelude::{prototype_refs, string_leaves},
+    mod_refs::prelude::prototype_refs,
     prelude::*,
 };
 use nova_gameplay::prelude::{AssetRef, GameStates};
 use nova_modding::prelude::{
-    parse_content, serialize_content, serialize_manifest, BundleAsset, InstalledCatalog,
-    NovaModdingPlugin,
+    parse_content, serialize_content, BundleAsset, InstalledCatalog, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{EventConfig, GameScenarios, GameShipDesigns, ScenarioObjectKind};
 
@@ -30,9 +29,7 @@ use super::{
         package_files, package_name, play_faults, shown_size, unzip_bytes, zip_bytes,
         VersionBumpType,
     },
-    store::{
-        content_file, local_ids, manifest_of, read_project, renamed_copy, write_copy, write_project,
-    },
+    store::{local_ids, read_project, renamed_copy, write_copy, write_project},
     verbs::{
         add_dependency, add_scenario, delete_scenario, duplicate_scenario, lower_open_document,
         name_project, open_asset, open_project_document, remove_dependency, rename_scenario,
@@ -220,10 +217,6 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     }
     let mut found = BTreeMap::new();
     walk(Path::new("../../assets/base"), &mut found);
-    // TODO(#738): the base ships no RON station, and the editor saves a
-    // station inline in its spawn. The example mod's outpost stands for the
-    // RON kind. Remove with RON `Content::Station` (#738-4e).
-    walk(Path::new("../../assets/mods/example"), &mut found);
     assert_eq!(
         found.len(),
         KINDS.len(),
@@ -303,7 +296,7 @@ fn a_project_round_trip_keeps_every_content_kind() {
     assert_eq!(
         project.data.kind_counts().len(),
         KINDS.len(),
-        "all twelve kinds are held"
+        "every kind is held"
     );
 
     open(&mut app, project);
@@ -320,86 +313,6 @@ fn a_project_round_trip_keeps_every_content_kind() {
         read_mod_file("editor_kept", "packs/kept.content.ron"),
         Some(bytes.into_bytes()),
         "a save leaves a file nothing touched alone"
-    );
-}
-
-/// `editor_` bundles are a shipped format: one scenario under the mod's own id,
-/// designs bare. One opens as a one-scenario mod and resaves with namespaced
-/// designs, under the same scenario id, so a campaign pointing at it still works.
-#[test]
-fn an_old_editor_bundle_opens_and_resaves() {
-    let _disk = disk();
-    let mut app = project_app();
-    lower_open_document(app.world_mut());
-    let sid = open_id(&app);
-    let text = written(&data(&app))
-        .into_values()
-        .next()
-        .expect("the stock range has a file")
-        .replace(&format!("{sid}."), "")
-        .replace(&sid, "editor_old");
-    let old_ships: Vec<String> = parse_content(text.as_bytes())
-        .expect("the fixture parses")
-        .iter()
-        .filter(|item| item.kind() == "ship")
-        .map(|item| item.id().to_string())
-        .collect();
-    assert!(
-        !old_ships.is_empty() && old_ships.iter().all(|id| !id.contains('.')),
-        "the fixture is the old layout: {old_ships:?}"
-    );
-    let path = content_file("editor_old");
-    let mut old = (*data(&app)).clone();
-    old.files.truncate(1);
-    old.files[0].path.clone_from(&path);
-    let manifest = serialize_manifest(&manifest_of(&old)).expect("the manifest writes");
-    mod_cache::install_local(
-        "editor_old",
-        "0.1.0",
-        "editor_old.bundle.ron",
-        &[
-            ("editor_old.bundle.ron".to_string(), manifest.into_bytes()),
-            (path, text.into_bytes()),
-        ],
-    )
-    .expect("the old save lands");
-
-    let project = read_project("editor_old").expect("an old save opens");
-    assert_eq!(project.data.scenarios().count(), 1);
-    open(&mut app, project);
-    let ships: Vec<String> = app
-        .world_mut()
-        .query_filtered::<&NodeId, With<ShipNode>>()
-        .iter(app.world())
-        .map(|id| id.0.clone())
-        .collect();
-    assert!(
-        old_ships.iter().all(|id| ships.contains(id)),
-        "{old_ships:?} in {ships:?}"
-    );
-
-    edit_name(&mut app, "Resaved");
-    save_project(app.world_mut());
-
-    let saved = read_project("editor_old").expect("the resave reads back");
-    assert_eq!(
-        saved
-            .data
-            .scenario("editor_old")
-            .expect("the id stands")
-            .name,
-        "Resaved"
-    );
-    let designs: Vec<&str> = saved
-        .data
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(Content::id)
-        .collect();
-    assert!(!designs.is_empty());
-    assert!(
-        designs.iter().all(|id| id.starts_with("editor_old.")),
-        "no bare design is left to collide: {designs:?}"
     );
 }
 
@@ -1194,30 +1107,6 @@ fn a_package_zip_extracted_merges_through_register_bundles() {
     }
 }
 
-/// The stock range as the one-scenario layout saved it, under `editor_old`.
-/// `bare` leaves its designs without the scenario in front, as the old layout
-/// wrote them; otherwise they stand as a resave of that layout left them.
-fn old_layout(app: &mut App, bare: bool) -> ProjectData {
-    lower_open_document(app.world_mut());
-    let sid = open_id(app);
-    let mut text = written(&data(app))
-        .into_values()
-        .next()
-        .expect("the stock range has a file");
-    if bare {
-        text = text.replace(&format!("{sid}."), "");
-    }
-    let items = parse_content(text.replace(&sid, "editor_old").as_bytes()).expect("it parses");
-    let mut old = (*data(app)).clone();
-    old.open = None;
-    old.files = vec![ContentFile {
-        path: content_file("editor_old"),
-        items: items.into_iter().map(Arc::new).collect(),
-        kept: Default::default(),
-    }];
-    old
-}
-
 /// A spawn that stands as authored may name a design no node writes any more:
 /// the design stays while the spawn needs it.
 #[test]
@@ -1230,94 +1119,11 @@ fn a_design_a_kept_spawn_names_outlives_its_node() {
     let designs = prototype_refs(&Content::Scenario(scenario.clone()));
     assert!(!designs.is_empty(), "the stock range spawns its designs");
 
-    held.absorb(&sid, vec![Content::Scenario(scenario)], false, "unused");
+    held.absorb(&sid, vec![Content::Scenario(scenario)], "unused");
 
     for design in designs {
         assert!(held.item("ship", &design).is_some(), "{design} stands");
     }
-}
-
-/// How many times `id` stands as a whole string in `item`.
-fn times_named(item: &Content, id: &str) -> usize {
-    string_leaves(item)
-        .iter()
-        .filter(|leaf| *leaf == id)
-        .count()
-}
-
-/// The old layout gave a design and its spawn one id. A copy moves the design:
-/// the spawn and the handlers that name it keep theirs, or a reopened copy
-/// answers to neither and the handlers go.
-#[test]
-fn a_copy_of_an_old_save_keeps_its_spawn_ids_and_its_handlers() {
-    let _disk = disk();
-    let mut app = project_app();
-    let old = old_layout(&mut app, true);
-    let held = Content::Scenario(old.scenario("editor_old").expect("it stands").clone());
-    let ships: Vec<String> = old
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(|item| item.id().to_string())
-        .collect();
-    assert!(!ships.is_empty());
-
-    let copy = renamed_copy(&old, "editor_old", "copied", "Copied").expect("it copies");
-
-    let scenario = copy.scenarios().next().expect("the scenario came").clone();
-    let to = scenario.id.clone();
-    let events = scenario.events.len();
-    let moved = Content::Scenario(scenario);
-    let refs = prototype_refs(&moved);
-    for ship in &ships {
-        let design = format!("{to}.{ship}");
-        assert!(
-            copy.item("ship", &design).is_some(),
-            "{design} is the design"
-        );
-        assert!(refs.contains(&design), "{design} is what the spawn names");
-        let spawned = prototype_refs(&held)
-            .iter()
-            .filter(|id| *id == ship)
-            .count();
-        assert_eq!(
-            times_named(&moved, ship),
-            times_named(&held, ship) - spawned,
-            "every other mention of {ship} stands"
-        );
-    }
-
-    write_copy("editor_copied", &copy, "editor_copied").expect("it writes");
-    open(&mut app, read_project("editor_copied").expect("it reads"));
-    lower_open_document(app.world_mut());
-    let lowered = data(&app);
-    let reopened = lowered.scenario(&to).expect("the copy opens");
-    assert_eq!(reopened.events.len(), events, "no handler was dropped");
-}
-
-/// A resaved old layout still answers to [`is_old_save`], and its designs are
-/// not bare any more: they move once.
-#[test]
-fn a_copy_of_a_resaved_old_layout_moves_its_designs_once() {
-    let mut app = project_app();
-    let old = old_layout(&mut app, false);
-    assert!(old.items().any(|item| item.id().starts_with("editor_old.")));
-
-    let copy = renamed_copy(&old, "editor_old", "copied", "Copied").expect("it copies");
-
-    let to = copy.scenarios().next().expect("it came").id.clone();
-    let designs: Vec<&str> = copy
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(Content::id)
-        .collect();
-    assert!(!designs.is_empty());
-    assert!(
-        designs.iter().all(|id| {
-            id.strip_prefix(&format!("{to}."))
-                .is_some_and(|node| !node.contains('.'))
-        }),
-        "{designs:?}"
-    );
 }
 
 /// An unfinished block lowers to nothing, so a step that lowers and rebuilds
@@ -1538,7 +1344,6 @@ fn hand_written_mods() -> Vec<ModProject> {
             bundle,
             on_disk: Some(Arc::clone(&data)),
             data,
-            migrate: None,
             seed: None,
         }
     })
@@ -1583,7 +1388,6 @@ fn open_scenario(app: &mut App, project: &ModProject, id: &str) {
         id: project.id.clone(),
         namespace: project.namespace.clone(),
         bundle: project.bundle.clone(),
-        migrate: None,
         seed: None,
     };
     project.edit().open = Some(OpenAsset::scenario(id.to_string()));
@@ -1634,7 +1438,6 @@ fn with_a_layout(project: &ModProject) -> ModProject {
         bundle: project.bundle.clone(),
         on_disk: Some(Arc::clone(&data)),
         data,
-        migrate: None,
         seed: None,
     }
 }

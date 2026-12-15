@@ -6,6 +6,7 @@
 //! cargo run content gen
 //! cargo run content lint [--target <mod-dir-or-id>] \
 //!     [--report <path>] [--format md|html]
+//! cargo run content migrate --target <mod-dir-or-id>
 //! ```
 //!
 //! - `gen` writes the builder-backed base content files: the
@@ -34,6 +35,10 @@
 //!   stale ack); CI runs the same walks via the `content_lint_gate` and
 //!   `balance_audit_gate` tests.
 //!
+//! - `migrate` moves one RON mod to `.nova` in place, once
+//!   ([`crate::migrate`]): the runtime refuses RON gameplay. It prints what it
+//!   wrote, deleted and dropped; lint the mod after it.
+//!
 //! A NATIVE tool over the repo's content tree: `gen` writes files through
 //! `storage::write_atomic`, which is native-only by design - hence the
 //! `cfg(not(target_arch = "wasm32"))` on this module, which keeps it out of
@@ -48,7 +53,7 @@ use crate::content_report::ContentReport;
 #[derive(Parser)]
 #[command(
     name = "content",
-    about = "Author and validate Nova Protocol content (gen/lint)."
+    about = "Author and validate Nova Protocol content (gen/lint/migrate)."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -77,6 +82,13 @@ enum Command {
         #[arg(long, value_enum)]
         format: Option<ReportFormat>,
     },
+    /// Move one RON mod's gameplay to `.nova`, in place. The runtime refuses
+    /// RON gameplay, so a mod made before `.nova` runs this once.
+    Migrate {
+        /// A mod directory (the dir name is the mod id) or an in-repo id.
+        #[arg(long)]
+        target: String,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -97,6 +109,7 @@ pub fn main(args: &[OsString]) -> ExitCode {
             report,
             format,
         } => run_lint(target.as_deref(), report, format),
+        Command::Migrate { target } => run_migrate(&target),
     }
 }
 
@@ -111,6 +124,31 @@ fn run_gen() -> ExitCode {
         println!("wrote {}", path.display());
     }
     ExitCode::SUCCESS
+}
+
+fn run_migrate(target: &str) -> ExitCode {
+    let Some(dir) = crate::migrate::resolve(target) else {
+        eprintln!("content migrate: no mod named '{target}'");
+        return ExitCode::FAILURE;
+    };
+    match crate::migrate::migrate_dir(&dir) {
+        Ok(migration) => {
+            for path in &migration.written {
+                println!("wrote {path}");
+            }
+            for path in &migration.removed {
+                println!("deleted {path}");
+            }
+            for note in &migration.notes {
+                println!("note: {note}");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("content migrate: {}: {error}", dir.display());
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_lint(

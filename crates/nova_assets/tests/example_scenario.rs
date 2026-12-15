@@ -328,10 +328,7 @@ fn mod_catalog_lists_installed_mods_metadata() {
         "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
         "example's description comes from its bundle meta (the catalog has none)"
     );
-    assert_eq!(
-        mods[1].meta.version, "1.10.0",
-        "bundle meta version decodes"
-    );
+    assert_eq!(mods[1].meta.version, "2.0.0", "bundle meta version decodes");
     assert_eq!(mods[1].meta.author, "Nova Protocol");
 }
 
@@ -509,7 +506,7 @@ fn catalog_loads_and_base_only_merges_by_default() {
         );
     }
     assert!(
-        !scenarios.contains_key("example_arena"),
+        !scenarios.contains_key("example/arena"),
         "the example mod's scenario must NOT be registered while it is disabled"
     );
 }
@@ -659,7 +656,7 @@ fn enabling_example_overrides_a_section_and_adds_a_scenario() {
     );
 
     assert!(
-        scenarios.contains_key("example_arena"),
+        scenarios.contains_key("example/arena"),
         "the enabled example mod's scenario must be registered"
     );
     assert!(
@@ -700,7 +697,7 @@ fn toggling_enabled_mods_remerges_live() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("example_arena"),
+            .contains_key("example/arena"),
         "example disabled -> its scenario absent"
     );
 
@@ -713,7 +710,7 @@ fn toggling_enabled_mods_remerges_live() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("example_arena"),
+            .contains_key("example/arena"),
         "enabling example must re-merge live and register its scenario"
     );
     assert_eq!(
@@ -745,68 +742,6 @@ fn catalog_untyped_load_resolves_the_loader() {
         &asset_server,
         handle.id().untyped(),
         "the untyped mods catalog",
-    );
-}
-
-/// Lower-level proof of the overlay itself: load the base and example bundles
-/// directly, flatten to `Content`, and run the pure `merge_bundles` with the
-/// mod after the base. Complements the system-level tests above by pinning the
-/// merge core independent of the catalog/EnabledMods plumbing.
-#[test]
-fn merge_bundles_overlays_example_over_base() {
-    let mut app = headless_app();
-    let asset_server = app.world().resource::<AssetServer>().clone();
-    let base: Handle<BundleAsset> = asset_server.load("base/base.bundle.ron");
-    let example: Handle<BundleAsset> = asset_server.load("mods/example/example.bundle.ron");
-    wait_recursive_loaded(
-        &mut app,
-        &asset_server,
-        base.id().untyped(),
-        "the base bundle",
-    );
-    wait_recursive_loaded(
-        &mut app,
-        &asset_server,
-        example.id().untyped(),
-        "the example bundle",
-    );
-
-    let bundles = app.world().resource::<Assets<BundleAsset>>();
-    let contents = app.world().resource::<Assets<ContentAsset>>();
-    let flatten = |bundle: &Handle<BundleAsset>| -> Vec<Content> {
-        bundles
-            .get(bundle)
-            .expect("bundle loaded")
-            .content
-            .iter()
-            .flat_map(|h| contents.get(h).expect("content loaded").0.iter().cloned())
-            .collect()
-    };
-    let base_items = flatten(&base);
-    let example_items = flatten(&example);
-
-    let outcome = nova_assets::merge_bundles([base_items.iter(), example_items.iter()]);
-    assert!(
-        outcome.conflicts.is_empty(),
-        "clean data has no intra-bundle conflicts: {:?}",
-        outcome.conflicts
-    );
-    let hull = outcome
-        .sections
-        .iter()
-        .find(|s| s.base.id == "base/reinforced_hull_section")
-        .expect("the overridden section is present");
-    assert_eq!(
-        hull.base.health, 400.0,
-        "the mod's section overlays the base"
-    );
-    assert!(
-        outcome.scenarios.contains_key("example_arena"),
-        "the mod's new scenario is added"
-    );
-    assert!(
-        outcome.scenarios.contains_key("base/tutorial"),
-        "a base scenario remains after overlay"
     );
 }
 
@@ -1046,7 +981,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
 /// catalog-only item are proven in `nova_interface` and `nova_ship`.
 #[test]
 fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
-    let core = ItemDesignId::from("example_survey_core");
+    let core = ItemDesignId::from("example/survey_core");
 
     let base_items = merged_app(&["base"])
         .world()
@@ -1074,7 +1009,7 @@ fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
     // The arena's authored `player_spaceship` spawn carries the stock this test moves.
     let scenarios = app.world().resource::<GameScenarios>().clone();
     let arena = scenarios
-        .get("example_arena")
+        .get("example/arena")
         .expect("the example mod's scenario is registered");
     let stock = arena
         .events

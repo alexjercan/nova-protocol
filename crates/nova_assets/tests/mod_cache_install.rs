@@ -783,7 +783,7 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
         .expect("register bundles");
     let scenarios = app.world().resource::<GameScenarios>();
     assert!(
-        scenarios.contains_key("example_arena"),
+        scenarios.contains_key("example/arena"),
         "the SHIPPED example bundle merges as usual"
     );
     assert!(

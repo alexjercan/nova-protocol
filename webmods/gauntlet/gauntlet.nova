@@ -1,0 +1,501 @@
+scenario gauntlet/run {
+  name = "Gauntlet Run"
+  description = "A parkour course: thread six gates through asteroid slaloms and a gravity well, START to FINISH. Fly clean or wreck."
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/gauntlet_run.png"
+  watches = [{ variable = "scenario_elapsed", query = scenario(property = elapsed) }]
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_key",
+        name = "Key Light",
+        position = (-600, 500, 600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_rim",
+        name = "Rim Light",
+        position = (300, 400, -800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_fill",
+        name = "Fill Light",
+        position = (700, -200, 400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, 0),
+        ),
+      ),
+    )
+    debug_message(message = "Gauntlet Run 2.0 loaded from the mod portal.")
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Player Spaceship",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_start",
+        name = "Gauntlet Start",
+        position = (0, 0, -400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "START",
+        radius = 20,
+        color = srgba(red = 0.2, green = 1, blue = 0.4, alpha = 1),
+        area_radius = 250,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_1",
+        name = "Gauntlet Gate 1",
+        position = (300, 80, -1150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 1",
+        radius = 20,
+        color = srgba(red = 1, green = 0.85, blue = 0.2, alpha = 1),
+        area_radius = 200,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_2",
+        name = "Gauntlet Gate 2",
+        position = (-250, -60, -1950),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 2",
+        radius = 20,
+        color = srgba(red = 1, green = 0.8, blue = 0.2, alpha = 1),
+        area_radius = 200,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_3",
+        name = "Gauntlet Gate 3",
+        position = (200, 120, -2800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 3",
+        radius = 20,
+        color = srgba(red = 1, green = 0.75, blue = 0.2, alpha = 1),
+        area_radius = 180,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_4",
+        name = "Gauntlet Gate 4",
+        position = (-180, -40, -3650),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 4",
+        radius = 20,
+        color = srgba(red = 1, green = 0.7, blue = 0.2, alpha = 1),
+        area_radius = 180,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_5",
+        name = "Gauntlet Gate 5",
+        position = (280, -100, -4500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 5",
+        radius = 20,
+        color = srgba(red = 1, green = 0.6, blue = 0.2, alpha = 1),
+        area_radius = 160,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_gate_6",
+        name = "Gauntlet Gate 6",
+        position = (-220, 140, -5350),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "GATE 6",
+        radius = 20,
+        color = srgba(red = 1, green = 0.5, blue = 0.2, alpha = 1),
+        area_radius = 160,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gauntlet_finish",
+        name = "Gauntlet Finish",
+        position = (0, 0, -6150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "FINISH",
+        radius = 25,
+        color = srgba(red = 1, green = 0.3, blue = 0.3, alpha = 1),
+        area_radius = 280,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_1",
+        name = "Course Rock 1",
+        position = (360, 120, -1500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 15,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_2",
+        name = "Course Rock 2",
+        position = (-340, -100, -2400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_3",
+        name = "Course Rock 3",
+        position = (300, 240, -2380),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_4",
+        name = "Course Rock 4",
+        position = (-360, 180, -3220),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_5",
+        name = "Course Rock 5",
+        position = (360, -60, -3200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    scatter_objects(
+      id_prefix = "gwall_",
+      count = 22,
+      seed = 433757350076153856,
+      region = box(min = (720, -450, -5000), max = (1350, 450, -2500)),
+      template = {
+        base = {
+          id = "gwall_",
+          name = "Belt Wall Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          radius = 15,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (15, 30),
+      asteroid_kinds = [("rock", 1)],
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_6",
+        name = "Course Rock 6",
+        position = (380, 100, -4050),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 25,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_7",
+        name = "Course Rock 7",
+        position = (-340, -220, -4100),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "rock_8",
+        name = "Course Rock 8",
+        position = (-440, 220, -5750),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gravity_well",
+        name = "Belt Planetoid",
+        position = (-580, 120, -4900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 100, planet_type = barren_rock, seed = 526656746, mass = 1900),
+    )
+    variable_set(key = "gate", expression = term(factor(literal(number(1)))))
+    variable_set(key = "crash", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "run_timer",
+      variable = "scenario_elapsed",
+      format = time,
+      label = "TIME",
+      visible = true,
+    )
+    create_scenario_area(
+      id = "graze_slalom",
+      name = "Slalom Graze Zone",
+      position = (300, 240, -2380),
+      rotation = (0, 0, 0, 1),
+      radius = 160,
+    )
+    create_scenario_area(
+      id = "graze_hazard",
+      name = "Hazard Graze Zone",
+      position = (380, 100, -4050),
+      rotation = (0, 0, 0, 1),
+      radius = 180,
+    )
+    create_scenario_area(
+      id = "graze_well",
+      name = "Planetoid Graze Zone",
+      position = (-580, 120, -4900),
+      rotation = (0, 0, 0, 1),
+      radius = 300,
+    )
+    objective(
+      id = "gate_1",
+      text = "Thread GATE 1. Hold [W] to burn, tap [G] to GOTO the marked gate.",
+    )
+    objective_marker_attach(target_id = "gauntlet_gate_1", label = "GATE 1")
+    hint_emphasis_set(verb = "GOTO")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_1", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(1))))))
+    objective_complete(id = "gate_1")
+    variable_set(key = "gate", expression = term(factor(literal(number(2)))))
+    objective_marker_detach(target_id = "gauntlet_gate_1")
+    objective_marker_attach(target_id = "gauntlet_gate_2", label = "GATE 2")
+    objective(
+      id = "gate_2",
+      text = "GATE 2 is off to your other side - roll and steer through it.",
+    )
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_2", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(2))))))
+    objective_complete(id = "gate_2")
+    variable_set(key = "gate", expression = term(factor(literal(number(3)))))
+    objective_marker_detach(target_id = "gauntlet_gate_2")
+    objective_marker_attach(target_id = "gauntlet_gate_3", label = "GATE 3")
+    objective(
+      id = "gate_3",
+      text = "Into the belt - GATE 3. Thread the rocks, do not kiss them.",
+    )
+    set_skybox(cubemap = "dep://base/textures/cubemap_alt.png")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_3", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(3))))))
+    objective_complete(id = "gate_3")
+    variable_set(key = "gate", expression = term(factor(literal(number(4)))))
+    objective_marker_detach(target_id = "gauntlet_gate_3")
+    objective_marker_attach(target_id = "gauntlet_gate_4", label = "GATE 4")
+    objective(id = "gate_4", text = "GATE 4 - tight left through the debris. Hold your line.")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_4", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(4))))))
+    objective_complete(id = "gate_4")
+    variable_set(key = "gate", expression = term(factor(literal(number(5)))))
+    objective_marker_detach(target_id = "gauntlet_gate_4")
+    objective_marker_attach(target_id = "gauntlet_gate_5", label = "GATE 5")
+    objective(
+      id = "gate_5",
+      text = "GATE 5 ahead - and a planetoid's pull off to port. Sling or avoid.",
+    )
+    set_skybox(cubemap = "dep://base/textures/cubemap_alt.png")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_5", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(5))))))
+    objective_complete(id = "gate_5")
+    variable_set(key = "gate", expression = term(factor(literal(number(6)))))
+    objective_marker_detach(target_id = "gauntlet_gate_5")
+    objective_marker_attach(target_id = "gauntlet_gate_6", label = "GATE 6")
+    objective(id = "gate_6", text = "GATE 6 - break hard around the well's pull.")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_gate_6", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(6))))))
+    objective_complete(id = "gate_6")
+    variable_set(key = "gate", expression = term(factor(literal(number(7)))))
+    objective_marker_detach(target_id = "gauntlet_gate_6")
+    objective_marker_attach(target_id = "gauntlet_finish", label = "FINISH")
+    objective(id = "finish", text = "Home stretch - cross the FINISH gate.")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_finish", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(7))))))
+    objective_complete(id = "finish")
+    objective_marker_detach(target_id = "gauntlet_finish")
+    hint_emphasis_clear(verb = "GOTO")
+    variable_set(key = "gate", expression = term(factor(literal(number(8)))))
+    objective(id = "course_done", text = "Course complete - check your time.")
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_finish", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(8)))))),
+           expression(equal(term(factor(name("crash"))), term(factor(literal(number(0))))))
+    outcome(
+      kind = victory,
+      message = "CLEAN RUN. Not a scratch on the belt - your time stands on the clock.",
+    )
+  }
+  on OnEnter {
+    filter entity(id = "gauntlet_finish", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(8)))))),
+           expression(greater_than(term(factor(name("crash"))), term(factor(literal(number(0))))))
+    outcome(
+      kind = victory,
+      message = "You ran the gauntlet. You kissed the rocks on the way - your time stands, but fly it clean next run.",
+    )
+  }
+  on OnEnter {
+    filter entity(id = "graze_slalom", other_id = "player_spaceship"),
+           expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+    variable_set(
+      key = "crash",
+      expression = add(factor(name("crash")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnEnter {
+    filter entity(id = "graze_hazard", other_id = "player_spaceship"),
+           expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+    variable_set(
+      key = "crash",
+      expression = add(factor(name("crash")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnEnter {
+    filter entity(id = "graze_well", other_id = "player_spaceship"),
+           expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+    variable_set(
+      key = "crash",
+      expression = add(factor(name("crash")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDestroyed {
+    filter entity(id = "player_spaceship"),
+           expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+    outcome(
+      kind = defeat,
+      message = "You wore your hull down to nothing on the belt. Line it up and run it again.",
+    )
+    next_scenario(scenario_id = "gauntlet/run", linger = true)
+  }
+}

@@ -48,11 +48,10 @@ pub(crate) fn owner_scenario(data: &ProjectData, id: &str) -> Option<String> {
 pub(crate) fn lift_ship_document(
     data: &ProjectData,
     open: &OpenAsset,
-    old_save: impl Fn(&str) -> bool,
 ) -> Result<LiftedShip, String> {
     if let Some(scenario) = owner_scenario(data, &open.id) {
         let node = node_of_design(&scenario, &open.id).to_string();
-        let lifted = lift_scenario(data.items(), &scenario, old_save(&scenario))
+        let lifted = lift_scenario(data.items(), &scenario)
             .ok_or_else(|| format!("{scenario} is not in this mod"))?;
         let mut ship = lifted
             .ships

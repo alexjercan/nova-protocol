@@ -988,7 +988,7 @@ A prospecting berth that wants one of each:
 ),
 ```
 
-The example mod's `example_prospect` scenario runs all but `OnRebuilt`,
+The example mod's `example/prospect` scenario runs all but `OnRebuilt`,
 `OnAdded`, `OnEscortHired`, `OnStationBought`, `OnStripped`, `OnStored` and
 `OnWithdrawn`.
 

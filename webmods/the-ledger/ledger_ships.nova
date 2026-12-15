@@ -1,0 +1,70 @@
+ship the_ledger/racer {
+  name = "Racer Yacht"
+  sections = [
+    { id = "engine_starboard", section = the_ledger/racer_engine_starboard, pos = (0.655, 0.570945, 1.512835) },
+    { id = "engine_port", section = the_ledger/racer_engine_port, pos = (-0.655, 0.570945, 1.512835) },
+    { id = "wing_starboard", section = the_ledger/racer_wing_starboard, pos = (0.805, 0.5, 0.11783552) },
+    { id = "wing_port", section = the_ledger/racer_wing_port, pos = (-0.805, 0.5, 0.11783552) },
+    { id = "nose", section = the_ledger/racer_nose, pos = (0, 0.611325, -1.512835) },
+    { id = "tail", section = the_ledger/racer_tail, pos = (0, 0.85, 1.6128349) },
+    { id = "fuselage", section = the_ledger/racer_fuselage, pos = (0, 0.7, 0.100000024) },
+  ]
+}
+
+ship the_ledger/cargob {
+  name = "CargoB Hauler"
+  sections = [
+    { id = "engine_starboard", section = the_ledger/cargob_engine_starboard, pos = (1.005, 0.7, 2) },
+    { id = "engine_port", section = the_ledger/cargob_engine_port, pos = (-1.005, 0.7, 2) },
+    { id = "pod_starboard", section = the_ledger/cargob_pod_starboard, pos = (1.0550001, 0.7, -0.5) },
+    { id = "pod_port", section = the_ledger/cargob_pod_port, pos = (-1.0550001, 0.7, -0.5) },
+    { id = "nose", section = the_ledger/cargob_nose, pos = (0, 1, -1.75) },
+    { id = "tail", section = the_ledger/cargob_tail, pos = (0, 0.65, 2) },
+    { id = "fuselage", section = the_ledger/cargob_fuselage, pos = (0, 0.9, 0.25) },
+    { id = "turret_starboard", section = the_ledger/ledger_pdc, pos = (1.55, 1.2, 0) },
+    { id = "turret_port", section = the_ledger/ledger_pdc, pos = (-1.55, 1.2, 0) },
+  ]
+}
+
+ship the_ledger/cargob_lance {
+  name = "CargoB Hauler (Lance)"
+  sections = [
+    { id = "engine_starboard", section = the_ledger/cargob_engine_starboard, pos = (1.005, 0.7, 2) },
+    { id = "engine_port", section = the_ledger/cargob_engine_port, pos = (-1.005, 0.7, 2) },
+    { id = "pod_starboard", section = the_ledger/cargob_pod_starboard_lance, pos = (1.0550001, 0.7, -0.5) },
+    { id = "pod_port", section = the_ledger/cargob_pod_port_lance, pos = (-1.0550001, 0.7, -0.5) },
+    { id = "nose", section = the_ledger/cargob_nose, pos = (0, 1, -1.75) },
+    { id = "tail", section = the_ledger/cargob_tail, pos = (0, 0.65, 2) },
+    { id = "fuselage", section = the_ledger/cargob_fuselage, pos = (0, 0.9, 0.25) },
+    { id = "turret_starboard", section = the_ledger/ledger_pdc, pos = (1.55, 1.2, 0) },
+    { id = "turret_port", section = the_ledger/ledger_pdc, pos = (-1.55, 1.2, 0) },
+  ]
+}
+
+ship the_ledger/cargoa {
+  name = "CargoA Corvette"
+  sections = [
+    { id = "engine_starboard", section = the_ledger/cargoa_engine_starboard, pos = (1.205, 0.6, 1.975) },
+    { id = "engine_port", section = the_ledger/cargoa_engine_port, pos = (-1.205, 0.6, 1.975) },
+    { id = "pod_starboard", section = the_ledger/cargoa_pod_starboard, pos = (1.205, 0.7, 0.47500002) },
+    { id = "pod_port", section = the_ledger/cargoa_pod_port, pos = (-1.205, 0.7, 0.47500002) },
+    { id = "nose", section = the_ledger/cargoa_nose, pos = (0, 0.8, -1.8) },
+    { id = "tail", section = the_ledger/cargoa_tail, pos = (0, 0.5875, 1.975) },
+    { id = "fuselage", section = the_ledger/cargoa_fuselage, pos = (0, 0.8, 0.17500001) },
+    { id = "turret_starboard", section = the_ledger/ledger_pdc, pos = (0.95, 0.8, -1.8), rot = (0, 0, -90) },
+    { id = "turret_port", section = the_ledger/ledger_pdc, pos = (-0.95, 0.8, -1.8), rot = (0, 0, 90) },
+  ]
+}
+
+ship the_ledger/ledger_freighter {
+  name = "Light Freighter"
+  sections = [
+    { id = "engine_starboard", section = the_ledger/cargoa_engine_starboard, pos = (1.205, 0.6, 1.975) },
+    { id = "engine_port", section = the_ledger/cargoa_engine_port, pos = (-1.205, 0.6, 1.975) },
+    { id = "pod_starboard", section = the_ledger/cargoa_pod_starboard, pos = (1.205, 0.7, 0.47500002) },
+    { id = "pod_port", section = the_ledger/cargoa_pod_port, pos = (-1.205, 0.7, 0.47500002) },
+    { id = "nose", section = the_ledger/cargoa_nose, pos = (0, 0.8, -1.8) },
+    { id = "tail", section = the_ledger/cargoa_tail, pos = (0, 0.5875, 1.975) },
+    { id = "fuselage", section = the_ledger/cargoa_fuselage, pos = (0, 0.8, 0.17500001) },
+  ]
+}

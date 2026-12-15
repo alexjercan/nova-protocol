@@ -231,7 +231,7 @@ events: [
 Rules the content lint checks: the radius may not exceed 80,000 m, the half
 edge of the streamed window (Error); no handler may spawn its own object or
 area named `bounds` (Error); a `bounds` that no `OnExit` handler reads does
-nothing and is a Warning. The example mod's `example_bounds` is the copyable
+nothing and is a Warning. The example mod's `example/bounds` is the copyable
 instance: one sector, cell (0, 0, 0).
 
 ### Interface

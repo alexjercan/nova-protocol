@@ -201,7 +201,6 @@ pub(crate) fn absorb_document(world: &mut World) {
             .map_or_else(String::new, |settings| settings.name.clone());
         mint_scenario_id(project, &name)
     });
-    let migrating = project.migrate.as_deref() == Some(id.as_str());
     let file = project.default_file();
     let items = match world.run_system_cached_with(lowered_items, id.clone()) {
         Ok(items) => items,
@@ -212,11 +211,8 @@ pub(crate) fn absorb_document(world: &mut World) {
     };
     let mut project = world.resource_mut::<ModProject>();
     let data = project.edit();
-    data.absorb(&id, items, migrating, &file);
+    data.absorb(&id, items, &file);
     data.open = Some(OpenAsset::scenario(id));
-    if migrating {
-        project.migrate = None;
-    }
 }
 
 /// Refuse `verb` while the document holds a block the file cannot spell, and
@@ -258,15 +254,13 @@ pub(crate) fn refused_by_gaps(world: &mut World, verb: &str) -> bool {
 /// Bring the project up to date with the document. Not a step, and a no-op when
 /// nothing changed since the last time.
 pub(crate) fn lower_open_document(world: &mut World) {
-    let Some(project) = world.get_resource::<ModProject>() else {
+    if !world.contains_resource::<ModProject>() {
         return;
-    };
-    let migrating =
-        project.migrate.is_some() && project.migrate.as_deref() == project.data.open_scenario();
+    }
     let has_document = world
         .get_resource::<EditContext>()
         .is_some_and(|context| context.scenario().is_some());
-    if !has_document || (!migrating && document_is_lowered(world)) {
+    if !has_document || document_is_lowered(world) {
         return;
     }
     absorb_document(world);
@@ -287,18 +281,14 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
         selected.set(None);
     }
     let scenario_id = open.filter(|open| open.is_scenario()).map(|open| &open.id);
-    let lifted = world.get_resource::<ModProject>().and_then(|project| {
-        let id = scenario_id?;
-        let old_save = project.migrate.as_ref() == Some(id);
-        lift_scenario(project.data.items(), id, old_save)
-    });
+    let lifted = world
+        .get_resource::<ModProject>()
+        .and_then(|project| lift_scenario(project.data.items(), scenario_id?));
     let ship = open
         .filter(|open| is_ship_kind(open.kind))
         .and_then(|open| {
             let project = world.get_resource::<ModProject>()?;
-            let migrate = project.migrate.clone();
-            let old_save = |id: &str| migrate.as_deref() == Some(id);
-            match lift_ship_document(&project.data, open, old_save) {
+            match lift_ship_document(&project.data, open) {
                 Ok(ship) => Some(ship),
                 Err(fault) => {
                     error!("editor: {} did not open: {fault}", open.id);
@@ -479,8 +469,7 @@ pub(crate) fn open_asset(world: &mut World, kind: &'static str, id: &str) {
     lower_open_document(world);
     let project = world.resource::<ModProject>();
     let fault = if is_ship_kind(kind) {
-        let migrate = project.migrate.clone();
-        lift_ship_document(&project.data, &wanted, |id| migrate.as_deref() == Some(id)).err()
+        lift_ship_document(&project.data, &wanted).err()
     } else {
         project
             .data
@@ -536,7 +525,7 @@ pub(crate) fn go_back(world: &mut World) {
             continue;
         }
         let gone = if is_ship_kind(open.kind) {
-            lift_ship_document(&project.data, &open, |_| false).is_err()
+            lift_ship_document(&project.data, &open).is_err()
         } else {
             project.data.item(open.kind, &open.id).is_none()
         };

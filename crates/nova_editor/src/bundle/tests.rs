@@ -30,7 +30,7 @@ fn lift_content(items: &[Content]) -> Option<LiftedDocument> {
         Content::Scenario(scenario) => Some(scenario.id.clone()),
         _ => None,
     })?;
-    lift_scenario(items.iter(), id.as_str(), true)
+    lift_scenario(items.iter(), id.as_str())
 }
 
 fn section(id: &str) -> SpaceshipSectionConfig {
@@ -42,10 +42,11 @@ fn section(id: &str) -> SpaceshipSectionConfig {
     }
 }
 
-fn design(id: &str) -> Content {
+/// The design scenario [`SAVED_ID`] owns for its node `node`.
+fn design(node: &str) -> Content {
     Content::Ship(ShipDesignPrototype {
-        id: id.into(),
-        name: id.to_string(),
+        id: design_id(SAVED_ID, node).as_str().into(),
+        name: node.to_string(),
         design: ShipDesign {
             sections: vec![section("hull_1")],
             ..default()
@@ -120,7 +121,7 @@ fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
         design("ship_1"),
         scenario(vec![spawn(instance(
             "player_spaceship",
-            ShipDesignSource::styled_prototype("ship_1", "worn"),
+            ShipDesignSource::styled_prototype(design_id(SAVED_ID, "ship_1").as_str(), "worn"),
             SpaceshipController::Player(PlayerControllerConfig::default()),
         ))]),
     ];
@@ -137,44 +138,23 @@ fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     assert_eq!(ship.sections.len(), 1);
 }
 
-/// An INLINE hull is a ship the document can open: every section is right
-/// there in the file, so the node it becomes is one a double click goes inside.
-/// It takes the SPAWN's id, because that is the only name it has.
-///
 /// A hull naming a prototype nothing here carries stays an object. The editor
 /// would have to invent the sections it cannot read, and a design it cannot
 /// show is not one it should offer to edit.
 #[test]
-fn an_inline_hull_opens_and_a_hull_this_file_lacks_stays_an_object() {
+fn a_hull_this_file_lacks_stays_an_object() {
     let items = vec![
         design("ship_1"),
-        scenario(vec![
-            spawn(instance(
-                "inline_hulk",
-                ShipDesignSource::Inline(ShipDesign {
-                    sections: vec![section("spine")],
-                    ..default()
-                }),
-                SpaceshipController::None,
-            )),
-            spawn(instance(
-                "foreign",
-                ShipDesignSource::prototype("some_other_mods_corvette"),
-                SpaceshipController::None,
-            )),
-        ]),
+        scenario(vec![spawn(instance(
+            "foreign",
+            ShipDesignSource::prototype("some_other_mods_corvette"),
+            SpaceshipController::None,
+        ))]),
     ];
 
     let lifted = lift_content(&items).expect("the file carries a scenario");
 
-    let hulk = lifted
-        .ships
-        .iter()
-        .find(|ship| ship.id == "inline_hulk")
-        .expect("the inline hull is a ship node");
-    assert_eq!(hulk.driver, ShipDriver::Adrift, "nobody is at the controls");
-    assert_eq!(hulk.sections.len(), 1, "and it brought its sections");
-
+    assert!(lifted.ships.is_empty());
     assert_eq!(lifted.objects.len(), 1);
     assert_eq!(lifted.objects[0].base.id, "foreign");
 }
@@ -308,7 +288,7 @@ fn a_hand_written_inline_hull_stays_as_authored() {
         SpaceshipController::None,
     ))])];
 
-    let lifted = lift_scenario(items.iter(), SAVED_ID, false).expect("it is a document");
+    let lifted = lift_scenario(items.iter(), SAVED_ID).expect("it is a document");
 
     assert!(lifted.ships.is_empty());
     assert_eq!(lifted.objects[0].base.id, "inline_hulk");
@@ -332,7 +312,7 @@ fn the_players_keys_come_back_on_the_sections_that_fire_them() {
         design("ship_1"),
         scenario(vec![spawn(instance(
             "player_spaceship",
-            ShipDesignSource::prototype("ship_1"),
+            ShipDesignSource::prototype(design_id(SAVED_ID, "ship_1").as_str()),
             SpaceshipController::Player(mapping),
         ))]),
     ];

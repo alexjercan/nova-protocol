@@ -1,16 +1,17 @@
-// Portal campaign. Ships and section art are owned here; effects use base.
 (
     content: [
-    "ledger_sections.content.ron",
-    "ledger_ships.content.ron",
-    "ledger_campaign.content.ron",
-    "ledger_01_drift_run.content.ron",
-    "ledger_02_rock_garden.content.ron",
-    "ledger_03_blue_survey.content.ron",
-    "ledger_04_cold_patrol.content.ron",
-    "ledger_05_freight_lane.content.ron",
-    "ledger_06_siege_line.content.ron",
-],
+        "ledger_sections.content.ron",
+        "ledger_sections.nova",
+        "ledger_ships.content.ron",
+        "ledger_ships.nova",
+        "ledger_campaign.content.ron",
+        "ledger_01_drift_run.nova",
+        "ledger_02_rock_garden.nova",
+        "ledger_03_blue_survey.nova",
+        "ledger_04_cold_patrol.nova",
+        "ledger_05_freight_lane.nova",
+        "ledger_06_siege_line.nova",
+    ],
     resources: [
         "thumbnails/ledger_01_drift_run.png",
         "thumbnails/ledger_02_rock_garden.png",
@@ -45,6 +46,10 @@
         description: "Six field trials: a Racer time trial, arena combat, survey work, patrols, convoy escort and a gunship assault. Dense belts, planets and moving traffic.",
         author: "Nova Protocol",
         version: "2.1.0",
-        dependencies: ["base"],
+        dependencies: [
+            "base",
+        ],
+        icon: None,
+        screenshots: [],
     ),
 )

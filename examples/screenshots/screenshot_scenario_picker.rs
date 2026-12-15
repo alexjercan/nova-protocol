@@ -55,7 +55,7 @@ const BASE_SCENARIO_ROW: &str = "Scenario Row: tutorial";
 /// The example mod's arena, the second row the walk selects and the one it
 /// plays into.
 #[cfg(feature = "debug")]
-const EXAMPLE_SCENARIO_ROW: &str = "Scenario Row: example_arena";
+const EXAMPLE_SCENARIO_ROW: &str = "Scenario Row: example/arena";
 
 /// The wiki's living picker figure. Shot with NO mod enabled: the wiki
 /// documents the base game, and a picker row belonging to a mod on a base page

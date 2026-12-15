@@ -45,6 +45,8 @@ pub mod content_report;
 /// Deterministic serialization of the private built-in content inventory.
 pub mod generation;
 pub mod lint_walk;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod migrate;
 
 /// Glob-import surface: `use nova_authoring::prelude::*` brings the content
 /// report model, the lint/balance walk entry points and the RON generation

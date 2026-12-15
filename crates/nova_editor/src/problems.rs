@@ -589,7 +589,6 @@ mod tests {
             id: None,
             namespace: held.namespace.clone(),
             bundle: held.bundle.clone(),
-            migrate: None,
             seed: None,
         };
         let data = project.edit();

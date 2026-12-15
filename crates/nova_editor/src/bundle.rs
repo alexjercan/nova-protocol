@@ -184,23 +184,16 @@ pub(crate) enum LiftSource<'a> {
     Seed,
     /// The scenario `scenario` of a mod on disk. A spawn lifts only if its node
     /// writes it back; the rest stand as authored.
-    File {
-        scenario: &'a str,
-        /// The one-scenario layout, whose designs stand bare until this save
-        /// moves them. Their spelling is the editor's, whatever the id says.
-        old_save: bool,
-    },
+    File { scenario: &'a str },
 }
 
 /// Read the scenario `id` of a mod back into a document.
 ///
 /// `None` when the items hold no such scenario. Every item is offered because a
-/// scenario may spawn a design any file of the mod carries. `old_save` is
-/// [`LiftSource::File`]'s.
+/// scenario may spawn a design any file of the mod carries.
 pub(crate) fn lift_scenario<'a>(
     items: impl Iterator<Item = &'a Content>,
     id: &str,
-    old_save: bool,
 ) -> Option<LiftedDocument> {
     let items: Vec<&Content> = items.collect();
     let designs = FileDesigns {
@@ -223,10 +216,7 @@ pub(crate) fn lift_scenario<'a>(
         Content::Scenario(scenario) if scenario.id == id => Some(scenario),
         _ => None,
     })?;
-    let source = LiftSource::File {
-        scenario: id,
-        old_save,
-    };
+    let source = LiftSource::File { scenario: id };
     let mut lifted = lift_objects(spawned_in_layout(scenario).cloned(), &designs, source);
     lifted.script = scenario
         .events
@@ -353,7 +343,7 @@ fn lift_ship(
 ) -> Option<LiftedShip> {
     let scenario = match source {
         LiftSource::Seed => "",
-        LiftSource::File { scenario, .. } => scenario,
+        LiftSource::File { scenario } => scenario,
     };
     let ship = match &object.kind {
         ScenarioObjectKind::Spaceship(spawn) => lift_spaceship(object, spawn, designs, scenario),
@@ -375,7 +365,7 @@ fn writes_back(
     designs: &FileDesigns,
     source: LiftSource,
 ) -> bool {
-    let LiftSource::File { scenario, old_save } = source else {
+    let LiftSource::File { scenario } = source else {
         return true;
     };
     let lowered = ship.lowered();
@@ -406,28 +396,17 @@ fn writes_back(
             written.hull.presentation = held.hull.presentation.clone();
         }
     }
-    let mut held = object.clone();
-    let spelled = design_id(scenario, &ship.id);
-    match &mut held.kind {
-        ScenarioObjectKind::Spaceship(SpaceshipConfig {
-            design: ShipDesignSource::Prototype { id, .. },
-            ..
-        }) if old_save => *id = spelled.as_str().into(),
-        ScenarioObjectKind::Station(StationConfig {
-            market: None,
-            design: StationDesignSource::Prototype(id),
-            ..
-        }) if old_save => *id = spelled.as_str().into(),
+    if matches!(
+        &object.kind,
         ScenarioObjectKind::Spaceship(SpaceshipConfig {
             design: ShipDesignSource::Inline(_),
             ..
-        }) => return old_save,
-        _ => {}
-    }
-    if format!("{held:?}") != format!("{written:?}") {
+        })
+    ) || format!("{object:?}") != format!("{written:?}")
+    {
         return false;
     }
-    old_save || design_writes_back(&lowered, object, designs)
+    design_writes_back(&lowered, object, designs)
 }
 
 /// Whether the design `object` names is the one [`document_content`] writes for

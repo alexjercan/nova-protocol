@@ -16,8 +16,7 @@ use std::{
 use bevy::prelude::*;
 use nova_assets::{
     lift_nova_file, lift_nova_sections, lift_nova_ships, lower_nova_file,
-    mod_refs::prelude::{map_prototype_refs, map_strings_and_keys},
-    split_hull, split_section,
+    mod_refs::prelude::map_strings_and_keys, split_hull, split_section,
 };
 use nova_lang::prelude::{format_nova, parse_nova};
 use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
@@ -234,15 +233,6 @@ fn compose_sections(files: &mut [ContentFile]) {
     }
 }
 
-/// Whether `id`'s files are the one-scenario layout saves used to write: the
-/// scenario under the mod's own id, in the one content file, its designs bare.
-pub(crate) fn is_old_save(id: &str, data: &ProjectData) -> bool {
-    id.starts_with(EDITOR_ID_PREFIX)
-        && data.files.len() == 1
-        && data.files[0].path == content_file(id)
-        && data.scenario(id).is_some()
-}
-
 /// The ids of every mod id `of`'s content or manifest would rewrite in a copy:
 /// each scenario to one under `namespace`, the designs it owns with it, and each
 /// other item minted under `of`'s namespace, which both mods could not define.
@@ -278,48 +268,6 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
     renames
 }
 
-/// The designs of an old save that still stand bare, each with the id a copy
-/// gives it. Apart from [`copy_renames`] because the old layout gave a spawn and
-/// its design one id: a whole-leaf rewrite would move the spawn and everything
-/// the script calls it, too.
-fn bare_design_renames(
-    data: &ProjectData,
-    of: &str,
-    renames: &HashMap<String, String>,
-) -> HashMap<String, String> {
-    let Some(to) = renames.get(of).filter(|_| is_old_save(of, data)) else {
-        return HashMap::new();
-    };
-    data.items()
-        .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
-        .filter(|item| owned_node(of, item.id()).is_none())
-        .map(|item| (item.id().to_string(), design_id(to, item.id())))
-        .collect()
-}
-
-/// `item` with the bare designs `bare` names moved: its own id, and each design
-/// it spawns.
-fn with_bare_designs_moved(
-    item: &Content,
-    bare: &HashMap<String, String>,
-) -> Result<Content, String> {
-    let mut item = map_prototype_refs(item, &|id| bare.get(id).cloned())?;
-    match &mut item {
-        Content::Ship(ship) => {
-            if let Some(to) = bare.get(ship.id.as_str()) {
-                ship.id = to.as_str().into();
-            }
-        }
-        Content::Station(station) => {
-            if let Some(to) = bare.get(station.id.as_str()) {
-                station.id = to.as_str().into();
-            }
-        }
-        _ => {}
-    }
-    Ok(item)
-}
-
 /// Whether the manifest of `data` names the file `path` beyond its content, or
 /// `path` is the sidecar of one it names. What else a folder holds is no part of
 /// the mod: an import undone leaves its file behind.
@@ -349,7 +297,6 @@ pub(crate) fn renamed_copy(
     name: &str,
 ) -> Result<ProjectData, String> {
     let renames = copy_renames(data, of, namespace);
-    let bare = bare_design_renames(data, of, &renames);
     let mut copy = data.clone();
     copy.meta.name = name.to_string();
     copy.open = copy.open.as_ref().map(|open| OpenAsset {
@@ -358,8 +305,7 @@ pub(crate) fn renamed_copy(
     });
     for file in &mut copy.files {
         for item in &mut file.items {
-            let moved = map_strings_and_keys(item, &|leaf| renamed(leaf, &renames))?;
-            *item = Arc::new(with_bare_designs_moved(&moved, &bare)?);
+            *item = Arc::new(map_strings_and_keys(item, &|leaf| renamed(leaf, &renames))?);
         }
     }
     Ok(copy)
@@ -434,7 +380,6 @@ mod native {
             .ok_or_else(|| format!("{} is missing", record.bundle))?;
         let manifest = parse_manifest(&bytes).map_err(|error| error.to_string())?;
         let data = project_of(manifest, |path| read_mod_file(id, path))?;
-        let migrate = is_old_save(id, &data).then(|| id.to_string());
         let data = Arc::new(data);
         Ok(ModProject {
             id: Some(id.to_string()),
@@ -442,7 +387,6 @@ mod native {
             bundle: record.bundle,
             on_disk: Some(Arc::clone(&data)),
             data,
-            migrate,
             seed: None,
         })
     }

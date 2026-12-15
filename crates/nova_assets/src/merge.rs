@@ -503,6 +503,10 @@ pub fn register_bundles(
     // dependents, so its `resource_base`/`resources` are already loaded here.
     let mut bundle_items: Vec<LoadedBundle<'_>> = Vec::new();
     let mut undeclared_ref_issues: Vec<(String, String)> = Vec::new();
+    // Each bundle's declared and available dependencies, kept so its projected
+    // `.nova` content resolves refs in the same scope as its RON content.
+    let mut ref_deps: HashMap<&str, (HashSet<String>, HashMap<String, mod_refs::DepRef<'_>>)> =
+        HashMap::new();
     for (mod_id, bundle_handle) in bundle_handles {
         let Some(bundle) = bundles.get(bundle_handle) else {
             // WARN, not ERROR: an optional bundle that has not settled yet is a
@@ -581,6 +585,7 @@ pub fn register_bundles(
             }
         }
         bundle_items.push((mod_id, bundle, items));
+        ref_deps.insert(mod_id, (declared_deps, dep_refs));
     }
 
     let mut outcome = merge_bundles(bundle_items.iter().map(|(_, _, items)| items.iter()));
@@ -732,7 +737,25 @@ pub fn register_bundles(
                 let content = projection
                     .content
                     .into_iter()
-                    .map(|entry| {
+                    .map(|mut entry| {
+                        // Every `.nova` package is a loaded bundle: the
+                        // packages are built from `bundle_items` above.
+                        let (_, bundle, _) = bundle_items
+                            .iter()
+                            .find(|(id, _, _)| *id == entry.source.package)
+                            .expect("a .nova package is a loaded bundle");
+                        let (declared_deps, deps) = &ref_deps[entry.source.package.as_str()];
+                        let scope = mod_refs::RefScope {
+                            self_base: &bundle.resource_base,
+                            self_resources: &bundle.resources,
+                            declared_deps,
+                            deps,
+                        };
+                        for message in mod_refs::resource_ref_violations(&entry.content, &scope) {
+                            error!("register_bundles: content {message}");
+                            undeclared_ref_issues.push((entry.content.id().to_string(), message));
+                        }
+                        entry.content = mod_refs::rewrite_refs(&entry.content, &scope);
                         if let Content::Section(config) = &entry.content {
                             sections.push(NovaSection {
                                 package: entry.source.package.clone(),

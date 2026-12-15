@@ -93,7 +93,7 @@ fn main() -> bevy::app::AppExit {
                 // The base game lists ONE scenario, and the split this rig
                 // measures is only testable across selections - so the second
                 // row is authored here rather than waited for. The example mod
-                // ships `example_arena`, the same row
+                // ships `example/arena`, the same row
                 // `screenshot_scenario_picker` enables it for, and its
                 // description and thumbnail differ from the training range's,
                 // which is exactly the input the pane split must be immune to.
