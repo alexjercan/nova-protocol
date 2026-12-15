@@ -84,7 +84,6 @@ use nova_ui::{
         ThemedText, Tooltip,
     },
 };
-use nova_world_base::prelude::RefurbishmentJob;
 pub(crate) use refurbishment::{read_refurbishment, update_refurbishment, RefurbishmentRead};
 pub use refurbishment::{INVENTORY_REFURBISH_BUTTON, INVENTORY_REFURBISH_PROGRESS};
 

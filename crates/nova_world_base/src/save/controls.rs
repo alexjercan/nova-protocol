@@ -33,8 +33,9 @@ use bevy::prelude::*;
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     CargoCanisterRuntimeId, Chart, HullStripPauseType, ItemDesignId, LootTake,
-    PlayerSpaceshipMarker, PresentationClock, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
-    SpaceshipRootMarker, StationMarker, StripRecovery, UnsettledBody, Waypoint, WaypointTargetType,
+    PlayerSpaceshipMarker, PresentationClock, RefurbishmentJob, RefurbishmentSectionType,
+    SavedBodyRef, SavedTargetRef, SectionInactiveMarker, SpaceshipRootMarker, StationMarker,
+    StripRecovery, UnsettledBody, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, echo_restored_locks, StationBerth, StationBerthType,
@@ -85,7 +86,7 @@ pub struct SavedControls {
     pub strip: Option<SavedHullStrip>,
     /// Unpaid refurbishment of the intact saved dock, if running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refurbishment: Option<crate::refurbishment::RefurbishmentJob>,
+    pub refurbishment: Option<RefurbishmentJob>,
     /// The station berth the player ship still has to take
     /// ([`StationBerth`]); `None` takes none.
     pub berth: Option<SavedStationBerth>,
@@ -593,7 +594,6 @@ impl SavedControls {
             {
                 return Err("refurbishment does not match the saved dock".into());
             }
-            use nova_scenario::prelude::RefurbishmentSectionType;
             if !(job.remaining.is_finite()
                 && job.remaining > 0.0
                 && job.remaining <= job.fit.seconds())
@@ -1089,9 +1089,7 @@ pub(crate) fn freeze_controls(
         radar,
         dock,
         strip,
-        refurbishment: world
-            .get::<crate::refurbishment::RefurbishmentJob>(player)
-            .cloned(),
+        refurbishment: world.get::<RefurbishmentJob>(player).cloned(),
         berth,
         prediction,
         presentation: *world.resource::<PresentationClock>(),

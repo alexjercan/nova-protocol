@@ -47,6 +47,7 @@ enum Claim {
     Chip,
     Menu,
     Press,
+    Starve,
     Short,
     Undock,
     Undocked,
@@ -84,6 +85,8 @@ struct Walk {
     optional: Option<(String, f32)>,
     pending: Option<RefurbishmentJob>,
     payer_before_load: Option<Entity>,
+    hud_resume_seen: bool,
+    hud_fill_shot: bool,
 }
 
 fn run(_: &[&dyn Fn()]) {
@@ -122,7 +125,13 @@ fn run(_: &[&dyn Fn()]) {
         role: "scavenger".into(),
     });
     app.add_systems(Startup, resolution);
-    app.add_systems(Update, step.run_if(in_state(GameStates::Playing)));
+    app.add_systems(
+        Update,
+        (check_refurbishment_hud, step)
+            .chain()
+            .after(NovaHudSystems)
+            .run_if(in_state(GameStates::Playing)),
+    );
     assert_eq!(app.run(), AppExit::Success);
 }
 
@@ -486,6 +495,9 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 walk.frames = 0;
                 return false;
             }
+            Claim::Starve
+        }
+        Claim::Starve => {
             let (id, &needed) = walk.fit.first_key_value().unwrap();
             let mut hold = world.get_mut::<ShipInventory>(payer).unwrap();
             let remove = hold.count(id) - needed + 1;
@@ -696,6 +708,60 @@ fn assert_fleet_ship(world: &mut World, ship: Entity, payer: Entity) {
     assert!(hull.get::<ChildOf>().is_none(), "no sector body");
     assert_eq!(hull.get::<Allegiance>(), Some(&Allegiance::Player));
     assert_eq!(hull.get::<Name>().map(Name::as_str), Some(OWNED_SHIP_NAME));
+}
+
+fn check_refurbishment_hud(world: &mut World) {
+    world.resource_scope(|world, mut walk: Mut<Walk>| {
+        if walk.phase != 20 {
+            return;
+        }
+        let Some(payer) = stage::the_player(world) else {
+            return;
+        };
+        let sample = world
+            .query::<(&SpeedChipState, &ChildOf)>()
+            .iter(world)
+            .find(|(_, parent)| {
+                world
+                    .get::<FlightStatusHudTargetEntity>(parent.parent())
+                    .is_some_and(|target| **target == payer)
+            })
+            .map(|(state, _)| state.job);
+        let Some(active) = world.get::<RefurbishmentJob>(payer) else {
+            if matches!(walk.claim, Claim::Short | Claim::Finish) {
+                assert_eq!(sample, Some(None), "the payer's ring clears when work ends");
+                if walk.claim == Claim::Finish {
+                    assert!(walk.hud_resume_seen && walk.hud_fill_shot);
+                }
+                info!("PROOF Refurbish HUD clear: {:?}", walk.claim);
+            }
+            return;
+        };
+        let icon = sample.flatten().expect("active payer's speed chip job");
+        let expected = (1.0 - active.remaining / walk.seconds) as f32;
+        assert_eq!(icon.kind, ShipJobType::Refurbish);
+        assert_eq!(icon.tone, ShipJobToneType::Plain);
+        assert_eq!(icon.ring, expected);
+        if walk.claim == Claim::Starve {
+            assert_eq!(icon.ring, 0.0, "fresh paused work has an empty ring");
+            info!("PROOF Refurbish HUD start: fill={:.3}", icon.ring);
+        }
+        if walk.claim == Claim::Load && walk.payer_before_load != Some(payer) {
+            let saved = walk.pending.as_ref().expect("saved work");
+            assert_eq!(active.remaining, saved.remaining);
+            assert!(icon.ring > 0.0);
+            walk.hud_resume_seen = true;
+            info!(
+                "PROOF Refurbish HUD first Load sample: fill={:.3}",
+                icon.ring
+            );
+        }
+        if walk.claim == Claim::Finish && icon.ring >= 0.45 && !walk.hud_fill_shot {
+            shot(world, walk.path.join("job-refurbish-ring.png"));
+            walk.hud_fill_shot = true;
+            info!("PROOF Refurbish HUD captured: fill={:.3}", icon.ring);
+        }
+    });
 }
 
 fn step(world: &mut World) {

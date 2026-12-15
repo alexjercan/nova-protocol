@@ -17,38 +17,10 @@ use super::{
 /// Refurbishment's interface to the world transaction.
 pub mod prelude {
     pub use super::{
-        plan_refurbishment_fit, restore_refurbished_hull, RefurbishmentFit,
-        RefurbishmentSectionType, OWNED_SHIP_NAME, REFURBISHMENT_SECONDS_PER_UNIT,
+        plan_refurbishment_fit, restore_refurbished_hull, OWNED_SHIP_NAME,
         REFURBISHMENT_SHIP_BASKET, REFURBISHMENT_SHIP_MIN_UNITS, REFURBISHMENT_STATION_PART,
     };
 }
-
-/// The exact section work and hold debit agreed when refurbishment starts.
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct RefurbishmentFit {
-    /// A missing section by design ID and a surviving section by design ID and plate count.
-    pub work: BTreeMap<String, RefurbishmentSectionType>,
-    /// The minimum fit selected, including sound systems with no replacement work.
-    pub systems: BTreeSet<String>,
-    /// The complete debit, without any credits.
-    pub parts: BTreeMap<ItemDesignId, u32>,
-}
-
-/// The work a selected section needs.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum RefurbishmentSectionType {
-    /// Rebuild the missing section at its authored socket for its item recipe.
-    Replace,
-    /// Fit this many plates on a surviving required system.
-    Patch(u32),
-}
-
-/// Game seconds of work per required item unit. Three seconds a unit keeps a
-/// one-part commission short and makes a heavy rebuild visibly longer.
-pub const REFURBISHMENT_SECONDS_PER_UNIT: f64 = 3.0;
 
 /// The fewest item units a ship's refurbishment takes. A ship whose real
 /// patches and replacements come to fewer is topped up from
@@ -90,21 +62,6 @@ fn commission(parts: &mut BTreeMap<ItemDesignId, u32>, station: bool) {
 /// until the player renames it. A refurbished station takes
 /// [`OWNED_STATION_NAME`], as a bought one does.
 pub const OWNED_SHIP_NAME: &str = "Owned ship";
-
-impl RefurbishmentFit {
-    /// The item units the debit takes: the sum of every required count.
-    pub fn units(&self) -> u32 {
-        self.parts.values().sum()
-    }
-
-    /// Game seconds of work: [`REFURBISHMENT_SECONDS_PER_UNIT`] times
-    /// [`Self::units`]. The quote, the live countdown and the saved remainder
-    /// all read this one rule. A plan always debits at least one unit, so no
-    /// baseline time is needed.
-    pub fn seconds(&self) -> f64 {
-        REFURBISHMENT_SECONDS_PER_UNIT * f64::from(self.units())
-    }
-}
 
 #[derive(Clone, Copy)]
 struct Part {

@@ -7,41 +7,6 @@ use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
-/// The pending work of the player at a specific physical pair of ports.
-/// The save keeps this record beside the normal player dock record.
-#[derive(Component, Clone, Debug, PartialEq)]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    derive(serde::Serialize, serde::Deserialize)
-)]
-#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
-pub struct RefurbishmentJob {
-    /// Stable identities of the two hulls and their ports.
-    pub dock: RefurbishmentDock,
-    /// The work and parts as quoted, not a mutable order for a different fit.
-    pub fit: RefurbishmentFit,
-    /// Remaining game seconds, with no elapsed time while unloaded.
-    pub remaining: f64,
-}
-
-/// A refurbishment dock by hull and section identity, never by display name.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    derive(serde::Serialize, serde::Deserialize)
-)]
-#[cfg_attr(not(target_arch = "wasm32"), serde(deny_unknown_fields))]
-pub struct RefurbishmentDock {
-    /// Paying hull.
-    pub payer: String,
-    /// Hull that will receive title.
-    pub target: String,
-    /// Section ID of the payer's live dock port.
-    pub payer_port: String,
-    /// Section ID of the target's live dock port.
-    pub target_port: String,
-}
-
 /// The quote and the available (uncommitted) paying hold for Inventory.
 pub struct RefurbishmentQuote {
     /// Full hold debit and section work.

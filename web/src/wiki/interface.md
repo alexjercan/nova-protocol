@@ -487,7 +487,7 @@ A hail job is a distress call or a supply run and pays by the same parts as a bo
 
 While docked to an eligible unowned wreck, choose **Refurbish** in the Inventory pane instead of **Strip**. The quote lists all parts. A ship needs a free fleet slot and costs at least 10 units. If its repairs use fewer, the quote adds Frame, Panel, Mechanism and Nozzle in turn until it reaches 10. An intact station costs one Frame; a damaged station pays only for the work it needs.
 
-Work takes 3 game seconds per unit. It spends nothing until it completes and you own the hull. If you undock or lose the required materials, the work stops without payment. A saved Open World resumes valid work after Load. The wreck keeps its cargo, credits and optional damage. Claiming a job wreck does not complete the job or pay its reward.
+Work takes 3 game seconds per unit. The HUD speed chip fills an up-arrow ring for Refurbish. If another activity takes priority, Refurbish counts toward `+n`. It spends nothing until it completes and you own the hull. If you undock or lose the required materials, the work stops without payment. A saved Open World resumes valid work after Load. The wreck keeps its cargo, credits and optional damage. Claiming a job wreck does not complete the job or pay its reward.
 
 ## Stripping a wreck
 

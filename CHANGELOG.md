@@ -168,6 +168,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
+- The ship's HUD speed chip shows Refurbish progress and resumes it after Load.
 - Ship and section hit points read Integrity: Hull, Catalogue and Ships panes, editor readout and part card, terminal `ships`, `stations`, `ship`, `station`. Armor names plates and armored ships.
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
 - Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.

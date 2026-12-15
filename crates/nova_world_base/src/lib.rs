@@ -55,7 +55,8 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
     Chart, ClockFreeze, GameConsumables, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock, StationVisits,
+    GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock,
+    RefurbishmentJob, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
@@ -251,9 +252,7 @@ pub mod prelude {
         WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
         WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
-    pub use crate::refurbishment::{
-        press_refurbishment, refurbishment_quote, RefurbishmentJob, RefurbishmentQuote,
-    };
+    pub use crate::refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote};
 }
 
 /// The id of the base bootstrap New Game launches: the player's start role
@@ -350,8 +349,7 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_plugins(StationFleetPlugin);
         app.add_systems(
             PostUpdate,
-            refurbishment::advance_refurbishment
-                .run_if(any_with_component::<refurbishment::RefurbishmentJob>),
+            refurbishment::advance_refurbishment.run_if(any_with_component::<RefurbishmentJob>),
         );
         // After the visits, so a worker the visits leave alone takes its
         // run's order in the same frame; before the boards, as the visits.

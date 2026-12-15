@@ -73,6 +73,7 @@ pub mod open_objectives;
 pub mod plugin;
 pub mod position_carry;
 pub mod projectile_hooks;
+pub mod refurbishment;
 pub mod render_target;
 pub mod rescue;
 pub mod research;
@@ -149,12 +150,12 @@ pub mod prelude {
         lifetime::prelude::*, markers::prelude::*, market::prelude::*, math::prelude::*,
         mesh::prelude::*, narrative_accent::prelude::*, objectives::prelude::*,
         open_objectives::prelude::*, plugin::prelude::*, position_carry::prelude::*,
-        projectile_hooks::prelude::*, render_target::prelude::*, rescue::prelude::*,
-        research::prelude::*, role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*,
-        settings::prelude::*, shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
-        station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,
-        transient_light::prelude::*, waypoint::prelude::*, EscapeOwner, GameMode, GameStates,
-        GuardedLeave, PauseStates, UnsavedWork,
+        projectile_hooks::prelude::*, refurbishment::prelude::*, render_target::prelude::*,
+        rescue::prelude::*, research::prelude::*, role_icon::prelude::*, rounds::prelude::*,
+        saved_refs::prelude::*, settings::prelude::*, shake::prelude::*, soft_dot::prelude::*,
+        station_fleet::prelude::*, station_visits::prelude::*, trade_profile::prelude::*,
+        transform::prelude::*, transient_light::prelude::*, waypoint::prelude::*, EscapeOwner,
+        GameMode, GameStates, GuardedLeave, PauseStates, UnsavedWork,
     };
 }
 
