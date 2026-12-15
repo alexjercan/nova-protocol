@@ -2583,6 +2583,96 @@ mod tests {
             .1
     }
 
+    #[test]
+    fn an_off_centre_round_sparks_at_the_rock_contact_but_at_the_ship_section_origin() {
+        #[derive(Resource, Default)]
+        struct Bursts(Vec<ImpactSparks>);
+
+        // Separate worlds keep the ship control and rock regression independent
+        // of the impact throttle. Run the ship control before the rock assertion.
+        for hits_rock in [false, true] {
+            let mut app = unfinished_integrity_physics_app_with(PhysicsPlugins::default());
+            app.add_plugins((NovaRoundPlugin, NovaJuicePlugin))
+                .init_resource::<Impacts>()
+                .init_resource::<Bursts>()
+                .add_observer(record_impacts)
+                .add_observer(|burst: On<ImpactSparks>, mut bursts: ResMut<Bursts>| {
+                    bursts.0.push(*burst);
+                });
+            app.finish();
+
+            let centre = Vec3::new(12.0, -7.0, 4.0);
+            let mut body = app.world_mut().spawn((
+                RigidBody::Dynamic,
+                Transform::from_translation(centre).with_rotation(Quat::from_rotation_y(0.55)),
+            ));
+            if hits_rock {
+                body.insert(CarveDebris::Rock);
+            }
+            let body = body.id();
+            let mut node = app.world_mut().spawn((ChildOf(body), ColliderDensity(1.0)));
+            if hits_rock {
+                node.insert((
+                    Collider::cuboid(2.0, 2.0, 2.0),
+                    Transform::from_scale(Vec3::splat(2.0)),
+                    DamageMarks::default(),
+                ));
+            } else {
+                node.insert((
+                    Collider::cuboid(4.0, 4.0, 4.0),
+                    Transform::from_translation(Vec3::Y),
+                    SectionMarker,
+                    Health::new(100.0),
+                ));
+            }
+            let node = node.id();
+            settle(&mut app);
+
+            let frame = *app.world().get::<GlobalTransform>(node).unwrap();
+            let origin = frame.translation();
+            let muzzle = origin + Vec3::new(0.75, 0.5, 8.0);
+            let round = spawn_round(&mut app, muzzle.z, 20.0);
+            app.world_mut()
+                .entity_mut(round)
+                .insert(Transform::from_translation(muzzle));
+            for _ in 0..15 {
+                app.update();
+            }
+
+            let impacts = &app.world().resource::<Impacts>().0;
+            let [(target, contact)] = impacts.as_slice() else {
+                panic!("expected one real sweep hit (rock: {hits_rock}), got {impacts:?}");
+            };
+            assert_eq!(*target, node);
+            assert!(
+                (contact.x - origin.x).abs() > 0.5,
+                "shot must be off-centre"
+            );
+            let bursts = &app.world().resource::<Bursts>().0;
+            let [burst] = bursts.as_slice() else {
+                panic!("expected one generic burst (rock: {hits_rock}), got {bursts:?}");
+            };
+            assert_eq!(burst.count, JuiceSettings::default().sparks.impact_count);
+            assert_eq!(burst.force, 1.0);
+
+            if hits_rock {
+                let marks = &app.world().get::<DamageMarks>(node).unwrap().0;
+                let [mark] = marks.as_slice() else {
+                    panic!("expected one local carve mark, got {marks:?}");
+                };
+                assert!(frame.transform_point(mark.at).abs_diff_eq(*contact, 1e-4));
+                assert_eq!(
+                    burst.at, *contact,
+                    "rock sparks must use the world-space sweep contact, not collider origin {origin:?} or local mark {:?}",
+                    mark.at
+                );
+            } else {
+                assert_ne!(origin, centre, "the ship section is offset from its root");
+                assert_eq!(burst.at, origin, "ship sparks stay at the section origin");
+            }
+        }
+    }
+
     /// A 3x3 face of cells centred on the bore, one cell deep.
     fn cross_section(z: f32) -> Vec<Vec3> {
         let mut cells = vec![Vec3::new(0.0, 0.0, z)];
