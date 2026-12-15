@@ -1,6 +1,6 @@
 # Store presence: the pitch, the trailer, the capsules, the copy
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 45
 - TAGS: v0.14.0, release, marketing, capture
 

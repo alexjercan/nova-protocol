@@ -1,6 +1,6 @@
 # Epic: v0.14.0 puts the game in the store
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 90
 - TAGS: v0.14.0, epic
 
