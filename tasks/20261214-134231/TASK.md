@@ -1,7 +1,7 @@
 # Study NPC ore deliveries and starter repair supply
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 65
 - TAGS: v0.19.0
 
 ## Scope

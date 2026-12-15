@@ -1,7 +1,7 @@
 # Define permissive sandbox authoring and concise editor feedback
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 80
 - TAGS: v0.19.0
 
 ## Scope

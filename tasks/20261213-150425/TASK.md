@@ -1,7 +1,7 @@
 # Make save validity independent of catalog edits
 
 - STATUS: OPEN
-- PRIORITY: 0
+- PRIORITY: 85
 - TAGS: v0.19.0
 
 ## User facts

@@ -1,7 +1,7 @@
 # Study Industrial and combat starter progression
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 60
 - TAGS: v0.19.0
 
 ## Scope

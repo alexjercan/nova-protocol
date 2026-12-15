@@ -1,7 +1,7 @@
 # Investigate floating origin for distant-coordinate jitter
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 35
 - TAGS: v0.19.0
 
 ## User facts

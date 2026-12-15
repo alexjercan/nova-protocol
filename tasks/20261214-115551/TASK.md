@@ -1,7 +1,7 @@
 # Design refurbishment and ownership of derelict ships and stations
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 90
 - TAGS: v0.19.0
 
 ## Approved design decisions

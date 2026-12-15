@@ -1,7 +1,7 @@
 # Redesign the public modding API from first principles
 
 - STATUS: OPEN
-- PRIORITY: 0
+- PRIORITY: 100
 - TAGS: v0.19.0
 
 ## User facts
