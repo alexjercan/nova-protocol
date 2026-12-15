@@ -1,7 +1,7 @@
 # Fix misplaced asteroid impact effects
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 50
 - TAGS: v0.19.0
 
-Queued: reproduce an off-centre asteroid hit spawning an effect at the object origin, identify the emitter and coordinate data, and fix that effect to use the real contact. Preserve ship hit effects and gameplay. Verify translated and rotated asteroid hits on isolated display with startup null audio. Separate from the asteroid visual prototype.
+Superseded by the [Chunky Facet overhaul](../20261215-154624/TASK.md). No fix is claimed here. The overhaul owns verification that off-centre hits on translated and rotated asteroids show effects at the contact point, while ship hit effects and gameplay remain unchanged.
