@@ -311,7 +311,7 @@ mod chain {
     /// `OnStart` seeding the variables, and this range's handlers at the end.
     fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
         let mut scenario = scenarios
-            .get(OPEN_WORLD_SCENARIO_ID)
+            .get("base/open_world")
             .cloned()
             .expect("scenario jobs: the base bundle registers the open world");
         scenario.id = FIXTURE_SCENARIO_ID.to_string();

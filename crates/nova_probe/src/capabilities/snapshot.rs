@@ -11,7 +11,7 @@
 //! ## What is in a snapshot
 //!
 //! A header (`schema`, `scenario`, `frame`, `elapsed`, `t_real`, `t_game`,
-//! `game_state`, `world_seed`, `reason`), then:
+//! `game_state`, `new_game_scenario`, `world_seed`, `reason`), then:
 //!
 //! - `ui` - the screen a GUI player sees, as data: the pause rung, the command
 //!   terminal model while the modal owns the screen, every named visible UI rect with
@@ -153,8 +153,8 @@ use nova_interface::{
 };
 use nova_scenario::{
     prelude::{
-        AsteroidMarker, CurrentOutcome, CurrentScenario, OpenWorldSession, PlanetMarker,
-        ScenarioWorldType, SpaceshipController,
+        AsteroidMarker, CurrentOutcome, CurrentScenario, NewGameStart, OpenWorldSession,
+        PlanetMarker, ScenarioWorldType, SpaceshipController,
     },
     world::NovaEventWorld,
 };
@@ -512,11 +512,15 @@ pub fn capture_snapshot(world: &mut World, reason: &str) -> serde_json::Value {
     let ui = ui_block(world);
     let mission = mission_block(world);
     let camera = camera_block(world);
+    let new_game_scenario = world
+        .get_resource::<NewGameStart>()
+        .and_then(|start| start.0.as_deref());
 
     serde_json::json!({
         "schema": SNAPSHOT_SCHEMA,
         "reason": reason,
         "scenario": scenario,
+        "new_game_scenario": new_game_scenario,
         "game_state": game_state,
         "world_seed": world_seed,
         "frame": frame,
@@ -2214,6 +2218,16 @@ mod tests {
         assert_eq!(pair["motion_holds"], true);
         assert_eq!(pair["eligible"], false);
         assert_eq!(by_id("spar")["docking"]["pair"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_snapshot_reports_the_declared_new_game_scenario_before_launch() {
+        let mut app = rig();
+        app.insert_resource(State::new(GameStates::MainMenu));
+        app.insert_resource(NewGameStart(Some("fixture/frontier".into())));
+        let menu = capture_snapshot(app.world_mut(), "test");
+        assert_eq!(menu["new_game_scenario"], "fixture/frontier");
+        assert!(menu["scenario"].is_null());
     }
 
     #[test]

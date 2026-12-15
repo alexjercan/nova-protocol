@@ -16,7 +16,8 @@
 //! `debug` feature needed (the harness lives in this crate, `nova_probe`,
 //! not `nova_debug`).
 //!
-//! Query/env params (all optional): `scenario`, `quality` (low|medium|high),
+//! Query/env params (all optional): `scenario` (defaults to the base bundle's
+//! Basic Training entry), `quality` (low|medium|high),
 //! `combat` (present = drive a combat burst), plus the capture knobs the plugin
 //! reads (`warmup`, `frames`, `label`, `res`; `perf` arms it on web).
 
@@ -25,9 +26,7 @@ use nova_core::prelude::*;
 use nova_probe::prelude::*;
 
 fn main() {
-    let scenario_id = probe_param("scenario").unwrap_or_else(|| "base/tutorial".to_string());
-
-    let loader_id = scenario_id.clone();
+    let scenario = probe_param("scenario");
     let mut app = AppBuilder::new()
         .with_game_plugins(move |app: &mut App| {
             // A measurement run pins every setting at its default. `from_env`
@@ -39,11 +38,20 @@ fn main() {
                 access: SettingsStoreAccess::Inert,
                 root: None,
             });
-            let id = loader_id.clone();
+            let requested = scenario.clone();
             app.add_systems(
                 OnEnter(GameAssetsStates::Loaded),
-                move |mut commands: Commands, scenarios: Res<GameScenarios>| {
-                    match scenarios.get(id.as_str()).cloned() {
+                move |mut commands: Commands,
+                      scenarios: Res<GameScenarios>,
+                      training: Option<Res<TrainingStart>>| {
+                    let id = requested.as_deref().or_else(|| {
+                        training.as_ref().and_then(|start| start.0.as_deref())
+                    });
+                    let Some(id) = id else {
+                        error!("perf_web: no scenario requested and base declares no Basic Training entry");
+                        return;
+                    };
+                    match scenarios.get(id).cloned() {
                         Some(config) => commands.trigger(LoadScenario(config)),
                         // A browser panic is a dead canvas; log and let the
                         // capture time out visibly instead.

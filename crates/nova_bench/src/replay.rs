@@ -23,6 +23,7 @@ use crate::{
     movie,
     observation::condense,
     paths,
+    referee::matches_new_game,
 };
 
 /// What the audit holds that a replay needs.
@@ -226,6 +227,7 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
     };
     let mut game = GameProcess::spawn(&config)?;
     let held = std::collections::BTreeSet::new();
+    let mut selected = None;
     let driven = (|| -> Result<Option<Value>, String> {
         let mut last = None;
         let mut first = true;
@@ -241,6 +243,9 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
             let timeout = if first { BOOT_TIMEOUT } else { STEP_TIMEOUT };
             first = false;
             let answer = game.read_answer(timeout)?;
+            selected = answer.snapshot["new_game_scenario"]
+                .as_str()
+                .map(str::to_owned);
             let tick = line["tick"].as_u64().unwrap_or(0);
             let mut observation = condense(&answer.snapshot, &held, &[]);
             observation["tick"] = json!(tick);
@@ -285,30 +290,18 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
     let identity_error = match &recording.target {
         PlayTarget::Scenario(_) => None,
         PlayTarget::NewGame { world_seed } => {
-            let recorded = recording
-                .last
-                .as_ref()
-                .and_then(|view| view["world_seed"].as_u64());
-            let replayed = last.as_ref().and_then(|view| view["world_seed"].as_u64());
-            if recorded == Some(u64::from(*world_seed))
-                && replayed == Some(u64::from(*world_seed))
-                && recording.last.as_ref().is_some_and(|view| {
-                    view["scenario"] == "base/open_world" && !view["me"].is_null()
-                })
-                && last.as_ref().is_some_and(|view| {
-                    view["scenario"] == "base/open_world" && !view["me"].is_null()
-                })
-            {
-                None
-            } else {
-                let label =
-                    |seed: Option<u64>| seed.map_or("missing".into(), |seed| seed.to_string());
-                Some(format!(
-                    "requested world seed {world_seed}, recorded {}, replayed {}",
-                    label(recorded),
-                    label(replayed)
+            let enters = |view: &Value| {
+                matches_new_game(view, selected.as_deref(), *world_seed) && !view["me"].is_null()
+            };
+            (!recording.last.as_ref().is_some_and(enters) || !last.as_ref().is_some_and(enters))
+                .then(|| format!(
+                    "expected the declared New Game scenario {} with a player and world seed {world_seed}; recorded scenario {} seed {}, replayed scenario {} seed {}",
+                    selected.as_deref().unwrap_or("<missing>"),
+                    expected["scenario"],
+                    expected["world_seed"],
+                    actual["scenario"],
+                    actual["world_seed"],
                 ))
-            }
         }
     };
     let verdict = if identity_error.is_some() {
@@ -413,8 +406,11 @@ mod tests {
 
     #[test]
     fn replay_refuses_a_different_new_game_seed_even_if_the_ship_matches() {
-        let view = json!({"tick": 31, "scenario": "base/open_world", "world_seed": 42,
+        let view = json!({"tick": 31, "scenario": "fixture/frontier", "world_seed": 42,
             "me": {"position_m": [0, 0, 0], "health": {"current": 100}}, "contacts": [], "outcome": null});
+        assert!(matches_new_game(&view, Some("fixture/frontier"), 42));
+        assert!(!matches_new_game(&view, Some("fixture/other"), 42));
+        assert!(!matches_new_game(&view, None, 42));
         let expected = fingerprint(&view);
         let mut changed = view;
         changed["world_seed"] = json!(43);

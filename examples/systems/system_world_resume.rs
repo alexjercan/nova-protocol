@@ -384,7 +384,7 @@ fn set_number(key: &str, value: f64) -> EventActionConfig {
 #[cfg(feature = "debug")]
 fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
     let mut scenario = scenarios
-        .get(OPEN_WORLD_SCENARIO_ID)
+        .get("base/open_world")
         .cloned()
         .expect("world_resume: the base bundle registers the open world");
     scenario.id = FIXTURE_SCENARIO_ID.to_string();

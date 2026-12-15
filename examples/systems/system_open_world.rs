@@ -534,7 +534,12 @@ fn assert_the_session(world: &mut World) {
         START_ROLE,
         "Create must start the picked role"
     );
-    assert_eq!(current.as_deref(), Some(OPEN_WORLD_SCENARIO_ID));
+    let expected = world
+        .resource::<NewGameStart>()
+        .0
+        .as_deref()
+        .expect("base declares the New Game entry");
+    assert_eq!(current.as_deref(), Some(expected));
     nova_probe::probe_marker(
         world,
         "outcome: create starts the open world on the modal's seed",

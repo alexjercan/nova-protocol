@@ -29,9 +29,10 @@
 
 use nova_events::prelude::Meters3;
 use nova_scenario::prelude::*;
-use nova_world_base::prelude::OPEN_WORLD_SCENARIO_ID;
 
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
+
+const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
 
 /// A filter that passes a balance a scenario action moved:
 /// `event.cause == "Scenario"`. The first-delivery bonus is this scenario's

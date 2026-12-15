@@ -372,13 +372,15 @@ impl<G: GameChannel> Referee<G> {
                 let player = snapshot["ships"]
                     .as_array()
                     .is_some_and(|ships| ships.iter().any(|ship| ship["controller"] == "Player"));
-                if snapshot["scenario"] != "base/open_world"
-                    || snapshot["world_seed"].as_u64() != Some(u64::from(world_seed))
-                    || (!player && !self.onboarded)
+                if !matches_new_game(
+                    &snapshot,
+                    snapshot["new_game_scenario"].as_str(),
+                    world_seed,
+                ) || (!player && !self.onboarded)
                 {
                     setup_error = Some(format!(
-                        "setup_error: expected Playing open_world with Player and world_seed {world_seed}; got state {}, scenario {}, world_seed {}, player {player}",
-                        snapshot["game_state"], snapshot["scenario"], snapshot["world_seed"]
+                        "setup_error: expected Playing in the declared New Game scenario {} with Player and world_seed {world_seed}; got scenario {}, world_seed {}, player {player}",
+                        snapshot["new_game_scenario"], snapshot["scenario"], snapshot["world_seed"]
                     ));
                 } else {
                     self.onboarded = true;
@@ -473,6 +475,11 @@ fn parse_expand(value: Option<&Value>) -> Result<Vec<String>, String> {
             "`expand` is an array of group keys, like [\"5-10km.astern\"], not {other}"
         )),
     }
+}
+
+pub(crate) fn matches_new_game(view: &Value, selected: Option<&str>, world_seed: u32) -> bool {
+    selected.is_some_and(|id| view["scenario"].as_str() == Some(id))
+        && view["world_seed"].as_u64() == Some(u64::from(world_seed))
 }
 
 #[cfg(test)]
@@ -753,7 +760,8 @@ mod tests {
     fn new_game_menu_is_not_scored_and_only_the_requested_world_onboards() {
         let menu = json!({"game_state": "MainMenu", "scenario": "menu_backdrop", "world_seed": null,
             "canisters": [], "ships": [{"id": "backdrop_enemy", "allegiance": "Enemy", "controller": "AI"} ]});
-        let playing = json!({"game_state": "Playing", "scenario": "base/open_world", "world_seed": 42,
+        let playing = json!({"game_state": "Playing", "scenario": "fixture/frontier",
+            "new_game_scenario": "fixture/frontier", "world_seed": 42,
             "canisters": [], "ships": [{"id": "player", "allegiance": "Player", "controller": "Player"}]});
         let mut referee = Referee::new(
             Scripted::new(vec![menu.clone(), playing.clone()]),
@@ -768,7 +776,7 @@ mod tests {
         assert_eq!(referee.score_json()["kills"], 0);
         let entered = referee.act(&[], 1);
         assert_eq!(entered["world_seed"], 42);
-        assert_eq!(entered["scenario"], "base/open_world");
+        assert_eq!(entered["scenario"], "fixture/frontier");
         assert!(!referee.is_over());
         assert_eq!(
             referee.score_json()["kills"],
@@ -851,7 +859,8 @@ mod tests {
             let mut snapshot = world(0.0, Some("Victory"));
             if label == "new-game" {
                 snapshot["game_state"] = json!("Playing");
-                snapshot["scenario"] = json!("base/open_world");
+                snapshot["scenario"] = json!("fixture/frontier");
+                snapshot["new_game_scenario"] = json!("fixture/frontier");
                 snapshot["world_seed"] = json!(42);
             }
             let mut game = Scripted::new(vec![snapshot]);

@@ -460,7 +460,7 @@ fn register_the_scenario(
     styles: Res<GameStyles>,
 ) {
     let mut scenario = scenarios
-        .get(OPEN_WORLD_SCENARIO_ID)
+        .get("base/open_world")
         .cloned()
         .expect("scenario_vocabulary_sandbox: the base bundle registers the open world");
     scenario.id = FIXTURE_SCENARIO_ID.to_string();

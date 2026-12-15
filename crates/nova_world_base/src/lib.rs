@@ -216,9 +216,9 @@ pub mod prelude {
         StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
         WaypointSystems, WorkerRecord, CEASEFIRE_CR, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
         HAULER_CRUISE, HULL_NAME_MAX_CHARS, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
-        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
-        RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SIGNAL_CHIP,
-        START_PREVIEW_REACH, TRADE_REACH,
+        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SECTOR_EDGE, RELATION_ALLY_SHARE,
+        RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SIGNAL_CHIP, START_PREVIEW_REACH,
+        TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
@@ -243,10 +243,6 @@ pub mod prelude {
         WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
 }
-
-/// The id of the base bootstrap New Game launches: the player's start role
-/// ship, the lights and the sky, with every sector streamed in around them.
-pub const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
 
 /// The open world's cell edge.
 ///
