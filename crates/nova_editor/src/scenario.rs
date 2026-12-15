@@ -873,9 +873,10 @@ fn sandbox_objects(
     sign_beacons(&mut objects, spawn, range.file.unsigned, targeting);
     // A document with no player ship still has to be flyable, so Play hands
     // the runtime a bare hull to sit in. Saving one would write a ship node
-    // the builder never added. A script that spawns the start role brings the
-    // player ship itself, and a hull beside it would be a second one.
-    let unflown = flown.is_none() && !spawns_the_start_role(script);
+    // the builder never added. A script that spawns the start role or a
+    // player-flown ship brings the player ship itself, and a hull beside it
+    // would be a second one: the runtime allows one player ship.
+    let unflown = flown.is_none() && !script_spawns_the_player(script);
     if (flight && unflown) || !fleet.player.id.is_empty() {
         objects.push(player_ship(&fleet.player, form));
     }
@@ -893,13 +894,17 @@ fn sandbox_objects(
     objects
 }
 
-/// Whether any handler of `script` spawns the start role, however deeply
-/// nested.
-fn spawns_the_start_role(script: &[ScenarioEventConfig]) -> bool {
+/// Whether any handler of `script` spawns the start role or a player-flown
+/// ship, however deeply nested.
+fn script_spawns_the_player(script: &[ScenarioEventConfig]) -> bool {
     let mut found = false;
     for action in script.iter().flat_map(|event| &event.actions) {
         action.walk(&mut |action| {
-            found |= matches!(action, EventActionConfig::SpawnStartRole(_));
+            found |= match action {
+                EventActionConfig::SpawnStartRole(_) => true,
+                EventActionConfig::SpawnScenarioObject(object) => is_player_spawn(object),
+                _ => false,
+            };
         });
     }
     found
@@ -1780,6 +1785,39 @@ mod tests {
         );
 
         assert_eq!(objects.iter().filter(|o| is_player_spawn(o)).count(), 1);
+    }
+
+    /// A script whose start handler spawns the player ship beside other
+    /// actions, as the tutorial does, flies that ship. A placeholder beside it
+    /// would be a second player ship, which the runtime refuses.
+    #[test]
+    fn play_adds_no_placeholder_beside_a_scripted_player_spawn() {
+        let flown = LoweredShip {
+            id: "trainer".to_string(),
+            ..default()
+        };
+        let script = [ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnStart,
+            once: true,
+            filters: Vec::new(),
+            actions: vec![EventActionConfig::SpawnScenarioObject(player_ship(
+                &flown,
+                sandbox().form,
+            ))],
+        }];
+
+        let objects = sandbox_objects(
+            Vec::new(),
+            &LoweredFleet::default(),
+            sandbox(),
+            &script,
+            &TargetingSettings::default(),
+            no_stock(),
+        );
+
+        assert_eq!(objects.iter().filter(|o| is_player_spawn(o)).count(), 0);
     }
 
     /// A file that leaves a beacon's signature unset chose the engine's value.

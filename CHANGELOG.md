@@ -350,6 +350,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships far from the start now make slow moves. Before, past about 650 km a move under 2.5 m/s (10 m/s at 4,000 km) was lost to rounding, so a DOCK hung short of the port and never captured.
 - Gravity pulls a hull at its centre of mass, and a station holds its centre of mass on its post. Before, a rammed station that turned was pushed off its orbit and burned RCS to return.
 - Mod editor: an Inspector hint stays on screen at 125% and 150% UI scale. Before, it hung past the right edge of the window.
+- Mod editor: Play adds no placeholder ship when the scenario script spawns a player-flown ship. Before, the flown scenario had two player ships.
 
 ## [0.18.0] - 2026-11-15
 
