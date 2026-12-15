@@ -7,7 +7,7 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
 
-use super::{CeasefireCommand, CeasefireView, FactionDetail, NeighbourRow};
+use super::{price_cell, CeasefireCommand, CeasefireView, FactionDetail, FactionRow, NeighbourRow};
 use crate::{pane::gated_verb, stations::relation_tag};
 
 /// The name of the Neighbours section.
@@ -16,6 +16,8 @@ pub const FACTIONS_NEIGHBOURS: &str = "FactionsNeighbours";
 pub const FACTIONS_CEASEFIRE: &str = "FactionsCeasefire";
 /// The name of the Ceasefire button.
 pub const FACTIONS_CEASEFIRE_BUTTON: &str = "FactionsCeasefireButton";
+/// The Ceasefire button's word.
+pub(crate) const CEASEFIRE_VERB: &str = "Ceasefire";
 /// The name of the Ceasefire price.
 pub const FACTIONS_CEASEFIRE_PRICE: &str = "FactionsCeasefirePrice";
 
@@ -34,7 +36,7 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &FactionDetai
     panel
         .spawn(detail_head(&row.name, ""))
         .with_children(|head| {
-            head.spawn(detail_sub(format!("Adv {} %", row.advancement)))
+            head.spawn(detail_sub(adv_words(row)))
                 .entry::<Node>()
                 .and_modify(|mut node| node.margin.left = Val::Auto);
         });
@@ -42,6 +44,11 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &FactionDetai
     if let Some(ceasefire) = &row.ceasefire {
         spawn_ceasefire(panel, row.civilization, ceasefire);
     }
+}
+
+/// The head's advancement words: `Adv 42 %`.
+pub(crate) fn adv_words(row: &FactionRow) -> String {
+    format!("Adv {} %", row.advancement)
 }
 
 /// Neighbours: each living neighbour with its seeded edge to the picked
@@ -88,13 +95,14 @@ fn spawn_ceasefire(
         .with_children(|block| {
             block.spawn(block_header("Ceasefire", ""));
             block.spawn(pay_line()).with_children(|line| {
+                let (figure, unit) = price_cell(view);
                 line.spawn((
                     Name::new(FACTIONS_CEASEFIRE_PRICE),
-                    value_unit(cr_digits(u64::from(view.price)), "cr"),
+                    value_unit(figure, unit),
                     Short(view.short),
                 ));
                 line.spawn(pay_verbs()).with_children(|verbs| {
-                    let mut spec = ButtonSpec::control("Ceasefire");
+                    let mut spec = ButtonSpec::control(CEASEFIRE_VERB);
                     if view.gate == VerbGate::Ready {
                         spec = spec.primary();
                     }

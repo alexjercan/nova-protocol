@@ -14,6 +14,7 @@ use super::*;
 use crate::{
     icons::InterfaceIcons,
     pointer_rig::{click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues, PanePointerRig},
+    stations::relation_tag,
 };
 
 /// A living civilization with a living neighbour its own seed drew Enemy,
@@ -490,4 +491,268 @@ fn the_ceasefire_pays_undocked_with_no_station() {
             .all(|name| name.as_str() != FACTIONS_CEASEFIRE),
         "a Neutral has no Ceasefire section"
     );
+}
+
+/// The Factions pane's own view system and body, open on the pane, with
+/// `relations` and the player ship holding `credits`.
+fn pane_app(relations: CivilizationRelations, credits: u32) -> (App, Entity) {
+    use bevy::{ecs::system::RunSystemOnce, state::app::StatesPlugin};
+    use nova_gameplay::PauseStates;
+
+    use crate::pane::InterfacePaneType;
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin));
+    app.insert_state(PauseStates::Interface);
+    app.insert_resource(InterfacePaneType::Factions);
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<FactionsRuntime>();
+    app.init_resource::<WorldClock>();
+    app.insert_resource(relations);
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.add_systems(Update, update_factions_view);
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands.spawn(Node::default()).with_children(factions_body);
+        })
+        .expect("the body spawns");
+    let player = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            Name::new("NOVA"),
+            ShipCredits(credits),
+        ))
+        .id();
+    app.update();
+    app.update();
+    (app, player)
+}
+
+/// The pane's block of the player view.
+fn factions_export(app: &mut App) -> crate::observe::FactionsPaneView {
+    crate::observe::observe_pane(app.world_mut())
+        .expect("the Factions pane is shown")
+        .factions
+        .expect("the Factions block")
+}
+
+/// The node named `name`, if the pane drew one.
+fn drawn(app: &mut App, name: &str) -> Option<Entity> {
+    app.world_mut()
+        .query::<(Entity, &Name)>()
+        .iter(app.world())
+        .find_map(|(entity, each)| (each.as_str() == name).then_some(entity))
+}
+
+/// The player view's Factions block is what the pane built and drew: the
+/// Relation filter on All, both met rows with their cells, the picked
+/// Enemy's head, its Neighbours with their edges, and its Ceasefire price
+/// with the verb on its drawn button, ready with the price in hand and
+/// disabled one short.
+#[test]
+fn the_factions_export_reads_the_picked_enemy_and_its_ceasefire_as_drawn() {
+    use nova_ui::prelude::Selected;
+
+    use crate::observe::VerbStateType;
+
+    let (keeper, enemy, price) = civilization_with_enemy_neighbour();
+    let mut relations = CivilizationRelations::default();
+    relations.meet(keeper);
+    relations.meet(enemy);
+    let (mut app, player) = pane_app(relations, price);
+    app.world_mut().resource_mut::<FactionsRuntime>().picked = Some(enemy);
+    app.update();
+
+    let factions = factions_export(&mut app);
+    let filter: Vec<(&str, &str, bool)> = factions
+        .relation
+        .iter()
+        .map(|option| {
+            (
+                option.label.as_str(),
+                option.button.as_str(),
+                option.selected,
+            )
+        })
+        .collect();
+    assert_eq!(
+        filter,
+        [
+            ("All", "FactionsRelation-All", true),
+            ("Ally", "FactionsRelation-Ally", false),
+            ("Neutral", "FactionsRelation-Neutral", false),
+            ("Enemy", "FactionsRelation-Enemy", false),
+        ]
+    );
+    for option in &factions.relation {
+        let node =
+            drawn(&mut app, &option.button).unwrap_or_else(|| panic!("{} is drawn", option.button));
+        assert_eq!(app.world().get::<Selected>(node).is_some(), option.selected);
+    }
+
+    let view = app.world().resource::<FactionsRuntime>().view.clone();
+    let (model_rows, model_picked, _) = view.table.clone().expect("the pane built its table");
+    assert_eq!(model_picked, Some(enemy));
+    let want: Vec<(String, String, &str, String, String, String, bool)> = model_rows
+        .iter()
+        .map(|row| {
+            (
+                format!("FactionsRow-{}", row.name),
+                row.name.clone(),
+                relation_tag(row.relation).0,
+                row.clears.text(),
+                format!("{} %", row.advancement),
+                row.ceasefire.as_ref().map_or_else(
+                    || "-".to_string(),
+                    |it| format!("{} cr", cr_digits(u64::from(it.price))),
+                ),
+                row.civilization == enemy,
+            )
+        })
+        .collect();
+    let rows: Vec<(String, String, &str, String, String, String, bool)> = factions
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                row.row.clone(),
+                row.name.clone(),
+                row.relation,
+                row.clears.clone(),
+                row.adv.clone(),
+                row.ceasefire.clone(),
+                row.picked,
+            )
+        })
+        .collect();
+    assert_eq!(rows, want);
+    assert_eq!(rows.len(), 2, "the keeper and its Enemy");
+    for row in &factions.rows {
+        let node = drawn(&mut app, &row.row).unwrap_or_else(|| panic!("{} is drawn", row.row));
+        assert_eq!(app.world().get::<Selected>(node).is_some(), row.picked);
+    }
+
+    let model = view.detail.expect("the pane built the Enemy's detail");
+    let detail = factions.detail.clone().expect("the Enemy is picked");
+    assert_eq!(
+        (detail.name.as_str(), detail.advancement.clone()),
+        (
+            enemy.name().as_str(),
+            format!("Adv {} %", model.row.advancement)
+        )
+    );
+    let neighbours: Vec<(String, &str)> = detail
+        .neighbours
+        .iter()
+        .map(|neighbour| (neighbour.name.clone(), neighbour.edge))
+        .collect();
+    let want: Vec<(String, &str)> = model
+        .neighbours
+        .iter()
+        .map(|neighbour| (neighbour.name.clone(), relation_tag(neighbour.edge).0))
+        .collect();
+    assert_eq!(neighbours, want);
+    assert!(
+        neighbours.iter().any(|(name, _)| *name == keeper.name()),
+        "the keeper borders its Enemy"
+    );
+    drawn(&mut app, FACTIONS_NEIGHBOURS).expect("Neighbours is drawn");
+
+    let ceasefire = detail
+        .ceasefire
+        .clone()
+        .expect("a table Enemy has a Ceasefire");
+    assert_eq!(
+        (ceasefire.price.clone(), ceasefire.short),
+        (format!("{} cr", cr_digits(u64::from(price))), false)
+    );
+    let drawn_gate = |app: &mut App| {
+        let button = drawn(app, FACTIONS_CEASEFIRE_BUTTON).expect("Ceasefire is drawn");
+        app.world().get::<VerbGate>(button).cloned()
+    };
+    assert_eq!(
+        (
+            ceasefire.verb.verb,
+            ceasefire.verb.button.as_deref(),
+            ceasefire.verb.state,
+            ceasefire.verb.tag,
+            ceasefire.verb.hint.as_str(),
+        ),
+        (
+            "Ceasefire",
+            Some(FACTIONS_CEASEFIRE_BUTTON),
+            VerbStateType::Ready,
+            None,
+            ""
+        )
+    );
+    assert_eq!(drawn_gate(&mut app), Some(VerbGate::Ready));
+
+    app.world_mut().get_mut::<ShipCredits>(player).unwrap().0 = price - 1;
+    app.update();
+    let short = factions_export(&mut app)
+        .detail
+        .and_then(|detail| detail.ceasefire)
+        .expect("the Enemy is still picked");
+    assert_eq!(
+        (short.short, short.verb.state),
+        (true, VerbStateType::Disabled)
+    );
+    assert_eq!(drawn_gate(&mut app), Some(VerbGate::Disabled));
+}
+
+/// A civilization the player has not met appears nowhere in the block:
+/// not as a row, not under any filter, not in the detail, and neither its
+/// name nor its id.
+#[test]
+fn an_unmet_civilization_appears_nowhere_in_the_factions_export() {
+    let (keeper, enemy, _) = civilization_with_enemy_neighbour();
+    let field = CivilizationField::new(enemy.world_seed);
+    let drawn_names: Vec<String> = [keeper, enemy]
+        .into_iter()
+        .flat_map(|met| {
+            std::iter::once(met.name()).chain(
+                field
+                    .neighbours(met.node)
+                    .into_iter()
+                    .map(|it| it.id.name()),
+            )
+        })
+        .collect();
+    // Far from both, so no Neighbours row draws it, and named apart from
+    // every drawn name, since names repeat across a world.
+    let unmet = (40..200)
+        .map(|x| CivilizationId {
+            world_seed: enemy.world_seed,
+            node: [x, 0, 0],
+        })
+        .find(|civilization| !drawn_names.contains(&civilization.name()))
+        .expect("a far civilization with a name of its own");
+    let mut relations = CivilizationRelations::default();
+    relations.meet(keeper);
+    relations.meet(enemy);
+    assert!(!relations.met().contains(&unmet));
+    let (mut app, _) = pane_app(relations, u32::MAX);
+
+    for (relation, _) in FactionsFilter::OPTIONS {
+        for picked in [keeper, enemy] {
+            {
+                let mut runtime = app.world_mut().resource_mut::<FactionsRuntime>();
+                runtime.filter = FactionsFilter(relation);
+                runtime.picked = Some(picked);
+            }
+            app.update();
+            let text = format!("{:?}", factions_export(&mut app));
+            assert!(!text.contains(&unmet.name()), "no unmet name: {text}");
+            for id in [unmet, keeper, enemy] {
+                let [x, y, z] = id.node;
+                for node in [format!("{:?}", id.node), format!("[{x},{y},{z}]")] {
+                    assert!(!text.contains(&node), "no civilization node: {text}");
+                }
+            }
+            assert!(!text.contains("world_seed"), "no seed: {text}");
+        }
+    }
 }

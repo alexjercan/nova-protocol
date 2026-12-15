@@ -15,8 +15,8 @@
 //! names an entity.
 //!
 //! Mirrored panes: Jobs, Inventory (with its Craft list), Hull, Ships,
-//! Stations, Production and Research. Every other pane reports only that it is shown,
-//! with its tabs and inputs.
+//! Stations, Production, Research and Factions. Every other pane reports
+//! only that it is shown, with its tabs and inputs.
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -33,21 +33,22 @@ use crate::pane::{tab_name, InterfacePaneType};
 pub mod prelude {
     pub use super::{
         observe_pane, ChoiceView, CraftCardView, CraftListView, CraftRowView, CraftStepView,
-        DistressView, DockedStationView, DraftFigureView, DraftView, FactView, GoalSectionView,
-        GoalStepPhaseType, GoalStepView, HeldJobView, HireOfferView, HoldCategoryView,
-        HoldSummaryView, HullCataloguePageView, HullPaneView, HullSectionsPageView,
-        HullSummaryView, InputHandleView, InventoryDetailView, InventoryPaneView, ItemListView,
-        ItemRowView, JobOfferView, JobsPaneView, KeybindView, OptionView, OwnedStationView,
-        PaneTabView, PaneView, PartDetailView, PartRowView, PickedItemView, ProductionAddView,
-        ProductionCardView, ProductionDetailView, ProductionNeedView, ProductionPaneView,
-        ProductionRecipeRowView, ProductionRowView, RepairFormView, ResearchChipView,
-        ResearchEffectView, ResearchNodeDetailView, ResearchNodeView, ResearchPaneView,
-        ResearchPlayerView, ResearchQueueView, ResearchTierView, SectionBadgeView,
-        SectionPanelView, SectionWorkView, SelectView, ShipDetailView, ShipRowView, ShipsPaneView,
-        SlotBuyView, StationCreditsView, StationInventoryView, StationListRowView,
-        StationProductionView, StationShipsView, StationSlotView, StationStockView,
-        StationWorkerView, StationsPaneView, TradeTargetRowView, TradeTargetsView, VerbStateType,
-        VerbView,
+        DistressView, DockedStationView, DraftFigureView, DraftView, FactView,
+        FactionCeasefireView, FactionDetailView, FactionNeighbourView, FactionRowView,
+        FactionsPaneView, GoalSectionView, GoalStepPhaseType, GoalStepView, HeldJobView,
+        HireOfferView, HoldCategoryView, HoldSummaryView, HullCataloguePageView, HullPaneView,
+        HullSectionsPageView, HullSummaryView, InputHandleView, InventoryDetailView,
+        InventoryPaneView, ItemListView, ItemRowView, JobOfferView, JobsPaneView, KeybindView,
+        OptionView, OwnedStationView, PaneTabView, PaneView, PartDetailView, PartRowView,
+        PickedItemView, ProductionAddView, ProductionCardView, ProductionDetailView,
+        ProductionNeedView, ProductionPaneView, ProductionRecipeRowView, ProductionRowView,
+        RepairFormView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
+        ResearchNodeView, ResearchPaneView, ResearchPlayerView, ResearchQueueView,
+        ResearchTierView, SectionBadgeView, SectionPanelView, SectionWorkView, SelectView,
+        ShipDetailView, ShipRowView, ShipsPaneView, SlotBuyView, StationCreditsView,
+        StationInventoryView, StationListRowView, StationProductionView, StationShipsView,
+        StationSlotView, StationStockView, StationWorkerView, StationsPaneView, TradeTargetRowView,
+        TradeTargetsView, VerbStateType, VerbView,
     };
 }
 
@@ -74,6 +75,8 @@ pub struct PaneView {
     pub production: Option<ProductionPaneView>,
     /// The Research pane, while it is shown and built.
     pub research: Option<ResearchPaneView>,
+    /// The Factions pane, while it is shown and built.
+    pub factions: Option<FactionsPaneView>,
 }
 
 /// One title-row tab.
@@ -1267,6 +1270,73 @@ pub struct ResearchEffectView {
     pub kind: &'static str,
 }
 
+/// The Factions pane: the Relation filter, the table, then the picked
+/// row's detail. Only a civilization the player has met has a row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FactionsPaneView {
+    /// The head's Relation filter: `All`, `Ally`, `Neutral`, `Enemy`.
+    pub relation: Vec<OptionView>,
+    /// The rows the table shows under the filter, in table order.
+    pub rows: Vec<FactionRowView>,
+    /// The picked row's detail panel; `None` with no row.
+    pub detail: Option<FactionDetailView>,
+}
+
+/// One Factions table row, its cells as printed.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FactionRowView {
+    /// The row's `Name`; a click picks it.
+    pub row: String,
+    /// The Name cell.
+    pub name: String,
+    /// The Relation tag: `Ally`, `Neutral`, `Enemy`.
+    pub relation: &'static str,
+    /// The Clears cell: `1:59:00`, `Never`, or `-`.
+    pub clears: String,
+    /// The Adv cell: `42 %`.
+    pub adv: String,
+    /// The Ceasefire cell: the price, `1,200 cr`, or `-` for no table Enemy.
+    pub ceasefire: String,
+    /// The picked row.
+    pub picked: bool,
+}
+
+/// The Factions detail panel of the picked row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FactionDetailView {
+    /// The head's name.
+    pub name: String,
+    /// The head's advancement: `Adv 42 %`.
+    pub advancement: String,
+    /// The Neighbours rows, in node order; empty while the section is not
+    /// drawn.
+    pub neighbours: Vec<FactionNeighbourView>,
+    /// The Ceasefire section, for a table Enemy.
+    pub ceasefire: Option<FactionCeasefireView>,
+}
+
+/// One Neighbours row: a living neighbour of the picked civilization, met
+/// or not.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FactionNeighbourView {
+    /// The Name cell.
+    pub name: String,
+    /// The Relation tag: the seeded edge between it and the picked
+    /// civilization.
+    pub edge: &'static str,
+}
+
+/// The Ceasefire section: the price and the verb.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FactionCeasefireView {
+    /// The price: `1,200 cr`.
+    pub price: String,
+    /// The price reads red: the balance is short of it.
+    pub short: bool,
+    /// Ceasefire: disabled while short, live wherever the ship is.
+    pub verb: VerbView,
+}
+
 /// What the shown pane says, while the player has the interface open on a
 /// pane the run shows; `None` otherwise.
 ///
@@ -1313,6 +1383,9 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
     let research = (pane == InterfacePaneType::Research)
         .then(|| crate::research::observe_research(world))
         .flatten();
+    let factions = (pane == InterfacePaneType::Factions)
+        .then(|| crate::factions::observe_factions(world))
+        .flatten();
     Some(PaneView {
         shown: pane.label(),
         tabs,
@@ -1324,6 +1397,7 @@ pub fn observe_pane(world: &mut World) -> Option<PaneView> {
         stations,
         production,
         research,
+        factions,
     })
 }
 

@@ -43,11 +43,11 @@ its scenario id or its AI target.
 - `pane`: only while the Tab interface is open. `shown` is the pane on
   screen; `tabs` gives each tab's button name; `inputs` gives the wire
   names that act on it. `jobs`, `inventory`, `hull`, `ships`, `stations`,
-  `production` and `research` carry what those panes show: each row's and
-  each verb's `button` (a `ui.targets` name), and each verb's `state` with
-  its `tag` and `hint`. A verb whose state reads refused has no button:
-  its cause word stands in its place. A select's option buttons show only
-  after a click on the select. `hull` names a section by its `code`; the
+  `production`, `research` and `factions` carry what those panes show:
+  each row's and each verb's `button` (a `ui.targets` name), and each
+  verb's `state` with its `tag` and `hint`. A verb whose state reads
+  refused has no button: its cause word stands in its place. A select's
+  option buttons show only after a click on the select. `hull` names a section by its `code`; the
   inputs `viewer_next` and `viewer_prev` step the pick. `ships` lists only the
   rows its filter shows; a click on a row picks it, and `detail` holds that
   ship's verbs. A worker for hire shows only while you are docked at its
@@ -66,7 +66,11 @@ its scenario id or its AI target.
   it; a second click clears the pick. `player` is the detail with nothing
   picked (Bonuses, and the packs the queue needs against your hold);
   `picked` is the picked node, with Research or Cancel and, while it is
-  queued, First, Up and Down.
+  queued, First, Up and Down. `factions` lists the civilizations you have
+  met that its `relation` filter shows; a click on a row picks it. `detail`
+  is the picked one's Neighbours with their relations and, for an Enemy,
+  the Ceasefire price and verb, live wherever you are while you hold the
+  price.
 - `ui.computer`: only while the command prompt is open. `prompt` and
   `cursor` are the line you are typing; `scrollback` is every row on the
   screen, oldest first, as `{kind, text}`.
