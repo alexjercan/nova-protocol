@@ -521,6 +521,18 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         examples: &["job refresh 2"],
     },
     CommandSpec {
+        name: "job decline",
+        usage: "job decline <offer>",
+        summary: "Decline the standing hail offer, for no fee",
+        class: CommandClass::Action,
+        form: &[
+            CommandWord::Word("job"),
+            CommandWord::Word("decline"),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["job decline 1"],
+    },
+    CommandSpec {
         name: "market",
         usage: "market",
         summary: "List the docked trader's prices and your hold's",

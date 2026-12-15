@@ -139,7 +139,9 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 <!-- Commands: crates/nova_console/src/actions.rs. Play gate:
      `refuse_out_of_play`, checked once on the class in dispatch.rs execute.
      Jobs: crates/nova_interface/src/jobs.rs `run_job_command`, through
-     `run_job_operation`, the function the Jobs pane runs. Trade:
+     `run_job_operation`, the function the Jobs pane runs; a hail row through
+     `run_hail_answer`, crates/nova_world_base/src/encounters.rs, the answer
+     the pane's hail verbs raise. Trade:
      crates/nova_interface/src/inventory/act.rs `market_view`,
      `listed_goods`, `run_trade`, the function the Buy and Sell confirm runs. -->
 
@@ -148,10 +150,11 @@ These do what a verb in the [Jobs or Inventory pane](../interface/) does, throug
 | command | what it does |
 | --- | --- |
 | `jobs` | the job offers you can accept, numbered from 1, and the jobs you hold, by code |
-| `job accept <offer>` | accept an offer by its number in `jobs`, e.g. `job accept 2` |
-| `job hand-in <job>` | hand in a held job by its code, e.g. `job hand-in JOB-2` |
+| `job accept <offer>` | accept an offer by its number in `jobs`, e.g. `job accept 2`; a hail offer too, in space |
+| `job hand-in <job>` | hand in a held job by its code, e.g. `job hand-in JOB-2`: at its station, or docked with a hail's caller |
 | `job drop <job>` | drop a held job, from anywhere, for nothing and with no payout |
 | `job refresh <offer>` | pay the fee to replace a board offer with a fresh one, as the offer's paid Drop does |
+| `job decline <offer>` | decline the standing hail offer, for no fee; the caller stays where it is |
 | `market` | what you and the docked trader hold, at the trader's buy and sell prices |
 | `buy <count> <item>` | buy from the docked trader, e.g. `buy 2 Hull plate` |
 | `sell <count> <item>` | sell to the docked trader, e.g. `sell 4 Iron ore` |

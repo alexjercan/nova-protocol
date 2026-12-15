@@ -140,7 +140,7 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::CraftStations;
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll};
-use nova_world_base::prelude::{record_merit, PlayerHull};
+use nova_world_base::prelude::{record_merit, run_hail_answer, HailAnswerRefusalType, PlayerHull};
 
 use self::page::{spawn_sections, JobVerb, RowVerbs, VerbPlaceType};
 use crate::{
@@ -159,10 +159,10 @@ pub mod prelude {
     pub use super::{
         jobs_view, run_job_command, run_job_operation, GoalHandInCommand, JobAcceptCommand,
         JobCommandRefusal, JobCommandRefusalType, JobHandInCommand, JobOperationDone,
-        JobOperationRefusalType, JobOperationType, JobRowType, JobsRuntime, GOAL_HAND_IN,
-        JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-        JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
+        JobOperationRefusalType, JobOperationType, JobRowType, JobVerbType, JobsRuntime,
+        GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
+        JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX,
+        JOB_ASK_BACK, JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
         JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
     };
 }
@@ -1955,6 +1955,23 @@ pub enum JobRowType {
     Held(String),
 }
 
+/// A Jobs pane verb as a player names it outside the pane. A board row runs
+/// it through [`run_job_operation`]; a hail row through [`run_hail_answer`],
+/// as the pane's hail verbs do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobVerbType {
+    /// Accept an offer: a board offer, or the standing hail offer.
+    Accept,
+    /// Hand a held job in: at its station, or docked with a hail's caller.
+    HandIn,
+    /// Drop a held job, from anywhere, with no payout.
+    Drop,
+    /// Pay to swap a board offer for a fresh one: a board offer's paid Drop.
+    Refresh,
+    /// Decline the standing hail offer: the hail offer's X.
+    Decline,
+}
+
 /// Why a job command changed nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JobCommandRefusalType {
@@ -1970,11 +1987,14 @@ pub enum JobCommandRefusalType {
         /// The codes the player holds now.
         codes: Vec<String>,
     },
-    /// The row is the standing hail offer, or a held hail job handed in or
-    /// declined: the hail answers it, at the caller, not the board.
-    Hail,
-    /// The operation refuses.
+    /// A decline names a board offer: only the hail offer declines.
+    NotHail,
+    /// A refresh names the hail offer: it declines, for no fee.
+    HailRefresh,
+    /// The board operation refuses.
     Operation(JobOperationRefusalType),
+    /// The hail answer refuses.
+    HailAnswer(HailAnswerRefusalType),
 }
 
 /// A refused job command: what refused, and the reason in the words the
@@ -1987,13 +2007,14 @@ pub struct JobCommandRefusal {
     pub reason: String,
 }
 
-/// Run `operation` on the Jobs row `row`, read off the list as it stands
-/// now, through [`run_job_operation`]: the gates, the change and the events
-/// of the pane's verb. A row the list no longer shows refuses; nothing
-/// read earlier is trusted.
+/// Run `verb` on the Jobs row `row`, read off the list as it stands now: a
+/// board row through [`run_job_operation`], a hail row through
+/// [`run_hail_answer`], with the gates, the change and the events of the
+/// pane's verb. A row the list no longer shows refuses; nothing read
+/// earlier is trusted.
 pub fn run_job_command(
     world: &mut World,
-    operation: JobOperationType,
+    verb: JobVerbType,
     row: &JobRowType,
 ) -> Result<JobOperationDone, JobCommandRefusal> {
     let refuse = |world: &World, refusal: JobCommandRefusalType| JobCommandRefusal {
@@ -2031,29 +2052,118 @@ pub fn run_job_command(
             (row.id.clone(), row.hail)
         }
     };
-    // A hail offer's accept and decline, and a held hail job's hand-in, go
-    // through the hail's own answer; a held hail job drops as any held job.
-    if hail && operation != JobOperationType::Drop {
-        return Err(refuse(world, JobCommandRefusalType::Hail));
+    let held = matches!(row, JobRowType::Held(_));
+    let hail_answer = match (verb, hail, held) {
+        (JobVerbType::Decline, false, _) | (JobVerbType::Decline, true, true) => {
+            return Err(refuse(world, JobCommandRefusalType::NotHail));
+        }
+        (JobVerbType::Refresh, true, false) => {
+            return Err(refuse(world, JobCommandRefusalType::HailRefresh));
+        }
+        (JobVerbType::Accept, true, false) => Some(HailAnswerType::Accept),
+        (JobVerbType::Decline, true, false) => Some(HailAnswerType::Decline),
+        (JobVerbType::HandIn, true, true) => Some(HailAnswerType::HandIn),
+        _ => None,
+    };
+    if let Some(answer) = hail_answer {
+        return run_hail_command(world, answer, &id)
+            .map_err(|refusal| refuse(world, JobCommandRefusalType::HailAnswer(refusal)));
     }
+    let operation = match verb {
+        JobVerbType::Accept => JobOperationType::Accept,
+        JobVerbType::HandIn => JobOperationType::HandIn,
+        JobVerbType::Drop => JobOperationType::Drop,
+        JobVerbType::Refresh => JobOperationType::Refresh,
+        JobVerbType::Decline => unreachable!("a decline is a hail answer or refused above"),
+    };
     run_job_operation(world, operation, &id)
         .map_err(|refusal| refuse(world, JobCommandRefusalType::Operation(refusal)))
+}
+
+/// Answer the hail with `answer` for the row's job `id`, and report what
+/// the player can see it did: the job's title, the code it is held or was
+/// held by, and the credits the player's balance gained. A hail job is paid
+/// by the observer its [`JobDone`] reaches, so the gain is read off the
+/// balance, not assumed.
+fn run_hail_command(
+    world: &mut World,
+    answer: HailAnswerType,
+    id: &JobId,
+) -> Result<JobOperationDone, HailAnswerRefusalType> {
+    let balance = |world: &mut World| {
+        world
+            .query_filtered::<&ShipCredits, With<PlayerSpaceshipMarker>>()
+            .single(world)
+            .map_or(0, |credits| credits.0)
+    };
+    let code_before = world.resource::<Jobs>().mark_code(id);
+    let before = balance(world);
+    let job = run_hail_answer(world, answer)?;
+    debug_assert_eq!(&job.id, id, "the hail answered is the row's job");
+    let after = balance(world);
+    let title = job_title(&job, world.get_resource::<GameItems>());
+    let code = match answer {
+        HailAnswerType::Accept => world.resource::<Jobs>().mark_code(&job.id),
+        HailAnswerType::HandIn => code_before,
+        HailAnswerType::Decline => None,
+    };
+    Ok(JobOperationDone {
+        title,
+        code,
+        credits_cr: after.saturating_sub(before),
+    })
+}
+
+/// The reason a refused accept rule gives.
+fn accept_reason(refusal: &JobAcceptRefusalType) -> String {
+    match refusal {
+        JobAcceptRefusalType::NotDocked => "Dock at the station that posts it first".to_string(),
+        JobAcceptRefusalType::NotPostedHere => "Another station posts it".to_string(),
+        JobAcceptRefusalType::AlreadyHeld => "You already hold it".to_string(),
+        JobAcceptRefusalType::AlreadyDone => "It is already done".to_string(),
+        JobAcceptRefusalType::Expired => "The offer has expired".to_string(),
+        JobAcceptRefusalType::TargetGone => accept_gate(refusal).1,
+    }
+}
+
+/// The reason a refused hand-in rule gives. `hail` says whether the job
+/// hands in docked with a hail's caller, not at a station.
+fn hand_in_reason(world: &World, refusal: &JobHandInRefusalType, hail: bool) -> String {
+    match refusal {
+        JobHandInRefusalType::NotDocked | JobHandInRefusalType::WrongStation { .. } if hail => {
+            "Dock with the caller to hand it in".to_string()
+        }
+        JobHandInRefusalType::NotDocked => "Dock at its hand-in station first".to_string(),
+        JobHandInRefusalType::WrongStation { needed } => format!(
+            "Hand it in at {}",
+            world.get_resource::<Chart>().map_or_else(
+                || "its station".to_string(),
+                |chart| station_name(chart, needed)
+            )
+        ),
+        JobHandInRefusalType::ShortItems {
+            item: id,
+            need,
+            have,
+        } => format!(
+            "Short of {}: needs {need}, you have {have}",
+            world
+                .get_resource::<GameItems>()
+                .map_or_else(|| id.to_string(), |items| items.design(id).name.clone())
+        ),
+        JobHandInRefusalType::NotDone => "Its work is not done yet".to_string(),
+        JobHandInRefusalType::StationCannotPay { need, have } => format!(
+            "The station holds {} cr of the {} cr reward",
+            cr_digits((*have).into()),
+            cr_digits((*need).into())
+        ),
+        JobHandInRefusalType::CreditOverflow => "Your balance is full".to_string(),
+    }
 }
 
 /// The reason a refused job command gives, in the pane's words where the
 /// pane has them.
 fn job_refusal_reason(world: &World, refusal: &JobCommandRefusalType) -> String {
-    let station = |id: &GeneratedBodyId| {
-        world.get_resource::<Chart>().map_or_else(
-            || "its station".to_string(),
-            |chart| station_name(chart, id),
-        )
-    };
-    let item = |id: &ItemDesignId| {
-        world
-            .get_resource::<GameItems>()
-            .map_or_else(|| id.to_string(), |items| items.design(id).name.clone())
-    };
     match refusal {
         JobCommandRefusalType::NoWorld
         | JobCommandRefusalType::Operation(JobOperationRefusalType::NoWorld) => {
@@ -2071,9 +2181,26 @@ fn job_refusal_reason(world: &World, refusal: &JobCommandRefusalType) -> String 
         JobCommandRefusalType::NoHeld { codes } => {
             format!("You hold no such job; you hold {}", codes.join(", "))
         }
-        JobCommandRefusalType::Hail => {
-            "A hail is answered at the caller, from the Jobs pane".to_string()
+        JobCommandRefusalType::NotHail => {
+            "Only a hail offer is declined; `job refresh` replaces a board offer".to_string()
         }
+        JobCommandRefusalType::HailRefresh => {
+            "A hail offer is not refreshed; `job decline` declines it for no fee".to_string()
+        }
+        JobCommandRefusalType::HailAnswer(refusal) => match refusal {
+            HailAnswerRefusalType::NoWorld => "Hails come only in the open world".to_string(),
+            HailAnswerRefusalType::NoOffer => {
+                "The hail offer has ended; read the list again".to_string()
+            }
+            HailAnswerRefusalType::NotHeld => "Its work is already done".to_string(),
+            HailAnswerRefusalType::Accept(HailAcceptRefusalType::Accept(refusal)) => {
+                accept_reason(refusal)
+            }
+            HailAnswerRefusalType::Accept(HailAcceptRefusalType::Hull(refusal)) => {
+                hull_gate(refusal).1
+            }
+            HailAnswerRefusalType::HandIn(refusal) => hand_in_reason(world, refusal, true),
+        },
         JobCommandRefusalType::Operation(refusal) => match refusal {
             JobOperationRefusalType::NoWorld => unreachable!("matched above"),
             JobOperationRefusalType::NotDocked => {
@@ -2087,37 +2214,9 @@ fn job_refusal_reason(world: &World, refusal: &JobCommandRefusalType) -> String 
                 hull_gate(refusal).1
             }
             JobOperationRefusalType::Accept(BoardAcceptRefusalType::Accept(refusal)) => {
-                match refusal {
-                    JobAcceptRefusalType::NotDocked => {
-                        "Dock at the station that posts it first".to_string()
-                    }
-                    JobAcceptRefusalType::NotPostedHere => "Another station posts it".to_string(),
-                    JobAcceptRefusalType::AlreadyHeld => "You already hold it".to_string(),
-                    JobAcceptRefusalType::AlreadyDone => "It is already done".to_string(),
-                    JobAcceptRefusalType::Expired => "The offer has expired".to_string(),
-                    JobAcceptRefusalType::TargetGone => accept_gate(refusal).1,
-                }
+                accept_reason(refusal)
             }
-            JobOperationRefusalType::HandIn(refusal) => match refusal {
-                JobHandInRefusalType::NotDocked => "Dock at its hand-in station first".to_string(),
-                JobHandInRefusalType::WrongStation { needed } => {
-                    format!("Hand it in at {}", station(needed))
-                }
-                JobHandInRefusalType::ShortItems {
-                    item: id,
-                    need,
-                    have,
-                } => {
-                    format!("Short of {}: needs {need}, you have {have}", item(id))
-                }
-                JobHandInRefusalType::NotDone => "Its work is not done yet".to_string(),
-                JobHandInRefusalType::StationCannotPay { need, have } => format!(
-                    "The station holds {} cr of the {} cr reward",
-                    cr_digits((*have).into()),
-                    cr_digits((*need).into())
-                ),
-                JobHandInRefusalType::CreditOverflow => "Your balance is full".to_string(),
-            },
+            JobOperationRefusalType::HandIn(refusal) => hand_in_reason(world, refusal, false),
             JobOperationRefusalType::Refresh(refusal) => match refusal {
                 JobOfferRefreshRefusalType::Stale => {
                     "The offer has changed; read the list again".to_string()

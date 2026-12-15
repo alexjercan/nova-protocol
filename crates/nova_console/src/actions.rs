@@ -17,7 +17,7 @@ use nova_gameplay::prelude::{
 use nova_interface::{
     prelude::{
         jobs_view, listed_goods, market_view, run_job_command, run_trade, trade_refusal_reason,
-        JobOperationType, JobRowType, MarketRowView, TradeRefusalType, VerbStateType, VerbView,
+        JobRowType, JobVerbType, MarketRowView, TradeRefusalType, VerbStateType, VerbView,
     },
     terminal::prelude::NovaOsCloseTransition,
 };
@@ -176,48 +176,47 @@ pub fn jobs(world: &mut World) -> CommandResult {
     .with_rows(rows)
 }
 
-/// `job accept|refresh <offer>` and `job hand-in|drop <job>`: one Jobs verb
-/// on the row the handle names now.
-pub fn job(
-    world: &mut World,
-    name: &str,
-    operation: JobOperationType,
-    handle: &str,
-) -> CommandResult {
-    let row = match operation {
-        JobOperationType::Accept | JobOperationType::Refresh => match handle.parse::<usize>() {
-            Ok(number) if number >= 1 => JobRowType::Offer(number - 1),
-            _ => {
-                return CommandResult::error(
-                    name,
-                    Some(CLASS),
-                    format!(
-                        "{name}: '{handle}' is not an offer number; `jobs` numbers them from 1"
-                    ),
-                )
+/// `job accept|refresh|decline <offer>` and `job hand-in|drop <job>`: one
+/// Jobs verb on the row the handle names now. A hail row answers through
+/// the hail's own answer, as the pane's hail verbs do.
+pub fn job(world: &mut World, name: &str, verb: JobVerbType, handle: &str) -> CommandResult {
+    let row = match verb {
+        JobVerbType::Accept | JobVerbType::Refresh | JobVerbType::Decline => {
+            match handle.parse::<usize>() {
+                Ok(number) if number >= 1 => JobRowType::Offer(number - 1),
+                _ => {
+                    return CommandResult::error(
+                        name,
+                        Some(CLASS),
+                        format!(
+                            "{name}: '{handle}' is not an offer number; `jobs` numbers them from 1"
+                        ),
+                    )
+                }
             }
-        },
-        JobOperationType::HandIn | JobOperationType::Drop => JobRowType::Held(handle.to_string()),
+        }
+        JobVerbType::HandIn | JobVerbType::Drop => JobRowType::Held(handle.to_string()),
     };
-    match run_job_command(world, operation, &row) {
+    match run_job_command(world, verb, &row) {
         Ok(done) => {
             let code = done
                 .code
                 .as_deref()
                 .map_or_else(String::new, |code| format!("{code} "));
-            let detail = match operation {
-                JobOperationType::Accept => format!("accepted {code}{}", done.title),
-                JobOperationType::HandIn => format!(
+            let detail = match verb {
+                JobVerbType::Accept => format!("accepted {code}{}", done.title),
+                JobVerbType::HandIn => format!(
                     "handed in {code}{} for {} cr",
                     done.title,
                     cr_digits(done.credits_cr.into())
                 ),
-                JobOperationType::Drop => format!("dropped {code}{}", done.title),
-                JobOperationType::Refresh => format!(
+                JobVerbType::Drop => format!("dropped {code}{}", done.title),
+                JobVerbType::Refresh => format!(
                     "paid {} cr to refresh the offer {}",
                     cr_digits(done.credits_cr.into()),
                     done.title
                 ),
+                JobVerbType::Decline => format!("declined the hail offer {}", done.title),
             };
             CommandResult::ok(name, CLASS, detail.clone())
                 .with_rows(vec![TerminalRow::output(detail)])

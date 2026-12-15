@@ -2017,13 +2017,19 @@ fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
     };
     let hail = refusal(run_job_command(
         app.world_mut(),
-        JobOperationType::Accept,
+        JobVerbType::Refresh,
         &JobRowType::Offer(0),
     ));
-    assert_eq!(hail.refusal, JobCommandRefusalType::Hail);
+    assert_eq!(hail.refusal, JobCommandRefusalType::HailRefresh);
+    let board = refusal(run_job_command(
+        app.world_mut(),
+        JobVerbType::Decline,
+        &JobRowType::Offer(1),
+    ));
+    assert_eq!(board.refusal, JobCommandRefusalType::NotHail);
     let past = refusal(run_job_command(
         app.world_mut(),
-        JobOperationType::Accept,
+        JobVerbType::Accept,
         &JobRowType::Offer(2),
     ));
     assert_eq!(past.refusal, JobCommandRefusalType::NoOffer { rows: 2 });
@@ -2032,12 +2038,8 @@ fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
         "No such offer; the list has 2, numbered from 1"
     );
 
-    let accepted = run_job_command(
-        app.world_mut(),
-        JobOperationType::Accept,
-        &JobRowType::Offer(1),
-    )
-    .expect("the board offer accepts");
+    let accepted = run_job_command(app.world_mut(), JobVerbType::Accept, &JobRowType::Offer(1))
+        .expect("the board offer accepts");
     assert_eq!(accepted.title, view.available[1].title);
     assert_eq!(accepted.code.as_deref(), Some("JOB-1"));
     app.update();
@@ -2046,7 +2048,7 @@ fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
 
     let dropped = run_job_command(
         app.world_mut(),
-        JobOperationType::Drop,
+        JobVerbType::Drop,
         &JobRowType::Held("job-1".to_string()),
     )
     .expect("a held job drops");
@@ -2054,7 +2056,7 @@ fn a_job_command_names_the_pane_s_rows_by_number_and_code() {
     assert!(app.world().resource::<Jobs>().held().is_empty());
     let gone = refusal(run_job_command(
         app.world_mut(),
-        JobOperationType::HandIn,
+        JobVerbType::HandIn,
         &JobRowType::Held("JOB-1".to_string()),
     ));
     assert_eq!(gone.reason, "You hold no jobs");
@@ -2077,7 +2079,7 @@ fn a_hand_in_by_code_short_of_goods_says_what_is_short_and_moves_nothing() {
 
     let refused = run_job_command(
         app.world_mut(),
-        JobOperationType::HandIn,
+        JobVerbType::HandIn,
         &JobRowType::Held("JOB-1".to_string()),
     )
     .expect_err("one ore short");

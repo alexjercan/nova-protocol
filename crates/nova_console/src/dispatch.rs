@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 use nova_command::prelude::*;
 use nova_events::prelude::ItemTradeType;
-use nova_interface::prelude::JobOperationType;
+use nova_interface::prelude::JobVerbType;
 
 use crate::{
     actions, cheats, inspect,
@@ -101,10 +101,11 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "bind reset" => settings::bind_reset(world, arg(0)),
 
         // Action. A multi-word item name arrives as one argument per word.
-        "job accept" => actions::job(world, "job accept", JobOperationType::Accept, arg(0)),
-        "job hand-in" => actions::job(world, "job hand-in", JobOperationType::HandIn, arg(0)),
-        "job drop" => actions::job(world, "job drop", JobOperationType::Drop, arg(0)),
-        "job refresh" => actions::job(world, "job refresh", JobOperationType::Refresh, arg(0)),
+        "job accept" => actions::job(world, "job accept", JobVerbType::Accept, arg(0)),
+        "job hand-in" => actions::job(world, "job hand-in", JobVerbType::HandIn, arg(0)),
+        "job drop" => actions::job(world, "job drop", JobVerbType::Drop, arg(0)),
+        "job refresh" => actions::job(world, "job refresh", JobVerbType::Refresh, arg(0)),
+        "job decline" => actions::job(world, "job decline", JobVerbType::Decline, arg(0)),
         "buy" => actions::trade(
             world,
             "buy",

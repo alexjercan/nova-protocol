@@ -34,7 +34,10 @@ use std::collections::BTreeMap;
 
 use avian3d::prelude::LinearVelocity;
 use bevy::{
-    ecs::{entity::EntityHashSet, system::SystemParam},
+    ecs::{
+        entity::EntityHashSet,
+        system::{RunSystemOnce, SystemParam},
+    },
     prelude::*,
 };
 use nova_events::prelude::{
@@ -45,11 +48,11 @@ use nova_gameplay::prelude::{
     default_comms_accent, escort_raider_counts, escort_raider_size, plan_encounter_draw,
     plan_hail_accept, plan_hail_hand_in, plan_hail_offer, plan_hail_pay, unit_sphere_point,
     EncounterDesign, EncounterFireCommand, EncounterLive, EncounterOffer, EncounterType,
-    Encounters, Fnv32, GameEncounters, GameItems, HailAnswerCommand, HailAnswerType, HailAnswered,
-    HailRaised, Job, JobAccepted, JobDone, JobDropped, JobHandedIn, JobType, Jobs,
-    NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, SeedStream, ShipCredits,
-    ShipInventory, ShipInventoryReports, ShipRoleType, ShipSizeType, SpaceshipRootMarker,
-    StationMarker, HAIL_OFFER_SECONDS,
+    Encounters, Fnv32, GameEncounters, GameItems, HailAcceptRefusalType, HailAnswerCommand,
+    HailAnswerType, HailAnswered, HailRaised, Job, JobAccepted, JobDone, JobDropped,
+    JobHandInRefusalType, JobHandedIn, JobType, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
+    PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory, ShipInventoryReports,
+    ShipRoleType, ShipSizeType, SpaceshipRootMarker, StationMarker, HAIL_OFFER_SECONDS,
 };
 use nova_scenario::prelude::{NarrativeCueActionConfig, NovaEventWorld};
 use nova_ship::prelude::{AIBehaviorState, DockedShip, ShipRescueCall, ThreatContacts, WeaponsHot};
@@ -736,91 +739,153 @@ fn accept_offer(commands: &mut Commands, record: &mut Encounters, jobs: &mut Job
     commands.trigger(JobAccepted { job: offer.job });
 }
 
-/// Answer each [`HailAnswerCommand`] with one [`HailAnswered`]. An accept
-/// [`plan_hail_accept`] passes holds the standing offer's job; a refused one
-/// changes nothing; a decline ends the offer and the encounter, and the hull
-/// stays where it is. With no offer standing neither changes anything. A
-/// hand-in does the held hail job [`plan_hail_hand_in`] passes, as the dock
-/// with its caller does ([`answer_caller`]); a refused one, and one with no
-/// hail job held, changes nothing.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one system reading the commands, the record, the jobs, the catalog, the clock and the hull"
-)]
-pub(crate) fn answer_hails(
-    mut commands: Commands,
-    mut answers: MessageReader<HailAnswerCommand>,
-    mut answered: MessageWriter<HailAnswered>,
-    mut record: ResMut<Encounters>,
-    mut jobs: ResMut<Jobs>,
-    items: Res<GameItems>,
-    clock: Res<WorldClock>,
-    mut player: ParamSet<(
-        PlayerHull,
-        Query<&mut ShipInventory, With<PlayerSpaceshipMarker>>,
-    )>,
-) {
-    for HailAnswerCommand { answer } in answers.read() {
-        let taken = match (answer, record.offer.as_ref()) {
+/// Why a hail answer changed nothing. Every refusal is decided before the
+/// first write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HailAnswerRefusalType {
+    /// No open world runs the encounter director.
+    NoWorld,
+    /// An accept or a decline with no hail offer standing.
+    NoOffer,
+    /// A hand-in with no undone hail job held.
+    NotHeld,
+    /// An accept rule refuses ([`plan_hail_accept`]).
+    Accept(HailAcceptRefusalType),
+    /// A hand-in rule refuses ([`plan_hail_hand_in`]).
+    HandIn(JobHandInRefusalType),
+}
+
+/// Everything a hail answer reads and writes: the record, the jobs, the
+/// catalog, the clock and the player's hull and hold. The owner of the hail
+/// answers: [`answer_hails`] runs the pane's [`HailAnswerCommand`]s through
+/// it, and [`run_hail_answer`] runs one at once.
+#[derive(SystemParam)]
+pub(crate) struct HailOps<'w, 's> {
+    commands: Commands<'w, 's>,
+    record: ResMut<'w, Encounters>,
+    jobs: ResMut<'w, Jobs>,
+    items: Res<'w, GameItems>,
+    clock: Res<'w, WorldClock>,
+    player: ParamSet<
+        'w,
+        's,
+        (
+            PlayerHull<'w, 's>,
+            Query<'w, 's, &'static mut ShipInventory, With<PlayerSpaceshipMarker>>,
+        ),
+    >,
+}
+
+impl HailOps<'_, '_> {
+    /// Answer the hail with `answer`, and name the job it answered. An
+    /// accept [`plan_hail_accept`] passes holds the standing offer's job; a
+    /// decline ends the offer and the encounter, and the hull stays where it
+    /// is. A hand-in does the held hail job [`plan_hail_hand_in`] passes, as
+    /// the dock with its caller does ([`answer_caller`]): the events it
+    /// raises pay it ([`pay_hail_on_done`]).
+    fn answer(&mut self, answer: HailAnswerType) -> Result<Job, HailAnswerRefusalType> {
+        match (answer, self.record.offer.as_ref()) {
             (HailAnswerType::HandIn, _) => {
-                let docked = player.p0().docked_with().cloned();
-                let due = jobs
+                let docked = self.player.p0().docked_with().cloned();
+                let Some(job) = self
+                    .jobs
                     .held()
                     .iter()
-                    .find(|job| job.id.is_hail() && !jobs.is_done(&job.id))
-                    .cloned();
-                let mut holds = player.p1();
-                match (due, holds.single_mut()) {
-                    (Some(job), Ok(mut hold)) => {
-                        match plan_hail_hand_in(&job, docked.as_ref(), &hold) {
-                            Ok(()) => {
-                                answer_caller(&mut commands, &mut jobs, &mut hold, job);
-                                true
-                            }
-                            Err(refusal) => {
-                                info!(
-                                    "nova_world_base: the hail job '{}' is not handed in \
-                                     ({refusal:?})",
-                                    job.id
-                                );
-                                false
-                            }
-                        }
-                    }
-                    _ => false,
+                    .find(|job| job.id.is_hail() && !self.jobs.is_done(&job.id))
+                    .cloned()
+                else {
+                    return Err(HailAnswerRefusalType::NotHeld);
+                };
+                let mut holds = self.player.p1();
+                let Ok(mut hold) = holds.single_mut() else {
+                    return Err(HailAnswerRefusalType::NoWorld);
+                };
+                if let Err(refusal) = plan_hail_hand_in(&job, docked.as_ref(), &hold) {
+                    info!(
+                        "nova_world_base: the hail job '{}' is not handed in ({refusal:?})",
+                        job.id
+                    );
+                    return Err(HailAnswerRefusalType::HandIn(refusal));
                 }
+                answer_caller(&mut self.commands, &mut self.jobs, &mut hold, job.clone());
+                Ok(job)
             }
-            (_, None) => false,
+            (HailAnswerType::Accept | HailAnswerType::Decline, None) => {
+                Err(HailAnswerRefusalType::NoOffer)
+            }
             (HailAnswerType::Accept, Some(offer)) => {
-                let expired = record.offer_expired(clock.play_seconds);
-                match plan_hail_accept(&offer.job, &jobs, expired, &items, player.p0().fit()) {
-                    Ok(()) => {
-                        accept_offer(&mut commands, &mut record, &mut jobs);
-                        true
-                    }
-                    Err(refusal) => {
-                        info!(
-                            "nova_world_base: the hail job '{}' is not accepted ({refusal:?})",
-                            offer.job.id
-                        );
-                        false
-                    }
+                let job = offer.job.clone();
+                let expired = self.record.offer_expired(self.clock.play_seconds);
+                let fit = self.player.p0().fit();
+                if let Err(refusal) = plan_hail_accept(&job, &self.jobs, expired, &self.items, fit)
+                {
+                    info!(
+                        "nova_world_base: the hail job '{}' is not accepted ({refusal:?})",
+                        job.id
+                    );
+                    return Err(HailAnswerRefusalType::Accept(refusal));
                 }
+                accept_offer(&mut self.commands, &mut self.record, &mut self.jobs);
+                Ok(job)
             }
             (HailAnswerType::Decline, Some(offer)) => {
-                info!(
-                    "nova_world_base: the hail job '{}' is declined",
-                    offer.job.id
-                );
-                record.end();
-                true
+                let job = offer.job.clone();
+                info!("nova_world_base: the hail job '{}' is declined", job.id);
+                self.record.end();
+                Ok(job)
             }
-        };
+        }
+    }
+}
+
+/// Answer each [`HailAnswerCommand`] with one [`HailAnswered`], through
+/// [`HailOps`]. A refused answer, and one with nothing to answer, changes
+/// nothing.
+pub(crate) fn answer_hails(
+    mut answers: MessageReader<HailAnswerCommand>,
+    mut answered: MessageWriter<HailAnswered>,
+    mut ops: HailOps,
+) {
+    for HailAnswerCommand { answer } in answers.read() {
+        let taken = ops.answer(*answer).is_ok();
         answered.write(HailAnswered {
             answer: *answer,
             taken,
         });
     }
+}
+
+/// Answer the hail with `answer` now, through the [`HailOps`] the pane's
+/// [`HailAnswerCommand`] runs, and name the job it answered or say why
+/// nothing changed. It writes the same [`HailAnswered`], so the pane plays
+/// the same cue; the events it raises ([`JobAccepted`], [`JobDone`]) and the
+/// observers they reach, the payment among them, have run when it returns.
+/// With no encounter catalog loaded, where [`answer_hails`] does not run, it
+/// answers [`HailAnswerRefusalType::NoWorld`]. A world with the catalog but
+/// no open world holds no offer and no hail job, so the answer refuses as
+/// [`HailAnswerRefusalType::NoOffer`] or [`HailAnswerRefusalType::NotHeld`].
+pub fn run_hail_answer(
+    world: &mut World,
+    answer: HailAnswerType,
+) -> Result<Job, HailAnswerRefusalType> {
+    if !world.contains_resource::<GameEncounters>() {
+        return Err(HailAnswerRefusalType::NoWorld);
+    }
+    world
+        .run_system_once_with(
+            |In(answer): In<HailAnswerType>,
+             mut ops: HailOps,
+             mut answered: MessageWriter<HailAnswered>| {
+                let done = ops.answer(answer);
+                answered.write(HailAnswered {
+                    answer,
+                    taken: done.is_ok(),
+                });
+                done
+            },
+            answer,
+        )
+        .unwrap_or(Err(HailAnswerRefusalType::NoWorld))
 }
 
 /// Do the held hail job `job` docked with its caller, as a board job's dock
@@ -2063,6 +2128,92 @@ mod tests {
             app.world().get::<ShipCredits>(player).unwrap().0,
             100 + job.reward.total_cr()
         );
+    }
+
+    /// A direct answer runs the pane's answer: it raises the same events,
+    /// reaches the same observers, the payment among them, before it
+    /// returns, and writes the same [`HailAnswered`]. A refused one changes
+    /// nothing.
+    #[test]
+    fn a_direct_hail_answer_does_what_the_pane_s_answer_does_and_a_refusal_changes_nothing() {
+        let (record_, job) = hailed();
+        let (mut app, player) = app(record_.clone());
+        let caller = stand(&mut app, &job.id.poster, Meters3::new(6_000.0, 0.0, 0.0));
+        let answered = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<Messages<HailAnswered>>()
+                .drain()
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            run_hail_answer(app.world_mut(), HailAnswerType::HandIn),
+            Err(HailAnswerRefusalType::NotHeld)
+        );
+        let accepted = run_hail_answer(app.world_mut(), HailAnswerType::Accept);
+        assert_eq!(accepted.map(|done| done.id), Ok(job.id.clone()));
+        assert!(app.world().resource::<Jobs>().holds(&job.id));
+        assert!(record(&app).offer.is_none() && record(&app).live.is_some());
+        assert_eq!(app.world().resource::<Raised>().accepted, 1);
+        assert_eq!(
+            answered(&mut app),
+            [
+                HailAnswered {
+                    answer: HailAnswerType::HandIn,
+                    taken: false
+                },
+                HailAnswered {
+                    answer: HailAnswerType::Accept,
+                    taken: true
+                }
+            ]
+        );
+        assert_eq!(
+            run_hail_answer(app.world_mut(), HailAnswerType::Decline),
+            Err(HailAnswerRefusalType::NoOffer)
+        );
+
+        let refused = run_hail_answer(app.world_mut(), HailAnswerType::HandIn);
+        assert!(
+            matches!(
+                refused,
+                Err(HailAnswerRefusalType::HandIn(
+                    JobHandInRefusalType::NotDocked
+                ))
+            ),
+            "{refused:?}"
+        );
+        assert!(app.world().resource::<Jobs>().holds(&job.id));
+        assert_eq!(app.world().get::<ShipCredits>(player).unwrap().0, 100);
+        assert_eq!(
+            answered(&mut app),
+            [
+                HailAnswered {
+                    answer: HailAnswerType::Decline,
+                    taken: false
+                },
+                HailAnswered {
+                    answer: HailAnswerType::HandIn,
+                    taken: false
+                }
+            ]
+        );
+
+        clamp(&mut app, player, caller);
+        let handed = run_hail_answer(app.world_mut(), HailAnswerType::HandIn);
+        assert_eq!(handed.map(|done| done.id), Ok(job.id.clone()));
+        assert!(app.world().resource::<Jobs>().is_completed(&job.id));
+        assert_eq!(
+            app.world().get::<ShipCredits>(player).unwrap().0,
+            100 + job.reward.total_cr(),
+            "the payment observer has run when the answer returns"
+        );
+        assert_eq!(app.world().resource::<Raised>().handed_in, 1);
+
+        let (mut declined, _) = self::app(record_);
+        let done = run_hail_answer(declined.world_mut(), HailAnswerType::Decline);
+        assert_eq!(done.map(|done| done.id), Ok(job.id));
+        assert!(record(&declined).offer.is_none() && record(&declined).live.is_none());
     }
 
     #[test]
