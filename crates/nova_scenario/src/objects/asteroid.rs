@@ -228,6 +228,8 @@ struct ThawGeometry {
     pristine: SignedField,
     /// The trimesh the last remesh landed, when one had.
     landed: Option<Collider>,
+    /// Whether the prepared draw mesh came from the field, not the body.
+    drawn_by_field: bool,
 }
 
 /// Mesh, hull and geometric extent for one rock.
@@ -314,29 +316,35 @@ fn pristine_geometry(
 pub fn prepare_frozen_asteroid(rock: &FrozenAsteroid) -> PreparedAsteroid {
     let (mut body, mut geometry) =
         pristine_geometry(rock.seed, rock.radius, &rock.kind, &rock.texture);
-    let thaw = rock.carved.as_ref().map(|carved| ThawGeometry {
-        pristine: pristine_field(rock.seed, rock.radius.to_engine()),
-        landed: carved.landed.as_ref().map(LandedSurface::collider),
-    });
-    let solid = rock.carved.as_ref().map(|carved| carved.field.solid());
-    if let Some(solid) = solid.filter(|solid| centre_carved(solid)) {
-        // Drawn by the field, as the swap that took its centre left it: the
-        // mesh it froze with, or for a record frozen headless the field
-        // meshed. A remesh still in flight lands on its due frame as it
-        // would have.
+    if let Some(carved) = &rock.carved {
+        let pristine = pristine_field(rock.seed, rock.radius.to_engine());
+        let solid = carved.field.solid();
         let paint =
             asteroid_painted(&rock.kind, &rock.texture).then(|| (rock.seed, rock.kind.clone()));
-        geometry.mesh = rock
-            .carved
+        let field_mesh = carved
+            .landed
             .as_ref()
-            .and_then(|carved| carved.landed.as_ref())
-            .and_then(|landed| landed.drawn_mesh(paint.as_ref()))
-            .unwrap_or_else(|| field_drawn_mesh(&solid.surface().build(), paint.as_ref()));
-    } else if rock.carved.is_some() || !rock.damage_marks.0.is_empty() {
-        body.rebuild(&rock.damage_marks, solid);
+            .and_then(|landed| landed.drawn_mesh(&pristine, paint.as_ref()))
+            .or_else(|| {
+                // A centre cut with no saved render surface can already be
+                // field-drawn in a headless record.
+                centre_carved(solid)
+                    .then(|| field_drawn_mesh(&solid.surface().build(), paint.as_ref(), &pristine))
+            });
+        let drawn_by_field = field_mesh.is_some();
+        geometry.mesh = field_mesh.unwrap_or_else(|| {
+            body.rebuild(&rock.damage_marks, Some(solid));
+            body.mesh()
+        });
+        geometry.thaw = Some(ThawGeometry {
+            pristine,
+            landed: carved.landed.as_ref().map(LandedSurface::collider),
+            drawn_by_field,
+        });
+    } else if !rock.damage_marks.0.is_empty() {
+        body.rebuild(&rock.damage_marks, None);
         geometry.mesh = body.mesh();
     }
-    geometry.thaw = thaw;
     geometry
 }
 
@@ -626,7 +634,9 @@ pub struct AsteroidTexture(#[reflect(ignore)] pub AssetRef<Image>);
 /// The drawn asteroid mesh, placed on the collider child by
 /// [`asteroid_scenario_object`] and [`thaw_asteroid`];
 /// `insert_asteroid_render` keys on its `Add` to build the rendered `Mesh3d`
-/// and material. Hits rewrite that `Mesh3d` in place (`asteroid_impact`).
+/// and material. Hits rewrite that `Mesh3d` in place (`asteroid_impact`). A
+/// remesh that hands the drawing to the field writes the field's mesh here
+/// too, the mesh a thaw spawns the node with.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
 pub struct AsteroidRenderMesh(pub Mesh);
 
@@ -890,11 +900,17 @@ pub fn thaw_asteroid(
         thaw.as_ref().map(|thaw| thaw.landed.is_some()),
         "thaw_asteroid: seed {seed} geometry was prepared for another carve state",
     );
-    let (node_collider, pristine) = match thaw {
-        Some(ThawGeometry { pristine, landed }) => {
-            (landed.unwrap_or(pristine_collider), Some(pristine))
-        }
-        None => (pristine_collider, None),
+    let (node_collider, pristine, drawn_by_field) = match thaw {
+        Some(ThawGeometry {
+            pristine,
+            landed,
+            drawn_by_field,
+        }) => (
+            landed.unwrap_or(pristine_collider),
+            Some(pristine),
+            drawn_by_field,
+        ),
+        None => (pristine_collider, None, false),
     };
     let paint = asteroid_painted(&kind, &texture).then(|| (seed, kind.clone()));
     let radius_engine = radius.to_engine();
@@ -940,7 +956,7 @@ pub fn thaw_asteroid(
         node.insert(AsteroidFieldSeeding::resumed(seed, radius_engine, due_in));
     }
     if let Some((CarvedState { field, remesh, .. }, pristine)) = carved.zip(pristine) {
-        let field = field.restored(pristine);
+        let field = field.restored(pristine, drawn_by_field);
         if let Some(remesh) = remesh {
             node.insert(AsteroidRemesh::resumed(node_entity, &field, remesh, paint));
         }

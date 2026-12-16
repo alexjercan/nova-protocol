@@ -657,6 +657,26 @@ impl AsteroidBody {
 /// The piece is in its own space, so its paint is read at its own positions:
 /// the same palette and grain as the rock, not the same patch of it.
 pub fn paint_chunk_mesh(mesh: &Mesh, seed: u32, kind: &AsteroidKindId) -> Mesh {
+    paint_rock_mesh(mesh, seed, kind, None)
+}
+
+/// Paint the landed mesh in place of the radial body. Read exposure from the
+/// pristine field so the same triangles have the same paint after loading.
+pub(super) fn paint_carved_mesh(
+    mesh: &Mesh,
+    seed: u32,
+    kind: &AsteroidKindId,
+    pristine: &SignedField,
+) -> Mesh {
+    paint_rock_mesh(mesh, seed, kind, Some(pristine))
+}
+
+fn paint_rock_mesh(
+    mesh: &Mesh,
+    seed: u32,
+    kind: &AsteroidKindId,
+    pristine: Option<&SignedField>,
+) -> Mesh {
     let style = RockStyle::of(kind);
     let paint = Paint::new(seed, style);
     let Some(VertexAttributeValues::Float32x3(positions)) =
@@ -680,7 +700,15 @@ pub fn paint_chunk_mesh(mesh: &Mesh, seed: u32, kind: &AsteroidKindId) -> Mesh {
         let [a, b, c] = [0, 1, 2].map(|k| Vec3::from_array(positions[triangle[k]]));
         let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);
         let centre = (a + b + c) / 3.0;
-        let color = paint.face(centre / ROCK_BASE, 0.0).extend(1.0).to_array();
+        let base = paint.face(centre / ROCK_BASE, 0.0);
+        let color = pristine.map_or(base, |field| {
+            let depth = -field.value_at(centre) / field.cell_size();
+            // Surface nets sit slightly inside the grid even before a cut.
+            let fresh = smoothstep(0.75, 1.5, depth);
+            let scorch = smoothstep(0.4, 0.8, depth) * (1.0 - fresh);
+            base.lerp(linear(style.fresh), fresh) * (1.0 - 0.45 * scorch)
+        });
+        let color = color.extend(1.0).to_array();
         for (k, point) in [a, b, c].into_iter().enumerate() {
             points.push(point.to_array());
             normals.push(normal.to_array());

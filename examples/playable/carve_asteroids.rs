@@ -608,6 +608,74 @@ fn report_two_spot_result(world: &mut World) {
     }
 }
 
+/// The two deep craters cannot draw their walls with a radial projection.
+/// Keep the torpedo's landed draw path and paint through a record round trip.
+#[cfg(feature = "debug")]
+fn check_deep_crater_drawing(world: &mut World) {
+    use bevy::mesh::VertexAttributeValues;
+    use nova_scenario::prelude::{freeze_asteroid, prepare_frozen_asteroid, thaw_asteroid};
+
+    for shot in [Shot::Torpedo, Shot::TwoSpots] {
+        let node = rock_node(world, shot).expect("the carved rock still exists");
+        let field = world.get::<AsteroidField>(node).expect("the carve landed");
+        assert!(
+            field.solid().value_at(Vec3::ZERO) < 0.0,
+            "the centre remains"
+        );
+        assert!(
+            field.drawn_by_field(),
+            "{} needs the full wall",
+            shot.name()
+        );
+    }
+
+    fn paint(world: &World, node: Entity) -> Vec<[f32; 4]> {
+        let handle = world.get::<Mesh3d>(node).expect("the node draws a mesh");
+        let meshes = world.resource::<Assets<Mesh>>();
+        let mesh = meshes.get(&handle.0).expect("the draw mesh is live");
+        let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("the landed rock mesh has no paint");
+        };
+        colors.clone()
+    }
+
+    let node = rock_node(world, Shot::Torpedo).unwrap();
+    let root = world.get::<ChildOf>(node).unwrap().parent();
+    let before = paint(world, node);
+    let saved = serde_json::to_vec(&freeze_asteroid(world, root).unwrap()).unwrap();
+    let frozen = serde_json::from_slice(&saved).unwrap();
+    let prepared = prepare_frozen_asteroid(&frozen);
+    let loaded = {
+        let mut commands = world.commands();
+        let mut entity = commands.spawn(Transform::default());
+        thaw_asteroid(&mut entity, frozen, prepared);
+        entity.id()
+    };
+    world.flush();
+    let loaded_node = world
+        .get::<Children>(loaded)
+        .unwrap()
+        .iter()
+        .find(|&node| world.get::<AsteroidField>(node).is_some())
+        .unwrap();
+    assert!(world
+        .get::<AsteroidField>(loaded_node)
+        .unwrap()
+        .drawn_by_field());
+    assert_eq!(
+        paint(world, loaded_node),
+        before,
+        "thaw keeps the wall paint"
+    );
+    assert!(
+        serde_json::to_vec(&freeze_asteroid(world, loaded).unwrap()).unwrap() == saved,
+        "thaw keeps the same asteroid record"
+    );
+    world.despawn(loaded);
+    info!("carve asteroids: two deep walls use landed meshes; torpedo record and paint round trip");
+}
+
 /// The severing gate: the cut has to leave a second BODY, not just a hole.
 ///
 /// This column is the only place in the fleet where carving is shown severing
@@ -764,6 +832,7 @@ fn gallery_script() -> Script {
         .on_enter(report_torpedo_result)
         .on_enter(report_two_spot_result)
         .on_enter(report_cut_result)
+        .on_enter(check_deep_crater_drawing)
         .add()
 }
 
@@ -791,7 +860,7 @@ fn frame_column(world: &mut World, index: usize) {
     );
 }
 
-fn rock(game_assets: &GameAssets, index: usize) -> ScenarioObjectConfig {
+fn rock(index: usize) -> ScenarioObjectConfig {
     let shot = ROW[index];
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -803,7 +872,7 @@ fn rock(game_assets: &GameAssets, index: usize) -> ScenarioObjectConfig {
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
             design: "base/rock".into(),
             radius: Meters::from_engine(ROCK_RADIUS),
-            texture: game_assets.asteroid_texture.clone().into(),
+            texture: ASTEROID_TEXTURE_PATH.into(),
             kind: KIND_ROCK.into(),
             destroy_sound: None,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -870,7 +939,7 @@ fn firing_ship() -> ScenarioObjectConfig {
 
 fn gallery(game_assets: &GameAssets) -> ScenarioConfig {
     let mut objects: Vec<EventActionConfig> = (0..ROW.len())
-        .map(|index| EventActionConfig::SpawnScenarioObject(rock(game_assets, index)))
+        .map(|index| EventActionConfig::SpawnScenarioObject(rock(index)))
         .collect();
     objects.push(EventActionConfig::SpawnScenarioObject(firing_ship()));
 
