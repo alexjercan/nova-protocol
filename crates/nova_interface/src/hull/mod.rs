@@ -211,12 +211,22 @@ impl Plugin for HullPanePlugin {
         app.add_message::<SectionAddCommand>();
         app.add_message::<SectionDeleteCommand>();
         app.add_message::<LostSectionRemoveCommand>();
+        app.add_systems(PostUpdate, reconcile_held_section_codes);
+        // Child labels are write-once. A Load must restore the root maps first.
+        #[cfg(not(target_arch = "wasm32"))]
+        let assign_codes = assign_section_codes
+            .after(nova_world_base::NovaWorldBaseSystems::Resume)
+            .run_if(not(resource_exists::<
+                nova_world_base::prelude::WorldResumeProgress,
+            >));
+        #[cfg(target_arch = "wasm32")]
+        let assign_codes = assign_section_codes;
         app.add_systems(
             Update,
             (
                 // Split in two: one tuple holds at most twenty systems.
                 (
-                    assign_section_codes,
+                    assign_codes,
                     // Presses first, in write order; then `nova_ship` runs
                     // the rebuild jobs a press left waiting.
                     apply_hull_recovery_commands.before(rebuild_pending_sections),

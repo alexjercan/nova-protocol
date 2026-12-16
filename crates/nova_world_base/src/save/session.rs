@@ -37,7 +37,7 @@ use nova_scenario::prelude::{
     GameStartRoles, OpenWorldSession, OwnedHullIdAllocator, ResumedScenario, ResumedSpaceship,
     ResumedStationControl, SavedScenario, ShipDesignSource, StartRoleDesignId,
 };
-use nova_ship::prelude::{CameraView, ResumedCameraView};
+use nova_ship::prelude::{CameraView, GameSections, ResumedCameraView};
 use nova_world::prelude::{
     snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
     WorldClock, WorldConfig,
@@ -53,6 +53,7 @@ use super::{
     dock_forecasts::freeze_dock_forecasts,
     fleet_orders::freeze_fleet_orders,
     interface::freeze_interface,
+    section_codes::{check_section_codes, freeze_section_codes},
     ship_legs::freeze_ship_legs,
     ship_orders::freeze_ship_orders,
     transients::{freeze_transients, hold_resumed_transients},
@@ -371,6 +372,7 @@ pub fn resume_world(
         cheats,
         music,
         interface,
+        hull_section_codes,
         ..
     } = state;
     world.insert_resource(WorldSaveSession::opened(folder, lock, header));
@@ -425,7 +427,7 @@ pub fn resume_world(
             (dock_forecasts, contacts),
         ),
         rng,
-        (music, interface, player.view.handback),
+        (music, interface, player.view.handback, hull_section_codes),
     );
 }
 
@@ -632,6 +634,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
             let interface = freeze_interface(world, player)?;
+            let hull_section_codes = freeze_section_codes(world)?;
             Ok((
                 sectors,
                 transients,
@@ -642,7 +645,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 controls,
                 fleet_orders,
                 view,
-                (music, interface),
+                (music, interface, hull_section_codes),
             ))
         });
     let (
@@ -655,7 +658,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         controls,
         fleet_orders,
         view,
-        (music, interface),
+        (music, interface, hull_section_codes),
     ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
@@ -841,7 +844,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .collect();
     let chart_summary = SavedChart::of(&chart, &jobs);
 
-    let mut session = world.resource_mut::<WorldSaveSession>();
+    let session = world.resource::<WorldSaveSession>();
     // Set again when the write starts: a snapshot that waits for a writer
     // takes the generation after that writer's.
     let generation = session.generation + 1;
@@ -898,6 +901,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         cheats,
         music,
         interface,
+        hull_section_codes,
     };
     let checked = state
         .player
@@ -938,8 +942,16 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_research(&state, &research, &grants))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
+                .and_then(|()| {
+                    if state.hull_section_codes.is_empty() {
+                        Ok(())
+                    } else {
+                        check_section_codes(&state, &designs, world.resource::<GameSections>())
+                    }
+                })
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })
         });
+    let mut session = world.resource_mut::<WorldSaveSession>();
     if let Err(error) = checked {
         session.wanted = None;
         session.settling_frames = 0;

@@ -34,7 +34,7 @@ use nova_sound::prelude::*;
 
 use super::{
     panel::CardPlanner,
-    sections::{start_plate_repair, SectionCode, ShipSectionCodes},
+    sections::{start_plate_repair, SectionCode},
 };
 
 /// A Repair or Rebuild press on one section of the player ship. Every press

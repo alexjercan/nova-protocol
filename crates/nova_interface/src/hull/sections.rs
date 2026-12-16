@@ -7,10 +7,7 @@
 //!
 //! Touch this module when adding a section fact the Hull pane displays.
 
-use std::{
-    borrow::Cow,
-    collections::{BTreeMap, BTreeSet},
-};
+use std::borrow::Cow;
 
 use avian3d::prelude::ColliderDensity;
 use bevy::{ecs::system::SystemParam, prelude::*};
@@ -78,20 +75,6 @@ pub(crate) fn hull_view_editable(subject: Res<HullViewSubject>) -> bool {
 /// The code prefix for a section kind (`HULL`, `THR`, `CTL`, `PDC` for turrets,
 /// `TRB` for torpedo bays, `RAIL` for railguns, `DOCK` for docking ports, `CGO`
 /// for cargo intakes, `MNG` for mining emitters).
-pub(crate) fn code_prefix(kind: SectionClass) -> &'static str {
-    match kind {
-        SectionClass::Hull => "HULL",
-        SectionClass::Thruster => "THR",
-        SectionClass::Controller => "CTL",
-        SectionClass::Turret => "PDC",
-        SectionClass::Torpedo => "TRB",
-        SectionClass::Railgun => "RAIL",
-        SectionClass::Docking => "DOCK",
-        SectionClass::CargoIntake => "CGO",
-        SectionClass::Mining => "MNG",
-    }
-}
-
 /// How many dense kind indices [`kind_index`] hands out. Moves with it: the
 /// per-kind counter array is sized from this, so a new section kind is one
 /// arm and one number, never a silently short array.
@@ -109,74 +92,6 @@ pub(crate) fn kind_index(kind: SectionClass) -> usize {
         SectionClass::Docking => 6,
         SectionClass::CargoIntake => 7,
         SectionClass::Mining => 8,
-    }
-}
-
-/// The code of every section of a ship's design, live or lost, by design
-/// section id. [`assign_section_codes`] holds it on the ship root, so a
-/// section keeps its code while it is lost, after a rebuild and after another
-/// section leaves the design. It is not saved: a ship that loads or thaws
-/// codes its design in id order.
-#[derive(Component, Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct ShipSectionCodes(BTreeMap<String, String>);
-
-impl ShipSectionCodes {
-    /// The codes of `design` after `held`: `held` itself while it codes
-    /// exactly the design's sections. Otherwise new codes, where a section
-    /// keeps the code `held` gives it and each other takes, in id order, the
-    /// lowest index of its class that no section holds.
-    pub(crate) fn of<'a>(held: Option<&'a Self>, design: &ShipDesignSections) -> Cow<'a, Self> {
-        if let Some(held) = held.filter(|held| held.covers(design)) {
-            return Cow::Borrowed(held);
-        }
-        let classes: BTreeMap<&str, SectionClass> = design
-            .0
-            .iter()
-            .map(|section| (section.id.as_str(), section.config.kind.class()))
-            .collect();
-        let mut codes = held.cloned().unwrap_or_default();
-        codes.0.retain(|id, _| classes.contains_key(id.as_str()));
-        let taken: BTreeSet<String> = codes.0.values().cloned().collect();
-        let mut next = [1; KIND_COUNT];
-        for (id, class) in classes {
-            if !codes.0.contains_key(id) {
-                let code = free_code(&taken, class, &mut next[kind_index(class)]);
-                codes.0.insert(id.to_string(), code);
-            }
-        }
-        Cow::Owned(codes)
-    }
-
-    /// Whether these code every section of `design` and no other. A design's
-    /// ids are unique.
-    fn covers(&self, design: &ShipDesignSections) -> bool {
-        self.0.len() == design.0.len()
-            && design
-                .0
-                .iter()
-                .all(|section| self.0.contains_key(&section.id))
-    }
-
-    /// The code of design section `id`.
-    pub(crate) fn get(&self, id: &str) -> Option<&str> {
-        self.0.get(id).map(String::as_str)
-    }
-
-    /// The code of `class` with the lowest index no section holds.
-    pub(crate) fn free(&self, class: SectionClass) -> String {
-        free_code(&self.0.values().cloned().collect(), class, &mut 1)
-    }
-}
-
-/// The code of `class` at the first index from `next` that `taken` lacks.
-/// Moves `next` past it.
-fn free_code(taken: &BTreeSet<String>, class: SectionClass, next: &mut u32) -> String {
-    loop {
-        let code = format!("{}-{next}", code_prefix(class));
-        *next += 1;
-        if !taken.contains(&code) {
-            return code;
-        }
     }
 }
 
@@ -203,6 +118,19 @@ pub(crate) fn drop_section_codes_of_hull_left(
     for section in q_children.iter_descendants(remove.entity) {
         if q_coded.contains(section) {
             commands.entity(section).try_remove::<SectionCode>();
+        }
+    }
+}
+
+/// Settle the frame's design edits before a checkpoint, even if the player
+/// switches away. Only roots that already hold codes take part. Doing this
+/// once after the edits keeps id-order assignment for a batch of additions.
+pub(crate) fn reconcile_held_section_codes(
+    mut hulls: Query<(&ShipDesignSections, &mut ShipSectionCodes), Changed<ShipDesignSections>>,
+) {
+    for (design, mut held) in &mut hulls {
+        if let Cow::Owned(codes) = ShipSectionCodes::of(Some(&held), design) {
+            *held = codes;
         }
     }
 }

@@ -45,7 +45,7 @@ use nova_ui::{
 };
 use nova_world_base::prelude::find_rescue_station;
 
-use super::{sections::ShipSectionCodes, HullRuntime};
+use super::HullRuntime;
 
 /// The Distress block, hidden unless the player ship is stranded or runs a
 /// call.

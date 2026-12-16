@@ -20,6 +20,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
 - A ship with no drive, computer or free port can call SOS from the Hull pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
 - A saved Open World now keeps running repair jobs, pending rebuilds, an SOS call, the craft queue and running repair kits, and a Load resumes them.
+- **(breaking)** Open World saves keep exact Hull section codes, including on inactive hulls. Earlier v0.19.0 development saves lack this field and do not load.
 - Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked where it rebuilds with the parts and price. Cancel drops crafts no other job needs.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.

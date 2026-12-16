@@ -97,6 +97,7 @@ mod controls;
 mod dock_forecasts;
 mod fleet_orders;
 mod interface;
+mod section_codes;
 mod session;
 mod ship_legs;
 mod ship_orders;
@@ -124,6 +125,7 @@ pub use interface::{
     SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey,
     SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
+pub use section_codes::SavedHullSectionCodes;
 pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
 pub use session::{
     resume_world, LeaveRefusal, LeaveSaveType, ResumedWorld, SaveReason, WorldSaveSession,
@@ -427,6 +429,8 @@ pub struct WorldSaveState {
     /// The interface as the player left it: the tab and what every pane
     /// keeps while the interface is closed.
     pub interface: SavedInterface,
+    /// Existing section-code maps on design-backed hulls at the checkpoint.
+    pub hull_section_codes: Vec<SavedHullSectionCodes>,
 }
 
 /// The player as it was saved: the hull it controls, its camera, its fleet
@@ -734,6 +738,7 @@ pub fn open_world(
     let state = read_state(
         &path,
         &header,
+        loaded,
         roles,
         items,
         scenarios,
@@ -783,6 +788,7 @@ pub fn check_world(
     read_state(
         &path,
         &header,
+        loaded,
         roles,
         items,
         scenarios,
@@ -799,6 +805,7 @@ pub fn check_world(
 fn read_state(
     path: &Path,
     header: &WorldSaveHeader,
+    loaded: &LoadedSectionPacks,
     roles: &GameStartRoles,
     items: &GameItems,
     scenarios: &RegisteredScenarios,
@@ -831,6 +838,18 @@ fn read_state(
     }
     check_saved_ids(&state)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    if !state.hull_section_codes.is_empty() {
+        // The linker puts each effective section in its winning pack only.
+        let sections = nova_ship::prelude::GameSections(
+            loaded
+                .packs
+                .iter()
+                .flat_map(|pack| pack.sections.iter().cloned())
+                .collect(),
+        );
+        section_codes::check_section_codes(&state, designs, &sections)
+            .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
+    }
     check_saved_clock(&state)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_start(&state)

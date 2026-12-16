@@ -2667,6 +2667,117 @@ fn the_controlled_ship_shows_once_as_player_through_a_station_switch_a_retake_an
     );
 }
 
+#[test]
+fn a_checkpoint_keeps_the_edited_inactive_hulls_codes_through_rebuild() {
+    use nova_interface::hull::SectionCode;
+    use nova_ship::prelude::{
+        LostSectionRemoveRequest, SectionRebuildRequest, ShipDesignSections, ShipSectionCodes,
+    };
+    use nova_world_base::prelude::WorldResumeProgress;
+
+    fn child(app: &App, hull: Entity, id: &str) -> Option<Entity> {
+        app.world().get::<Children>(hull)?.iter().find(|&entity| {
+            app.world()
+                .get::<EntityId>(entity)
+                .is_some_and(|each| each.0 == id)
+        })
+    }
+
+    fn hull_by_id(app: &mut App, id: &EntityId) -> Option<Entity> {
+        let world = app.world_mut();
+        world
+            .query_filtered::<(Entity, &EntityId), With<SpaceshipRootMarker>>()
+            .iter(world)
+            .find_map(|(entity, each)| (each.0 == id.0).then_some(entity))
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let ship = player(&mut a).unwrap();
+    let start = start_station(&mut a);
+    a.world_mut().entity_mut(start).insert(owned_station());
+
+    let removed = "plate_0";
+    let surviving = "plate_1";
+    let lost = "plate_12";
+    let codes = a.world().get::<ShipSectionCodes>(ship).unwrap();
+    let surviving_code = codes.get(surviving).unwrap().to_string();
+    let lost_code = codes.get(lost).unwrap().to_string();
+    assert_eq!(codes.get(removed), Some("HULL-1"));
+    // Disclose two lost tips, then apply the real permanent-removal edit to
+    // only one. The other is still in the design for the rebuild observer.
+    for id in [removed, lost] {
+        let section = child(&a, ship, id).expect("the section starts present");
+        a.world_mut().despawn(section);
+    }
+    a.world_mut().trigger(LostSectionRemoveRequest {
+        entity: ship,
+        section: removed.to_string(),
+    });
+    a.update();
+    let design = a.world().get::<ShipDesignSections>(ship).unwrap();
+    assert!(design.get(removed).is_none() && design.get(lost).is_some());
+    let fresh = ShipSectionCodes::of(None, design);
+    assert_ne!(fresh.get(surviving), Some(surviving_code.as_str()));
+    assert_ne!(fresh.get(lost), Some(lost_code.as_str()));
+    let held = a.world().get::<ShipSectionCodes>(ship).unwrap().clone();
+    assert_eq!(held.get(removed), None);
+
+    a.world_mut()
+        .write_message(ShipSwitchCommand { target: start });
+    update_until(&mut a, "control on the station", |app| {
+        player(app) == Some(start)
+    });
+    let hull_id = a.world().get::<EntityId>(ship).unwrap().clone();
+    pause(&mut a, true);
+    leave_save(&mut a);
+    drop(a);
+
+    let mut b = boot();
+    load_game(&mut b, &worlds, "continuity");
+    update_until(&mut b, "the released station Load", |app| {
+        armed(app)
+            && player(app).is_some()
+            && !app.world().contains_resource::<WorldResumeProgress>()
+    });
+    let ship = hull_by_id(&mut b, &hull_id).expect("the inactive hull kept its durable id");
+    let station = start_station(&mut b);
+    assert_eq!(player(&mut b), Some(station));
+    assert_eq!(b.world().get::<ShipSectionCodes>(ship), Some(&held));
+    assert!(child(&b, ship, lost).is_none());
+    let fitted = child(&b, ship, surviving).unwrap();
+    assert!(b.world().get::<SectionCode>(fitted).is_none());
+
+    b.world_mut()
+        .write_message(ShipSwitchCommand { target: ship });
+    update_until(&mut b, "the Switch back to the edited hull", |app| {
+        player(app) == Some(ship)
+    });
+    b.update();
+    assert_eq!(
+        b.world().get::<SectionCode>(fitted),
+        Some(&SectionCode(surviving_code))
+    );
+    b.world_mut().trigger(SectionRebuildRequest {
+        entity: ship,
+        section: lost.to_string(),
+    });
+    b.update();
+    let rebuilt = child(&b, ship, lost).expect("the lost section rebuilds");
+    assert_eq!(
+        b.world().get::<SectionCode>(rebuilt),
+        Some(&SectionCode(lost_code))
+    );
+    assert!(child(&b, ship, removed).is_none());
+}
+
 /// Type `line` into the Command shell: its status and what it answers.
 fn type_line(app: &mut App, line: &str) -> (CommandStatus, String) {
     let result = match resolve_command_line(line, command_shell_specs()) {

@@ -65,22 +65,20 @@ The section spawn of an authored ship inserts `ShipDesignSections`
 patched config, live or not. A lost section is a design section with no live
 child of that id.
 
-Section codes (`PDC-1`) are the Hull pane's: it holds one per design section
-id on the ship root (`ShipSectionCodes`, `nova_interface`), live or lost. A
-code holds while its section is lost, after a rebuild and after another
+The Hull pane assigns section codes (`PDC-1`). `ShipSectionCodes` in
+`nova_ship` holds one per design section id on the hull root, live or lost.
+A code holds while its section is lost, after a rebuild and after another
 section leaves the design. A section with no code takes the lowest free index
-of its class. The codes are not saved: a loaded or thawed ship codes its
-design in id order (`ShipDesignSections::class_index`), and a root with no
-design codes its live sections. A job row shows its section's current code.
-The code a repair job or an SOS call stored stays, and its events, report and
-HUD notice show it.
+of its class. A save keeps existing maps by hull and section id, including
+on an inactive hull. Load restores them before the Hull pane labels child
+sections. A fresh hull with no held map still codes its design in id order;
+a root with no design codes its live sections. Ordinary sector retirement
+and thaw still discard held maps.
 
-Known limitation: after a Load or a thaw codes a ship again in id order, a
-code stored before it can name another section's badge. This affects the job
-end notice (`nova_hud`), `OnRepaired` (`nova_ship`), and the SOS `Rebuilt`
-report and `OnRebuilt` (`nova_world_base`). These crates cannot read
-`ShipSectionCodes` in `nova_interface`, and the codes are not saved. The jobs
-and the SOS chain act by section id, so only the label is wrong.
+A job row shows its section's current code. Repair jobs and SOS calls keep
+the label they recorded for events, reports and HUD notices. After a sector
+thaw and recode, that recorded label can name a different badge. Jobs and SOS
+still act by section id.
 
 `remember_lost_section_binding` copies a lost section's live input binding
 into the root's `input_mapping` before it despawns, so a rebind the player made

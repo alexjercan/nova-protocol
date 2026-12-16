@@ -343,7 +343,143 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         cheats: RunCheats::default(),
         music: SavedMusic::default(),
         interface: SavedInterface::default(),
+        hull_section_codes: Vec::new(),
     }
+}
+
+#[test]
+fn a_world_requires_exact_section_code_rows_and_refuses_bad_checkpoints_without_rewrite() {
+    use nova_scenario::prelude::{
+        SectionSource, ShipDesign, ShipDesignSource, SpaceshipSectionConfig,
+    };
+    use nova_ship::prelude::{HullSectionConfig, SectionConfig, SectionKind};
+
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Codes").unwrap();
+    drop(lock);
+    let open = || {
+        open_world(
+            root.path(),
+            "codes",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+        .map(|_| ())
+    };
+    let check = || {
+        super::check_world(
+            root.path(),
+            "codes",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+    };
+    let row = |id: &str, codes: &[(&str, u32)]| super::SavedHullSectionCodes {
+        hull: SavedBodyRef(EntityId(id.to_string())),
+        sections: codes
+            .iter()
+            .map(|(section, index)| (section.to_string(), *index))
+            .collect(),
+    };
+    let mut snapshot = state(1, 0);
+    let design = ShipDesign {
+        sections: ["bow", "stern"]
+            .map(|id| SpaceshipSectionConfig {
+                id: id.to_string(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::Inline(SectionConfig {
+                    base: default(),
+                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                }),
+            })
+            .into(),
+        ..default()
+    };
+    let mut world = World::new();
+    let hull = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig {
+                design: ShipDesignSource::Inline(design),
+                ..default()
+            }),
+            ShipInventory::default(),
+            DamageMarks::default(),
+            RcsBudget::default(),
+        ))
+        .id();
+    snapshot.player = with_ship(snapshot.player, freeze_ship(&world, hull).unwrap());
+    let state_path = folder.path.join("state.1.ron");
+    let header_path = folder.path.join(super::HEADER_FILE);
+    let head = header("Codes", 1);
+    let good = || row("player", &[("bow", 2), ("stern", 4)]);
+    snapshot.hull_section_codes = vec![good()];
+    write_world(&folder, &head, &snapshot).unwrap();
+    assert_eq!((open(), check()), (Ok(()), Ok(())));
+
+    let refused = |why: &str| {
+        let before = std::fs::read(&state_path).unwrap();
+        let header_before = std::fs::read(&header_path).unwrap();
+        let results = [check(), open()];
+        for result in results {
+            assert!(
+                matches!(result, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains(why)),
+                "{why}: {result:?}"
+            );
+        }
+        assert_eq!(std::fs::read(&state_path).unwrap(), before);
+        assert_eq!(std::fs::read(&header_path).unwrap(), header_before);
+    };
+    for (rows, why) in [
+        (vec![good(), good()], "repeated hull row"),
+        (vec![row("ghost", &[])], "not a saved ship or station"),
+        (
+            vec![row("player", &[("bow", 2), ("bow", 4)])],
+            "unknown or repeated section 'bow'",
+        ),
+        (
+            vec![row("player", &[("bow", 2), ("removed", 4)])],
+            "unknown or repeated section 'removed'",
+        ),
+        (
+            vec![row("player", &[("bow", 2)])],
+            "section 'stern' has no held code",
+        ),
+        (
+            vec![row("player", &[("bow", 0), ("stern", 4)])],
+            "code 'HULL-0'",
+        ),
+        (
+            vec![row("player", &[("bow", 2), ("stern", 2)])],
+            "code 'HULL-2'",
+        ),
+    ] {
+        snapshot.hull_section_codes = rows;
+        write_world(&folder, &head, &snapshot).unwrap();
+        refused(why);
+    }
+    snapshot.hull_section_codes.clear();
+    write_world(&folder, &head, &snapshot).unwrap();
+    let text = std::fs::read_to_string(&state_path).unwrap();
+    assert_eq!(text.matches(",hull_section_codes:[]").count(), 1);
+    std::fs::write(&state_path, text.replace(",hull_section_codes:[]", "")).unwrap();
+    refused(&format!(
+        "does not match the {WORLD_SAVE_VERSION} layout of this build"
+    ));
 }
 
 /// The names of the files in `dir`, sorted.

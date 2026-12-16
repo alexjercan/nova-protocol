@@ -49,7 +49,7 @@ use super::{
     panel::{card_craft, spawn_card_craft, CardPlanner},
     recovery::{RecoveryAskType, SectionRecoveryCommand},
     scene::{HullRuntime, HullViewType},
-    sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
+    sections::{HullSubjectType, HullViewSubject},
 };
 use crate::{
     craft::{PartsRefusalType, PartsRowsView},
