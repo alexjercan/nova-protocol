@@ -56,6 +56,7 @@ use bevy::{ecs::change_detection::DetectChangesMut, prelude::*};
 pub mod prelude {
     pub use super::{
         rounded_away, FrozenMass, FrozenPhysicsBody, PositionCarry, PositionCarryPlugin,
+        PriorColliderQueries, PriorColliderQuery, PriorColliderScale,
     };
 }
 
@@ -94,6 +95,7 @@ impl Plugin for PositionCarryPlugin {
             (
                 place_thawed_colliders,
                 settle_thawed_colliders,
+                restore_prior_collider_queries.run_if(resource_exists::<PriorColliderQueries>),
                 weigh_thawed_bodies,
                 restore_thawed_sleep,
             )
@@ -402,20 +404,10 @@ fn place_thawed_colliders(
     }
 }
 
-/// Bring each collider of a thawed body to the state avian's last step left
-/// it in, in the saved world, before the first fixed tick casts a ray or a
-/// shape: a child collider's scale and pose from its placed
-/// [`ColliderTransform`] and its body's pose, and every collider's bounds and
-/// its proxy in the spatial query tree.
-///
-/// avian computes a collider's bounds when the collider attaches, before its
-/// scale and pose are in place, and scales, poses and bounds it again only in
-/// the physics step, after `FixedUpdate`. A loaded world's first tick then
-/// cast rays against unscaled bounds and a pose rounded through the
-/// `GlobalTransform` matrix: a miner's beam held on a carved rock missed it,
-/// released the beam and flew another hold. The same arithmetic as avian's
-/// `update_collider_scale`, `update_child_collider_position` and
-/// `update_moved_collider_aabbs` keeps the two worlds equal bit for bit.
+/// Settle colliders at ordinary thaw, before `FixedUpdate` can query them.
+/// Avian attaches a proxy before it knows the child's final scale and pose.
+/// Load then replaces the settled pose and proxy with their prior query state:
+/// the last solver step advanced the body, but not the child collider.
 #[expect(
     clippy::type_complexity,
     reason = "a collider's shape, pose, bounds and tree proxy are settled together"
@@ -527,6 +519,73 @@ fn settle_thawed_colliders(
                 *key,
             );
         }
+    }
+}
+
+/// The child collider state a query reads before the next physics sync.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct PriorColliderQuery {
+    /// World-space position Avian's query actually uses.
+    pub position: Vec3,
+    /// Exact Avian rotation, not reconstructed from a render transform.
+    pub rotation: Quat,
+    /// A shape scale is usually rebuilt from placement; pending scale changes
+    /// can leave a different scale in the query shape.
+    pub scale: PriorColliderScale,
+    /// Bounds of the actual query-tree leaf, including its retained padding.
+    pub proxy_min: Vec3,
+    /// Bounds of the actual query-tree leaf, including its retained padding.
+    pub proxy_max: Vec3,
+}
+
+/// The scale used by the prior query, relative to rebuilt collider placement.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum PriorColliderScale {
+    /// The rebuilt placement determines the effective shape scale.
+    Placed,
+    /// The query shape still had this scale before the pending scale sync.
+    Exact(Vec3),
+}
+
+/// Validated live targets for one Load's first fixed tick, with a prepared
+/// scaled shape only for colliders whose query scale differs from placement.
+#[derive(Resource, Debug)]
+pub struct PriorColliderQueries(pub Vec<(Entity, PriorColliderQuery, Option<Collider>)>);
+
+// Use the rebuilt shape; only the query pose and historical proxy envelope
+// differ. Avian takes the child pose back at its normal next physics sync.
+fn restore_prior_collider_queries(world: &mut World) {
+    let rows = world.remove_resource::<PriorColliderQueries>().unwrap();
+    let tolerance = world.resource::<PhysicsLengthUnit>().0
+        * world.resource::<NarrowPhaseConfig>().contact_tolerance;
+    for (entity, row, scaled) in rows.0 {
+        let mut collider = world.entity_mut(entity);
+        if let Some(scaled) = scaled {
+            *collider.get_mut::<Collider>().unwrap() = scaled;
+        }
+        let collision_margin = collider
+            .get::<CollisionMargin>()
+            .map_or(0.0, |margin| margin.0);
+        let key = *collider.get::<ColliderTreeProxyKey>().unwrap();
+        let shape = collider.get::<Collider>().unwrap();
+        let tight = shape.aabb(row.position, row.rotation, tolerance + collision_margin);
+        let envelope = ColliderAabb {
+            min: row.proxy_min,
+            max: row.proxy_max,
+        };
+        collider.insert((
+            Position(row.position),
+            Rotation(row.rotation),
+            tight,
+            EnlargedAabb::new(envelope),
+        ));
+        let mut trees = world.resource_mut::<ColliderTrees>();
+        let tree = trees.tree_for_type_mut(key.tree_type());
+        tree.bvh.init_primitives_to_nodes_if_uninit();
+        tree.resize_proxy_aabb(key.id(), envelope.into());
     }
 }
 

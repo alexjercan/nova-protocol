@@ -323,6 +323,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         ship_legs: Vec::new(),
         dock_forecasts: Vec::new(),
         contacts: super::SavedContacts::default(),
+        collider_queries: Default::default(),
         rng: <WyRand as rand::SeedableRng>::from_seed(7u64.to_ne_bytes()),
         scenario: saved_scenario(),
         chart: Chart::default(),
@@ -477,6 +478,124 @@ fn a_world_requires_exact_section_code_rows_and_refuses_bad_checkpoints_without_
     let text = std::fs::read_to_string(&state_path).unwrap();
     assert_eq!(text.matches(",hull_section_codes:[]").count(), 1);
     std::fs::write(&state_path, text.replace(",hull_section_codes:[]", "")).unwrap();
+    refused(&format!(
+        "does not match the {WORLD_SAVE_VERSION} layout of this build"
+    ));
+}
+
+#[test]
+fn a_world_requires_well_formed_prior_collider_queries_without_rewrite() {
+    use nova_gameplay::prelude::{
+        PriorColliderQuery, PriorColliderScale, SavedPathStep, SavedTargetRef,
+    };
+
+    use super::{
+        collider_queries::ColliderKey, contacts::SavedContactSiteType, SavedColliderQuery,
+    };
+
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Queries").unwrap();
+    drop(lock);
+    macro_rules! inspect_save {
+        ($method:path) => {
+            $method(
+                root.path(),
+                "queries",
+                &catalog(7),
+                &roles(),
+                &items(),
+                &scenarios(),
+                &designs(),
+                &recipes(),
+                &ItemUseRules::default(),
+                &GameEncounters::default(),
+                &fixture_research(),
+            )
+        };
+    }
+    let inspect = |open| {
+        if open {
+            inspect_save!(open_world).map(|_| ())
+        } else {
+            inspect_save!(super::check_world)
+        }
+    };
+    let head = header("Queries", 1);
+    let path = folder.path.join("state.1.ron");
+    let main = folder.path.join(super::HEADER_FILE);
+    let refused = |why: &str| {
+        let before = (std::fs::read(&path).unwrap(), std::fs::read(&main).unwrap());
+        for open in [false, true] {
+            let result = inspect(open);
+            assert!(
+                matches!(result, Err(WorldRefusal::Unreadable(ref problem)) if problem.contains(why)),
+                "{why}: {result:?}"
+            );
+        }
+        assert_eq!(
+            (std::fs::read(&path).unwrap(), std::fs::read(&main).unwrap()),
+            before
+        );
+    };
+    let mut snapshot = state(1, 0);
+    let good = SavedColliderQuery {
+        key: ColliderKey {
+            body: SavedTargetRef::Body(SavedBodyRef(EntityId("player".into()))),
+            path: vec![SavedPathStep::Id(EntityId("bow".into()))],
+            site: SavedContactSiteType::Collider,
+        },
+        state: PriorColliderQuery {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: PriorColliderScale::Placed,
+            proxy_min: -Vec3::ONE,
+            proxy_max: Vec3::ONE,
+        },
+    };
+    snapshot.collider_queries.rows = vec![good.clone()];
+    write_world(&folder, &head, &snapshot).unwrap();
+    assert_eq!(inspect(false), Ok(()));
+    assert_eq!(inspect(true), Ok(()));
+    for (break_row, why) in [
+        (
+            (|row: &mut SavedColliderQuery| row.key.body = SavedTargetRef::Transient(999))
+                as fn(&mut SavedColliderQuery),
+            "is not saved",
+        ),
+        (|row| row.key.path.clear(), "invalid child path"),
+        (
+            |row| row.state.rotation = Quat::from_xyzw(0., 0., 0., 0.),
+            "invalid pose",
+        ),
+        (|row| row.state.position.x = f32::NAN, "invalid pose"),
+        (
+            |row| row.state.proxy_max = -Vec3::splat(2.0),
+            "invalid proxy bounds",
+        ),
+        (
+            |row| row.state.scale = PriorColliderScale::Exact(Vec3::ZERO),
+            "invalid exact scale",
+        ),
+    ] {
+        let mut row = good.clone();
+        break_row(&mut row);
+        snapshot.collider_queries.rows = vec![row];
+        write_world(&folder, &head, &snapshot).unwrap();
+        refused(why);
+    }
+    snapshot.collider_queries.rows = vec![good.clone(), good];
+    write_world(&folder, &head, &snapshot).unwrap();
+    refused("duplicate key");
+    snapshot.collider_queries.rows.clear();
+    snapshot.collider_queries.live_sectors = vec![SectorCoord::new(1, 0, 0)];
+    write_world(&folder, &head, &snapshot).unwrap();
+    refused("duplicate or unsaved live sector");
+    snapshot.collider_queries.live_sectors.clear();
+    write_world(&folder, &head, &snapshot).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let field = ",collider_queries:(live_sectors:[],rows:[])";
+    assert_eq!(text.matches(field).count(), 1);
+    std::fs::write(&path, text.replace(field, "")).unwrap();
     refused(&format!(
         "does not match the {WORLD_SAVE_VERSION} layout of this build"
     ));

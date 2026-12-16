@@ -47,6 +47,7 @@ use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
     check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_rcs, check_saved_research,
     check_saved_stock, check_saved_visits,
+    collider_queries::freeze_collider_queries,
     combat::freeze_combat,
     contacts::freeze_contacts,
     controls::freeze_controls,
@@ -356,6 +357,7 @@ pub fn resume_world(
         ship_legs,
         dock_forecasts,
         contacts,
+        collider_queries,
         rng,
         scenario,
         chart,
@@ -424,7 +426,7 @@ pub fn resume_world(
             player.fleet_orders,
             (ship_orders, ship_legs),
             combat,
-            (dock_forecasts, contacts),
+            (dock_forecasts, contacts, collider_queries),
         ),
         rng,
         (music, interface, player.view.handback, hull_section_codes),
@@ -630,6 +632,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let ship_orders = freeze_ship_orders(world)?;
             let dock_forecasts = freeze_dock_forecasts(world, &indices)?;
             let contacts = freeze_contacts(world, &indices)?;
+            let collider_queries = freeze_collider_queries(world, &indices)?;
             let ship_legs = freeze_ship_legs(world, &indices)?;
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
@@ -638,7 +641,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
             Ok((
                 sectors,
                 transients,
-                (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
+                (
+                    combat,
+                    (ship_orders, ship_legs),
+                    (dock_forecasts, contacts, collider_queries),
+                ),
                 scenario,
                 ship,
                 fleet,
@@ -651,7 +658,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let (
         sectors,
         transients,
-        (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
+        (combat, (ship_orders, ship_legs), (dock_forecasts, contacts, collider_queries)),
         scenario,
         ship,
         fleet,
@@ -885,6 +892,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ship_legs,
         dock_forecasts,
         contacts,
+        collider_queries,
         rng,
         scenario,
         chart,

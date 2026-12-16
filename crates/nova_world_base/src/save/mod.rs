@@ -29,6 +29,11 @@
 //! recipe.
 //! Native only: the web build has no saved worlds.
 //!
+//! The prior collider query checkpoint holds child poses and proxy bounds
+//! by saved body and collider path. Load verifies live coverage under the
+//! Loading cover. The first fixed tick uses these values until normal
+//! physics sync; they do not replace the saved rigid-body pose or geometry.
+//!
 //! The state carries the scenario ([`SavedScenario`]) beside the sectors: a
 //! Load resumes the same scenario with its objectives, variables, timers,
 //! spent handlers, every sequence and cinematic at its step, the chips its
@@ -91,6 +96,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::station_ledger::StationLedgers;
 
+mod collider_queries;
 mod combat;
 mod contacts;
 mod controls;
@@ -106,6 +112,7 @@ mod shown;
 mod tests;
 mod transients;
 
+pub use collider_queries::{SavedColliderQueries, SavedColliderQuery};
 pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
 pub(crate) use contacts::plugin as contacts_plugin;
 pub use contacts::SavedContacts;
@@ -385,6 +392,8 @@ pub struct WorldSaveState {
     /// phase's loose bounds: a contact across the save solves on as it
     /// would have.
     pub contacts: SavedContacts,
+    /// Child collider states read by spatial queries before normal physics sync.
+    pub collider_queries: SavedColliderQueries,
     /// The shared seeded random stream
     /// ([`GlobalRng`](bevy_rand::prelude::GlobalRng)) at the save: a Load
     /// draws on from the same place, so a plate a hit sheds falls the way it
@@ -965,6 +974,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
     );
     let mut bodies = BTreeSet::new();
     let mut stations = BTreeSet::new();
+    let mut parked = BTreeMap::new();
     let mut canisters = HashSet::new();
     for body in state
         .sectors
@@ -981,6 +991,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             (Some(id), FrozenBodyType::Station(station, _)) => {
                 ships.insert(id, station.ship());
                 stations.insert(id);
+                parked.insert(id, station.parked().len());
             }
             (_, FrozenBodyType::Canister(canister)) => {
                 canisters.insert(canister.id());
@@ -1048,6 +1059,32 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         other => target(what, other),
     };
     contacts::validate_contacts(&state.contacts, &contact_body)?;
+    let query_body = |what: &str, saved: &SavedTargetRef| match saved {
+        // Planet colliders are regenerated with the window, not in the ledger.
+        SavedTargetRef::Body(SavedBodyRef(id))
+            if id.0.parse::<GeneratedBodyId>().is_ok_and(|id| {
+                id.stem.starts_with("cluster_") && id.stem.ends_with("_parent")
+            }) =>
+        {
+            Ok(())
+        }
+        SavedTargetRef::Parked { station, index } => {
+            if parked
+                .get(station.0 .0.as_str())
+                .is_some_and(|count| index < count)
+            {
+                Ok(())
+            } else {
+                Err(format!("{what} {saved:?} is not saved"))
+            }
+        }
+        other => target(what, other),
+    };
+    collider_queries::validate_collider_queries(
+        &state.collider_queries,
+        &state.sectors,
+        &query_body,
+    )?;
     let picked = |id: &str| body(id) || escort(id);
     interface::validate_interface(
         &state.interface,

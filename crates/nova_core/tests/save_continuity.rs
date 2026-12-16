@@ -281,6 +281,15 @@ fn hand_off_to_play(app: &mut App) {
 /// Load the world `slug` under `worlds` exactly as the Load screen does
 /// (`nova_menu::load_screen::poll_world_open`).
 fn load_game(app: &mut App, worlds: &Path, slug: &str) {
+    load_game_with(app, worlds, slug, |_| {});
+}
+
+fn load_game_with(
+    app: &mut App,
+    worlds: &Path,
+    slug: &str,
+    modify: impl FnOnce(&mut nova_world_base::prelude::WorldSaveState),
+) {
     let world = app.world();
     let opened = open_world(
         worlds,
@@ -295,9 +304,10 @@ fn load_game(app: &mut App, worlds: &Path, slug: &str) {
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     );
-    let (folder, lock, header, state) = opened.unwrap_or_else(|refusal| {
+    let (folder, lock, header, mut state) = opened.unwrap_or_else(|refusal| {
         panic!("the saved world opens: {refusal}");
     });
+    modify(&mut state);
     resume_world(app.world_mut(), folder, lock, &header, state);
     hand_off_to_play(app);
 }
@@ -2197,6 +2207,35 @@ fn assert_docked_match(
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
+    use nova_world_base::prelude::WorldResumeRefused;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut a = boot();
+    new_game(&mut a, root.path());
+    update_until(&mut a, "the armed world and its board", |app| {
+        armed(app) && player(app).is_some() && start_board_posted(app)
+    });
+    play_to(&mut a, 4.0);
+    pause(&mut a, true);
+    let saved_at = leave_save(&mut a);
+    drop(a);
+
+    let mut b = boot();
+    load_game_with(&mut b, root.path(), "continuity", |state| {
+        // The serialized fields are well formed. Coverage is only knowable
+        // once the live geometry and its child paths have been rebuilt.
+        assert!(state.collider_queries.rows.pop().is_some());
+    });
+    update_until(&mut b, "the incomplete checkpoint refusal", |app| {
+        app.world().contains_resource::<WorldResumeRefused>()
+    });
+    let refusal = b.world().resource::<WorldResumeRefused>();
+    assert!(refusal.reason.contains("has no saved row"), "{refusal:?}");
+    assert_eq!(play_seconds(&b), saved_at);
 }
 
 #[test]
