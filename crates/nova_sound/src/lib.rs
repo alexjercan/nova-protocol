@@ -100,10 +100,11 @@ pub mod prelude {
     pub use super::{
         loop_incumbents, one_shot_voices, restore_loop_incumbents, restore_one_shot, sounds_loaded,
         ClipLoudness, HarnessMute, InterfaceVolume, LoopVoice, MasterVolume, MusicDeck,
-        MusicDeckStatusType, MusicVoice, MusicVolume, NovaSoundPlugin, OneShotState, PlaySound,
-        SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus, SoundCategoryType,
-        SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat, SoundSystems,
-        SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+        MusicDeckStatusType, MusicDeckSystems, MusicVoice, MusicVolume, NovaSoundPlugin,
+        OneShotState, PlaySound, SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus,
+        SoundCategoryType, SoundFreeze, SoundListenerAnchor, SoundLoop, SoundLoudness, SoundRepeat,
+        SoundSystems, SoundVoice, UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV,
+        UI_SFX_FILES,
     };
     #[cfg(feature = "serde")]
     pub use super::{
@@ -280,6 +281,10 @@ pub struct NovaSoundPlugin;
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SoundSystems;
 
+/// The deck's request, voice start, and clock step inside [`SoundSystems`].
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MusicDeckSystems;
+
 impl Plugin for NovaSoundPlugin {
     fn build(&self, app: &mut App) {
         trace!("NovaSoundPlugin: build");
@@ -313,7 +318,10 @@ impl Plugin for NovaSoundPlugin {
 
         app.configure_sets(
             PostUpdate,
-            SoundSystems.before(bevy::transform::TransformSystems::Propagate),
+            (
+                SoundSystems.before(bevy::transform::TransformSystems::Propagate),
+                MusicDeckSystems.in_set(SoundSystems),
+            ),
         );
         app.add_systems(
             PostUpdate,
@@ -331,7 +339,7 @@ impl Plugin for NovaSoundPlugin {
             PostUpdate,
             (apply_music_requests, start_music_voices, drive_music_voices)
                 .chain()
-                .in_set(SoundSystems),
+                .in_set(MusicDeckSystems),
         );
 
         // `PostStartup` and not `Startup`: the persisted master volume is

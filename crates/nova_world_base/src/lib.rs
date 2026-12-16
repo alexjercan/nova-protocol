@@ -55,7 +55,7 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
     Chart, ClockFreeze, GameCargoTables, GameItems, GameRecipes, GameResearchTree, JobPostings,
-    Jobs, PlayerSpaceshipMarker, PresentationClock, StationVisits,
+    Jobs, PauseStates, PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
@@ -66,6 +66,7 @@ use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
 use nova_ship::prelude::{
     RepairJobSystems, RescueSystems, ShipAudioSystems, SpaceshipTargetingSystems,
 };
+use nova_sound::prelude::MusicDeckSystems;
 use nova_world::prelude::*;
 
 mod build_doctrine;
@@ -329,11 +330,7 @@ impl Plugin for NovaWorldBasePlugin {
         // apply frame, under its hold. The dock's verb hints read the restored
         // dock there too: the comms stack and the skip prompt stand on the
         // dock row's last layout, so a row laid out from the world before the
-        // Load put them off their saved place on the first tick. The music
-        // director does not tick under a Load's hold: the save took its
-        // frame's tick, and its waits count real time, which the frames
-        // under the loading screen would add. It plays on from the restored
-        // gap and pause duck on the first tick.
+        // Load put them off their saved place on the first tick.
         app.configure_sets(
             Update,
             NovaWorldBaseSystems::Resume
@@ -341,12 +338,8 @@ impl Plugin for NovaWorldBasePlugin {
                 .before(FlightVerbHintSystems)
                 .before(MusicSystems),
         );
-        app.configure_sets(
-            Update,
-            MusicSystems.run_if(|freeze: Option<Res<ClockFreeze>>| {
-                !ClockFreeze::is_resuming(freeze.as_deref())
-            }),
-        );
+        app.configure_sets(Update, MusicSystems.run_if(world_music_frame));
+        app.configure_sets(PostUpdate, MusicDeckSystems.run_if(world_music_frame));
         // A save carries the HUD's pulse clock; the HUD advances it.
         app.init_resource::<PresentationClock>();
         app.init_resource::<Chart>();
@@ -528,6 +521,23 @@ impl Plugin for NovaWorldBasePlugin {
 
 /// Whether the live scenario declares a generated world, so the arming system
 /// runs for a fixed-seed scenario that never inserted a session.
+// The saved director and deck have already consumed the save frame's time.
+// Neither may spend time under the Load cover. On an in-place unpause, Bevy
+// gives the transition frame real time but no game time; do not spend that
+// extra frame before the first common tick. Music still runs while paused.
+fn world_music_frame(
+    freeze: Option<Res<ClockFreeze>>,
+    world: Option<Res<WorldConfig<NovaLayeredWorld>>>,
+    pause: Option<Res<State<PauseStates>>>,
+    time: Res<Time<Virtual>>,
+) -> bool {
+    !ClockFreeze::is_resuming(freeze.as_deref())
+        && !(world.is_some()
+            && time.delta().is_zero()
+            && pause
+                .is_some_and(|pause| pause.is_changed() && *pause.get() == PauseStates::Unpaused))
+}
+
 fn generated_scenario_is_live(current: Option<Res<CurrentScenario>>) -> bool {
     current.is_some_and(|current| {
         current
