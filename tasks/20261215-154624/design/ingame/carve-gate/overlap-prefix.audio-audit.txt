@@ -1,0 +1,2 @@
+--- 14:11:14 unix peers of game pid: 0; owner pipewire clients with game pid: 0
+--- 14:11:24 unix peers of game pid: 2; owner pipewire clients with game pid: 0

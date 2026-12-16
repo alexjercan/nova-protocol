@@ -1,0 +1,2 @@
+12:42:31 pid=1882204 owner_pipewire_clients=0
+12:42:41 pid=1882204 owner_pipewire_clients=0

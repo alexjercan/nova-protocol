@@ -67,8 +67,8 @@ use nova_interface::{
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
-    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, StationBerth,
-    StationBerthType,
+    AsteroidBody, GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockRefresh,
+    StationBerth, StationBerthType,
 };
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
@@ -1036,6 +1036,10 @@ fn sorted_list(text: &str) -> String {
 ///   camera first draws it; no sim system reads it.
 /// - `PreviousState<PauseStates>`: the pause state the app left last. Branch
 ///   A paused for its save and B never did; no system reads it.
+/// - [`AsteroidBody`] and [`RockRefresh`]: a drawn marked rock's surface
+///   cache and its refresh debt, rebuilt from the saved marks and field. A
+///   live rock gets them when it is marked; a thawed one draws its first
+///   frame from the prepared mesh and gets them at the next change.
 /// - [`EditorLogFeed`]: the editor's tail of WARN and ERROR log lines. The
 ///   log layer that fills it installs once per process, so only the first
 ///   app this test boots has it.
@@ -1049,6 +1053,8 @@ fn unread(type_id: TypeId) -> bool {
         TypeId::of::<ThawedAfter>(),
         TypeId::of::<bevy::pbr::PreviousGlobalTransform>(),
         TypeId::of::<bevy::state::state::PreviousState<PauseStates>>(),
+        TypeId::of::<AsteroidBody>(),
+        TypeId::of::<RockRefresh>(),
         TypeId::of::<EditorLogFeed>(),
     ]
     .contains(&type_id)

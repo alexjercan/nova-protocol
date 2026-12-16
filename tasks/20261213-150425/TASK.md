@@ -39,14 +39,22 @@ need exact content identity. No runtime edits in the research pass.
 ## Design review and scheduling
 
 The owner approved queuing the [save design](save-design.html) after derelict
-refurbishment (20261214-115551). Do not start implementation before that work
-is complete. Most saves should load, including after ordinary tuning.
+refurbishment (20261214-115551). Refurbishment #832 is complete on `master`.
+Most saves should load, including after ordinary tuning.
 
-For cargo made overweight by tuning, ejecting the overflow is an option, not
-an approved rule. Compare it with keeping the cargo aboard and refusing further
-intake. If ejection is selected, define how cargo stays recoverable and how the
-player sees what happened. The owner suggested a bottom-right text notice like
-the save error. A successful Load with a warning is not a refusal.
+- Preserve cargo made overweight by tuning. Free space is zero while
+  overweight. Permit unloading; deny additions until they fit. Do not eject
+  cargo automatically.
+- Honor an in-flight refurbishment's accepted quote and progress under tuning
+  if the saved dock, required fit and materials are still valid. Cancel without
+  payment for genuine lost readiness, not for a changed quote alone. New work
+  uses current terms.
+- Refuse a broken required link. Rebuild a derived cache only as a named,
+  separately proven exception. There is no blanket permission to discard caches.
+
+The [v1 contract and proof matrix](v1-contract.md) is the #838 handoff for
+#839/#840. The accepted #738 continuity repairs and proof are still in isolated
+Sprout, not proof on `master`.
 
 ## Done when
 

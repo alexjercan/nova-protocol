@@ -958,15 +958,50 @@ plate is one cell thick and the hull it is bolted to is a glTF model nothing can
 cut. A rock is solid all the way down, so a carve here goes as deep as the hit
 deserves.
 
-**The field IS the rock.** `pristine_field(seed, radius)` is the only
-description of an asteroid's shape. `pristine_rock_mesh` is that field meshed,
-and it is what the spawn path draws and collides with; the reseed on the first
-hit calls the same function with the same seed and gets the same grid back. It
-used to be two shapes - a subdivided octahedron displaced by the noise for the
-shipped mesh, and a field for the carved one. They agreed to within a cell, which
-is not the same as agreeing: the first hit moved the silhouette and changed the
-size of every facet, and that pop was visible on a rock the shot had barely
-scratched.
+**The field IS the rock.** `pristine_field(seed, radius)` samples the seeded
+`RockHeight` into the signed field, and it is the only description of an
+asteroid's gameplay shape: the spawn collider is the convex hull of that field
+meshed, `BodyRadius` is that mesh's outermost vertex, and the field is the
+collider once the rock is holed, the ore that mining counts and the volume that
+ends the rock. The reseed on the first hit calls the same function with the
+same seed and gets the same grid back. The drawn `AsteroidBody`
+(`asteroid_body.rs`) puts its icosphere vertices on that same pristine mesh, by
+a ray from outside to each vertex direction, so every drawn facet is a chord
+of the collided surface and lies inside the hull. It does not sample
+`RockHeight` itself: on a 200 m rock a grid cell is 54 m, and the analytic
+surface stands up to 50 m off the field. The body is drawn until a carve takes
+the rock's centre (below).
+
+**A hit lands as a damage mark, and the mark draws the crater.** The carve
+inputs are `nova_gameplay`'s and unchanged: `apply_damage` and
+`apply_blast_damage` record `DamageMarks` on the rock node (priced by what the
+hit absorbed, merged, budgeted, a blast capped at its own reach), and
+`carve_asteroid_fields` subtracts every mark from the field. The drawn body
+reads the same marks (`AsteroidBody::rebuild`): each mark draws a bowl where its
+sphere breaks the rest surface, as wide as the sphere's cut there and as deep as
+it reaches below. The bowl lies inside the sphere; where bowls overlap, the
+deepest one is drawn, because the field carves the union of the spheres. The
+body is pulled in to the field wherever the field lost more, so the drawn
+crater shows the hole the collider has. Only the rim stands proud of it, by
+under a quarter of the bowl's depth. A marked rock gets its body when its field
+is seeded, the frame the carve can run, so the crater and the collider change
+together. The crater shape is therefore the field's sphere, not the
+example's wide, shallow bowl: that bowl would need a different carve. A mining
+pit draws through the same pull-in. The mesh is rewritten at most every 6
+frames (`asteroid_impact.rs`, render only). Every `CarveSpew` on a rock also
+throws 2 chips (a warhead's 20) in the kind's fresh colour, beside
+`nova_gameplay`'s dust; sparks burst at the round's contact.
+
+**A rock cut through its centre is drawn by its field.** The body finds each
+carved vertex along the line from the centre, so a cut that takes the centre
+leaves rock that line cannot meet. When a remesh leaves the centre empty
+(`AsteroidField::drawn_by_field`), the swap writes the field's surface into
+the node's mesh, painted like the severed pieces, and the body is no longer
+drawn. A freeze keeps that mesh in `LandedSurface::drawn`; a thaw draws it.
+
+**Saves keep the marks and the field, not the body.** The `FrozenAsteroid`
+layout is the one before the faceted port. The body is rebuilt from the seed,
+kind, marks and field, so a loaded rock draws what the live one drew.
 
 **The grid is kept only while it is needed.** 140 KB on an arena rock and 275 KB
 on the biggest the cap allows, and a scenario scatters a hundred rocks most of
@@ -976,14 +1011,14 @@ samples); from then on nothing resamples.
 
 **The cost model.** The field is what the rock is meshed and collided from, so
 it is engine geometry: every figure in this paragraph is in world units, and the
-authored `Meters` radius crosses once on the way in (`pristine_rock_mesh`).
+authored `Meters` radius crosses once on the way in (`pristine_field`).
 `FIELD_CELL_WORLD` is 0.5 WORLD units - a 5 m cell - and the cell COUNT is
 derived from it, the opposite way round from how this started. A crater is a
 world-sized thing (a 4-damage PDC round carves 0.62 u, a 6.2 m sphere, whatever
 it lands on), so a grid whose cells grew with the rock could not draw that
 round's hole on anything big: 32 cells across a 30 m rock is a 1.02 u cell, four
-times the round being fired at it. Coarseness is the ART, not a resolution knob
-- a finer grid only makes a smoother rock. `FIELD_RESOLUTION_MIN` is 16 and
+times the round being fired at it. The grid is not drawn, so its cell sets only
+how fine the holed collider and the ore count are. `FIELD_RESOLUTION_MIN` is 16 and
 `FIELD_RESOLUTION_MAX` is 40; the cap BINDS above an authored radius of about
 18 m, and what it costs there is the cell (a 30 m rock is gridded at 0.82 u, so
 a PDC round on one is under a cell and only sustained fire - whose mark GROWS
@@ -994,7 +1029,7 @@ never ADDS material.
 **Nothing happens in the frame that asked for it.** The seed and the whole carve
 - split, surface nets, collider, and the geometry of every piece the cut freed -
 run on the async compute pool, at most one job in flight per rock, and the rock
-keeps drawing the surface it already had until one lands. What the main thread
+keeps the collider it already had until one lands. What the main thread
 pays is the sphere subtraction the mark itself reaches, and then PLACEMENT: one
 transform and one spawn per piece. A remesh also waits until the grid actually
 loses a cell (a quantized `meshed_volume` compare), so sub-cell hits accumulate
@@ -1028,11 +1063,13 @@ growing would silently invalidate them. The collider density rides along
 unchanged, so avian re-derives mass from the volume that is left: a carved rock
 is a lighter rock.
 
-**The material is sampled in the body's own frame.** Stock paint has broad,
-seeded colour bands and uses the drawn triangle normal for flat lighting.
-Texture-sampled surfaces still use triplanar projection without mesh UVs.
-A remesh reuses the material; a severed piece uses its own origin. Saves keep
-texture, kind, seed, and landed geometry unchanged.
+**Paint.** Stock kinds on the stock image take per-face vertex paint from
+`RockStyle`: seeded tone patches, strata bands, stains and veins, darker
+hollows, the fresh colour where a bowl exposed the interior and a dark scorch
+ring at its rim. The shader's
+`painted` flag then skips the image. `plain` and custom images keep triplanar
+sampling in the body's own frame. A severed piece is painted the same way and
+uses its own origin.
 
 ## Built-in scenarios
 

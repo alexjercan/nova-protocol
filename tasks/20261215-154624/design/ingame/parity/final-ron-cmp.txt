@@ -1,0 +1,2 @@
+head-frozen.ron == fin76-frozen.ron (byte-equal, 1045637 bytes)
+head52-frozen.ron == fin52-frozen.ron (byte-equal, 1046859 bytes)

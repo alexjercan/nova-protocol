@@ -4,7 +4,8 @@
 //! them:
 //!
 //! - damage applied to a target -> a small camera-shake kick + a spark burst
-//!   (`On<HealthApplyDamage>`);
+//!   (`On<HealthApplyDamage>`, at the struck collider's origin); a rock body is
+//!   cued from its contact instead (`On<SurfaceImpact>`);
 //! - a section/asteroid destroyed or a torpedo detonating -> a big camera-shake
 //!   kick + a bigger burst (`On<Add<IntegrityDestroyMarker>>`);
 //! - the player's torpedo getting the kill -> the camera held at a trauma
@@ -349,6 +350,7 @@ impl Plugin for NovaJuicePlugin {
         }
 
         app.add_observer(on_damage_juice);
+        app.add_observer(on_rock_impact_juice);
         app.add_observer(on_destroy_juice);
         app.add_observer(on_player_kill_juice);
 
@@ -494,6 +496,7 @@ fn on_damage_juice(
     q_bodies: Query<(&GlobalTransform, Option<&ComputedCenterOfMass>), With<RigidBody>>,
     q_parents: Query<&ChildOf>,
     q_camera: Query<&GlobalTransform, With<SfxListenerMarker>>,
+    q_debris: Query<&CarveDebris>,
     mut throttle: ResMut<JuiceThrottle>,
     mut commands: Commands,
     mut q_shake_input: Query<&mut CameraShakeInput, With<SfxListenerMarker>>,
@@ -502,6 +505,11 @@ fn on_damage_juice(
         return;
     }
     if !settings.master_enabled {
+        return;
+    }
+    // Rock is cued from its contact by `on_rock_impact_juice`. A rock's struck
+    // collider is centred on the rock, so its origin is the wrong place.
+    if inherited_material(damage.entity, &q_debris, &q_parents) == CarveDebris::Rock {
         return;
     }
     let Ok(source) = q_transform.get(damage.entity) else {
@@ -513,6 +521,48 @@ fn on_damage_juice(
     emit_juice(
         source.translation(),
         cue_group(body, source.translation()),
+        JuiceEventKind::Impact,
+        clock.secs(),
+        &settings,
+        listener_position(&q_camera),
+        &mut throttle,
+        &mut commands,
+        &mut q_shake_input,
+    );
+}
+
+/// Impact juice for a rock body, thrown from the world-space contact.
+///
+/// A rock's collider node sits at the rock's centre, so the struck collider's
+/// origin is up to a whole radius away from the hit. [`SurfaceImpact::at`] is
+/// the sweep contact (or a blast's centre), which is where the rock was hit.
+/// Rock damage that has no contact raises no `SurfaceImpact` and so no burst.
+/// Ship sections keep [`on_damage_juice`] and their section origin.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one observer: the settings, the clock, the material walk, the listener and the throttle"
+)]
+fn on_rock_impact_juice(
+    impact: On<SurfaceImpact>,
+    settings: Res<JuiceSettings>,
+    clock: Res<PresentationClock>,
+    q_bodies: Query<(&GlobalTransform, Option<&ComputedCenterOfMass>), With<RigidBody>>,
+    q_parents: Query<&ChildOf>,
+    q_debris: Query<&CarveDebris>,
+    q_camera: Query<&GlobalTransform, With<SfxListenerMarker>>,
+    mut throttle: ResMut<JuiceThrottle>,
+    mut commands: Commands,
+    mut q_shake_input: Query<&mut CameraShakeInput, With<SfxListenerMarker>>,
+) {
+    if !settings.master_enabled
+        || inherited_material(impact.entity, &q_debris, &q_parents) != CarveDebris::Rock
+    {
+        return;
+    }
+    let body = cue_body(impact.entity, &q_bodies, &q_parents);
+    emit_juice(
+        impact.at,
+        cue_group(body, impact.at),
         JuiceEventKind::Impact,
         clock.secs(),
         &settings,
@@ -732,6 +782,7 @@ mod tests {
         app.init_resource::<JuiceThrottle>();
         app.init_resource::<AskedBursts>();
         app.add_observer(on_damage_juice);
+        app.add_observer(on_rock_impact_juice);
         app.add_observer(on_destroy_juice);
         // Record the ASK rather than adding `ImpactSparkPlugin`: what this
         // module owes is a correctly gated, correctly placed, correctly sized

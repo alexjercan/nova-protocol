@@ -84,12 +84,13 @@ summary:focus-visible { outline-offset: -2px; }
       <div class="note"><h3>Refuses with a reason</h3><p>Missing item, dock port or role. Corrupt state or unsupported schema.</p></div>
     </div>
     <div class="review" aria-labelledby="review-title">
-      <h2 id="review-title">Two review decisions</h2>
-      <ol>
-        <li><a href="#terms">In-flight work</a>: keep accepted terms and progress.</li>
-        <li><a href="#topology">Topology</a>: refuse broken required links; rebuild only proven derived caches.</li>
-      </ol>
-      <p class="aside" style="margin:.4rem 0 0">Recommendations, not approvals.</p>
+      <h2 id="review-title">Owner decisions</h2>
+      <ul>
+        <li><a href="#overweight">Overweight cargo</a>: keep it aboard. No automatic ejection.</li>
+        <li><a href="#terms">Refurbishment</a>: honor valid accepted quotes and progress.</li>
+        <li><a href="#topology">Topology</a>: refuse broken required links.</li>
+      </ul>
+      <p class="aside" style="margin:.4rem 0 0">No derived-cache exception is approved here.</p>
     </div>
     <nav aria-label="Report sections"><a href="#flow">Load flow</a><a href="#schema">Schema</a><a href="#examples">Examples</a><a href="#failures">Failures</a><a href="#proof">Proof plan</a><a href="#sources">Sources</a></nav>
   </header>
@@ -138,11 +139,11 @@ summary:focus-visible { outline-offset: -2px; }
       <div class="note"><p class="label">Proposed / Fixture outcome</p><p>Thaw the saved planetoid, mined rock and pending descriptor. Use current definitions for their references. Generate the pristine neighbor with today's rules and place the saved arrival alongside it, without reusing its identity.</p></div>
     </div>
     <p class="prose">The saved play RNG continues its own stream. Generation uses the world seed plus current code and content. Saving play RNG cannot recover a prior manifest. Validate all saved cell records without preparing their meshes. <a class="ref" href="#s-sector">[5]</a></p>
-    <h3>Heavier items in the same hold</h3>
+    <h3 id="overweight">Heavier items in the same hold</h3>
     <p class="prose"><strong>Fixture:</strong> Six units at 10 kg fit in a 70 kg hold. After tuning to 15 kg per unit, the same six units weigh 90 kg.</p>
     <div class="cols">
       <div class="note"><p class="label">Current / Source evidence</p><p>The read gate compares 90 kg with the saved 70 kg cap and refuses. Simply deleting that check leaves unsigned free-space subtraction in the runtime. <a class="ref" href="#s-hold">[6]</a></p></div>
-      <div class="note"><p class="label">Proposed / Fixture outcome</p><p>Load all six units. Report 90 kg used and 0 kg free. Allow unloading; block additions that do not fit. After unloading two units, 60 kg remains and 10 kg is free.</p></div>
+      <div class="note"><p class="label">Approved policy / Fixture outcome</p><p>Load all six units. Report 90 kg used and 0 kg free. Allow unloading and deny additions until they fit. No automatic ejection. After unloading two units, 60 kg remains and 10 kg is free.</p></div>
     </div>
     <details>
       <summary>Capacity and stack details</summary>
@@ -153,8 +154,8 @@ summary:focus-visible { outline-offset: -2px; }
   <section id="decisions" aria-labelledby="decisions-title">
     <h2 id="decisions-title">Decisions in detail</h2>
     <div class="cols">
-      <div class="note" id="terms"><h3>1. Preserve in-flight terms</h3><p><strong>Recommendation:</strong> For accepted craft, repair or other committed work, keep reserved inputs, promised output and earned progress. Use the current recipe or rules for the next commitment. Keep earned grants and paid milestones. Repricing an active job can strand paid inputs or change what the player receives.</p><p class="aside">A deleted required recipe still refuses. A deleted posting template does not invalidate a self-contained held job; a missing reference in that job does. The current reader checks today's recipe rules, role grants and encounter offer rules. <a class="ref" href="#s-work">[7]</a></p></div>
-      <div class="note" id="topology"><h3>2. Refuse required topology failures</h3><p><strong>Recommendation:</strong> Refuse a missing required port, section or other link with its owner and path. Rebuild only a cache whose loss is safe and tested. An obsolete forecast or contact cache is a candidate, not an approved exception.</p><p class="aside">A socket used only to place a part is not necessarily a saved reference. An unused socket can go; a mated socket can change the derived graph. Do not silently detach a section, undock, retarget a saved anchor or regenerate the cell. Keep unchanged-content continuation exact. <a class="ref" href="#s-shape">[8]</a> <a class="ref" href="#s-apply">[2]</a></p></div>
+      <div class="note" id="terms"><h3>Honor accepted refurbishment terms</h3><p><strong>Approved:</strong> Keep the accepted quote and remaining progress when the dock, required fit and materials are still valid. Tuning alone does not cancel the job. Genuine lost readiness cancels without payment; a missing required saved reference still refuses Load. New work uses the current quote.</p><p class="aside">Main currently compares the saved fit to the new quote on restore and advance. This is a planned change, not current behavior. No progress or payment occurs under the cover; completion charges the accepted bill once. Other kinds of work need their own proof. <a class="ref" href="#s-refurb">[11]</a></p></div>
+      <div class="note" id="topology"><h3>Refuse broken required links</h3><p><strong>Required:</strong> Refuse a missing required port, section or other link with its owner and path. A derived cache can rebuild only as a named exception with separate proof. No exception is approved here.</p><p class="aside">An unused construction socket is not a required live link. A mated socket can change the derived graph. Do not silently detach a section, undock, retarget an anchor or regenerate the cell. Keep unchanged-input continuation exact, including required prior collider query rows. <a class="ref" href="#s-shape">[8]</a> <a class="ref" href="#s-apply">[2]</a></p></div>
     </div>
   </section>
 
@@ -190,7 +191,9 @@ summary:focus-visible { outline-offset: -2px; }
       <tbody>
         <tr><th scope="row">Unchanged catalog</th><td>Match continuation on the first and later ticks: controlled hull or station, fleet, dock, transients, physics and RNG. <a class="ref" href="#s-proof">[10]</a></td></tr>
         <tr><th scope="row">Text and mod edits</th><td>Real save opens after wording change, unused mod disable or valid same-ID overlay. Confirm preview and full Load agree; use current definitions. <a class="ref" href="#s-proof">[10]</a></td></tr>
-        <tr><th scope="row">Balance edits</th><td>Retune mass across cap, recipe cost/duration, research and posting rules. Preserve counts and earned/committed state, then save and reopen normally. <a class="ref" href="#s-work">[7]</a> <a class="ref" href="#s-proof">[10]</a></td></tr>
+        <tr><th scope="row">Overweight stock</th><td>Raise mass across cap in a hold and distant storage. Keep counts, zero free space and no ejection. Try intake, unload, then add only what fits. Check later thaw, Retry, save and reopen. <a class="ref" href="#s-hold">[6]</a></td></tr>
+        <tr><th scope="row">Refurbishment</th><td>Change the quote after an unpaid job starts. Retune its bill and time rate separately. Restore the accepted bill and displayed progress; charge once on completion. New work uses current terms. Insufficient stock of valid materials cancels without payment. A removed required reference refuses and leaves the save intact. <a class="ref" href="#s-refurb">[11]</a></td></tr>
+        <tr><th scope="row">Other tuning</th><td>Retune recipe cost or duration, research and posting rules. Preserve earned state, then save and reopen normally. Prove any named cache exception separately against unchanged-input continuity. <a class="ref" href="#s-work">[7]</a> <a class="ref" href="#s-proof">[10]</a></td></tr>
         <tr><th scope="row">Generation edits</th><td>Remove and reuse generated slots. Check initial and distant visited cells, planetoid references, and a pristine cell with an arrival. No lost or duplicate identities. <a class="ref" href="#s-sector">[5]</a></td></tr>
         <tr><th scope="row">Missing references</th><td>Cut one required ID at a time: item in a far parked hold, role, recipe, section/port or transient style. Name the reference; do not panic or silently retarget. Include unused socket and removed posting rule as positive controls. <a class="ref" href="#s-proof">[10]</a></td></tr>
         <tr><th scope="row">Schema and state</th><td>Old release and unsupported future tags refuse as unsupported. Valid old <code>v1</code> absence loads. Broken generation, missing RNG, duplicate IDs and invalid active payload refuse for their own reasons. <a class="ref" href="#s-schema">[4]</a> <a class="ref" href="#s-proof">[10]</a></td></tr>
@@ -213,6 +216,7 @@ summary:focus-visible { outline-offset: -2px; }
       <li id="s-shape"><strong>Topology and section restore:</strong> <code>crates/nova_scenario/src/objects/ship_design.rs:539-625</code>; <code>crates/nova_scenario/src/objects/spaceship.rs:1627-1646,1965-1987,2032-2053,2109-2118</code>; <code>crates/nova_ship/src/sections/integrity.rs:963-1000</code>; <code>crates/nova_world/src/frozen.rs:1312-1398</code>.</li>
       <li id="s-records"><strong>State and reference checks:</strong> <code>crates/nova_world_base/src/save/mod.rs:797-887,895-997,1099-1514,1521-1591,2082-2328</code>; <code>crates/nova_scenario/src/objects/station.rs:765-779</code>; <code>crates/nova_world_base/src/save/transients.rs:948-1165</code>.</li>
       <li id="s-proof"><strong>Closest existing tests, not run:</strong> <code>crates/nova_core/tests/save_continuity.rs:1744-1848,1883-1934</code>; <code>crates/nova_core/tests/world_resume_refusal.rs:156-400,560-631</code>; <code>crates/nova_world_base/src/save/tests.rs:473-579,699,6122,6680,7244,8101</code>.</li>
+      <li id="s-refurb"><strong>Refurbishment quote and restore:</strong> <code>crates/nova_gameplay/src/refurbishment.rs:22-35,70-84</code>; <code>crates/nova_world_base/src/refurbishment.rs:93-180,225-233</code>; <code>crates/nova_world_base/src/save/controls.rs:585-622,1560-1567</code>; <code>crates/nova_world_base/src/save/mod.rs:1768-1797</code>.</li>
     </ol>
     <p class="prose">Still unproven: overflow-safe stock consumers, resumed work under edited definitions, the full nested reference walk, new generated identity collisions, and which topology caches can safely rebuild. No game UI mock is included. This report does not promise exact replay across changed tuning.</p>
     <p><a href="#top">Back to summary</a></p>

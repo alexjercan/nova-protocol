@@ -1300,7 +1300,12 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
                 asteroids
                     .into_iter()
                     .map(|body| PreparedSectorAsteroid {
-                        geometry: prepare_asteroid_geometry(body.seed(), body.config.radius),
+                        geometry: prepare_asteroid_geometry(
+                            body.seed(),
+                            body.config.radius,
+                            &body.config.kind,
+                            &body.config.texture,
+                        ),
                         body,
                     })
                     .collect()

@@ -1,9 +1,10 @@
 //! Asteroid shading and the shared rock height field.
 //!
-//! The stock image key selects flat lighting and seeded, stepped paint for the
-//! four styled kinds. `plain` and custom image keys retain body-space triplanar
-//! sampling. Both use the same material for pristine, carved, and thawed rocks;
-//! no visual setting changes geometry or writes a mesh attribute.
+//! A stock kind on the stock image key is painted per face: the drawn body
+//! ([`AsteroidBody`](super::asteroid_body::AsteroidBody)) and every severed
+//! piece carry flat vertex colours, and the material only adds the kind's PBR
+//! response. `plain` and custom image keys keep body-space triplanar
+//! sampling, with no vertex colours.
 //!
 //! # The silhouette: a rock is not a sphere with growths on it
 //!
@@ -29,19 +30,19 @@ use bevy::{
     shader::ShaderRef,
 };
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin};
-use nova_gameplay::prelude::{unit_sphere_point, AssetRef, SeedStream};
+use nova_gameplay::prelude::{AssetRef, SeedStream};
 
-use super::asteroid_kind::prelude::{
-    asteroid_kind_look, AsteroidKindId, AsteroidKindLook, KIND_CARBON, KIND_ICE, KIND_METAL,
-    KIND_ROCK,
+use super::{
+    asteroid_body::prelude::RockStyle,
+    asteroid_kind::prelude::{asteroid_kind_look, AsteroidKindId, AsteroidKindLook},
 };
 
 /// Asteroid surface material, height field, and stock texture key.
 pub mod prelude {
     pub use super::{
-        asteroid_stock_swatch, rock_geometric_factor, spends_macro_field, AsteroidSurfaceMaterial,
-        AsteroidSurfaceMaterialExt, AsteroidSurfaceUniform, RockHeight, RockHeightNoise,
-        ASTEROID_TEXTURE_PATH,
+        asteroid_painted, asteroid_stock_swatch, rock_geometric_factor, spends_macro_field,
+        AsteroidSurfaceMaterial, AsteroidSurfaceMaterialExt, AsteroidSurfaceUniform, RockHeight,
+        RockHeightNoise, ASTEROID_TEXTURE_PATH,
     };
 }
 
@@ -49,105 +50,42 @@ pub mod prelude {
 /// `plain` still samples the image at this key.
 pub const ASTEROID_TEXTURE_PATH: &str = "base/textures/asteroid.png";
 
-/// Seed-independent stock palette and PBR values from the asteroid paint study.
-struct StockPaint {
-    tones: [u32; 4],
-    accent: u32,
-    accent_amount: f32,
-    vein: u32,
-    vein_amount: f32,
-    strata: f32,
-    roughness: f32,
-    metallic: f32,
-    reflectance: f32,
+/// Whether a rock of `kind` wearing `texture` is painted per face: a stock
+/// kind on the stock image key. Bundle refs are rewritten before spawning, so
+/// the entire resolved key (source, path and label) must match.
+pub fn asteroid_painted(kind: &AsteroidKindId, texture: &AssetRef<Image>) -> bool {
+    RockStyle::stock(kind).is_some() && is_stock_image(texture)
 }
 
-impl StockPaint {
-    fn for_texture(kind: &AsteroidKindId, image: &Handle<Image>) -> Option<Self> {
-        // Bundle refs are rewritten before spawning. Match the entire resolved
-        // key (source, path, and label), including for code-built handles.
-        if image.path() != Some(&AssetPath::from(ASTEROID_TEXTURE_PATH)) {
-            return None;
-        }
-        match kind.as_str() {
-            KIND_ROCK => Some(Self {
-                tones: [0x5e4e40, 0x685646, 0x735f4d, 0x7e6953],
-                accent: 0x7a5238,
-                accent_amount: 0.5,
-                vein: 0xa89679,
-                vein_amount: 0.45,
-                strata: 0.25,
-                roughness: 0.92,
-                metallic: 0.0,
-                reflectance: 0.35,
-            }),
-            KIND_METAL => Some(Self {
-                tones: [0x45474a, 0x4c4e51, 0x545658, 0x5c5d5d],
-                accent: 0x6e4630,
-                accent_amount: 0.55,
-                vein: 0xc4ccd4,
-                vein_amount: 0.85,
-                strata: 0.15,
-                roughness: 0.62,
-                metallic: 0.35,
-                reflectance: 0.5,
-            }),
-            KIND_ICE => Some(Self {
-                tones: [0x7b9db1, 0x88aabd, 0x95b6c8, 0xa3c2d2],
-                accent: 0x6f7f88,
-                accent_amount: 0.45,
-                vein: 0x2f6a91,
-                vein_amount: 0.8,
-                strata: 0.35,
-                roughness: 0.45,
-                metallic: 0.0,
-                reflectance: 0.5,
-            }),
-            KIND_CARBON => Some(Self {
-                tones: [0x1b1a19, 0x201e1c, 0x252320, 0x2a2724],
-                accent: 0x3b3026,
-                accent_amount: 0.45,
-                vein: 0x4a4540,
-                vein_amount: 0.3,
-                strata: 0.15,
-                roughness: 0.97,
-                metallic: 0.0,
-                reflectance: 0.3,
-            }),
-            _ => None,
-        }
-    }
-
-    fn pbr(&self) -> StandardMaterial {
-        StandardMaterial {
-            perceptual_roughness: self.roughness,
-            metallic: self.metallic,
-            reflectance: self.reflectance,
-            ..default()
-        }
+fn is_stock_image(texture: &AssetRef<Image>) -> bool {
+    let stock = AssetPath::from(ASTEROID_TEXTURE_PATH);
+    match texture {
+        AssetRef::Path(path) => AssetPath::parse(path) == stock,
+        AssetRef::Handle(handle) => handle.path() == Some(&stock),
     }
 }
 
-fn paint_colour(rgb: u32) -> LinearRgba {
-    let [_, r, g, b] = rgb.to_be_bytes();
-    Srgba::rgb_u8(r, g, b).into()
-}
-
-/// A schematic editor swatch of the stock paint, without its seeded field.
+/// A schematic editor swatch of the stock paint, without its seeded faces.
 /// Returns `None` for texture-sampled surfaces and unknown kinds.
 pub fn asteroid_stock_swatch(
     kind: &AsteroidKindId,
-    image: &Handle<Image>,
+    texture: &AssetRef<Image>,
 ) -> Option<StandardMaterial> {
-    let paint = StockPaint::for_texture(kind, image)?;
+    if !asteroid_painted(kind, texture) {
+        return None;
+    }
+    let style = RockStyle::stock(kind)?;
     Some(StandardMaterial {
-        base_color: Color::from(paint_colour(paint.tones[1])),
-        ..paint.pbr()
+        base_color: style.swatch(),
+        ..style.surface_material()
     })
 }
 
 /// Build the same surface for roots and restored chunks. An unknown kind must
 /// be reported by the caller, which owns the entity or save record.
+///
+/// A painted rock's colour is its mesh's vertex colours, so its material is
+/// only the kind's PBR response and the painted flag.
 pub(super) fn asteroid_surface_material(
     texture: &AssetRef<Image>,
     kind: &AsteroidKindId,
@@ -155,26 +93,13 @@ pub(super) fn asteroid_surface_material(
     asset_server: &AssetServer,
 ) -> Option<AsteroidSurfaceMaterial> {
     let look = asteroid_kind_look(kind)?;
+    let painted = asteroid_painted(kind, texture);
     let image = texture.resolve(asset_server);
-    let stock = StockPaint::for_texture(kind, &image);
     let mut extension = AsteroidSurfaceMaterialExt::new(image, &look, seed);
-    let base = if let Some(paint) = stock {
-        let mut stream = SeedStream::new(seed ^ 0xc010_75ed);
-        let axis = unit_sphere_point(stream.next_u32());
-        let frequency = 1.5 + 1.5 * stream.unit();
-        extension.look.paint_tones = paint.tones.map(paint_colour);
-        extension.look.paint_accent = paint_colour(paint.accent);
-        extension.look.paint_vein = paint_colour(paint.vein);
-        extension.look.paint_strata = axis.extend(frequency);
-        extension.look.paint_seed = seed ^ 0x9e37_79b9;
-        extension.look.paint_amounts = Vec4::new(
-            paint.accent_amount,
-            paint.vein_amount,
-            paint.strata,
-            ROCK_BASE,
-        );
+    let base = if painted {
+        extension.look.painted = 1;
         extension.texture = None;
-        paint.pbr()
+        RockStyle::of(kind).surface_material()
     } else {
         StandardMaterial::default()
     };
@@ -255,14 +180,9 @@ pub struct AsteroidSurfaceUniform {
     /// 1 when this kind spends the macro field, 0 when it does not. See
     /// [`spends_macro_field`].
     pub detail: f32,
-    paint_tones: [LinearRgba; 4],
-    paint_accent: LinearRgba,
-    paint_vein: LinearRgba,
-    paint_strata: Vec4,
-    paint_seed: u32,
-    // Accent weight, vein weight, strata weight, and radius in mesh space.
-    // A zero radius selects texture sampling rather than stock paint.
-    paint_amounts: Vec4,
+    /// 1 when the mesh carries the face paint as vertex colours, 0 when the
+    /// texture is sampled. See [`asteroid_painted`].
+    pub painted: u32,
 }
 
 impl AsteroidSurfaceUniform {
@@ -288,12 +208,7 @@ impl AsteroidSurfaceUniform {
             metallic: look.metallic,
             jitter: look.jitter * seed_jitter(seed),
             detail: f32::from(spends_macro_field(look)),
-            paint_tones: [LinearRgba::BLACK; 4],
-            paint_accent: LinearRgba::BLACK,
-            paint_vein: LinearRgba::BLACK,
-            paint_strata: Vec4::ZERO,
-            paint_seed: 0,
-            paint_amounts: Vec4::ZERO,
+            painted: 0,
         }
     }
 }
@@ -378,7 +293,7 @@ const ROCK_LACUNARITY: f64 = 2.3;
 /// campaign clearances, editor placement refusal and orbit gates. Rebasing the
 /// generator at 1.0 would shrink every rock in the game by about four times and
 /// invalidate all of it. So the SHAPE changes here and the SIZE does not.
-const ROCK_BASE: f32 = 4.0;
+pub(super) const ROCK_BASE: f32 = 4.0;
 
 /// How far the surface moves from [`ROCK_BASE`], in the same units.
 ///
@@ -617,12 +532,10 @@ fn seed_stretch(seed: u32) -> Vec3 {
 /// one kind is a field of one rock, which is most of what "repetitive" means
 /// when the silhouettes already differ.
 ///
-/// The same [`SeedStream`] walk [`seed_stretch`] uses, one step further along,
-/// so a seed's proportions and its surface are drawn from the same stream and
-/// neither can accidentally track the other.
+/// The fourth draw of the seed's [`SeedStream`], as it has always been, so a
+/// rock keeps the frame it was drawn in before.
 fn seed_jitter(seed: u32) -> f32 {
     let mut stream = SeedStream::new(seed);
-    // Past the three draws the stretch spends, to the fourth.
     for _ in 0..3 {
         stream.next_u32();
     }

@@ -13,11 +13,16 @@ pub mod anchor;
 pub mod area;
 /// Asteroid scenario object: mobile noise-generated rocks that feel gravity wells.
 pub mod asteroid;
+/// The drawn rock: faceted body, face paint and the craters its marks draw.
+pub mod asteroid_body;
 /// The signed field behind a carvable rock, and the remesh that follows a hit.
 pub mod asteroid_carve;
+/// How a marked rock is drawn: its body refresh and its chips.
+pub mod asteroid_impact;
 /// What a rock is made of, and the palette and noise knobs that makes it wear.
 pub mod asteroid_kind;
-/// How a rock is textured (triplanar, no UVs) and how its silhouette is shaped.
+/// How a rock is shaded (face paint or triplanar image) and how its
+/// silhouette is shaped (`RockHeight`).
 pub mod asteroid_surface;
 pub mod beacon;
 /// The player's fleet: hired escorts that follow the player ship.
@@ -54,12 +59,13 @@ pub mod switch;
 /// Every scenario object submodule's prelude plus `ScenarioObjectsPlugin`.
 pub mod prelude {
     pub use super::{
-        anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_carve::prelude::*,
-        asteroid_kind::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
-        fleet::prelude::*, light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
-        planet_surface::prelude::*, planet_type::prelude::*, refurbishment::prelude::*,
-        ship_design::prelude::*, spaceship::prelude::*, start_role::prelude::*,
-        station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
+        anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_body::prelude::*,
+        asteroid_carve::prelude::*, asteroid_impact::prelude::*, asteroid_kind::prelude::*,
+        asteroid_surface::prelude::*, beacon::prelude::*, fleet::prelude::*, light::prelude::*,
+        parked_hulls::prelude::*, planet::prelude::*, planet_surface::prelude::*,
+        planet_type::prelude::*, refurbishment::prelude::*, ship_design::prelude::*,
+        spaceship::prelude::*, start_role::prelude::*, station::prelude::*, switch::prelude::*,
+        ScenarioObjectsPlugin,
     };
 }
 
@@ -91,6 +97,9 @@ impl Plugin for ScenarioObjectsPlugin {
             render: self.render,
         });
         app.add_plugins(asteroid_carve::AsteroidCarvePlugin {
+            render: self.render,
+        });
+        app.add_plugins(asteroid_impact::AsteroidImpactPlugin {
             render: self.render,
         });
         app.add_plugins(planet::PlanetPlugin {

@@ -313,8 +313,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
-- Stock asteroids use faceted paint. The plain kind and custom textures still use their images. Rock shape, mining, and carving are unchanged.
+- Stock asteroids are drawn faceted, with seeded kind paint. The plain kind and custom textures still use their images. Rock shape, collision, mass, ore and carving are unchanged.
 - All six planet types use faceted surfaces, with distinct craters, ice, dust, lava, seas, or haze. Collision and gravity are unchanged.
+- Asteroid damage draws craters with fresh colour and a scorch rim where it carved, and throws chips in the rock's colour. Hits carve the rock exactly as before.
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
 - Settings gain a Music slider, and `volume music` sets it. A v0.17 settings file loads its `music_volume` into the slider again.
 - The RCS hiss is 6 dB quieter: about half as loud, and 10 dB under the guns.
@@ -323,6 +324,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- A hit on an asteroid throws its sparks at the contact point. Before, they burst at the rock's centre, however far off it the round landed. Ship hit sparks are unchanged.
 - New Game: the role step keeps one size for every role, so Create stays in place. The role details scroll on their own bar. Before, a role's text resized the window and moved Create.
 - A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.

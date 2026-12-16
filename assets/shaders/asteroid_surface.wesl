@@ -1,6 +1,7 @@
-// Stock paint and authored image sampling share this material. Both use a
-// body-fixed frame so the surface does not swim as a rock moves. Triplanar
-// image sampling avoids the per-triangle UV seams of original and carved rock.
+// Stock paint and authored image sampling share this material. Stock paint
+// is the mesh's flat vertex colours, which the standard material input already
+// multiplies in. Image sampling uses a body-fixed frame so the surface does not
+// swim as a rock moves, and triplanar projection avoids per-triangle UV seams.
 
 import bevy_pbr::{
     render::pbr_fragment::pbr_input_from_standard_material,
@@ -64,14 +65,8 @@ struct AsteroidSurfaceMaterialData {
     jitter: f32,
     // 1 when this kind spends the macro field, 0 when it does not.
     detail: f32,
-    paint_tones: array<vec4<f32>, 4>,
-    paint_accent: vec4<f32>,
-    paint_vein: vec4<f32>,
-    paint_strata: vec4<f32>,
-    paint_seed: u32,
-    // Accent weight, vein weight, strata weight, and radius in mesh space.
-    // A zero radius keeps the authored image path.
-    paint_amounts: vec4<f32>,
+    // 1 when the mesh carries the face paint as vertex colours.
+    painted: u32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> material: AsteroidSurfaceMaterialData;
@@ -242,30 +237,6 @@ fn jitter_frame(point: vec3<f32>, angle: f32) -> vec3<f32> {
     );
 }
 
-// The paint study uses two signed octaves for broad stains and band wobble.
-// Use the existing shader noise rather than passing colour attributes through
-// the carve and save pipelines.
-fn paint_noise(point: vec3<f32>) -> f32 {
-    return (value_noise(point) - 0.5) + 0.5 * (value_noise(point * 2.03) - 0.5);
-}
-
-fn stock_paint(unit: vec3<f32>) -> vec3<f32> {
-    let seed_offset = hash_unit3(vec3<i32>(bitcast<i32>(material.paint_seed), 17, 47)) * 67.0;
-    let region = paint_noise(unit * 0.9 + seed_offset);
-    let wobble = paint_noise(unit * 1.1 + seed_offset + vec3<f32>(7.7));
-    let band = fract(dot(unit, material.paint_strata.xyz) * material.paint_strata.w + wobble * 0.8);
-    let pick = mix(clamp(0.5 + 0.9 * region, 0.0, 1.0), band, material.paint_amounts.z);
-    let tone = u32(clamp(pick, 0.0, 0.999) * 4.0);
-    let stain = paint_noise(unit * 1.3 + seed_offset + vec3<f32>(31.0));
-    let vein = 1.0 - abs(2.0 * value_noise(unit * 1.25 + seed_offset + vec3<f32>(57.0)) - 1.0);
-    let colour = mix(
-        material.paint_tones[tone].rgb,
-        material.paint_accent.rgb,
-        smoothstep(0.2, 0.32, stain) * material.paint_amounts.x,
-    );
-    return mix(colour, material.paint_vein.rgb, smoothstep(0.8, 0.86, vein) * material.paint_amounts.y);
-}
-
 // RGB and perceptual roughness for a texture-sampled surface.
 fn texture_surface(body: vec3<f32>, body_normal: vec3<f32>) -> vec4<f32> {
     // Layer 1: this body's own frame. The rotation and the offset both ride the
@@ -360,27 +331,14 @@ fn fragment(
 
     let world_from_local = get_world_from_local(in.instance_index);
     // The asteroid hierarchy only uses rotation and uniform scale.
-    let scale = length(world_from_local[0].xyz);
     let axis_x = normalize(world_from_local[0].xyz);
     let axis_y = normalize(world_from_local[1].xyz);
     let axis_z = normalize(world_from_local[2].xyz);
     let offset = in.world_position.xyz - world_from_local[3].xyz;
     let body = vec3<f32>(dot(offset, axis_x), dot(offset, axis_y), dot(offset, axis_z));
 
-    var albedo: vec3<f32>;
-    if material.paint_amounts.w > 0.0 {
-        // Derive the face normal at draw time so even a saved smooth-normal
-        // remesh is faceted without changing its vertices or collider.
-        let face = cross(dpdx(offset), dpdy(offset));
-        let face_length_sq = dot(face, face);
-        if face_length_sq > 0.0 {
-            let normal = face * inverseSqrt(face_length_sq);
-            let oriented = select(-normal, normal, dot(normal, pbr_input.N) >= 0.0);
-            pbr_input.N = oriented;
-            pbr_input.world_normal = oriented;
-        }
-        albedo = stock_paint(body / (scale * material.paint_amounts.w));
-    } else {
+    var albedo = vec3<f32>(1.0);
+    if material.painted == 0u {
         let world_normal = normalize(in.world_normal.xyz);
         let body_normal = vec3<f32>(
             dot(world_normal, axis_x),

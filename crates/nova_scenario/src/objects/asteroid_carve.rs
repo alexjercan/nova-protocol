@@ -7,19 +7,18 @@
 //! can cut. A rock is solid all the way down, so a carve here can go as deep as
 //! the hit deserves - which is what makes it the honest test of the whole idea.
 //!
-//! # The field IS the rock
+//! # The field is the rock's gameplay shape
 //!
-//! [`pristine_field`] is the only description of an asteroid's shape.
-//! [`pristine_rock_mesh`] is that field meshed, and it is what the spawn path
-//! draws and collides with; the reseed on the first hit calls the same function
-//! with the same seed and gets the same grid back. So a hit changes the CRATER
-//! and nothing else.
+//! [`pristine_field`] samples the rock's [`RockHeight`] on a grid, and the
+//! drawn `AsteroidBody` puts its vertices on that grid's surface. The field is what a pristine
+//! rock's hull and extent are taken from, what the
+//! rock is collided as once it is holed, what mining counts ore from and what
+//! runs out when the rock dies. The body is what is drawn: each
+//! [`DamageMark`] draws a crater on it, and it is pulled in wherever the
+//! field has lost material (see `asteroid_body`).
 //!
-//! ONE shape, not two. A subdivided octahedron displaced by the noise for the
-//! shipped mesh and this field for the carved one agree to within a cell, which
-//! is not the same as agreeing: the first hit moves the silhouette and changes
-//! the size of every facet on it, and that pop shows on a rock the shot had
-//! barely scratched.
+//! A hit reaches the field only as a [`DamageMark`]: `nova_gameplay` prices,
+//! merges and caps it, and every mark on the node is subtracted here.
 //!
 //! # Kept only while it is needed
 //!
@@ -62,9 +61,11 @@
 //!
 //! # What it swaps, and what it must not break
 //!
-//! A remesh replaces the drawn `Mesh3d` and rebuilds the `Collider` as a
-//! TRIMESH. That is also where a rock stops being collided against as a hull:
-//! the spawn path hulls the pristine ball because a whole field of trimeshes
+//! A remesh rebuilds the `Collider` as a TRIMESH. The drawn mesh is the
+//! body's, and follows the field on its own, until a carve takes the rock's
+//! centre and the remesh draws it ([`centre_carved`]). A remesh is also where
+//! a rock stops being collided against as a hull: the spawn path hulls the
+//! pristine body because a whole field of trimeshes
 //! is unaffordable, and a hole is precisely the shape a hull cannot hold. Mass
 //! comes from the surface either way, so a carved rock weighs what is left of
 //! it. `BodyRadius` is
@@ -89,20 +90,19 @@ use nova_ship::prelude::{BodyRadius, RadarOccluder};
 
 use super::{
     asteroid::{AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture},
+    asteroid_body::prelude::paint_chunk_mesh,
     asteroid_kind::prelude::{AsteroidKind, AsteroidKindId},
     asteroid_surface::{
-        asteroid_surface_material,
+        asteroid_painted, asteroid_surface_material,
         prelude::{AsteroidSurfaceMaterial, RockHeight},
     },
 };
 
-/// `AsteroidField`, its seed request and remesh event, `AsteroidCarvePlugin`,
-/// the rock mesh they share with the spawn path, and the rock chunk
-/// freeze/thaw pair with `RockChunkSurface`, `FrozenRockChunk` and
-/// `FrozenChunkMesh`.
+/// `AsteroidField`, its seed request and remesh event, `AsteroidCarvePlugin`, and the rock chunk freeze/thaw pair with
+/// `RockChunkSurface`, `FrozenRockChunk` and `FrozenChunkMesh`.
 pub mod prelude {
     pub use super::{
-        freeze_rock_chunk, pristine_rock_mesh, thaw_rock_chunk, AsteroidCarvePlugin, AsteroidField,
+        freeze_rock_chunk, pristine_field, thaw_rock_chunk, AsteroidCarvePlugin, AsteroidField,
         AsteroidFieldSeedRequest, AsteroidRemeshed, CarveApplyReport, FrozenChunkMesh,
         FrozenRockChunk, RockChunkSurface,
     };
@@ -173,6 +173,10 @@ const FIELD_MARGIN: f32 = 1.08;
 pub struct AsteroidField {
     /// The solid, carved by every mark seen so far.
     field: SignedField,
+    /// The same grid before any carve. Not saved: a thaw samples it again
+    /// from the seed. The drawn body reads the difference between the two to
+    /// tell a carved hollow from the grid's own interpolation error.
+    pristine: SignedField,
     /// A fingerprint of the mark list already applied to `field`.
     ///
     /// NOT a count. Repeated fire grows a mark's radius without growing the
@@ -225,6 +229,17 @@ impl AsteroidField {
     /// The solid the rock currently is, in unit space.
     pub fn solid(&self) -> &SignedField {
         &self.field
+    }
+
+    /// The solid before any carve, in unit space.
+    pub fn pristine(&self) -> &SignedField {
+        &self.pristine
+    }
+
+    /// Whether the rock is drawn by this field and not by its
+    /// `AsteroidBody`: a carve took its centre. See [`centre_carved`].
+    pub fn drawn_by_field(&self) -> bool {
+        centre_carved(&self.field)
     }
 
     /// Take a mining sphere at `at` with `radius`, both in the field's unit
@@ -282,10 +297,17 @@ impl AsteroidField {
 }
 
 impl AsteroidFieldSnapshot {
-    /// Rebuild the field exactly as it was snapshotted: no remesh pending.
-    pub(crate) fn restored(self) -> AsteroidField {
+    /// The carved solid as it froze.
+    pub(crate) fn solid(&self) -> &SignedField {
+        &self.field
+    }
+
+    /// Rebuild the field exactly as it was snapshotted, beside the `pristine`
+    /// grid sampled again from the rock's seed: no remesh pending.
+    pub(crate) fn restored(self, pristine: SignedField) -> AsteroidField {
         AsteroidField {
             field: self.field,
+            pristine,
             applied: self.applied,
             attempted: self.attempted,
             volume: self.volume,
@@ -295,7 +317,7 @@ impl AsteroidFieldSnapshot {
 }
 
 /// The surface a carved rock's last remesh landed: the trimesh it collides
-/// with and, when it draws, the mesh it draws.
+/// with and, when the field draws the rock, the mesh it draws.
 ///
 /// Kept as the surface itself, not re-meshed from the field at a thaw: marks
 /// too small to flip a cell still move the field's values, and a field
@@ -310,13 +332,17 @@ pub(crate) struct LandedSurface {
     vertices: Vec<[f32; 3]>,
     /// The trimesh collider's triangles.
     triangles: Vec<[u32; 3]>,
-    /// The drawn mesh, when the node draws one. A headless node draws none.
+    /// The drawn mesh, when the field draws the rock ([`centre_carved`]) and
+    /// the node draws one. `None` while the rock's body draws it - the body is
+    /// rebuilt from the seed, the marks and the field - and on a headless
+    /// node, which draws nothing.
     drawn: Option<FrozenChunkMesh>,
 }
 
 impl LandedSurface {
-    /// What `node` collides with and draws, when a remesh has landed on it:
-    /// `None` while it still collides as its pristine hull.
+    /// What `node` collides with and, when its field draws it, draws, when a
+    /// remesh has landed on it: `None` while it still collides as its
+    /// pristine hull.
     ///
     /// # Panics
     ///
@@ -327,20 +353,34 @@ impl LandedSurface {
             .get::<Collider>(node)
             .unwrap_or_else(|| panic!("LandedSurface::of: rock node {node} has no collider"));
         let trimesh = collider.shape().as_trimesh()?;
-        let drawn = world.get::<Mesh3d>(node).map(|mesh| {
-            let mesh = world
-                .resource::<Assets<Mesh>>()
-                .get(&mesh.0)
-                .unwrap_or_else(|| {
-                    panic!("LandedSurface::of: rock node {node} draws no live mesh")
-                });
-            frozen_chunk_mesh(node, mesh)
-        });
+        let field_drawn = world
+            .get::<AsteroidField>(node)
+            .is_some_and(AsteroidField::drawn_by_field);
+        let drawn = world
+            .get::<Mesh3d>(node)
+            .filter(|_| field_drawn)
+            .map(|mesh| {
+                let mesh = world
+                    .resource::<Assets<Mesh>>()
+                    .get(&mesh.0)
+                    .unwrap_or_else(|| {
+                        panic!("LandedSurface::of: rock node {node} draws no live mesh")
+                    });
+                frozen_chunk_mesh(node, mesh)
+            });
         Some(Self {
             vertices: trimesh.vertices().iter().map(|v| v.to_array()).collect(),
             triangles: trimesh.indices().to_vec(),
             drawn,
         })
+    }
+
+    /// The mesh the field drew the rock with as it froze, painted again when
+    /// the rock is painted (`paint`); `None` when the record has none.
+    pub(crate) fn drawn_mesh(&self, paint: Option<&(u32, AsteroidKindId)>) -> Option<Mesh> {
+        self.drawn
+            .as_ref()
+            .map(|drawn| field_drawn_mesh(&rebuild_chunk_mesh(drawn), paint))
     }
 
     /// The trimesh, rebuilt from the vertices it already merged, so the merge
@@ -355,24 +395,6 @@ impl LandedSurface {
             self.triangles.clone(),
             TrimeshFlags::MERGE_DUPLICATE_VERTICES,
         )
-    }
-
-    /// The mesh to draw: the drawn one as it froze or, for a record frozen
-    /// headless, the collider's surface with smooth normals.
-    pub(crate) fn mesh(&self) -> Mesh {
-        match &self.drawn {
-            Some(drawn) => rebuild_chunk_mesh(drawn),
-            None => {
-                let mut mesh = Mesh::new(
-                    PrimitiveTopology::TriangleList,
-                    RenderAssetUsages::default(),
-                );
-                mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.vertices.clone());
-                mesh.insert_indices(Indices::U32(self.triangles.concat()));
-                mesh.compute_smooth_normals();
-                mesh
-            }
-        }
     }
 }
 
@@ -448,18 +470,23 @@ fn field_resolution(half_extent: f32, radius: f32) -> usize {
 /// The pristine field of a rock with this `seed`, in the mesh node's own unit
 /// space.
 ///
-/// The ONE description of a rock's shape. The drawn mesh, the collider and the
-/// carve field all come off this, so a rock cannot be one shape before it is hit
-/// and another one after: [`pristine_rock_mesh`] is this function meshed, and
-/// the reseed on the first hit is this function called again with the same seed.
-/// Nothing has to be kept in step because there is nothing to keep in step with.
+/// The ONE description of a rock's gameplay shape. The hull, the extent and
+/// the carve field all come off this, so a rock cannot be one shape before it
+/// is hit and another one after: the pristine collider is the convex hull of
+/// this field meshed and the extent its outermost vertex, and the reseed on
+/// the first hit is this function called again with the same seed. The drawn
+/// body puts its vertices on this field's surface.
+///
+/// `radius` is what the rock is DRAWN at: the grid is sized in world units,
+/// so the mesh a rock ships with is the mesh its own field makes at its own
+/// size.
 ///
 /// The near/far shortcut is not an approximation of the surface, it is a bound
 /// on it: THIS rock's surface never comes closer in than its own nearest reach
 /// or past its own furthest, so outside that shell the sign is settled without
 /// asking the noise. The noise is the only expensive part, and the shell is
 /// about a third of the grid.
-pub(super) fn pristine_field(seed: u32, radius: f32) -> SignedField {
+pub fn pristine_field(seed: u32, radius: f32) -> SignedField {
     let rock = RockHeight::default().with_seed(seed).sampler();
     let (nearest, furthest) = rock.reach();
     // The domain has to contain the whole rock: a surface that reached past it
@@ -479,19 +506,24 @@ pub(super) fn pristine_field(seed: u32, radius: f32) -> SignedField {
     })
 }
 
-/// The mesh a pristine rock with this `seed` is drawn and collided with.
+/// Whether `field`'s centre is carved away, so the rock is drawn by the
+/// field's own surface.
 ///
-/// Meshed from the same field a carve reads, so a rock's first hit changes the
-/// CRATER and nothing else. The alternative - a subdivided octahedron displaced
-/// by the same noise - was a different shape at a different triangle density,
-/// and swapping one for the other on the first hit was a visible pop: the
-/// silhouette moved by up to a cell and every facet in the rock changed size.
-///
-/// `radius` is what the rock is DRAWN at, and it is needed here for the same
-/// reason: the grid is sized in world units, so the mesh a rock ships with is
-/// the mesh its own field makes at its own size.
-pub fn pristine_rock_mesh(seed: u32, radius: f32) -> Mesh {
-    pristine_field(seed, radius).surface().build()
+/// The drawn `AsteroidBody` finds each carved vertex along the line from the
+/// centre. A cut through the centre leaves rock no such line meets, and the
+/// shell fell to its floor in fans. Monotone: a carve never refills the
+/// centre, so a rock that switches stays switched.
+pub(super) fn centre_carved(field: &SignedField) -> bool {
+    field.value_at(Vec3::ZERO) > 0.0
+}
+
+/// What a rock drawn by its field shows: the field's `surface`, painted like
+/// its severed pieces when the rock is painted.
+pub(super) fn field_drawn_mesh(surface: &Mesh, paint: Option<&(u32, AsteroidKindId)>) -> Mesh {
+    match paint {
+        Some((seed, kind)) => paint_chunk_mesh(surface, *seed, kind),
+        None => surface.clone(),
+    }
 }
 
 /// Everything a piece needs to know about the body it is leaving.
@@ -508,14 +540,13 @@ struct Parent {
     linear: Vec3,
     /// How the body is turning, in radians per second.
     angular: Vec3,
-    /// The rock's own material, which its pieces wear too.
+    /// The rock's own material, which its pieces wear.
     ///
     /// The triplanar shader samples by the body's own LOCAL position, and a
     /// piece is a new body with a new origin - so a piece reads the rock's grain
     /// from a different place than the rock does. For a rock that is invisible:
-    /// the grain is noise, and one patch of it looks like any other. What it
-    /// buys is that the piece keeps sampling in ITS own space as it tumbles,
-    /// which is what makes the texture sit still on it.
+    /// the grain is noise, and one patch of it looks like any other. A painted
+    /// piece carries its paint in its own vertex colours.
     ///
     /// `None` headless, where nothing is drawn at all.
     material: Option<MeshMaterial3d<AsteroidSurfaceMaterial>>,
@@ -569,7 +600,11 @@ struct PieceBody {
 /// `cubic_scale` turns the grid's own cubic units into world ones. The
 /// threshold is a world size and the grid does not know how big the rock it
 /// came off is drawn, so the caller has to say.
-fn sever_piece(island: &SignedField, cubic_scale: f32) -> Option<CarvedPiece> {
+fn sever_piece(
+    island: &SignedField,
+    cubic_scale: f32,
+    paint: Option<&(u32, AsteroidKindId)>,
+) -> Option<CarvedPiece> {
     let at = island.surface_centre()?;
     let volume = island.solid_volume() * cubic_scale;
     if volume < CHUNK_MIN_VOLUME {
@@ -584,6 +619,9 @@ fn sever_piece(island: &SignedField, cubic_scale: f32) -> Option<CarvedPiece> {
     // About its own middle: the field meshes in the ROCK's space, and a body
     // drawn far from its own origin tumbles about a point outside itself.
     mesh.translate_by(-at);
+    if let Some((seed, kind)) = paint {
+        mesh = paint_chunk_mesh(&mesh, *seed, kind);
+    }
 
     let Some(collider) = chunk_collider(&mesh) else {
         trace!("sever_piece: a piece had no usable bounds, dropped");
@@ -685,10 +723,14 @@ struct CarvedSurface {
     field: SignedField,
     /// The pieces the carve cut free, already built.
     pieces: Vec<CarvedPiece>,
-    /// The surface that solid meshes to.
-    surface: Mesh,
+    /// How many vertices that solid's surface has. None means the rock is
+    /// gone.
+    surface_vertices: usize,
     /// Its trimesh, or `None` when the surface makes no usable collider.
     collider: Option<Collider>,
+    /// The mesh the rock is drawn with from now on, when the carve took its
+    /// centre ([`centre_carved`]); `None` while its body draws it.
+    drawn: Option<Mesh>,
     /// How much solid is left, in the grid's own cubic units.
     volume: f32,
     /// How far that surface reaches, in the grid's own space.
@@ -774,25 +816,39 @@ pub(crate) struct AsteroidRemesh {
 impl AsteroidRemesh {
     /// The remesh of `node`'s `field` as it stands, landing in `due_in`
     /// simulated frames. While it is in flight no mark reaches the field, so
-    /// the field a freeze keeps is this job's candidate.
-    fn start(node: Entity, field: &AsteroidField, cubic_scale: f32, due_in: u8) -> Self {
+    /// the field a freeze keeps is this job's candidate. `paint` is the seed
+    /// and kind severed pieces are painted with, when the rock is painted.
+    fn start(
+        node: Entity,
+        field: &AsteroidField,
+        cubic_scale: f32,
+        paint: Option<(u32, AsteroidKindId)>,
+        due_in: u8,
+    ) -> Self {
         // Work on a candidate. Splitting mutates a field; doing it to the live
         // one before collider validation can spawn duplicate islands and leave
         // the old mesh around a different internal solid.
         let candidate = field.field.clone();
         let tracked = field.volume;
         Self {
-            task: AsyncComputeTaskPool::get()
-                .spawn(async move { carve_surface(node, candidate, tracked, cubic_scale) }),
+            task: AsyncComputeTaskPool::get().spawn(async move {
+                carve_surface(node, candidate, tracked, cubic_scale, paint.as_ref())
+            }),
             due_in,
             cubic_scale,
         }
     }
 
     /// A remesh a frozen rock had in flight, started again on the same
-    /// candidate and scale with the frames it had left.
-    pub(crate) fn resumed(node: Entity, field: &AsteroidField, remesh: PendingRemesh) -> Self {
-        Self::start(node, field, remesh.cubic_scale, remesh.due_in)
+    /// candidate and scale with the frames it had left. `paint` is the
+    /// rock's own, which the thaw knows.
+    pub(crate) fn resumed(
+        node: Entity,
+        field: &AsteroidField,
+        remesh: PendingRemesh,
+        paint: Option<(u32, AsteroidKindId)>,
+    ) -> Self {
+        Self::start(node, field, remesh.cubic_scale, paint, remesh.due_in)
     }
 
     /// What a freeze keeps of this job.
@@ -830,6 +886,7 @@ fn carve_surface(
     mut candidate: SignedField,
     tracked: f32,
     cubic_scale: f32,
+    paint: Option<&(u32, AsteroidKindId)>,
 ) -> CarvedSurface {
     let started = Instant::now();
     let islands = candidate.split_off_islands();
@@ -843,7 +900,7 @@ fn carve_surface(
     let started = Instant::now();
     let pieces: Vec<CarvedPiece> = islands
         .iter()
-        .filter_map(|island| sever_piece(island, cubic_scale))
+        .filter_map(|island| sever_piece(island, cubic_scale, paint))
         .collect();
     let pieced = started.elapsed();
 
@@ -859,6 +916,8 @@ fn carve_surface(
         .fold(0.0f32, |furthest, vertex| furthest.max(vertex.length()));
     let surface = built.build();
     let remeshed = started.elapsed();
+
+    let drawn = centre_carved(&candidate).then(|| field_drawn_mesh(&surface, paint));
 
     let started = Instant::now();
     let collider = Collider::trimesh_from_mesh(&surface);
@@ -881,8 +940,9 @@ fn carve_surface(
     CarvedSurface {
         field: candidate,
         pieces,
-        surface,
+        surface_vertices: surface.count_vertices(),
         collider,
+        drawn,
         volume,
         surviving,
     }
@@ -953,7 +1013,8 @@ fn collect_asteroid_field_seeds(
             .entity(node)
             .remove::<AsteroidFieldSeeding>()
             .insert(AsteroidField {
-                field: seeded,
+                field: seeded.clone(),
+                pristine: seeded,
                 applied: 0,
                 attempted: None,
                 volume,
@@ -980,11 +1041,18 @@ fn collect_asteroid_field_seeds(
 fn carve_asteroid_fields(
     mut commands: Commands,
     mut q_nodes: Query<
-        (Entity, &DamageMarks, &mut AsteroidField, &GlobalTransform),
+        (
+            Entity,
+            &DamageMarks,
+            &mut AsteroidField,
+            &GlobalTransform,
+            &ChildOf,
+        ),
         Without<AsteroidRemesh>,
     >,
+    q_asteroid: Query<(&AsteroidSeed, &AsteroidKind, &AsteroidTexture), With<AsteroidMarker>>,
 ) {
-    for (node, marks, mut field, frame) in &mut q_nodes {
+    for (node, marks, mut field, frame, ChildOf(root)) in &mut q_nodes {
         // A mined rock may carry no marks at all; its empty list still has a
         // signature, so the check below still sees the pulse.
         let signature = AsteroidField::signature(marks);
@@ -1013,18 +1081,24 @@ fn carve_asteroid_fields(
         // to be told the ratio it cannot see.
         let (scale, _, _) = frame.to_scale_rotation_translation();
         let cubic_scale = (scale.x * scale.y * scale.z).abs();
+        let paint = q_asteroid
+            .get(*root)
+            .ok()
+            .filter(|(_, kind, texture)| asteroid_painted(&kind.0, &texture.0))
+            .map(|(seed, kind, _)| (seed.0, kind.0.clone()));
         commands.entity(node).insert(AsteroidRemesh::start(
             node,
             &field,
             cubic_scale,
+            paint,
             CARVE_DUE_FRAMES,
         ));
     }
 }
 
-/// Swap in the surface a remesh finished, on its due frame: the drawn mesh,
-/// the collider, the pieces it cut free, and the radius everything else
-/// measures the rock by.
+/// Swap in the surface a remesh finished, on its due frame: the collider,
+/// the pieces it cut free, and the radius everything else measures the rock
+/// by. The drawn body follows the field on its own.
 ///
 /// This is the only place a carve becomes observable, so it is also where a
 /// rock that ran out of material dies.
@@ -1043,8 +1117,8 @@ fn collect_asteroid_remeshes(
         &mut AsteroidField,
         &ChildOf,
         &GlobalTransform,
-        Option<&Mesh3d>,
         Option<&MeshMaterial3d<AsteroidSurfaceMaterial>>,
+        Option<&Mesh3d>,
     )>,
     q_asteroid: Query<
         (
@@ -1070,8 +1144,7 @@ fn collect_asteroid_remeshes(
     let started = Instant::now();
     let mut frame_cost = CarveApplyReport::default();
 
-    for (node, mut remeshing, mut field, ChildOf(root), frame, mesh, chunk_material) in
-        &mut q_remeshing
+    for (node, mut remeshing, mut field, ChildOf(root), frame, material, drawn) in &mut q_remeshing
     {
         if !land_now(&mut remeshing.due_in) {
             continue;
@@ -1105,7 +1178,7 @@ fn collect_asteroid_remeshes(
             centre,
             linear,
             angular,
-            material: chunk_material.cloned(),
+            material: material.cloned(),
             surface: RockChunkSurface {
                 kind: kind.0.clone(),
                 texture: texture.0.clone(),
@@ -1113,7 +1186,7 @@ fn collect_asteroid_remeshes(
             },
         };
 
-        if remaining_world < CHUNK_MIN_VOLUME || carved.surface.count_vertices() == 0 {
+        if remaining_world < CHUNK_MIN_VOLUME || carved.surface_vertices == 0 {
             trace!(
                 "collect_asteroid_remeshes: {node:?} exhausted at {remaining_world:.2} cubic units"
             );
@@ -1158,6 +1231,13 @@ fn collect_asteroid_remeshes(
         // Marks that landed while the task was in flight were held off the live
         // field, so the whole list is re-applied to the solid that came back.
         field.applied = 0;
+        // The node's own handle (`insert_asteroid_render`), which its body
+        // stops writing once the field draws it.
+        if let Some((mesh, handle)) = carved.drawn.zip(drawn) {
+            if let Some(mut target) = meshes.get_mut(&handle.0) {
+                *target = mesh;
+            }
+        }
 
         let remeshed = AsteroidRemeshed {
             entity: node,
@@ -1168,11 +1248,6 @@ fn collect_asteroid_remeshes(
         // The density rides along unchanged, so avian re-derives mass from the
         // volume that is actually left: a carved rock is a lighter rock.
         node.insert(ColliderDensity(1.0));
-        // A `None` here is headless: the node never had a drawn mesh and must
-        // not grow one.
-        if mesh.is_some() {
-            node.insert(Mesh3d(meshes.add(carved.surface)));
-        }
 
         // Only ever DOWN. Everything sized off a rock's surface - standoff
         // distances, orbit clearances, the sphere of influence - was authored
@@ -1488,7 +1563,12 @@ pub fn thaw_rock_chunk(
     asset_server: &AssetServer,
     record: &FrozenRockChunk,
 ) -> Entity {
-    let mesh = rebuild_chunk_mesh(&record.mesh);
+    let mut mesh = rebuild_chunk_mesh(&record.mesh);
+    // The save keeps geometry, not paint: the paint is a pure function of the
+    // piece's positions, seed and kind, so it is read again here.
+    if asteroid_painted(&record.surface.kind, &record.surface.texture) {
+        mesh = paint_chunk_mesh(&mesh, record.surface.seed, &record.surface.kind);
+    }
     let collider = chunk_collider(&mesh)
         .unwrap_or_else(|| panic!("thaw_rock_chunk: a chunk's rebuilt mesh has no usable bounds"));
     let material = asteroid_surface_material(
@@ -1619,6 +1699,47 @@ mod tests {
         }
     }
 
+    /// The body draws a rock by lines from its centre, so a carve that takes
+    /// the centre hands the drawing to the field: the gate's cut rock drew
+    /// fans across the empty half before.
+    #[test]
+    fn a_cut_through_the_centre_hands_the_drawing_to_the_field() {
+        let seed = 4242;
+        let kind = AsteroidKindId::from(crate::objects::asteroid_kind::prelude::KIND_ROCK);
+        let paint = (seed, kind.clone());
+        let mut field = pristine_field(seed, 1.5);
+        let mouth = RockHeight::default()
+            .with_seed(seed)
+            .sampler()
+            .radius(Vec3::Z);
+        field.subtract_sphere(Vec3::Z * mouth, 0.8);
+        let tracked = field.solid_volume();
+        let cratered = carve_surface(
+            Entity::PLACEHOLDER,
+            field.clone(),
+            tracked,
+            1.0,
+            Some(&paint),
+        );
+        assert!(cratered.drawn.is_none(), "a crater leaves the body drawing");
+
+        for x in -12..=12 {
+            for z in -12..=12 {
+                field.subtract_sphere(Vec3::new(x as f32, 0.0, z as f32) * 0.5, 0.6);
+            }
+        }
+        let tracked = field.solid_volume();
+        let cut = carve_surface(Entity::PLACEHOLDER, field, tracked, 1.0, Some(&paint));
+        assert!(!cut.pieces.is_empty(), "the slab severs the rock");
+        let drawn = cut
+            .drawn
+            .expect("the field draws a rock cut through its centre");
+        assert!(
+            drawn.attribute(Mesh::ATTRIBUTE_COLOR).is_some(),
+            "a painted rock's field surface is painted like its pieces"
+        );
+    }
+
     /// A severed piece has to land where it was, at the size it was, carrying
     /// the motion it had. Everything about it is read off the rock's frame, so
     /// a piece off a rock at the far end of a scenario must not appear at the
@@ -1646,7 +1767,8 @@ mod tests {
         let island = SignedField::sample(16, 4.0, move |at| at.distance(offset) - 1.0);
         let cell = island.cell_size();
         // What the worker hands over, built exactly as the carve builds it.
-        let piece = sever_piece(&island, scale * scale * scale).expect("the island is a body");
+        let piece =
+            sever_piece(&island, scale * scale * scale, None).expect("the island is a body");
         assert!(
             piece.body.is_some(),
             "delivery guard: the island is big enough to be a body, not dust"
@@ -1726,7 +1848,7 @@ mod tests {
         app.init_asset::<StandardMaterial>();
 
         let island = SignedField::sample(16, 4.0, |at| at.distance(Vec3::new(2.0, 0.0, 0.0)) - 1.0);
-        let piece = sever_piece(&island, 1.0).expect("the island is a body");
+        let piece = sever_piece(&island, 1.0, None).expect("the island is a body");
         assert!(
             piece.body.is_some(),
             "delivery guard: the island is a body, not dust"
@@ -1961,7 +2083,7 @@ mod tests {
 
         let surface = test_rock_chunk_surface();
         let island = SignedField::sample(16, 4.0, |at| at.distance(Vec3::new(2.0, 0.0, 0.0)) - 1.0);
-        let piece = sever_piece(&island, 1.0).expect("the island is a body");
+        let piece = sever_piece(&island, 1.0, None).expect("the island is a body");
         assert!(
             piece.body.is_some(),
             "delivery guard: the island is a body, not dust"

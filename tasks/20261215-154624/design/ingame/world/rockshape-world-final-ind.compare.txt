@@ -1,0 +1,8 @@
+A /tmp/claude-1000/vp/runs/world-final-ind/saves-first/worlds/vp-load/state.2.ron: 121 rocks
+B /tmp/claude-1000/vp/runs/world-final-ind/saves-second/worlds/vp-load/state.4.ron: 121 rocks
+rock 4096387969
+  A: marks 0 carved True landed True drawn False mined_ore None bytes 885836
+  B: marks 0 carved True landed True drawn False mined_ore None bytes 885716
+  byte-equal: False; sha256 A f5af7931c5d16d5b B 8d1f5110ca8a4494
+  first difference at byte 885519 after key `at`: '66067505,-0.0146484375,1.7353516),normal:(-0.11202372,-0.014' vs '5582428,-0.0146484375,1.4570313),normal:(0.31407228,-0.03608'
+untouched rocks present in both and byte-equal: 120 of 120

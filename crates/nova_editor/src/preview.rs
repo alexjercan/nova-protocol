@@ -14,6 +14,7 @@ use bevy::{
     ecs::system::{EntityCommands, SystemParam},
     prelude::*,
 };
+use nova_gameplay::prelude::AssetRef;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -41,8 +42,12 @@ pub(crate) struct PreviewArt<'w> {
 /// The stage shows the stock palette as a swatch, or tints the authored
 /// image for texture-sampled rocks. Unknown kinds show unlit magenta so the
 /// editor does not hide an error that lint or load will reject.
-fn asteroid_preview_material(kind: &AsteroidKindId, texture: Handle<Image>) -> StandardMaterial {
-    if let Some(swatch) = asteroid_stock_swatch(kind, &texture) {
+fn asteroid_preview_material(
+    kind: &AsteroidKindId,
+    texture: &AssetRef<Image>,
+    image: Handle<Image>,
+) -> StandardMaterial {
+    if let Some(swatch) = asteroid_stock_swatch(kind, texture) {
         return swatch;
     }
     let Some(look) = asteroid_kind_look(kind) else {
@@ -53,7 +58,7 @@ fn asteroid_preview_material(kind: &AsteroidKindId, texture: Handle<Image>) -> S
         };
     };
     StandardMaterial {
-        base_color_texture: Some(texture),
+        base_color_texture: Some(image),
         base_color: Color::from(
             LinearRgba::WHITE.mix(&look.shade.mix(&look.tint, 0.5), look.kind_mix),
         ),
@@ -110,10 +115,10 @@ pub(crate) fn insert_preview_object(
             let radius = (rock.radius * rock_geometric_factor(seed))
                 .to_engine()
                 .max(MIN_OBJECT_RADIUS);
-            let texture = rock.texture.resolve(&art.asset_server);
-            let material = art
-                .materials
-                .add(asteroid_preview_material(&rock.kind, texture));
+            let image = rock.texture.resolve(&art.asset_server);
+            let material =
+                art.materials
+                    .add(asteroid_preview_material(&rock.kind, &rock.texture, image));
             sphere_body(entity, art, radius, material);
         }
         // Type, seed and overrides need a live visual in the editor, not a swatch.
@@ -308,7 +313,9 @@ mod tests {
     fn every_kind_paints_the_stage_a_different_body() {
         let painted: Vec<StandardMaterial> = ASTEROID_KINDS
             .iter()
-            .map(|kind| asteroid_preview_material(&(*kind).into(), Handle::default()))
+            .map(|kind| {
+                asteroid_preview_material(&(*kind).into(), &AssetRef::default(), Handle::default())
+            })
             .collect();
 
         for (index, one) in painted.iter().enumerate() {
@@ -327,7 +334,8 @@ mod tests {
     /// shader: the texture, untouched.
     #[test]
     fn the_plain_kind_leaves_the_texture_alone() {
-        let plain = asteroid_preview_material(&KIND_PLAIN.into(), Handle::default());
+        let plain =
+            asteroid_preview_material(&KIND_PLAIN.into(), &AssetRef::default(), Handle::default());
 
         assert_eq!(plain.base_color, Color::WHITE);
     }
@@ -337,7 +345,8 @@ mod tests {
     /// both. It has to LOOK wrong.
     #[test]
     fn a_kind_the_game_does_not_ship_paints_a_refusal() {
-        let unknown = asteroid_preview_material(&"obsidian".into(), Handle::default());
+        let unknown =
+            asteroid_preview_material(&"obsidian".into(), &AssetRef::default(), Handle::default());
 
         assert_eq!(unknown.base_color, Color::srgb(1.0, 0.0, 1.0));
         assert!(unknown.base_color_texture.is_none());
