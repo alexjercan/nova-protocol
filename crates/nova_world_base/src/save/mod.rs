@@ -112,7 +112,7 @@ mod shown;
 mod tests;
 mod transients;
 
-pub use collider_queries::{SavedColliderQueries, SavedColliderQuery};
+pub use collider_queries::SavedColliderQueries;
 pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
 pub(crate) use contacts::plugin as contacts_plugin;
 pub use contacts::SavedContacts;

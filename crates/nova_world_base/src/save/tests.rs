@@ -490,7 +490,8 @@ fn a_world_requires_well_formed_prior_collider_queries_without_rewrite() {
     };
 
     use super::{
-        collider_queries::ColliderKey, contacts::SavedContactSiteType, SavedColliderQuery,
+        collider_queries::{ColliderKey, SavedColliderQuery},
+        contacts::SavedContactSiteType,
     };
 
     let root = tempfile::tempdir().unwrap();
