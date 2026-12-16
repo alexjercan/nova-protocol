@@ -1157,6 +1157,7 @@ mod generated_wreck {
                 role: request.role,
                 spawn: SpaceshipConfig {
                     design: ShipDesignSource::Inline(wreck.design.clone()),
+                    look: wreck.look.clone(),
                     controller: SpaceshipController::None,
                     initial_velocity: MetersPerSecond3::ZERO,
                     allegiance: Some(Allegiance::Neutral),
@@ -1230,6 +1231,7 @@ mod generated_wreck {
                 ),
                 spaceship_scenario_object(SpaceshipConfig {
                     design: ShipDesignSource::prototype(WARSHIP),
+                    look: default(),
                     controller: SpaceshipController::None,
                     initial_velocity: MetersPerSecond3::ZERO,
                     allegiance: None,
