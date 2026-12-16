@@ -47,9 +47,9 @@ setup modal and clicks Create. New Game requires both `--world-seed` (the
 `u32` world-generation seed) and `--seed` (the separate `u64` gameplay RNG
 seed), plus `--agent pi` or `--agent cmd:...`. The combat-only `baseline` agent
 cannot navigate the menu. A scenario cannot be combined with New Game, and
-`--world-seed` is not accepted for fixture plays. New Game uses the base
-bundle's `base/open_world` scenario; naming `base/open_world` as a scenario does not
-create the required world session.
+`--world-seed` is not accepted for fixture plays. New Game uses the scenario
+named by `new_game_scenario` in the base bundle manifest. Starting that scenario
+directly does not create the required world session.
 
 The bench ships six fixtures under `crates/nova_bench/scenarios/`:
 
