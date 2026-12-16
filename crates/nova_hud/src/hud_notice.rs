@@ -46,8 +46,8 @@
 //! The column holds at most [`NOTICE_LINES`] lines. A new line joins at the
 //! bottom. Over the cap, the oldest pickup goes first, or the oldest line
 //! if there are no pickups. A repeat while its line shows restarts its dwell
-//! at the bottom and stays quiet. Pickups repeat by item ID, sum the amounts
-//! moved, and use the latest hold total. A new line plays its cue unless it
+//! at the bottom and stays quiet. Pickups repeat by item ID and show the latest
+//! amount moved and the resulting hold total. A new line plays its cue unless it
 //! was posted silent, and a frame plays each cue once however many lines it posts. The dwell
 //! runs on virtual time, so a paused game and an open interface hold the
 //! lines.
@@ -154,7 +154,7 @@ pub enum HudNoticeLineType {
 pub struct HudPickup {
     /// The item the intake moved.
     pub item: ItemDesignId,
-    /// The amount moved across takes merged into this line.
+    /// The amount moved by the latest take.
     pub amount: u32,
     /// The amount in the player's hold immediately after the newest take.
     pub hold_total: u32,
@@ -781,17 +781,11 @@ fn show_hud_notices(
                 }
                 (old, new) => old == new,
             });
-        let mut line = notice.line.clone();
         if let Some(index) = earlier {
-            let old = column.0.remove(index).line;
-            if let (HudNoticeLineType::Pickup(old), HudNoticeLineType::Pickup(new)) =
-                (old, &mut line)
-            {
-                new.amount = new.amount.saturating_add(old.amount);
-            }
+            column.0.remove(index);
         }
         column.0.push(HudNoticeLine {
-            line,
+            line: notice.line.clone(),
             age_secs: 0.0,
         });
         if earlier.is_none()
@@ -1337,7 +1331,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fading_pickup_merges_by_item_at_the_bottom_with_a_fresh_dwell_and_latest_total() {
+    fn a_fading_pickup_restarts_at_the_bottom_with_the_latest_take_and_total() {
         let mut app = notice_app();
         post(&mut app, pickup(ItemRoleType::IronOre, 1_200, 1_210));
         app.update();
@@ -1352,7 +1346,7 @@ mod tests {
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["+ 2 HULL PLATE (6)", "+ 1,250 IRON ORE (99)"]
+            ["+ 2 HULL PLATE (6)", "+ 50 IRON ORE (99)"]
         );
         assert_eq!(newest(&mut app).1, 1.0);
         assert_eq!(hud_notice_lines(app.world())[1].age_secs, 0.0);

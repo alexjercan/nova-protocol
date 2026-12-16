@@ -201,7 +201,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
 - The keybind dock along the bottom of the flight HUD is centred on the screen, one gap between chips. On a narrow screen each wrapped line is centred too.
 - HUD notices stack under the objective stack, three at most, oldest on top, each held 4 s. A completed objective posts a struck-through line.
-- Pickup notices show the amount taken, item icon and name, and hold total. Takes of the same item merge while visible. At the cap, the oldest pickup goes before other notices.
+- Pickup notices show the latest amount taken, item icon and name, and hold total. A new take replaces the same item's visible notice. At the cap, the oldest pickup goes first.
 - Floating HUD labels (objective, beacon, waypoint and cargo chips, readouts, verb cues, edge arrows) keep clear of panels and each other; the target inset draws on top and pushes them inward.
 - Objective, beacon and waypoint chips are tighter. A gold objective chip in view settles to its diamond after 4 s; a new label or 1 s off screen shows it again. Off screen it replaces a red arrow.
 - Cargo canister tags are smaller, and three or more close on screen share one list tag: a row per item with the summed count, five rows at most, the last `+3` for the kinds left.

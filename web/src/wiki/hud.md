@@ -148,7 +148,7 @@ A hull carrying a [cargo intake](../sections/cargo-intake/#taking-a-canister-in)
 
 In the same range, each canister carries an amber **tag** that reads what it holds, such as `4 Hull plate`, or `Mixed cargo` for more than one item, with its total mass under it. Three or more canisters whose tags would touch on screen share one **list tag** at their centre instead: one row per item with the count summed over them, such as `6 Hull plate`, most first. It shows five rows at most; with more kinds the last row counts the rest, such as `+3`. One or two canisters keep their own tags.
 
-- **Pickup notice.** When your intake takes cargo, the [HUD notice column](#flight-readouts) shows the amount moved, the item category icon, the item name and the new hold total, as in `+ 4 HULL PLATE (16)` with the icon before the name. Another take of the same item while its notice shows adds to the amount, replaces the hold total and moves the notice to the bottom for a fresh dwell. A partial take counts only what came aboard. The intake blinks warm and plays the take sound; the notice adds no sound.
+- **Pickup notice.** When your intake takes cargo, the [HUD notice column](#flight-readouts) shows the amount moved, the item category icon, the item name and the new hold total, as in `+ 4 HULL PLATE (16)` with the icon before the name. Another take of the same item replaces both numbers with the latest take and resulting hold total, and moves the notice to the bottom. A partial take counts only what came aboard. The intake blinks warm and plays the take sound; the notice adds no sound.
 
 ## Allegiance markers
 
