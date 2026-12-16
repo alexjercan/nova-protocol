@@ -162,6 +162,11 @@ impl Plugin for SpaceshipTargetingPlugin {
         app.add_systems(
             Update,
             update_sensor_contacts
+                // A restored lock must not latch the unsigned range before
+                // the first fixed tick publishes the restored hull's signature.
+                .run_if(|freeze: Option<Res<ClockFreeze>>| {
+                    !ClockFreeze::is_resuming(freeze.as_deref())
+                })
                 .in_set(SensorContactSystems)
                 .in_set(super::SpaceshipInputSystems),
         );

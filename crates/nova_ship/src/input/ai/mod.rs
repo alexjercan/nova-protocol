@@ -174,7 +174,9 @@ impl Plugin for SpaceshipAIInputPlugin {
         app.register_type::<AIPrey>();
         app.add_systems(
             Update,
-            mirror_ai_combat_state.in_set(super::SpaceshipInputSystems),
+            mirror_ai_combat_state
+                .run_if(ai_decisions_live)
+                .in_set(super::SpaceshipInputSystems),
         );
         app.register_type::<AIPointDefenseTarget>();
         app.register_type::<AIPatrolRoute>();
@@ -262,9 +264,17 @@ impl Plugin for SpaceshipAIInputPlugin {
                 // one sensor pass publishes. Stated rather than inherited: the
                 // two plugins are siblings and nothing else orders them.
                 .after(super::targeting::SensorContactSystems)
+                .run_if(ai_decisions_live)
                 .in_set(super::SpaceshipInputSystems),
         );
     }
+}
+
+// The saved flight orders and combat stance belong to the first live tick.
+// A decision under the Load cover would overwrite them using eased poses
+// and contacts that are still settling.
+fn ai_decisions_live(freeze: Option<Res<ClockFreeze>>) -> bool {
+    !ClockFreeze::is_resuming(freeze.as_deref())
 }
 
 /// Marker component to identify the ai's spaceship.
