@@ -200,6 +200,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     app.insert_resource(nova_world_base::test_support::fixture_job_designs());
     app.init_resource::<GameShipDesigns>();
     app.insert_resource(nova_world_base::test_support::fixture_cargo());
+    app.insert_resource(nova_world_base::test_support::fixture_cargo_slots());
     app.insert_resource(nova_world_base::test_support::fixture_rocks());
     app.insert_resource(nova_world_base::test_support::fixture_recipes());
     app.insert_resource(nova_gameplay::test_support::test_nova_world());

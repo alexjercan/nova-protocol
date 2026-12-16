@@ -2235,6 +2235,7 @@ nova_wfc = { path = "crates/nova_wfc" }
 # `system_world_sectors` range. The game reaches it through `nova_core`, which
 # adds the base world's plugin; the examples name its types directly.
 nova_world = { path = "crates/nova_world" }
+nova_world_base = { path = "crates/nova_world_base", features = ["test-support"] }
 # The clustered world's three environment fields are example-owned noise, built
 # on the same `noise` version `nova_world_base` builds its environment on.
 noise = { version = "0.9" }

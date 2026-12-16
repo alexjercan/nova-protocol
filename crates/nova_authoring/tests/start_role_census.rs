@@ -498,6 +498,7 @@ fn catalog() -> Catalog {
         &build_rock_designs(),
         WorldExtentType::Unbounded,
     )
+    .map(|world| nova_world_base::test_support::fixture_cargo_slots().install(world))
     .unwrap_or_else(|faults| panic!("the base part packs build a generator: {faults:?}"));
     let designs = GameShipDesigns(build_ships());
     let sections = GameSections(build_section_catalog());

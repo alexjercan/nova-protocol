@@ -4839,6 +4839,7 @@ dependencies = [
  "nova_ui",
  "nova_wfc",
  "nova_world",
+ "nova_world_base",
  "rand 0.10.2",
  "serde_json",
 ]

@@ -11,7 +11,7 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
-    Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
+    CargoDesignId, Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
     ShipInventoryStock, ShipRoleType,
 };
 use nova_scenario::prelude::{RockDesigns, ShipDesign};
@@ -70,6 +70,8 @@ pub struct NovaLayeredWorld {
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
     cargo: Arc<GameCargoTables>,
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+    pub(crate) fixture_cargo: Option<crate::test_support::FixtureCargo>,
     rocks: RockDesigns,
     extent: WorldExtentType,
 }
@@ -80,6 +82,10 @@ pub struct NovaLayeredWorld {
 /// takes part, so a Retry on another extent re-arms the world.
 impl PartialEq for NovaLayeredWorld {
     fn eq(&self, other: &Self) -> bool {
+        #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+        if self.fixture_cargo != other.fixture_cargo {
+            return false;
+        }
         self.catalog == other.catalog
             && self.parts.content_hash() == other.parts.content_hash()
             && self.rocks == other.rocks
@@ -169,6 +175,11 @@ impl NovaLayeredWorld {
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
                         cargo: Arc::new(cargo.clone()),
+                        #[cfg(all(
+                            not(target_arch = "wasm32"),
+                            any(test, feature = "test-support")
+                        ))]
+                        fixture_cargo: None,
                         rocks: rocks.clone(),
                         extent,
                     })
@@ -198,8 +209,16 @@ impl NovaLayeredWorld {
         &self.items
     }
 
-    pub(crate) fn cargo(&self) -> &GameCargoTables {
+    pub(crate) fn cargo_tables(&self) -> &GameCargoTables {
         &self.cargo
+    }
+
+    pub(crate) fn cargo(&self) -> CargoInput<'_> {
+        CargoInput {
+            tables: &self.cargo,
+            #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+            fixture: self.fixture_cargo.as_ref(),
+        }
     }
 
     /// The rock designs this world was armed with.
@@ -258,7 +277,7 @@ impl SectorGenerator for NovaLayeredWorld {
             &EnvironmentFields::new(input.seed),
             &self.parts,
             &self.items,
-            &self.cargo,
+            self.cargo(),
             input,
         )?
         .manifest(&self.rocks)
@@ -268,6 +287,37 @@ impl SectorGenerator for NovaLayeredWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generated_cargo_requires_a_profile_and_does_not_infer_tables_for_empty_roles() {
+        let world = crate::tests::fixture_world();
+        let civilization = crate::CivilizationField::new(7).civilization([0, 0, 0]);
+        let mut tables = world.cargo_tables().clone();
+        let palette = world.parts().palette(civilization.id).to_string();
+        let role = CargoRole::Ship(ShipRoleType::Civilian);
+        let mut rng = WyRand::seed_from_u64(7);
+        let missing = CargoInput {
+            tables: &tables,
+            fixture: None,
+        }
+        .select(world.parts(), &civilization, role, &mut rng)
+        .unwrap_err();
+        assert_eq!(
+            missing,
+            format!("palette '{palette}' has no authored cargo profile")
+        );
+        tables.factions.insert(palette, BTreeMap::new());
+        let empty = CargoInput {
+            tables: &tables,
+            fixture: None,
+        }
+        .select(world.parts(), &civilization, role, &mut rng)
+        .unwrap();
+        assert!(
+            empty.is_none(),
+            "a named table is not an implicit role pool"
+        );
+    }
 
     fn layered(sector_edge: Meters) -> WorldConfig<NovaLayeredWorld> {
         WorldConfig {
@@ -323,18 +373,64 @@ mod tests {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct CargoInput<'a> {
+    pub(crate) tables: &'a GameCargoTables,
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+    pub(crate) fixture: Option<&'a crate::test_support::FixtureCargo>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CargoRole {
+    Ship(ShipRoleType),
+    Station,
+}
+
+impl CargoRole {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Ship(role) => role.label(),
+            Self::Station => "station",
+        }
+    }
+}
+
+impl<'a> CargoInput<'a> {
+    fn select(
+        self,
+        parts: &ShipPartSnapshot,
+        civilization: &Civilization,
+        role: CargoRole,
+        rng: &mut WyRand,
+    ) -> Result<Option<&'a CargoDesignId>, String> {
+        #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+        if let Some(fixture) = self.fixture {
+            return Ok(Some(fixture.table(role, civilization)));
+        }
+        let palette = parts.palette(civilization.id);
+        let profile = self
+            .tables
+            .factions
+            .get(palette.as_str())
+            .ok_or_else(|| format!("palette '{palette}' has no authored cargo profile"))?;
+        Ok(profile
+            .get(role.label())
+            .filter(|ids| !ids.is_empty())
+            .map(|ids| &ids[rng.random_range(0..ids.len())]))
+    }
+}
+
 /// The starter stock, credits and independent scarcity targets of a generated hull.
 #[expect(
     clippy::too_many_arguments,
     reason = "cargo depends on the selected hull, faction, role and catalogs"
 )]
 pub(crate) fn generated_cargo(
-    tables: &GameCargoTables,
+    cargo: CargoInput<'_>,
     parts: &ShipPartSnapshot,
     items: &GameItems,
     civilization: &Civilization,
-    role: &str,
-    ron_id: &str,
+    role: CargoRole,
     id: &str,
     hull: &ShipDesign,
     carrier: bool,
@@ -346,26 +442,21 @@ pub(crate) fn generated_cargo(
             .write(id.as_bytes())
             .finish(),
     ));
-    let palette = parts.palette(civilization.id);
-    let base;
-    let table_id = if let Some(profile) = tables.factions.get(palette.as_str()) {
-        let Some(ids) = profile.get(role).filter(|ids| !ids.is_empty()) else {
-            return Ok(Default::default());
-        };
-        &ids[rng.random_range(0..ids.len())]
-    } else {
-        // RON palettes have no role blocks. Their tables are keyed by role or archetype.
-        base = ron_id.into();
-        &base
-    };
     let refuse = |value| SectorFault::Generation {
         id: id.into(),
         field: "cargo",
         value,
     };
+    let Some(table_id) = cargo
+        .select(parts, civilization, role, &mut rng)
+        .map_err(refuse)?
+    else {
+        return Ok(Default::default());
+    };
+    let tables = cargo.tables;
     let table = tables
         .get(table_id)
-        .ok_or_else(|| refuse(format!("unknown table '{table_id}' for {role}")))?;
+        .ok_or_else(|| refuse(format!("unknown table '{table_id}' for {}", role.label())))?;
     let targets = table.station_targets(&tables.constants, civilization.advancement);
     if carrier {
         // Mine and trade crews carry station resources, not free starter stock.

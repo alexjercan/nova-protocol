@@ -21,7 +21,7 @@
 //! from the loaded catalog, and refuses a
 //! catalog that changes under it; the content lint and the `world_ships`
 //! debug example build their own. [`generate_ship`] lays out one ship from a
-//! snapshot and [`generate_wreck`] ruins that same ship. [`plan_ship`] picks
+//! snapshot and [`generate_wreck`] ruins that same ship. The sector planner picks
 //! the civilization and role of one planned hull, lays it out from the pinned
 //! snapshot, and poses it: every ship a sector holds comes from it, and the
 //! example-owned clustered world lays its hulls out through it too.
@@ -156,8 +156,7 @@ pub use crate::{
     },
     rescue::{find_rescue_station, RescueStation},
     sector_ships::{
-        plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
-        PlannedShip,
+        ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot, PlannedShip,
     },
     sector_stations::station_count,
     ship_layout::{
@@ -197,7 +196,7 @@ pub mod prelude {
         civilization_hostility, civilization_relation, count_recover_transfers,
         find_rescue_station, generate_ship, generate_station, generate_wreck,
         generated_planet_name, generated_station, hull_name, largest_visitor, mine_site,
-        ores_in_reach, plan_ship, post_station_boards, record_merit, retire_dropped_job_bodies,
+        ores_in_reach, post_station_boards, record_merit, retire_dropped_job_bodies,
         sector_clusters, seeded_relation, ship_ceiling, ship_stock, slot_block, start_preview,
         start_session, starting_station, station_archetype, station_ceiling, station_count,
         station_visitor, station_worker_distance, sync_civilization_hostility, waypoint_mark,
@@ -691,32 +690,38 @@ fn sync_open_world(world: &mut World) {
         );
     };
     let armed = world.get_resource::<WorldConfig<NovaLayeredWorld>>();
-    let generator = match armed {
-        Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
-            "nova_world_base: the loaded content changed under an armed open world (catalog \
+    let generator =
+        match armed {
+            Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
+                "nova_world_base: the loaded content changed under an armed open world (catalog \
              {:#018x} became {:#018x}); the world is generated from the catalog it armed over",
-            armed.generator.catalog().0,
-            loaded.digest.0
-        ),
-        Some(armed) if armed.generator.rocks() != rocks => panic!(
+                armed.generator.catalog().0,
+                loaded.digest.0
+            ),
+            Some(armed) if armed.generator.rocks() != rocks => panic!(
             "nova_world_base: the rock designs changed under an armed open world; the world is \
              generated from the designs it armed with"
         ),
-        Some(armed) => armed.generator.over(extent),
-        None => NovaLayeredWorld::from_loaded(
-            loaded, styles, items, recipes, research, cargo, rocks, extent,
-        )
-        .unwrap_or_else(|faults| {
-            panic!(
-                "nova_world_base: the loaded content does not arm the open world:\n  {}",
-                faults
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("\n  ")
-            )
-        }),
-    };
+            Some(armed) => armed.generator.over(extent),
+            None => {
+                let generator =
+                    NovaLayeredWorld::from_loaded(
+                        loaded, styles, items, recipes, research, cargo, rocks, extent,
+                    )
+                    .unwrap_or_else(|faults| {
+                        panic!(
+                    "nova_world_base: the loaded content does not arm the open world:\n  {}",
+                    faults.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n  ")
+                )
+                    });
+                #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+                let generator = match world.get_resource::<test_support::FixtureCargo>() {
+                    Some(input) => input.clone().install(generator),
+                    None => generator,
+                };
+                generator
+            }
+        };
     let config = WorldConfig {
         seed,
         sector_edge: OPEN_WORLD_SECTOR_EDGE,

@@ -45,17 +45,19 @@ fn styles() -> GameStyles {
 
 /// A generator pinned to [`loaded`] and checked against [`styles`].
 pub(crate) fn fixture_world() -> NovaLayeredWorld {
-    NovaLayeredWorld::from_loaded(
-        &loaded(),
-        &styles(),
-        &nova_gameplay::test_support::test_items(),
-        &crate::test_support::fixture_recipes(),
-        &crate::test_support::fixture_research(),
-        &crate::test_support::fixture_cargo(),
-        &crate::test_support::fixture_rocks(),
-        WorldExtentType::Unbounded,
+    crate::test_support::fixture_cargo_slots().install(
+        NovaLayeredWorld::from_loaded(
+            &loaded(),
+            &styles(),
+            &nova_gameplay::test_support::test_items(),
+            &crate::test_support::fixture_recipes(),
+            &crate::test_support::fixture_research(),
+            &crate::test_support::fixture_cargo(),
+            &crate::test_support::fixture_rocks(),
+            WorldExtentType::Unbounded,
+        )
+        .expect("the fixture packs build a snapshot and every role and archetype has a style"),
     )
-    .expect("the fixture packs build a snapshot and every role and archetype has a style")
 }
 
 /// A generated world that takes its seed from the session.
@@ -105,6 +107,7 @@ fn world(on: ScenarioWorldType) -> World {
     world.insert_resource(nova_gameplay::test_support::test_items());
     world.insert_resource(crate::test_support::fixture_recipes());
     world.insert_resource(crate::test_support::fixture_cargo());
+    world.insert_resource(crate::test_support::fixture_cargo_slots());
     world.insert_resource(crate::test_support::fixture_rocks());
     world.insert_resource(crate::test_support::fixture_research());
     world
@@ -192,6 +195,7 @@ fn a_generated_station_wears_its_palette_station_style() {
             &crate::test_support::fixture_rocks(),
             WorldExtentType::Unbounded,
         )
+        .map(|world| crate::test_support::fixture_cargo_slots().install(world))
     };
 
     let config = WorldConfig {

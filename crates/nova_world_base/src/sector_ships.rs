@@ -45,9 +45,9 @@ use std::collections::BTreeSet;
 use bevy::prelude::{Quat, Vec3};
 use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, MetersPerSecond3};
 use nova_gameplay::prelude::{
-    Allegiance, CivilizationId, ClusterType, Fnv32, GameCargoTables, GameItems, ItemCategoryType,
-    ItemDesign, ItemDesignId, SeedStream, ShipInventoryStock, ShipRoleType, ShipSizeType,
-    StationAssignment, StationWorkerType, TraderMarket,
+    Allegiance, CivilizationId, ClusterType, Fnv32, GameItems, ItemCategoryType, ItemDesign,
+    ItemDesignId, SeedStream, ShipInventoryStock, ShipRoleType, ShipSizeType, StationAssignment,
+    StationWorkerType, TraderMarket,
 };
 use nova_scenario::prelude::{
     AIControllerConfig, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
@@ -227,10 +227,10 @@ pub struct PlannedShip {
 /// advancement builds no role, on `layout` with the failed request when the
 /// layout fails, on `frame` when an intact hull stands at its planetoid's
 /// centre and on `cargo` when its table is unknown or its stock exceeds the hold.
-pub fn plan_ship(
+pub(crate) fn plan_ship(
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    cargo: &GameCargoTables,
+    cargo: crate::layered::CargoInput<'_>,
     civilizations: &CivilizationField,
     seed: u32,
     hull: HullSlot<'_>,
@@ -334,14 +334,12 @@ pub fn plan_ship(
         hull.role,
         HullRoleType::Worker(StationWorkerType::Miner | StationWorkerType::Trader)
     );
-    let role_name = role.label();
     let (stock, credits, targets) = crate::layered::generated_cargo(
         cargo,
         parts,
         items,
         &civilization,
-        role_name,
-        &format!("base/ship_{role_name}"),
+        crate::layered::CargoRole::Ship(role),
         hull.id,
         &layout.design,
         carrier,

@@ -3939,17 +3939,19 @@ mod tests {
             seed: 42,
             sector_edge: crate::OPEN_WORLD_SECTOR_EDGE,
             active_radius: crate::OPEN_WORLD_ACTIVE_RADIUS,
-            generator: NovaLayeredWorld::from_loaded(
-                &fixture_loaded(),
-                &fixture_styles(),
-                &items,
-                &crate::test_support::fixture_recipes(),
-                &crate::test_support::fixture_research(),
-                &crate::test_support::fixture_cargo(),
-                &crate::test_support::fixture_rocks(),
-                WorldExtentType::Unbounded,
-            )
-            .unwrap(),
+            generator: crate::test_support::fixture_cargo_slots().install(
+                NovaLayeredWorld::from_loaded(
+                    &fixture_loaded(),
+                    &fixture_styles(),
+                    &items,
+                    &crate::test_support::fixture_recipes(),
+                    &crate::test_support::fixture_research(),
+                    &crate::test_support::fixture_cargo(),
+                    &crate::test_support::fixture_rocks(),
+                    WorldExtentType::Unbounded,
+                )
+                .unwrap(),
+            ),
         });
         app.insert_resource(items);
         app.init_resource::<WorldClock>();

@@ -1410,6 +1410,7 @@ pub(crate) fn refresh_seed_preview(
     research: Res<GameResearchTree>,
     cargo: Res<GameCargoTables>,
     rocks: Option<Res<RockDesigns>>,
+    #[cfg(test)] fixture_cargo: Option<Res<nova_world_base::test_support::FixtureCargo>>,
 ) {
     let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
         (seeds.iter_mut().next(), previews.single())
@@ -1455,6 +1456,8 @@ pub(crate) fn refresh_seed_preview(
         cargo.clone(),
         rocks.as_deref().cloned(),
     );
+    #[cfg(test)]
+    let fixture_cargo = fixture_cargo.as_deref().cloned();
     let task = AsyncComputeTaskPool::get().spawn(async move {
         // The merge logged why: base declares no rock designs, or one failed
         // its check.
@@ -1478,6 +1481,11 @@ pub(crate) fn refresh_seed_preview(
                 .collect::<Vec<_>>()
                 .join("; ")
         })?;
+        #[cfg(test)]
+        let generator = match fixture_cargo {
+            Some(input) => input.install(generator),
+            None => generator,
+        };
         start_preview(seed, generator)
             .await
             .map_err(|fault| fault.to_string())

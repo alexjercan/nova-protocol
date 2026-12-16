@@ -74,6 +74,7 @@ image = { version = "0.25", default-features = false, features = ["webp"] }
 # `generated_wrecks.rs` names a layout request's civilization and role, which
 # `nova_world` owns.
 nova_world = { path = "../nova_world" }
+nova_world_base = { path = "../nova_world_base", features = ["test-support"] }
 
 [lints]
 workspace = true

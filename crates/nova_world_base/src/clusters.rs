@@ -95,9 +95,8 @@ use nova_assets::prelude::ASTEROID_TEXTURE_PATH;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
-    CivilizationId, ClusterType, Fnv32, GameCargoTables, GameItems, GravitySettings, GravityWell,
-    SeedStream, ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket,
-    WorkerRunType,
+    CivilizationId, ClusterType, Fnv32, GameItems, GravitySettings, GravityWell, SeedStream,
+    ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
@@ -1888,7 +1887,7 @@ pub(crate) fn plan_sector(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    cargo: &GameCargoTables,
+    cargo: crate::layered::CargoInput<'_>,
     input: SectorGenerationInput,
 ) -> Result<SectorPlan, SectorFault> {
     plan_sector_with(
@@ -1917,7 +1916,7 @@ fn plan_sector_with(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    cargo: &GameCargoTables,
+    cargo: crate::layered::CargoInput<'_>,
     input: SectorGenerationInput,
     workers: StationWorkersType,
 ) -> Result<SectorPlan, SectorFault> {
@@ -2036,14 +2035,12 @@ fn plan_sector_with(
                     CivilizationStatusType::Extinct => (true, Allegiance::Neutral),
                 };
                 let id = sector_id(coord, &format!("{stem}_station"), 0);
-                let archetype = crate::station_layout::station_archetype(&civilization).label();
                 let (inventory, credits, targets) = crate::layered::generated_cargo(
                     cargo,
                     parts,
                     items,
                     &civilization,
-                    "station",
-                    &format!("base/station_{archetype}"),
+                    crate::layered::CargoRole::Station,
                     &id.to_string(),
                     &design.hull,
                     false,

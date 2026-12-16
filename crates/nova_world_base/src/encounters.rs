@@ -578,7 +578,7 @@ pub(crate) fn drive_encounters(
                         look.style = Some(style.clone());
                     }
                     if let Some(cargo_id) = &overrides.cargo {
-                        let cargo = config.generator.cargo();
+                        let cargo = config.generator.cargo_tables();
                         let Some(table) = cargo.get(cargo_id) else {
                             return unstaffed(format!(
                                 "encounter '{}' names unknown cargo '{cargo_id}'",
@@ -645,7 +645,7 @@ pub(crate) fn drive_encounters(
                     look.style = Some(style.clone());
                 }
                 let credits = if let Some(cargo_id) = &overrides.cargo {
-                    let cargo = config.generator.cargo();
+                    let cargo = config.generator.cargo_tables();
                     let Some(table) = cargo.get(cargo_id) else {
                         return unstaffed(format!(
                             "encounter '{}' names unknown cargo '{cargo_id}'",
