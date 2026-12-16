@@ -196,6 +196,14 @@ impl Subject {
         }
     }
 
+    fn look(self) -> ShipLook {
+        ShipLook::styled(match self {
+            Subject::Skiff => "base/salvage",
+            #[cfg(feature = "debug")]
+            Subject::Carrier => "base/industrial",
+        })
+    }
+
     /// The fixture hull this subject spawns.
     fn design(self) -> ShipDesign {
         match self {
@@ -352,6 +360,7 @@ fn lane(game_assets: &GameAssets, subject: Subject) -> ScenarioConfig {
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             design: ShipDesignSource::Inline(subject.design()),
+            look: subject.look(),
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             allegiance: Some(Allegiance::Player),
             ..default()

@@ -5,10 +5,13 @@
 use std::sync::Arc;
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME};
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{map_string_leaves, names_string, SELF_SCHEME},
+};
 use nova_gameplay::prelude::ItemDesignId;
-use nova_modding::prelude::Content;
-use nova_ship::prelude::{LinkPoint, LinkPointSkinType};
+use nova_lang::ast::{Decl, EventHandler, SlashId};
+use nova_ship::prelude::LinkPoint;
 use nova_ui::theme::PHOSPHOR_THEME_ID;
 
 use super::{
@@ -21,7 +24,8 @@ use crate::{
     inspect::{set_item_text, AssetTextType},
     node::{EditContext, NodeId},
     project::{
-        ids::{scenario_id, slug},
+        hull_repair_id,
+        ids::{asset_id, id_prefix, slug},
         store,
         verbs::{
             absorb_document, lower_open_document, note, project_step, rebuild_open_document, refuse,
@@ -49,43 +53,44 @@ fn word(kind: &str) -> String {
 }
 
 /// `item` under `id`, and nothing else about it changed.
-pub(crate) fn with_id(item: &mut Content, id: &str) {
+pub(crate) fn with_id(item: &mut AssetDraft, id: &str) {
     match item {
-        Content::Section(config) => config.base.id = id.to_string(),
-        Content::Campaign(config) => config.id = id.to_string(),
-        Content::Style(config) => config.id = id.to_string(),
-        Content::Palette(config) => config.id = id.into(),
-        Content::UiTheme(config) => config.id = id.to_string(),
-        Content::Item(design) => design.id = ItemDesignId::from(id),
-        Content::StartRole(role) => role.id = id.into(),
-        Content::TradeProfile(profile) => profile.id = id.into(),
-        Content::Recipe(recipe) => recipe.id = id.into(),
-        Content::Consumable(consumable) => consumable.item = ItemDesignId::from(id),
-        Content::ResearchPack(pack) => pack.item = ItemDesignId::from(id),
-        Content::Encounter(encounter) => encounter.id = id.into(),
-        Content::MusicTrack(track) => track.id = id.into(),
-        Content::Ship(design) => design.id = id.into(),
-        Content::Scenario(_)
-        | Content::Station(_)
-        | Content::Lesson(_)
-        | Content::ResearchNode(_)
-        | Content::PriceTable(_) => {}
+        AssetDraft::Section(config) => config.base.id = id.to_string(),
+        AssetDraft::SectionPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::AsteroidPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::ShipPresentation(presentation) => presentation.id = id.to_string(),
+        AssetDraft::Campaign(config) => config.id = id.to_string(),
+        AssetDraft::Style(config) => config.id = id.to_string(),
+        AssetDraft::Palette(config) => config.id = id.into(),
+        AssetDraft::UiTheme(config) => config.id = id.to_string(),
+        AssetDraft::Item(design) => design.id = ItemDesignId::from(id),
+        AssetDraft::StartRole(role) => role.id = id.into(),
+        AssetDraft::Job(job) => job.id = id.into(),
+        AssetDraft::Cargo(profile) => profile.id = id.into(),
+        AssetDraft::Recipe(recipe) => recipe.id = id.into(),
+        AssetDraft::Encounter(encounter) => encounter.id = id.into(),
+        AssetDraft::MusicTrack(track) => track.id = id.into(),
+        AssetDraft::Ship(design) => design.id = id.into(),
+        AssetDraft::Scenario(_)
+        | AssetDraft::Station(_)
+        | AssetDraft::Lesson(_)
+        | AssetDraft::ResearchNode(_) => {}
     }
 }
 
-/// The id a new item takes: `<namespace>__<slug>`, the one spelling a mod's
-/// own ids have, free among the items of every kind. A string does not say which
-/// kind it means, so a rename could not move one of two that shared an id.
-fn mint_id(project: &ModProject, stem: &str) -> String {
-    scenario_id(&project.namespace, stem, &project.data.all_ids())
+/// The id a new item of `kind` takes: its [`id_prefix`] and a slug, free among
+/// the items of every kind. A string does not say which kind it means, so a
+/// rename could not move one of two that shared an id.
+fn mint_id(project: &ModProject, kind: &str, stem: &str) -> String {
+    asset_id(&project.namespace, kind, stem, &project.data.all_ids())
 }
 
 /// Add `item` to the mod and open it, as one step.
-pub(crate) fn add_and_open(world: &mut World, label: String, item: Content) {
+pub(crate) fn add_and_open(world: &mut World, label: String, item: AssetDraft) {
     project_step(world, label, move |world| {
         crate::project::trail::leave_stop(world);
         let mut project = world.resource_mut::<ModProject>();
-        let file = project.default_file();
+        let file = project.file_for(item.kind());
         let open = OpenAsset {
             kind: item.kind(),
             id: item.id().to_string(),
@@ -99,17 +104,37 @@ pub(crate) fn add_and_open(world: &mut World, label: String, item: Content) {
     });
 }
 
+fn add_item_use_and_open(world: &mut World, label: &'static str, handler: EventHandler) {
+    project_step(world, label, move |world| {
+        crate::project::trail::leave_stop(world);
+        let mut project = world.resource_mut::<ModProject>();
+        let file = project.file_for("consumable");
+        let id = handler
+            .item_use_repair()
+            .expect("repair form")
+            .0
+            .to_string();
+        let data = project.edit();
+        data.add_item_use(handler, &file);
+        data.open = Some(OpenAsset {
+            kind: "consumable",
+            id,
+        });
+        rebuild_open_document(world);
+    });
+}
+
 /// `item` under the name `name`, for the kinds that carry one.
-fn with_name(item: &mut Content, name: &str) {
+fn with_name(item: &mut AssetDraft, name: &str) {
     let held = match item {
-        Content::Section(config) => &mut config.base.name,
-        Content::Campaign(config) => &mut config.name,
-        Content::Style(config) => &mut config.name,
-        Content::Palette(config) => &mut config.name,
-        Content::UiTheme(config) => &mut config.name,
-        Content::Item(design) => &mut design.name,
-        Content::StartRole(role) => &mut role.name,
-        Content::Ship(design) => &mut design.name,
+        AssetDraft::Section(config) => &mut config.base.name,
+        AssetDraft::Campaign(config) => &mut config.name,
+        AssetDraft::Style(config) => &mut config.name,
+        AssetDraft::Palette(config) => &mut config.name,
+        AssetDraft::UiTheme(config) => &mut config.name,
+        AssetDraft::Item(design) => &mut design.name,
+        AssetDraft::StartRole(role) => &mut role.name,
+        AssetDraft::Ship(design) => &mut design.name,
         _ => return,
     };
     *held = name.to_string();
@@ -134,11 +159,17 @@ fn new_name(kind: &str, section: Option<&str>) -> String {
 /// `+ Add`: a blank item of `kind`, open. A section is of the kind `section`
 /// names; see [`blank_item`] for what a blank holds.
 pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&str>) {
-    let Some(project) = world.get_resource::<ModProject>() else {
+    if !world.contains_resource::<ModProject>() {
         return;
-    };
-    if kind == "price table" && !project.data.ids_of(kind).is_empty() {
-        refuse(world, "a mod may state one price table");
+    }
+    if kind == "consumable" {
+        let name = new_name(kind, section);
+        let id = mint_id(world.resource::<ModProject>(), kind, &name);
+        add_item_use_and_open(
+            world,
+            "Add Consumable",
+            EventHandler::repair_item_use(SlashId::new(id), 0.0, 0.0),
+        );
         return;
     }
     let mut item = match blank_item(kind, section) {
@@ -151,10 +182,10 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
     let name = new_name(kind, section);
     // A root theme must set every role, and the form cannot write roles, so
     // a new theme derives from the stock one and overrides what it changes.
-    if let Content::UiTheme(theme) = &mut item {
+    if let AssetDraft::UiTheme(theme) = &mut item {
         theme.inherit = Some(PHOSPHOR_THEME_ID.to_string());
     }
-    let id = mint_id(world.resource::<ModProject>(), &name);
+    let id = mint_id(world.resource::<ModProject>(), kind, &name);
     with_id(&mut item, &id);
     with_name(&mut item, &name);
     add_and_open(world, format!("Add {}", word(kind)), item);
@@ -162,47 +193,51 @@ pub(crate) fn add_asset(world: &mut World, kind: &'static str, section: Option<&
 
 /// A copy of the item beside it, open.
 pub(crate) fn duplicate_asset(world: &mut World, kind: &str, id: &str) {
-    if kind == "price table" {
-        refuse(world, "a mod may state one price table");
-        return;
-    }
     lower_open_document(world);
     let Some(project) = world.get_resource::<ModProject>() else {
         return;
     };
+    if kind == "consumable" {
+        let Some(mut handler) = project.data.item_use(id).cloned() else {
+            return;
+        };
+        let own = id_prefix(&project.namespace, kind);
+        let stem = format!("{}_copy", id.strip_prefix(&own).unwrap_or(id));
+        let copy = mint_id(project, kind, &stem);
+        handler.rename_repair_item(SlashId::new(copy));
+        add_item_use_and_open(world, "Duplicate Consumable", handler);
+        return;
+    }
     let Some(mut item) = project.data.item(kind, id).cloned() else {
         return;
     };
-    let stem = format!("{}_copy", id.rsplit("__").next().unwrap_or(id));
-    let copy = mint_id(project, &stem);
+    let own = id_prefix(&project.namespace, kind);
+    let stem = format!("{}_copy", id.strip_prefix(&own).unwrap_or(id));
+    let copy = mint_id(project, kind, &stem);
     with_id(&mut item, &copy);
     add_and_open(world, format!("Duplicate {}", word(kind)), item);
 }
 
-/// The id `typed` asks for: the mod's namespace on the front, whether or not it
-/// was typed, and the one spelling mod ids have.
-fn typed_id(namespace: &str, typed: &str) -> Option<String> {
-    let prefix = format!("{}__", namespace.replace('-', "_"));
+/// The id of `kind` that `typed` asks for: the mod's [`id_prefix`] on the
+/// front, whether or not it was typed, and the one spelling mod ids have.
+fn typed_id(namespace: &str, kind: &str, typed: &str) -> Option<String> {
+    let prefix = id_prefix(namespace, kind);
     let stem = slug(typed.trim().strip_prefix(&prefix).unwrap_or(typed.trim())).replace('-', "_");
     (!stem.is_empty()).then(|| format!("{prefix}{stem}"))
 }
 
 /// Give the item a new id, and every reference inside the project with it. A
 /// clash is refused, and so is an id held as a map key, which no leaf walk
-/// rewrites: a build recipe holds its parts by key.
+/// rewrites.
 pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, typed: &str) {
     lower_open_document(world);
-    if kind == "price table" {
-        refuse(world, "a price table has no id of its own");
-        return;
-    }
     if typed.trim() == id {
         return;
     }
     let Some(project) = world.get_resource::<ModProject>() else {
         return;
     };
-    let Some(new) = typed_id(&project.namespace, typed) else {
+    let Some(new) = typed_id(&project.namespace, kind, typed) else {
         refuse(world, "an id needs a letter or a digit");
         return;
     };
@@ -217,7 +252,17 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
         .data
         .items()
         .find(|item| item.id() == id && item.kind() != kind)
-        .map(Content::kind);
+        .map(AssetDraft::kind)
+        .or_else(|| {
+            project
+                .data
+                .hull_repairs()
+                .any(|rule| hull_repair_id(rule) == id)
+                .then_some("hull repair")
+        });
+    let also = also.or_else(|| {
+        (kind != "consumable" && project.data.item_use(id).is_some()).then_some("consumable")
+    });
     if let Some(other) = also {
         refuse(
             world,
@@ -238,6 +283,39 @@ pub(crate) fn rename_asset(world: &mut World, kind: &'static str, id: &str, type
         let data = project.edit();
         for (file, place, item) in renamed {
             data.files[file].items[place] = Arc::new(item);
+        }
+        for file in &mut data.files {
+            if file
+                .kept
+                .iter()
+                .any(|decl| matches!(decl, Decl::HullRepair(rule) if rule.item.as_str() == from))
+            {
+                for decl in Arc::make_mut(&mut file.kept) {
+                    if let Decl::HullRepair(rule) = decl {
+                        if rule.item.as_str() == from {
+                            rule.item = SlashId::new(&new);
+                        }
+                    }
+                }
+            }
+        }
+        for file in &mut data.files {
+            if file
+                .kept
+                .iter()
+                .any(|decl| crate::project::item_use_decl(decl).is_some_and(|(id, _)| id == from))
+            {
+                for decl in Arc::make_mut(&mut file.kept) {
+                    if let Decl::GlobalEvent(handler) = decl {
+                        if handler
+                            .item_use_repair()
+                            .is_some_and(|(id, _)| id.as_str() == from)
+                        {
+                            handler.rename_repair_item(SlashId::new(&new));
+                        }
+                    }
+                }
+            }
         }
         if let Some(open) = data.open.as_mut() {
             if open.kind == kind && open.id == from {
@@ -265,7 +343,7 @@ fn renamed_items(
     data: &ProjectData,
     id: &str,
     new: &str,
-) -> Result<Vec<(usize, usize, Content)>, String> {
+) -> Result<Vec<(usize, usize, AssetDraft)>, String> {
     let change = |leaf: &str| (leaf == id).then(|| new.to_string());
     let mut renamed = Vec::new();
     let mut keyed = Vec::new();
@@ -342,7 +420,7 @@ pub(crate) fn add_socket(world: &mut World) {
     let Some(root) = world.resource::<EditContext>().scenario() else {
         return;
     };
-    let Some(Content::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
+    let Some(AssetDraft::Section(config)) = world.get::<AssetNode>(root).map(|node| &node.0) else {
         refuse(world, "only a section has sockets");
         return;
     };
@@ -370,7 +448,6 @@ pub(crate) fn add_socket(world: &mut World) {
         id,
         position,
         normal,
-        skin: LinkPointSkinType::Clad,
     };
     let node = spawn_socket(world, root, &socket, order);
     world.resource_mut::<SelectedNode>().set(Some(node));
@@ -385,13 +462,13 @@ pub(crate) fn set_collider(world: &mut World, shape: &str) {
         return;
     };
     let mut held = match world.get::<AssetNode>(root) {
-        Some(node @ AssetNode(Content::Section(_))) => node.clone(),
+        Some(node @ AssetNode(AssetDraft::Section(_))) => node.clone(),
         _ => {
             refuse(world, "open a section to set its collider");
             return;
         }
     };
-    let had = matches!(&held.0, Content::Section(config) if config.base.collider.is_some());
+    let had = matches!(&held.0, AssetDraft::Section(config) if config.base.collider.is_some());
     if let Err(fault) = set_item_text(&mut held.0, AssetTextType::ColliderShape, shape) {
         refuse(world, fault);
         return;
@@ -469,7 +546,7 @@ pub(crate) fn import_mesh(world: &mut World, path: &str) {
     let bench = root.filter(|root| {
         world
             .get::<AssetNode>(*root)
-            .is_some_and(|node| matches!(node.0, Content::Section(_)))
+            .is_some_and(|node| matches!(node.0, AssetDraft::Section(_)))
     });
     let Some(root) = bench else {
         refuse(world, "open a section to import a mesh");
@@ -496,7 +573,7 @@ pub(crate) fn import_mesh(world: &mut World, path: &str) {
     let Some(mut held) = world.get::<AssetNode>(root).cloned() else {
         return;
     };
-    if let Content::Section(config) = &mut held.0 {
+    if let AssetDraft::Section(config) = &mut held.0 {
         if let Err(fault) = set_mesh(&mut config.kind, &mesh) {
             refuse(world, fault);
             return;

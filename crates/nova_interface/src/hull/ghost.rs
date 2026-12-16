@@ -332,6 +332,7 @@ pub(crate) fn update_hull_placement(
     runtime: Res<HullRuntime>,
     held: Res<HeldPart>,
     items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
     sections: Option<Res<GameSections>>,
     site: StationSite,
     views: HullSections,
@@ -388,8 +389,8 @@ pub(crate) fn update_hull_placement(
         } else {
             None
         };
-        if let (Some(prototype), Some(resolved), Some(items), Some(sections)) =
-            (held.0.as_ref(), resolved, items, sections)
+        if let (Some(prototype), Some(resolved), Some(items), Some(sections), Some(recipes)) =
+            (held.0.as_ref(), resolved, items, sections, recipes)
         {
             let offered = sections.get_section(prototype).unwrap_or_else(|| {
                 panic!("place: the section catalogue has no part '{prototype}'")
@@ -459,6 +460,7 @@ pub(crate) fn update_hull_placement(
                     let bound = live_bindings(&resolved, &q_bindings);
                     let (verdict, payment) = match resolved.plan_add(
                         &items,
+                        &recipes,
                         offered,
                         fit,
                         &bound,
@@ -881,6 +883,7 @@ mod tests {
 
     fn block(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
         HullSectionView {
+            repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
             entity,
             code: String::new(),
             kind: SectionClass::Hull,
@@ -926,6 +929,7 @@ mod tests {
 
     fn cube_view(entity: Entity, at: Vec3, half: Vec3) -> HullSectionView {
         HullSectionView {
+            repair_rule: ("base/HullPlate".into(), 20.0, 4.0),
             local: Transform::from_translation(at),
             ..block(entity, at, half)
         }

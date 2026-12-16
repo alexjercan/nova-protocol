@@ -119,20 +119,24 @@ const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
 const HURT_SHARE: f32 = 0.4;
 /// The part whose recipe the hold carries, so its Status reads Parts
 /// ready.
-const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
+const HELD_PART: &str = "base/light_hull_section";
 /// The tender's fitted intake, which tests a multi-part refund.
 const INTAKE_ID: &str = "intake";
 /// The part the walk crafts parts for: its Capacitor is neither aboard
 /// nor sold, and the ship makes one from Graphite and Ceramic.
-const CRAFTED_PART: &str = "mining_beam_section";
+const CRAFTED_PART: &str = "base/mining_beam_section";
 /// What the walk puts in the hold for one Capacitor.
-const CAPACITOR_INPUTS: [(&str, u32); 2] = [("Graphite", 2), ("Ceramic", 1)];
+const CAPACITOR_INPUTS: [(&str, u32); 2] = [("base/Graphite", 2), ("base/Ceramic", 1)];
 /// The ores of the whole chain of one Capacitor, whose steps charge fees.
-const CAPACITOR_ORES: [(&str, u32); 3] = [("CarbonOre", 4), ("WaterIce", 1), ("StoneOre", 2)];
+const CAPACITOR_ORES: [(&str, u32); 3] = [
+    ("base/CarbonOre", 4),
+    ("base/WaterIce", 1),
+    ("base/StoneOre", 2),
+];
 /// What fills the hold: no recipe of the Capacitor chain takes it.
-const FILLER: &str = "Rations";
+const FILLER: &str = "base/Rations";
 /// A part whose Unavailable card is taller than the detail's share.
-const TALL_PART: &str = "pdc_twin_kinetic_turret_section";
+const TALL_PART: &str = "base/pdc_twin_kinetic_turret_section";
 /// The fixture balance.
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
@@ -186,7 +190,7 @@ fn ship_page_plugin(app: &mut App) {
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
-    sections: Res<GameSections>,
+    recipes: Res<GameRecipes>,
     tree: Res<GameResearchTree>,
 ) {
     commands.insert_resource(PlayerResearch::new(
@@ -197,14 +201,14 @@ fn load_the_void(
             "base/twin_pdc".into(),
         ],
     ));
-    let held = sections
-        .get_section(HELD_PART)
-        .unwrap_or_else(|| panic!("hull_page_sandbox: the catalog has no '{HELD_PART}'"));
+    let held = recipes
+        .section_recipe(HELD_PART)
+        .unwrap_or_else(|| panic!("hull_page_sandbox: no recipe for '{HELD_PART}'"));
     let mut tender = docking_pair::tender();
     // The intake's underside mates with the top of the starboard shoulder.
     tender.sections.push(SpaceshipSectionConfig {
         id: INTAKE_ID.to_string(),
-        source: SectionSource::prototype("cargo_intake_section"),
+        source: SectionSource::prototype("base/cargo_intake_section"),
         position: Vec3::new(1.0, 1.5, 0.0),
         rotation: Quat::IDENTITY,
     });
@@ -213,8 +217,9 @@ fn load_the_void(
         station_void::tender_berth(STATION_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender),
-            inventory: ShipInventoryStock::new(held.base.build.parts.clone()),
+            inventory: ShipInventoryStock::new(held.inputs.iter().cloned()),
             credits: CREDITS,
             ..default()
         },
@@ -298,7 +303,7 @@ fn draw_the_ship(
         );
         return;
     }
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     panel.line(format!("Hold: {} hull plates", hold.count(&plate)));
     let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
     if jobs.is_empty() {
@@ -473,7 +478,7 @@ mod smoke {
         let plates = world
             .get::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate));
+            .count(&ItemDesignId::from("base/HullPlate"));
         assert_eq!(plates, 0, "hull_page_sandbox: no plates aboard");
         assert!(
             jobs(world).is_empty(),
@@ -516,7 +521,7 @@ mod smoke {
         assert!(words(world, &nodes).contains(&"0/6".to_string()));
         let plate = world
             .resource::<GameItems>()
-            .design(&ItemDesignId::from(ItemRoleType::HullPlate));
+            .design(&ItemDesignId::from("base/HullPlate"));
         assert!(nodes.iter().any(
             |&node| world
                 .get::<TooltipCard>(node)
@@ -549,7 +554,7 @@ mod smoke {
         world
             .get_mut::<ShipInventory>(player)
             .expect("hull_page_sandbox: a hold")
-            .add(&items, &ItemRoleType::HullPlate.into(), PLATES);
+            .add(&items, &"base/HullPlate".into(), PLATES);
     }
 
     /// One plate job on the bow, shown on its Section panel with Cancel.
@@ -664,15 +669,12 @@ mod smoke {
         let (own, own_cr) = books(world, player);
         let (stock, stock_cr) = books(world, station);
         let recipe = world
-            .resource::<GameSections>()
-            .get_section(part)
-            .expect("hull_page_sandbox: the part")
-            .base
-            .build
-            .clone();
+            .resource::<GameRecipes>()
+            .section_recipe(part)
+            .expect("hull_page_sandbox: the part has an assembly recipe");
         plan_recipe_payment(
             world.resource::<GameItems>(),
-            &recipe,
+            &recipe.inputs,
             &stock,
             stock_cr,
             &own,
@@ -855,7 +857,7 @@ mod smoke {
         let each = items.design(&FILLER.into()).mass_g;
         let count = hold.free_g(items) / each;
         let free = hold.free_g(items) - count * each;
-        let made = items.design(&"Capacitor".into()).mass_g;
+        let made = items.design(&"base/Capacitor".into()).mass_g;
         assert!(
             count > 0 && free < made,
             "hull_page_sandbox: {count} {FILLER} leave {free} g, under {made} g"
@@ -1535,7 +1537,7 @@ mod smoke {
     /// Buy on the kinetic PDC, then Place: add it at a free socket, check the
     /// charge and put the part away.
     fn place_a_bought_part(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let part = "base/pdc_kinetic_turret_section";
         let script = check_card(
             pick(script, "All", part),
             Card {
@@ -1690,7 +1692,7 @@ mod smoke {
             .filter(|&child| {
                 world.get::<EntityId>(child).is_some_and(|id| {
                     design.get(&id.0).is_some_and(|section| {
-                        section.config.base.id == PDC_KINETIC_TURRET_SECTION_ID
+                        section.config.base.id == "base/pdc_kinetic_turret_section"
                     })
                 })
             })
@@ -1728,15 +1730,11 @@ mod smoke {
     /// The parts of one kinetic PDC recipe.
     fn pdc_recipe(world: &World) -> Vec<(ItemDesignId, u32)> {
         world
-            .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
-            .expect("hull_page_sandbox: the catalog has the kinetic PDC")
-            .base
-            .build
-            .parts
-            .iter()
-            .map(|(item, &count)| (item.clone(), count))
-            .collect()
+            .resource::<GameRecipes>()
+            .section_recipe("base/pdc_kinetic_turret_section")
+            .expect("hull_page_sandbox: the kinetic PDC has an assembly recipe")
+            .inputs
+            .clone()
     }
 
     /// Tap the select key until `wanted` names the selected section.
@@ -1855,15 +1853,18 @@ mod smoke {
 
     /// What a whole kinetic PDC strips to.
     fn pdc_recipe_strip(world: &World) -> Vec<(ItemDesignId, u32)> {
-        let parts: Vec<(ItemDesignId, u32)> = world
+        let base = &world
             .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("hull_page_sandbox: the catalog has the kinetic PDC")
-            .base
-            .build
-            .strip_parts_at(1.0)
-            .map(|(item, count)| (item.clone(), count))
-            .collect();
+            .base;
+        let yield_ = base
+            .strip_yield
+            .unwrap_or_else(|| world.resource::<GameSalvageConsts>().0.default_strip_yield as f32);
+        let parts: Vec<_> =
+            section_strip_parts_at(&pdc_recipe(world), yield_, base.strip_keep.as_ref(), 1.0)
+                .map(|(item, count)| (item.clone(), count))
+                .collect();
         assert!(
             !parts.is_empty(),
             "hull_page_sandbox: the gun gives parts back"
@@ -1874,7 +1875,7 @@ mod smoke {
     /// The only gun stays: place a second, Remove it, then Place another from
     /// the Catalogue on the socket it left.
     fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let part = "base/pdc_kinetic_turret_section";
         let script = script
             .step("hull page sandbox: note the first PDC")
             .on_enter(|world: &mut World| {
@@ -2257,7 +2258,7 @@ mod smoke {
             held.iter().any(|text| text == "Ready"),
             "hull_page_sandbox: the held recipe reads Ready: {held:?}"
         );
-        let pdc = format!("{HULL_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}");
+        let pdc = format!("{HULL_PART_PREFIX}pdc_kinetic_turret_section");
         let bought = texts_under(world, &pdc);
         assert!(
             bought.iter().any(|text| text == "Buy"),
@@ -2380,7 +2381,10 @@ mod smoke {
             .add()
             .step("hull page sandbox: stage the rest of the mining beam recipe")
             .on_enter(|world: &mut World| {
-                put_in_the_hold(world, &[("Mechanism".into(), 1), ("Panel".into(), 1)]);
+                put_in_the_hold(
+                    world,
+                    &[("base/Mechanism".into(), 1), ("base/Panel".into(), 1)],
+                );
                 let button = named(world, "HullPlace").expect("Place is visible during Craft");
                 assert_eq!(gate(world, "HullPlace"), Some(VerbGate::Disabled));
                 world.insert_resource(CraftPlace(rect(world, button)));
@@ -2444,7 +2448,7 @@ mod smoke {
             let button = named(world, "HullPlace").expect("Place is still visible");
             assert_eq!(rect(world, button), world.resource::<CraftPlace>().0);
             let player = player(world).expect("the player ship");
-            assert_eq!(books(world, player).0.count(&"Capacitor".into()), 1);
+            assert_eq!(books(world, player).0.count(&"base/Capacitor".into()), 1);
         })
         .add();
         click_the_ghost(
@@ -2530,8 +2534,8 @@ mod smoke {
                 let before = world.resource::<IntakeRefund>().hold.clone();
                 let mut expected = before.clone();
                 let items = world.resource::<GameItems>();
-                expected.add(items, &"Mechanism".into(), 1);
-                expected.add(items, &"Panel".into(), 1);
+                expected.add(items, &"base/Mechanism".into(), 1);
+                expected.add(items, &"base/Panel".into(), 1);
                 let player = player(world).expect("the player ship");
                 assert_eq!(books(world, player).0, expected);
                 info!("hull_page_sandbox: PASS intake removal paid one Mechanism and one Panel");
@@ -2755,9 +2759,9 @@ mod smoke {
             "hull-catalogue",
         );
         let script = check_card(
-            pick(script, "All", BASIC_THRUSTER_SECTION_ID),
+            pick(script, "All", "base/basic_thruster_section"),
             Card {
-                part: BASIC_THRUSTER_SECTION_ID,
+                part: "base/basic_thruster_section",
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,

@@ -208,42 +208,6 @@ fn the_credits_slider_ticks_and_in_clicks() {
     assert_eq!(take_cues(&mut app), [UiSfx::MenuSelect], "In clicks");
 }
 
-/// A price table whose second production slot costs 10,000 cr; every other
-/// figure is unused.
-fn price_table() -> GamePriceTable {
-    GamePriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor::ONE,
-            glut: PriceFactor::ONE,
-            glut_share: 3.0,
-            unkept: PriceFactor::ONE,
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_200.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000],
-        },
-        clusters: Vec::new(),
-        roles: Vec::new(),
-    })
-}
-
 /// The entities of [`pane_app`].
 struct PaneFixture {
     player: Entity,
@@ -276,7 +240,7 @@ fn pane_app() -> (App, PaneFixture) {
     let items = test_items();
     app.insert_resource(items.clone());
     app.insert_resource(GameRecipes::new([]));
-    app.insert_resource(price_table());
+    app.init_resource::<nova_gameplay::prelude::GamePricingConsts>();
     app.init_resource::<GameResearchTree>();
     app.init_resource::<PlayerResearch>();
     app.init_resource::<DealsRuntime>();
@@ -322,7 +286,6 @@ fn pane_app() -> (App, PaneFixture) {
             ShipCredits(1_000),
             Allegiance::Player,
             TraderMarket {
-                profile: None,
                 cluster: ClusterType::RockOnly,
                 civilization: civilization(),
                 role_preference: [1.0; 4],
@@ -340,7 +303,7 @@ fn pane_app() -> (App, PaneFixture) {
             StationResearch::default(),
             StationAdvancement(0.0),
             ShipCredits(500),
-            ShipInventory::new(&items, 100_000, [(ItemRoleType::IronOre.into(), 4)]),
+            ShipInventory::new(&items, 100_000, [("base/IronOre".into(), 4)]),
             // 400 engine units: 4 km.
             at(400.0),
         ))

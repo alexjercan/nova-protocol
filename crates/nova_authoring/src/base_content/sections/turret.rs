@@ -10,8 +10,11 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{
+    assets::BaseContentAssets,
+    items::PDC_ROUND,
+    sections::{PDC_KINETIC_TURRET_SECTION_ID, PDC_PIERCE_TURRET_SECTION_ID},
+};
 
 /// Armoured weapon mount: shrugs off more than the mid baseline. The HEALTH
 /// half of "variable damage by section type"; the other half is
@@ -43,8 +46,8 @@ const STOW_LID_NODE_PREFIX: &str = "stow_lid_";
 /// The two authoring-owned mount ids. Both single mounts are named by the
 /// generator, so their ids come from `nova_ship` instead. The waystation
 /// builds the twin kinetic mount, so the stations builder names it.
-pub(crate) const PDC_TWIN_KINETIC_TURRET_SECTION_ID: &str = "pdc_twin_kinetic_turret_section";
-const PDC_TWIN_PIERCE_TURRET_SECTION_ID: &str = "pdc_twin_pierce_turret_section";
+pub(crate) const PDC_TWIN_KINETIC_TURRET_SECTION_ID: &str = "base/pdc_twin_kinetic_turret_section";
+const PDC_TWIN_PIERCE_TURRET_SECTION_ID: &str = "base/pdc_twin_pierce_turret_section";
 
 /// Authored per-hit damage of the Pierce PDC: HALF the Kinetic one.
 ///
@@ -393,7 +396,6 @@ fn pdc_turret_prototype(
     bullet_damage: f32,
     // The lowest civilization advancement, in `[0, 1]`, that builds this
     // mount as a generated-ship part.
-    advancement: f32,
 ) -> SectionConfig {
     SectionConfig {
         base: BaseSectionConfig {
@@ -402,9 +404,9 @@ fn pdc_turret_prototype(
             description: description.to_string(),
             health: TURRET_BASE_HEALTH,
             density: 1.0,
-            advancement,
-            draw_weight: 1.0,
-            build: recipes::pdc_turret(art.muzzles_at.len() as u32, advancement),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             // A turret is all function - the barrel has to point and the mount
             // has to turn - so it fails by sparking and never by losing a
@@ -426,12 +428,12 @@ fn pdc_turret_prototype(
                 id: "base".to_string(),
                 position: Vec3::NEG_Y * (PDC_TURRET_SIZE * 0.5),
                 normal: Vec3::NEG_Y,
-                skin: LinkPointSkinType::Clad,
             }],
             hide_in_editor: false,
             animations: pdc_stow_tracks(),
         },
         kind: SectionKind::Turret(TurretSectionConfig {
+            ammo: PDC_ROUND.into(),
             root: turret_joint_tree(
                 art,
                 fire_rate,
@@ -486,7 +488,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
              anything they cannot destroy.",
             DamageType::Kinetic,
             KINETIC_PDC_BULLET_DAMAGE,
-            0.0,
         ),
         pdc_turret_prototype(
             meshes,
@@ -501,7 +502,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
              one.",
             DamageType::Pierce,
             PIERCE_PDC_BULLET_DAMAGE,
-            0.25,
         ),
         pdc_turret_prototype(
             meshes,
@@ -515,7 +515,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
              trade is two offset streams instead of one dense one.",
             DamageType::Kinetic,
             KINETIC_PDC_BULLET_DAMAGE,
-            0.0,
         ),
         pdc_turret_prototype(
             meshes,
@@ -529,7 +528,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
              total rate.",
             DamageType::Pierce,
             PIERCE_PDC_BULLET_DAMAGE,
-            0.25,
         ),
     ]
 }

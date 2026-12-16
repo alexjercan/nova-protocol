@@ -30,9 +30,9 @@ use bevy::prelude::*;
 /// ships.
 pub mod prelude {
     pub use super::{
-        asteroid_kind_at, asteroid_kind_from_mix, asteroid_kind_look, is_asteroid_kind,
-        AsteroidKind, AsteroidKindId, AsteroidKindLook, ASTEROID_KINDS, ASTEROID_KIND_SUMMARIES,
-        KIND_CARBON, KIND_ICE, KIND_METAL, KIND_PLAIN, KIND_ROCK,
+        asteroid_kind_look, is_asteroid_kind, mix_pick, mix_pick_at, AsteroidKind, AsteroidKindId,
+        AsteroidKindLook, ASTEROID_KINDS, ASTEROID_KIND_SUMMARIES, KIND_CARBON, KIND_ICE,
+        KIND_METAL, KIND_PLAIN, KIND_ROCK,
     };
 }
 
@@ -101,9 +101,9 @@ impl std::fmt::Display for AsteroidKindId {
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
 pub struct AsteroidKind(pub AsteroidKindId);
 
-/// The kind a `draw` in `0.0..1.0` picks out of a WEIGHTED mix.
+/// The entry a `draw` in `0.0..1.0` picks out of a WEIGHTED mix.
 ///
-/// A mix is `[(id, weight)]` and the weights are relative counts, not
+/// A mix is `[(entry, weight)]` and the weights are relative counts, not
 /// percentages: `[("rock", 24), ("carbon", 5), ("metal", 1)]` is "mostly rock,
 /// some carbon, rare metal" and stays that when a fourth entry is added. That
 /// is the whole reason weights beat a plain repeated list - an author says the
@@ -113,7 +113,7 @@ pub struct AsteroidKind(pub AsteroidKindId);
 ///
 /// `None` when the mix is empty or every weight is zero, which is the caller's
 /// signal to keep whatever the template already authored.
-pub fn asteroid_kind_from_mix(mix: &[(AsteroidKindId, u32)], draw: f32) -> Option<&AsteroidKindId> {
+pub fn mix_pick<T>(mix: &[(T, u32)], draw: f32) -> Option<&T> {
     let total: u32 = mix.iter().map(|(_, weight)| *weight).sum();
     if total == 0 {
         return None;
@@ -134,7 +134,7 @@ pub fn asteroid_kind_from_mix(mix: &[(AsteroidKindId, u32)], draw: f32) -> Optio
     None
 }
 
-/// The kind the body at `index` in an AUTHORED list gets from `mix`.
+/// The entry the body at `index` in an AUTHORED list gets from `mix`.
 ///
 /// For fixed content - a hand-placed belt - where there is no scatter RNG to
 /// draw from. The index is hashed rather than cycled: walking the buckets in
@@ -153,13 +153,13 @@ pub fn asteroid_kind_from_mix(mix: &[(AsteroidKindId, u32)], draw: f32) -> Optio
 /// mixer - and it would cost a re-deal of every kind every authored belt draws.
 /// The divergence stays, and stays named, so a later reader does not flatten it
 /// by eye.
-pub fn asteroid_kind_at(mix: &[(AsteroidKindId, u32)], index: usize) -> Option<&AsteroidKindId> {
+pub fn mix_pick_at<T>(mix: &[(T, u32)], index: usize) -> Option<&T> {
     let mut hash = 0x811c_9dc5u32 ^ (index as u32).wrapping_mul(0x9e37_79b1);
     for _ in 0..3 {
         hash ^= hash >> 15;
         hash = hash.wrapping_mul(0x2545_f491);
     }
-    asteroid_kind_from_mix(mix, (hash >> 8) as f32 / 16_777_216.0)
+    mix_pick(mix, (hash >> 8) as f32 / 16_777_216.0)
 }
 
 /// The palette and noise controls for a kind's texture-sampled surface.
@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn a_weight_is_a_share_of_the_draw() {
         let mix = mix(&[(KIND_ROCK, 6), (KIND_ICE, 3), (KIND_METAL, 1)]);
-        let draw = |draw| asteroid_kind_from_mix(&mix, draw).map(AsteroidKindId::as_str);
+        let draw = |draw| mix_pick(&mix, draw).map(AsteroidKindId::as_str);
         assert_eq!(draw(0.0), Some(KIND_ROCK));
         assert_eq!(draw(0.59), Some(KIND_ROCK));
         assert_eq!(draw(0.61), Some(KIND_ICE));
@@ -585,7 +585,7 @@ mod tests {
     #[test]
     fn the_ends_of_the_draw_stay_inside_the_mix() {
         let mix = mix(&[(KIND_ROCK, 6), (KIND_METAL, 1)]);
-        let draw = |draw| asteroid_kind_from_mix(&mix, draw).map(AsteroidKindId::as_str);
+        let draw = |draw| mix_pick(&mix, draw).map(AsteroidKindId::as_str);
         assert_eq!(draw(1.0), Some(KIND_METAL));
         assert_eq!(draw(2.0), Some(KIND_METAL));
         assert_eq!(draw(-1.0), Some(KIND_ROCK));
@@ -596,9 +596,9 @@ mod tests {
     #[test]
     fn a_mix_with_no_weight_picks_nothing() {
         let empty = mix(&[]);
-        assert_eq!(asteroid_kind_from_mix(&empty, 0.5), None);
-        assert_eq!(asteroid_kind_from_mix(&mix(&[(KIND_ROCK, 0)]), 0.5), None);
-        assert_eq!(asteroid_kind_at(&empty, 3), None);
+        assert_eq!(mix_pick(&empty, 0.5), None);
+        assert_eq!(mix_pick(&mix(&[(KIND_ROCK, 0)]), 0.5), None);
+        assert_eq!(mix_pick_at(&empty, 3), None);
     }
 
     /// An authored list gets the mix without getting a pattern: the same index
@@ -607,9 +607,9 @@ mod tests {
     #[test]
     fn an_authored_index_is_hashed_not_cycled() {
         let mix = mix(&[(KIND_ROCK, 6), (KIND_CARBON, 3), (KIND_METAL, 1)]);
-        assert_eq!(asteroid_kind_at(&mix, 17), asteroid_kind_at(&mix, 17));
+        assert_eq!(mix_pick_at(&mix, 17), mix_pick_at(&mix, 17));
         let at = |index| {
-            asteroid_kind_at(&mix, index)
+            mix_pick_at(&mix, index)
                 .expect("the mix has weight")
                 .as_str()
         };

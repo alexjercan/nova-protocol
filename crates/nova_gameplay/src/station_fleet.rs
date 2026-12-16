@@ -32,7 +32,7 @@ use nova_events::prelude::GeneratedBodyId;
 use crate::market::prelude::StationEconomyRule;
 use crate::{
     inventory::prelude::{GameItems, ItemDesignId, ShipInventory},
-    market::prelude::{PriceTable, ShipRoleType, TraderMarket},
+    market::prelude::{ShipRoleType, TraderMarket, MARKET_STOCK_LIMIT_MULTIPLE, UNKEPT_TARGET},
 };
 
 /// Glob-import surface for the station fleet types.
@@ -405,27 +405,17 @@ pub fn keep_shortfall(
         .collect()
 }
 
-/// How many of `item` a market that keeps `market.target` and holds `stock`
-/// of it buys from a worker: up to `table.scarcity.glut_share` times its
-/// target, where its price reaches the glut factor. An item it keeps none of
-/// counts the nominal
-/// [`StationEconomyRule::unkept_target`](crate::market::prelude::StationEconomyRule::unkept_target)
-/// as its target, so a run of goods no market keeps is bounded too.
-pub fn market_demand(
-    table: &PriceTable,
-    market: &TraderMarket,
-    item: &ItemDesignId,
-    stock: u32,
-) -> u32 {
+/// Units a worker can sell before the market reaches its stock limit.
+pub fn market_demand(market: &TraderMarket, item: &ItemDesignId, stock: u32) -> u32 {
     let target = market
         .target
         .get(item)
         .copied()
         .filter(|target| *target > 0)
-        .unwrap_or(table.stations.unkept_target);
-    let ceiling = (f64::from(target) * f64::from(table.scarcity.glut_share)).floor();
-    // The lint holds the glut share finite, so the ceiling is a count.
-    (ceiling.min(f64::from(u32::MAX)) as u32).saturating_sub(stock)
+        .unwrap_or(UNKEPT_TARGET);
+    target
+        .saturating_mul(MARKET_STOCK_LIMIT_MULTIPLE)
+        .saturating_sub(stock)
 }
 
 /// What one trade trip loads: each item of the home station's surplus
@@ -435,14 +425,13 @@ pub fn market_demand(
 /// the market takes none of it.
 pub fn trade_load(
     items: &GameItems,
-    table: &PriceTable,
     (home_hold, home): (&ShipInventory, TradeKeepType<'_>),
     (market_hold, market): (&ShipInventory, &TraderMarket),
     mut room_g: u32,
 ) -> Vec<(ItemDesignId, u32)> {
     let mut load = Vec::new();
     for (item, surplus) in home.surplus(home_hold) {
-        let demand = market_demand(table, market, &item, market_hold.count(&item));
+        let demand = market_demand(market, &item, market_hold.count(&item));
         let fits = room_g / items.design(&item).mass_g.max(1);
         let count = surplus.min(demand).min(fits);
         if count == 0 {

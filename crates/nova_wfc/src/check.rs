@@ -18,9 +18,10 @@ use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{AssetRef, GameItems};
 use nova_scenario::prelude::{
     lint_scenario, BaseScenarioObjectConfig, EventActionConfig, EventConfig, InterfaceFeatureType,
-    KnownSections, KnownShipDesigns, KnownStationDesigns, LintSeverity, ScenarioConfig,
-    ScenarioEventConfig, ScenarioObjectConfig, ScenarioObjectKind, ScenarioWorldType,
-    SectionSource, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
+    KnownAsteroidDesigns, KnownSections, KnownShipDesigns, KnownStationDesigns, LintSeverity,
+    ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig, ScenarioObjectKind,
+    ScenarioWorldType, SectionSource, ShipDesign, ShipDesignSource, SpaceshipConfig,
+    SpaceshipController,
 };
 use nova_ship::prelude::{
     derive_link_point_graph, GameSections, GameStyles, LinkPointRef, PlacedSectionLinkPoints,
@@ -229,12 +230,14 @@ pub fn unmated_contacts(
 /// Nothing here re-implements a check: `lint_scenario` is the same function the
 /// `content lint` gate and the runtime loader run, so what comes back is
 /// exactly what the game would refuse. Stock is checked against `items`, so an
-/// item id the catalog does not hold is reported unknown.
+/// item id the catalog does not hold is reported unknown, and a rock's
+/// `design` is checked against `asteroids`.
 pub fn lint_errors(
     scenario: &ScenarioConfig,
     sections: &GameSections,
     items: &GameItems,
     styles: &GameStyles,
+    asteroids: &KnownAsteroidDesigns,
 ) -> Vec<String> {
     let known = KnownSections::from_configs(sections.iter());
     lint_scenario(
@@ -245,7 +248,7 @@ pub fn lint_errors(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &nova_gameplay::prelude::GameTradeProfiles::default(),
+        asteroids,
     )
     .into_iter()
     .filter(|issue| issue.severity == LintSeverity::Error)
@@ -302,7 +305,13 @@ pub fn hull_errors(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    lint_errors(&scenario, sections, items, styles)
+    lint_errors(
+        &scenario,
+        sections,
+        items,
+        styles,
+        &KnownAsteroidDesigns::default(),
+    )
 }
 
 /// The skybox the throwaway scenario names. The gate does not read it; a

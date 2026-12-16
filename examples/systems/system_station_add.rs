@@ -46,6 +46,8 @@
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the catalogue gallery
 //! as `station-add-offer.png` and the ghost as `station-add-ghost.png`.
 
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_gameplay::prelude::CivilizationId;
@@ -65,7 +67,7 @@ const STATION_ID: &str = "waystation";
 /// The player object id.
 const PLAYER_ID: &str = "player_spaceship";
 /// The base catalogue hull of the first round.
-const BASE_HULL: &str = "mining_tug";
+const BASE_HULL: &str = "base/mining_tug";
 /// The base hull's mining beam, which a player ship must bind, and its key.
 const BASE_MINING_SECTION: &str = "mining_beam";
 const MINING_KEY: InputSource = InputSource::Mouse(MouseButton::Right);
@@ -80,7 +82,7 @@ const TURRET_KEY: InputSource = InputSource::Mouse(MouseButton::Left);
 
 /// The player's balance and the kinetic PDC recipe's parts the hold carries.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
+const HOLD: [(&str, u32); 3] = [("base/Frame", 1), ("base/Mechanism", 2), ("base/Panel", 1)];
 /// The kinetic PDC recipe's work; the hold covers its parts.
 const PRICE: u32 = 100;
 
@@ -162,39 +164,53 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
         }),
     };
-    let (design, input_mapping): (_, std::collections::BTreeMap<String, Vec<InputSource>>) =
-        match round {
-            Round::Base => (
-                ShipDesignSource::prototype(BASE_HULL),
-                [(BASE_MINING_SECTION.to_string(), vec![MINING_KEY])].into(),
-            ),
-            Round::Generated => {
-                let design = generated_hull();
-                let turrets = design
-                    .sections
-                    .iter()
-                    .filter(|section| {
-                        let class = match &section.source {
-                            SectionSource::Inline(config) => config.kind.class(),
-                            SectionSource::Prototype { id, .. } => sections
-                                .get_section(id)
-                                .unwrap_or_else(|| panic!("station add: no catalogue part '{id}'"))
-                                .kind
-                                .class(),
-                        };
-                        class == SectionClass::Turret
-                    })
-                    .map(|section| (section.id.clone(), vec![TURRET_KEY]))
-                    .collect();
-                (ShipDesignSource::Inline(design), turrets)
-            }
-        };
+    let (design, look, input_mapping): (
+        _,
+        _,
+        std::collections::BTreeMap<String, Vec<InputSource>>,
+    ) = match round {
+        Round::Base => (
+            ShipDesignSource::prototype(BASE_HULL),
+            ShipLook::default(),
+            [(BASE_MINING_SECTION.to_string(), vec![MINING_KEY])].into(),
+        ),
+        Round::Generated => {
+            let layout = generated_hull();
+            let turrets = layout
+                .design
+                .sections
+                .iter()
+                .filter(|section| {
+                    let class = match &section.source {
+                        SectionSource::Inline(config) => config.kind.class(),
+                        SectionSource::Prototype { id, .. } => sections
+                            .get_section(id)
+                            .unwrap_or_else(|| panic!("station add: no catalogue part '{id}'"))
+                            .kind
+                            .class(),
+                    };
+                    class == SectionClass::Turret
+                })
+                .map(|section| (section.id.clone(), vec![TURRET_KEY]))
+                .collect();
+            (
+                ShipDesignSource::Inline(layout.design),
+                layout.look,
+                turrets,
+            )
+        }
+    };
     let player = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: PLAYER_ID.to_string(),
@@ -206,6 +222,7 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
             allegiance: None,
             controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
             design,
+            look,
             inventory: ShipInventoryStock::new(HOLD.map(|(item, count)| (item.into(), count))),
             credits: PLAYER_CREDITS,
             ..default()
@@ -239,13 +256,14 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
 
 /// A generated armored hull of the base parts, at the lowest advancement
 /// that fields the role.
-fn generated_hull() -> ShipDesign {
+fn generated_hull() -> ShipLayout {
     let ids = ["base"];
     let packs = nova_authoring::lint_walk::repo_ship_part_packs(&ids);
     let snapshot = ShipPartSnapshot::build(
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&ids),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("station add: the base snapshot is refused: {faults:?}"));
     let role = ShipRoleType::Armored;
@@ -255,11 +273,7 @@ fn generated_hull() -> ShipDesign {
     };
     let advancement = (0..=ADVANCEMENT_STEPS)
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .expect("station add: the base snapshot fields an armored hull");
     let request = ShipLayoutRequest {
         seed: HULL_SEED,
@@ -270,9 +284,7 @@ fn generated_hull() -> ShipDesign {
         spare_drive: ShipSpareDriveType::Without,
         mining: ShipMiningType::Drawn,
     };
-    generate_ship(&snapshot, request)
-        .unwrap_or_else(|failure| panic!("station add: {failure}"))
-        .design
+    generate_ship(&snapshot, request).unwrap_or_else(|failure| panic!("station add: {failure}"))
 }
 
 #[cfg(feature = "debug")]
@@ -318,7 +330,7 @@ mod walk {
     const AIM_INSET: f32 = 0.15;
     /// The kinetic PDC's row in the Catalogue view's parts table.
     fn pdc_row() -> String {
-        format!("HullPart-{PDC_KINETIC_TURRET_SECTION_ID}")
+        "HullPart-pdc_kinetic_turret_section".to_owned()
     }
     /// The PNG of the Map pane the tab click opens after the add.
     const MAP_AFTER_SHOT: &str = "station-add-map-after.png";
@@ -666,7 +678,7 @@ mod walk {
         let design = design(world, player);
         let offered = world
             .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("station add probe: the catalogue has the kinetic PDC");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -760,7 +772,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.taken,
-            prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -922,7 +934,7 @@ mod walk {
     }
 
     fn pdc_in_hand() -> Arc<Predicate> {
-        when(|world| world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID))
+        when(|world| world.resource::<HeldPart>().id() == Some("base/pdc_kinetic_turret_section"))
     }
 
     /// Point at the round's free sockets in turn, `AIM_FRAMES` frames each,
@@ -997,7 +1009,7 @@ mod walk {
         world.write_message(SectionAddCommand {
             section: target.section,
             point: target.point,
-            prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -1049,7 +1061,7 @@ mod walk {
         let added = design
             .get(&target.id)
             .expect("station add probe: the design carries the PDC");
-        assert_eq!(added.config.base.id, PDC_KINETIC_TURRET_SECTION_ID);
+        assert_eq!(added.config.base.id, "base/pdc_kinetic_turret_section");
         assert!(
             added.position.abs_diff_eq(target.position, 1e-4)
                 && added.rotation.abs_diff_eq(target.rotation, 1e-4),
@@ -1095,7 +1107,7 @@ mod walk {
             .find(|section| section.id == target.id)
             .expect("station add probe: the owned design names the PDC");
         assert!(
-            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == PDC_KINETIC_TURRET_SECTION_ID),
+            matches!(&authored.source, SectionSource::Prototype { id, .. } if id == "base/pdc_kinetic_turret_section"),
             "station add probe: the owned design names the kinetic PDC: {:?}",
             authored.source
         );
@@ -1116,13 +1128,13 @@ mod walk {
         let event = added_events[0].clone();
         assert_eq!(event["id"], PLAYER_ID);
         assert_eq!(event["section"], target.new_code);
-        assert_eq!(event["part"], PDC_KINETIC_TURRET_SECTION_ID);
+        assert_eq!(event["part"], "base/pdc_kinetic_turret_section");
         assert_eq!(event["at"], target.code);
         assert_eq!(event["point"], target.point);
         assert_eq!(event["price_cr"], PRICE);
         assert_eq!(
             event["parts"],
-            serde_json::json!({ "Frame": 1, "Mechanism": 2, "Panel": 1 })
+            serde_json::json!({ "base/Frame": 1, "base/Mechanism": 2, "base/Panel": 1 })
         );
         let causes: Vec<String> = watch
             .named_since("oncreditschanged")
@@ -1209,7 +1221,7 @@ mod walk {
             design(world, player)
                 .get(&id)
                 .map(|section| section.config.base.id.as_str()),
-            Some(PDC_KINETIC_TURRET_SECTION_ID),
+            Some("base/pdc_kinetic_turret_section"),
             "station add probe: the thawed design carries the kinetic PDC"
         );
         assert!(
@@ -1366,7 +1378,7 @@ mod walk {
                 &pdc_row(),
                 when(|world| {
                     world.resource::<HullRuntime>().catalogue_picked()
-                        == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                        == Some("base/pdc_kinetic_turret_section")
                 }),
                 SESSION_SECS,
             )

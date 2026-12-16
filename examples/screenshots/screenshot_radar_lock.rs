@@ -107,7 +107,7 @@ fn nav_approach(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
             input_mapping: BTreeMap::new(),
         }),
         None,
-        kit::catalog_ship(ships, "interceptor"),
+        kit::catalog_ship(ships, "base/interceptor"),
     );
 
     // The corridor: big rocks downrange, so the shot has something with

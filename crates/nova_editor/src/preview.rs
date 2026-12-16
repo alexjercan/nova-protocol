@@ -358,6 +358,7 @@ mod tests {
     #[test]
     fn a_changed_kind_makes_the_rock_stale() {
         let rock = ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/rock".into(),
             radius: Meters(30.0),
             initial_velocity: MetersPerSecond3::ZERO,
             texture: default(),

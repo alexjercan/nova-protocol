@@ -23,70 +23,87 @@ fn broken_mod() -> (tempfile::TempDir, &'static str) {
     std::fs::create_dir_all(&mod_dir).expect("mod dir");
     std::fs::write(
         mod_dir.join("broken-mod.bundle.ron"),
-        r#"(content: ["broken.content.ron"], meta: (name: "Broken Mod", version: "0.1.0"))"#,
+        r#"(content: ["broken.nova"], meta: (name: "Broken Mod", version: "0.1.0"))"#,
     )
     .expect("bundle");
     // The player ship carries the reference error (a bogus prototype) and the
     // input overlap (guns on Space); the OnStart hostile is armed and spawns
     // right on top of the player - the spawned-dead balance error.
     std::fs::write(
-        mod_dir.join("broken.content.ron"),
-        r#"[
-    Scenario((
-        id: "broken_scene",
-        name: "Broken Scene",
-        description: "planted findings",
-        cubemap: "dep://base/textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-        events: [
-            (
-                name: OnStart,
-                actions: [
-                    SpawnScenarioObject((
-                        base: (id: "player", name: "Player", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((
-                            initial_velocity: (0.0, 0.0, 0.0),
-                            controller: Player((
-                                input_mapping: {
-                                    "guns": [ Keyboard(Space) ],
-                                },
-                            )),
-                            design: Inline((
-                                sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "guns", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
-                                    (id: "bad", position: (0.0, 0.0, 1.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "imaginary_hull")),
-                                ],
-                            )),
-                            inventory: {},
-                            lootable: false,
-                            credits: 0,
-                        )),
-                    )),
-                    SpawnScenarioObject((
-                        base: (id: "ambush", name: "Ambush", position: (0.0, 0.0, 3.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((
-                            initial_velocity: (0.0, 0.0, 0.0),
-                            controller: AI(()),
-                            design: Inline((
-                                sections: [
-                                    (id: "controller", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "basic_controller_section")),
-                                    (id: "turret", position: (0.0, 0.75, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "pdc_kinetic_turret_section")),
-                                ],
-                            )),
-                            inventory: {},
-                            lootable: false,
-                            credits: 0,
-                        )),
-                    )),
-                ],
-            ),
-        ],
-    )),
-]"#,
+        mod_dir.join("broken.nova"),
+        r#"scenario broken_mod/broken_scene {
+  name = "Broken Scene"
+  description = "planted findings"
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = { id = "player", name = "Player", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "guns",
+              position = (0, 0.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+            {
+              id = "bad",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "imaginary_hull"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = player(input_mapping = { guns = [keyboard(space)] }),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "ambush", name = "Ambush", position = (0, 0, 3), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "controller",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "turret",
+              position = (0, 0.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+  }
+}
+"#,
     )
     .expect("content");
-    (dir, "broken.content.ron")
+    (dir, "broken.nova")
 }
 
 #[test]
@@ -144,7 +161,7 @@ fn report_pinpoints_reference_balance_and_input_findings() {
     // The Markdown document carries all three located findings, not an empty
     // file - the headline deliverable.
     let md = report.to_markdown();
-    assert!(md.contains("broken.content.ron"));
+    assert!(md.contains("broken.nova"));
     assert!(md.contains("imaginary_hull"));
     assert!(md.contains("spawned-dead"));
     assert!(md.contains("Space"));

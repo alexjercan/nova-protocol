@@ -1,6 +1,6 @@
 //! system_headless_pointer: `nova_channel` headless parity - the virtual window.
 //!
-//! Boots the EXACT app `--norender --scenario tutorial` runs - backendless
+//! Boots the EXACT app `--norender --scenario base/tutorial` runs - backendless
 //! wgpu, no winit, no display server - then spawns the one thing that run lacks:
 //! an ordinary `Window` + `PrimaryWindow` ENTITY. Nothing renders it; it is a
 //! size record. The claim under test is that this record alone brings the whole
@@ -40,7 +40,10 @@ fn main() {
 
 #[cfg(feature = "debug")]
 fn main() -> bevy::app::AppExit {
-    let mut app = editor_app(false, Some(StartupScenario::Id("tutorial".to_string())));
+    let mut app = editor_app(
+        false,
+        Some(StartupScenario::Id("base/tutorial".to_string())),
+    );
 
     // The virtual window: the size record every headless-blocked reader needs.
     // Spawned as a plain entity because that is all `bevy_render`'s camera

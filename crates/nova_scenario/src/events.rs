@@ -4,7 +4,7 @@
 //! Touch this module when adding an event a scenario can react to.
 
 use bevy::prelude::*;
-use nova_events::prelude::*;
+use nova_events::{prelude::*, OnHullDamageEvent};
 
 use crate::prelude::*;
 
@@ -170,6 +170,8 @@ scenario_events! {
     OnResume => OnResumeEvent { label: "On Resume", category: Flow },
     /// Fires once when a ship is neutralized or directly destroyed.
     OnDefeated => OnDefeatedEvent { label: "On Defeated", category: Combat },
+    /// Fires after a damage pulse decreases a ship's aggregate hull health.
+    OnDamage => OnHullDamageEvent { label: "On Damage", category: Combat },
     /// Fires when an entity is physically destroyed.
     OnDestroyed => OnDestroyedEvent { label: "On Destroyed", category: Combat },
     /// Fires when a ship is NEUTRALIZED - an armed combatant that is disarmed
@@ -254,6 +256,7 @@ scenario_events! {
     /// A mining pulse carved ore off an asteroid (`id` = the asteroid, other
     /// = the mining ship; `item`, `count` = the ore and the units). One event
     /// per pulse that flips at least one corner; a barren rock fires nothing.
+    /// A `.nova` rock has no `item` and names its `asteroid` key.
     OnMined => OnMinedEvent { label: "On Mined", category: Trade },
     /// A cargo intake took a canister into a hold (`id` = the ship; `canister`,
     /// `item`, `count`). One event per stack the canister carried.
@@ -277,6 +280,9 @@ scenario_events! {
     /// pane code such as `HULL-3`, `item`, `count` = plates spent). Once per
     /// repair that spends at least one plate.
     OnRepaired => OnRepairedEvent { label: "On Repaired", category: Trade },
+    /// A ship used one consumable item and its effect started (`id` = the
+    /// ship; `item`). A refused use fires nothing.
+    OnItemUsed => OnItemUsedEvent { label: "On Item Used", category: Trade },
     /// A Hull pane rebuild at a docked station put a lost section back (`id`
     /// = the ship; `section` = the pane code such as `PDC-1`, `parts` = every
     /// part spent, `price_cr` = credits paid). Once per rebuild.
@@ -299,7 +305,7 @@ scenario_events! {
     OnJobAccepted => OnJobAcceptedEvent { label: "On Job Accepted", category: Trade },
     /// A held job's work in the world is finished and it waits for its
     /// hand-in (`id` = the job's id, `kind`, `station`, `reward_cr`, `post_key`).
-    /// Once per job; never for a Procure, which is done by the goods at the
+    /// Once per job; never for a Delivery, which is done by the goods at the
     /// hand-in. Generated worlds only.
     OnJobDone => OnJobDoneEvent { label: "On Job Done", category: Trade },
     /// The Jobs pane handed a job in at its posting station and the reward

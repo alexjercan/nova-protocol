@@ -1,6 +1,6 @@
 //! The Research pane's block of the player view ([`crate::observe`]), read
-//! off the tree, its layout, the detail and the head's share the pane last
-//! built ([`ResearchRuntime`]), never off the world: a node shows only while
+//! off the tree, its layout, the detail and the head's progress the pane
+//! last built ([`ResearchRuntime`]), never off the world: a node shows only while
 //! the tree draws its chip, and a needs link only while the tree draws it.
 //! No node id appears but in a chip's `Name`, the handle the pointer clicks.
 //!
@@ -12,10 +12,10 @@ use nova_gameplay::prelude::ResearchNodeDesignId;
 use nova_ui::prelude::{RecipeNeed, VerbGate};
 
 use super::{
-    chip_name, drawn_chips, level_fact, move_gates, node_pack_need, node_verb, pack_need,
-    packs_warning, percent_text, progress_text, stat_word, tier_head_words, NodeDetail, NodeRow,
-    NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView, ResearchRuntime, TreeLayout,
-    RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
+    band_head_words, band_word, chip_name, drawn_chips, level_fact, move_gates, node_pack_need,
+    node_verb, pack_need, packs_warning, percent_text, progress_text, stat_word, HeadProgress,
+    NodeDetail, NodeRow, NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView,
+    ResearchRuntime, TreeLayout, RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
 };
 use crate::observe::{
     FactView, ProductionNeedView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
@@ -44,7 +44,7 @@ pub(crate) fn observe_research(world: &World) -> Option<ResearchPaneView> {
                 .heads
                 .iter()
                 .map(|head| {
-                    let (tier, done) = tier_head_words(view, layout, head);
+                    let (tier, done) = band_head_words(view, layout, head);
                     ResearchTierView { tier, done }
                 })
                 .collect()
@@ -74,7 +74,7 @@ fn tree_nodes(
         .iter()
         .map(|(_, row)| ResearchNodeView {
             chip: chip_view(row, RESEARCH_NODE_PREFIX, picked),
-            tier: row.tier.tag(),
+            tier: band_word(row.band),
             needs: layout
                 .links
                 .iter()
@@ -135,8 +135,8 @@ fn player_view(view: &PlayerResearchView, packs: &[PackNeed]) -> ResearchPlayerV
     }
 }
 
-/// The picked node's detail as drawn at the head's share `progress`.
-fn node_view(view: &NodeDetail, progress: f32) -> ResearchNodeDetailView {
+/// The picked node's detail as drawn at the running head's `progress`.
+fn node_view(view: &NodeDetail, progress: HeadProgress) -> ResearchNodeDetailView {
     let row = &view.row;
     let queued = row.state.place().is_some();
     ResearchNodeDetailView {

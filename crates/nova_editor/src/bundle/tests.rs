@@ -4,13 +4,11 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::AssetRef;
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::serialize_content;
 use nova_scenario::prelude::{
     AnchorConfig, BaseScenarioObjectConfig, CinematicActionConfig, EntityFilterConfig, EventConfig,
     EventFilterConfig, InterfaceFeatureType, NextScenarioActionConfig, ObjectiveActionConfig,
     OutcomeActionConfig, PlayerControllerConfig, ScenarioEventConfig, ScenarioOutcomeKind,
-    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipPresentationConfig,
-    SpaceshipConfig,
+    ScenarioWorldType, SectionSource, SequenceStepConfig, ShipDesign, ShipLook, SpaceshipConfig,
 };
 use nova_ship::prelude::SectionConfigPatch;
 
@@ -18,20 +16,21 @@ use super::*;
 use crate::{
     event::ScriptNodes,
     node::{EditContext, ObjectNode, ObjectNodes, ScenarioNode, SectionNodes},
+    project::tests::saved_and_read,
     scenario::{lower_fleet, world_objects, world_script, world_settings},
     station::StationCatalogs,
 };
 
 /// The scenario these fixtures pretend a file was written under.
-const SAVED_ID: &str = "editor_saved_range";
+const SAVED_ID: &str = "editor/saved_range";
 
 /// Lift the one scenario `items` hold.
-fn lift_content(items: &[Content]) -> Option<LiftedDocument> {
+fn lift_content(items: &[AssetDraft]) -> Option<LiftedDocument> {
     let id = items.iter().find_map(|item| match item {
-        Content::Scenario(scenario) => Some(scenario.id.clone()),
+        AssetDraft::Scenario(scenario) => Some(scenario.id.clone()),
         _ => None,
     })?;
-    lift_scenario(items.iter(), id.as_str(), true)
+    lift_scenario(items.iter(), id.as_str())
 }
 
 fn section(id: &str) -> SpaceshipSectionConfig {
@@ -39,21 +38,17 @@ fn section(id: &str) -> SpaceshipSectionConfig {
         id: id.to_string(),
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype("light_hull_section"),
+        source: SectionSource::prototype("base/light_hull_section"),
     }
 }
 
-fn design(id: &str) -> Content {
-    Content::Ship(ShipDesignPrototype {
-        id: id.into(),
-        name: id.to_string(),
+/// The design scenario [`SAVED_ID`] owns for its node `node`.
+fn design(node: &str) -> AssetDraft {
+    AssetDraft::Ship(ShipDesignPrototype {
+        id: design_id(SAVED_ID, node).as_str().into(),
+        name: node.to_string(),
         design: ShipDesign {
             sections: vec![section("hull_1")],
-            presentation: ShipPresentationConfig {
-                skin: true,
-                style: Some("worn".to_string()),
-                ..default()
-            },
             ..default()
         },
     })
@@ -98,8 +93,8 @@ fn instance(
     }
 }
 
-fn scenario(actions: Vec<EventActionConfig>) -> Content {
-    Content::Scenario(ScenarioConfig {
+fn scenario(actions: Vec<EventActionConfig>) -> AssetDraft {
+    AssetDraft::Scenario(ScenarioConfig {
         events: vec![ScenarioEventConfig {
             label: None,
             position: None,
@@ -119,16 +114,22 @@ fn scenario(actions: Vec<EventActionConfig>) -> Content {
 
 /// A spaceship pointing at a design the same file carries is the editor's own
 /// work and comes back as a ship node - with the design's structure, not a
-/// copy the instance was carrying.
+/// copy the instance was carrying, and the style its spawn names.
 #[test]
 fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     let items = vec![
         design("ship_1"),
-        scenario(vec![spawn(instance(
-            "player_spaceship",
-            ShipDesignSource::prototype("ship_1"),
-            SpaceshipController::Player(PlayerControllerConfig::default()),
-        ))]),
+        scenario(vec![spawn({
+            let mut object = instance(
+                "player_spaceship",
+                ShipDesignSource::prototype(design_id(SAVED_ID, "ship_1").as_str()),
+                SpaceshipController::Player(PlayerControllerConfig::default()),
+            );
+            if let ScenarioObjectKind::Spaceship(ship) = &mut object.kind {
+                ship.look = ShipLook::styled("worn");
+            }
+            object
+        })]),
     ];
 
     let lifted = lift_content(&items).expect("the file carries a scenario");
@@ -139,49 +140,27 @@ fn a_spaceship_that_names_this_files_design_lifts_as_a_ship() {
     assert_eq!(ship.id, "ship_1", "the node is named by its design");
     assert_eq!(ship.driver, ShipDriver::Player);
     assert_eq!(ship.pose.translation, Vec3::new(4.0, 0.0, -8.0));
-    assert!(ship.skin);
     assert_eq!(ship.style.as_deref(), Some("worn"));
     assert_eq!(ship.sections.len(), 1);
 }
 
-/// An INLINE hull is a ship the document can open: every section is right
-/// there in the file, so the node it becomes is one a double click goes inside.
-/// It takes the SPAWN's id, because that is the only name it has.
-///
 /// A hull naming a prototype nothing here carries stays an object. The editor
 /// would have to invent the sections it cannot read, and a design it cannot
 /// show is not one it should offer to edit.
 #[test]
-fn an_inline_hull_opens_and_a_hull_this_file_lacks_stays_an_object() {
+fn a_hull_this_file_lacks_stays_an_object() {
     let items = vec![
         design("ship_1"),
-        scenario(vec![
-            spawn(instance(
-                "inline_hulk",
-                ShipDesignSource::Inline(ShipDesign {
-                    sections: vec![section("spine")],
-                    ..default()
-                }),
-                SpaceshipController::None,
-            )),
-            spawn(instance(
-                "foreign",
-                ShipDesignSource::prototype("some_other_mods_corvette"),
-                SpaceshipController::None,
-            )),
-        ]),
+        scenario(vec![spawn(instance(
+            "foreign",
+            ShipDesignSource::prototype("some_other_mods_corvette"),
+            SpaceshipController::None,
+        ))]),
     ];
 
     let lifted = lift_content(&items).expect("the file carries a scenario");
 
-    let hulk = lifted
-        .ships
-        .iter()
-        .find(|ship| ship.id == "inline_hulk")
-        .expect("the inline hull is a ship node");
-    assert_eq!(hulk.driver, ShipDriver::Adrift, "nobody is at the controls");
-    assert_eq!(hulk.sections.len(), 1, "and it brought its sections");
-
+    assert!(lifted.ships.is_empty());
     assert_eq!(lifted.objects.len(), 1);
     assert_eq!(lifted.objects[0].base.id, "foreign");
 }
@@ -190,7 +169,7 @@ fn an_inline_hull_opens_and_a_hull_this_file_lacks_stays_an_object() {
 /// spawns and then talks is a beat of the script, and it keeps its spawn.
 #[test]
 fn only_a_pure_start_spawn_handler_is_layout() {
-    let items = vec![Content::Scenario(ScenarioConfig {
+    let items = vec![AssetDraft::Scenario(ScenarioConfig {
         events: vec![
             ScenarioEventConfig {
                 label: None,
@@ -315,7 +294,7 @@ fn a_hand_written_inline_hull_stays_as_authored() {
         SpaceshipController::None,
     ))])];
 
-    let lifted = lift_scenario(items.iter(), SAVED_ID, false).expect("it is a document");
+    let lifted = lift_scenario(items.iter(), SAVED_ID).expect("it is a document");
 
     assert!(lifted.ships.is_empty());
     assert_eq!(lifted.objects[0].base.id, "inline_hulk");
@@ -339,7 +318,7 @@ fn the_players_keys_come_back_on_the_sections_that_fire_them() {
         design("ship_1"),
         scenario(vec![spawn(instance(
             "player_spaceship",
-            ShipDesignSource::prototype("ship_1"),
+            ShipDesignSource::prototype(design_id(SAVED_ID, "ship_1").as_str()),
             SpaceshipController::Player(mapping),
         ))]),
     ];
@@ -387,7 +366,6 @@ fn document(world: &mut World) -> Entity {
         .spawn((
             ShipNode {
                 name: "Kestrel".to_string(),
-                skin: true,
                 style: Some("worn".to_string()),
                 driver: ShipDriver::Player,
                 ..default()
@@ -400,7 +378,7 @@ fn document(world: &mut World) -> Entity {
         .id();
     world.spawn((
         SectionNode {
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
             binds: vec![InputSource::from(KeyCode::KeyW)],
         },
         NodeId("hull_1".to_string()),
@@ -423,12 +401,12 @@ fn document(world: &mut World) -> Entity {
 }
 
 /// Lower whatever document `world` holds into content items.
-pub(crate) fn lower(world: &mut World) -> Vec<Content> {
+pub(crate) fn lower(world: &mut World) -> Vec<AssetDraft> {
     lower_as(world, SAVED_ID)
 }
 
 /// The same, as the scenario `id`.
-pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
+pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<AssetDraft> {
     world
         .run_system_once(
             |context: Res<EditContext>,
@@ -439,21 +417,22 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
              q_settings: Query<&ScenarioNode>,
              catalogs: StationCatalogs| {
                 let fleet = lower_fleet(&q_ships, &nodes);
-                let stations = catalogs
-                    .designs(&fleet, HullForm::Prototype { scenario: id })
-                    .into_iter()
-                    .map(|(design, _)| design)
-                    .collect();
-                document_content(
-                    &world_settings(&context, &q_settings),
-                    id,
-                    FileFacts::default(),
-                    world_objects(&context, &q_objects),
-                    &fleet,
-                    stations,
-                    world_script(&context, &script),
-                    &TargetingSettings::default(),
-                )
+                catalogs.with_stock(|stock| {
+                    document_content(
+                        &world_settings(&context, &q_settings),
+                        id,
+                        FileFacts::default(),
+                        world_objects(
+                            &context,
+                            &q_objects,
+                            Some(&crate::scenario::range_test_catalog()),
+                        ),
+                        &fleet,
+                        world_script(&context, &script, Some(&crate::node::test_rocks())),
+                        &TargetingSettings::default(),
+                        stock,
+                    )
+                })
             },
         )
         .expect("the lowering runs")
@@ -587,7 +566,6 @@ fn a_document_survives_being_written_and_read_back() {
     assert_eq!(ship.id, "ship_1");
     assert_eq!(ship.driver, ShipDriver::Player);
     assert_eq!(ship.pose.translation, Vec3::new(12.0, 0.0, -4.0));
-    assert!(ship.skin);
     assert_eq!(ship.style.as_deref(), Some("worn"));
     assert_eq!(ship.sections.len(), 1);
     assert_eq!(ship.sections[0].id, "hull_1");
@@ -622,7 +600,7 @@ fn a_design_is_written_once_and_referenced() {
     let designs: Vec<&str> = items
         .iter()
         .filter_map(|item| match item {
-            Content::Ship(ship) => Some(ship.id.as_str()),
+            AssetDraft::Ship(ship) => Some(ship.id.as_str()),
             _ => None,
         })
         .collect();
@@ -632,9 +610,9 @@ fn a_design_is_written_once_and_referenced() {
         "one design, under its scenario and the node's id"
     );
 
-    let Some(Content::Scenario(scenario)) = items
+    let Some(AssetDraft::Scenario(scenario)) = items
         .iter()
-        .find(|item| matches!(item, Content::Scenario(_)))
+        .find(|item| matches!(item, AssetDraft::Scenario(_)))
     else {
         panic!("the file carries a scenario");
     };
@@ -664,10 +642,10 @@ fn a_design_is_written_once_and_referenced() {
 #[test]
 fn a_re_save_writes_the_same_bytes() {
     let mut world = world_with_document();
-    let first = serialize_content(&lower(&mut world)).expect("serialize");
+    let (first, read) = saved_and_read(&lower(&mut world));
 
     // The load, in full: a new document founded from the file's own contents.
-    let lifted = lift_content(&parse_of(&first)).expect("the file carries a range");
+    let lifted = lift_content(&read).expect("the file carries a range");
     let mut reloaded = World::new();
     let scenario = reloaded
         .spawn((
@@ -683,16 +661,11 @@ fn a_re_save_writes_the_same_bytes() {
     reloaded.insert_resource(context);
     fill_document(&mut reloaded, scenario, lifted);
 
-    let second = serialize_content(&lower(&mut reloaded)).expect("serialize");
+    let (second, _) = saved_and_read(&lower(&mut reloaded));
     assert_eq!(
         second, first,
         "a document reloaded from a file re-saves to it"
     );
-}
-
-/// Parse a body written by [`serialize_content`].
-fn parse_of(body: &str) -> Vec<Content> {
-    nova_modding::prelude::parse_content(body.as_bytes()).expect("the written file parses")
 }
 
 /// A load restores the id counters above every id the file already used, so the
@@ -753,27 +726,25 @@ fn editing_a_design_leaves_its_instances_untouched() {
 
     let mut sections = world.query::<&mut SectionNode>();
     for mut section in sections.query_mut(&mut world) {
-        section.source = SectionSource::prototype("reinforced_hull_section");
+        section.source = SectionSource::prototype("base/reinforced_hull_section");
     }
     let after = lower(&mut world);
 
-    let design = |items: &[Content]| {
+    let design = |items: &[AssetDraft]| {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Ship(ship) => Some(serialize_content(&[Content::Ship(ship.clone())])),
+                AssetDraft::Ship(ship) => Some(AssetDraft::Ship(ship.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the design")
             .expect("a design serialises")
     };
-    let range = |items: &[Content]| {
+    let range = |items: &[AssetDraft]| {
         items
             .iter()
             .find_map(|item| match item {
-                Content::Scenario(range) => {
-                    Some(serialize_content(&[Content::Scenario(range.clone())]))
-                }
+                AssetDraft::Scenario(range) => Some(AssetDraft::Scenario(range.clone()).to_json()),
                 _ => None,
             })
             .expect("the file carries the range")
@@ -789,7 +760,7 @@ fn editing_a_design_leaves_its_instances_untouched() {
         range(&before),
         range(&after),
         "an instance names its design and carries no copy of it, so the range \
-         is byte-identical across an edit to the design it points at"
+         is identical across an edit to the design it points at"
     );
 }
 
@@ -936,33 +907,33 @@ fn a_tuned_section_is_saved_as_a_patch_on_the_part_it_names() {
         .get_mut::<SectionNode>(section)
         .expect("the section")
         .source = SectionSource::Prototype {
-        id: "light_hull_section".to_string(),
+        id: "base/light_hull_section".to_string(),
         patch: SectionConfigPatch {
             health: Some(250.0),
             ..default()
         },
     };
 
-    let saved = serialize_content(&lower(&mut world)).expect("serialize");
+    let (saved, read) = saved_and_read(&lower(&mut world));
 
     assert!(
-        saved.contains("patch:") && saved.contains("health: Some(250.0)"),
+        saved.contains("section_patches = { hull_1 = { config = { health = 250 } } }"),
         "the delta is written beside the id, not baked into a copy: {saved}"
     );
-    let lifted = lift_content(&parse_of(&saved)).expect("the file carries a range");
+    let lifted = lift_content(&read).expect("the file carries a range");
     let SectionSource::Prototype { id, patch } = &lifted.ships[0].sections[0].source else {
         panic!(
             "it comes back a reference: {:?}",
             lifted.ships[0].sections[0]
         );
     };
-    assert_eq!(id, "light_hull_section");
+    assert_eq!(id, "base/light_hull_section");
     assert_eq!(patch.health, Some(250.0));
 }
 
-/// A ship marked as a station is saved as a STATION: its hull goes out as a
-/// station design under the node's id, the range spawns a station by that id,
-/// and Open brings the node back marked, with the driver its life implies.
+/// A ship marked as a station is saved as a STATION: the range spawns a
+/// station that holds its hull inline, no catalog design is written, and Open
+/// brings the node back marked, with the driver its life implies.
 #[test]
 fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
     let mut world = world_with_document();
@@ -984,7 +955,7 @@ fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
         .id();
     world.spawn((
         SectionNode {
-            source: SectionSource::prototype("light_hull_section"),
+            source: SectionSource::prototype("base/light_hull_section"),
             binds: vec![],
         },
         NodeId("hull_1".to_string()),
@@ -994,17 +965,32 @@ fn a_ship_marked_as_a_station_is_saved_as_one_and_opens_marked() {
 
     let items = lower(&mut world);
 
-    assert!(
-        items
+    let spawns_inline = items.iter().any(|item| match item {
+        AssetDraft::Scenario(scenario) => scenario
+            .events
             .iter()
-            .any(|item| matches!(item, Content::Station(design) if design.id.as_str() == design_id(SAVED_ID, "ship_5"))),
-        "the hull is written as a station design under the node's id"
-    );
+            .flat_map(|event| &event.actions)
+            .any(|action| {
+                matches!(
+                    action,
+                    EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+                        base,
+                        kind: ScenarioObjectKind::Station(StationConfig {
+                            design: StationDesignSource::Inline(_),
+                            ..
+                        }),
+                    }) if base.id == "ship_5"
+                )
+            }),
+        _ => false,
+    });
+    assert!(spawns_inline, "the range spawns the station with its hull");
     assert!(
         !items
             .iter()
-            .any(|item| matches!(item, Content::Ship(ship) if ship.id.as_str() == "ship_5")),
-        "and not as a ship prototype as well"
+            .any(|item| matches!(item, AssetDraft::Station(_))
+                || matches!(item, AssetDraft::Ship(ship) if ship.id.as_str() == design_id(SAVED_ID, "ship_5"))),
+        "and writes no catalog design for it"
     );
     let lifted = lift_content(&items).expect("the file carries a range");
     let ship = lifted
@@ -1025,7 +1011,7 @@ fn two_saves_with_the_same_ship_ids_do_not_collide() {
     let first = lower_as(&mut world_with_document(), "editor_first");
     let second = lower_as(&mut world_with_document(), "editor_second");
 
-    let outcome = nova_assets::merge_bundles([first.iter(), second.iter()]);
+    let outcome = nova_assets::merge_draft_bundles([first.iter(), second.iter()]);
 
     assert_eq!(outcome.ships.len(), 2, "each range keeps its own hull");
 }

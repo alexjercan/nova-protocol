@@ -79,6 +79,7 @@ fn asteroid(app: &mut App, scenario: Entity, id: &str, radius: Meters) -> Entity
             ObjectNode {
                 name: id.to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     radius,
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -966,6 +967,7 @@ fn nested_groups(app: &mut App) {
                         ..default()
                     },
                     kind: SectionKind::Turret(TurretSectionConfig {
+                        ammo: "base/PdcRound".into(),
                         root: joint(
                             None,
                             vec![joint(
@@ -1554,7 +1556,7 @@ fn a_variable_set_writes_a_value_its_own_page_builds() {
         .spawn((
             EditorNode,
             ActionNode {
-                kind: ActionChoice::VariableSet.stock(),
+                kind: ActionChoice::VariableSet.stock(Some(&crate::node::test_rocks())),
             },
             NodeId("set_1".to_string()),
             ChildOf(scenario),
@@ -1851,8 +1853,11 @@ fn installed_bundle(app: &mut App, id: &str, resources: &[&str]) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });
@@ -2147,7 +2152,7 @@ fn a_palette_pick_overrides_its_entry_and_refuses_an_alpha() {
     let mut app = inspector_app();
     let theme = app
         .world_mut()
-        .spawn(AssetNode(Content::UiTheme(Box::new(
+        .spawn(AssetNode(AssetDraft::UiTheme(Box::new(
             nova_ui::theme::UiThemeConfig {
                 id: "t/derived".to_string(),
                 name: "Derived".to_string(),
@@ -2177,7 +2182,7 @@ fn a_palette_pick_overrides_its_entry_and_refuses_an_alpha() {
             .expect("the write runs")
     };
     let palette = |app: &App| match &app.world().get::<AssetNode>(theme).expect("a theme").0 {
-        Content::UiTheme(theme) => theme.palette.clone(),
+        AssetDraft::UiTheme(theme) => theme.palette.clone(),
         other => panic!("not a theme: {other:?}"),
     };
 

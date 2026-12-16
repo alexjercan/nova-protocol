@@ -187,7 +187,6 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
            description: "A basic shield section for spaceships.".to_string(),
            health: 100.0,
            density: 1.0, // tonnes per cubic cell of the collider
-           build: recipes::shield(),
            damage_effects: DamageEffects(vec![DamageEffect::Cracks, DamageEffect::Sparks]),
            ..default()
        },
@@ -195,9 +194,9 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    },
    ```
 
-   `build` is required: add a recipe row to
-   `crates/nova_authoring/src/base_content/sections/recipes.rs` from the
-   `Parts` items in `items.rs`. Content lint refuses a recipe that strips for
+   To make the section buildable, add a section-output recipe row to
+   `crates/nova_authoring/src/base_content/sections/recipes.rs` using priced
+   parts from `items.rs`. Content lint refuses a recipe that strips for
    as much as it costs (see [Ship sections internals](sections.md#sections-nova_shipsections)).
 
    `damage_effects` is a real design decision per kind, not boilerplate. The
@@ -212,10 +211,10 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
    `BaseContentAssets` and its `from_paths()` in
    `crates/nova_authoring/src/base_content/assets.rs`.
 
-   The builders do not feed the game directly: regenerate the committed RON
-   with `cargo run content gen` and commit
-   `assets/base/sections/base.content.ron` with the code change - the
-   `content_ron_parity` test fails on drift.
+   The builders do not feed the game directly: regenerate the committed files
+   with `cargo run content gen` and commit `assets/base/sections/base.nova`
+   (gameplay) and `assets/base/sections/base.content.ron` (presentation) with
+   the code change - the `content_ron_parity` test fails on drift.
 
 9. **Example.**
    Add `examples/systems/<what it proves>.rs`, modelled on the existing

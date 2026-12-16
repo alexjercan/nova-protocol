@@ -212,12 +212,21 @@ fn capital_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
         sections,
         SpaceshipController::None,
         &[
-            SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "hull",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
             // The bay is 1x1x2: centred at -1.5 its two cells sit on the grid
             // and its aft socket mates the controller. Unlimited, so the second
             // shot does not wait out the bay's ten-second reload.
-            SectionSpec::new(BAY_SECTION, "torpedo_section", Vec3::new(0.0, 0.0, -1.5)).unlimited(),
+            SectionSpec::new(
+                BAY_SECTION,
+                "base/torpedo_section",
+                Vec3::new(0.0, 0.0, -1.5),
+            )
+            .unlimited(),
         ],
     );
 
@@ -230,8 +239,8 @@ fn capital_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
                 rotation: Quat::IDENTITY,
                 source: SectionSource::Inline(
                     sections
-                        .get_section("basic_controller_section")
-                        .expect("section 'basic_controller_section' not found")
+                        .get_section("base/basic_controller_section")
+                        .expect("section 'base/basic_controller_section' not found")
                         .clone(),
                 ),
             }],
@@ -242,6 +251,7 @@ fn capital_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioC
 
     let capital = SpaceshipConfig {
         controller: SpaceshipController::None,
+        look: ShipLook::styled("base/industrial"),
         design: ShipDesignSource::Inline(dev_fixtures::carrier()),
         ..default()
     };

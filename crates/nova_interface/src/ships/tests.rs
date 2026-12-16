@@ -252,30 +252,30 @@ fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_canno
 
 #[test]
 fn a_miner_s_ore_list_lists_nearest_then_its_ores_by_item_name_each_in_its_own_tone() {
-    let ore = |id: ItemRoleType| ItemDesignId::from(id);
-    let iron = MineOreType::Ore(ore(ItemRoleType::IronOre));
+    let ore = |id: &str| ItemDesignId::from(id);
+    let iron = MineOreType::Ore(ore("base/IronOre"));
     let ores = vec![
         (
-            ore(ItemRoleType::WaterIce),
+            ore("base/WaterIce"),
             "Water ice".to_string(),
             ItemCategoryType::Raw,
             true,
         ),
         // The kept ore, its last rock gone.
         (
-            ore(ItemRoleType::IronOre),
+            ore("base/IronOre"),
             "Iron ore".to_string(),
             ItemCategoryType::Raw,
             false,
         ),
         (
-            ore(ItemRoleType::CarbonOre),
+            ore("base/CarbonOre"),
             "Carbon ore".to_string(),
             ItemCategoryType::Raw,
             true,
         ),
         (
-            ore(ItemRoleType::StoneOre),
+            ore("base/StoneOre"),
             "Stone ore".to_string(),
             ItemCategoryType::Raw,
             true,
@@ -328,26 +328,25 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
     use super::detail::spawn_ore_list;
     use crate::icons::InterfaceIcons;
 
-    let ore = |id: ItemRoleType| ItemDesignId::from(id);
+    let ore = |id: &str| ItemDesignId::from(id);
     let station = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home", 0);
     let worker = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home_worker", 0);
-    let entry = |id: ItemRoleType, name: &str, open: bool| {
-        (ore(id), name.to_string(), ItemCategoryType::Raw, open)
-    };
+    let entry =
+        |id: &str, name: &str, open: bool| (ore(id), name.to_string(), ItemCategoryType::Raw, open);
     // The kept iron lost its last rock; carbon is still in reach.
     let lost = ore_choice(
         true,
         vec![
-            entry(ItemRoleType::CarbonOre, "Carbon ore", true),
-            entry(ItemRoleType::IronOre, "Iron ore", false),
+            entry("base/CarbonOre", "Carbon ore", true),
+            entry("base/IronOre", "Iron ore", false),
         ],
-        &MineOreType::Ore(ore(ItemRoleType::IronOre)),
+        &MineOreType::Ore(ore("base/IronOre")),
     );
     // Carbon is kept and in reach.
     let kept = ore_choice(
         true,
-        vec![entry(ItemRoleType::CarbonOre, "Carbon ore", true)],
-        &MineOreType::Ore(ore(ItemRoleType::CarbonOre)),
+        vec![entry("base/CarbonOre", "Carbon ore", true)],
+        &MineOreType::Ore(ore("base/CarbonOre")),
     );
     let mut app = App::new();
     app.add_message::<StationLedgerCommand>();
@@ -383,8 +382,8 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
             .map(|(_, entity)| *entity)
             .unwrap_or_else(|| panic!("no Ore row {key}"))
     };
-    let iron = ore(ItemRoleType::IronOre).to_string();
-    let carbon = ore(ItemRoleType::CarbonOre).to_string();
+    let iron = ore("base/IronOre").to_string();
+    let carbon = ore("base/CarbonOre").to_string();
     let (lost_nearest, lost_carbon, lost_iron) = (
         row(&lost_rows, "Nearest"),
         row(&lost_rows, &carbon),
@@ -425,7 +424,7 @@ fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
         sent,
         [
             picked(MineOreType::Nearest),
-            picked(MineOreType::Ore(ore(ItemRoleType::CarbonOre))),
+            picked(MineOreType::Ore(ore("base/CarbonOre"))),
             picked(MineOreType::Nearest),
         ],
         "only the open rows other than the kept ore raise"
@@ -438,41 +437,6 @@ struct FleetFixture {
     escort: Entity,
     hauler: Entity,
     depot: Entity,
-}
-
-/// A price table whose shift lasts an hour; every other figure is unused.
-fn price_table() -> GamePriceTable {
-    GamePriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor::ONE,
-            glut: PriceFactor::ONE,
-            glut_share: 3.0,
-            unkept: PriceFactor::ONE,
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_200.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000],
-        },
-        clusters: Vec::new(),
-        roles: Vec::new(),
-    })
 }
 
 /// The Ships pane's own view system and body, open, over the undocked
@@ -493,7 +457,10 @@ fn fleet_app() -> (App, FleetFixture) {
     app.insert_resource(InterfacePaneType::Ships);
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(nova_gameplay::test_support::test_items());
-    app.insert_resource(price_table());
+    app.init_resource::<nova_gameplay::prelude::GamePricingConsts>();
+    // A docked row reads the station's Refit fitting, which needs a recipe
+    // catalog; the fleet fixture builds nothing.
+    app.insert_resource(nova_gameplay::prelude::GameRecipes::new([]));
     app.init_resource::<GameResearchTree>();
     app.init_resource::<PlayerResearch>();
     app.init_resource::<ShipsRuntime>();

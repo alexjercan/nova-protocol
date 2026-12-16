@@ -60,11 +60,11 @@ const SECTIONS_ON_THE_HULL: usize = 1000;
 /// or a drive: the subject is structural aggregation at scale, and a hull adds
 /// mass, collider and a health node without also adding a per-frame aiming or
 /// thrust system that would put another system's cost in the number.
-const FILLER_SECTION: &str = "light_hull_section";
+const FILLER_SECTION: &str = "base/light_hull_section";
 
 /// The section at the origin. A ship with no flight computer is not a ship the
 /// rest of the stack recognizes, so slot 0 is always this one.
-const ROOT_SECTION: &str = "basic_controller_section";
+const ROOT_SECTION: &str = "base/basic_controller_section";
 
 /// Grid pitch between adjacent section slots, in engine world units (build-grid
 /// cells, not a distance). Matches the
@@ -208,13 +208,7 @@ fn structure_scenario(game_assets: &GameAssets, sections: &GameSections) -> Scen
         })
         .collect();
 
-    let mut ship = fixtures::ship(sections, SpaceshipController::None, &specs);
-    // The skin is part of the load: the derivation reads the whole structure as
-    // unit cells and lays a plate over every exposed face, which is the cost
-    // this range exists to hold at a thousand cells.
-    if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.presentation.skin = true;
-    }
+    let ship = fixtures::ship(sections, SpaceshipController::None, &specs);
 
     ScenarioConfig {
         description: "One ship assembled out of a thousand sections.".to_string(),

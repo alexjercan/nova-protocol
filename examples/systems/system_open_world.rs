@@ -106,7 +106,7 @@ const WORLD_NEXT_BUTTON: &str = "World Next Button";
 #[cfg(feature = "debug")]
 const START_ROLE_BUTTON: &str = "Start Role Button: pirate";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "pirate";
+const START_ROLE: &str = "base/pirate";
 /// The pause overlay's two ways on.
 #[cfg(feature = "debug")]
 const RETRY_BUTTON: &str = "Pause Retry Button";
@@ -534,7 +534,12 @@ fn assert_the_session(world: &mut World) {
         START_ROLE,
         "Create must start the picked role"
     );
-    assert_eq!(current.as_deref(), Some(OPEN_WORLD_SCENARIO_ID));
+    let expected = world
+        .resource::<NewGameStart>()
+        .0
+        .as_deref()
+        .expect("base declares the New Game entry");
+    assert_eq!(current.as_deref(), Some(expected));
     nova_probe::probe_marker(
         world,
         "outcome: create starts the open world on the modal's seed",

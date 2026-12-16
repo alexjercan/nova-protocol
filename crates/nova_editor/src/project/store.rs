@@ -8,17 +8,29 @@
     expect(dead_code, reason = "the web has no store, so nothing reads one")
 )]
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+};
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::{map_prototype_refs, map_strings_and_keys};
-use nova_modding::prelude::{parse_content, serialize_content, BundleManifest, Content, ModMeta};
+use nova_assets::{
+    draft::prelude::AssetDraft, lift_nova_file, lift_nova_sections, lift_nova_ships,
+    lower_nova_file, mod_refs::prelude::map_strings_and_keys, split_hull, split_section,
+};
+use nova_lang::prelude::{format_nova, parse_nova};
+use nova_modding::prelude::{
+    parse_content, serialize_content, BundleManifest, ModMeta, RonAssetType,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_modding::prelude::{parse_manifest, serialize_manifest};
 
 use super::{
-    ids::{is_taken, namespace_of, project_id, scenario_id, slug, NameProblem, EDITOR_ID_PREFIX},
-    ContentFile, ModProject, OpenAsset, ProjectData,
+    ids::{
+        design_id, id_prefix, is_taken, namespace_of, owned_node, project_id, scenario_id, slug,
+        NameProblem, EDITOR_ID_PREFIX,
+    },
+    is_nova_file, ContentFile, ModProject, OpenAsset, ProjectData,
 };
 
 /// The key the hub's opened-at times are remembered under.
@@ -49,9 +61,21 @@ pub(crate) fn bundle_file(id: &str) -> String {
     format!("{id}.bundle.ron")
 }
 
-/// The one content file a mod first written by the editor lists.
+/// The RON content file a mod first written by the editor lists.
 pub(crate) fn content_file(id: &str) -> String {
     format!("{id}.content.ron")
+}
+
+/// The `.nova` file the editor writes a mod's first item to.
+pub(crate) fn nova_file(id: &str) -> String {
+    format!("{id}.nova")
+}
+
+/// The RON file that holds the presentations of the sections the `.nova` file
+/// at `nova` declares: the content file of its stem, as the base game pairs
+/// `sections/base.nova` with `sections/base.content.ron`.
+pub(crate) fn presentation_file(nova: &str) -> String {
+    content_file(nova.strip_suffix(".nova").unwrap_or(nova))
 }
 
 /// The manifest `data` writes, listing its content files.
@@ -61,15 +85,89 @@ pub(crate) fn manifest_of(data: &ProjectData) -> BundleManifest {
         resources: data.resources.clone(),
         meta: data.meta.clone(),
         new_game_scenario: data.new_game_scenario.clone(),
+        training_scenario: data.training_scenario.clone(),
+        rock_designs: data.rock_designs.clone(),
     }
 }
 
-/// The bytes of one content file.
-pub(crate) fn file_bytes(file: &ContentFile) -> Result<Vec<u8>, String> {
-    let items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+/// The bytes of one content file of `data`. A RON file also carries the
+/// presentations of the sections and ships of the `.nova` file it pairs with
+/// ([`presentation_file`]).
+pub(crate) fn file_bytes(data: &ProjectData, file: &ContentFile) -> Result<Vec<u8>, String> {
+    if is_nova_file(&file.path) {
+        let presented = file
+            .items
+            .iter()
+            .any(|item| matches!(&**item, AssetDraft::Section(_) | AssetDraft::Ship(_)));
+        let paired = presentation_file(&file.path);
+        if presented && !data.files.iter().any(|held| held.path == paired) {
+            return Err(format!(
+                "{}: its sections and ships have no presentation file {paired}",
+                file.path
+            ));
+        }
+        let source = lower_nova_file(file.items.iter().map(|item| &**item), &file.kept)
+            .map_err(|error| format!("{}: {error}", file.path))?;
+        return Ok(format_nova(&source).into_bytes());
+    }
+    let mut items = file
+        .items
+        .iter()
+        .map(|item| {
+            (**item).clone().into_ron().map_err(|item| {
+                format!(
+                    "{}: {} '{}' is gameplay; it belongs in a .nova file",
+                    file.path,
+                    item.kind(),
+                    item.id()
+                )
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for nova in data.nova_files_paired_with(&file.path) {
+        for item in &nova.items {
+            match &**item {
+                AssetDraft::Section(config) => {
+                    let (_, presentation) = split_section(config).map_err(|error| {
+                        format!("{}: section '{}': {error}", nova.path, config.base.id)
+                    })?;
+                    items.push(RonAssetType::SectionPresentation(Box::new(presentation)));
+                }
+                AssetDraft::Ship(ship) => {
+                    let (_, presentation) = split_hull(ship.id.as_str(), &ship.name, &ship.design)
+                        .map_err(|error| format!("{}: ship '{}': {error}", nova.path, ship.id))?;
+                    items.push(RonAssetType::ShipPresentation(Box::new(presentation)));
+                }
+                _ => {}
+            }
+        }
+    }
     serialize_content(&items)
         .map(String::into_bytes)
         .map_err(|error| format!("{}: {error}", file.path))
+}
+
+/// The content file at `path`, read from `bytes`.
+fn read_file(path: String, bytes: &[u8]) -> Result<ContentFile, String> {
+    if is_nova_file(&path) {
+        let text = std::str::from_utf8(bytes).map_err(|error| format!("{path}: {error}"))?;
+        let parsed = parse_nova(text).map_err(|error| format!("{path}: {error}"))?;
+        // Lifted once every file is read, by `compose_sections`.
+        return Ok(ContentFile {
+            path,
+            items: vec![],
+            kept: Arc::new(parsed.decls),
+        });
+    }
+    let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
+    Ok(ContentFile {
+        path,
+        items: items
+            .into_iter()
+            .map(|item| Arc::new(AssetDraft::from(item)))
+            .collect(),
+        kept: Arc::default(),
+    })
 }
 
 /// What a manifest and its content files read back into.
@@ -82,16 +180,15 @@ pub(crate) fn project_of(
         // Refused rather than skipped: a save after a skip would write the
         // manifest without the file, and the items in it would be gone.
         let bytes = read(&path).ok_or_else(|| format!("{path} is missing"))?;
-        let items = parse_content(&bytes).map_err(|error| format!("{path}: {error}"))?;
-        files.push(ContentFile {
-            path,
-            items: items.into_iter().map(Arc::new).collect(),
-        });
+        files.push(read_file(path, &bytes)?);
     }
+    compose_sections(&mut files);
     let mut data = ProjectData {
         meta: manifest.meta,
         resources: manifest.resources,
         new_game_scenario: manifest.new_game_scenario,
+        training_scenario: manifest.training_scenario,
+        rock_designs: manifest.rock_designs,
         files,
         open: None,
     };
@@ -100,20 +197,71 @@ pub(crate) fn project_of(
     Ok(data)
 }
 
-/// Whether `id`'s files are the one-scenario layout saves used to write: the
-/// scenario under the mod's own id, in the one content file, its designs bare.
-pub(crate) fn is_old_save(id: &str, data: &ProjectData) -> bool {
-    id.starts_with(EDITOR_ID_PREFIX)
-        && data.files.len() == 1
-        && data.files[0].path == content_file(id)
-        && data.scenario(id).is_some()
+/// Lifts each `.nova` file's declarations in file order: sections and ships
+/// with the presentations its paired RON file holds ([`presentation_file`]),
+/// which leave the RON file - the item carries them until a write splits it
+/// again. A declaration no lift covers, and a section or ship with no
+/// presentation there, stays kept as written.
+fn compose_sections(files: &mut [ContentFile]) {
+    for at in 0..files.len() {
+        if !is_nova_file(&files[at].path) {
+            continue;
+        }
+        let paired = presentation_file(&files[at].path);
+        let ron = files.iter().position(|file| file.path == paired);
+        let decls = files[at].kept.to_vec();
+        let mut content = Vec::new();
+        let mut kept = Vec::new();
+        for decl in decls {
+            let mut lifted = lift_nova_file(&nova_lang::ast::NovaFile {
+                mod_header: None,
+                decls: vec![decl],
+            });
+            if let Some(ron) = ron {
+                lift_nova_sections(&mut lifted, |id| {
+                    files[ron].items.iter().find_map(|item| match &**item {
+                        AssetDraft::SectionPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+                lift_nova_ships(&mut lifted, |id| {
+                    files[ron].items.iter().find_map(|item| match &**item {
+                        AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+            }
+            content.extend(lifted.content);
+            kept.extend(lifted.kept);
+        }
+        if let Some(ron) = ron {
+            let composed: BTreeSet<String> = content
+                .iter()
+                .filter(|item| matches!(item, AssetDraft::Section(_) | AssetDraft::Ship(_)))
+                .map(|item| item.id().to_string())
+                .collect();
+            files[ron].items.retain(|item| match &**item {
+                AssetDraft::SectionPresentation(presentation) => {
+                    !composed.contains(&presentation.id)
+                }
+                AssetDraft::ShipPresentation(presentation) => !composed.contains(&presentation.id),
+                _ => true,
+            });
+        }
+        files[at].items = content.into_iter().map(Arc::new).collect();
+        files[at].kept = Arc::new(kept);
+    }
 }
 
 /// The ids of every mod id `of`'s content or manifest would rewrite in a copy:
 /// each scenario to one under `namespace`, the designs it owns with it, and each
 /// other item minted under `of`'s namespace, which both mods could not define.
 fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String, String> {
-    let old_prefix = format!("{}__", namespace_of(of).replace('-', "_"));
+    let old_prefix = id_prefix(namespace_of(of), "scenario");
     let mut taken = std::collections::HashSet::new();
     let mut renames = HashMap::new();
     for scenario in data.scenarios() {
@@ -125,61 +273,23 @@ fn copy_renames(data: &ProjectData, of: &str, namespace: &str) -> HashMap<String
         taken.insert(id.clone());
         renames.insert(scenario.id.clone(), id);
     }
-    let new_prefix = format!("{}__", namespace.replace('-', "_"));
     for item in data.items() {
-        if let Some(tail) = item.id().strip_prefix(&old_prefix) {
-            if !matches!(
-                item,
-                Content::Scenario(_) | Content::Ship(_) | Content::Station(_)
-            ) {
-                renames.insert(item.id().to_string(), format!("{new_prefix}{tail}"));
-            }
+        // A scenario takes its id above, and a design it owns follows it.
+        let owned = data
+            .scenarios()
+            .any(|scenario| owned_node(scenario.id.as_str(), item.id()).is_some());
+        if matches!(item, AssetDraft::Scenario(_)) || owned {
+            continue;
+        }
+        let (old, new) = (
+            id_prefix(namespace_of(of), item.kind()),
+            id_prefix(namespace, item.kind()),
+        );
+        if let Some(tail) = item.id().strip_prefix(&old) {
+            renames.insert(item.id().to_string(), format!("{new}{tail}"));
         }
     }
     renames
-}
-
-/// The designs of an old save that still stand bare, each with the id a copy
-/// gives it. Apart from [`copy_renames`] because the old layout gave a spawn and
-/// its design one id: a whole-leaf rewrite would move the spawn and everything
-/// the script calls it, too.
-fn bare_design_renames(
-    data: &ProjectData,
-    of: &str,
-    renames: &HashMap<String, String>,
-) -> HashMap<String, String> {
-    let Some(to) = renames.get(of).filter(|_| is_old_save(of, data)) else {
-        return HashMap::new();
-    };
-    let owned = format!("{of}.");
-    data.items()
-        .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
-        .filter(|item| !item.id().starts_with(&owned))
-        .map(|item| (item.id().to_string(), format!("{to}.{}", item.id())))
-        .collect()
-}
-
-/// `item` with the bare designs `bare` names moved: its own id, and each design
-/// it spawns.
-fn with_bare_designs_moved(
-    item: &Content,
-    bare: &HashMap<String, String>,
-) -> Result<Content, String> {
-    let mut item = map_prototype_refs(item, &|id| bare.get(id).cloned())?;
-    match &mut item {
-        Content::Ship(ship) => {
-            if let Some(to) = bare.get(ship.id.as_str()) {
-                ship.id = to.as_str().into();
-            }
-        }
-        Content::Station(station) => {
-            if let Some(to) = bare.get(station.id.as_str()) {
-                station.id = to.as_str().into();
-            }
-        }
-        _ => {}
-    }
-    Ok(item)
 }
 
 /// Whether the manifest of `data` names the file `path` beyond its content, or
@@ -199,8 +309,8 @@ fn renamed(leaf: &str, renames: &HashMap<String, String>) -> Option<String> {
     }
     let (scenario, node) = renames
         .keys()
-        .find_map(|from| Some((from, leaf.strip_prefix(from)?.strip_prefix('.')?)))?;
-    Some(format!("{}.{node}", renames[scenario]))
+        .find_map(|from| Some((from, owned_node(from, leaf)?)))?;
+    Some(design_id(&renames[scenario], node))
 }
 
 /// `data` under new content ids, for a mod with its own namespace.
@@ -211,7 +321,6 @@ pub(crate) fn renamed_copy(
     name: &str,
 ) -> Result<ProjectData, String> {
     let renames = copy_renames(data, of, namespace);
-    let bare = bare_design_renames(data, of, &renames);
     let mut copy = data.clone();
     copy.meta.name = name.to_string();
     copy.open = copy.open.as_ref().map(|open| OpenAsset {
@@ -220,8 +329,7 @@ pub(crate) fn renamed_copy(
     });
     for file in &mut copy.files {
         for item in &mut file.items {
-            let moved = map_strings_and_keys(item, &|leaf| renamed(leaf, &renames))?;
-            *item = Arc::new(with_bare_designs_moved(&moved, &bare)?);
+            *item = Arc::new(map_strings_and_keys(item, &|leaf| renamed(leaf, &renames))?);
         }
     }
     Ok(copy)
@@ -263,8 +371,9 @@ mod native {
 
     use nova_assets::{
         mod_cache::prelude::{
-            install_local, list_mod_files, mod_file_modified, read_index, read_mod_file,
-            remove_index_record, remove_mod, remove_mod_files, store_mod_files,
+            install_editor_project, list_mod_files, mod_file_modified, package_namespace,
+            read_index, read_mod_file, remove_index_record, remove_mod, remove_mod_files,
+            store_mod_files,
         },
         persist,
     };
@@ -295,7 +404,6 @@ mod native {
             .ok_or_else(|| format!("{} is missing", record.bundle))?;
         let manifest = parse_manifest(&bytes).map_err(|error| error.to_string())?;
         let data = project_of(manifest, |path| read_mod_file(id, path))?;
-        let migrate = is_old_save(id, &data).then(|| id.to_string());
         let data = Arc::new(data);
         Ok(ModProject {
             id: Some(id.to_string()),
@@ -303,7 +411,6 @@ mod native {
             bundle: record.bundle,
             on_disk: Some(Arc::clone(&data)),
             data,
-            migrate,
             seed: None,
         })
     }
@@ -311,7 +418,7 @@ mod native {
     /// Write `project`: every content file that changed, the manifest, and the
     /// index record. A file no edit touched keeps its bytes, comments and all.
     ///
-    /// Content, then manifest, then index, so a failed write never leaves a
+    /// Content files, then manifest, then index, so a failed write never leaves a
     /// manifest naming a file that is not there.
     pub(crate) fn write_project(project: &ModProject) -> Result<(), String> {
         let id = project
@@ -323,12 +430,18 @@ mod native {
         let mut files = Vec::new();
         for file in &project.data.files {
             if !project.file_is_written(file) {
-                files.push((file.path.clone(), file_bytes(file)?));
+                files.push((file.path.clone(), file_bytes(&project.data, file)?));
             }
         }
         files.push((project.bundle.clone(), manifest.into_bytes()));
-        install_local(id, &project.data.meta.version, &project.bundle, &files)
-            .map_err(|error| error.to_string())
+        install_editor_project(
+            id,
+            &package_namespace(&project.namespace),
+            &project.data.meta.version,
+            &project.bundle,
+            &files,
+        )
+        .map_err(|error| error.to_string())
     }
 
     /// Write `data` as the new mod `id`: its content under a manifest of its own,
@@ -339,7 +452,7 @@ mod native {
             serialize_manifest(&manifest_of(data)).map_err(|error| format!("manifest: {error}"))?;
         let mut files = Vec::new();
         for file in &data.files {
-            files.push((file.path.clone(), file_bytes(file)?));
+            files.push((file.path.clone(), file_bytes(data, file)?));
         }
         for path in list_mod_files(from) {
             if !is_declared(data, &path) || files.iter().any(|(held, _)| *held == path) {
@@ -350,7 +463,14 @@ mod native {
             files.push((path, bytes));
         }
         files.push((bundle.clone(), manifest.into_bytes()));
-        install_local(id, &data.meta.version, &bundle, &files).map_err(|error| error.to_string())
+        install_editor_project(
+            id,
+            &package_namespace(namespace_of(id)),
+            &data.meta.version,
+            &bundle,
+            &files,
+        )
+        .map_err(|error| error.to_string())
     }
 
     /// Copy one binary file into the mod `id`.

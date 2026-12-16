@@ -3,9 +3,8 @@ use std::sync::LazyLock;
 use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
-        CivilizationId, ClusterType, CraftTierType, ItemRoleType, JobOfferRule, PriceClamp,
-        PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchMoveType,
-        ResearchNodeDesign, RestockRule, ScarcityRule, WorkerRunType,
+        CivilizationId, ClusterType, RecipeOutput, ResearchEffectType, ResearchMoveType,
+        ResearchNodeDesign, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -27,48 +26,28 @@ fn rule() -> StationEconomyRule {
         unload_seconds: 60.0,
         worker_cruise_mps: 100.0,
         unkept_target: 50,
-        slot_prices_cr: vec![10_000, 15_000, 25_000],
+        slot_prices_cr: [10_000, 15_000, 25_000],
     }
 }
 
-/// A flat table: every factor one, a market buys up to three times its
-/// target.
-fn table() -> PriceTable {
-    let one = PriceFactor { ask: 1.0, bid: 1.0 };
-    PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: one,
-            glut: one,
-            glut_share: 3.0,
-            unkept: one,
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_000.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: rule(),
-        clusters: Vec::new(),
-        roles: Vec::new(),
-    }
+/// Use the equilibrium midpoint independent of stock.
+fn pricing() -> GamePricingConsts {
+    let mut pricing = GamePricingConsts::default();
+    pricing.0.scarcity_curve = 0.0;
+    pricing.0.bid_ask_spread = 0.0;
+    pricing
 }
 
 fn iron() -> ItemDesignId {
-    ItemRoleType::IronOre.into()
+    "base/IronOre".into()
 }
 
 fn stone() -> ItemDesignId {
-    ItemRoleType::StoneOre.into()
+    "base/StoneOre".into()
 }
 
 fn rounds() -> ItemDesignId {
-    ItemRoleType::PdcRound.into()
+    "base/PdcRound".into()
 }
 
 /// One iron ore and one stone ore make 100 PDC rounds in 90 s.
@@ -76,10 +55,8 @@ fn rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
         inputs: vec![(iron(), 1), (stone(), 1)],
-        output: (rounds(), 100),
-        duration_secs: 90.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(90.0),
     }
 }
 
@@ -103,7 +80,6 @@ fn market(target: &[(ItemDesignId, u32)]) -> TraderMarket {
             node: [0, 0, 0],
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
-        profile: None,
         target: target.iter().cloned().collect(),
     }
 }
@@ -155,12 +131,13 @@ fn a_run_starts_only_on_a_balance_that_covers_the_fee_and_a_short_one_puts_the_b
 fn a_frozen_miner_pays_one_fee_per_run_and_brings_each_load_home() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
@@ -194,12 +171,13 @@ fn a_frozen_miner_pays_one_fee_per_run_and_brings_each_load_home() {
 fn a_frozen_miner_whose_balance_runs_short_goes_idle_and_is_reported_once() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
@@ -243,12 +221,13 @@ fn a_frozen_miner_whose_balance_runs_short_goes_idle_and_is_reported_once() {
 fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
     let items = test_items();
     let recipes = GameRecipes::new([rounds_recipe()]);
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(0.0);
     ledger.slots[0].make = Some(rounds_recipe().id);
@@ -318,18 +297,17 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
     let stone_rounds = RecipeDesign {
         id: RecipeDesignId::from("test/stone_rounds"),
         inputs: vec![(stone(), 1)],
-        output: (rounds(), 10),
-        duration_secs: 60.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 10),
+        duration_secs: Some(60.0),
     };
     let recipes = GameRecipes::new([rounds_recipe(), stone_rounds.clone()]);
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(0.0);
     ledger.slots.push(ProductionSlot::default());
@@ -406,30 +384,32 @@ fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u3
     assert_eq!(rule.next_slot_price_cr(ledger.slots.len()), Some(55_000));
 
     let top = StationEconomyRule {
-        slot_prices_cr: vec![u32::MAX - 1, u32::MAX],
+        slot_prices_cr: [u32::MAX - 2, u32::MAX - 1, u32::MAX],
         ..rule
     };
     let mut balance = u32::MAX;
     let mut ledger = StationLedger::open(0.0);
-    ledger.slots = vec![ProductionSlot::default(); 3];
+    assert_eq!(top.next_slot_price_cr(3), Some(u32::MAX));
+    ledger.slots = vec![ProductionSlot::default(); 4];
     assert_eq!(top.next_slot_price_cr(ledger.slots.len()), None);
     assert!(
         buy_slot(&mut ledger, &mut balance, &top, u32::MAX).is_err(),
         "a price past u32 refuses and never wraps"
     );
-    assert_eq!((ledger.slots.len(), balance), (3, u32::MAX));
+    assert_eq!((ledger.slots.len(), balance), (4, u32::MAX));
 }
 
 #[test]
 fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(10.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
@@ -459,7 +439,7 @@ fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
 fn quick_rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/quick_pdc_round"),
-        duration_secs: 8.0,
+        duration_secs: Some(8.0),
         ..rounds_recipe()
     }
 }
@@ -524,12 +504,13 @@ fn a_live_station_makes_each_batch_when_its_duration_ends() {
 fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
     let items = test_items();
     let recipes = GameRecipes::new([quick_rounds_recipe()]);
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let open = || {
         let mut ledger = StationLedger::open(0.0);
@@ -585,7 +566,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
 fn a_settle_with_a_clock_that_ran_backwards_panics() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let mut ledger = StationLedger::open(100.0);
     settle_ledger(
         &mut ledger,
@@ -600,7 +581,8 @@ fn a_settle_with_a_clock_that_ran_backwards_panics() {
             items: &items,
             recipes: &recipes,
             tree: &NO_TREE,
-            table: &table,
+            pricing: &pricing,
+            economy: &rule(),
         },
         SettleModeType::Live,
     );
@@ -610,15 +592,16 @@ fn a_settle_with_a_clock_that_ran_backwards_panics() {
 fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_market() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     // The station keeps 5 iron and 10 rations; it holds 25 iron and none.
-    let rations: ItemDesignId = ItemRoleType::Rations.into();
+    let rations: ItemDesignId = "base/Rations".into();
     let mut ledger = StationLedger::open(0.0);
     ledger.keep = BTreeMap::from([(iron(), 5), (rations.clone(), 10)]);
     ledger.markets.insert(
@@ -653,14 +636,16 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
         SettleModeType::Frozen,
     );
 
-    // The market takes up to 3 x 10 iron; the station sells its 20 over
-    // KEEP at 12 cr, then buys 10 rations at 8 cr.
+    // With no scarcity or spread, the ask is the anchor and the bid is
+    // one credit lower. The station sells 20 iron above KEEP.
+    let sold = 20 * u64::from(items.design(&iron()).anchor_cr().unwrap() - 1);
+    let bought = 10 * u64::from(items.design(&rations).anchor_cr().unwrap());
     assert_eq!(report.runs, 1);
     assert_eq!(station.count(&iron()), 5);
     assert_eq!(station.count(&rations), 10);
-    assert_eq!(report.sold_cr, 240);
-    assert_eq!(report.bought_cr, 80);
-    assert_eq!(credits, 1_000 - FEE + 240 - 80);
+    assert_eq!(report.sold_cr, sold);
+    assert_eq!(report.bought_cr, bought);
+    assert_eq!(u64::from(credits), 1_000 - u64::from(FEE) + sold - bought);
     let memory = &ledger.markets[&market_id()];
     assert_eq!(memory.stock.get(&iron()), Some(&20));
     assert_eq!(memory.stock.get(&rations), Some(&10));
@@ -673,16 +658,17 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
 fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     // The list holds iron at 5 only. The station holds 25 iron and 30
     // stone; the market keeps both and holds 20 rations.
-    let rations: ItemDesignId = ItemRoleType::Rations.into();
+    let rations: ItemDesignId = "base/Rations".into();
     let mut ledger = StationLedger::open(0.0);
     ledger.keep = BTreeMap::from([(iron(), 5)]);
     ledger.markets.insert(
@@ -742,12 +728,13 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
 fn a_run_in_flight_at_the_thaw_yields_at_once() {
     let items = test_items();
     let recipes = GameRecipes::default();
-    let table = table();
+    let pricing = pricing();
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
         tree: &NO_TREE,
-        table: &table,
+        pricing: &pricing,
+        economy: &rule(),
     };
     let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
@@ -788,14 +775,15 @@ fn a_transfer_moves_credits_both_ways_and_refuses_an_overdraft_whole() {
     assert_eq!((player, station, full), (600, 0, u32::MAX));
 }
 
-/// An app with the ledger systems, the test catalog, the flat table and a
+/// An app with the ledger systems, the test catalog, fixed pricing and a
 /// clock at `now`.
 fn ledger_app(now: f64) -> App {
     let mut app = App::new();
     app.insert_resource(WorldClock { play_seconds: now });
     app.insert_resource(test_items());
+    app.insert_resource(nova_gameplay::test_support::test_asteroid_world());
     app.insert_resource(GameRecipes::new([rounds_recipe()]));
-    app.insert_resource(GamePriceTable(table()));
+    app.insert_resource(pricing());
     build(&mut app);
     app
 }
@@ -1183,7 +1171,7 @@ fn assign_homes_an_own_fleet_ship_on_its_run_and_refuses_the_rest_unchanged() {
 fn a_miner_s_site_is_the_station_s_nearest_rock_in_reach() {
     let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
     let at = |x: f32| Meters3::new(x, 0.0, 0.0);
-    let stone = ItemDesignId::from(ItemRoleType::StoneOre);
+    let stone = ItemDesignId::from("base/StoneOre");
     let reach = crate::clusters::STATION_ROCK_REACH.get();
     let rocks = [
         (rock(3), at(-2_000.0), stone.clone()),
@@ -1213,9 +1201,9 @@ fn a_miner_set_to_an_ore_cuts_only_its_nearest_rock_of_that_ore() {
     let rock = |index: u32| GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", index);
     let at = |x: f32| Meters3::new(x, 0.0, 0.0);
     let (stone, iron, ice) = (
-        ItemDesignId::from(ItemRoleType::StoneOre),
-        ItemDesignId::from(ItemRoleType::IronOre),
-        ItemDesignId::from(ItemRoleType::WaterIce),
+        ItemDesignId::from("base/StoneOre"),
+        ItemDesignId::from("base/IronOre"),
+        ItemDesignId::from("base/WaterIce"),
     );
     let reach = crate::clusters::STATION_ROCK_REACH.get();
     let rocks = [
@@ -1573,7 +1561,7 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     app.world_mut().spawn((
         GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "rock", 5),
         AsteroidMarker,
-        AsteroidKind(nova_scenario::prelude::KIND_METAL.into()),
+        AsteroidDesignId::from("base/metal"),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     app.update();
@@ -1682,7 +1670,7 @@ fn move_keeps_a_miner_s_ore_where_the_new_station_reaches_it_and_idles_it_elsewh
         app.world_mut().spawn((
             rock(index),
             AsteroidMarker,
-            AsteroidKind(kind.into()),
+            AsteroidDesignId(format!("base/{kind}")),
             place(x),
         ));
     }
@@ -2027,8 +2015,6 @@ fn ship_of(app: &mut App, id: &GeneratedBodyId) -> Entity {
 /// Each load then takes the next change.
 #[test]
 fn every_assignment_and_job_change_saves_and_loads_exactly() {
-    use nova_scenario::prelude::KIND_METAL;
-
     let other = other_station_id(1);
     let mut app = ledger_app(0.0);
     spawn_owned_station(&mut app, station_id(), 0);
@@ -2116,7 +2102,7 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
     app.world_mut().spawn((
         iron_rock.clone(),
         AsteroidMarker,
-        AsteroidKind(KIND_METAL.into()),
+        AsteroidDesignId::from("base/metal"),
         GlobalTransform::from_translation(Meters3::new(2_000.0, 0.0, 0.0).to_engine()),
     ));
     send(
@@ -2172,26 +2158,27 @@ fn research_node(
         id: ResearchNodeDesignId::from(id),
         name: id.to_string(),
         about: format!("{id} for tests."),
-        tier: CraftTierType::T1,
         needs: needs
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
             .collect(),
-        units,
-        unit_secs,
-        packs: if needs.is_empty() {
-            BTreeMap::new()
+        costs: if needs.is_empty() {
+            Vec::new()
         } else {
-            [(pack(), 1)].into()
+            vec![nova_gameplay::prelude::ResearchCostLine {
+                item: pack(),
+                count: units,
+                duration_secs: unit_secs,
+            }]
         },
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
+        repeat_scale: None,
     }
 }
 
 fn pack() -> ItemDesignId {
-    ItemDesignId::from("ResearchPack")
+    ItemDesignId::from("base/ResearchPack")
 }
 
 /// The root; Torpedo bays, 3 units of 25 s, opens the `torpedo_bay`
@@ -2199,17 +2186,14 @@ fn pack() -> ItemDesignId {
 /// recipe's time; T2 needs both.
 fn research_tree() -> GameResearchTree {
     GameResearchTree::new([
-        research_node(
-            "t1_core",
-            &[],
-            (0, 0.0),
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-        ),
+        research_node("t1_core", &[], (0, 0.0), vec![]),
         research_node(
             "torpedo_bays",
             &["t1_core"],
             (3, 25.0),
-            vec![ResearchEffectType::UnlockSection("torpedo_bay".into())],
+            vec![ResearchEffectType::UnlockRecipe(
+                "fixture/assemble_torpedo_bay".into(),
+            )],
         ),
         research_node(
             "line_speed_1",
@@ -2220,12 +2204,7 @@ fn research_tree() -> GameResearchTree {
                 percent: -10,
             }],
         ),
-        research_node(
-            "t2",
-            &["torpedo_bays", "line_speed_1"],
-            (2, 30.0),
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T2)],
-        ),
+        research_node("t2", &["torpedo_bays", "line_speed_1"], (2, 30.0), vec![]),
     ])
 }
 
@@ -2241,6 +2220,12 @@ fn held(ids: &[&str]) -> StationResearch {
 /// root.
 fn research_app() -> App {
     let mut app = ledger_app(0.0);
+    let recipe =
+        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("base/Panel", 1)]);
+    app.world_mut()
+        .resource_mut::<GameRecipes>()
+        .0
+        .insert(recipe.id.clone(), recipe);
     app.insert_resource(research_tree());
     app.insert_resource(PlayerResearch::new(&research_tree(), &[]));
     app
@@ -2312,7 +2297,11 @@ fn research_player(app: &mut App, packs: u32) -> Entity {
 #[test]
 fn the_player_researches_from_the_controlled_hold_and_every_owned_station_gains_the_node() {
     let mut app = research_app();
-    app.insert_resource(GameRecipes::new([quick_rounds_recipe()]));
+    let recipe = quick_rounds_recipe();
+    app.world_mut()
+        .resource_mut::<GameRecipes>()
+        .0
+        .insert(recipe.id.clone(), recipe);
     let station = research_station(&mut app, station_id(), &["t1_core"], 10);
     let yard = research_station(&mut app, yard_id(), &["t1_core", "line_speed_1"], 10);
     let ship = research_player(&mut app, 10);
@@ -2327,15 +2316,15 @@ fn the_player_researches_from_the_controlled_hold_and_every_owned_station_gains_
     assert_eq!(player(&app).queue, [node("torpedo_bays")]);
 
     run_to(&mut app, 74.75);
-    assert_eq!(player(&app).units[&node("torpedo_bays")], 2);
+    assert_eq!(player(&app).progress[&node("torpedo_bays")][&pack()], 2);
     assert_eq!(packs_at(&app, ship), 8, "a unit eats its pack at its end");
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
 
     run_to(&mut app, 75.0);
     let research = player(&app);
     assert!(research.queue.is_empty());
-    assert!(research.units.is_empty(), "a done node keeps no units");
-    assert_eq!(research.banked_seconds, 0.0);
+    assert!(research.progress.is_empty(), "a done node keeps no units");
+    assert!(research.head_banked.is_empty());
     assert_eq!(research.done, held(&["t1_core", "torpedo_bays"]).0);
     assert_eq!(packs_at(&app, ship), 7);
     for (entity, own) in [
@@ -2377,8 +2366,8 @@ fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold(
     );
     run_to(&mut app, 30.0);
     let before = player(&app);
-    assert_eq!(before.units[&node("torpedo_bays")], 1);
-    assert_eq!(before.banked_seconds, 5.0);
+    assert_eq!(before.progress[&node("torpedo_bays")][&pack()], 1);
+    assert_eq!(before.head_banked.get(&pack()).copied(), Some(5.0));
 
     app.world_mut()
         .entity_mut(ship)
@@ -2389,11 +2378,8 @@ fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold(
     app.update();
     let after = player(&app);
     assert_eq!(after.queue, before.queue, "the Switch moves no queue");
-    assert_eq!(after.units, before.units);
-    assert_eq!(
-        after.banked_seconds, before.banked_seconds,
-        "nor the banked time"
-    );
+    assert_eq!(after.progress, before.progress);
+    assert_eq!(after.head_banked, before.head_banked, "nor the banked time");
 
     run_to(&mut app, 74.75);
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
@@ -2489,11 +2475,14 @@ fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() 
     let research = player(&app);
     assert_eq!(research.queue, [node("line_speed_1")]);
     assert_eq!(
-        research.units[&node("torpedo_bays")],
+        research.progress[&node("torpedo_bays")][&pack()],
         2,
         "Cancel keeps the units"
     );
-    assert_eq!(research.banked_seconds, 0.0, "the new head starts afresh");
+    assert!(
+        research.head_banked.is_empty(),
+        "the new head starts afresh"
+    );
     assert_eq!(packs_at(&app, ship), 8);
 
     send_research(&mut app, [research_cmd("torpedo_bays")]);
@@ -2517,14 +2506,18 @@ fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() 
 #[test]
 fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units() {
     let tree = GameResearchTree::new([
-        research_node(
-            "t1_core",
-            &[],
-            (0, 0.0),
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-        ),
+        research_node("t1_core", &[], (0, 0.0), vec![]),
         ResearchNodeDesign {
             repeats: true,
+            repeat_scale: Some(nova_gameplay::nova_lang::ast::Expr::Binary {
+                lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(1.0)),
+                op: nova_gameplay::nova_lang::ast::BinaryOp::Add,
+                rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Binary {
+                    lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(5.0)),
+                    op: nova_gameplay::nova_lang::ast::BinaryOp::Mul,
+                    rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Var("level".into())),
+                }),
+            }),
             ..research_node(
                 "speed",
                 &["t1_core"],
@@ -2558,14 +2551,14 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
     );
 
     run_to(&mut app, 54.75);
-    assert_eq!(player(&app).units[&node("speed")], 5);
+    assert_eq!(player(&app).progress[&node("speed")][&pack()], 5);
     assert_eq!(player(&app).level(&node("speed")), 1);
     run_to(&mut app, 55.0);
     let research = player(&app);
     assert_eq!(research.levels, BTreeMap::from([(node("speed"), 1)]));
     assert_eq!(research.level(&node("speed")), 2);
     assert!(research.queue.is_empty());
-    assert!(research.units.is_empty());
+    assert!(research.progress.is_empty());
     assert_eq!(packs_at(&app, ship), 10 - 1 - 6);
 }
 
@@ -2583,8 +2576,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     );
     run_to(&mut app, 35.0);
     let research = player(&app);
-    assert_eq!(research.units[&node("torpedo_bays")], 1);
-    assert_eq!(research.banked_seconds, 10.0);
+    assert_eq!(research.progress[&node("torpedo_bays")][&pack()], 1);
+    assert_eq!(research.head_banked.get(&pack()).copied(), Some(10.0));
 
     send_research(
         &mut app,
@@ -2595,8 +2588,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     );
     let research = player(&app);
     assert_eq!(research.queue, [node("line_speed_1"), node("torpedo_bays")]);
-    assert_eq!(research.banked_seconds, 0.0);
-    assert_eq!(research.units[&node("torpedo_bays")], 1);
+    assert!(research.head_banked.is_empty());
+    assert_eq!(research.progress[&node("torpedo_bays")][&pack()], 1);
 
     run_to(&mut app, 45.0);
     send_research(
@@ -2613,7 +2606,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
         "Down on the last node has no place to go"
     );
     assert_eq!(
-        research.banked_seconds, 10.0,
+        research.head_banked.get(&pack()).copied(),
+        Some(10.0),
         "a refused move keeps the clock"
     );
 }
@@ -2628,17 +2622,12 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
     let tree = research_tree();
     let fast = held(&["t1_core", "line_speed_1"]);
     let plain = held(&["t1_core"]);
-    let station_recipe = RecipeDesign {
-        station_fee_cr: 0,
-        ..rounds_recipe()
-    };
+    let station_recipe = RecipeDesign { ..rounds_recipe() };
     let ore_plate = RecipeDesign {
         id: RecipeDesignId::from("test/iron_plate"),
         inputs: vec![(iron(), 2)],
-        output: (ItemDesignId::from("IronPlate"), 1),
-        duration_secs: 10.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(ItemDesignId::from("base/IronPlate"), 1),
+        duration_secs: Some(10.0),
     };
     let seconds = |recipe: &RecipeDesign, set: &BTreeSet<ResearchNodeDesignId>| {
         CraftSpeed::from_research(&tree, set, &BTreeMap::new())
@@ -2656,10 +2645,9 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         done: fast.0.clone(),
         ..PlayerResearch::new(&tree, &[])
     };
-    let torpedo = tree.get(&node("torpedo_bays")).unwrap();
     assert_eq!(
-        player.unit_secs(&tree, torpedo),
-        25.0,
-        "a unit still takes 25 s"
+        player.node_left_secs(0.0, &tree, &node("torpedo_bays"), None),
+        75.0,
+        "three units still take 75 s"
     );
 }

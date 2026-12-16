@@ -17,16 +17,14 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*, ui_widgets::Activate};
 use nova_assets::{
+    draft::prelude::AssetDraft,
     items::{item_pack_faults, ItemPack},
-    merge_bundles,
+    merge_draft_bundles,
     mod_cache::prelude::is_safe_id,
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
-use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, ResearchNodeDesign,
-};
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_gameplay::prelude::{GameItems, GameRecipes, GameResearchTree, ResearchNodeDesign};
+use nova_modding::prelude::BASE_MOD_ID;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{FactionPaletteConfig, GameStyles, SectionConfig};
 use nova_training::prelude::{lint_lessons, LessonSeverity};
@@ -146,16 +144,32 @@ fn lint_judged(
     own: &str,
     data: &ProjectData,
     packs: &[VisiblePack],
-    judged: impl Fn(&Content) -> bool,
+    judged: impl Fn(&AssetDraft) -> bool,
 ) -> Vec<Problem> {
-    let own_items: Vec<&Content> = data.items().collect();
-    let lists: Vec<Vec<&Content>> = packs
+    let own_items: Vec<&AssetDraft> = data.items().collect();
+    let lists: Vec<Vec<&AssetDraft>> = packs
         .iter()
-        .map(|pack| pack.items.clone())
+        .map(|pack| pack.contents())
         .chain(std::iter::once(own_items.clone()))
         .collect();
-    let outcome = merge_bundles(lists.iter().map(|items| items.iter().copied()));
+    let outcome = merge_draft_bundles(lists.iter().map(|items| items.iter().copied()));
     let mut found: Vec<Problem> = outcome.conflicts.iter().map(error).collect();
+    for rules in packs
+        .iter()
+        .map(|pack| pack.hull_repairs.clone())
+        .chain(std::iter::once(data.hull_repairs().collect()))
+    {
+        let mut seen = HashSet::new();
+        for rule in rules {
+            let id = super::hull_repair_id(rule);
+            if !seen.insert(id) {
+                found.push(error(format!(
+                    "hull repair id '{id}' appears more than once in one bundle; \
+                     keeping the first, skipping the duplicate"
+                )));
+            }
+        }
+    }
 
     let sections = KnownSections::from_configs(outcome.sections.iter());
     let ships = KnownShipDesigns::from_configs(outcome.ships.iter());
@@ -184,21 +198,31 @@ fn lint_judged(
         outcome.stations.iter().map(|station| &station.design),
     );
     let styles = GameStyles::new(outcome.styles.clone(), outcome.palettes.clone());
-    let profiles = GameTradeProfiles(
-        outcome
-            .trade_profiles
+    let own_asteroids = data.files.iter().flat_map(|file| file.kept.iter());
+    let asteroids = KnownAsteroidDesigns::new(
+        packs
             .iter()
-            .map(|profile| (profile.id.clone(), profile.clone()))
-            .collect(),
+            .flat_map(|pack| pack.asteroids.iter().copied())
+            .chain(own_asteroids.filter_map(|decl| match decl {
+                nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
+                _ => None,
+            }))
+            .map(|asteroid| (asteroid.id.as_str().into(), asteroid.kind.as_str().into())),
     );
-
     let mut issues: Vec<LintIssue> = Vec::new();
-    let mut tables = 0;
     for item in own_items.iter().filter(|item| judged(item)) {
         match item {
-            Content::Section(config) => {
+            AssetDraft::Section(config) => {
                 issues.extend(lint_section_config(config, own));
-                issues.extend(lint_section_recipe(config, &items, own));
+                issues.extend(lint_section_recipe(
+                    config,
+                    recipes.section_recipe(&config.base.id),
+                    &items,
+                    nova_gameplay::prelude::GameSalvageConsts::default()
+                        .0
+                        .default_strip_yield as f32,
+                    own,
+                ));
                 issues.extend(lint_section_requirements(
                     config,
                     &recipes,
@@ -206,7 +230,7 @@ fn lint_judged(
                     own,
                 ));
             }
-            Content::Scenario(scenario) => issues.extend(lint_scenario(
+            AssetDraft::Scenario(scenario) => issues.extend(lint_scenario(
                 scenario,
                 &sections,
                 &ships,
@@ -214,10 +238,10 @@ fn lint_judged(
                 &scenario_ids,
                 &items,
                 &styles,
-                &profiles,
+                &asteroids,
             )),
-            Content::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
-            Content::Style(style) => {
+            AssetDraft::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
+            AssetDraft::Style(style) => {
                 if let Err(faults) = style.compile_greebles() {
                     found.extend(
                         faults
@@ -226,70 +250,63 @@ fn lint_judged(
                     );
                 }
             }
-            Content::Palette(palette) => found.extend(
+            AssetDraft::Palette(palette) => found.extend(
                 palette
-                    .faults(&styles)
+                    .faults()
                     .iter()
                     .map(|fault| error(format!("palette {}: {fault}", palette.id))),
             ),
-            Content::Ship(ship) => issues.extend(lint_ship_design_config(
+            AssetDraft::Ship(ship) => issues.extend(lint_ship_design_config(
                 ship,
                 &sections,
                 &items,
-                &styles,
                 ship.id.as_str(),
             )),
-            Content::Station(station) => issues.extend(lint_station_design(
-                station.id.as_str(),
-                &station.design,
-                &sections,
-                &items,
-                &styles,
-                &research,
-                station.id.as_str(),
-            )),
-            Content::StartRole(role) => issues.extend(lint_start_role(
+            // Project data holds no station design: RON refuses the kind and
+            // the `.nova` lift keeps a station a declaration.
+            AssetDraft::Station(_) => {}
+            AssetDraft::StartRole(role) => issues.extend(lint_start_role(
                 role,
                 &ships,
                 &sections,
                 &items,
+                &styles,
                 &research,
                 role.id.as_str(),
+                |id| outcome.job_designs.contains_key(id),
             )),
-            Content::TradeProfile(profile) => found.extend(
-                trade_profile_faults(profile, &items)
+            AssetDraft::Job(job) => found.extend(job.faults(&items).into_iter().map(error)),
+            AssetDraft::Cargo(profile) => found.extend(
+                nova_assets::items::cargo_faults(profile, &items)
                     .into_iter()
-                    .map(|fault| error(format!("trade profile {}: {fault}", profile.id))),
+                    .map(|fault| error(format!("cargo {}: {fault}", profile.id))),
             ),
-            Content::PriceTable(table) => {
-                tables += 1;
-                found.extend(price_table_faults(table).into_iter().map(error));
-            }
-            Content::UiTheme(theme) => found.extend(
+            AssetDraft::UiTheme(theme) => found.extend(
                 lint_theme(theme, &outcome.ui_themes)
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
             ),
-            // The item rule judges recipes, consumables, research packs and
+            // The item rule judges recipes and
             // nodes, encounters and music tracks with every visible pack.
-            Content::Lesson(_)
-            | Content::Item(_)
-            | Content::Recipe(_)
-            | Content::Consumable(_)
-            | Content::ResearchPack(_)
-            | Content::ResearchNode(_)
-            | Content::Encounter(_)
-            | Content::MusicTrack(_) => {}
+            // A presentation is judged against the `.nova` section it dresses,
+            // which the editor does not compile: `content lint` and the load
+            // judge it.
+            AssetDraft::SectionPresentation(_)
+            | AssetDraft::AsteroidPresentation(_)
+            | AssetDraft::ShipPresentation(_)
+            | AssetDraft::Lesson(_)
+            | AssetDraft::Item(_)
+            | AssetDraft::Recipe(_)
+            | AssetDraft::ResearchNode(_)
+            | AssetDraft::Encounter(_)
+            | AssetDraft::MusicTrack(_) => {}
         }
-    }
-    if tables > 1 {
-        found.push(error("a mod may state one price table"));
     }
     let lessons = own_items
         .iter()
         .filter(|item| judged(item))
         .filter_map(|item| match item {
-            Content::Lesson(lesson) => Some(lesson),
+            AssetDraft::Lesson(lesson) => Some(lesson),
             _ => None,
         });
     found.extend(
@@ -304,6 +321,30 @@ fn lint_judged(
         LintSeverity::Error => error(issue.message),
         LintSeverity::Warn => warning(issue.message),
     }));
+    let mut effective_uses = std::collections::BTreeMap::new();
+    let mut merge_uses = |pack: &str, rules: &[(&str, &nova_lang::ast::EventHandler)]| {
+        let mut seen = HashSet::new();
+        for (id, handler) in rules {
+            if seen.insert(*id) {
+                effective_uses.insert((*id).to_owned(), (pack == own, (*handler).clone()));
+            } else {
+                found.push(error(format!("consumable id '{id}' appears more than once in one bundle; keeping the first, skipping the duplicate")));
+            }
+        }
+    };
+    for pack in packs {
+        merge_uses(pack.id, &pack.item_uses);
+    }
+    merge_uses(own, &data.item_uses().collect::<Vec<_>>());
+    for (_, (local, handler)) in effective_uses {
+        if local {
+            if let Err(faults) = nova_lang::compile::compile_item_use(&handler, |id| {
+                items.get(&id.as_str().into()).is_some()
+            }) {
+                found.extend(faults.into_iter().map(|fault| error(fault.to_string())));
+            }
+        }
+    }
     found.extend(item_findings(own, data, packs));
     found
 }
@@ -312,11 +353,11 @@ fn lint_judged(
 /// its catalog has that the catalog without it does not. A generator-only fault
 /// reaches the player as a world that does not arm, so it is said here.
 fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Problem> {
-    let sections_of = |items: &[&Content]| -> Vec<SectionConfig> {
+    let sections_of = |items: &[&AssetDraft]| -> Vec<SectionConfig> {
         items
             .iter()
             .filter_map(|item| match item {
-                Content::Section(config) => Some(config.as_ref().clone()),
+                AssetDraft::Section(config) => Some(config.as_ref().clone()),
                 _ => None,
             })
             .collect()
@@ -333,14 +374,14 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
         .map(|pack| ShipPartPack {
             id: pack.id.to_string(),
             dependencies: with_base(pack.dependencies, pack.id),
-            sections: sections_of(&pack.items),
+            sections: sections_of(&pack.contents()),
         })
         .collect();
     // The palettes the merge would hold, overlaid last-wins by id: the world
     // arms only over enough of them.
-    let overlay = |palettes: &mut Vec<FactionPaletteConfig>, items: &[&Content]| {
+    let overlay = |palettes: &mut Vec<FactionPaletteConfig>, items: &[&AssetDraft]| {
         for item in items {
-            if let Content::Palette(palette) = item {
+            if let AssetDraft::Palette(palette) = item {
                 match palettes.iter_mut().find(|held| held.id == palette.id) {
                     Some(held) => *held = palette.clone(),
                     None => palettes.push(palette.clone()),
@@ -351,9 +392,9 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     // The research tree the merge would hold, in load order, an override
     // in the place of the node it replaces: its root opens the parts every
     // civilization knows.
-    let overlay_research = |nodes: &mut Vec<ResearchNodeDesign>, items: &[&Content]| {
+    let overlay_research = |nodes: &mut Vec<ResearchNodeDesign>, items: &[&AssetDraft]| {
         for item in items {
-            if let Content::ResearchNode(node) = item {
+            if let AssetDraft::ResearchNode(node) = item {
                 match nodes.iter_mut().find(|held| held.id == node.id) {
                     Some(held) => *held = node.clone(),
                     None => nodes.push(node.clone()),
@@ -364,22 +405,46 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     let mut palettes = Vec::new();
     let mut nodes = Vec::new();
     for pack in packs {
-        overlay(&mut palettes, &pack.items);
-        overlay_research(&mut nodes, &pack.items);
+        overlay(&mut palettes, &pack.contents());
+        overlay_research(&mut nodes, &pack.contents());
     }
-    let faults = |parts: &[ShipPartPack],
-                  palettes: &[FactionPaletteConfig],
-                  nodes: &[ResearchNodeDesign]|
-     -> Vec<String> {
-        ShipPartSnapshot::build(parts, palettes, &GameResearchTree::new(nodes.to_vec()))
-            .err()
-            .into_iter()
-            .flatten()
-            .map(|fault| fault.to_string())
+    let recipes = |items: &[&AssetDraft]| -> Vec<_> {
+        items
+            .iter()
+            .filter_map(|item| match item {
+                AssetDraft::Recipe(recipe) => Some(recipe.clone()),
+                _ => None,
+            })
             .collect()
     };
-    let before = faults(&parts, &palettes, &nodes);
-    let own_items: Vec<&Content> = data.items().collect();
+    let mut recipe_designs: Vec<_> = packs
+        .iter()
+        .flat_map(|pack| recipes(&pack.contents()))
+        .collect();
+    let faults = |parts: &[ShipPartPack],
+                  palettes: &[FactionPaletteConfig],
+                  nodes: &[ResearchNodeDesign],
+                  recipes: &GameRecipes|
+     -> Vec<String> {
+        ShipPartSnapshot::build(
+            parts,
+            palettes,
+            &GameResearchTree::new(nodes.to_vec()),
+            recipes,
+        )
+        .err()
+        .into_iter()
+        .flatten()
+        .map(|fault| fault.to_string())
+        .collect()
+    };
+    let before = faults(
+        &parts,
+        &palettes,
+        &nodes,
+        &GameRecipes::new(recipe_designs.iter().cloned()),
+    );
+    let own_items: Vec<&AssetDraft> = data.items().collect();
     parts.push(ShipPartPack {
         id: own.to_string(),
         dependencies: with_base(&data.meta.dependencies, own),
@@ -387,7 +452,8 @@ fn ship_part_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> V
     });
     overlay(&mut palettes, &own_items);
     overlay_research(&mut nodes, &own_items);
-    faults(&parts, &palettes, &nodes)
+    recipe_designs.extend(recipes(&own_items));
+    faults(&parts, &palettes, &nodes, &GameRecipes::new(recipe_designs))
         .into_iter()
         .filter(|fault| !before.contains(fault))
         .map(error)
@@ -408,7 +474,10 @@ pub(crate) fn asset_findings(own: &str, data: &ProjectData, index: &AssetIndex) 
     let mut found = lint_judged(own, data, &packs, |item| {
         !matches!(
             item,
-            Content::Scenario(_) | Content::Ship(_) | Content::Station(_) | Content::Lesson(_)
+            AssetDraft::Scenario(_)
+                | AssetDraft::Ship(_)
+                | AssetDraft::Station(_)
+                | AssetDraft::Lesson(_)
         )
     });
     found.extend(ship_part_findings(own, data, &packs));
@@ -450,9 +519,9 @@ pub(crate) fn asset_faults(world: &mut World) -> Vec<String> {
 
 /// What the item rule says about `own` beside `packs`.
 fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Problem> {
-    let held: Vec<(&str, &[String], Vec<&Content>)> = packs
+    let held: Vec<(&str, &[String], Vec<&AssetDraft>)> = packs
         .iter()
-        .map(|pack| (pack.id, pack.dependencies, pack.items.clone()))
+        .map(|pack| (pack.id, pack.dependencies, pack.contents()))
         .chain(std::iter::once((
             own,
             data.meta.dependencies.as_slice(),
@@ -467,56 +536,42 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
             items: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Item(design) => Some(design),
+                    AssetDraft::Item(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             recipes: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Recipe(design) => Some(design),
-                    _ => None,
-                })
-                .collect(),
-            consumables: content
-                .iter()
-                .filter_map(|item| match item {
-                    Content::Consumable(design) => Some(design),
-                    _ => None,
-                })
-                .collect(),
-            research_packs: content
-                .iter()
-                .filter_map(|item| match item {
-                    Content::ResearchPack(design) => Some(design),
+                    AssetDraft::Recipe(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             research_nodes: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::ResearchNode(design) => Some(design),
+                    AssetDraft::ResearchNode(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             encounters: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Encounter(design) => Some(design),
+                    AssetDraft::Encounter(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             music_tracks: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::MusicTrack(design) => Some(design),
+                    AssetDraft::MusicTrack(design) => Some(design),
                     _ => None,
                 })
                 .collect(),
             sections: content
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Section(config) => Some(config.as_ref()),
+                    AssetDraft::Section(config) => Some(config.as_ref()),
                     _ => None,
                 })
                 .collect(),
@@ -700,19 +755,17 @@ mod native {
 
     use nova_assets::{
         mod_cache::prelude::{
-            exports_dir, install_local, is_safe_rel_path, list_mod_files, read_mod_file,
-            replace_local,
+            exports_dir, install_editor_project, is_safe_rel_path, list_mod_files,
+            package_namespace, read_mod_file, replace_editor_project,
         },
         mod_refs::prelude::{map_string_leaves, string_leaves},
     };
-    use nova_modding::prelude::{
-        parse_content, parse_manifest, serialize_content, serialize_manifest,
-    };
+    use nova_modding::prelude::{parse_manifest, serialize_manifest};
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
     use super::{
         super::{
-            ids::{is_taken, local_id, project_id},
+            ids::{is_taken, local_id, namespace_of, project_id},
             store::{self, bundle_file, file_bytes, is_declared, manifest_of},
             verbs::{lower_open_document, note, refuse},
             ModProject, PendingMods,
@@ -774,7 +827,7 @@ mod native {
             manifest.into_bytes(),
         )];
         for file in &published.files {
-            files.push((file.path.clone(), file_bytes(file)?));
+            files.push((file.path.clone(), file_bytes(&published, file)?));
         }
         files.extend(other);
         Ok(files)
@@ -915,23 +968,31 @@ mod native {
                 *dep = local;
             }
         }
-        for (path, bytes) in &mut files {
-            if !manifest.content.contains(path) {
-                continue;
-            }
-            let items = parse_content(bytes).map_err(|error| format!("{path}: {error}"))?;
-            let adopted = items
+        // Read as the project it was published from, so a ref in a `.nova`
+        // file comes home as one in a RON file does.
+        let mut data = store::project_of(manifest.clone(), |path| {
+            files
                 .iter()
-                .map(|item| {
-                    map_string_leaves(item, &|leaf| {
-                        let (dep, file) = leaf.strip_prefix(DEP_SCHEME)?.split_once('/')?;
-                        Some(format!("{DEP_SCHEME}{}/{file}", local_dep(dep)?))
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            *bytes = serialize_content(&adopted)
-                .map_err(|error| format!("{path}: {error}"))?
-                .into_bytes();
+                .find(|(held, _)| held == path)
+                .map(|(_, bytes)| bytes.clone())
+        })?;
+        for file in &mut data.files {
+            for item in &mut file.items {
+                let changes = string_leaves(item)
+                    .iter()
+                    .any(|leaf| home_leaf(leaf, &local_dep).is_some());
+                if changes {
+                    *item = Arc::new(map_string_leaves(item, &|leaf| {
+                        home_leaf(leaf, &local_dep)
+                    })?);
+                }
+            }
+        }
+        for file in &data.files {
+            let bytes = file_bytes(&data, file)?;
+            if let Some((_, held)) = files.iter_mut().find(|(path, _)| *path == file.path) {
+                *held = bytes;
+            }
         }
         let bundle = bundle_file(&id);
         let bytes = serialize_manifest(&manifest)
@@ -944,6 +1005,12 @@ mod native {
             bundle,
             files,
         })
+    }
+
+    /// `leaf` as a ref into the local mod a published dependency adopts as.
+    fn home_leaf(leaf: &str, local_dep: &impl Fn(&str) -> Option<String>) -> Option<String> {
+        let (dep, file) = leaf.strip_prefix(DEP_SCHEME)?.split_once('/')?;
+        Some(format!("{DEP_SCHEME}{}/{file}", local_dep(dep)?))
     }
 
     /// Read and adopt the package at `path`.
@@ -968,9 +1035,14 @@ mod native {
     /// Install what [`adopted_from`] made. `over` puts it in the place of the
     /// mod of that id, which stands as it was if the install fails.
     fn install_adopted(world: &mut World, adopted: &Adopted, over: bool) {
-        let install = if over { replace_local } else { install_local };
+        let install = if over {
+            replace_editor_project
+        } else {
+            install_editor_project
+        };
         match install(
             &adopted.id,
+            &package_namespace(namespace_of(&adopted.id)),
             &adopted.version,
             &adopted.bundle,
             &adopted.files,

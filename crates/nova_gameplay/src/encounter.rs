@@ -32,6 +32,7 @@ use nova_events::prelude::GeneratedBodyId;
 use rand::{RngExt, SeedableRng};
 
 use crate::{
+    cargo::prelude::CargoDesignId,
     hash::Fnv64,
     inventory::prelude::GameItems,
     jobs::{
@@ -46,8 +47,9 @@ pub mod prelude {
     pub use super::{
         encounter_faults, plan_encounter_draw, plan_hail_offer, EncounterDesign, EncounterDesignId,
         EncounterDraw, EncounterFireCommand, EncounterLive, EncounterOffer, EncounterPlayerType,
-        EncounterType, Encounters, GameEncounters, HailAnswerCommand, HailAnswerType, HailAnswered,
-        HailJobType, HailRaised, ENCOUNTER_GAP_S, HAIL_LINE_MAX_CHARS, HAIL_OFFER_SECONDS,
+        EncounterSpawnOverrides, EncounterType, Encounters, GameEncounters, HailAnswerCommand,
+        HailAnswerType, HailAnswered, HailJobType, HailRaised, ENCOUNTER_GAP_S,
+        HAIL_LINE_MAX_CHARS, HAIL_OFFER_SECONDS,
     };
 }
 
@@ -131,6 +133,22 @@ impl HailJobType {
     }
 }
 
+/// Optional authored overrides for an ambush or derelict encounter hull.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
+pub struct EncounterSpawnOverrides {
+    /// Optional ship blueprint ID overriding procedural hull generation.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub ship: Option<String>,
+    /// Optional style ID overriding the role's style.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub style: Option<String>,
+    /// Optional cargo table ID overriding procedural encounter cargo.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub cargo: Option<CargoDesignId>,
+}
+
 /// What an encounter is. Closed: each variant is code in the open world's
 /// director, so content picks among them and tunes how often each fires.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
@@ -147,9 +165,9 @@ pub enum EncounterType {
         line: String,
     },
     /// Hostile hulls lie in wait ahead.
-    Ambush,
+    Ambush(EncounterSpawnOverrides),
     /// A derelict hull drifts ahead, there to be found and looted.
-    Derelict,
+    Derelict(EncounterSpawnOverrides),
 }
 
 /// One authored encounter. Every field is required.
@@ -239,7 +257,7 @@ pub fn encounter_faults(encounter: &EncounterDesign) -> Vec<String> {
                 ));
             }
         }
-        EncounterType::Ambush | EncounterType::Derelict => {}
+        EncounterType::Ambush(_) | EncounterType::Derelict(_) => {}
     }
     faults
 }
@@ -621,6 +639,9 @@ pub fn plan_hail_offer(
     };
     let reward = job_reward(&kind, leg_m, 0, advancement, fee_cr, items);
     Some(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::hail(caller.clone(), serial),
         kind,
         target: caller.clone(),
@@ -642,7 +663,7 @@ mod tests {
             id: id.into(),
             weight,
             player,
-            kind: EncounterType::Derelict,
+            kind: EncounterType::Derelict(EncounterSpawnOverrides::default()),
         }
     }
 
@@ -689,6 +710,9 @@ mod tests {
     fn distress_offer(caller: &GeneratedBodyId) -> EncounterOffer {
         EncounterOffer {
             job: Job {
+                job_id: None,
+                item_ask_cr: 0,
+                target_sections: 0,
                 id: JobId::hail(caller.clone(), 4),
                 kind: JobType::Distress {
                     caller: caller.clone(),
@@ -1020,8 +1044,8 @@ mod tests {
         assert!(refusal.contains("pays nothing"), "{refusal}");
 
         let (designs, mut record) = offered();
-        record.offer.as_mut().unwrap().job.kind = JobType::Procure {
-            item: "IronOre".into(),
+        record.offer.as_mut().unwrap().job.kind = JobType::Delivery {
+            item: "base/IronOre".into(),
             count: 2,
         };
         let refusal = record.validate(&designs, 1_000.0).unwrap_err();
@@ -1095,9 +1119,9 @@ mod serde_tests {
             }
         );
 
-        let missing = r#"(id: "a", weight: 3, kind: Ambush)"#;
+        let missing = r#"(id: "a", weight: 3, kind: Ambush(()))"#;
         assert!(ron::from_str::<EncounterDesign>(missing).is_err());
-        let extra = r#"(id: "a", weight: 3, player: Any, kind: Ambush, zone: 2)"#;
+        let extra = r#"(id: "a", weight: 3, player: Any, kind: Ambush(()), zone: 2)"#;
         assert!(ron::from_str::<EncounterDesign>(extra).is_err());
         let extra_hail =
             r#"(id: "a", weight: 3, player: Any, kind: Hail(job: Supply, line: "x", pay: 2))"#;

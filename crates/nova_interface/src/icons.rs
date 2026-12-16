@@ -85,7 +85,6 @@ pub struct InterfaceIcons {
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
     pub(crate) credit: Handle<Image>,
     pub(crate) research_bonus: Handle<Image>,
-    pub(crate) research_tier: Handle<Image>,
     pub(crate) rating_star: Handle<Image>,
     pub(crate) rating_slot: Handle<Image>,
     pub(crate) pen: Handle<Image>,
@@ -176,7 +175,6 @@ impl InterfaceIcons {
             roles: std::array::from_fn(|_| Handle::default()),
             credit: Handle::default(),
             research_bonus: Handle::default(),
-            research_tier: Handle::default(),
             rating_star: Handle::default(),
             rating_slot: Handle::default(),
             pen: Handle::default(),
@@ -504,11 +502,11 @@ impl JobIconType {
     /// The icon of a job kind.
     pub(crate) const fn of(kind: &JobType) -> Self {
         match kind {
-            JobType::Procure { .. } => Self::Bring,
-            JobType::Recover { .. } => Self::Recover,
+            JobType::Delivery { .. } => Self::Bring,
+            JobType::Salvage { .. } => Self::Recover,
             JobType::Escort { .. } => Self::Escort,
             JobType::Distress { .. } => Self::Answer,
-            JobType::Neutralize { .. } => Self::Neutralize,
+            JobType::Bounty { .. } => Self::Neutralize,
             JobType::Supply { .. } => Self::Supply,
         }
     }
@@ -761,19 +759,6 @@ fn research_bonus_coverage(p: Vec2, px: f32) -> f32 {
     solid(chevron(0.0).min(chevron(0.6)), px)
 }
 
-/// Three ascending bars identify a research tier unlock.
-fn research_tier_coverage(p: Vec2, px: f32) -> f32 {
-    [(-0.58, 0.2), (0.0, -0.3), (0.58, -0.8)]
-        .into_iter()
-        .map(|(x, top)| {
-            solid(
-                segment(p, Vec2::new(x, top + 0.22), Vec2::new(x, 0.53), 0.44),
-                px,
-            )
-        })
-        .fold(0.0, f32::max)
-}
-
 /// A pencil leaning right, its tip at the lower left, so the mark reads as
 /// "write here" beside a name at 14 px.
 fn pen_coverage(p: Vec2, px: f32) -> f32 {
@@ -838,7 +823,6 @@ pub fn init_interface_icons(
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
         credit: icon_mask(&mut images, credit_coverage),
         research_bonus: icon_mask(&mut images, research_bonus_coverage),
-        research_tier: icon_mask(&mut images, research_tier_coverage),
         rating_star: icon_mask(&mut images, star_coverage),
         rating_slot: icon_mask(&mut images, star_slot_coverage),
         pen: icon_mask(&mut images, pen_coverage),

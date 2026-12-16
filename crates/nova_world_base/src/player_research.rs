@@ -92,7 +92,8 @@ pub(crate) fn settle_player_research(
         let name = tree
             .get(node)
             .expect("a settled node is in the tree")
-            .display_name();
+            .name
+            .as_str();
         info!("player research: '{node}' completes");
         notices.write(HudNotice::new(format!(
             "RESEARCHED {}",

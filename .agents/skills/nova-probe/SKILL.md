@@ -19,7 +19,7 @@ the probe sections of [development](../../../docs/development.md) and
 - Register examples in `Cargo.toml`; auto-discovery is off. Put an
   `outcome: <slug>` marker beside each range assertion and register the slug in
   `crates/nova_probe_cli/tests/catalog_drift.rs`.
-- `probe scenario` accepts an ID or loose RON file. A clean boot does not prove
+- `probe scenario` accepts an ID or loose `.nova` file. A clean boot does not prove
   a player goal. Use assertions or `nova-bench` for that claim.
 - Never assert timing. Compare repeat sets with a named matched reference. Run
   one GPU measurement at a time.

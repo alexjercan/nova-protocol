@@ -26,22 +26,22 @@ use nova_protocol::prelude::*;
 const BENCH: [(&str, &str, Meters3); 4] = [
     (
         "bench_hull",
-        "light_hull_section",
+        "base/light_hull_section",
         Meters3::new(-12.0, 8.0, 0.0),
     ),
     (
         "bench_core",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Meters3::new(12.0, 8.0, 0.0),
     ),
     (
         "bench_pdc",
-        "pdc_kinetic_turret_section",
+        "base/pdc_kinetic_turret_section",
         Meters3::new(-12.0, -10.0, 0.0),
     ),
     (
         "bench_bay",
-        "torpedo_section",
+        "base/torpedo_section",
         Meters3::new(12.0, -10.0, 0.0),
     ),
 ];
@@ -79,6 +79,13 @@ fn bench_plugin(app: &mut App) {
     app.init_resource::<TurnClock>();
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_bench);
     app.add_systems(Update, (pin_bench, turn_bench));
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 /// The sim second the turn started on; `None` until the script starts it.
@@ -138,9 +145,6 @@ fn subject(sections: &GameSections, id: &str, section: &str, at: Meters3) -> Sce
                     rotation: Quat::IDENTITY,
                     source: SectionSource::Inline(config),
                 }],
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.0),
-                },
                 ..default()
             }),
             ..default()

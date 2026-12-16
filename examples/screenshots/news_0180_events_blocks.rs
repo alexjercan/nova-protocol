@@ -1,7 +1,8 @@
 //! news_0180_events_blocks: the v0.18.0 news editor still - the Events canvas
 //! of the mod editor on a mod whose scenario is a generated world with four
-//! handlers: `OnStart` and `OnResume` each spawn the start role as `player`,
-//! an `OnJobHandedIn` hat stands over a `GrantCredits` block, and an
+//! handlers: `OnStart` and `OnResume` each spawn the start role, an
+//! `OnJobHandedIn` hat stands over a `GrantCredits` block that pays the hull
+//! that handed the job in (`$other_id`), and an
 //! `OnDocked` hat stands over a `PostJob` block whose station is `$id`, the
 //! hull docked with.
 //!
@@ -49,67 +50,28 @@ struct Cli;
 const MOD_ID: &str = "editor_events_blocks";
 
 /// The mod's one content file. The world is generated, because only a
-/// generated station posts jobs, and `OnStart` spawns the `player` that
-/// `GrantCredits` pays: lint refuses an id that the scenario does not spawn.
+/// generated station posts jobs and only New Game's session spawns a start
+/// role.
 /// The world takes its seed from New Game, so it saves, and lint refuses one
 /// with no `OnResume` handler that spawns the player again.
-const CONTENT: &str = r#"[
-    Scenario((
-        id: "events_blocks",
-        name: "Events Blocks Demo",
-        description: "A bonus on a hand-in, and a job posted by the station docked with.",
-        cubemap: "base/textures/cubemap.png",
-        thumbnail: None,
-        world: Generated((
-            seed: None,
-            bounds: None,
-            extent: Unbounded,
-        )),
-        events: [
-            (
-                name: OnStart,
-                once: true,
-                actions: [
-                    SpawnStartRole((
-                        id: "player",
-                    )),
-                ],
-            ),
-            (
-                name: OnResume,
-                once: true,
-                actions: [
-                    SpawnStartRole((
-                        id: "player",
-                    )),
-                ],
-            ),
-            (
-                name: OnJobHandedIn,
-                once: false,
-                actions: [
-                    GrantCredits((
-                        ship: "player",
-                        amount: 50,
-                    )),
-                ],
-            ),
-            (
-                name: OnDocked,
-                once: true,
-                actions: [
-                    PostJob((
-                        station: "$id",
-                        key: "ore_run",
-                        item: "IronOre",
-                        count: 4,
-                        reward_cr: 250,
-                    )),
-                ],
-            ),
-        ],
-    )),
-]
+const CONTENT: &str = r#"scenario editor_events_blocks/events_blocks {
+  name = "Events Blocks Demo"
+  description = "A bonus on a hand-in, and a job posted by the station docked with."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = generated(seed = none, bounds = none, extent = unbounded)
+  on OnStart once {
+    spawn_start_role(())
+  }
+  on OnResume once {
+    spawn_start_role(())
+  }
+  on OnJobHandedIn {
+    grant_credits(ship = "$other_id", amount = 50)
+  }
+  on OnDocked once {
+    post_job(station = "$id", key = "ore_run", item = "base/IronOre", count = 4, reward_cr = 250)
+  }
+}
 "#;
 
 /// The hub row of the mod, and the blocks the four handlers draw: four hats
@@ -128,7 +90,7 @@ const BEAT_SECS: f32 = 60.0;
 /// Install the mod in this run's profile.
 fn install_the_demo_mod() {
     let bundle = format!("{MOD_ID}.bundle.ron");
-    let file = format!("{MOD_ID}.content.ron");
+    let file = format!("{MOD_ID}.nova");
     let manifest = format!(
         "(\n    content: [\n        \"{file}\",\n    ],\n    meta: (\n        name: \"Events Blocks Demo\",\n        \
          description: \"Four handlers.\",\n        author: \"\",\n        version: \"1.0.0\",\n        \

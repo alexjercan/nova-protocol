@@ -1,0 +1,66 @@
+job base/ore_delivery {
+  name = "Ore delivery"
+  kind = delivery
+  weight = 5
+  category = raw
+  reward_cr = 250 + 1.5 * (qty * item_ask_cr)
+}
+
+job base/salvage_run {
+  name = "Salvage run"
+  kind = salvage
+  weight = 5
+  reward_cr = 500 + (distance_m * 0.03 + 0.5 * (qty * item_ask_cr))
+}
+
+job base/freight_delivery {
+  name = "Freight delivery"
+  kind = delivery
+  weight = 4
+  category = material
+  reward_cr = 350 + 1.5 * (qty * item_ask_cr)
+}
+
+job base/raider_bounty {
+  name = "Raider bounty"
+  kind = bounty
+  weight = 4
+  player_filter = armed
+  reward_cr = 1200 + target_sections * 250
+}
+
+job base/patrol_escort {
+  name = "Patrol escort"
+  kind = escort
+  weight = 4
+  player_filter = armed
+  reward_cr = 800 + (distance_m * 0.03 + cargo_cr * 0.25)
+}
+
+job base/distress_call {
+  name = "Distress call"
+  kind = distress
+  weight = 2
+  reward_cr = 600 + distance_m * 0.03
+}
+
+job base/supply_run {
+  name = "Supply run"
+  kind = supply
+  weight = 3
+  reward_cr = 400 + (distance_m * 0.03 + 1.5 * (qty * item_ask_cr))
+}
+
+job base/outlaw_raid {
+  name = "Ships raided"
+  kind = raid_ships
+  weight = 0
+  reward_cr = 1000 * count
+}
+
+job base/first_station {
+  name = "Stations owned"
+  kind = own_station
+  weight = 0
+  reward_cr = 10000 * count
+}

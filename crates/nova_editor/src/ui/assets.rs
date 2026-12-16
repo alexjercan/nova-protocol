@@ -17,7 +17,7 @@ use bevy::{
     ui::UiScale,
     ui_widgets::{observe, Activate, Button},
 };
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_ship::prelude::GameSections;
 use nova_ui::{
     prelude::*,
@@ -53,6 +53,7 @@ use crate::{
     placement::place_design,
     problems::Problems,
     project::{
+        hull_repair_id,
         ship::{is_ship_kind, owner_scenario},
         store,
         verbs::{
@@ -119,22 +120,26 @@ pub(crate) struct AssetEntry {
     pub(crate) scenario: Option<String>,
 }
 
-/// `id` without the mod's prefix, which every id of the mod repeats.
+/// `id` without the mod's prefix, which every id of the mod repeats: `<ns>/`
+/// on a `.nova` kind, `<ns>__` on a RON one.
 fn short_id<'a>(id: &'a str, namespace: &str) -> &'a str {
-    id.strip_prefix(&format!("{}__", namespace.replace('-', "_")))
+    let namespace = namespace.replace('-', "_");
+    id.strip_prefix(&format!("{namespace}/"))
+        .or_else(|| id.strip_prefix(&format!("{namespace}__")))
         .unwrap_or(id)
 }
 
-/// The name a tile prints for `item`. A design id is `<scenario>.<node>`, and
+/// The name a tile prints for `item`. A design id is `<scenario>__<node>`, and
 /// the node is the name: the scenario would fill the line and repeat on every
 /// tile. A scenario has a name of its own.
-pub(crate) fn short_name(item: &Content, namespace: &str) -> String {
+pub(crate) fn short_name(item: &AssetDraft, namespace: &str) -> String {
     let id = short_id(item.id(), namespace);
     match item {
-        Content::Scenario(scenario) => scenario.name.clone(),
-        Content::Ship(_) | Content::Station(_) => {
-            id.rsplit_once('.').map_or(id, |(_, node)| node).to_string()
-        }
+        AssetDraft::Scenario(scenario) => scenario.name.clone(),
+        AssetDraft::Ship(_) | AssetDraft::Station(_) => id
+            .rsplit_once("__")
+            .map_or(id, |(_, node)| node)
+            .to_string(),
         _ => id.to_string(),
     }
 }
@@ -166,7 +171,7 @@ fn qualifier(entry: &AssetEntry, namespace: &str) -> String {
     let rest = id
         .strip_suffix(entry.label.as_str())
         .unwrap_or(id)
-        .trim_end_matches(['.', '/']);
+        .trim_end_matches(['_', '/']);
     if rest.is_empty() { id } else { rest }.to_string()
 }
 
@@ -214,45 +219,25 @@ pub(crate) fn asset_entries(
     on_disk: &[String],
 ) -> Vec<AssetEntry> {
     let data = &project.data;
-    let owner = |item: &Content| {
+    let owner = |item: &AssetDraft| {
         is_ship_kind(item.kind())
             .then(|| owner_scenario(data, item.id()))
             .flatten()
     };
-    let mut items: Vec<(&Content, &KindRow, Option<String>)> = Vec::new();
-    for row in &KINDS {
-        for item in data
-            .items()
-            .filter(|item| item.kind() == row.kind && owner(item).is_none())
-        {
-            items.push((item, row, None));
-            if row.kind != SCENARIO_KIND {
-                continue;
-            }
-            for owned in KINDS.iter().filter(|owned| is_ship_kind(owned.kind)) {
-                for design in data.items().filter(|design| {
-                    design.kind() == owned.kind && owner(design).as_deref() == Some(item.id())
-                }) {
-                    items.push((design, owned, Some(item.id().to_string())));
-                }
-            }
-        }
-    }
-    let mut entries = Vec::new();
-    for (item, row, scenario) in items {
+    let entry = |item: &AssetDraft, row: &KindRow, scenario| {
         let parts = match (item, catalog) {
             // The catalog's copy has its `self://` refs resolved by
             // `sync_project_sections`; the document's would reach the asset
             // server as an unknown source. Until the catalog holds it, the
             // tile has no picture.
-            (Content::Section(section), Some(catalog)) => catalog
+            (AssetDraft::Section(section), Some(catalog)) => catalog
                 .get_section(&section.base.id)
                 .map(|resolved| vec![(resolved.clone(), Transform::default())])
                 .unwrap_or_default(),
-            (Content::Ship(ship), Some(catalog)) => design_parts(&ship.design, catalog),
+            (AssetDraft::Ship(ship), Some(catalog)) => design_parts(&ship.design, catalog),
             _ => Vec::new(),
         };
-        entries.push(AssetEntry {
+        AssetEntry {
             kind: row.kind,
             label: short_name(item, &project.namespace),
             full: item.id().to_string(),
@@ -265,7 +250,58 @@ pub(crate) fn asset_entries(
             parts,
             file: None,
             scenario,
-        });
+        }
+    };
+    let mut entries = Vec::new();
+    for row in &KINDS {
+        if row.kind == "hull repair" {
+            entries.extend(data.hull_repairs().map(|rule| {
+                let id = hull_repair_id(rule);
+                AssetEntry {
+                    kind: row.kind,
+                    label: short_id(id, &project.namespace).to_owned(),
+                    full: id.to_owned(),
+                    name: String::new(),
+                    note: String::new(),
+                    id: None,
+                    parts: Vec::new(),
+                    file: None,
+                    scenario: None,
+                }
+            }));
+        }
+        if row.kind == "consumable" {
+            entries.extend(data.item_uses().map(|(id, _)| AssetEntry {
+                kind: row.kind,
+                label: short_id(id, &project.namespace).to_owned(),
+                full: id.to_owned(),
+                name: String::new(),
+                note: String::new(),
+                id: Some(OpenAsset {
+                    kind: row.kind,
+                    id: id.to_owned(),
+                }),
+                parts: Vec::new(),
+                file: None,
+                scenario: None,
+            }));
+        }
+        for item in data
+            .items()
+            .filter(|item| item.kind() == row.kind && owner(item).is_none())
+        {
+            entries.push(entry(item, row, None));
+            if row.kind != SCENARIO_KIND {
+                continue;
+            }
+            for owned in KINDS.iter().filter(|owned| is_ship_kind(owned.kind)) {
+                for design in data.items().filter(|design| {
+                    design.kind() == owned.kind && owner(design).as_deref() == Some(item.id())
+                }) {
+                    entries.push(entry(design, owned, Some(item.id().to_owned())));
+                }
+            }
+        }
     }
     entries.extend(mod_files(project, on_disk).into_iter().map(|file| {
         let kind = file_kind(&file.path);

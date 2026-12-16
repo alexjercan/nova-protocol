@@ -124,6 +124,7 @@ fn rocks() -> Vec<ScenarioObjectConfig> {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: AsteroidDesignId(format!("base/{}", kind)),
                 radius: ROCK_RADIUS,
                 initial_velocity: MetersPerSecond3::ZERO,
                 texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
@@ -223,9 +224,9 @@ mod smoke {
         (nova_ui::theme::HARDWARE_THEME_ID, "hardware"),
     ];
     /// The ores in reach of HOME, by item id.
-    const ORES: [&str; 3] = ["CarbonOre", "IronOre", "WaterIce"];
+    const ORES: [&str; 3] = ["base/CarbonOre", "base/IronOre", "base/WaterIce"];
     /// The ores in reach of HOME once both metal rocks are gone.
-    const ORES_WITHOUT_METAL: [&str; 2] = ["CarbonOre", "WaterIce"];
+    const ORES_WITHOUT_METAL: [&str; 2] = ["base/CarbonOre", "base/WaterIce"];
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -369,7 +370,7 @@ mod smoke {
 
     /// The Ore pick for Iron ore.
     fn iron() -> MineOreType {
-        MineOreType::Ore(ItemDesignId::from("IronOre"))
+        MineOreType::Ore(ItemDesignId::from("base/IronOre"))
     }
 
     /// The node named `name`.
@@ -656,7 +657,7 @@ mod smoke {
         when_picked: &'static str,
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
-        let iron_row = ore_row("IronOre");
+        let iron_row = ore_row("base/IronOre");
         let clicked = iron_row.clone();
         let script = forget(script)
             .click_named(
@@ -680,7 +681,7 @@ mod smoke {
                     [ore_order(iron())],
                     "miner_ore_sandbox: the Iron ore pick raises one order"
                 );
-                assert_ore_list(world, &ORES, "IronOre");
+                assert_ore_list(world, &ORES, "base/IronOre");
                 info!(
                     "miner_ore_sandbox: PASS Iron ore {when_picked}: the books on Iron ore, the \
                      run at the nearer metal rock, past the carbon one"
@@ -727,7 +728,7 @@ mod smoke {
                     lighter_ore(world)
                 );
                 assert!(lit(world, "Mine"), "miner_ore_sandbox: Mine stays lit");
-                assert_ore_list(world, &ORES, "IronOre");
+                assert_ore_list(world, &ORES, "base/IronOre");
                 info!(
                     "miner_ore_sandbox: PASS a click on the lit Mine raises no order and keeps \
                      Iron ore at the nearer metal rock"

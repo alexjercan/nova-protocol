@@ -22,8 +22,8 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
     window::PrimaryWindow,
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::units::prelude::*;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::{Names, ScenarioObjectKind};
 use nova_ship::prelude::{GameSections, WellTargetType};
 use nova_ui::{
@@ -47,7 +47,7 @@ use crate::{
     asset::{
         item_name, mesh_pose_mut,
         verbs::{add_socket, rename_open_asset},
-        AssetNode, AssetPartType, SocketNode,
+        AssetNode, AssetPartType, ItemUseNode, SocketNode,
     },
     asset_index::prelude::{AssetIndex, AssetSort},
     bundle::{FileWindowKind, FileWindowRequest},
@@ -523,6 +523,7 @@ pub(crate) struct Document<'w, 's> {
 #[derive(SystemParam)]
 pub(crate) struct BenchRead<'w, 's> {
     assets: Query<'w, 's, &'static AssetNode>,
+    item_uses: Query<'w, 's, &'static ItemUseNode>,
     parts: Query<'w, 's, (&'static AssetPartType, &'static ChildOf)>,
     sockets: Query<'w, 's, (&'static NodeId, &'static SocketNode, &'static Transform)>,
     problems: Option<Res<'w, Problems>>,
@@ -536,12 +537,15 @@ pub(crate) struct BenchRead<'w, 's> {
 impl BenchRead<'_, '_> {
     /// The rows of the item on the bench.
     fn item_rows(&self, node: Entity) -> Option<Vec<InspectorRow>> {
+        if let Ok(held) = self.item_uses.get(node) {
+            return crate::inspect::item_use_rows(&held.0);
+        }
         let item = &self.assets.get(node).ok()?.0;
         let inherited = match item {
-            Content::UiTheme(theme) => inherited_palette(theme, |id| {
+            AssetDraft::UiTheme(theme) => inherited_palette(theme, |id| {
                 let own = self.project.as_deref().and_then(|project| {
                     match project.data.item("ui theme", id)? {
-                        Content::UiTheme(theme) => Some(theme.as_ref()),
+                        AssetDraft::UiTheme(theme) => Some(theme.as_ref()),
                         _ => None,
                     }
                 });
@@ -786,6 +790,15 @@ impl Document<'_, '_> {
     /// name a node by, so it belongs where a builder can read it off the panel
     /// they are already looking at.
     fn id_of(&self, node: Entity) -> String {
+        if let Some((id, _)) = self
+            .bench
+            .item_uses
+            .get(node)
+            .ok()
+            .and_then(|held| held.0.item_use_repair())
+        {
+            return id.to_string();
+        }
         if let Ok(asset) = self.bench.assets.get(node) {
             return asset.0.id().to_string();
         }
@@ -805,6 +818,15 @@ impl Document<'_, '_> {
     /// the reader is asked what they are looking at.
     fn title(&self, target: InspectTarget) -> String {
         if let InspectTarget::Asset(node) = target {
+            if let Some((id, _)) = self
+                .bench
+                .item_uses
+                .get(node)
+                .ok()
+                .and_then(|held| held.0.item_use_repair())
+            {
+                return format!("CONSUMABLE  {id}");
+            }
             if let Ok(asset) = self.bench.assets.get(node) {
                 return format!("{}  {}", asset.0.kind().to_uppercase(), item_name(&asset.0));
             }
@@ -2982,6 +3004,7 @@ pub(crate) struct EditTargets<'w, 's> {
     poses: Query<'w, 's, &'static mut Transform>,
     stale: MessageWriter<'w, ObjectBodyStale>,
     assets: Query<'w, 's, &'static mut AssetNode>,
+    item_uses: Query<'w, 's, &'static mut ItemUseNode>,
     sockets: Query<'w, 's, &'static mut SocketNode>,
     socket_ids: Query<'w, 's, (&'static mut NodeId, &'static ChildOf), With<SocketNode>>,
 }
@@ -3086,6 +3109,11 @@ impl EditTargets<'_, '_> {
             | FieldRoot::AssetPress(_)
             | FieldRoot::AssetList(_) => Err("not a field".to_string()),
             FieldRoot::Asset => {
+                if let Ok(mut held) = self.item_uses.get_mut(field.node) {
+                    return if_it_took(&mut held, |held| {
+                        crate::inspect::edit_item_use(&mut held.0, &field.path, edit)
+                    });
+                }
                 let mut asset = self.asset_of(field)?;
                 if_it_took(&mut asset, |asset| {
                     let before = asset.0.clone();
@@ -3121,7 +3149,7 @@ impl EditTargets<'_, '_> {
             FieldRoot::MeshPose => {
                 let mut asset = self.asset_of(field)?;
                 if_it_took(&mut asset, |asset| {
-                    let Content::Section(config) = &mut asset.0 else {
+                    let AssetDraft::Section(config) = &mut asset.0 else {
                         return Err("not a section".to_string());
                     };
                     let held = mesh_pose_mut(&mut config.kind)
@@ -3174,7 +3202,7 @@ impl EditTargets<'_, '_> {
                     .ok_or_else(|| format!("{name} is not a palette colour"))?;
                 let mut asset = self.asset_of(field)?;
                 if_it_took(&mut asset, |asset| {
-                    let Content::UiTheme(theme) = &mut asset.0 else {
+                    let AssetDraft::UiTheme(theme) = &mut asset.0 else {
                         return Err("not a UI theme".to_string());
                     };
                     let slot = theme.palette.slot_mut(color);

@@ -149,7 +149,7 @@ mod chain {
     const POST_KEY: &str = "walk";
     /// The goods the posted job asks for: light, so the hold takes them
     /// beside the recovered stack.
-    const GOODS: &str = "Rations";
+    const GOODS: &str = "base/Rations";
     /// How many of [`GOODS`] the posted job asks for.
     const GOODS_ASKED: u32 = 3;
     /// How many of [`GOODS`] `GiveItems` puts aboard: the job leaves the rest,
@@ -311,7 +311,7 @@ mod chain {
     /// `OnStart` seeding the variables, and this range's handlers at the end.
     fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
         let mut scenario = scenarios
-            .get(OPEN_WORLD_SCENARIO_ID)
+            .get("base/open_world")
             .cloned()
             .expect("scenario jobs: the base bundle registers the open world");
         scenario.id = FIXTURE_SCENARIO_ID.to_string();
@@ -669,7 +669,7 @@ mod chain {
         let job = posted_job(world).expect("scenario jobs: the board carries the posted job");
         assert_eq!(
             job.kind,
-            JobType::Procure {
+            JobType::Delivery {
                 item: ItemDesignId::from(GOODS),
                 count: GOODS_ASKED
             },

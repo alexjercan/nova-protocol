@@ -82,70 +82,79 @@ impl NodeStateType {
     }
 }
 
+/// Live progress of the running queue head.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct HeadProgress {
+    /// Overall work-weighted completion fraction `[0, 1]`.
+    pub(crate) fraction: f32,
+    /// Parallel wall-clock seconds remaining.
+    pub(crate) left_secs: f32,
+}
+
 /// One node of the tree as the player holds it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NodeRow {
     pub(crate) id: ResearchNodeDesignId,
     pub(crate) name: String,
-    pub(crate) tier: CraftTierType,
+    pub(crate) band: usize,
     pub(crate) state: NodeStateType,
     /// The levels the player holds.
     pub(crate) level: u32,
-    /// Units done: all of them on a grant or a done node that does not
-    /// repeat, the ones kept toward the next level otherwise.
+    /// Units done across all cost lines.
     pub(crate) units: u32,
-    /// Units its next level takes while it may be researched, else the
-    /// node's units.
+    /// Total units across all cost lines for the next level while researchable,
+    /// else the node's level-0 total units.
     pub(crate) total: u32,
-    /// Seconds one unit takes under the player's research; on a queued
-    /// node, under the research the queue ahead of it leaves done.
-    pub(crate) unit_secs: f32,
-    /// Original work time before research effects.
-    pub(crate) base_unit_secs: f32,
+    /// Settled completion fraction `[0, 1]` when not the live running head.
+    pub(crate) fraction_base: f32,
+    /// Parallel wall-clock seconds remaining at settle under queue-ahead
+    /// research speed.
+    pub(crate) left_secs_base: f32,
+    /// Total parallel wall-clock seconds for the node's level under
+    /// queue-ahead research speed.
+    pub(crate) work_secs: f32,
+    /// The research duration scale the node's work runs under: the one the
+    /// queue ahead of it leaves on a queued node, else the player's.
+    pub(crate) scale: f32,
     /// Whether the node repeats.
     pub(crate) repeats: bool,
 }
 
 impl NodeRow {
-    /// The share of the node done, 0 to 1, with `head` the running unit's
-    /// share while the node is the running head.
-    pub(crate) fn fraction(&self, head: f32) -> f32 {
+    /// The share of the node done, 0 to 1, using `head` while the node is the
+    /// running head.
+    pub(crate) fn fraction(&self, head: HeadProgress) -> f32 {
         if self.total == 0 {
             return 1.0;
         }
-        let running = if self.state == NodeStateType::Running {
-            head
+        if self.state == NodeStateType::Running {
+            head.fraction
         } else {
-            0.0
-        };
-        ((self.units as f32 + running) / self.total as f32).min(1.0)
+            self.fraction_base
+        }
     }
 
-    /// Seconds to the node's end on the play clock, with `head` the
-    /// running unit's share while the node is the running head.
-    pub(crate) fn left_secs(&self, head: f32) -> f32 {
-        self.left_units(head) * self.unit_secs
-    }
-
-    fn left_units(&self, head: f32) -> f32 {
-        let running = if self.state == NodeStateType::Running {
-            head
+    /// Parallel wall-clock seconds to the node's end on the play clock, using
+    /// `head` while the node is the running head.
+    pub(crate) fn left_secs(&self, head: HeadProgress) -> f32 {
+        if self.state == NodeStateType::Running {
+            head.left_secs
         } else {
-            0.0
-        };
-        ((self.total.saturating_sub(self.units)) as f32 - running).max(0.0)
+            self.left_secs_base
+        }
     }
 
-    /// Explain the projected work time and the duration scale of one unit.
+    /// Explain the projected work time and the research duration scale of
+    /// the node's parallel pack work.
     pub(crate) fn work_time_tip(&self) -> String {
         let units = self.total.saturating_sub(self.units);
-        let scale = self.unit_secs / self.base_unit_secs;
-        format!("Base: {} s per unit\nResearch duration: {scale:.2}x ({:+.1}%)\nEffective: {:.2} s per unit\n{units} remaining units: {:.2} s before current progress\n{WORK_TIME_TIP}",
-            self.base_unit_secs, (scale - 1.0) * 100.0, self.unit_secs, units as f32 * self.unit_secs)
+        let scale = self.scale;
+        format!("Base: {:.2} s of parallel pack work\nResearch duration: {scale:.2}x ({:+.1}%)\nEffective: {:.2} s\n{units} remaining units: {:.2} s before current progress\n{WORK_TIME_TIP}",
+            self.work_secs / scale, (scale - 1.0) * 100.0, self.work_secs, self.left_secs_base)
     }
 
     /// The node's progress and its time left while it runs.
-    pub(crate) fn time_bar(&self, head: f32) -> TimeBar {
+    pub(crate) fn time_bar(&self, head: HeadProgress) -> TimeBar {
         TimeBar {
             progress: self.fraction(head),
             left_secs: (self.state == NodeStateType::Running).then(|| self.left_secs(head)),
@@ -160,14 +169,14 @@ impl NodeRow {
     }
 
     /// The node's work time as its first pack row prints it: `1:18`.
-    pub(crate) fn left_text(&self, head: f32) -> String {
+    pub(crate) fn left_text(&self, head: HeadProgress) -> String {
         clock_text(self.left_secs(head))
     }
 }
 
 /// The tooltip of a research work time: it is no finish time.
 pub(crate) const WORK_TIME_TIP: &str =
-    "Work at one unit at a time, with the packs on hand. Time waiting for packs is not counted.";
+    "Parallel pack work with packs on hand. Time waiting for missing packs is not counted.";
 
 /// One research pack in the controlled hull's hold against the whole queue.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,6 +192,7 @@ pub(crate) struct PackRow {
 /// the packs in the controlled hull's hold.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PlayerResearchView {
+    pub(crate) places: Vec<ResearchNodePlace>,
     /// A hull is controlled: the queue has a hold to pay from.
     pub(crate) controlled: bool,
     /// Every node in tree order.
@@ -209,14 +219,13 @@ impl PlayerResearchView {
         self.queue.iter().filter_map(|id| self.node(id))
     }
 
-    /// Seconds to the queue's end, one unit at a time, with `head` the
-    /// running unit's share.
-    pub(crate) fn queue_secs(&self, head: f32) -> f32 {
+    /// Seconds to the queue's end, with `head` for the running head.
+    pub(crate) fn queue_secs(&self, head: HeadProgress) -> f32 {
         self.queued().map(|row| row.left_secs(head)).sum()
     }
 
     /// The Queue overlay's Work time: [`Self::queue_secs`] as a clock.
-    pub(crate) fn queue_time(&self, head: f32) -> String {
+    pub(crate) fn queue_time(&self, head: HeadProgress) -> String {
         clock_text(self.queue_secs(head))
     }
 
@@ -227,10 +236,10 @@ impl PlayerResearchView {
     }
 
     /// Explain the queue estimate without treating different node modifiers as one effect.
-    pub(crate) fn queue_time_tip(&self, head: f32) -> String {
+    pub(crate) fn queue_time_tip(&self, head: HeadProgress) -> String {
         let base: f32 = self
             .queued()
-            .map(|row| row.left_units(head) * row.base_unit_secs)
+            .map(|row| row.left_secs(head) / row.scale)
             .sum();
         let effective = self.queue_secs(head);
         format!("Base remaining: {}\nEffective remaining: {}\nEach node uses the Research duration modifier when it reaches the front.\n{WORK_TIME_TIP}", clock_text(base), clock_text(effective))
@@ -238,9 +247,9 @@ impl PlayerResearchView {
 }
 
 /// The state of `id` in the player's `research`, with the controlled
-/// hull's `hold`: the head runs exactly when [`PlayerResearch::settle`]
-/// banks time ([`research_unit_fits`]). A queued node reads its queue
-/// state, done or not. A start role grant reads as done.
+/// hull's `hold`: the head runs whenever [`PlayerResearch::head_can_advance`]
+/// is true. A queued node reads its queue state, done or not. A start role
+/// grant reads as done.
 pub(crate) fn node_state(
     tree: &GameResearchTree,
     research: &PlayerResearch,
@@ -251,7 +260,7 @@ pub(crate) fn node_state(
         return NodeStateType::Locked;
     };
     match research.queue.iter().position(|each| each == id) {
-        Some(0) if research_unit_fits(&node.packs, hold) => NodeStateType::Running,
+        Some(0) if research.head_can_advance(tree, hold) => NodeStateType::Running,
         Some(0) => NodeStateType::Blocked,
         Some(at) => NodeStateType::Queued(at + 1),
         None if research.holds(id) => {
@@ -270,49 +279,87 @@ pub(crate) fn node_state(
 /// hull's.
 pub(crate) fn player_research(
     tree: &GameResearchTree,
+    recipes: &GameRecipes,
     hold: Option<&ShipInventory>,
     research: &PlayerResearch,
 ) -> PlayerResearchView {
-    // Each queued node's unit time is the one the queue ahead of it leaves:
-    // a Research Speed level ahead shortens the units behind it, as the
-    // research clock runs them.
+    // Each queued node's work time is computed under the research speed the
+    // queue ahead of it leaves done.
     let mut ahead = research.clone();
-    let mut queued_secs: BTreeMap<&ResearchNodeDesignId, f64> = BTreeMap::new();
+    let mut queued_scale: BTreeMap<&ResearchNodeDesignId, f64> = BTreeMap::new();
     for id in &research.queue {
-        let Some(node) = tree.get(id) else {
+        if !tree.contains(id) {
             continue;
-        };
-        queued_secs.insert(id, ahead.unit_secs(tree, node));
+        }
+        queued_scale.insert(id, ahead.time_scale(tree));
         if !ahead.done.insert(id.clone()) {
             let levels = ahead.levels.entry(id.clone()).or_insert(0);
             *levels = levels.saturating_add(1);
         }
     }
-    let nodes: Vec<NodeRow> = tree
+    let current_scale = research.time_scale(tree);
+    let places = tree.layout(recipes);
+    let nodes: Vec<NodeRow> = places
         .iter()
-        .map(|node| NodeRow {
-            id: node.id.clone(),
-            name: node.display_name().to_owned(),
-            tier: node.tier,
-            state: node_state(tree, research, hold, &node.id),
-            level: research.level(&node.id),
-            units: research.units_of(tree, &node.id),
-            total: if research.researchable(tree, &node.id) {
-                research.next_units(tree, &node.id).unwrap_or(node.units)
+        .map(|place| {
+            let node = tree.get(&place.node).expect("layout uses loaded nodes");
+            let state = node_state(tree, research, hold, &node.id);
+            let scale = queued_scale.get(&node.id).copied().unwrap_or(current_scale);
+            let targets = if research.researchable(tree, &node.id) {
+                research
+                    .next_costs(tree, &node.id)
+                    .unwrap_or_else(|| node.costs.clone())
             } else {
-                node.units
-            },
-            unit_secs: queued_secs
-                .get(&node.id)
-                .copied()
-                .unwrap_or_else(|| research.unit_secs(tree, node)) as f32,
-            base_unit_secs: node.unit_secs,
-            repeats: node.repeats,
+                node.costs.clone()
+            };
+            let work_secs = targets
+                .iter()
+                .map(|line| f64::from(line.count) * f64::from(line.duration_secs) * scale)
+                .fold(0.0_f64, f64::max) as f32;
+            let left_secs_base = targets
+                .iter()
+                .map(|line| {
+                    let done = research
+                        .line_done(tree, &node.id, &line.item)
+                        .min(line.count);
+                    let left_units = line.count.saturating_sub(done);
+                    if left_units == 0 {
+                        return 0.0;
+                    }
+                    let dur = f64::from(line.duration_secs) * scale;
+                    let banked = if research.queue.first() == Some(&node.id) {
+                        research.head_banked.get(&line.item).copied().unwrap_or(0.0)
+                    } else {
+                        0.0
+                    };
+                    (f64::from(left_units) * dur - banked.min(dur)).max(0.0)
+                })
+                .fold(0.0_f64, f64::max) as f32;
+            NodeRow {
+                id: node.id.clone(),
+                name: node.name.clone(),
+                band: place.band,
+                state,
+                level: research.level(&node.id),
+                units: research.units_of(tree, &node.id),
+                total: if research.researchable(tree, &node.id) {
+                    research
+                        .next_units(tree, &node.id)
+                        .unwrap_or_else(|| node.total_units())
+                } else {
+                    node.total_units()
+                },
+                fraction_base: research.node_fraction(research.settled_at, tree, &node.id, hold),
+                left_secs_base,
+                work_secs,
+                scale: scale as f32,
+                repeats: node.repeats,
+            }
         })
         .collect();
     let mut packs: Vec<PackRow> = Vec::new();
     for node in tree.iter() {
-        for item in node.packs.keys() {
+        for item in node.items() {
             if !packs.iter().any(|row| row.item == *item) {
                 packs.push(PackRow {
                     item: item.clone(),
@@ -323,18 +370,20 @@ pub(crate) fn player_research(
         }
     }
     for id in &research.queue {
-        let (Some(node), Some(row)) = (tree.get(id), nodes.iter().find(|row| row.id == *id)) else {
+        let Some(targets) = research.next_costs(tree, id) else {
             continue;
         };
-        let left = row.total.saturating_sub(row.units);
-        for (item, count) in &node.packs {
-            if let Some(pack) = packs.iter_mut().find(|pack| pack.item == *item) {
-                pack.queue = pack.queue.saturating_add(count.saturating_mul(left));
+        for line in targets {
+            let done = research.line_done(tree, id, &line.item).min(line.count);
+            let left = line.count.saturating_sub(done);
+            if let Some(pack) = packs.iter_mut().find(|pack| pack.item == line.item) {
+                pack.queue = pack.queue.saturating_add(left);
             }
         }
     }
     let held = research.held();
     PlayerResearchView {
+        places,
         controlled: hold.is_some(),
         nodes,
         queue: research.queue.clone(),
@@ -425,16 +474,29 @@ impl ResearchReads<'_, '_> {
 
     /// The player's research. `None` before the tree loads.
     pub(crate) fn view(&self) -> Option<PlayerResearchView> {
-        Some(player_research(self.tree()?, self.hold(), self.research()?))
+        Some(player_research(
+            self.tree()?,
+            self.stations.recipes.as_deref()?,
+            self.hold(),
+            self.research()?,
+        ))
     }
 
-    /// The running unit's share of the queue head now, 0 to 1.
-    pub(crate) fn head_progress(&self) -> f32 {
+    /// Live progress and time left of the queue head now.
+    pub(crate) fn head_progress(&self) -> HeadProgress {
         let (Some(tree), Some(research)) = (self.stations.research.as_deref(), self.research())
         else {
-            return 0.0;
+            return HeadProgress::default();
         };
-        research.progress(self.stations.now(), tree, self.hold())
+        let Some(head) = research.queue.first() else {
+            return HeadProgress::default();
+        };
+        let now = self.stations.now();
+        let hold = self.hold();
+        HeadProgress {
+            fraction: research.node_fraction(now, tree, head, hold),
+            left_secs: research.node_left_secs(now, tree, head, hold) as f32,
+        }
     }
 
     /// The queue a Move `to` on `node` leaves, or `None` with no place to
@@ -471,28 +533,40 @@ impl ResearchReads<'_, '_> {
             .collect()
     }
 
-    /// The pack card's needs of `row`: each pack one unit spends, times
-    /// the units not done, against the controlled hull's hold. A Done node
-    /// has no units left, so it reads every unit: what it took.
+    /// The pack card's needs of `row`: each cost line's remaining pack count
+    /// against the controlled hull's hold. A Done node has no packs left, so
+    /// it reads every line whole: what it took.
     pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
-        let Some(content) = self.content() else {
+        let (Some(content), Some(research)) = (self.content(), self.research()) else {
             return Vec::new();
         };
-        let Some(node) = content.tree.get(&row.id) else {
-            return Vec::new();
+        let targets = if research.researchable(content.tree, &row.id) {
+            research
+                .next_costs(content.tree, &row.id)
+                .unwrap_or_default()
+        } else {
+            content
+                .tree
+                .get(&row.id)
+                .map_or_else(Vec::new, |node| node.costs.clone())
         };
         let hold = self.hold();
-        let left = if row.state == NodeStateType::Done {
-            row.total
-        } else {
-            row.total.saturating_sub(row.units)
-        };
-        node.packs
+        let taken = row.state == NodeStateType::Done;
+        targets
             .iter()
-            .map(|(item, count)| PackNeed {
-                card: content.pack_card(item),
-                need: count.saturating_mul(left),
-                have: hold.map_or(0, |hold| hold.count(item)),
+            .map(|line| {
+                let done = if taken {
+                    0
+                } else {
+                    research
+                        .line_done(content.tree, &row.id, &line.item)
+                        .min(line.count)
+                };
+                PackNeed {
+                    card: content.pack_card(&line.item),
+                    need: line.count.saturating_sub(done),
+                    have: hold.map_or(0, |hold| hold.count(&line.item)),
+                }
             })
             .collect()
     }
@@ -525,13 +599,8 @@ impl ResearchContent<'_> {
     fn effect(&self, node: &ResearchNodeDesign, effect: &ResearchEffectType) -> EffectRow {
         let description = node.description();
         let about = |label: String, kind: &'static str| {
-            let (icon, tone) = if kind == "Tier" {
-                (self.icons.research_tier.clone(), UiColorType::Research)
-            } else {
-                (self.icons.research_bonus.clone(), UiColorType::Nav)
-            };
             // A description that only repeats the effect adds no sentence.
-            let about = if description == label {
+            let about = if *description == *label {
                 String::new()
             } else {
                 description.to_string()
@@ -539,8 +608,8 @@ impl ResearchContent<'_> {
             EffectRow {
                 hover: EffectHoverType::About {
                     sheet: TooltipSheet::note(label.clone(), about),
-                    icon,
-                    tone,
+                    icon: self.icons.research_bonus.clone(),
+                    tone: UiColorType::Nav,
                 },
                 label,
                 kind,
@@ -550,41 +619,30 @@ impl ResearchContent<'_> {
             return about(text, "Bonus");
         }
         match effect {
-            ResearchEffectType::ResearchTier(tier) => {
-                about(format!("Research {}", tier.tag()), "Tier")
-            }
             ResearchEffectType::UnlockRecipe(recipe) => {
                 let recipe = self.recipes.design(recipe);
-                let output = self.items.design(recipe.output_item());
-                EffectRow {
-                    label: output.name.clone(),
-                    kind: "Recipe",
-                    hover: EffectHoverType::Card(item_card(
-                        output,
-                        self.icons,
-                        vec![authored_recipe(recipe, self.items, self.icons)],
-                        &ItemPriceType::Reference,
-                    )),
-                }
-            }
-            ResearchEffectType::UnlockSection(section) => {
-                let card = self.section_card(section);
-                EffectRow {
-                    label: card.item.name.clone(),
-                    kind: "Section",
-                    hover: EffectHoverType::Card(card),
-                }
-            }
-            ResearchEffectType::UnlockSectionWith { section, with } => {
-                let card = self.section_card(section);
-                let with = self
-                    .tree
-                    .get(with)
-                    .unwrap_or_else(|| panic!("research node '{with}' is not in the loaded tree"));
-                EffectRow {
-                    label: format!("{} with {}", card.item.name, with.display_name()),
-                    kind: "Section",
-                    hover: EffectHoverType::Card(card),
+                match &recipe.output {
+                    RecipeOutput::Item(item, _) => {
+                        let output = self.items.design(item);
+                        EffectRow {
+                            label: output.name.clone(),
+                            kind: "Recipe",
+                            hover: EffectHoverType::Card(item_card(
+                                output,
+                                self.icons,
+                                vec![authored_recipe(recipe, self.items, self.icons)],
+                                &ItemPriceType::Reference,
+                            )),
+                        }
+                    }
+                    RecipeOutput::Section(section) => {
+                        let card = self.section_card(section);
+                        EffectRow {
+                            label: card.item.name.clone(),
+                            kind: "Section",
+                            hover: EffectHoverType::Card(card),
+                        }
+                    }
                 }
             }
             ResearchEffectType::Bonus { stat, percent } => about(
@@ -611,7 +669,7 @@ impl ResearchContent<'_> {
             .sections
             .get_section(id)
             .unwrap_or_else(|| panic!("section '{id}' is not in the loaded section catalog"));
-        section_card(section, self.items, self.icons)
+        section_card(section, self.items, self.recipes, self.icons)
     }
 
     /// The hover of a pack: the item card over each recipe that makes it.
@@ -642,8 +700,8 @@ pub(crate) enum EffectHoverType {
     /// The item or the section the effect opens, over its recipe. The row
     /// takes the card's icon.
     Card(TooltipCard),
-    /// A tier or bonus with its own symbol, hovering the effect as a title
-    /// over the node's description.
+    /// A bonus with its own symbol, hovering the effect as a title over the
+    /// node's description.
     About {
         sheet: TooltipSheet,
         icon: Handle<Image>,

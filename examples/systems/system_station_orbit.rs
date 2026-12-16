@@ -213,7 +213,12 @@ fn setup_range(
         "station probe: the yard has {} port(s) and a {:.0} m clearance",
         layout.ports, layout.clearance.0
     );
-    commands.trigger(LoadScenario(orbit_range(&game_assets, &sections, yard)));
+    commands.trigger(LoadScenario(orbit_range(
+        &game_assets,
+        &sections,
+        yard,
+        layout.look,
+    )));
 }
 
 /// Where the station starts, engine units: on +X of the planet, which puts
@@ -228,7 +233,8 @@ fn station_start() -> Vec3 {
 fn orbit_range(
     game_assets: &GameAssets,
     sections: &GameSections,
-    yard: StationDesign,
+    yard: GeneratedStation,
+    look: ShipLook,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -255,7 +261,12 @@ fn orbit_range(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Inline(yard),
+            market: None,
+            design: StationDesignSource::Inline(yard.design),
+            look,
+            advancement: yard.advancement,
+            inventory: yard.inventory,
+            credits: yard.credits,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity,
@@ -307,8 +318,12 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
             input_mapping: BTreeMap::new(),
         }),
         &[
-            SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "hull",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
         ],
     )
 }

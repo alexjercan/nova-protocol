@@ -119,7 +119,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
                     vec![InputSource::Keyboard(KeyCode::KeyV)],
                 )]),
             }),
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "mining_tug")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/mining_tug")),
             ..default()
         }),
     });
@@ -133,7 +133,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             allegiance: Some(Allegiance::Neutral),
             controller: SpaceshipController::None,
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "light_freighter")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/light_freighter")),
             ..default()
         }),
     });

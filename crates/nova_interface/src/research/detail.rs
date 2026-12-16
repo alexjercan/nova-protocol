@@ -18,8 +18,8 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::ResearchCommand;
 
 use super::{
-    percent_done, percent_text, stat_word, EffectHoverType, EffectRow, NodeRow, NodeStateType,
-    PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
+    percent_done, percent_text, stat_word, EffectHoverType, EffectRow, HeadProgress, NodeRow,
+    NodeStateType, PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
 use crate::pane::{full_width, gated_verb};
 
@@ -81,11 +81,11 @@ pub(crate) fn research_detail(
     })
 }
 
-/// Spawn `view` into the panel, the running unit at `progress`.
+/// Spawn `view` into the panel, the running head at `progress`.
 pub(crate) fn spawn_research_detail(
     panel: &mut ChildSpawnerCommands,
     view: &ResearchDetailView,
-    progress: f32,
+    progress: HeadProgress,
 ) {
     match view {
         ResearchDetailView::Player(player, packs) => spawn_player(panel, player, packs),
@@ -156,7 +156,7 @@ pub(crate) fn level_fact(row: &NodeRow) -> Option<u32> {
 
 /// A picked node's share done, as its progress figure prints it: a Done
 /// node reads full.
-pub(crate) fn progress_text(row: &NodeRow, progress: f32) -> String {
+pub(crate) fn progress_text(row: &NodeRow, progress: HeadProgress) -> String {
     if row.state == NodeStateType::Done {
         percent_done(1.0)
     } else {
@@ -195,7 +195,7 @@ pub(crate) fn move_gates(
 }
 
 /// A picked node: its head, its level, its Research section and Effects.
-fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
+fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
     panel
         .spawn(detail_head(&row.name, ""))
@@ -275,7 +275,7 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
 /// the progress, then Research or Cancel across the block and the moves.
 /// A Done node shows the packs it took and its full bar in the Done tone,
 /// with no time and no action.
-fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
+fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
     let done = row.state == NodeStateType::Done;
     let queued = row.state.place().is_some();

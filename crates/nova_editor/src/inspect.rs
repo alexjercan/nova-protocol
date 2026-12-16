@@ -53,7 +53,7 @@ pub(crate) use self::{
     items::{append_item, remove_item, ADD},
 };
 use crate::{
-    asset::{AssetNode, AssetPartType, SocketNode},
+    asset::{AssetNode, AssetPartType, ItemUseNode, SocketNode},
     asset_index::prelude::AssetSort,
     config::SelectedNode,
     event::{
@@ -70,6 +70,7 @@ use crate::{
 };
 
 mod asset;
+pub(crate) use asset::{edit_item_use, item_use_rows};
 mod fresh;
 mod items;
 
@@ -89,6 +90,7 @@ pub(crate) type NodeKinds<'w, 's> = Query<
         Has<StepNode>,
         Has<GateNode>,
         Has<AssetNode>,
+        Has<ItemUseNode>,
         Has<AssetPartType>,
         Has<SocketNode>,
     ),
@@ -175,11 +177,24 @@ pub(crate) fn inspected(
     kinds: &NodeKinds,
 ) -> Option<InspectTarget> {
     let node = selected.primary().or_else(|| context.current())?;
-    let (scenario, ship, section, object, event, filter, action, step, gate, asset, part, socket) =
-        kinds.get(node).ok()?;
+    let (
+        scenario,
+        ship,
+        section,
+        object,
+        event,
+        filter,
+        action,
+        step,
+        gate,
+        asset,
+        item_use,
+        part,
+        socket,
+    ) = kinds.get(node).ok()?;
     // Before the scenario: the bench's root is both, and what it holds is the
     // item.
-    if asset {
+    if asset || item_use {
         return Some(InspectTarget::Asset(node));
     }
     if part {
@@ -783,7 +798,7 @@ pub(crate) enum Limit {
     Between(f32, f32),
     /// Above the first and never equal to it, and no more than the second,
     /// which is infinite where nothing caps the field: a strip that returns
-    /// nothing, and a draw weight of zero, are refused by the lint.
+    /// nothing is refused by lint.
     Above(f32, f32),
 }
 
@@ -1119,40 +1134,20 @@ const DECLARED: &[&[FieldSpec]] = &[
 ];
 
 /// A content form's numbers, declared by the TYPE that owns each field rather
-/// than by its name at any depth: `credits` is a build cost on a recipe and a
-/// purse on a start kit, and `count` is a job's size here and something else
-/// in a scenario.
+/// than by its name at any depth: `count` is a job's size here and something
+/// else in a scenario.
 ///
 /// Each limit is the one the owning crate's content lint enforces, and no
 /// more: `lint_section_recipe`, the open world's part snapshot, `item_faults`,
-/// `trade_profile_faults` and `lint_start_role`. A field the lint does not
+/// `cargo_faults` and `lint_start_role`. A field the lint does not
 /// limit gets its unit and nothing else.
 const OWNED: &[(&str, FieldSpec)] = &[
-    ("BuildRecipe", whole("credits", "cr", 1.0)),
     (
-        "BuildRecipe",
+        "BaseSectionConfig",
         FieldSpec {
             name: "strip_yield",
             unit: "",
             limit: Limit::Above(0.0, 1.0),
-            step: 0.05,
-        },
-    ),
-    (
-        "BaseSectionConfig",
-        FieldSpec {
-            name: "advancement",
-            unit: "",
-            limit: Limit::Between(0.0, 1.0),
-            step: 0.05,
-        },
-    ),
-    (
-        "BaseSectionConfig",
-        FieldSpec {
-            name: "draw_weight",
-            unit: "",
-            limit: Limit::Above(0.0, f32::INFINITY),
             step: 0.05,
         },
     ),
@@ -1175,26 +1170,8 @@ const OWNED: &[(&str, FieldSpec)] = &[
             step: 1.0,
         },
     ),
-    ("ItemMarketType", whole("lot", "items", 1.0)),
-    ("ItemMarketType", whole("ask_cr", "cr", 0.0)),
-    ("ItemMarketType", whole("bid_cr", "cr", 0.0)),
+    ("ItemDesign", whole("target_price_cr", "cr", 1.0)),
     ("StartKit", whole("credits", "cr", 0.0)),
-    ("TradeProfileRoleWeight", whole("weight", "", 1.0)),
-    (
-        "TradeIntent",
-        FieldSpec {
-            name: "quantity",
-            unit: "items",
-            // `TRADE_INTENT_QUANTITY_MAX`.
-            limit: Limit::Between(1.0, 1_000.0),
-            step: 1.0,
-        },
-    ),
-    ("TradeIntent", whole("limit_cr", "cr", 1.0)),
-    ("VisitJobType", whole("count", "items", 1.0)),
-    ("VisitJobType", whole("reward_cr", "cr", 1.0)),
-    ("RoleGoalType", whole("jobs", "jobs", 1.0)),
-    ("RoleGoalType", whole("hulls", "hulls", 1.0)),
 ];
 
 /// A whole number of `unit` that is never under `floor`.
@@ -1207,8 +1184,8 @@ const fn whole(name: &'static str, unit: &'static str, floor: f32) -> FieldSpec 
     }
 }
 
-/// The last segment of a type path: `nova_gameplay::market::PriceTable` ->
-/// `PriceTable`.
+/// The last segment of a type path: `nova_gameplay::market::TraderMarket` ->
+/// `TraderMarket`.
 fn short_type(type_path: &str) -> &str {
     type_path.rsplit("::").next().unwrap_or(type_path)
 }
@@ -1261,18 +1238,21 @@ pub(crate) enum CatalogType {
     Ship,
     /// An item: a trade line, a procurement job.
     Item,
-    /// A trade profile a station deals by.
-    TradeProfile,
+    /// An authored job used by a charter step.
+    Job,
+    /// A cargo a station deals by.
+    Cargo,
     /// A UI theme another one inherits from.
     UiTheme,
 }
 
 impl CatalogType {
     /// The id types that name content, by their short type name.
-    const TYPED: [(&'static str, Self); 3] = [
+    const TYPED: [(&'static str, Self); 4] = [
         ("ShipDesignId", Self::Ship),
         ("ItemDesignId", Self::Item),
-        ("TradeProfileDesignId", Self::TradeProfile),
+        ("JobDesignId", Self::Job),
+        ("CargoDesignId", Self::Cargo),
     ];
 
     /// The plain `String` fields that name content, by owner and field.
@@ -1296,12 +1276,13 @@ impl CatalogType {
             .map(|(_, _, catalog)| *catalog)
     }
 
-    /// The content kind it lists, as `Content::kind` spells it.
+    /// The content kind it lists, as `AssetDraft::kind` spells it.
     pub(crate) fn kind(self) -> &'static str {
         match self {
             Self::Ship => "ship",
             Self::Item => "item",
-            Self::TradeProfile => "trade profile",
+            Self::Job => "job",
+            Self::Cargo => "cargo",
             Self::UiTheme => "ui theme",
         }
     }
@@ -1875,8 +1856,8 @@ fn walk_in(
         }
         ReflectRef::Tuple(fields) => {
             // A tuple's slots have no names to read, so the owner's table
-            // names them: a scatter's `(kind, weight)` pair is two rows called
-            // Kind and Weight under the entry, not two rows both called by
+            // names them: a scatter's `(design, kind, weight)` entry is three rows
+            // called Design, Kind and Weight, not three rows all called by
             // the entry's own name.
             let named = slot_names(&path);
             let group = segments(&path);
@@ -2150,7 +2131,7 @@ fn fresh_variants(value: &dyn PartialReflect) -> Option<Vec<(String, String)>> {
 /// holds it. A tuple has no field names to read, and a slot without one is
 /// labelled by its place.
 const SLOT_NAMES: &[(&str, &[&str])] = &[
-    ("asteroid_kinds", &["Kind", "Weight"]),
+    ("asteroid_designs", &["Design", "Kind", "Weight"]),
     ("asteroid_radius", &["Min", "Max"]),
     ("motion", &["Velocity", "Spin"]),
 ];

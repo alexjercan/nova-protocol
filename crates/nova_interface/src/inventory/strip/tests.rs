@@ -2,7 +2,7 @@
 //! come off in, the hold that holds a strip, the demolition that releases
 //! the player, and the undock that stops it.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 use bevy::time::TimeUpdateStrategy;
 use nova_events::prelude::EntityId;
@@ -63,20 +63,7 @@ struct Wreck {
     c: Entity,
 }
 
-fn recipe(circuits: u32, mechanisms: u32) -> BuildRecipe {
-    let mut parts = BTreeMap::from([("Circuit".into(), circuits)]);
-    if mechanisms > 0 {
-        parts.insert("Mechanism".into(), mechanisms);
-    }
-    BuildRecipe {
-        credits: 10,
-        parts,
-        strip_yield: 0.5,
-        strip_keep: None,
-    }
-}
-
-fn design_section(id: &str, kind: SectionKind, build: BuildRecipe) -> DesignSection {
+fn design_section(id: &str, kind: SectionKind) -> DesignSection {
     DesignSection {
         id: id.to_string(),
         position: Vec3::ZERO,
@@ -84,7 +71,6 @@ fn design_section(id: &str, kind: SectionKind, build: BuildRecipe) -> DesignSect
         config: SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
-                build,
                 ..default()
             },
             kind,
@@ -106,6 +92,14 @@ fn dock_with_a_loaded_wreck(
     stacks: impl IntoIterator<Item = (ItemDesignId, u32)>,
     credits_cr: u32,
 ) -> (Entity, Wreck) {
+    use nova_gameplay::test_support::test_section_recipe;
+    world.insert_resource(GameRecipes::new([
+        test_section_recipe("port", &[("base/Circuit", 2)]),
+        test_section_recipe("hull_a", &[("base/Circuit", 2)]),
+        test_section_recipe("hull_b", &[("base/Circuit", 2)]),
+        test_section_recipe("pdc", &[("base/Circuit", 6), ("base/Mechanism", 2)]),
+    ]));
+    world.init_resource::<GameSalvageConsts>();
     let items = test_items();
     let player = world
         .spawn((
@@ -129,23 +123,10 @@ fn dock_with_a_loaded_wreck(
                 design_section(
                     "port",
                     SectionKind::Docking(DockingSectionConfig::default()),
-                    recipe(2, 0),
                 ),
-                design_section(
-                    "hull_a",
-                    SectionKind::Hull(HullSectionConfig::default()),
-                    recipe(2, 0),
-                ),
-                design_section(
-                    "hull_b",
-                    SectionKind::Hull(HullSectionConfig::default()),
-                    recipe(2, 0),
-                ),
-                design_section(
-                    "pdc",
-                    SectionKind::Turret(TurretSectionConfig::default()),
-                    recipe(6, 2),
-                ),
+                design_section("hull_a", SectionKind::Hull(HullSectionConfig::default())),
+                design_section("hull_b", SectionKind::Hull(HullSectionConfig::default())),
+                design_section("pdc", SectionKind::Turret(TurretSectionConfig::default())),
             ]),
         ))
         .id();
@@ -246,8 +227,8 @@ fn a_whole_hull_strip_takes_the_berth_last_then_releases_the_player_and_demolish
     assert!(app.world().get::<DockedShip>(player).is_none());
     assert!(job(&app, player).is_none());
     let hold = hold(&app, player);
-    assert_eq!(hold.count(&"Circuit".into()), 6);
-    assert_eq!(hold.count(&"Mechanism".into()), 1);
+    assert_eq!(hold.count(&"base/Circuit".into()), 6);
+    assert_eq!(hold.count(&"base/Mechanism".into()), 1);
     let reports = &app
         .world()
         .get::<ShipInventoryReports>(player)
@@ -273,7 +254,7 @@ fn a_whole_hull_strip_takes_the_berth_last_then_releases_the_player_and_demolish
 fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
     let mut app = strip_app();
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
-    let mechanism = ItemDesignId::from("Mechanism");
+    let mechanism = ItemDesignId::from("base/Mechanism");
     app.world_mut()
         .get_mut::<ShipSalvage>(wreck.root)
         .expect("a ship root carries its pool")
@@ -284,7 +265,7 @@ fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
     });
 
     let hold = hold(&app, player);
-    assert_eq!(hold.count(&"Circuit".into()), 6);
+    assert_eq!(hold.count(&"base/Circuit".into()), 6);
     assert_eq!(
         hold.count(&mechanism),
         1 + 3,
@@ -304,7 +285,7 @@ fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
             _ => None,
         })
         .expect("the port comes off last");
-    assert_eq!(port, [(mechanism, 3), ("Circuit".into(), 1)].into());
+    assert_eq!(port, [(mechanism, 3), ("base/Circuit".into(), 1)].into());
 }
 
 #[test]
@@ -336,7 +317,7 @@ fn a_full_hold_holds_the_strip_at_a_finished_section_until_there_is_room() {
     let held = job(&app, player).expect("still held");
     assert_eq!(held.progress(), progress, "a held strip does not advance");
     assert!(app.world().get_entity(wreck.c).is_ok());
-    assert_eq!(hold(&app, player).count(&"Circuit".into()), 1);
+    assert_eq!(hold(&app, player).count(&"base/Circuit".into()), 1);
 
     // Room appears: the turret comes off at once and the strip goes on.
     let items = test_items();
@@ -380,22 +361,21 @@ fn recover_forty_percent(app: &mut App) {
         id: "base/root".into(),
         name: "Root".to_string(),
         about: "The root.".to_string(),
-        tier: CraftTierType::T1,
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: BTreeMap::new(),
+        costs: Vec::new(),
         effects: Vec::new(),
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
+        repeat_scale: None,
     };
     let salvage = ResearchNodeDesign {
         id: "base/salvage".into(),
         name: "Salvage".to_string(),
         needs: vec![root.id.clone()],
-        units: 1,
-        unit_secs: 1.0,
-        packs: [("ResearchPack".into(), 1)].into(),
+        costs: vec![ResearchCostLine {
+            item: "base/ResearchPack".into(),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::SalvageRecovery { percent: 40 }],
         ..root.clone()
     };
@@ -426,8 +406,8 @@ fn salvage_recovery_pays_the_whole_hull_once_and_a_new_strip_counts_only_what_is
         app.world().get_entity(wreck.root).is_err()
     });
     let whole = hold(&app, player);
-    assert_eq!(whole.count(&"Circuit".into()), 6 + 2);
-    assert_eq!(whole.count(&"Mechanism".into()), 1);
+    assert_eq!(whole.count(&"base/Circuit".into()), 6 + 2);
+    assert_eq!(whole.count(&"base/Mechanism".into()), 1);
 
     let mut app = strip_app();
     recover_forty_percent(&mut app);
@@ -440,9 +420,9 @@ fn salvage_recovery_pays_the_whole_hull_once_and_a_new_strip_counts_only_what_is
     let stopped = job(&app, player).expect("the strip still runs");
     assert_eq!(
         stopped.recovery.lost,
-        [("Circuit".into(), 4), ("Mechanism".into(), 1)].into()
+        [("base/Circuit".into(), 4), ("base/Mechanism".into(), 1)].into()
     );
-    assert_eq!(stopped.recovery.paid, [("Circuit".into(), 1)].into());
+    assert_eq!(stopped.recovery.paid, [("base/Circuit".into(), 1)].into());
     // An undock stops a strip by removing its job; this one stays docked so
     // a new strip can start on the same wreck.
     app.world_mut().entity_mut(player).remove::<HullStripJob>();
@@ -456,7 +436,7 @@ fn salvage_recovery_pays_the_whole_hull_once_and_a_new_strip_counts_only_what_is
     run_until(&mut app, 200, |app| {
         app.world().get_entity(wreck.root).is_err()
     });
-    assert_eq!(hold(&app, player).count(&"Circuit".into()), 6 + 1);
+    assert_eq!(hold(&app, player).count(&"base/Circuit".into()), 6 + 1);
 }
 
 /// Strip takes the wreck's whole hold and balance before its first section.
@@ -464,7 +444,7 @@ fn salvage_recovery_pays_the_whole_hull_once_and_a_new_strip_counts_only_what_is
 /// strip.
 #[test]
 fn a_strip_takes_the_whole_hold_first_or_does_nothing() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     // Six 10 kg plates: 60 kg, and the strip's 80 kg of parts after them.
     let loot = || [(plate.clone(), 6)];
 
@@ -505,7 +485,7 @@ fn a_strip_takes_the_whole_hold_first_or_does_nothing() {
 /// that wreck counts as it counts an Inventory Take.
 #[test]
 fn a_strip_reports_the_hold_it_takes_as_a_take_off_the_wreck() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     let mut app = strip_app();
     app.init_resource::<HeardTransfers>();
     app.add_observer(
@@ -535,7 +515,7 @@ struct HeardTransfers(Vec<ItemsTransferred>);
 #[test]
 fn a_strip_takes_a_dead_stations_storage_first_or_does_nothing() {
     let items = test_items();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     // Six 10 kg plates stored: 60 kg, and the strip's 80 kg of parts after.
     let dead_station = |world: &mut World, capacity_g: u32| {
         let (player, wreck) = dock_with_a_wreck(world, capacity_g);
@@ -597,7 +577,7 @@ fn a_strip_takes_a_dead_stations_storage_first_or_does_nothing() {
 /// until the rest fits. The wreck never leaves the world with loot in it.
 #[test]
 fn a_strip_sweeps_what_the_wreck_holds_at_the_port_and_holds_until_it_fits() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     let items = test_items();
     let mut app = strip_app();
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
@@ -704,7 +684,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
         .ends_with("to strip"));
     assert!(!step_row_shown(&mut app));
     let ready = block_tiles(&mut app);
-    let circuit = ItemDesignId::from("Circuit");
+    let circuit = ItemDesignId::from("base/Circuit");
     let planned = ready
         .iter()
         .find(|tile| tile.item == circuit)
@@ -752,7 +732,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
 #[test]
 fn a_strip_refuses_while_your_ship_is_parked_there_and_at_your_own_station() {
     let items = test_items();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     let dead_station = |app: &mut App| {
         let (player, wreck) = dock_with_a_loaded_wreck(app.world_mut(), 1_000_000, [], 50);
         app.world_mut().entity_mut(wreck.root).insert((

@@ -29,9 +29,10 @@
 
 use nova_events::prelude::Meters3;
 use nova_scenario::prelude::*;
-use nova_world_base::prelude::OPEN_WORLD_SCENARIO_ID;
 
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
+
+const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
 
 /// A filter that passes a balance a scenario action moved:
 /// `event.cause == "Scenario"`. The first-delivery bonus is this scenario's
@@ -85,7 +86,14 @@ fn controlled_hull() -> EventFilterConfig {
 pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
     let mut start = vec![EventActionConfig::SpawnStartRole(StartRoleSpawnConfig)];
     // Directional: the rig lights the whole world, wherever the start is.
-    start.extend(ThreePointRig::around(OPEN_WORLD_SCENARIO_ID, Meters3::ZERO, 25.0).actions());
+    start.extend(
+        ThreePointRig::around(
+            crate::base_content::base_local_name(OPEN_WORLD_SCENARIO_ID),
+            Meters3::ZERO,
+            25.0,
+        )
+        .actions(),
+    );
     let hold = EventActionConfig::ObjectiveChipHold(ObjectiveChipHoldActionConfig {
         id: TAKE_A_JOB_OBJECTIVE.to_string(),
     });

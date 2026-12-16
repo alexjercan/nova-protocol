@@ -9,8 +9,9 @@
 //! verdict: [`restore_neutralized`] removes it the frame the rule
 //! ([`neutralize_verdict`]) stops holding, after a field, station or rescue
 //! rebuild, so AI targets the player again. [`DefeatedMarker`] stays. A
-//! player neutralized again later fires both events again; while the rule
-//! holds the marker stays and nothing fires twice.
+//! player neutralized again later fires [`OnNeutralizedEvent`] again but no
+//! second `OnDefeated`; while the rule holds the marker stays and nothing
+//! fires twice.
 //!
 //! It does NOT know about AI. Taking a neutralized enemy out of combat is the
 //! AI's own reaction to [`NeutralizedMarker`] landing (`input::ai`), which is
@@ -550,7 +551,8 @@ mod tests {
 
     /// A neutralized player who gets a working gun back is in the fight
     /// again: the marker comes off, `DefeatedMarker` stays, and nothing
-    /// fires while the rule held. Neutralized again, both events fire again.
+    /// fires while the rule held. Neutralized again, only `OnNeutralized`
+    /// fires again.
     #[test]
     fn a_repaired_player_is_no_longer_neutralized_and_an_ai_ship_stays_neutralized() {
         let mut app = neutralize_app();
@@ -593,10 +595,9 @@ mod tests {
         app.update();
         assert!(is_neutralized(&app, player));
         assert_eq!(
-            fired(&app).len(),
-            6,
-            "a second neutralize fires both events again: {:?}",
-            fired(&app)
+            fired(&app)[4..],
+            [OnNeutralizedEvent::name()],
+            "a second neutralize fires OnNeutralized again and no second OnDefeated"
         );
     }
 

@@ -30,29 +30,31 @@ use std::{
 
 use bevy::prelude::*;
 use nova_assets::{
+    draft::prelude::AssetDraft,
     mod_refs::prelude::{names_string, prototype_refs, string_leaves},
     prelude::EnabledMods,
 };
 use nova_events::units::prelude::Meters3;
-use nova_modding::prelude::{Content, ModMeta};
+use nova_lang::ast::{Decl, EventHandler, HullRepairDecl, IdPattern};
+use nova_modding::prelude::ModMeta;
 use nova_scenario::prelude::{
     EventActionConfig, ScenarioConfig, ScenarioEventConfig, ScenarioObjectConfig,
 };
 
 use self::{
-    ids::{namespace_of, scenario_id},
-    store::{bundle_file, content_file, new_meta},
+    ids::{is_nova_kind, namespace_of, owned_node, scenario_id},
+    store::{bundle_file, content_file, new_meta, nova_file},
 };
 use crate::{bundle::is_layout, config::EditorViewType, template::ScenarioTemplate};
 
-/// What [`Content::kind`] says for a scenario.
+/// What [`AssetDraft::kind`] says for a scenario.
 pub(crate) const SCENARIO_KIND: &str = "scenario";
 
 /// How the editor treats one content kind. The one table a new kind joins: a row
 /// here lists it in the Assets tab, and `opens` and `add` turn its rows on.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct KindRow {
-    /// What [`Content::kind`] says.
+    /// What [`AssetDraft::kind`] says.
     pub(crate) kind: &'static str,
     /// The group heading.
     pub(crate) heading: &'static str,
@@ -65,10 +67,9 @@ pub(crate) struct KindRow {
 }
 
 /// Every content kind, in Assets tab order.
-pub(crate) const KINDS: [KindRow; 19] = [
+pub(crate) const KINDS: [KindRow; 18] = [
     KindRow::made("scenario", "Scenarios"),
     KindRow::made("ship", "Ships"),
-    KindRow::placed("station", "Stations"),
     KindRow::made("section", "Sections"),
     KindRow::made("campaign", "Campaigns"),
     KindRow::made("style", "Styles"),
@@ -77,11 +78,11 @@ pub(crate) const KINDS: [KindRow; 19] = [
     KindRow::made("ui theme", "UI Themes"),
     KindRow::made("item", "Items"),
     KindRow::made("start role", "Start Roles"),
-    KindRow::made("price table", "Price Tables"),
-    KindRow::made("trade profile", "Trade Profiles"),
+    KindRow::listed("job", "Jobs"),
+    KindRow::made("cargo", "Cargo Tables"),
+    KindRow::listed("hull repair", "Hull Repairs"),
     KindRow::made("recipe", "Recipes"),
     KindRow::made("consumable", "Consumables"),
-    KindRow::made("research pack", "Research Packs"),
     KindRow::listed("research node", "Research Nodes"),
     KindRow::made("encounter", "Encounters"),
     KindRow::made("music track", "Music Tracks"),
@@ -95,18 +96,6 @@ impl KindRow {
             heading,
             opens: true,
             add: true,
-        }
-    }
-
-    /// A design only a scenario makes, from a ship marked as a station there.
-    /// It opens through that scenario. A free station design has no document
-    /// that opens it, writes it back and places it, so none is made here.
-    const fn placed(kind: &'static str, heading: &'static str) -> Self {
-        Self {
-            kind,
-            heading,
-            opens: true,
-            add: false,
         }
     }
 
@@ -126,12 +115,34 @@ impl KindRow {
 ///
 /// Items are shared with every snapshot that holds them, and an unchanged item
 /// stays the same `Arc`, which is how a save knows a file needs no rewrite.
+///
+/// A `.nova` file ([`is_nova_file`]) holds only the kinds [`is_nova_kind`]
+/// names, lifted into `items`; its other declarations ride in `kept`.
 #[derive(Debug, Clone)]
 pub(crate) struct ContentFile {
     /// Relative to the mod's directory.
     pub(crate) path: String,
-    /// The items, of any kind.
-    pub(crate) items: Vec<Arc<Content>>,
+    /// The items, of any kind a file of this format holds.
+    pub(crate) items: Vec<Arc<AssetDraft>>,
+    /// The `.nova` declarations the editor does not lift, written back after
+    /// the items. Empty for a RON file.
+    pub(crate) kept: Arc<Vec<nova_lang::ast::Decl>>,
+}
+
+impl ContentFile {
+    /// An empty file at `path`.
+    pub(crate) fn new(path: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            items: vec![],
+            kept: Arc::default(),
+        }
+    }
+}
+
+/// Whether the content file at `path` is `.nova` source rather than RON.
+pub(crate) fn is_nova_file(path: &str) -> bool {
+    path.ends_with(".nova")
 }
 
 /// Everything about a mod an undo step can change.
@@ -150,6 +161,24 @@ pub(crate) struct ProjectData {
         )
     )]
     pub(crate) new_game_scenario: Option<String>,
+    /// Kept for the write. The merge ignores it on any mod but the base game.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            dead_code,
+            reason = "only Package reads this, and the web has no Package"
+        )
+    )]
+    pub(crate) training_scenario: Option<String>,
+    /// Kept for the write. The merge ignores it on any mod but the base game.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            dead_code,
+            reason = "only Package reads this, and the web has no Package"
+        )
+    )]
+    pub(crate) rock_designs: Option<nova_modding::prelude::RockDesignIds>,
     /// The content, in the mod's own file grouping.
     pub(crate) files: Vec<ContentFile>,
     /// The asset open in the document. `None` in a mod that holds no scenario
@@ -171,7 +200,7 @@ pub(crate) enum DocumentType {
     /// A section on the bench.
     Section,
     /// Any other item on the bench: a campaign, a style, a UI theme, an item,
-    /// a start role, a price table or a trade profile.
+    /// a start role or a cargo.
     Form,
 }
 
@@ -233,9 +262,9 @@ pub(crate) fn conform_view_now(world: &mut World) {
 /// Which item of the mod stands in the document, by kind and id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OpenAsset {
-    /// What [`Content::kind`] says.
+    /// What [`AssetDraft::kind`] says.
     pub(crate) kind: &'static str,
-    /// What [`Content::id`] says.
+    /// What [`AssetDraft::id`] says.
     pub(crate) id: String,
 }
 
@@ -257,7 +286,7 @@ impl OpenAsset {
 
 impl ProjectData {
     /// Every item, in file order.
-    pub(crate) fn items(&self) -> impl Iterator<Item = &Content> {
+    pub(crate) fn items(&self) -> impl Iterator<Item = &AssetDraft> {
         self.files
             .iter()
             .flat_map(|file| file.items.iter().map(Arc::as_ref))
@@ -266,7 +295,7 @@ impl ProjectData {
     /// Every scenario, in file order.
     pub(crate) fn scenarios(&self) -> impl Iterator<Item = &ScenarioConfig> {
         self.items().filter_map(|item| match item {
-            Content::Scenario(scenario) => Some(scenario),
+            AssetDraft::Scenario(scenario) => Some(scenario),
             _ => None,
         })
     }
@@ -296,9 +325,12 @@ impl ProjectData {
         if ship::is_ship_kind(open.kind) {
             return ship::ship_document_name(self, open);
         }
+        if open.kind == "consumable" {
+            return self.item_use(&open.id).map(|_| open.id.clone());
+        }
         Some(match self.item(open.kind, &open.id)? {
-            Content::Scenario(scenario) => scenario.name.clone(),
-            Content::Section(config) => config.base.name.clone(),
+            AssetDraft::Scenario(scenario) => scenario.name.clone(),
+            AssetDraft::Section(config) => config.base.name.clone(),
             other => other.id().to_string(),
         })
     }
@@ -309,45 +341,163 @@ impl ProjectData {
     }
 
     /// The item of this kind and id.
-    pub(crate) fn item(&self, kind: &str, id: &str) -> Option<&Content> {
+    pub(crate) fn item(&self, kind: &str, id: &str) -> Option<&AssetDraft> {
         self.items().find(|item| same_item(item, kind, id))
     }
 
     /// Every id held by an item of `kind`.
+    #[cfg(test)]
     pub(crate) fn ids_of(&self, kind: &str) -> HashSet<String> {
         self.items()
             .filter(|item| item.kind() == kind)
             .map(|item| item.id().to_string())
+            .chain(
+                self.item_uses()
+                    .filter(|_| kind == "consumable")
+                    .map(|(id, _)| id.to_owned()),
+            )
             .collect()
+    }
+
+    /// Repair handlers are held in place among all other global declarations.
+    pub(crate) fn item_uses(&self) -> impl Iterator<Item = (&str, &EventHandler)> {
+        self.files
+            .iter()
+            .flat_map(|file| file.kept.iter())
+            .filter_map(item_use_decl)
+    }
+
+    /// The repair handler opened by its filtered item's ID.
+    pub(crate) fn item_use(&self, id: &str) -> Option<&EventHandler> {
+        self.item_uses()
+            .find(|(held, _)| *held == id)
+            .map(|(_, handler)| handler)
+    }
+
+    /// Replace the selected handler in its current declaration slot.
+    pub(crate) fn replace_item_use(&mut self, id: &str, handler: EventHandler) {
+        for file in &mut self.files {
+            if let Some((at, before)) = file.kept.iter().enumerate().find_map(|(at, decl)| {
+                let (held, before) = item_use_decl(decl)?;
+                (held == id).then_some((at, before))
+            }) {
+                if before != &handler {
+                    Arc::make_mut(&mut file.kept)[at] = Decl::GlobalEvent(handler);
+                }
+                return;
+            }
+        }
+    }
+
+    /// Append a new form to the mod's first `.nova` file.
+    pub(crate) fn add_item_use(&mut self, handler: EventHandler, file: &str) {
+        let at = self.file_of_format(file);
+        Arc::make_mut(&mut self.files[at].kept).push(Decl::GlobalEvent(handler));
+    }
+
+    /// Authored hull repairs stay in the document as declarations, not editable assets.
+    pub(crate) fn hull_repairs(&self) -> impl Iterator<Item = &HullRepairDecl> {
+        self.files
+            .iter()
+            .flat_map(|file| file.kept.iter())
+            .filter_map(|decl| match decl {
+                Decl::HullRepair(rule) => Some(rule),
+                _ => None,
+            })
     }
 
     /// Every id the mod's items hold, of any kind.
     pub(crate) fn all_ids(&self) -> HashSet<String> {
-        self.items().map(|item| item.id().to_string()).collect()
+        self.items()
+            .map(AssetDraft::id)
+            .chain(self.hull_repairs().map(hull_repair_id))
+            .chain(self.item_uses().map(|(id, _)| id))
+            .map(str::to_owned)
+            .collect()
     }
 
     /// Put `item` where the item of its kind and `id` stands.
-    pub(crate) fn replace_item(&mut self, id: &str, item: Content) {
+    pub(crate) fn replace_item(&mut self, id: &str, item: AssetDraft) {
         if let Some((file, place)) = self.locate(item.kind(), id) {
             self.files[file].items[place] = Arc::new(item);
         }
     }
 
-    /// Add `item` at the end of the first file, or of a new `file`.
-    pub(crate) fn add_item(&mut self, item: Content, file: &str) {
-        if self.files.is_empty() {
-            self.files.push(ContentFile {
-                path: file.to_string(),
-                items: vec![],
-            });
+    /// Add `item` at the end of the first file of `file`'s format, or of a
+    /// new `file`. A section or ship in a `.nova` file also gets the RON file
+    /// its presentation is written to, when the mod holds none.
+    pub(crate) fn add_item(&mut self, item: AssetDraft, file: &str) {
+        let at = self.file_of_format(file);
+        self.files[at].items.push(Arc::new(item));
+        self.pair_presentations(at);
+    }
+
+    /// Add the RON file the presentations of file `at` are written to, when
+    /// it is a `.nova` file holding a section or ship and the mod holds none.
+    fn pair_presentations(&mut self, at: usize) {
+        let file = &self.files[at];
+        let presented = file
+            .items
+            .iter()
+            .any(|item| matches!(&**item, AssetDraft::Section(_) | AssetDraft::Ship(_)));
+        if !presented || !is_nova_file(&file.path) {
+            return;
         }
-        self.files[0].items.push(Arc::new(item));
+        let paired = store::presentation_file(&file.path);
+        if !self.files.iter().any(|held| held.path == paired) {
+            self.files.push(ContentFile::new(paired));
+        }
+    }
+
+    /// The `.nova` files whose section presentations the RON file at `path`
+    /// holds ([`store::presentation_file`]).
+    pub(crate) fn nova_files_paired_with<'a>(
+        &'a self,
+        path: &'a str,
+    ) -> impl Iterator<Item = &'a ContentFile> {
+        self.files.iter().filter(move |file| {
+            is_nova_file(&file.path) && store::presentation_file(&file.path) == path
+        })
+    }
+
+    /// The first file of `file`'s format (`.nova` or RON), made at `file`
+    /// when the mod holds none.
+    fn file_of_format(&mut self, file: &str) -> usize {
+        let nova = is_nova_file(file);
+        if let Some(at) = self
+            .files
+            .iter()
+            .position(|held| is_nova_file(&held.path) == nova)
+        {
+            return at;
+        }
+        self.files.push(ContentFile::new(file));
+        self.files.len() - 1
     }
 
     /// Remove the item of this kind and id.
     pub(crate) fn remove_item(&mut self, kind: &str, id: &str) {
         for file in &mut self.files {
             file.items.retain(|item| !same_item(item, kind, id));
+            if kind == "consumable"
+                && file
+                    .kept
+                    .iter()
+                    .any(|decl| item_use_decl(decl).is_some_and(|(held, _)| held == id))
+            {
+                Arc::make_mut(&mut file.kept)
+                    .retain(|decl| !item_use_decl(decl).is_some_and(|(held, _)| held == id));
+            }
+
+            if kind == "hull repair"
+                && file.kept.iter().any(
+                    |decl| matches!(decl, Decl::HullRepair(rule) if hull_repair_id(rule) == id),
+                )
+            {
+                Arc::make_mut(&mut file.kept).retain(
+                    |decl| !matches!(decl, Decl::HullRepair(rule) if hull_repair_id(rule) == id),
+                );
+            }
         }
     }
 
@@ -359,6 +509,17 @@ impl ProjectData {
             .filter(|item| !same_item(item, kind, id))
             .filter(|item| names_string(item, id))
             .map(|item| format!("{} {}", item.kind(), item.id()))
+            .chain(
+                self.hull_repairs()
+                    .filter(|rule| kind != "hull repair" || hull_repair_id(rule) != id)
+                    .filter(|rule| hull_repair_names(rule, id))
+                    .map(|rule| format!("hull repair {}", hull_repair_id(rule))),
+            )
+            .chain(
+                self.item_uses()
+                    .filter(|(held, _)| *held == id && kind != "consumable")
+                    .map(|(held, _)| format!("consumable {held}")),
+            )
             .collect();
         users.sort();
         users
@@ -384,6 +545,14 @@ impl ProjectData {
                 None => counts.push((item.kind(), 1)),
             }
         }
+        let hull_repairs = self.hull_repairs().count();
+        if hull_repairs != 0 {
+            counts.push(("hull repair", hull_repairs));
+        }
+        let item_uses = self.item_uses().count();
+        if item_uses != 0 {
+            counts.push(("consumable", item_uses));
+        }
         counts
     }
 
@@ -402,8 +571,11 @@ impl ProjectData {
         self.items()
             .filter(|item| item.id() != except)
             // A design names itself: it keeps the node's id as its display name.
-            .filter(|item| !matches!(item, Content::Ship(_) | Content::Station(_)))
+            .filter(|item| !matches!(item, AssetDraft::Ship(_)))
             .any(|item| string_leaves(item).iter().any(|held| held == leaf))
+            || self
+                .hull_repairs()
+                .any(|rule| hull_repair_id(rule) != except && hull_repair_names(rule, leaf))
     }
 
     /// Put `lowered`, the designs and scenario of `id`, into the mod.
@@ -412,16 +584,14 @@ impl ProjectData {
     /// world, its thumbnail. Only what the document owns is replaced.
     ///
     /// A design `id` owned and no longer writes goes, unless a spawn that stands
-    /// as authored still names it. So does, for an old save, the bare design a
-    /// spawn named before this write renamed it, unless something else still
-    /// names it. A hand-written design stays either way: a mod may publish one
-    /// for other mods to spawn.
-    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<Content>, migrating: bool, file: &str) {
+    /// as authored still names it. A hand-written design stays: a mod may
+    /// publish one for other mods to spawn.
+    pub(crate) fn absorb(&mut self, id: &str, lowered: Vec<AssetDraft>, file: &str) {
         let mut designs = Vec::new();
         let mut written = None;
         for item in lowered {
             match item {
-                Content::Scenario(scenario) => written = Some(scenario),
+                AssetDraft::Scenario(scenario) => written = Some(scenario),
                 other => designs.push(other),
             }
         }
@@ -429,7 +599,7 @@ impl ProjectData {
             return;
         };
         let held = self.scenario(id).cloned();
-        let stale = self.stale_designs(id, &designs, held.as_ref(), migrating, &written);
+        let stale = self.stale_designs(id, &designs, &written);
         for held_file in &mut self.files {
             held_file
                 .items
@@ -450,21 +620,16 @@ impl ProjectData {
         let (at_file, at_place) = match self.locate(SCENARIO_KIND, id) {
             Some(found) => found,
             None => {
-                if self.files.is_empty() {
-                    self.files.push(ContentFile {
-                        path: file.to_string(),
-                        items: vec![],
-                    });
-                }
-                let items = &mut self.files[0].items;
-                items.push(Arc::new(Content::Scenario(scenario.clone())));
-                (0, items.len() - 1)
+                let at = self.file_of_format(file);
+                let items = &mut self.files[at].items;
+                items.push(Arc::new(AssetDraft::Scenario(scenario.clone())));
+                (at, items.len() - 1)
             }
         };
         // An item that came back the same keeps its `Arc`, and so its file keeps
         // its bytes: see `file_is_written`.
         if format!("{unchanged:?}") != format!("{:?}", Some(&scenario)) {
-            self.files[at_file].items[at_place] = Arc::new(Content::Scenario(scenario));
+            self.files[at_file].items[at_place] = Arc::new(AssetDraft::Scenario(scenario));
         }
         let mut before = at_place;
         for design in designs {
@@ -480,50 +645,33 @@ impl ProjectData {
                 }
             }
         }
+        self.pair_presentations(at_file);
     }
 
     /// Which designs `absorb` removes, by kind and id.
     fn stale_designs(
         &self,
         id: &str,
-        fresh: &[Content],
-        held: Option<&ScenarioConfig>,
-        migrating: bool,
+        fresh: &[AssetDraft],
         written: &ScenarioConfig,
     ) -> Vec<(&'static str, String)> {
-        let owner = format!("{id}.");
-        let fresh: HashSet<&str> = fresh.iter().map(Content::id).collect();
-        let is_design = |item: &&Content| matches!(item, Content::Ship(_) | Content::Station(_));
-        let still = prototype_refs(&Content::Scenario(written.clone()));
-        let mut stale: Vec<(&'static str, String)> = self
-            .items()
+        let fresh: HashSet<&str> = fresh.iter().map(AssetDraft::id).collect();
+        let is_design = |item: &&AssetDraft| matches!(item, AssetDraft::Ship(_));
+        let still = prototype_refs(&AssetDraft::Scenario(written.clone()));
+        self.items()
             .filter(is_design)
-            .filter(|item| item.id().starts_with(&owner) && !fresh.contains(item.id()))
+            .filter(|item| owned_node(id, item.id()).is_some() && !fresh.contains(item.id()))
             .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
             .map(|item| (item.kind(), item.id().to_string()))
-            .collect();
-        if let (true, Some(held)) = (migrating, held) {
-            let named = prototype_refs(&Content::Scenario(held.clone()));
-            stale.extend(
-                self.items()
-                    .filter(is_design)
-                    .filter(|item| !item.id().starts_with(&owner))
-                    .filter(|item| named.iter().any(|leaf| leaf == item.id()))
-                    .filter(|item| !still.iter().any(|leaf| leaf == item.id()))
-                    .filter(|item| !self.mentioned(item.id(), id))
-                    .map(|item| (item.kind(), item.id().to_string())),
-            );
-        }
-        stale
+            .collect()
     }
 
     /// Remove the scenario `id` and the designs only it owned.
     pub(crate) fn remove_scenario(&mut self, id: &str) {
-        let owner = format!("{id}.");
         let owned: Vec<(&'static str, String)> = self
             .items()
-            .filter(|item| matches!(item, Content::Ship(_) | Content::Station(_)))
-            .filter(|item| item.id().starts_with(&owner) && !self.mentioned(item.id(), id))
+            .filter(|item| matches!(item, AssetDraft::Ship(_)))
+            .filter(|item| owned_node(id, item.id()).is_some() && !self.mentioned(item.id(), id))
             .map(|item| (item.kind(), item.id().to_string()))
             .collect();
         for file in &mut self.files {
@@ -540,13 +688,13 @@ impl ProjectData {
             return;
         };
         let item = &mut self.files[file].items[place];
-        if let Content::Scenario(scenario) = Arc::make_mut(item) {
+        if let AssetDraft::Scenario(scenario) = Arc::make_mut(item) {
             change(scenario);
         }
     }
 
     /// Add `items` after the scenario `after`, in the same file.
-    pub(crate) fn insert_after(&mut self, after: &str, items: Vec<Content>) {
+    pub(crate) fn insert_after(&mut self, after: &str, items: Vec<AssetDraft>) {
         let Some((file, place)) = self.locate(SCENARIO_KIND, after) else {
             return;
         };
@@ -558,7 +706,30 @@ impl ProjectData {
     }
 }
 
-fn same_item(item: &Content, kind: &str, id: &str) -> bool {
+/// A repair form's ID and handler, taken directly from the authored AST.
+pub(crate) fn item_use_decl(decl: &Decl) -> Option<(&str, &EventHandler)> {
+    let Decl::GlobalEvent(handler) = decl else {
+        return None;
+    };
+    let (id, _) = handler.item_use_repair()?;
+    Some((id.as_str(), handler))
+}
+
+/// The repair pattern key shown by the Assets tab and editor diagnostics.
+pub(crate) fn hull_repair_id(rule: &HullRepairDecl) -> &str {
+    match &rule.target {
+        IdPattern::Any => "*",
+        IdPattern::Namespace(id) => id,
+        IdPattern::Exact(id) => id.as_str(),
+    }
+}
+
+fn hull_repair_names(rule: &HullRepairDecl, id: &str) -> bool {
+    rule.item.as_str() == id
+        || (!matches!(rule.target, IdPattern::Any) && hull_repair_id(rule) == id)
+}
+
+fn same_item(item: &AssetDraft, kind: &str, id: &str) -> bool {
     item.kind() == kind && item.id() == id
 }
 
@@ -577,8 +748,6 @@ pub(crate) struct ModProject {
     /// The data as last read or written, so a save can leave alone a file
     /// nothing touched.
     pub(crate) on_disk: Option<Arc<ProjectData>>,
-    /// The scenario of an old save, until a lowering writes it the new way.
-    pub(crate) migrate: Option<String>,
     /// The template the first scenario is founded from, on the way into the
     /// editor.
     pub(crate) seed: Option<ScenarioTemplate>,
@@ -601,6 +770,8 @@ impl ModProject {
             meta: new_meta(name, author),
             resources: vec![],
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             files: vec![],
             open: None,
         };
@@ -610,7 +781,6 @@ impl ModProject {
             bundle,
             data: Arc::new(data),
             on_disk: None,
-            migrate: None,
             seed: Some(seed),
         }
     }
@@ -622,7 +792,18 @@ impl ModProject {
 
     /// The file a new scenario of this mod goes in, when it holds none.
     pub(crate) fn default_file(&self) -> String {
-        content_file(self.id.as_deref().unwrap_or(&self.namespace))
+        self.file_for(SCENARIO_KIND)
+    }
+
+    /// The file a new item of `kind` goes in, when the mod holds no file of
+    /// its format.
+    pub(crate) fn file_for(&self, kind: &str) -> String {
+        let stem = self.id.as_deref().unwrap_or(&self.namespace);
+        if is_nova_kind(kind) {
+            nova_file(stem)
+        } else {
+            content_file(stem)
+        }
     }
 
     /// Whether `file` is on disk as it stands.
@@ -634,8 +815,18 @@ impl ModProject {
         let Some(disk) = &self.on_disk else {
             return false;
         };
+        // A RON file also writes the presentations of its paired `.nova`
+        // file's sections.
+        if self
+            .data
+            .nova_files_paired_with(&file.path)
+            .any(|nova| !self.file_is_written(nova))
+        {
+            return false;
+        }
         disk.files.iter().any(|held| {
             held.path == file.path
+                && Arc::ptr_eq(&held.kept, &file.kept)
                 && held.items.len() == file.items.len()
                 && held
                     .items

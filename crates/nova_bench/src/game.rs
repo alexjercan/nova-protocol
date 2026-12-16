@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// What `bench play` plays: an id resolved by the game against its merged
-/// registry, or a loose `*.content.ron` registered for the run.
+/// registry, or a loose `*.nova` registered for the run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScenarioTarget {
     /// A scenario id.
@@ -35,25 +35,21 @@ impl ScenarioTarget {
     /// Classify a positional by suffix, so parsing stays pure. A file that
     /// does not exist is refused by the game, which can also say why.
     pub fn parse(token: &str) -> Self {
-        if token.ends_with(".ron") {
+        if token.ends_with(".nova") {
             Self::File(PathBuf::from(token))
         } else {
             Self::Id(token.to_string())
         }
     }
 
-    /// The run label: the id, or the file's stem with `.content` trimmed.
+    /// The run label: the id, or the file's stem.
     pub fn label(&self) -> String {
         match self {
             Self::Id(id) => id.clone(),
             Self::File(path) => path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
-                .map(|name| {
-                    name.trim_end_matches(".ron")
-                        .trim_end_matches(".content")
-                        .to_string()
-                })
+                .map(|name| name.trim_end_matches(".nova").to_string())
                 .filter(|stem| !stem.is_empty())
                 .unwrap_or_else(|| "scenario".into()),
         }
@@ -375,7 +371,7 @@ mod tests {
         let config = GameConfig {
             exe: PathBuf::from("/bin/game"),
             root: PathBuf::from("/repo"),
-            target: PlayTarget::Scenario(ScenarioTarget::parse("tutorial")),
+            target: PlayTarget::Scenario(ScenarioTarget::parse("base/tutorial")),
             seed: Some(7),
             record: Some(PathBuf::from("/frames")),
             profile_dir: PathBuf::from("/run/profile"),
@@ -395,7 +391,7 @@ mod tests {
                 "--cheats",
                 "--channel-diagnostics",
                 "--scenario",
-                "tutorial",
+                "base/tutorial",
                 "--record",
                 "/frames"
             ]
@@ -409,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_loose_file_labels_itself_by_stem() {
-        let target = ScenarioTarget::parse("tasks/x/poc/acceptance.content.ron");
+        let target = ScenarioTarget::parse("tasks/x/poc/acceptance.nova");
         assert_eq!(target.label(), "acceptance");
         assert_eq!(target.args()[0], "--scenario-file");
         assert_eq!(ScenarioTarget::parse("first_shift").label(), "first_shift");

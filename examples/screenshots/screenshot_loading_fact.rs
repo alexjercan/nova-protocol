@@ -41,7 +41,7 @@ use nova_autopilot::predicate;
 use nova_protocol::nova_debug::harness::CAPTURE_RESOLUTION;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_training::prelude::{notes_for_scenario, TrainingCatalog, TUTORIAL_SCENARIO_ID};
+use nova_training::prelude::{notes_for_scenario, TrainingCatalog};
 
 #[cfg(feature = "debug")]
 #[path = "shared/ui_walk.rs"]
@@ -106,11 +106,16 @@ fn force_shot_window(mut windows: Query<&mut Window, With<PrimaryWindow>>, shot:
 
 /// The note on screen must be one the DESTINATION teaches.
 ///
-/// The destination is the shared Basic Training id the button starts, so a
-/// renamed tutorial moves this walk with it.
+/// The destination is the base manifest's Basic Training start, the id the
+/// button starts, so a renamed tutorial moves this walk with it.
 #[cfg(feature = "debug")]
 fn assert_the_note_belongs_to_the_destination(world: &mut World) {
-    let destination = TUTORIAL_SCENARIO_ID;
+    let destination = world
+        .resource::<TrainingStart>()
+        .0
+        .clone()
+        .expect("the base manifest declares training_scenario");
+    let destination = destination.as_str();
     let wanted = notes_for_scenario(world.resource::<TrainingCatalog>(), destination);
     assert!(
         !wanted.is_empty(),

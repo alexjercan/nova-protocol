@@ -325,7 +325,7 @@ fn the_field(
     sections: &GameSections,
     ships: &GameShipDesigns,
 ) -> ScenarioConfig {
-    let player_hull = kit::catalog_ship(ships, "interceptor");
+    let player_hull = kit::catalog_ship(ships, "base/interceptor");
     let player = hollow::ship(
         PLAYER_ID,
         "Player Ship",
@@ -342,6 +342,7 @@ fn the_field(
         // recording would read as the rock stopping the gun rather than the
         // rounds.
         hollow::unlimited_turrets(sections, player_hull.clone()),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 
@@ -353,6 +354,7 @@ fn the_field(
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let wing = hollow::ship(
@@ -362,7 +364,8 @@ fn the_field(
         Quat::from_rotation_y(std::f32::consts::PI - 0.5),
         SpaceshipController::None,
         Some(Allegiance::Player),
-        kit::catalog_ship(ships, "interceptor"),
+        kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     // No allegiance AT ALL, rather than a third faction: a ship the relation
@@ -374,7 +377,8 @@ fn the_field(
         Quat::from_rotation_y(1.1),
         SpaceshipController::None,
         None,
-        kit::catalog_ship(ships, "mining_tug"),
+        kit::catalog_ship(ships, "base/mining_tug"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
 
@@ -421,6 +425,7 @@ fn cover_rock(game_assets: &GameAssets) -> EventActionConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/rock".into(),
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),

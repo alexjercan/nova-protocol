@@ -127,7 +127,7 @@ struct Cli {
 enum Sub {
     /// One play: spawn the game in step mode, seat an agent, score the run.
     Play {
-        /// A scenario id from the merged registry, or a loose `*.content.ron`.
+        /// A scenario id from the merged registry, or a loose `*.nova`.
         scenario: Option<String>,
         /// Enter New Game from the menu instead of launching a scenario.
         #[arg(long, value_name = "new-game")]
@@ -311,7 +311,7 @@ mod tests {
     fn a_play_parses_its_scenario_agent_and_budgets() {
         let Cmd::Play(play) = parse(&args(&[
             "play",
-            "tutorial",
+            "base/tutorial",
             "--agent",
             "pi",
             "--model",
@@ -328,7 +328,7 @@ mod tests {
         };
         assert_eq!(
             play.target,
-            PlayTarget::Scenario(ScenarioTarget::Id("tutorial".into()))
+            PlayTarget::Scenario(ScenarioTarget::Id("base/tutorial".into()))
         );
         assert_eq!(
             play.agent,
@@ -345,12 +345,12 @@ mod tests {
 
     #[test]
     fn a_loose_file_is_a_scenario_file_and_the_default_agent_is_the_baseline() {
-        let Cmd::Play(play) = parse(&args(&["play", "world.content.ron"])).unwrap() else {
+        let Cmd::Play(play) = parse(&args(&["play", "world.nova"])).unwrap() else {
             panic!("play parses")
         };
         assert_eq!(
             play.target,
-            PlayTarget::Scenario(ScenarioTarget::File(PathBuf::from("world.content.ron")))
+            PlayTarget::Scenario(ScenarioTarget::File(PathBuf::from("world.nova")))
         );
         assert_eq!(play.agent, AgentSpec::Baseline);
     }
@@ -382,7 +382,7 @@ mod tests {
         for wrong in [
             vec![
                 "play",
-                "tutorial",
+                "base/tutorial",
                 "--session",
                 "new-game",
                 "--world-seed",
@@ -419,7 +419,7 @@ mod tests {
                 "--seed",
                 "7",
             ],
-            vec!["play", "tutorial", "--world-seed", "4"],
+            vec!["play", "base/tutorial", "--world-seed", "4"],
             vec![
                 "play",
                 "--session",
@@ -470,6 +470,6 @@ mod tests {
     fn a_bare_bench_is_refused_and_help_is_rendered() {
         assert!(parse(&[]).is_err());
         assert!(matches!(parse(&args(&["--help"])), Ok(Cmd::Help(_))));
-        assert!(parse(&args(&["play", "tutorial", "--agent", "nobody"])).is_err());
+        assert!(parse(&args(&["play", "base/tutorial", "--agent", "nobody"])).is_err());
     }
 }

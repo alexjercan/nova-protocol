@@ -190,7 +190,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>) {
 /// The range: the two reference hulls parked far apart in flat space, neither
 /// flown, neither steered.
 fn scaling_range(game_assets: &GameAssets) -> ScenarioConfig {
-    let hull = |id: &str, name: &str, design: ShipDesign, x: Meters| {
+    let hull = |id: &str, name: &str, design: ShipDesign, look: ShipLook, x: Meters| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -202,6 +202,7 @@ fn scaling_range(game_assets: &GameAssets) -> ScenarioConfig {
                 controller: SpaceshipController::None,
                 allegiance: None,
                 design: ShipDesignSource::Inline(design),
+                look,
                 ..default()
             }),
         })
@@ -218,11 +219,18 @@ fn scaling_range(game_assets: &GameAssets) -> ScenarioConfig {
             filters: vec![],
             actions: [
                 vec![
-                    hull(SKIFF_ID, "Skiff", dev_fixtures::skiff(), -SEPARATION / 2.0),
+                    hull(
+                        SKIFF_ID,
+                        "Skiff",
+                        dev_fixtures::skiff(),
+                        ShipLook::styled("base/salvage"),
+                        -SEPARATION / 2.0,
+                    ),
                     hull(
                         CARRIER_ID,
                         "Carrier",
                         dev_fixtures::carrier(),
+                        ShipLook::styled("base/industrial"),
                         SEPARATION / 2.0,
                     ),
                 ],

@@ -139,6 +139,7 @@ fn field(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 radius: ROCK_RADIUS.0,
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: KIND_ROCK.into(),
@@ -149,9 +150,15 @@ fn field(
             }),
         },
         asteroid_radius: Some(ROCK_RADIUS),
-        asteroid_kinds: KINDS
+        asteroid_designs: KINDS
             .iter()
-            .map(|(kind, weight)| ((*kind).into(), *weight))
+            .map(|(kind, weight)| {
+                (
+                    format!("base/{kind}").as_str().into(),
+                    (*kind).into(),
+                    *weight,
+                )
+            })
             .collect(),
         min_separation: Some(ROCK_SEPARATION),
     })

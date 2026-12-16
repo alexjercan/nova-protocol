@@ -47,6 +47,8 @@
 
 #[path = "../screenshots/shared/kit.rs"]
 mod kit;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use std::collections::BTreeMap;
 #[cfg(feature = "debug")]
@@ -81,12 +83,12 @@ const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, 0.0);
 const PLAYER_AT: Meters3 = Meters3::new(0.0, 0.0, 3_000.0);
 
 /// The catalog hull the trader and the player fly.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item the trade moves: home holds [`HOME_STOCK`] and keeps
 /// [`HOME_KEEPS`], so the surplus is their difference; the market keeps
 /// [`MARKET_KEEPS`], so it takes up to three times that.
-const TRADE_ITEM: &str = "Frame";
+const TRADE_ITEM: &str = "base/Frame";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;
@@ -161,38 +163,23 @@ fn count_idle_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<Idl
         }));
 }
 
-fn setup_range(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
-) {
-    commands.trigger(LoadScenario(ledger_range(&game_assets, &ships, &stations)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
+    commands.trigger(LoadScenario(ledger_range(&game_assets, &ships)));
 }
 
-/// The waystation design with `stock` in its hold and `credits`.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("station ledger fee: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = ShipInventoryStock::new(
+/// A waystation hold of `stock`.
+fn waystation_stock(stock: &[(&str, u32)]) -> ShipInventoryStock {
+    ShipInventoryStock::new(
         stock
             .iter()
             .map(|(item, count)| (ItemDesignId::from(*item), *count)),
-    );
-    design.credits = credits;
-    design
+    )
 }
 
 /// The void: home, the market, the trader and the player.
-fn ledger_range(
-    game_assets: &GameAssets,
-    ships: &GameShipDesigns,
-    stations: &GameStationDesigns,
-) -> ScenarioConfig {
-    let station = |id: &str, name: &str, at: Meters3, design: StationDesign| {
+fn ledger_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfig {
+    // The shipped waystation, at its advancement, with `inventory` and `credits`.
+    let station = |id: &str, name: &str, at: Meters3, inventory, credits| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -201,7 +188,12 @@ fn ledger_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
-                design: StationDesignSource::Inline(design),
+                look: ShipLook::default(),
+                market: None,
+                design: StationDesignSource::Prototype("base/block_waystation".into()),
+                advancement: waystation::ADVANCEMENT,
+                inventory,
+                credits,
                 allegiance: Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -238,13 +230,15 @@ fn ledger_range(
                     HOME_ID,
                     "HOME",
                     HOME_AT,
-                    waystation(stations, &[(TRADE_ITEM, HOME_STOCK)], 0),
+                    waystation_stock(&[(TRADE_ITEM, HOME_STOCK)]),
+                    0,
                 ),
                 station(
                     MARKET_ID,
                     "MARKET",
                     MARKET_AT,
-                    waystation(stations, &[], MARKET_CREDITS),
+                    waystation_stock(&[]),
+                    MARKET_CREDITS,
                 ),
                 ship(
                     TRADER_ID,
@@ -295,7 +289,6 @@ fn keeps(keeps: u32) -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), keeps)]),
-        profile: None,
     }
 }
 
@@ -407,10 +400,14 @@ fn expected_fee(world: &World) -> u32 {
         .get::<ShipDesignSections>(trader)
         .expect("station ledger fee: the trader carries its design sections");
     job_fee_cr(
-        &world.resource::<GamePriceTable>().0.stations,
+        &STATION_ECONOMY,
         hull_price_cr(
             world.resource::<GameItems>(),
-            sections.0.iter().map(|section| &section.config.base.build),
+            world.resource::<GameRecipes>(),
+            sections
+                .0
+                .iter()
+                .map(|section| section.config.base.id.as_str()),
         ),
     )
 }

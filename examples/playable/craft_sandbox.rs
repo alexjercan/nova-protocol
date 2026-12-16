@@ -2,9 +2,9 @@
 //! materials and credits aboard, and run recipes from the Craft list of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
-//! one of its services, so the Station recipes its research opens (T1 core
-//! and T2 metallurgy) run here as well as the Ship recipes; rail slugs (T3,
-//! the railgun node it lacks) are not listed. The player's hull is the
+//! one of its services, so the Station recipes its research opens (the root
+//! nodes, which a `.nova` station holds) run here as well as the Ship
+//! recipes; rail slugs (the railgun node it lacks) are not listed. The player's hull is the
 //! tender from `shared/docking_pair.rs`.
 //! THE HOLD, THE BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: 8
 //! iron plate, 4 graphite, 2 ceramic and 300 cr, and no silicon, so the
@@ -72,7 +72,11 @@ const STATION_NAME: &str = "WAYSTATION";
 /// The player's ship name.
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold.
-const HOLD: [(&str, u32); 3] = [("IronPlate", 8), ("Graphite", 4), ("Ceramic", 2)];
+const HOLD: [(&str, u32); 3] = [
+    ("base/IronPlate", 8),
+    ("base/Graphite", 4),
+    ("base/Ceramic", 2),
+];
 /// The fixture balance.
 const CREDITS: u32 = 300;
 /// The fixture research: the nodes that open the PDC round and repair kit
@@ -119,6 +123,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         station_void::tender_berth(STATION_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: station_void::stock(&HOLD),
             credits: CREDITS,
@@ -632,18 +637,13 @@ mod smoke {
     /// no silicon is aboard; the waystation lacks the railgun node, so the
     /// T3 rail slug is not listed.
     fn assert_the_rows(world: &mut World) {
-        let (research, advancement) = world
-            .query_filtered::<(&StationResearch, &StationAdvancement), With<StationMarker>>()
+        let research = world
+            .query_filtered::<&StationResearch, With<StationMarker>>()
             .single(world)
-            .map(|(research, advancement)| (research.clone(), *advancement))
+            .cloned()
             .expect("craft_sandbox: one station");
-        let station = CraftStationAt::new(
-            world.resource::<GameResearchTree>(),
-            &research,
-            advancement,
-            false,
-            None,
-        );
+        let station =
+            CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false, None);
         let recipes = world.resource::<GameRecipes>().clone();
         let shown = listed_rows(world);
         let mut want: Vec<RecipeDesignId> = recipes
@@ -772,7 +772,7 @@ mod smoke {
             .expect("the selected recipe row has a Silicon ingredient hover");
         let design = world
             .resource::<GameItems>()
-            .design(&ItemDesignId::from("Silicon"));
+            .design(&ItemDesignId::from("base/Silicon"));
         assert_eq!(line.1.item.about, design.about);
         assert!(line.1.blocks.is_empty());
         let [recipe] = line.1.recipes.as_slice() else {
@@ -888,9 +888,8 @@ mod smoke {
         );
         let card = drawn_texts_under(world, "CraftCardPanel");
         assert!(
-            card.windows(3)
-                .any(|run| run == ["300", " × ", "PDC round"]),
-            "craft_sandbox: the recipe makes 300 PDC rounds in two batches: {card:?}"
+            card.windows(3).any(|run| run == ["80", " × ", "PDC round"]),
+            "craft_sandbox: the recipe makes 80 PDC rounds in two batches: {card:?}"
         );
         assert!(
             card.contains(&"16 s".to_string()),
@@ -914,7 +913,7 @@ mod smoke {
             "craft_sandbox: two batches of PDC rounds are queued"
         );
         assert_eq!(
-            (held(world, "IronPlate"), held(world, "Graphite")),
+            (held(world, "base/IronPlate"), held(world, "base/Graphite")),
             (6, 2),
             "craft_sandbox: the inputs leave at Craft"
         );
@@ -986,7 +985,7 @@ mod smoke {
             "craft_sandbox: the repair kit queues its plates and panel first"
         );
         assert_eq!(
-            (held(world, "IronPlate"), held(world, "Ceramic")),
+            (held(world, "base/IronPlate"), held(world, "base/Ceramic")),
             (3, 1),
             "craft_sandbox: the chain's materials left at Craft"
         );
@@ -1008,12 +1007,12 @@ mod smoke {
     fn assert_the_chain_done(world: &mut World) {
         assert!(steps(world).is_empty(), "craft_sandbox: the queue is done");
         let hold = [
-            "PdcRound",
-            "RepairKit",
-            "HullPlate",
-            "Panel",
-            "IronPlate",
-            "Ceramic",
+            "base/PdcRound",
+            "base/RepairKit",
+            "base/HullPlate",
+            "base/Panel",
+            "base/IronPlate",
+            "base/Ceramic",
         ]
         .map(|id| held(world, id));
         assert_eq!(
@@ -1099,8 +1098,8 @@ mod smoke {
         );
         assert_eq!(
             (
-                held(world, "IronPlate"),
-                held(world, "Graphite"),
+                held(world, "base/IronPlate"),
+                held(world, "base/Graphite"),
                 credits(world)
             ),
             (1, 1, CREDITS - 8),
@@ -1125,8 +1124,8 @@ mod smoke {
     fn assert_the_cancel(world: &mut World) {
         assert_eq!(
             (
-                held(world, "IronPlate"),
-                held(world, "Graphite"),
+                held(world, "base/IronPlate"),
+                held(world, "base/Graphite"),
                 credits(world)
             ),
             (3, 2, CREDITS - 8),

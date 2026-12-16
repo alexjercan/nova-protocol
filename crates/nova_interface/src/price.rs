@@ -7,10 +7,10 @@
 //! so a view there shows no Price.
 //!
 //! The figures come from the quote owners and are never recomputed here: a
-//! generated trader's [`PriceQuote`] ([`price`](nova_gameplay::prelude::price))
-//! rounds the reference times its factor to a credit per lot, and the hover
-//! lists the change, the reference and each factor, then that product before
-//! the round.
+//! trader's [`PriceQuote`] ([`price`](nova_gameplay::prelude::price)) rounds
+//! the anchor times its stock multiplier to a credit per unit, and the hover
+//! lists the change, the reference and the multiplier, then that product
+//! before the round.
 
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
@@ -40,33 +40,18 @@ fn side_cr(price: ItemPrice, trade: ItemTradeType) -> u32 {
     }
 }
 
-/// The side of `factor` a `trade` takes.
-fn side_factor(factor: PriceFactor, trade: ItemTradeType) -> f32 {
-    match trade {
-        ItemTradeType::Buy => factor.ask,
-        ItemTradeType::Sell => factor.bid,
-    }
+/// A unit's credits and their unit: `105` and `cr`.
+fn unit_text(cr: u32) -> (String, String) {
+    (cr_digits(cr.into()), "cr".to_string())
 }
 
-/// A lot's credits and their unit: `105` and `cr`, or `1` and `cr / 10` for
-/// a lot of more than one.
-pub(crate) fn lot_text(cr: u32, lot: u32) -> (String, String) {
-    let unit = if lot == 1 {
-        "cr".to_string()
-    } else {
-        format!("cr / {}", cr_digits(lot.into()))
-    };
-    (cr_digits(cr.into()), unit)
-}
-
-fn lot_line(cr: u32, lot: u32) -> String {
-    let (value, unit) = lot_text(cr, lot);
-    format!("{value} {unit}")
+fn unit_line(cr: u32) -> String {
+    format!("{} cr", cr_digits(cr.into()))
 }
 
 /// The change a quote's `factor` makes, always signed: `−28%`, `+0%`.
-fn signed_change(factor: f32) -> String {
-    let change = change_text(f64::from(factor));
+fn signed_change(factor: f64) -> String {
+    let change = change_text(factor);
     if change.starts_with(['+', '−']) {
         change
     } else {
@@ -75,10 +60,10 @@ fn signed_change(factor: f32) -> String {
 }
 
 impl ItemPriceType {
-    /// The credits of one lot this view deals `reference`'s item at; the bid
-    /// where no trade prices it, as the reference figure. `None` where an
+    /// The credits of one unit this view deals `reference`'s item at; the
+    /// bid where no trade prices it, as the reference figure. `None` where an
     /// owned station or ship holds it.
-    fn lot_cr(&self, reference: ItemPrice) -> Option<u32> {
+    fn unit_cr(&self, reference: ItemPrice) -> Option<u32> {
         match self {
             Self::Reference => Some(reference.bid_cr),
             Self::Owned => None,
@@ -94,23 +79,16 @@ impl ItemPriceType {
         let Self::Quoted(trade, quote) = self else {
             return FigureNote::default();
         };
-        FigureNote::dim(format!(
-            "({} ",
-            lot_line(side_cr(reference, *trade), reference.lot)
-        ))
-        .then(
-            signed_change(side_factor(quote.total, *trade)),
-            UiColorType::Info,
-        )
-        .then(")", TextRole::Label.tone())
+        FigureNote::dim(format!("({} ", unit_line(side_cr(reference, *trade))))
+            .then(signed_change(quote.multiplier), UiColorType::Info)
+            .then(")", TextRole::Label.tone())
     }
 }
 
-/// The credits of one lot `design` is dealt at under `price`, and the lot;
-/// `None` for a craft-only item or an owned holder.
-pub(crate) fn lot_price(design: &ItemDesign, price: &ItemPriceType) -> Option<(u32, u32)> {
-    let reference = design.reference_price()?;
-    Some((price.lot_cr(reference)?, reference.lot))
+/// The credits of one unit `design` is dealt at under `price`; `None` for a
+/// craft-only item or an owned holder.
+pub(crate) fn unit_price(design: &ItemDesign, price: &ItemPriceType) -> Option<u32> {
+    price.unit_cr(design.reference_price()?)
 }
 
 /// The Price fact of `design` in a view that prices it at `price`, its
@@ -130,7 +108,7 @@ pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<I
                 )),
         );
     };
-    let (value, unit) = lot_text(price.lot_cr(reference)?, reference.lot);
+    let (value, unit) = unit_text(price.unit_cr(reference)?);
     Some(
         ItemFact::new("Price", value, unit)
             .credit()
@@ -140,7 +118,7 @@ pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<I
 }
 
 /// The unit price row of a transaction hover, as the Price fact reads it:
-/// the credits of one lot and the quote note. `None` for a craft-only item
+/// the credits of one unit and the quote note. `None` for a craft-only item
 /// or an owned holder.
 pub(crate) fn unit_price_row(
     label: impl Into<String>,
@@ -148,7 +126,7 @@ pub(crate) fn unit_price_row(
     price: &ItemPriceType,
 ) -> Option<TooltipRow> {
     let reference = design.reference_price()?;
-    let (value, unit) = lot_text(price.lot_cr(reference)?, reference.lot);
+    let (value, unit) = unit_text(price.unit_cr(reference)?);
     Some(TooltipRow {
         label: label.into(),
         value,
@@ -158,9 +136,9 @@ pub(crate) fn unit_price_row(
     })
 }
 
-/// A row of `cr` credits of one `lot`, its unit dim.
-fn lot_row(label: &str, cr: u32, lot: u32) -> TooltipRow {
-    let (value, unit) = lot_text(cr, lot);
+/// A row of `cr` credits of one unit, its unit dim.
+fn unit_row(label: &str, cr: u32) -> TooltipRow {
+    let (value, unit) = unit_text(cr);
     TooltipRow {
         unit,
         ..TooltipRow::new(label, value)
@@ -168,44 +146,34 @@ fn lot_row(label: &str, cr: u32, lot: u32) -> TooltipRow {
 }
 
 /// The Price hover: where the price comes from, as figures only. A quote
-/// lists its signed change, the reference, each market factor and the
-/// clamp, then the reference times the applied factor before and after the
-/// round to a credit.
+/// lists its signed change, the reference and the bounded stock multiplier,
+/// then the reference times that multiplier before and after the round to a
+/// credit.
 fn price_sheet(reference: ItemPrice, price: &ItemPriceType) -> TooltipSheet {
     let rows = match price {
         ItemPriceType::Owned => unreachable!("price_fact shows no Price for an owned holder"),
         ItemPriceType::Reference => vec![
-            lot_row("Ref. sell", reference.bid_cr, reference.lot),
-            lot_row("Ref. buy", reference.ask_cr, reference.lot),
+            unit_row("Ref. sell", reference.bid_cr),
+            unit_row("Ref. buy", reference.ask_cr),
         ],
-        ItemPriceType::AtReference(trade) => vec![lot_row(
-            "Ref. price",
-            side_cr(reference, *trade),
-            reference.lot,
-        )],
+        ItemPriceType::AtReference(trade) => {
+            vec![unit_row("Ref. price", side_cr(reference, *trade))]
+        }
         ItemPriceType::Quoted(trade, quote) => {
             let reference_cr = side_cr(reference, *trade);
-            let factor = side_factor(quote.total, *trade);
-            let factor_row = |label: &str, factor: PriceFactor| {
-                TooltipRow::new(label, format!("× {:.4}", side_factor(factor, *trade)))
-            };
-            let mut rows = vec![
+            let factor = quote.multiplier;
+            let rows = vec![
                 TooltipRow::new("Price modifier", signed_change(factor)).toned(UiColorType::Info),
-                lot_row("Ref. price", reference_cr, reference.lot),
-                factor_row("Stock", quote.scarcity),
-                factor_row("Cluster", quote.cluster),
-                factor_row("Civilization", quote.civilization),
+                unit_row("Ref. price", reference_cr),
+                TooltipRow::new("Stock", format!("× {factor:.4}")),
             ];
-            if quote.clamped {
-                rows.push(TooltipRow::new("Limit", format!("× {factor:.4}")));
-            }
-            let exact = f64::from(reference_cr) * f64::from(factor);
+            let exact = f64::from(reference_cr) * factor;
             return TooltipSheet {
                 title: "Price".to_string(),
                 rows,
                 total: Some(TooltipRow::new(
                     format!("{reference_cr} × {factor:.4} = {exact:.2}"),
-                    lot_line(side_cr(quote.price, *trade), reference.lot),
+                    unit_line(side_cr(quote.price, *trade)),
                 )),
                 ..TooltipSheet::default()
             };

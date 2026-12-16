@@ -147,7 +147,14 @@ fn scale_is_refused_on_a_ship() {
 #[test]
 fn scale_says_nothing_on_a_node_with_a_size() {
     let mut app = tool_app();
-    let rock = app.world_mut().spawn(ObjectChoice::Asteroid.stock()).id();
+    let rock = app
+        .world_mut()
+        .spawn(
+            ObjectChoice::Asteroid
+                .stock(Some(&crate::node::test_rocks()))
+                .unwrap(),
+        )
+        .id();
 
     assert_eq!(status_after_scale(&mut app, rock), None);
 }
@@ -160,7 +167,7 @@ fn every_object_size_reads_back_what_was_written() {
         ObjectChoice::Beacon,
         ObjectChoice::Planet,
     ] {
-        let mut kind = choice.stock().kind;
+        let mut kind = choice.stock(Some(&crate::node::test_rocks())).unwrap().kind;
         set_size(&mut kind, Meters(321.0));
         assert_eq!(size_of(&kind), Some(Meters(321.0)), "{choice:?}");
     }

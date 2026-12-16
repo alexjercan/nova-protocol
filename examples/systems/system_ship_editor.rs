@@ -218,12 +218,12 @@ const PLAY_DEADLINE_SECS: f32 = 60.0;
 
 /// The hull the run builds with.
 #[cfg(feature = "debug")]
-const HULL_PROTOTYPE: &str = "reinforced_hull_section";
+const HULL_PROTOTYPE: &str = "base/reinforced_hull_section";
 
 /// The part the run FOUNDS the blank ship with. A controller, so the founded
 /// ship is also the regression check for the editor-preview controller fix.
 #[cfg(feature = "debug")]
-const CONTROLLER_PROTOTYPE: &str = "basic_controller_section";
+const CONTROLLER_PROTOTYPE: &str = "base/basic_controller_section";
 
 /// The Add menu's group of scenario objects.
 #[cfg(feature = "debug")]
@@ -972,7 +972,7 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // cube at all - which is what `box_link_points` is for.
         .arm_from_the_gallery(
             "editor: arm the shared PDC turret",
-            "pdc_kinetic_turret_section",
+            "base/pdc_kinetic_turret_section",
         )
         .step("editor: aim at the face the camera can see")
         .on_enter(|world: &mut World| {
@@ -1092,7 +1092,7 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // is the wait, so an editor that solved this pose fails here, naming
         // the beat, instead of downstream on a count that came out right for
         // the wrong reason.
-        .arm_from_the_gallery("editor: arm a drive", "basic_thruster_section")
+        .arm_from_the_gallery("editor: arm a drive", "base/basic_thruster_section")
         .step("editor: aim the drive up the tower's lane")
         .on_enter(|world: &mut World| {
             let at = aim_at_world(world, Vec3::new(0.0, 1.5, 2.0))

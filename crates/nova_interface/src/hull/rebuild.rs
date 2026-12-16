@@ -7,7 +7,7 @@
 //! Away from one, nothing rebuilds the section and no part of it is planned.
 //!
 //! The block reads ASSEMBLY: the recipe with the parts from the free hold
-//! and station stock and the Rebuild fee, Total time and Total cost, the
+//! and station stock, Total time and Total cost, the
 //! full-width Rebuild, and a read-only CRAFTING PLAN of what a Rebuild press
 //! will queue. While the section's Rebuild job is pending, a part
 //! counts only what the job claims, its held units and the queued output it
@@ -45,16 +45,16 @@ use nova_ship::prelude::*;
 use nova_ui::prelude::*;
 
 use super::{
-    catalogue::{assembly_payments, build_fee_sheet, section_card, section_recipe},
+    catalogue::{assembly_payments, section_card, section_recipe},
     panel::CardPlanner,
     recovery::{RecoveryAskType, SectionRecoveryCommand},
     scene::{HullRuntime, HullViewType},
-    sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
+    sections::{HullSubjectType, HullViewSubject},
 };
 use crate::{
     craft::{
-        recipe_credit, recipe_ingredient, refusal_text, spawn_parts_plan, spawn_plan_totals,
-        PartsPlanView, PartsRefusalType, PlanTotals,
+        recipe_ingredient, refusal_text, spawn_parts_plan, spawn_plan_totals, PartsPlanView,
+        PartsRefusalType, PlanTotals,
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::catalog_item_card,
@@ -80,7 +80,6 @@ pub(crate) struct RebuildCardView {
     needs: Vec<(ItemDesignId, u32, RecipeTallyType)>,
     /// The CRAFTING PLAN under Rebuild, while a part is missing.
     craft: Option<PartsPlanView>,
-    credits: u32,
     /// Total time and Total cost, or why Rebuild cannot run; `None` while
     /// the section's Rebuild is pending.
     totals: Option<Result<PlanTotals, String>>,
@@ -123,10 +122,9 @@ pub(crate) struct LiveSection {
     pub(crate) working: bool,
 }
 
-/// What a [`SectionFitting`] is built from: the site, its native tier,
-/// whether the player owns it, and the change ticks of the research tree and
-/// of the player's research.
-pub(crate) type FittingKey = (Entity, CraftTierType, bool, Tick, Tick);
+/// What a [`SectionFitting`] is built from: the site and the change ticks of
+/// the research tree, of the player's research and of the recipe catalog.
+pub(crate) type FittingKey = (Entity, Tick, Tick, Tick);
 
 /// Which site a station service reads. Every living station offers every
 /// service; the site rule differs.
@@ -203,6 +201,7 @@ pub(crate) struct StationSite<'w, 's> {
     /// such as the player's hulls a station parks.
     docked: Query<'w, 's, (Entity, &'static DockedShip), With<SpaceshipRootMarker>>,
     tree: Option<Res<'w, GameResearchTree>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     research: Option<Res<'w, PlayerResearch>>,
     /// The fitting this system last built, so it is built again only when
     /// its [`FittingKey`] changes, not on every resolve.
@@ -385,31 +384,24 @@ impl StationSite<'_, '_> {
         let fitting = partner
             .filter(|&(_, offers, _)| offers && kind == StationSiteType::Refit)
             .map(|(site, ..)| {
-                let Ok((_, advancement, _, owned)) = self.stations.get(site) else {
-                    panic!("Refit site {site:?} is no station");
-                };
-                let Some(advancement) = advancement else {
-                    panic!("Refit station {site:?} carries no StationAdvancement");
-                };
                 let Some(tree) = self.tree.as_ref() else {
                     panic!("Refit station {site:?} has no GameResearchTree");
                 };
                 let Some(research) = self.research.as_ref() else {
                     panic!("Refit station {site:?} has no PlayerResearch");
                 };
-                let tier = CraftTierType::at_advancement(advancement.0);
+                let recipes = self.recipes.as_ref().expect("Refit needs GameRecipes");
                 let key = (
                     site,
-                    tier,
-                    owned,
                     tree.last_changed(),
                     research.last_changed(),
+                    recipes.last_changed(),
                 );
                 let mut cache = self.fitting.borrow_mut();
                 match &*cache {
                     Some((built, fitting)) if *built == key => fitting.clone(),
                     _ => {
-                        let fitting = Arc::new(SectionFitting::at(tree, research, tier, owned));
+                        let fitting = Arc::new(SectionFitting::at(tree, recipes, research));
                         *cache = Some((key, fitting.clone()));
                         fitting
                     }
@@ -637,11 +629,14 @@ pub(crate) fn update_hull_rebuild_card(
         code,
         rebuilds,
         items.as_deref(),
+        recipes.as_deref(),
     ) {
-        (Some(lost), Some(code), Some(rebuilds), Some(items)) => {
+        (Some(lost), Some(code), Some(rebuilds), Some(items), Some(recipes)) => {
             // The Catalogue view hides the card.
             let shown = runtime.view != HullViewType::Catalogue;
-            rebuild_card_view(&rebuilds, items, lost, code, &mut holds, shown, &icons)
+            rebuild_card_view(
+                &rebuilds, items, recipes, lost, code, &mut holds, shown, &icons,
+            )
         }
         _ => None,
     };
@@ -672,6 +667,7 @@ pub(crate) fn update_hull_rebuild_card(
 fn rebuild_card_view(
     resolved: &ResolvedRebuildSite<'_>,
     items: &GameItems,
+    recipes: &GameRecipes,
     lost: &str,
     code: String,
     holds: &mut ParamSet<(
@@ -682,7 +678,11 @@ fn rebuild_card_view(
     icons: &InterfaceIcons,
 ) -> Option<RebuildCardView> {
     let section = resolved.design.get(lost)?;
-    let build = &section.config.base.build;
+    let parts: BTreeMap<_, _> = recipes
+        .section_recipe(&section.config.base.id)
+        .into_iter()
+        .flat_map(|recipe| recipe.inputs.iter().cloned())
+        .collect();
     let q_holds = holds.p0();
     let (own, own_cr, jobs) = q_holds.get(resolved.player).ok()?;
     let jobs = jobs.cloned().unwrap_or_default();
@@ -694,15 +694,14 @@ fn rebuild_card_view(
             .ok()
             .map(|(stock, credits, _)| (stock, credits.0))
     });
-    let held: BTreeMap<&ItemDesignId, u32> = build
-        .parts
+    let held: BTreeMap<&ItemDesignId, u32> = parts
         .keys()
         .map(|item| {
             let stocked = partner.map_or(0, |(stock, _)| stock.count(item));
             (item, free.count(item) + stocked)
         })
         .collect();
-    let planned = resolved.plan(items, section, &free, own_cr.0, partner);
+    let planned = resolved.plan(items, recipes, section, &free, own_cr.0, partner);
     // While this section's Rebuild is pending, the hold units its job claims
     // in press order, as the executor pays from them. The station's stock is
     // not counted: the job reserves none of it.
@@ -713,7 +712,7 @@ fn rebuild_card_view(
         .map(|index| jobs.held_claims(own).swap_remove(index));
     let busy = job_held.is_some();
     let partner_stock = partner.map(|(stock, _)| stock.clone());
-    let short = build.parts.iter().any(|(item, &count)| held[item] < count);
+    let short = parts.iter().any(|(item, &count)| held[item] < count);
     let plan_parts = shown && short && !busy;
     let short_cr = matches!(
         planned,
@@ -733,7 +732,7 @@ fn rebuild_card_view(
         Err(SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::MissingParts {
             ..
         })) => {
-            let job = RepairJob::rebuild(section.id.clone(), code.clone(), build.parts.clone());
+            let job = RepairJob::rebuild(section.id.clone(), code.clone(), parts.clone());
             let stock = partner_stock.clone().unwrap_or_default();
             let planner = holds.p1();
             match planner
@@ -765,13 +764,8 @@ fn rebuild_card_view(
         Err(refusal) => rebuild_refusal(refusal, items),
     };
     let name = &section.config.base.name;
-    let lead = |bought, price_cr| {
-        PlanTotals::lead(
-            name,
-            0.0,
-            assembly_payments(items, "Rebuild fee", build.credits, bought, price_cr),
-        )
-    };
+    let lead =
+        |bought, price_cr| PlanTotals::lead(name, 0.0, assembly_payments(items, bought, price_cr));
     let totals = match &planned {
         _ if busy => None,
         Ok(payment) => Some(Ok(lead(Some(&payment.bought), u64::from(payment.price_cr)))),
@@ -779,10 +773,8 @@ fn rebuild_card_view(
             RecipePaymentRefusalType::InsufficientCredits { need, .. },
         )) => Some(Ok(lead(None, *need))),
         _ => Some(match &craft_rows {
-            Some(plan) => plan
-                .totals(lead(None, u64::from(build.credits)))
-                .map_err(str::to_string),
-            None if gate == VerbGate::Ready => Ok(lead(None, u64::from(build.credits))),
+            Some(plan) => plan.totals(lead(None, 0)).map_err(str::to_string),
+            None if gate == VerbGate::Ready => Ok(lead(None, 0)),
             None => Err(refusal_text(&reason).to_string()),
         }),
     };
@@ -792,7 +784,7 @@ fn rebuild_card_view(
         .as_ref()
         .filter(|_| plan_parts)
         .map_or_else(BTreeMap::new, |planner| {
-            planner.queued_parts(&build.parts, stock.as_ref())
+            planner.queued_parts(&parts, stock.as_ref())
         });
     // The queued output the pending job claims; nothing more is crafted for
     // it from the card.
@@ -803,8 +795,7 @@ fn rebuild_card_view(
             .map(|planner| planner.job_queued(resolved.player, lost))
             .unwrap_or_default()
     });
-    let needs = build
-        .parts
+    let needs = parts
         .iter()
         .map(|(item, &count)| {
             let tally = match (&job_held, &job_queued) {
@@ -836,12 +827,11 @@ fn rebuild_card_view(
         family: SectionIconType::of(section.config.kind.class()),
         needs,
         craft: craft_rows,
-        credits: build.credits,
         totals,
         short: short_cr,
         gate,
         reason,
-        card: section_card(&section.config, items, icons),
+        card: section_card(&section.config, items, recipes, icons),
     })
 }
 
@@ -886,16 +876,11 @@ fn spawn_rebuild_card(
             recipe_ingredient(card, *need, *tally, true)
         })
         .collect();
-    let mut conversion = section_recipe(
+    let conversion = section_recipe(
         &view.code,
         view.family,
         needs,
         (icons, Some(view.card.clone())),
-    );
-    conversion.credit = recipe_credit(
-        u64::from(view.credits),
-        build_fee_sheet("Rebuild fee", view.credits),
-        icons,
     );
     block.spawn(recipe_plan(vec![conversion], RecipePlanColumns::PANEL));
     if let Some(totals) = &view.totals {

@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::inventory::{BuildRecipe, GameItems, ItemDesignId, ShipInventory};
+use crate::inventory::{GameItems, ItemDesignId, ShipInventory};
 
 /// The rescue rules.
 pub mod prelude {
@@ -77,7 +77,7 @@ pub struct RescueBill {
     pub from_hold: BTreeMap<ItemDesignId, u32>,
     /// Each rebuilt section's share, in recipe order.
     pub sections: Vec<RescueSectionBill>,
-    /// The whole bill: [`RESCUE_FEE_CR`] plus each recipe's credits and the
+    /// The whole bill: [`RESCUE_FEE_CR`] plus the
     /// parts the hold lacks at reference ask.
     pub owed_cr: u64,
     /// What the ship pays: the bill, or its whole balance when it holds
@@ -90,7 +90,7 @@ pub struct RescueBill {
 pub struct RescueSectionBill {
     /// Parts its recipe takes from the ship's hold.
     pub from_hold: BTreeMap<ItemDesignId, u32>,
-    /// Its recipe's credits plus the parts the hold lacks at reference ask.
+    /// The parts the hold lacks at reference ask.
     pub owed_cr: u64,
 }
 
@@ -124,7 +124,7 @@ impl RescueBill {
 /// When `items` lacks a recipe part; content lint refuses that recipe first.
 pub fn plan_rescue_bill(
     items: &GameItems,
-    recipes: &[&BuildRecipe],
+    recipes: &[&[(ItemDesignId, u32)]],
     own: &ShipInventory,
     own_cr: u32,
 ) -> RescueBill {
@@ -132,11 +132,8 @@ pub fn plan_rescue_bill(
     let mut owed = u64::from(RESCUE_FEE_CR);
     let mut sections = Vec::with_capacity(recipes.len());
     for recipe in recipes {
-        let mut section = RescueSectionBill {
-            owed_cr: u64::from(recipe.credits),
-            ..RescueSectionBill::default()
-        };
-        for (item, &count) in &recipe.parts {
+        let mut section = RescueSectionBill::default();
+        for &(ref item, count) in *recipe {
             let taken = from_hold.get(item).copied().unwrap_or(0);
             let held = own.count(item).saturating_sub(taken).min(count);
             if held > 0 {
@@ -164,30 +161,12 @@ mod tests {
     use super::*;
     use crate::test_support::test_items;
 
-    fn port_recipe() -> BuildRecipe {
-        BuildRecipe {
-            credits: 50,
-            parts: [
-                (ItemDesignId::from("Composite"), 1),
-                (ItemDesignId::from("Panel"), 2),
-            ]
-            .into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        }
+    fn port_recipe() -> [(ItemDesignId, u32); 2] {
+        [("base/Composite".into(), 1), ("base/Panel".into(), 2)]
     }
 
-    fn drive_recipe() -> BuildRecipe {
-        BuildRecipe {
-            credits: 30,
-            parts: [
-                (ItemDesignId::from("Nozzle"), 1),
-                (ItemDesignId::from("Panel"), 2),
-            ]
-            .into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        }
+    fn drive_recipe() -> [(ItemDesignId, u32); 2] {
+        [("base/Nozzle".into(), 1), ("base/Panel".into(), 2)]
     }
 
     /// A ship that flies and docks is offered nothing, guns or not; each
@@ -241,8 +220,8 @@ mod tests {
             &items,
             1_000_000,
             [
-                (ItemDesignId::from("Panel"), 3),
-                (ItemDesignId::from("Composite"), 1),
+                (ItemDesignId::from("base/Panel"), 3),
+                (ItemDesignId::from("base/Composite"), 1),
             ],
         );
         let (port, drive) = (port_recipe(), drive_recipe());
@@ -250,24 +229,24 @@ mod tests {
         assert_eq!(
             bill.from_hold,
             [
-                (ItemDesignId::from("Composite"), 1),
-                (ItemDesignId::from("Panel"), 3),
+                (ItemDesignId::from("base/Composite"), 1),
+                (ItemDesignId::from("base/Panel"), 3),
             ]
             .into()
         );
-        // Fee, both recipes' credits, one panel and the drive bell at ask.
+        // Fee, one panel and the drive bell at ask.
         let ask = |id: &str, count| {
             items
                 .design(&ItemDesignId::from(id))
                 .traded_price()
                 .buy_cr(count)
         };
-        let owed = u64::from(RESCUE_FEE_CR) + 50 + 30 + ask("Panel", 1) + ask("Nozzle", 1);
+        let owed = u64::from(RESCUE_FEE_CR) + ask("base/Panel", 1) + ask("base/Nozzle", 1);
         assert_eq!(bill.owed_cr, owed);
         assert_eq!(u64::from(bill.charged_cr), owed);
         assert_eq!(
             bill.sections.iter().map(|s| s.owed_cr).collect::<Vec<_>>(),
-            [50, 30 + ask("Panel", 1) + ask("Nozzle", 1)],
+            [0, ask("base/Panel", 1) + ask("base/Nozzle", 1)],
             "the port takes its parts from the hold; the drive buys the rest"
         );
         assert_eq!(

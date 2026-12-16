@@ -26,6 +26,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use nova_protocol::prelude::*;
 use nova_world::prelude::*;
+use nova_world_base::test_support::fixture_cargo_slots;
 
 mod clustered;
 mod environment;
@@ -116,12 +117,13 @@ pub fn featured_world_config(
             loaded,
             styles,
             items,
-            &GameConsumables::default(),
             &GameRecipes::default(),
             &base_research(),
-            &GameTradeProfiles::default(),
+            &GameCargoTables::new(nova_authoring::generation::build_cargo()),
+            &nova_authoring::generation::build_rock_designs(),
             WorldExtentType::Unbounded,
         )
+        .map(|world| fixture_cargo_slots().install(world))
         .unwrap_or_else(|faults| {
             panic!(
                 "world fixture: the loaded catalog does not arm:\n  {}",
@@ -165,10 +167,10 @@ pub fn clustered_world_config(
         loaded,
         styles,
         items,
-        &GameConsumables::default(),
         &GameRecipes::default(),
         &base_research(),
-        &GameTradeProfiles::default(),
+        &GameCargoTables::new(nova_authoring::generation::build_cargo()),
+        &nova_authoring::generation::build_rock_designs(),
         WorldExtentType::Unbounded,
     )
     .unwrap_or_else(|faults| {

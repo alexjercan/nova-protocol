@@ -44,7 +44,7 @@ for responsibilities and the dependency graph.
 | `nova_events` | Shared game-event kinds + entity identity components (gameplay <-> scenario). |
 | `nova_events_macros` | The `EventKind` derive behind `nova_events`' engine events. Its only consumer is `nova_events`. |
 | `nova_assets` | `bevy_asset_loader` setup; loads glb/textures/shaders/sounds; owns the mod merge, safe mode (a broken optional mod is disabled, not fatal, except during a scenario) + prefs. |
-| `nova_modding` | Bundle/content/catalog asset loaders and the `Content` routing enum. |
+| `nova_modding` | Bundle/content/catalog asset loaders, the `RonAssetType` presentation file enum. |
 | `nova_mod_format` | Pure serde types for the mod formats (engine-free); re-exported by `nova_modding`. The static mod portal is built by `scripts/gen-portal.py`. |
 | `nova_editor` | The Mod Editor (`NovaEditorPlugin`), shown in `GameMode::Sandbox`. |
 | `nova_menu` | Main menu + the ESC pause overlay; hands off to `Playing`. New Game opens the world seed modal first. |
@@ -59,7 +59,7 @@ for responsibilities and the dependency graph.
 | `nova_probe_cli` | Dev tool: the host half - spawns runs, grades artifacts, renders reports; the `probe run`/`report` CLI. |
 | `nova_bench` | Dev tool: the agent bench - referees an external agent (a scripted baseline, `pi`, any process) playing a scenario over the process channel, audits and scores the run; the `bench play`/`replay` CLI. |
 | `nova_perf_web` | Dev tool: the wasm app `probe run --platform web` boots and measures. |
-| `nova_authoring` | Offline content pipeline: the Rust builders for built-in scenarios/sections, `content -- gen` (writes `assets/base/**/*.content.ron`), `content -- lint`. |
+| `nova_authoring` | Offline content pipeline: the Rust builders for built-in scenarios/sections, `content -- gen` (writes `assets/base/**/*.nova` and `*.content.ron`), `content -- lint`. |
 | `nova_meta_gen` | Binary under `tools/` (web-build tooling, not a game crate): writes default `.meta` sidecars for web assets (Trunk `post_build` hook). |
 
 ## Want to change X? Start here

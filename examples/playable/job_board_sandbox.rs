@@ -25,14 +25,14 @@
 //! diagnostics panel (`F3`) lists the board with each job's task and state,
 //! the jobs held and completed, and the balance.
 //!
-//! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose job mix
-//! the boards lean to: the default `industrial` posts procurements and
-//! supply runs, `scavenger` recoveries, `bounty_hunter` neutralizations.
-//! The Goal section lists the role goal's steps; the current one shows its
-//! claim once its line is met. On the pinned seed the
-//! `scavenger` and the `bounty_hunter` boards post a recovery and a
-//! neutralize that name their own target and the `pirate` board a recovery
-//! and two neutralizes at two legs: Accept puts the wreck or the raider in
+//! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role, whose starting hull
+//! the boards lean to: the default `base/industrial` posts procurements and
+//! supply runs, `base/scavenger` recoveries, `base/bounty_hunter`
+//! neutralizations. The Goal section lists the role goal's steps; the current
+//! one shows its claim once its line is met. On the pinned seed the
+//! `base/scavenger` and the `base/bounty_hunter` boards post a recovery and a
+//! neutralize that name their own target and the `base/pirate` board a
+//! recovery and two neutralizes at two legs: Accept puts the wreck or the raider in
 //! the world 6 to 16 km out, the row's Map opens the chart on its cell, and
 //! undocked the HUD chip `JOB-n` points at it.
 //!
@@ -93,7 +93,7 @@ const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as when `NOVA_SANDBOX_ROLE` is unset:
 /// the industrial start's board on [`SANDBOX_SEED`] posts a procurement,
 /// which the smoke walk needs.
-const SANDBOX_ROLE: &str = "industrial";
+const SANDBOX_ROLE: &str = "base/industrial";
 
 /// The start role this run plays: `NOVA_SANDBOX_ROLE`, else [`SANDBOX_ROLE`].
 fn sandbox_role() -> String {
@@ -193,10 +193,10 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -210,10 +210,10 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
+        &rocks,
     )
     .unwrap_or_else(|refusal| panic!("job sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!("job sandbox: the start docks at '{}'", session.start.id);
@@ -546,7 +546,7 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     let mut given: Vec<(ItemDesignId, u32)> = Vec::new();
     if let Some(mut hold) = world.get_mut::<ShipInventory>(player) {
         for job in &board.0 {
-            let JobType::Procure { item, count } = &job.kind else {
+            let JobType::Delivery { item, count } = &job.kind else {
                 continue;
             };
             let short = count.saturating_sub(hold.count(item));
@@ -772,6 +772,7 @@ mod smoke {
             return JobHullFit::default();
         };
         let mut fit = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: world
                 .get::<ShipInventory>(player)
                 .map_or(0, ShipInventory::capacity_g),
@@ -879,7 +880,7 @@ mod smoke {
     /// else the first one posted.
     fn own_target_job(world: &World, recover: bool) -> Option<Job> {
         let wanted = |job: &Job| {
-            job.spawns_target() && matches!(job.kind, JobType::Recover { .. }) == recover
+            job.spawns_target() && matches!(job.kind, JobType::Salvage { .. }) == recover
         };
         let held = world
             .get_resource::<Jobs>()?

@@ -37,7 +37,7 @@ use nova_hud::prelude::{
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
-    RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
+    RockDesigns, RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
     StartRoleDifficultyType, StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
@@ -1209,17 +1209,17 @@ fn hull_name(hull: &ShipDesignId, designs: &GameShipDesigns) -> String {
 }
 
 /// A role's hull for the hull view: the sections it places, resolved
-/// against the catalogs, and the skin and style it wears. `None` when the
-/// catalog lacks the hull. A placed section whose prototype the catalog
-/// lacks is skipped the way the spawn skips it.
+/// against the catalogs, and the role's style, as worn by the start spawn. `None` when the catalog
+/// lacks the hull. A placed section whose prototype the catalog lacks is
+/// skipped the way the spawn skips it.
 fn role_hull_preview(
-    hull: &ShipDesignId,
+    role: &StartRole,
     designs: &GameShipDesigns,
     sections: &GameSections,
 ) -> Option<MenuHullPreview> {
-    designs.get_design(hull)?;
+    designs.get_design(&role.hull)?;
     let source = ShipDesignSource::Prototype {
-        id: hull.clone(),
+        id: role.hull.clone(),
         section_patches: Default::default(),
     };
     let (resolved, _) = resolve_ship_design(&source, designs, sections);
@@ -1234,10 +1234,9 @@ fn role_hull_preview(
                 config: section.config,
             })
             .collect(),
-        skin: resolved.presentation.skin,
         style: ShipStyle {
-            style: resolved.presentation.style,
-            palette: resolved.presentation.palette,
+            style: Some(role.style.clone()),
+            palette: None,
         },
     })
 }
@@ -1251,77 +1250,28 @@ fn counted(n: u32, one: &str, many: &str) -> String {
     }
 }
 
-/// What one goal step asks of the player, as its predicate counts it in
-/// `nova_world_base::goal`: hand-ins by the job kinds the board names, ships
-/// neutralized, or stations owned at once.
-fn objective(kind: &RoleGoalType) -> String {
-    match *kind {
-        RoleGoalType::OreDeliveries { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "raw-material Delivery job",
-                "raw-material Delivery jobs"
-            )
-        ),
-        RoleGoalType::Recoveries { jobs } => {
-            format!("Hand in {}", counted(jobs, "Salvage job", "Salvage jobs"))
-        }
-        RoleGoalType::CargoRuns { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "Delivery/Supply/Escort job",
-                "Delivery/Supply/Escort jobs"
-            )
-        ),
-        RoleGoalType::KillList { hulls } => {
-            format!(
-                "Hand in bounties on {}",
-                counted(hulls, "ship", "distinct ships")
-            )
-        }
-        RoleGoalType::Patrols { jobs } => format!(
-            "Hand in {}",
-            counted(
-                jobs,
-                "Distress/Supply/Escort job",
-                "Distress/Supply/Escort jobs"
-            )
-        ),
-        RoleGoalType::Outlaw { hulls } => format!("Neutralize {}", counted(hulls, "ship", "ships")),
-        RoleGoalType::StationsOwned { stations: 1 } => "Own a station".to_string(),
-        RoleGoalType::StationsOwned { stations } => format!("Own {stations} stations"),
-    }
+fn objective(step: &RoleGoalStep, designs: &nova_gameplay::prelude::GameJobDesigns) -> String {
+    let design = designs
+        .get(&step.job)
+        .expect("start role job was validated");
+    format!("{} x {}", step.count, design.name)
 }
 
 /// Research nodes are unlocked; fitted perks do not grant any research.
 /// Content lint rejects unknown IDs; a node removed during a reload cannot
 /// supply a name or hover description.
-fn role_bonuses(
-    line: &mut ChildSpawnerCommands,
-    role: &StartRole,
-    research: &GameResearchTree,
-    sections: &GameSections,
-) {
-    let grants = role.research_grants.iter().filter_map(|id| {
-        let node = research.get(id)?;
-        Some((
-            format!("{} (Research)", node.display_name()),
-            format!("Unlocked at the start. {}", node.description()),
-        ))
-    });
-    let perks = role.fitted_section_perks.iter().filter_map(|id| {
-        let section = sections.get_section(id)?;
-        Some((
-            format!("{} (Section)", section.base.name),
-            format!(
-                "{} Already fitted. You still need research to fit another.",
-                section.base.description
-            ),
-        ))
-    });
-    let mut bonuses = grants.chain(perks).peekable();
+fn role_bonuses(line: &mut ChildSpawnerCommands, role: &StartRole, research: &GameResearchTree) {
+    let mut bonuses = role
+        .research_grants
+        .iter()
+        .filter_map(|id| {
+            let node = research.get(id)?;
+            Some((
+                format!("{} (Research)", node.name),
+                format!("Unlocked at the start. {}", node.description()),
+            ))
+        })
+        .peekable();
     if bonuses.peek().is_none() {
         return;
     }
@@ -1387,7 +1337,10 @@ pub(crate) fn refresh_start_role_details(
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
     items: Res<GameItems>,
-    research: Res<GameResearchTree>,
+    catalogs: (
+        Res<GameResearchTree>,
+        Res<nova_gameplay::prelude::GameJobDesigns>,
+    ),
     icons: Res<InterfaceIcons>,
 ) {
     let Some(selection) = selections.iter().next() else {
@@ -1402,7 +1355,7 @@ pub(crate) fn refresh_start_role_details(
     let Some(role) = selection.0.as_ref().and_then(|id| roles.get_role(id)) else {
         return;
     };
-    let hull = role_hull_preview(&role.hull, &designs, &sections);
+    let hull = role_hull_preview(role, &designs, &sections);
     // The lint refuses a kit item the catalog lacks; only a mod reload that
     // dropped it since leaves one with no name or icon to draw.
     let cargo: Vec<_> = role
@@ -1558,12 +1511,12 @@ pub(crate) fn refresh_start_role_details(
                             });
                         });
                 }
-                role_bonuses(lines, role, &research, &sections);
+                role_bonuses(lines, role, &catalogs.0);
                 for (index, step) in role.goal.steps.iter().enumerate() {
                     lines.spawn(detail_row(
                         "Start Role Details Objective",
                         if index == 0 { "Objectives" } else { "" },
-                        format!("{}. {}", index + 1, objective(&step.kind)),
+                        format!("{}. {}", index + 1, objective(step, &catalogs.1)),
                         UiColorType::TextBody,
                     ));
                 }
@@ -1602,10 +1555,11 @@ pub(crate) fn refresh_seed_preview(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Option<Res<RockDesigns>>,
+    #[cfg(test)] fixture_cargo: Option<Res<nova_world_base::test_support::FixtureCargo>>,
 ) {
     let (Some((seed_field, typed, drawn, drawing)), Ok(preview)) =
         (seeds.iter_mut().next(), previews.single())
@@ -1642,24 +1596,31 @@ pub(crate) fn refresh_seed_preview(
     if drawn.is_some_and(|drawn| drawn.seed == seed) {
         return;
     }
-    let (loaded, styles, items, consumables, recipes, research, profiles) = (
+    let (loaded, styles, items, recipes, research, cargo, rocks) = (
         loaded.clone(),
         styles.clone(),
         items.clone(),
-        consumables.clone(),
         recipes.clone(),
         research.clone(),
-        profiles.clone(),
+        cargo.clone(),
+        rocks.as_deref().cloned(),
     );
+    #[cfg(test)]
+    let fixture_cargo = fixture_cargo.as_deref().cloned();
     let task = AsyncComputeTaskPool::get().spawn(async move {
+        // The merge logged why: base declares no rock designs, or one failed
+        // its check.
+        let rocks = rocks.ok_or_else(|| {
+            "the base manifest gives no valid rock_designs, so no world generates".to_string()
+        })?;
         let generator = NovaLayeredWorld::from_loaded(
             &loaded,
             &styles,
             &items,
-            &consumables,
             &recipes,
             &research,
-            &profiles,
+            &cargo,
+            &rocks,
             WorldExtentType::Unbounded,
         )
         .map_err(|faults| {
@@ -1669,6 +1630,11 @@ pub(crate) fn refresh_seed_preview(
                 .collect::<Vec<_>>()
                 .join("; ")
         })?;
+        #[cfg(test)]
+        let generator = match fixture_cargo {
+            Some(input) => input.install(generator),
+            None => generator,
+        };
         start_preview(seed, generator)
             .await
             .map_err(|fault| fault.to_string())
@@ -2102,20 +2068,18 @@ pub fn run_new_world(
              loaded: Res<LoadedSectionPacks>,
              styles: Res<GameStyles>,
              items: Res<GameItems>,
-             consumables: Res<GameConsumables>,
              recipes: Res<GameRecipes>,
              research: Res<GameResearchTree>,
-             profiles: Res<GameTradeProfiles>| {
+             cargo: Res<GameCargoTables>,
+             rocks: Option<Res<RockDesigns>>| {
+                // The merge logged why: base declares no rock designs, or one
+                // failed its check.
+                let rocks = rocks.ok_or_else(|| {
+                    "the base manifest gives no valid rock_designs, so no world generates"
+                        .to_string()
+                })?;
                 start_session(
-                    seed,
-                    role,
-                    &loaded,
-                    &styles,
-                    &items,
-                    &consumables,
-                    &recipes,
-                    &research,
-                    &profiles,
+                    seed, role, &loaded, &styles, &items, &recipes, &research, &cargo, &rocks,
                 )
             },
             (seed, role_id),

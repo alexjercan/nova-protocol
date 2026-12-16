@@ -87,6 +87,7 @@ const CARRIER: Side = Side::Hull {
     #[cfg(feature = "debug")]
     label: "carrier",
     design: dev_fixtures::carrier,
+    style: "base/industrial",
 };
 
 /// The small reference hull: the unarmed needle.
@@ -94,6 +95,7 @@ const SKIFF: Side = Side::Hull {
     #[cfg(feature = "debug")]
     label: "skiff",
     design: dev_fixtures::skiff,
+    style: "base/salvage",
 };
 
 /// What one side of a staged contact is made of.
@@ -107,6 +109,7 @@ enum Side {
         label: &'static str,
         /// How the hull is built.
         design: fn() -> ShipDesign,
+        style: &'static str,
     },
     /// A rock of this nominal radius. Its durability is the carve field on its
     /// collider node - an asteroid carries no `Health` at all.
@@ -370,13 +373,15 @@ fn ram_range(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         };
         let kind = match side {
-            Side::Hull { design, .. } => ScenarioObjectKind::Spaceship(SpaceshipConfig {
+            Side::Hull { design, style, .. } => ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 controller: SpaceshipController::None,
                 allegiance: None,
                 design: ShipDesignSource::Inline(design()),
+                look: ShipLook::styled(style),
                 ..default()
             }),
             Side::Rock(radius) => ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 radius,
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: KIND_ROCK.into(),

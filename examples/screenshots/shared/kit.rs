@@ -13,7 +13,6 @@
 //! What it holds, and nothing else:
 //!
 //! - [`catalog_ship`]: a shipped hull from the catalog, clad as it ships;
-//!   [`clad`], the same cladding over a hand-built cell list; and
 //!   [`cell_section`], the id of the section one block hull carries at a cell.
 //! - [`NearField`]: near-field asteroid dressing, close enough to the subject to
 //!   actually be in frame.
@@ -36,7 +35,7 @@ use nova_protocol::prelude::*;
 
 /// The shipped assembly, read straight from the ship catalog.
 ///
-/// `hull` is the catalog ship id (`interceptor`, `patrol_picket`, ...).
+/// `hull` is the catalog ship id (`base/interceptor`, `base/patrol_picket`, ...).
 ///
 /// Read from the catalog rather than copied, because a copy drifts: a turret
 /// mount hand-typed a tenth of a unit off its authored seat is a hundred times
@@ -47,7 +46,7 @@ use nova_protocol::prelude::*;
 /// There is exactly one set of coordinates, and it is the one the game ships.
 ///
 /// Private: structure alone is not a ship a scene should spawn. Take a whole
-/// catalog entry with [`catalog_ship`], or clad your own cells with [`clad`].
+/// catalog entry with [`catalog_ship`].
 fn catalog_hull(ships: &GameShipDesigns, hull: &str) -> Vec<SpaceshipSectionConfig> {
     ships
         .get_design(&hull.into())
@@ -58,7 +57,7 @@ fn catalog_hull(ships: &GameShipDesigns, hull: &str) -> Vec<SpaceshipSectionConf
 }
 
 /// The shipped hull WHOLE: its sections plus everything else the catalog entry
-/// says about it - the derived skin, the style that skin wears, its collapse
+/// says about it - its structure, collapse
 /// threshold and its collapse sound.
 ///
 /// This is what a scene should spawn. A `ShipDesign { sections, ..default() }`
@@ -74,25 +73,6 @@ pub fn catalog_ship(ships: &GameShipDesigns, hull: &str) -> ShipDesign {
         .unwrap_or_else(|| panic!("catalog_ship: unknown ship '{hull}'"))
         .design
         .clone()
-}
-
-/// A hand-built cell list, clad: the same derived skin a catalog block hull
-/// wears, in the named style.
-///
-/// For the scenes that author their own structure rather than taking a
-/// shipped one. The style is required rather than defaulted, because an
-/// unnamed style is the undressed derivation - plate colours and no greebles -
-/// and that is a look no shipped ship has.
-pub fn clad(sections: Vec<SpaceshipSectionConfig>, style: &str) -> ShipDesign {
-    ShipDesign {
-        sections,
-        presentation: ShipPresentationConfig {
-            skin: true,
-            style: Some(style.to_string()),
-            ..default()
-        },
-        ..default()
-    }
 }
 
 /// Give every weapon section of `design` a hard magazine of nothing: the guns
@@ -239,6 +219,7 @@ impl NearField {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     radius: self.radius.0,
                     texture: game_assets.asteroid_texture.clone().into(),
                     kind: KIND_ROCK.into(),
@@ -252,7 +233,7 @@ impl NearField {
                 }),
             },
             asteroid_radius: Some(self.radius),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         })
     }

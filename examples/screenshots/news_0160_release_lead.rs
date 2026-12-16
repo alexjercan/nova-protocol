@@ -20,7 +20,7 @@
 //! The seed is pinned for its start: the starting station must be a ring
 //! (it wears [`StationArchetypeType::Ring`]'s style) and its board must post
 //! an Escort the hull can fly. A seed or role that gives any of these up
-//! stops the run, naming it. The board draws by the role's job mix; seed 41
+//! stops the run, naming it. The board draws from the eligible job catalog; seed 41
 //! posts a 1,325 cr Escort.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
@@ -63,7 +63,7 @@ const WORLD_SEED: u32 = 41;
 
 /// The start role the lead flies: an armed hull, so the starter board lists
 /// the Escort.
-const ROLE: &str = "military";
+const ROLE: &str = "base/military";
 
 /// The loop this producer writes.
 const LOOP_NAME: &str = "news-0160-release-lead";
@@ -197,6 +197,7 @@ fn helm_chip_shown(world: &World) -> bool {
 /// section stand on the hull.
 fn hull_fit(world: &mut World, player: Entity) -> JobHullFit {
     let mut fit = JobHullFit {
+        has_cargo_intake: false,
         hold_capacity_g: world
             .get::<ShipInventory>(player)
             .map_or(0, ShipInventory::capacity_g),
@@ -233,14 +234,19 @@ fn accept_the_escort(world: &mut World, seed: u32) {
     let station = start_station(world).expect("release lead: the starting station stands");
     let player = the_player(world).expect("release lead: exactly one player ship");
     let fit = hull_fit(world, player);
-    let style = world
-        .get::<ShipStyle>(station)
-        .and_then(|style| style.style.clone());
-    let ring = StationArchetypeType::Ring.style_id();
+    // A station's style names its palette, not its shape (D6): the shape is
+    // the archetype its civilization draws, and a living station's market
+    // names that civilization.
+    let civilization = world
+        .get::<TraderMarket>(station)
+        .expect("release lead: the starting station is living and trades")
+        .civilization;
+    let archetype =
+        station_archetype(&CivilizationField::new(seed).civilization(civilization.node));
     assert_eq!(
-        style.as_deref(),
-        Some(ring),
-        "release lead: seed {seed} starts at a station in style {style:?}, not a ring ('{ring}')"
+        archetype,
+        StationArchetypeType::Ring,
+        "release lead: seed {seed} starts at a {archetype:?} station, not a ring"
     );
     let board = world
         .get::<JobBoard>(station)

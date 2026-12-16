@@ -14,13 +14,10 @@
 //! 1. the hue reads as one faction across the row, and the tone as the role;
 //! 2. the civilian hull's keyed greebles (stripe, fin, door, windows, tank)
 //!    wear the hull's own top colour; magenta anywhere is a missed tint;
-//! 3. the greeble habit: a dense palette adds pieces, a sparse one leaves
-//!    plates bare, and a palette's accent pieces show on the hulls of their
-//!    style.
 //!
 //! ```text
 //! nix develop --command cargo run --example faction_palettes --features debug
-//! nix develop --command cargo run --example faction_palettes --features debug -- --palette indigo
+//! nix develop --command cargo run --example faction_palettes --features debug -- --palette base/indigo
 //! ```
 //!
 //! | key | what it does |
@@ -29,12 +26,13 @@
 //! | [ | the previous palette |
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk shows four palettes, or the comma list
-//! in `NOVA_PALETTE_WALK` (for example `crimson,rust`). For each it waits
+//! in `NOVA_PALETTE_WALK` (for example `base/crimson,base/rust`). For each it waits
 //! for the row and every greeble model, checks that every hull wears the
 //! palette, that each hull's plates carry the palette's top colour for its
 //! role, that the civilian hull's keyed greebles took the tint, and that no
 //! mesh is magenta. With `NOVA_CAPTURE=1` it shoots
-//! `faction-palette-<id>.png`. Unset, no walk and no deadline run.
+//! `faction-palette-<name>.png`, `<name>` the id
+//! without its namespace. Unset, no walk and no deadline run.
 
 use bevy::{core_pipeline::Skybox, prelude::*};
 use clap::Parser;
@@ -88,6 +86,7 @@ struct Stand {
     name: String,
     position: Vec3,
     design: ShipDesign,
+    look: ShipLook,
     wreck: bool,
 }
 
@@ -114,6 +113,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -176,7 +176,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
     let mut clearances = Vec::new();
     let mut armored = None;
     for role in ShipRoleType::ALL {
-        let advancement = highest_eligible_advancement(snapshot, civilization, role);
+        let advancement = highest_eligible_advancement(snapshot, role);
         let (request, layout) = first_hull_layout(snapshot, civilization, role, advancement);
         if role == ShipRoleType::Armored {
             armored = Some(request);
@@ -186,6 +186,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
             name: role.label().to_string(),
             position: Vec3::ZERO,
             design: layout.design,
+            look: layout.look,
             wreck: false,
         });
     }
@@ -197,6 +198,7 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
         name: WRECK_NAME.to_string(),
         position: Vec3::ZERO,
         design: wreck.design,
+        look: wreck.look,
         wreck: true,
     });
 
@@ -218,21 +220,12 @@ fn lay_out_the_row(snapshot: &ShipPartSnapshot, civilization: CivilizationId) ->
     }
 }
 
-/// The highest advancement at which the snapshot serves `role` for
-/// `civilization`, on [`ADVANCEMENT_STEPS`].
-fn highest_eligible_advancement(
-    snapshot: &ShipPartSnapshot,
-    civilization: CivilizationId,
-    role: ShipRoleType,
-) -> f32 {
+/// The highest advancement step at which the snapshot serves `role`.
+fn highest_eligible_advancement(snapshot: &ShipPartSnapshot, role: ShipRoleType) -> f32 {
     (0..=ADVANCEMENT_STEPS)
         .rev()
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .unwrap_or_else(|| {
             panic!(
                 "faction_palettes: the base snapshot serves no {} at any advancement",
@@ -272,16 +265,15 @@ fn first_hull_layout(
     );
 }
 
-/// `design` in `palette`, keeping the role finish the generator gave it.
-fn worn(design: &ShipDesign, palette: &FactionPaletteDesignId) -> ShipDesign {
-    let mut design = design.clone();
-    let worn = design
-        .presentation
+/// `look` in `palette`, keeping the role finish the generator gave it.
+fn worn(look: &ShipLook, palette: &FactionPaletteDesignId) -> ShipLook {
+    let mut look = look.clone();
+    let worn = look
         .palette
         .as_mut()
         .expect("the generator dresses every hull in a palette");
     worn.id = palette.clone();
-    design
+    look
 }
 
 /// The ship config of `stand` in `palette`.
@@ -290,7 +282,8 @@ fn stand_config(stand: &Stand, palette: &FactionPaletteDesignId) -> SpaceshipCon
         controller: SpaceshipController::None,
         allegiance: Some(Allegiance::Neutral),
         lootable: stand.wreck,
-        design: ShipDesignSource::Inline(worn(&stand.design, palette)),
+        design: ShipDesignSource::Inline(stand.design.clone()),
+        look: worn(&stand.look, palette),
         ..default()
     }
 }
@@ -358,7 +351,13 @@ fn load_scenario(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);
+    let errors = lint_errors(
+        &scenario,
+        sections,
+        &GameItems::default(),
+        styles,
+        &KnownAsteroidDesigns::default(),
+    );
     assert!(
         errors.is_empty(),
         "faction_palettes: a stand is content the game would refuse:\n  {}",
@@ -501,7 +500,7 @@ mod smoke {
 
     /// The palettes the walk shows when `NOVA_PALETTE_WALK` is unset: four hues
     /// apart on the wheel.
-    const WALK: [&str; 4] = ["ochre", "teal", "cobalt", "indigo"];
+    const WALK: [&str; 4] = ["base/ochre", "base/teal", "base/cobalt", "base/indigo"];
 
     /// The palettes the walk shows: the comma list in `NOVA_PALETTE_WALK`, or
     /// [`WALK`].
@@ -663,7 +662,10 @@ mod smoke {
             .deadline(SETUP_SECS)
             .add();
         for palette in walk() {
-            let shot = format!("faction-palette-{palette}.png");
+            let shot = format!(
+                "faction-palette-{}.png",
+                palette.rsplit('/').next().unwrap_or(palette)
+            );
             script = script
                 .step(format!("faction palettes: show {palette}"))
                 .on_enter(move |world: &mut World| {

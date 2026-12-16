@@ -54,7 +54,7 @@ fn hold(plates: u32) -> ShipInventory {
     ShipInventory::new(
         &test_items(),
         400_000,
-        [(ItemDesignId::from(ItemRoleType::HullPlate), plates)],
+        [(ItemDesignId::from("base/HullPlate"), plates)],
     )
 }
 
@@ -157,7 +157,7 @@ fn plates(world: &World, ship: Entity) -> u32 {
     world
         .get::<ShipInventory>(ship)
         .expect("a ship root carries a ShipInventory")
-        .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+        .count(&ItemDesignId::from("base/HullPlate"))
 }
 
 #[test]
@@ -179,12 +179,12 @@ fn confirm_moves_items_between_docked_ships_and_a_refusal_changes_nothing() {
     let confirm = |app: &mut App, action, quantity: u32| {
         let command = InventoryActionCommand {
             action,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         };
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.world_mut().write_message(command);
@@ -282,7 +282,7 @@ fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none
     app.world_mut()
         .entity_mut(partner)
         .insert(LootableShipMarker);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let mut confirm = |action, quantity: u32| {
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
@@ -301,7 +301,7 @@ fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none
     let heard = |transfer, count| ItemsTransferred {
         partner,
         transfer,
-        item: ItemDesignId::from(ItemRoleType::HullPlate),
+        item: ItemDesignId::from("base/HullPlate"),
         count,
     };
     assert_eq!(confirm(Take, 3), [heard(ItemTransferType::Take, 3)]);
@@ -340,12 +340,12 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     let confirm = |app: &mut App, action, quantity: u32| {
         app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
             action,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.world_mut().write_message(InventoryActionCommand {
             action,
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("base/HullPlate"),
             quantity,
         });
         app.update();
@@ -358,12 +358,12 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     let traded = || (vec![UiSfx::MenuSelect], false);
     let refused = || (vec![UiSfx::EditorDeny], true);
 
-    // A hull plate asks 40 cr and bids 30 cr.
+    // A hull plate asks 29 cr and bids 27 cr at equilibrium spread.
     assert_eq!(confirm(&mut app, Buy, 2), traded());
-    assert_eq!(state(&app), (14, 20, 6, 1_080));
-    assert_eq!(confirm(&mut app, Buy, 1), refused());
+    assert_eq!(state(&app), (14, 42, 6, 1_058));
+    assert_eq!(confirm(&mut app, Buy, 2), refused());
     assert_eq!(confirm(&mut app, Sell, 3), traded());
-    assert_eq!(state(&app), (11, 110, 9, 990));
+    assert_eq!(state(&app), (11, 123, 9, 977));
     assert_eq!(confirm(&mut app, Sell, 12), refused());
     assert_eq!(confirm(&mut app, Buy, 10), refused());
     assert_eq!(confirm(&mut app, Sell, 0), refused());
@@ -374,7 +374,7 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
         .insert(ShipInventory::new(
             &test_items(),
             100_000,
-            [(ItemDesignId::from(ItemRoleType::HullPlate), 9)],
+            [(ItemDesignId::from("base/HullPlate"), 9)],
         ));
     assert_eq!(confirm(&mut app, Sell, 2), refused());
 
@@ -383,7 +383,7 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
         .entity_mut(partner)
         .insert(LootableShipMarker);
     assert_eq!(confirm(&mut app, Buy, 1), refused());
-    assert_eq!(state(&app), (11, 110, 9, 990));
+    assert_eq!(state(&app), (11, 123, 9, 977));
 }
 
 /// At a living station, the player's row opens Store and
@@ -414,7 +414,7 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
         StationBuilds(Vec::new()),
         StationStorage::new(100_000),
     ));
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let stored = |app: &App| {
         app.world()
             .get::<StationStorage>(station)
@@ -691,8 +691,8 @@ fn holds(app: &App, ship: Entity) -> (Vec<(ItemDesignId, u32)>, u32) {
 /// is never robbed, and an emptied one refuses a second press.
 #[test]
 fn take_all_moves_every_stack_and_the_credits_from_a_lootable_partner() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let rations = ItemDesignId::from(ItemRoleType::Rations);
+    let plate = ItemDesignId::from("base/HullPlate");
+    let rations = ItemDesignId::from("base/Rations");
     let (mut app, player, partner) =
         take_all_app(12, &[(plate.clone(), 8), (rations.clone(), 5)], 500);
 
@@ -714,7 +714,7 @@ fn take_all_moves_every_stack_and_the_credits_from_a_lootable_partner() {
 /// refuses and moves nothing.
 #[test]
 fn take_all_with_a_nearly_full_hold_takes_what_fits_and_names_what_stayed() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     // 380 of 400 kg: room for two 10 kg plates.
     let (mut app, player, partner) = take_all_app(38, &[(plate.clone(), 8)], 50);
     app.world_mut()
@@ -745,7 +745,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     let player = spawn_player(app.world_mut(), 12);
     let command = |quantity: u32| InventoryActionCommand {
         action: InventoryActionType::Jettison,
-        item: ItemDesignId::from(ItemRoleType::HullPlate),
+        item: ItemDesignId::from("base/HullPlate"),
         quantity,
     };
     // Write confirmed commands with their draft open, and run them.
@@ -753,7 +753,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
         for &quantity in quantities {
             app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
                 action: InventoryActionType::Jettison,
-                item: ItemDesignId::from(ItemRoleType::HullPlate),
+                item: ItemDesignId::from("base/HullPlate"),
                 quantity,
             });
             app.world_mut().write_message(command(quantity));
@@ -806,11 +806,7 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     app.world_mut()
         .entity_mut(intake)
         .insert(CargoIntakeEjectionQueue(VecDeque::from([
-            CargoCanister::new(
-                &test_items(),
-                &ItemDesignId::from(ItemRoleType::HullPlate),
-                19,
-            ),
+            CargoCanister::new(&test_items(), &ItemDesignId::from("base/HullPlate"), 19),
         ])));
     assert_eq!(confirm(&mut app, &[40]), refused());
     assert_eq!(plates(app.world(), player), 39);
@@ -858,7 +854,7 @@ fn the_inventory_pane_waits_for_the_merged_item_catalog() {
 
     rig.app.insert_resource(catalog);
     let jettison = InventoryActionType::Jettison;
-    let item = ItemDesignId::from(ItemRoleType::HullPlate);
+    let item = ItemDesignId::from("base/HullPlate");
     rig.app.world_mut().resource_mut::<InventoryRuntime>().draft = Some(InventoryDraft {
         action: jettison,
         item: item.clone(),
@@ -897,11 +893,8 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         about: "A catalog-only item for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        },
+        target_price_cr: Some(52),
+        craft_only: false,
     }]));
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -961,17 +954,17 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
     assert_eq!(held(&app, player), (4, 20_000, 100));
     assert_eq!(queued(&app), [(vec![(core.clone(), 2)], 10_000)]);
 
-    // The core asks 60 cr and bids 45 cr.
+    // The core asks 54 cr and bids 50 cr at equilibrium spread.
     let partner = dock_partner(app.world_mut(), player, "Trader", 1);
     app.world_mut()
         .entity_mut(partner)
         .insert((stock(4), ShipCredits(1_000)));
     assert_eq!(confirm(&mut app, Sell, 3), done());
-    assert_eq!(held(&app, player), (1, 5_000, 235));
-    assert_eq!(held(&app, partner), (7, 35_000, 865));
+    assert_eq!(held(&app, player), (1, 5_000, 250));
+    assert_eq!(held(&app, partner), (7, 35_000, 850));
     assert_eq!(confirm(&mut app, Buy, 2), done());
-    assert_eq!(held(&app, player), (3, 15_000, 115));
-    assert_eq!(held(&app, partner), (5, 25_000, 985));
+    assert_eq!(held(&app, player), (3, 15_000, 142));
+    assert_eq!(held(&app, partner), (5, 25_000, 958));
     assert_eq!(queued(&app), [(vec![(core.clone(), 2)], 10_000)]);
 }
 
@@ -979,6 +972,9 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
 /// docking systems and looted and restocked through the pane's own transfer
 /// system.
 mod generated_wreck {
+    use nova_authoring::generation::{
+        build_palettes, build_research_nodes, build_section_catalog, build_ships, build_styles,
+    };
     use nova_events::prelude::{Meters, Meters3, MetersPerSecond3};
     use nova_gameplay::test_support::{settle as settle_physics, unfinished_integrity_physics_app};
     use nova_scenario::prelude::{
@@ -988,9 +984,8 @@ mod generated_wreck {
     use nova_ship::{
         flight::prelude::NovaFlightPlugin,
         prelude::{
-            DockingConnectionRequest, FactionPaletteConfig, GameSections, GameStyles,
-            PDControllerPlugin, SectionConfig, ShipCapabilities, ShipStyleConfig,
-            SpaceshipSectionPlugin,
+            DockingConnectionRequest, GameSections, GameStyles, PDControllerPlugin, SectionConfig,
+            ShipCapabilities, SpaceshipSectionPlugin,
         },
     };
     use nova_world::{materialize_sector, prelude::*, ObserverBody};
@@ -998,12 +993,11 @@ mod generated_wreck {
         generate_wreck, ship_stock, ShipLayoutRequest, ShipMiningType, ShipPartFamilyType,
         ShipPartPack, ShipPartSnapshot, ShipSpareDriveType,
     };
-    use serde::Deserialize;
 
     use super::*;
 
     /// The open world's player hull and the collar it docks on, facing -X.
-    const WARSHIP: &str = "line_warship";
+    const WARSHIP: &str = "base/line_warship";
     const PLAYER_COLLAR: &str = "port_collar";
     /// Face-to-face gap at capture, cells: inside the one-cell capture
     /// distance.
@@ -1011,64 +1005,22 @@ mod generated_wreck {
     /// What the player carries before the dock.
     const PLAYER_PLATES: u32 = 12;
 
-    #[derive(Deserialize)]
-    #[expect(
-        clippy::large_enum_variant,
-        reason = "each catalog entry is parsed once and moved out"
-    )]
-    enum Entry {
-        Section(SectionConfig),
-        Ship(ShipDesignPrototype),
-        Style(ShipStyleConfig),
-        Palette(FactionPaletteConfig),
-    }
-
-    /// The shipped section, ship, style and palette catalogs: a generated
-    /// hull wears its role's style in its civilization's palette, which the
-    /// skin resolves against the loaded catalog.
+    /// The shipped section, ship, style and palette catalogs, from the
+    /// builders the base files are generated from: a generated hull wears
+    /// its role's style in its civilization's palette, which the skin
+    /// resolves against the loaded catalog.
     fn catalog() -> (Vec<SectionConfig>, Vec<ShipDesignPrototype>, GameStyles) {
-        let load = |path: &str| -> Vec<Entry> {
-            let file = format!("{}/../../assets/base/{path}", env!("CARGO_MANIFEST_DIR"));
-            ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap()
-        };
-        let (mut sections, mut ships, mut styles, mut palettes) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for entry in load("sections/base.content.ron")
-            .into_iter()
-            .chain(load("ships/base.content.ron"))
-            .chain(load("styles/base.content.ron"))
-            .chain(load("palettes/base.content.ron"))
-        {
-            match entry {
-                Entry::Section(section) => sections.push(section),
-                Entry::Ship(ship) => ships.push(ship),
-                Entry::Style(style) => styles.push(style),
-                Entry::Palette(palette) => palettes.push(palette),
-            }
-        }
-        (sections, ships, GameStyles::new(styles, palettes))
-    }
-
-    /// One entry of the shipped research catalog.
-    #[derive(Deserialize)]
-    enum ResearchEntry {
-        ResearchPack(serde::de::IgnoredAny),
-        ResearchNode(ResearchNodeDesign),
+        (
+            build_section_catalog(),
+            build_ships(),
+            GameStyles::new(build_styles(), build_palettes()),
+        )
     }
 
     /// The shipped research tree: it decides which parts a civilization
     /// knows, so a generated wreck's hull.
     fn research() -> GameResearchTree {
-        let file = format!(
-            "{}/../../assets/base/research/base.content.ron",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let entries: Vec<ResearchEntry> =
-            ron::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        GameResearchTree::new(entries.into_iter().filter_map(|entry| match entry {
-            ResearchEntry::ResearchNode(node) => Some(node),
-            ResearchEntry::ResearchPack(_) => None,
-        }))
+        GameResearchTree::new(build_research_nodes())
     }
 
     /// A generator whose every cell holds one ship.
@@ -1134,6 +1086,12 @@ mod generated_wreck {
             }],
             &styles.palettes,
             &research(),
+            &GameRecipes::new(sections.iter().map(|section| {
+                nova_gameplay::test_support::test_section_recipe(
+                    &section.base.id,
+                    &[("base/Panel", 1)],
+                )
+            })),
         )
         .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
 
@@ -1200,6 +1158,7 @@ mod generated_wreck {
                 role: request.role,
                 spawn: SpaceshipConfig {
                     design: ShipDesignSource::Inline(wreck.design.clone()),
+                    look: wreck.look.clone(),
                     controller: SpaceshipController::None,
                     initial_velocity: MetersPerSecond3::ZERO,
                     allegiance: Some(Allegiance::Neutral),
@@ -1273,12 +1232,13 @@ mod generated_wreck {
                 ),
                 spaceship_scenario_object(SpaceshipConfig {
                     design: ShipDesignSource::prototype(WARSHIP),
+                    look: default(),
                     controller: SpaceshipController::None,
                     initial_velocity: MetersPerSecond3::ZERO,
                     allegiance: None,
                     capabilities: default(),
                     inventory: ShipInventoryStock::new([(
-                        ItemDesignId::from(ItemRoleType::HullPlate),
+                        ItemDesignId::from("base/HullPlate"),
                         PLAYER_PLATES,
                     )]),
                     lootable: false,
@@ -1501,8 +1461,8 @@ fn choose_target(rig: &mut PanePointerRig, label: &str) {
 #[test]
 fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
     let (mut rig, player) = inventory_rig();
-    let rations = ItemDesignId::from(ItemRoleType::Rations);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let rations = ItemDesignId::from("base/Rations");
+    let plate = ItemDesignId::from("base/HullPlate");
     load(&mut rig.app, player, &rations, 5);
     settle(&mut rig.app);
 
@@ -1576,7 +1536,7 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     use InventorySideType::{Own, Partner};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     assert_eq!(
         target_options(rig.app.world_mut()),
@@ -1646,7 +1606,7 @@ fn the_verb_is_disabled_while_the_move_would_be_refused() {
     use InventorySideType::Partner;
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     rig.app.world_mut().entity_mut(station).insert(hold(30));
     settle(&mut rig.app);
@@ -1685,7 +1645,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
     use nova_world_base::prelude::{StationLedger, StationLedgers};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let home = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     let mut ledgers = StationLedgers::default();
     ledgers.open(home.clone(), StationLedger::open(0.0));
@@ -1729,7 +1689,7 @@ fn an_own_ship_docked_beside_the_player_gives_and_takes() {
     use InventorySideType::{Hold, Own};
 
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     let mule = dock_own_ship_at(rig.app.world_mut(), station, "Mule-3", OwnedShipMarker, 4);
     settle(&mut rig.app);
@@ -1798,7 +1758,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
     let (mut rig, player) = inventory_rig();
     rig.app.init_resource::<DraftMeterFrames>();
     rig.app.add_systems(Last, record_draft_meter);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     dock_station(&mut rig, player, 100_000);
     pick(&mut rig, Own, &plate);
     settle(&mut rig.app);
@@ -1851,19 +1811,19 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
 /// no stack reads zeros.
 #[test]
 fn the_hold_tally_sums_each_category_in_filter_order() {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair, Research};
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair};
 
     let items = test_items();
     let hold = ShipInventory::new(
         &items,
         2_400_000,
         [
-            (ItemDesignId::from(ItemRoleType::HullPlate), 12),
-            (ItemDesignId::from(ItemRoleType::Rations), 5),
-            (ItemDesignId::from(ItemRoleType::IronOre), 60),
-            (ItemDesignId::from(ItemRoleType::CarbonOre), 20),
-            (ItemDesignId::from(ItemRoleType::PdcRound), 400),
-            (ItemDesignId::from("ResearchPack"), 2),
+            (ItemDesignId::from("base/HullPlate"), 12),
+            (ItemDesignId::from("base/Rations"), 5),
+            (ItemDesignId::from("base/IronOre"), 60),
+            (ItemDesignId::from("base/CarbonOre"), 20),
+            (ItemDesignId::from("base/PdcRound"), 400),
+            (ItemDesignId::from("base/ResearchPack"), 2),
         ],
     );
     let tally = hold_tally(&items, hold.stacks());
@@ -1874,20 +1834,20 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
     assert_eq!(
         rows,
         [
-            (Raw, 2, 800_000, Some(60 * 12 + 20 * 6)),
-            (Material, 0, 0, Some(0)),
-            (Repair, 1, 120_000, Some(12 * 30)),
+            (Raw, 2, 800_000, Some(60 * 13 + 20 * 6)),
+            // A craft-only pack has mass and no price, not a price of 0.
+            (Material, 1, 2_000, None),
+            (Repair, 1, 120_000, Some(12 * 27)),
+            (Medical, 0, 0, Some(0)),
             (Parts, 0, 0, Some(0)),
-            (Ammo, 1, 80_000, Some(400 * 7 / 100)),
+            (Ammo, 1, 80_000, Some(400)),
             (Food, 1, 10_000, Some(5 * 6)),
             (Contraband, 0, 0, Some(0)),
-            // A craft-only pack has mass and no price, not a price of 0.
-            (Research, 1, 2_000, None),
         ]
     );
 }
 
-/// With no trader quoting it, the Price reads one lot at the reference bid
+/// With no trader quoting it, the Price reads one unit at the reference bid
 /// alone, a price of 0 as `0 cr`, and a craft-only item as no price at all.
 #[test]
 fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
@@ -1904,19 +1864,13 @@ fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
             .collect::<Vec<_>>()
             .join(" ")
     };
-    let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
-    assert_eq!(read(rounds), "7 cr / 100");
-    let mut plate = items
-        .design(&ItemDesignId::from(ItemRoleType::HullPlate))
-        .clone();
-    assert_eq!(read(&plate), "30 cr");
-    plate.market = ItemMarketType::Traded {
-        lot: 1,
-        ask_cr: 40,
-        bid_cr: 0,
-    };
+    let rounds = items.design(&ItemDesignId::from("base/PdcRound"));
+    assert_eq!(read(rounds), "1 cr");
+    let mut plate = items.design(&ItemDesignId::from("base/HullPlate")).clone();
+    assert_eq!(read(&plate), "27 cr");
+    plate.target_price_cr = Some(0);
     assert_eq!(read(&plate), "0 cr");
-    let pack = items.design(&ItemDesignId::from("ResearchPack"));
+    let pack = items.design(&ItemDesignId::from("base/ResearchPack"));
     assert_eq!(read(pack), "None (craft only)");
 }
 
@@ -1928,7 +1882,7 @@ fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
 #[test]
 fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
     let (mut rig, _player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let summary = |world: &mut World| {
         let texts = detail_texts(world);
         texts.first().is_some_and(|text| text == "NOVA")
@@ -2012,7 +1966,7 @@ fn selected_lists(world: &mut World) -> Vec<String> {
 #[test]
 fn in_one_part_the_list_option_returns_from_the_detail_with_the_pick_and_draft_kept() {
     let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     // A one-line description wider than the pane, as the base items have.
     let items = GameItems::new(test_items().iter().cloned().map(|mut design| {
         if design.id == plate {
@@ -2202,7 +2156,7 @@ fn the_inventory_export_reads_the_drawn_lists_and_buy_quote_docked_at_a_market()
 
     let (mut rig, player) = inventory_rig();
     rig.app.insert_resource(inventory_features());
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let station = dock_station(&mut rig, player, 100_000);
     rig.app.world_mut().entity_mut(station).insert(hold(30));
     settle(&mut rig.app);
@@ -2321,7 +2275,7 @@ fn the_pane_export_is_null_unless_its_pane_is_open_and_shown() {
 /// credit; undocked, a trade refuses as not docked.
 #[test]
 fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let trade_app = || {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -2356,34 +2310,34 @@ fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() 
     pane.update();
 
     let (mut app, player, partner) = trade_app();
-    // A hull plate asks 40 cr.
+    // A hull plate asks 29 cr at equilibrium spread.
     assert_eq!(
         run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 2),
         Ok(TradeDone {
             count: 2,
-            price_cr: 80,
+            price_cr: 58,
         })
     );
     assert_eq!(
         state(&app, player, partner),
         state(&pane, pane_player, pane_partner)
     );
-    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
 
     assert_eq!(
-        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 1),
+        run_trade(app.world_mut(), ItemTradeType::Buy, &plate, 2),
         Err(TradeRefusalType::Trade(ItemTradeRefusalType::NoCredits {
-            credits: 20
+            credits: 42
         }))
     );
-    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
 
     app.world_mut().entity_mut(player).remove::<DockedShip>();
     assert_eq!(
         run_trade(app.world_mut(), ItemTradeType::Sell, &plate, 1),
         Err(TradeRefusalType::NotDocked)
     );
-    assert_eq!(state(&app, player, partner), (14, 20, 6, 1_080));
+    assert_eq!(state(&app, player, partner), (14, 42, 6, 1_058));
 }
 
 /// The market read lists both holds at the prices a trade deals at, and a
@@ -2391,7 +2345,7 @@ fn a_trade_run_at_once_writes_what_confirm_writes_and_a_refusal_moves_nothing() 
 /// seller does not list refuses, in words.
 #[test]
 fn the_market_lists_both_holds_at_the_trade_prices_and_a_trade_names_listed_goods() {
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let plate = ItemDesignId::from("base/HullPlate");
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
@@ -2418,7 +2372,7 @@ fn the_market_lists_both_holds_at_the_trade_prices_and_a_trade_names_listed_good
             row.ask_cr,
             row.bid_cr
         ),
-        ("Hull plate", 8, 12, Some(40), Some(30))
+        ("Hull plate", 8, 12, Some(29), Some(27))
     );
 
     assert_eq!(

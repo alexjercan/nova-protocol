@@ -5,11 +5,9 @@
 //! geometry is the other half.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{assets::BaseContentAssets, sections::BASIC_CONTROLLER_SECTION_ID};
 
 /// Command core: the mid durability baseline (`nova_gameplay::damage` scales a
 /// hit by section class, and Kinetic is 1.0 against every class, so this is
@@ -18,7 +16,7 @@ pub(super) const CONTROLLER_BASE_HEALTH: f32 = 100.0;
 
 /// The second-tier core: the same cell, armoured, slower to steer and
 /// stronger in torque.
-const ARMOURED_CONTROLLER_SECTION_ID: &str = "armoured_controller_section";
+const ARMOURED_CONTROLLER_SECTION_ID: &str = "base/armoured_controller_section";
 
 /// What one controller grade is: its tier and its attitude hardware.
 /// Everything else - the cell, the sockets, the art - is the CONTROLLER,
@@ -28,9 +26,7 @@ struct ControllerSpec<'a> {
     name: &'a str,
     description: &'a str,
     health: f32,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     steering_lag: f32,
     max_torque: f32,
 }
@@ -45,9 +41,9 @@ fn controller_prototype(meshes: &BaseContentAssets, spec: ControllerSpec<'_>) ->
             description: spec.description.to_string(),
             health: spec.health,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             collider: None,
             link_points: unit_cube_link_points(),
@@ -81,9 +77,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 description: "A basic controller section for spaceships.",
                 // Command core: mid durability baseline.
                 health: CONTROLLER_BASE_HEALTH,
-                advancement: 0.0,
-                draw_weight: 1.0,
-                build: recipes::controller(),
+
                 steering_lag: 0.5,
                 // What a hull DOES with this is `min(torque / inertia, load
                 // limit / arm)`. Pinned on the largest hull measured: ten of
@@ -105,9 +99,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // Above the mid baseline the durability order is pinned on,
                 // still under the turret baseline the order names next.
                 health: 160.0,
-                advancement: 0.3,
-                draw_weight: 0.6,
-                build: recipes::armoured_controller(),
+
                 steering_lag: 0.7,
                 max_torque: 11_000.0,
             },

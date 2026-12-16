@@ -29,20 +29,17 @@
 //! handler that SPAWNS the world: it is the layout written as an action list,
 //! and a copy of it in the tree could disagree with the tree.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::rewrite_refs;
+use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::rewrite_refs};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{default_comms_accent, Allegiance, AssetRef, ShipInventoryStock};
-use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
-use nova_scenario::prelude::*;
-use nova_ship::prelude::{
-    TargetingSettings, BASIC_CONTROLLER_SECTION_ID, BASIC_THRUSTER_SECTION_ID,
-    LIGHT_HULL_SECTION_ID, PDC_KINETIC_TURRET_SECTION_ID, RAILGUN_LANCE_SECTION_ID,
-    REINFORCED_HULL_SECTION_ID,
+use nova_gameplay::prelude::{
+    default_comms_accent, Allegiance, AssetRef, DamageType, SectionClass, ShipInventoryStock,
 };
+use nova_input::prelude::InputSource;
+use nova_scenario::prelude::*;
+use nova_ship::prelude::{GameSections, SectionConfigPatch, SectionKind, TargetingSettings};
 
 use crate::{
     asset_index::prelude::AssetIndex,
@@ -55,7 +52,7 @@ use crate::{
         WARN_LOCK_SOUND,
     },
     project::{ids::design_id, ModProject},
-    station::{station_design_id, StationCatalogs},
+    station::{self, station_design_id, StationCatalogs, StationStock},
 };
 
 /// What the open document calls its own range.
@@ -255,27 +252,25 @@ pub(crate) fn setup_scenario(
     stations: Option<ResMut<GameStationDesigns>>,
     ships: Option<ResMut<GameShipDesigns>>,
     project: Option<Res<ModProject>>,
+    sections: Option<Res<GameSections>>,
+    rocks: Option<Res<RockDesigns>>,
 ) {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
     let fleet = lower_fleet(&q_ships, &nodes);
-    let mut stations = stations;
     let mut scenarios = scenarios;
     if let Some(project) = project.as_deref() {
-        register_project_content(
-            project,
-            &assets,
-            ships,
-            stations.as_deref_mut(),
-            scenarios.as_deref_mut(),
-        );
+        register_project_content(project, &assets, ships, scenarios.as_deref_mut());
     }
-    let scenario = assets.resolved(sandbox_scenario(
-        &world_settings(&context, &q_settings),
-        world_objects(&context, &q_objects),
-        &fleet,
-        world_script(&context, &script),
-        &targeting,
-    ));
+    let scenario = assets.resolved(catalogs.with_stock(|stock| {
+        sandbox_scenario(
+            &world_settings(&context, &q_settings),
+            world_objects(&context, &q_objects, sections.as_deref()),
+            &fleet,
+            world_script(&context, &script, rocks.as_deref()),
+            &targeting,
+            stock,
+        )
+    }));
 
     // The station designs the range spawns by id, registered for the life of
     // this Play session as the range itself is below. A design the station
@@ -285,7 +280,7 @@ pub(crate) fn setup_scenario(
     // range with its FAILED TO START report rather than spawning a hull that
     // is not a station.
     let mut registered = Vec::new();
-    for (design, faults) in catalogs.designs(&fleet, HullForm::Inline) {
+    for (design, faults) in catalogs.designs(&fleet) {
         if faults.is_empty() {
             registered.push(design);
         } else {
@@ -328,24 +323,17 @@ fn register_project_content(
     project: &ModProject,
     assets: &AssetIndex,
     mut ships: Option<ResMut<GameShipDesigns>>,
-    mut stations: Option<&mut GameStationDesigns>,
     mut scenarios: Option<&mut GameScenarios>,
 ) {
     for item in project.data.items() {
         match assets.scoped(|scope| rewrite_refs(item, scope)) {
-            Content::Ship(design) => {
+            AssetDraft::Ship(design) => {
                 if let Some(ships) = ships.as_deref_mut() {
                     ships.0.retain(|held| held.id != design.id);
                     ships.0.push(design);
                 }
             }
-            Content::Station(design) => {
-                if let Some(stations) = stations.as_deref_mut() {
-                    stations.0.retain(|held| held.id != design.id);
-                    stations.0.push(design);
-                }
-            }
-            Content::Scenario(scenario) => {
+            AssetDraft::Scenario(scenario) => {
                 if let Some(scenarios) = scenarios.as_deref_mut() {
                     scenarios.insert(scenario.id.clone(), scenario);
                 }
@@ -365,10 +353,11 @@ fn register_project_content(
 pub(crate) fn world_objects(
     context: &EditContext,
     q_objects: &ObjectNodes,
+    sections: Option<&GameSections>,
 ) -> Vec<ScenarioObjectConfig> {
     match context.scenario() {
         Some(scenario) => lower_objects(scenario, q_objects),
-        None => default_world_objects(),
+        None => default_world_objects(sections),
     }
 }
 
@@ -397,10 +386,11 @@ pub(crate) fn world_settings(
 pub(crate) fn world_script(
     context: &EditContext,
     script: &ScriptNodes,
+    rocks: Option<&RockDesigns>,
 ) -> Vec<ScenarioEventConfig> {
     match context.scenario() {
         Some(scenario) => script.lower(scenario),
-        None => default_script(),
+        None => default_script(rocks),
     }
 }
 
@@ -436,15 +426,19 @@ fn lower_objects(scenario: Entity, q_objects: &ObjectNodes) -> Vec<ScenarioObjec
 /// The rock belts are NOT here - they are seeded scatter actions (see
 /// [`belt_scatter`]), so the field is the same field on every load and on every
 /// retry, and one node per rock would be sixty-four rows in the tree.
-pub(crate) fn default_world_objects() -> Vec<ScenarioObjectConfig> {
+pub(crate) fn default_world_objects(sections: Option<&GameSections>) -> Vec<ScenarioObjectConfig> {
     let mut objects = vec![planetoid()];
-    objects.extend(
-        HULK_POSITIONS
-            .iter()
-            .enumerate()
-            .map(|(index, position)| target_hulk(index, *position)),
-    );
-    objects.extend(PICKETS.iter().map(picket_ship));
+    if let Some(parts) = sections.and_then(RangeParts::select) {
+        objects.extend(
+            HULK_POSITIONS
+                .iter()
+                .enumerate()
+                .map(|(index, position)| target_hulk(index, *position, &parts)),
+        );
+        objects.extend(PICKETS.iter().map(|picket| picket_ship(picket, &parts)));
+    } else {
+        error!("editor free-flight range requires a unit hull block, controller, thruster, kinetic turret and railgun");
+    }
     objects.extend(SKY_BEACONS.iter().map(sky_beacon));
     // The sandbox lights itself: the engine spawns no light, so a scenario that
     // authors none renders black.
@@ -481,7 +475,6 @@ pub(crate) fn lower_ship(
             .filter(|(_, _, section, _)| !section.binds.is_empty())
             .map(|(_, id, section, _)| (id.0.clone(), section.binds.clone()))
             .collect(),
-        skin: ship.skin,
         style: ship.style.clone(),
         position: pose.translation,
         rotation: pose.rotation,
@@ -521,7 +514,7 @@ pub(crate) fn lower_fleet(
 /// One lowered ship as the scenario wants it: a flat section list, the input
 /// mapping keyed by those sections' STABLE ids, the skin choice and where
 /// on the range it spawns.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct LoweredShip {
     /// The SHIP NODE's id, which is also the prototype id a save writes this
     /// design under. Empty only for the placeholder hull a document with no
@@ -538,7 +531,6 @@ pub(crate) struct LoweredShip {
     pub(crate) pilot: AIControllerConfig,
     pub(crate) sections: Vec<SpaceshipSectionConfig>,
     pub(crate) inputs: Vec<(SectionId, Vec<InputSource>)>,
-    pub(crate) skin: bool,
     pub(crate) style: Option<String>,
     pub(crate) position: Vec3,
     pub(crate) rotation: Quat,
@@ -563,20 +555,6 @@ pub(crate) struct LoweredFleet {
 }
 
 impl LoweredFleet {
-    /// A fleet of `ship` alone, standing where its driver puts it.
-    pub(crate) fn of_one(ship: LoweredShip) -> Self {
-        match ship.driver {
-            ShipDriver::Player => Self {
-                player: ship,
-                standing: Vec::new(),
-            },
-            ShipDriver::Ai | ShipDriver::Adrift => Self {
-                player: LoweredShip::default(),
-                standing: vec![ship],
-            },
-        }
-    }
-
     /// Every design in the document that a node stands behind, in id order -
     /// what a save writes one ship prototype per.
     ///
@@ -619,11 +597,45 @@ pub(crate) enum HullForm<'a> {
 /// untouched editor hands over has to stay an empty design.
 fn hull_of(ship: &LoweredShip, form: HullForm) -> ShipDesignSource {
     match form {
-        HullForm::Prototype { scenario } if !ship.id.is_empty() => {
-            ShipDesignSource::prototype(design_id(scenario, &ship.id).as_str())
-        }
+        HullForm::Prototype { scenario } if !ship.id.is_empty() => ShipDesignSource::Prototype {
+            id: design_id(scenario, &ship.id).as_str().into(),
+            section_patches: spawn_patches(ship),
+        },
         _ => ShipDesignSource::Inline(ship_design(ship)),
     }
+}
+
+/// The section patches a prototype spawn of `ship` carries: a `.nova` hull
+/// places its sections as they are, so a tuned section's patch rides on the
+/// spawn ([`prototype_design`] writes the hull without it).
+fn spawn_patches(ship: &LoweredShip) -> BTreeMap<SectionId, SpaceshipSectionConfigPatch> {
+    ship.sections
+        .iter()
+        .filter_map(|section| match &section.source {
+            SectionSource::Prototype { patch, .. } if !patch.is_empty() => Some((
+                section.id.clone(),
+                SpaceshipSectionConfigPatch {
+                    position: None,
+                    rotation: None,
+                    config: patch.clone(),
+                },
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The design a prototype spawn of `ship` names. A `.nova` hull names no
+/// style and patches no section; the spawn wears the node's style and carries
+/// its patches ([`hull_of`]).
+pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
+    let mut design = ship_design(ship);
+    for section in &mut design.sections {
+        if let SectionSource::Prototype { patch, .. } = &mut section.source {
+            *patch = SectionConfigPatch::default();
+        }
+    }
+    design
 }
 
 /// The design itself: what is intrinsic to the design, apart from any one
@@ -631,9 +643,7 @@ fn hull_of(ship: &LoweredShip, form: HullForm) -> ShipDesignSource {
 pub(crate) fn ship_design(ship: &LoweredShip) -> ShipDesign {
     ShipDesign {
         sections: ship.sections.clone(),
-        presentation: ShipPresentationConfig {
-            skin: ship.skin,
-            style: ship.style.clone(),
+        voice: ShipVoice {
             collapse_sound: Some(AssetRef::from(SHIP_COLLAPSE_SOUND)),
             lock_on_sound: Some(AssetRef::from(LOCK_ON_SOUND)),
             lock_off_sound: Some(AssetRef::from(LOCK_OFF_SOUND)),
@@ -670,13 +680,14 @@ pub(crate) fn range_scenario(
     fleet: &LoweredFleet,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> ScenarioConfig {
     ScenarioConfig {
         description: settings.description.clone(),
         skybox_brightness: settings.skybox_brightness,
         events: range_events(
             range,
-            sandbox_objects(world, fleet, range, &script, targeting),
+            sandbox_objects(world, fleet, range, &script, targeting, stock),
             script,
         ),
         ..ScenarioConfig::new(
@@ -812,8 +823,9 @@ pub(crate) fn sandbox_scenario(
     fleet: &LoweredFleet,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> ScenarioConfig {
-    range_scenario(settings, sandbox(), world, fleet, script, targeting)
+    range_scenario(settings, sandbox(), world, fleet, script, targeting, stock)
 }
 
 /// Everything the range spawns on start: the world's own objects, then the
@@ -833,6 +845,7 @@ fn sandbox_objects(
     range: Range,
     script: &[ScenarioEventConfig],
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> Vec<ScenarioObjectConfig> {
     let Range { form, flight, .. } = range;
     // A file's player spawn may stand as authored, with no ship node behind it.
@@ -844,9 +857,10 @@ fn sandbox_objects(
     sign_beacons(&mut objects, spawn, range.file.unsigned, targeting);
     // A document with no player ship still has to be flyable, so Play hands
     // the runtime a bare hull to sit in. Saving one would write a ship node
-    // the builder never added. A script that spawns the start role brings the
-    // player ship itself, and a hull beside it would be a second one.
-    let unflown = flown.is_none() && !spawns_the_start_role(script);
+    // the builder never added. A script that spawns the start role or a
+    // player-flown ship brings the player ship itself, and a hull beside it
+    // would be a second one: the runtime allows one player ship.
+    let unflown = flown.is_none() && !script_spawns_the_player(script);
     if (flight && unflown) || !fleet.player.id.is_empty() {
         objects.push(player_ship(&fleet.player, form));
     }
@@ -858,19 +872,23 @@ fn sandbox_objects(
             .standing
             .iter()
             .filter(|ship| !flight || !ship.sections.is_empty())
-            .map(|ship| standing_spawn(ship, form)),
+            .map(|ship| standing_spawn(ship, form, stock)),
     );
 
     objects
 }
 
-/// Whether any handler of `script` spawns the start role, however deeply
-/// nested.
-fn spawns_the_start_role(script: &[ScenarioEventConfig]) -> bool {
+/// Whether any handler of `script` spawns the start role or a player-flown
+/// ship, however deeply nested.
+fn script_spawns_the_player(script: &[ScenarioEventConfig]) -> bool {
     let mut found = false;
     for action in script.iter().flat_map(|event| &event.actions) {
         action.walk(&mut |action| {
-            found |= matches!(action, EventActionConfig::SpawnStartRole(_));
+            found |= match action {
+                EventActionConfig::SpawnStartRole(_) => true,
+                EventActionConfig::SpawnScenarioObject(object) => is_player_spawn(object),
+                _ => false,
+            };
         });
     }
     found
@@ -887,19 +905,27 @@ fn is_player_spawn(object: &ScenarioObjectConfig) -> bool {
     )
 }
 
-/// The spawn a lowered ship writes.
-pub(crate) fn spawn_of(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+/// The spawn a lowered ship writes. `stock` cuts a station spawn's goods.
+pub(crate) fn spawn_of(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     if ship.driver == ShipDriver::Player {
         player_ship(ship, form)
     } else {
-        standing_spawn(ship, form)
+        standing_spawn(ship, form, stock)
     }
 }
 
 /// The spawn of a ship nobody flies.
-fn standing_spawn(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+fn standing_spawn(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     if ship.station {
-        standing_station(ship, form)
+        standing_station(ship, form, stock)
     } else {
         standing_ship(ship, form)
     }
@@ -928,7 +954,58 @@ fn planetoid() -> ScenarioObjectConfig {
 /// pilot, no allegiance. It has never carried a weapon section, so the
 /// integrity layer never NEUTRALIZES it either - it is a silhouette that takes
 /// damage and comes apart, and nothing else.
-fn target_hulk(index: usize, position: Vec3) -> ScenarioObjectConfig {
+struct RangeParts<'a> {
+    heavy: &'a str,
+    light: &'a str,
+    bridge: &'a str,
+    drive: &'a str,
+    turret: &'a str,
+    railgun: &'a str,
+}
+
+impl<'a> RangeParts<'a> {
+    fn select(sections: &'a GameSections) -> Option<Self> {
+        let hull = |strongest| {
+            sections
+                .unit_hull_blocks()
+                .min_by(|a, b| {
+                    if strongest {
+                        (b.base.health / b.base.density)
+                            .total_cmp(&(a.base.health / a.base.density))
+                            .then_with(|| a.base.density.total_cmp(&b.base.density))
+                    } else {
+                        a.base.health.total_cmp(&b.base.health)
+                    }
+                })
+                .map(|section| section.base.id.as_str())
+        };
+        let lightest = |class| {
+            sections
+                .by_class(class)
+                .min_by(|a, b| {
+                    a.base
+                        .collider
+                        .unwrap_or_default()
+                        .volume()
+                        .total_cmp(&b.base.collider.unwrap_or_default().volume())
+                        .then_with(|| a.base.health.total_cmp(&b.base.health))
+                })
+                .map(|section| section.base.id.as_str())
+        };
+        Some(Self {
+            heavy: hull(true)?,
+            light: hull(false)?,
+            bridge: lightest(SectionClass::Controller)?,
+            drive: lightest(SectionClass::Thruster)?,
+            turret: &sections.by_class(SectionClass::Turret).find(|section| {
+                matches!(&section.kind, SectionKind::Turret(config) if config.bullet_kind == DamageType::Kinetic)
+            })?.base.id,
+            railgun: lightest(SectionClass::Railgun)?,
+        })
+    }
+}
+
+fn target_hulk(index: usize, position: Vec3, parts: &RangeParts) -> ScenarioObjectConfig {
     let hull = |id: &str, offset: Vec3, prototype: &str| SpaceshipSectionConfig {
         id: id.to_string(),
         position: offset,
@@ -947,11 +1024,11 @@ fn target_hulk(index: usize, position: Vec3) -> ScenarioObjectConfig {
             controller: SpaceshipController::None,
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: vec![
-                    hull("spine", Vec3::ZERO, REINFORCED_HULL_SECTION_ID),
-                    hull("bow", Vec3::new(0.0, 0.0, -1.0), LIGHT_HULL_SECTION_ID),
-                    hull("stern", Vec3::new(0.0, 0.0, 1.0), LIGHT_HULL_SECTION_ID),
-                    hull("port", Vec3::new(-1.0, 0.0, 0.0), LIGHT_HULL_SECTION_ID),
-                    hull("starboard", Vec3::new(1.0, 0.0, 0.0), LIGHT_HULL_SECTION_ID),
+                    hull("spine", Vec3::ZERO, parts.heavy),
+                    hull("bow", Vec3::new(0.0, 0.0, -1.0), parts.light),
+                    hull("stern", Vec3::new(0.0, 0.0, 1.0), parts.light),
+                    hull("port", Vec3::new(-1.0, 0.0, 0.0), parts.light),
+                    hull("starboard", Vec3::new(1.0, 0.0, 0.0), parts.light),
                 ],
                 ..default()
             }),
@@ -972,7 +1049,7 @@ fn target_hulk(index: usize, position: Vec3) -> ScenarioObjectConfig {
 /// keeping, no patrol) and never acquires, because acquisition only looks at
 /// hostile contacts. `wake_picket` flips the allegiance and the same pilot
 /// starts fighting - no controller swap, no second spawn.
-fn picket_ship(picket: &Picket) -> ScenarioObjectConfig {
+fn picket_ship(picket: &Picket, parts: &RangeParts) -> ScenarioObjectConfig {
     let section =
         |id: &str, offset: Vec3, rotation: Quat, prototype: &str| SpaceshipSectionConfig {
             id: id.to_string(),
@@ -1001,29 +1078,24 @@ fn picket_ship(picket: &Picket) -> ScenarioObjectConfig {
             }),
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: vec![
-                    section(
-                        "controller",
-                        Vec3::ZERO,
-                        Quat::IDENTITY,
-                        BASIC_CONTROLLER_SECTION_ID,
-                    ),
+                    section("controller", Vec3::ZERO, Quat::IDENTITY, parts.bridge),
                     section(
                         "hull_front",
                         Vec3::new(0.0, 0.0, 1.0),
                         Quat::IDENTITY,
-                        REINFORCED_HULL_SECTION_ID,
+                        parts.heavy,
                     ),
                     section(
                         "hull_back",
                         Vec3::new(0.0, 0.0, -1.0),
                         Quat::IDENTITY,
-                        REINFORCED_HULL_SECTION_ID,
+                        parts.heavy,
                     ),
                     section(
                         "thruster",
                         Vec3::new(0.0, 0.0, 2.0),
                         Quat::IDENTITY,
-                        BASIC_THRUSTER_SECTION_ID,
+                        parts.drive,
                     ),
                     if picket.spinal {
                         // The bore owns the nose face, so the PDC moves to the
@@ -1033,7 +1105,7 @@ fn picket_ship(picket: &Picket) -> ScenarioObjectConfig {
                             "turret",
                             Vec3::new(0.0, 0.75, -1.0),
                             Quat::IDENTITY,
-                            PDC_KINETIC_TURRET_SECTION_ID,
+                            parts.turret,
                         )
                     } else {
                         // Seated on the rear hull's -Z face: the shared PDC
@@ -1042,7 +1114,7 @@ fn picket_ship(picket: &Picket) -> ScenarioObjectConfig {
                             "turret",
                             Vec3::new(0.0, 0.0, -1.75),
                             Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-                            PDC_KINETIC_TURRET_SECTION_ID,
+                            parts.turret,
                         )
                     },
                 ]
@@ -1056,7 +1128,7 @@ fn picket_ship(picket: &Picket) -> ScenarioObjectConfig {
                         "lance",
                         Vec3::new(0.0, 0.0, -3.0),
                         Quat::IDENTITY,
-                        RAILGUN_LANCE_SECTION_ID,
+                        parts.railgun,
                     )
                 }))
                 .collect(),
@@ -1157,10 +1229,11 @@ fn player_ship(player: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
                 // on a range built for shooting: weapons auto-reload, so a dry
                 // gun is a cadence beat rather than a permanent disarm.
             }),
-            // What the builder saw is what they fly. The editor shows the same
-            // derived skin over the same structure, so the flown ship must not
-            // come up bare (or skinned) against it.
             design: hull_of(player, form),
+            look: ShipLook {
+                style: player.style.clone(),
+                ..default()
+            },
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -1193,6 +1266,10 @@ fn standing_ship(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
             allegiance: ship.allegiance,
             controller,
             design: hull_of(ship, form),
+            look: ShipLook {
+                style: ship.style.clone(),
+                ..default()
+            },
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -1204,8 +1281,13 @@ fn standing_ship(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
 ///
 /// The side is the node's own, or Neutral where it states none - the side an
 /// AI ship the builder adds stands on. No driver makes it a dead station; the
-/// station spawn picks its own AI for a living one. It starts at rest.
-fn standing_station(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+/// station spawn picks its own AI for a living one. It starts at rest, at
+/// the sandbox advancement and credits, with the goods `stock` cuts to its hold.
+fn standing_station(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: ship.id.clone(),
@@ -1214,7 +1296,24 @@ fn standing_station(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig 
             rotation: ship.rotation,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(station_design_id(ship, form)),
+            look: ShipLook {
+                style: ship.style.clone(),
+                ..default()
+            },
+            market: None,
+            design: match form {
+                // A save writes the design whole, as a generated station
+                // spawns: a `.nova` station blueprint holds only the root
+                // research, and a sandbox station builds every part.
+                HullForm::Prototype { .. } => StationDesignSource::Inline(
+                    station::station_design(ship, stock.research).design,
+                ),
+                // Play spawns the design it registers for the session.
+                HullForm::Inline => StationDesignSource::Prototype(station_design_id(ship)),
+            },
+            advancement: station::ADVANCEMENT,
+            inventory: stock.of(ship),
+            credits: station::CREDITS,
             allegiance: ship.allegiance.unwrap_or(Allegiance::Neutral),
             derelict: ship.driver == ShipDriver::Adrift,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -1223,7 +1322,13 @@ fn standing_station(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig 
 }
 
 /// One belt as a seeded scatter action.
-fn belt_scatter(belt: &Belt) -> EventActionConfig {
+fn belt_scatter(belt: &Belt, rocks: &RockDesigns) -> EventActionConfig {
+    let design = |kind: &str| {
+        rocks
+            .design(kind)
+            .expect("RockDesigns names every natural kind")
+            .clone()
+    };
     EventActionConfig::ScatterObjects(ScatterObjectsConfig {
         id_prefix: belt.id_prefix.to_string(),
         count: belt.count,
@@ -1240,6 +1345,7 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: design(KIND_ROCK),
                 // DIRECT paths, not dep://: the editor's world is built at
                 // runtime outside the mod merge, so scheme refs would never
                 // rewrite.
@@ -1260,11 +1366,11 @@ fn belt_scatter(belt: &Belt) -> EventActionConfig {
         // a range of one grey rock teaches that a rock is one grey thing.
         // Stone-heavy all the same: this is a shooting range, and the kinds
         // are here to be noticed, not to be the subject.
-        asteroid_kinds: vec![
-            (KIND_ROCK.into(), 10),
-            (KIND_CARBON.into(), 3),
-            (KIND_ICE.into(), 2),
-            (KIND_METAL.into(), 1),
+        asteroid_designs: vec![
+            (design(KIND_ROCK), KIND_ROCK.into(), 10),
+            (design(KIND_CARBON), KIND_CARBON.into(), 3),
+            (design(KIND_ICE), KIND_ICE.into(), 2),
+            (design(KIND_METAL), KIND_METAL.into(), 1),
         ],
         min_separation: Some(Meters::from_engine(belt.separation)),
     })
@@ -1510,7 +1616,10 @@ pub(crate) fn retarget_retries(actions: &mut [EventActionConfig], from: &str, to
 /// first thing a builder sees in the EVENTS tab is a working scenario they can
 /// read - a briefing, an objective, two ways to wake a picket, a sky that
 /// swaps, and a death that offers a retry.
-pub(crate) fn default_script() -> Vec<ScenarioEventConfig> {
+///
+/// The belts are rock the base manifest's `rock_designs` name, so with none the
+/// range stands up without them.
+pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventConfig> {
     let mut events = vec![
         // The range stands ITSELF up: the two rock belts, the proximity trips
         // the wake-ups fire on, and the guard variable each wake reads. The
@@ -1521,9 +1630,9 @@ pub(crate) fn default_script() -> Vec<ScenarioEventConfig> {
             name: EventConfig::OnStart,
             once: false,
             filters: vec![],
-            actions: BELTS
-                .iter()
-                .map(belt_scatter)
+            actions: rocks
+                .into_iter()
+                .flat_map(|rocks| BELTS.iter().map(move |belt| belt_scatter(belt, rocks)))
                 .chain(PICKETS.iter().map(trip_area))
                 .chain(PICKETS.iter().map(|picket| {
                     EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -1619,6 +1728,11 @@ fn player(id: &str) -> Vec<EventFilterConfig> {
 }
 
 #[cfg(test)]
+pub(crate) fn range_test_catalog() -> GameSections {
+    GameSections(nova_authoring::generation::build_section_catalog())
+}
+
+#[cfg(test)]
 mod tests {
     /// The point the range is laid out around. Ships no longer spawn here by
     /// rule - each stands where the builder put it - but the belts, planetoid
@@ -1627,7 +1741,7 @@ mod tests {
     const RANGE_ORIGIN: Vec3 = Vec3::ZERO;
 
     use bevy::ecs::system::RunSystemOnce;
-    use nova_gameplay::prelude::{GravitySettings, GravityWell};
+    use nova_gameplay::prelude::{GameItems, GameResearchTree, GravitySettings, GravityWell};
 
     use super::*;
     use crate::{
@@ -1639,6 +1753,22 @@ mod tests {
     /// nothing in the game overrides). A body authored past this is simply not
     /// drawn until the player closes on it, so the whole range stays inside it.
     const CAMERA_FAR: f32 = 1000.0;
+
+    static NO_SECTIONS: std::sync::LazyLock<GameSections> =
+        std::sync::LazyLock::new(GameSections::default);
+    static NO_ITEMS: std::sync::LazyLock<GameItems> = std::sync::LazyLock::new(GameItems::default);
+    static NO_RESEARCH: std::sync::LazyLock<GameResearchTree> =
+        std::sync::LazyLock::new(GameResearchTree::default);
+
+    /// Station spawn stock against no catalogs: these ranges place no
+    /// station, so the cut is never asked.
+    fn no_stock() -> StationStock<'static> {
+        StationStock {
+            sections: &NO_SECTIONS,
+            items: &NO_ITEMS,
+            research: &NO_RESEARCH,
+        }
+    }
 
     /// A file's player spawn may stand as authored, with no ship node. Play
     /// flies it: a placeholder beside it would be a second `player`.
@@ -1656,16 +1786,50 @@ mod tests {
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
 
         assert_eq!(objects.iter().filter(|o| is_player_spawn(o)).count(), 1);
+    }
+
+    /// A script whose start handler spawns the player ship beside other
+    /// actions, as the tutorial does, flies that ship. A placeholder beside it
+    /// would be a second player ship, which the runtime refuses.
+    #[test]
+    fn play_adds_no_placeholder_beside_a_scripted_player_spawn() {
+        let flown = LoweredShip {
+            id: "trainer".to_string(),
+            ..default()
+        };
+        let script = [ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnStart,
+            once: true,
+            filters: Vec::new(),
+            actions: vec![EventActionConfig::SpawnScenarioObject(player_ship(
+                &flown,
+                sandbox().form,
+            ))],
+        }];
+
+        let objects = sandbox_objects(
+            Vec::new(),
+            &LoweredFleet::default(),
+            sandbox(),
+            &script,
+            &TargetingSettings::default(),
+            no_stock(),
+        );
+
+        assert_eq!(objects.iter().filter(|o| is_player_spawn(o)).count(), 0);
     }
 
     /// A file that leaves a beacon's signature unset chose the engine's value.
     #[test]
     fn a_save_keeps_a_beacon_the_file_left_unsigned() {
         let unsigned = vec!["beacon_veil".to_string()];
-        let mut objects = default_world_objects();
+        let mut objects = default_world_objects(Some(&range_test_catalog()));
         let targeting = TargetingSettings::default();
 
         sign_beacons(&mut objects, RANGE_ORIGIN, &unsigned, &targeting);
@@ -1680,16 +1844,21 @@ mod tests {
 
     fn objects() -> Vec<ScenarioObjectConfig> {
         sandbox_objects(
-            default_world_objects(),
+            default_world_objects(Some(&range_test_catalog())),
             &LoweredFleet::default(),
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         )
     }
 
     fn events() -> Vec<ScenarioEventConfig> {
-        range_events(sandbox(), objects(), default_script())
+        range_events(
+            sandbox(),
+            objects(),
+            default_script(Some(&crate::node::test_rocks())),
+        )
     }
 
     /// Every id the SCRIPT names: the entities its filters match on, and the
@@ -1736,7 +1905,7 @@ mod tests {
     /// no asset.
     #[test]
     fn a_lowered_ship_carries_the_cockpit_feedback_voice() {
-        let voice = ship_design(&LoweredShip::default()).presentation;
+        let voice = ship_design(&LoweredShip::default()).voice;
 
         assert_eq!(voice.lock_on_sound, Some(AssetRef::from(LOCK_ON_SOUND)));
         assert_eq!(voice.lock_off_sound, Some(AssetRef::from(LOCK_OFF_SOUND)));
@@ -1777,18 +1946,19 @@ mod tests {
             },
             standing: vec![],
         };
-        let stripped: Vec<ScenarioObjectConfig> = default_world_objects()
-            .into_iter()
-            .filter(|object| {
-                !object.base.id.starts_with("picket_") && !object.base.id.starts_with("beacon_")
-            })
-            .collect();
+        let stripped: Vec<ScenarioObjectConfig> =
+            default_world_objects(Some(&range_test_catalog()))
+                .into_iter()
+                .filter(|object| {
+                    !object.base.id.starts_with("picket_") && !object.base.id.starts_with("beacon_")
+                })
+                .collect();
         let ranges = [
             ("the whole range, flown", objects()),
             (
                 "a save with no ship to fly it",
                 sandbox_objects(
-                    default_world_objects(),
+                    default_world_objects(Some(&range_test_catalog())),
                     &LoweredFleet::default(),
                     Range {
                         flight: false,
@@ -1796,6 +1966,7 @@ mod tests {
                     },
                     &[],
                     &TargetingSettings::default(),
+                    no_stock(),
                 ),
             ),
             (
@@ -1809,12 +1980,17 @@ mod tests {
                     },
                     &[],
                     &TargetingSettings::default(),
+                    no_stock(),
                 ),
             ),
         ];
 
         for (what, objects) in ranges {
-            let events = range_events(sandbox(), objects, default_script());
+            let events = range_events(
+                sandbox(),
+                objects,
+                default_script(Some(&crate::node::test_rocks())),
+            );
             let defined = defined_ids(&events);
             let mut dangling: Vec<String> = referenced_ids(&events)
                 .difference(&defined)
@@ -1841,7 +2017,7 @@ mod tests {
     fn lower(world: &mut World) -> Vec<ScenarioObjectConfig> {
         world
             .run_system_once(|context: Res<EditContext>, q_objects: ObjectNodes| {
-                world_objects(&context, &q_objects)
+                world_objects(&context, &q_objects, Some(&range_test_catalog()))
             })
             .expect("the lowering runs")
     }
@@ -1856,11 +2032,12 @@ mod tests {
                  q_ships: Query<(Entity, &NodeId, &ShipNode, &Transform)>,
                  nodes: SectionNodes| {
                     sandbox_objects(
-                        world_objects(&context, &q_objects),
+                        world_objects(&context, &q_objects, Some(&range_test_catalog())),
                         &lower_fleet(&q_ships, &nodes),
                         sandbox(),
                         &[],
                         &TargetingSettings::default(),
+                        no_stock(),
                     )
                 },
             )
@@ -1882,6 +2059,7 @@ mod tests {
     #[test]
     fn the_seeded_document_lowers_to_the_range_it_stood_up() {
         let mut world = World::new();
+        world.insert_resource(range_test_catalog());
         stand_up_document(&mut world);
 
         let lowered = lower_range(&mut world);
@@ -1894,7 +2072,7 @@ mod tests {
             .filter(|id| id != PLAYER_ID)
             .collect();
         got.sort();
-        let mut want: Vec<String> = default_world_objects()
+        let mut want: Vec<String> = default_world_objects(Some(&range_test_catalog()))
             .iter()
             .map(|object| object.base.id.clone())
             .collect();
@@ -1969,7 +2147,10 @@ mod tests {
 
         let lowered = lower(&mut world);
 
-        assert_eq!(lowered.len(), default_world_objects().len());
+        assert_eq!(
+            lowered.len(),
+            default_world_objects(Some(&range_test_catalog())).len()
+        );
     }
 
     /// The planetoid's surface radius and its well, recomputed from the
@@ -2077,6 +2258,53 @@ mod tests {
                 belt.id_prefix
             );
         }
+    }
+
+    /// The range's belts draw the rock designs the base manifest names, one
+    /// per kind; with no base rock designs the range has no belts at all.
+    #[test]
+    fn the_range_belts_draw_the_named_rock_designs_and_a_base_free_range_has_none() {
+        fn belt_designs(script: &[ScenarioEventConfig]) -> Vec<Vec<(String, String)>> {
+            script
+                .iter()
+                .flat_map(|event| &event.actions)
+                .filter_map(|action| match action {
+                    EventActionConfig::ScatterObjects(scatter) => Some(
+                        scatter
+                            .asteroid_designs
+                            .iter()
+                            .map(|(design, kind, _)| (kind.to_string(), design.to_string()))
+                            .collect(),
+                    ),
+                    _ => None,
+                })
+                .collect()
+        }
+        let pairs = [
+            (KIND_ROCK, "granite/granite"),
+            (KIND_METAL, "base/metal"),
+            (KIND_ICE, "base/ice"),
+            (KIND_CARBON, "base/carbon"),
+        ];
+        let rocks = RockDesigns::checked(pairs, |design| {
+            pairs
+                .iter()
+                .find(|(_, id)| *id == design.as_str())
+                .map(|(kind, _)| *kind)
+        })
+        .expect("four designs of their own kinds");
+
+        let belts = belt_designs(&default_script(Some(&rocks)));
+        assert_eq!(belts.len(), BELTS.len());
+        for mix in belts {
+            for (kind, design) in mix {
+                assert_eq!(
+                    Some(design.as_str()),
+                    rocks.design(&kind).map(|id| id.as_str())
+                );
+            }
+        }
+        assert!(belt_designs(&default_script(None)).is_empty());
     }
 
     /// Every rock belt keeps its copies apart, sized on the WIDEST pair of
@@ -2222,7 +2450,7 @@ mod tests {
     /// which teaches the wrong lesson about closing with one.
     #[test]
     fn one_picket_mounts_the_lance_and_still_carries_its_pdc() {
-        let objects = default_world_objects();
+        let objects = default_world_objects(Some(&range_test_catalog()));
         let mut armed = Vec::new();
 
         for picket in &PICKETS {
@@ -2239,12 +2467,12 @@ mod tests {
             };
 
             assert!(
-                mounts(PDC_KINETIC_TURRET_SECTION_ID),
+                mounts("base/pdc_kinetic_turret_section"),
                 "'{}' keeps its PDC whatever else it carries",
                 picket.id
             );
             assert_eq!(
-                mounts(RAILGUN_LANCE_SECTION_ID),
+                mounts("base/railgun_lance_section"),
                 picket.spinal,
                 "'{}' carries a lance exactly when it is spinal",
                 picket.id
@@ -2363,8 +2591,11 @@ mod tests {
         let mut bundles = Assets::<BundleAsset>::default();
         let bundle = bundles.add(BundleAsset {
             content: vec![],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/cubemap_alt.png".to_string()],
             resource_base: "base".to_string(),
         });
@@ -2414,7 +2645,7 @@ mod tests {
             id: "hull_1".to_string(),
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype(LIGHT_HULL_SECTION_ID),
+            source: SectionSource::prototype("base/light_hull_section"),
         };
         let fleet = LoweredFleet {
             player: LoweredShip::default(),
@@ -2447,11 +2678,12 @@ mod tests {
         };
 
         let objects = sandbox_objects(
-            default_world_objects(),
+            default_world_objects(Some(&range_test_catalog())),
             &fleet,
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
         let escort = find(&objects, "ship_2");
         assert_eq!(
@@ -2498,7 +2730,7 @@ mod tests {
             id: "hull_1".to_string(),
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype(LIGHT_HULL_SECTION_ID),
+            source: SectionSource::prototype("base/light_hull_section"),
         };
         let heading = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let listing = Quat::from_rotation_z(std::f32::consts::FRAC_PI_4);
@@ -2518,11 +2750,12 @@ mod tests {
         };
 
         let objects = sandbox_objects(
-            default_world_objects(),
+            default_world_objects(Some(&range_test_catalog())),
             &fleet,
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
         assert_eq!(
             find(&objects, PLAYER_ID).base.rotation,
@@ -2593,38 +2826,6 @@ mod tests {
 
     /// What you see in the editor is what you fly: the skin toggle rides
     /// the hand-off, so a ship built with a skin does not come up bare.
-    #[test]
-    fn the_skin_toggle_reaches_the_flown_ship() {
-        for skinned in [false, true] {
-            let lowered = LoweredFleet {
-                player: LoweredShip {
-                    skin: skinned,
-                    ..default()
-                },
-                ..default()
-            };
-            let player = find(
-                &sandbox_objects(
-                    default_world_objects(),
-                    &lowered,
-                    sandbox(),
-                    &[],
-                    &TargetingSettings::default(),
-                ),
-                PLAYER_ID,
-            );
-            let ScenarioObjectKind::Spaceship(ship) = player.kind else {
-                panic!("the player object is a spaceship");
-            };
-            let ShipDesignSource::Inline(design) = &ship.design else {
-                panic!("the editor hands off an inline design");
-            };
-            assert_eq!(
-                design.presentation.skin, skinned,
-                "the editor's toggle decides whether the flown ship wears a skin"
-            );
-        }
-    }
 
     /// The hand-derived 300 m this replaced was sized against the beacon the
     /// stock range happened to ship with, so dragging one further out dropped

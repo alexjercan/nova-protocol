@@ -1,55 +1,62 @@
 # Ship sections for mods
 
-A `Section` is a reusable ship part defined in a mod's `*.content.ron` file.
-Create a new id to add a part to the editor palette, or reuse a base id to
-replace that part everywhere. The nine available kinds are `Hull`, `Thruster`,
-`Controller`, `Turret`, `Torpedo`, `Railgun`, `Docking`, `CargoIntake`, and
-`Mining`.
+A section is a reusable ship part. Its gameplay is a `section` declaration in
+a mod's `.nova` file, and its look and sound are a `SectionPresentation` of the
+same id in a RON content file. Declare a new id to add a part to the editor
+palette, or reuse a base id to replace that part everywhere. The nine kinds are
+`hull`, `thruster`, `controller`, `turret`, `torpedo`, `railgun`, `docking`,
+`cargo_intake`, and `mining`.
 
-Start with the two working section items in
-`assets/mods/example/example.content.ron`: one replaces
-`reinforced_hull_section`, and one adds `example_plated_hull_section`. Use the
-[base content catalog](../base-content/#section-prototypes) to find prototype
-ids and reusable `dep://base/` assets. See [Mod files](../mod-files/) for the
-bundle structure and [Publish a mod](../publish-a-mod/) when the part is ready
-for release.
+Start with the two sections in `assets/mods/example/example.nova` and their
+presentations in `example.content.ron`: one replaces
+`base/reinforced_hull_section`, and one adds `example/plated_hull_section`. Use
+the [base content catalog](../base-content/#section-prototypes) to find
+prototype ids and reusable `dep://base/` assets. See [Mod files](../mod-files/)
+for the bundle structure and [Publish a mod](../publish-a-mod/) when the part
+is ready for release.
 
-This page is the field-by-field section reference. For general RON spelling
-rules such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+This page is the field-by-field section reference. The `.nova` spelling is in
+[Scenario files](../scenarios/#file-shape); the RON spelling of a
+presentation, such as `Some(...)` and asset schemes, is in
+[RON spelling rules](../reference/#ron-spelling).
 
 **Units.** Every reach, blast and speed on this page is authored in meters and
-meters per second - `blast_radius: 300.0` is 300 m, and there is no conversion
+meters per second - `blast_radius_m = 300` is 300 m, and there is no conversion
 to do. A section's own GEOMETRY is the exception, because a section is built on
 a grid: its `collider`, its `link_points`, a turret joint's `offset`, a bay's
 `spawn_offset` and `spawn_recess`, a railgun's `muzzle_offset` and a thruster's
 exhaust cone are all counted in BUILD CELLS, and one cell is 10 m on a side.
 Each field below says which it is.
 
-## The Section item
+## The section declaration
 
-A content file is a list. Each section is one `Section((...))` item with a
-shared `base` block and one kind-specific block:
+A `.nova` file holds declarations. Each section is one `section` block with the
+shared fields and one `kind`:
+
+```nova
+section my_mod/thruster {
+  name = "Compact Thruster"
+  description = "A light engine for small ships."
+  health = 70
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "base", pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = thruster(magnitude = 1)
+}
+```
+
+Its presentation, in a RON content file the bundle lists:
 
 ```ron
 [
-    Section((
-        base: (
-            id: "my_mod_thruster",
-            name: "Compact Thruster",
-            description: "A light engine for small ships.",
-            health: 70.0,
-            density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: (
-                credits: 60,
-                parts: {"Nozzle": 1, "Frame": 1, "Panel": 1},
-                strip_yield: 0.5,
-            ),
-        ),
+    SectionPresentation((
+        id: "my_mod/thruster",
         kind: Thruster((
-            magnitude: 1.0,
+            mesh: (
+                render_mesh: Some("dep://base/gltf/shell_bell.glb#Scene0"),
+            ),
         )),
     )),
 ]
@@ -57,42 +64,50 @@ shared `base` block and one kind-specific block:
 
 ### Common fields
 
+In the `.nova` declaration:
+
 | field | type | default | meaning |
 |---|---|---|---|
-| `base.id` | string | required | Prototype key used by `source: Prototype(id: "<id>")`. A new id adds a part; a matching id replaces the earlier part. Prefix new ids with your mod id. |
-| `base.name` | string | required | Display name in the editor palette and ship UI. |
-| `base.description` | string | required | Editor and tooltip description. |
-| `base.health` | number | required | The section's integrity: hit points before it is destroyed. The game reads it as **Integrity**. Positive and finite. |
-| `base.density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1.0` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
-| `base.advancement` | number | required | Lowest civilization advancement, `0` to `1`, that builds this part in the open world. A civilization builds the part when its station research set holds the node that opens it (see [Research nodes](mod-files.md#research-nodes)); that node's threshold must be at least this value. A start hull carries parts at `0` only. Content lint rejects a non-finite value or one outside `0..=1`. |
-| `base.draw_weight` | number | required | How often a generator draws this part against the other known parts of its family: `1.0` is common, `0.1` is rare. Positive and finite. |
-| `base.build` | build recipe | required | What a station charges to rebuild this section. See [Build recipe](#build-recipe). |
-| `base.destroy_sound` | `Option` asset ref | `None` | Sound played when this section is destroyed. Omitted means silent. |
-| `base.collider` | `Option` collider | `None` | Physics shape. Omitted means a 1 x 1 x 1 cube. |
-| `base.link_points` | link-point list | `[]` | Structural sockets. Multi-section ships must derive one connected graph from their mates. Each point may set `skin: Bare` to stay unclad while open. |
-| `base.hide_in_editor` | bool | `false` | `true` hides the prototype from the editor palette. Ships can still reference it. |
-| `base.damage_effects` | effect list | `([Cracks])` | The damage looks this section wears. Omitted means its surface cracks, which is what every section does unless it says otherwise. |
-| `base.animations` | track list | `[]` | Art the section moves when a gameplay cue calls for it - a bay's iris, a turret's stow. Omitted means the section has no moving parts. |
-| `kind` | section kind | required | `Hull((...))`, `Thruster((...))`, `Controller((...))`, `Turret((...))`, or `Torpedo((...))`. |
+| id | namespaced id | required | Prototype key used by `source = prototype(id = "<id>")`. A new id adds a part; a matching id replaces the earlier part. Use your mod namespace for a new id. |
+| `name` | string | required | Display name in the editor palette and ship UI. |
+| `description` | string | required | Editor and tooltip description. |
+| `health` | number | required | The section's integrity: hit points before it is destroyed. The game reads it as **Integrity**. Positive and finite. |
+| `density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
+| `collider` | collider | required | Physics shape. |
+| `link_points` | socket list or `all_six_faces()` | required | Structural sockets. Multi-section ships must derive one connected graph from their mates. |
+| `strip_yield` | number | world default | Fraction of each assembly input a whole strip returns before rounding. Must be in `(0, 1]`. |
+| `strip_keep` | item id | none | Assembly input with a minimum return of one before damage and rounding. |
+| `kind` | section kind | required | `hull()`, `thruster(..)`, `controller(..)`, `turret(..)`, `torpedo(..)`, `railgun(..)`, `docking(..)`, `cargo_intake(..)` or `mining(..)`. |
+
+In the RON `SectionPresentation`:
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `id` | string | required | The id of the `.nova` section it dresses. |
+| `destroy_sound` | `Option` asset ref | `None` | Sound played when this section is destroyed. Omitted means silent. |
+| `hide_in_editor` | bool | `false` | `true` hides the prototype from the editor palette. Ships can still reference it. |
+| `damage_effects` | effect list | `([Cracks])` | The damage looks this section wears. Omitted means its surface cracks, which is what every section does unless it says otherwise. |
+| `animations` | track list | `[]` | Art the section moves when a gameplay cue calls for it - a bay's iris, a turret's stow. Omitted means the section has no moving parts. |
+| `kind` | presentation kind | required | The art of the section's kind, such as `Hull((render_mesh: ..))`. It must be the `.nova` kind. |
 
 Collider forms:
 
-```ron
-collider: Some(Cuboid(size: (1.0, 0.5, 1.5))),
-collider: Some(Sphere(radius: 0.5)),
-collider: Some(Capsule(radius: 0.4, length: 1.0)),
-collider: Some(Cylinder(radius: 0.5, height: 1.0)),
+```nova
+collider = cuboid(1, 0.5, 1.5)
+collider = sphere(0.5)
+collider = capsule(radius = 0.4, length = 1)
+collider = cylinder(radius = 0.5, height = 1)
 ```
 
-`Cuboid.size` is the full size on each axis. Capsules and cylinders extend
-along local Y. The collider and `base.density` set what the section WEIGHS: its
+`cuboid` takes the full size on each axis. Capsules and cylinders extend
+along local Y. The collider and `density` set what the section WEIGHS: its
 mass is the volume of this shape times the density, so a bigger box or a higher
 density is a heavier part. The render mesh never counts.
 
 An integral cuboid of at least one cell on every axis is also the section's cell
-footprint. For example, `Cuboid(size: (3.0, 3.0, 2.0))` occupies 18 cells as one
-machine. Skin and clearance read every occupied cell. Put mounting sockets at
-the centres of the cells on each face that can attach; collider contact alone
+footprint. For example, `cuboid(3, 3, 2)` occupies 18 cells as one machine.
+Skin and clearance read every occupied cell. Put mounting sockets at the
+centres of the cells on each face that can attach; collider contact alone
 never creates structure. Non-integral cuboids and non-cuboid shapes remain
 one-cell footprints.
 
@@ -100,27 +115,23 @@ Every collider size, radius, length and height must be positive and finite.
 
 ### Build recipe
 
-Every section carries a `build` recipe: the credits and `Parts` items a
-docked station takes to rebuild it after the ship lost it. A section without
-one fails to load. A destroyed section drops no canister: the parts a strip of
-the whole section gives wait on its hull and leave with the hull's next payout,
-when the ship is neutralized, destroyed or stripped.
+A `.nova` `recipe` with a `section` output defines the inputs a station
+spends to add or rebuild that prototype. A section with no assembly recipe
+has no station build or recipe salvage. A destroyed section drops no canister:
+its salvage waits on its hull until the hull's next payout.
 
-```ron
-build: (
-    credits: 80,
-    parts: {"Frame": 1, "Panel": 1},
-    strip_yield: 0.5,
-    strip_keep: Some("Panel"),
-),
+```nova
+recipe my_mod/assemble_thruster {
+  inputs {
+    base/Nozzle = 1
+    base/Frame = 1
+    base/Panel = 1
+  }
+  outputs {
+    section my_mod/thruster = 1
+  }
+}
 ```
-
-| field | type | meaning |
-|---|---|---|
-| `credits` | integer | Credits for the work, paid to the station. Above zero. |
-| `parts` | map of item id to count | Part items the build spends. Keys are quoted item ids in the `Parts` category; each count is above zero. |
-| `strip_yield` | number | The share of each part count a strip or the section's destruction gives back, rounded down per part. In `(0, 1]`. |
-| `strip_keep` | optional item id | One item of `parts` that counts at least one unit of a whole section. Leave it out for no minimum. |
 
 A strip is the Inventory pane's salvage of a whole docked wreck (a derelict
 or a neutralized ship). It takes the sections off one at a time, the port
@@ -140,70 +151,64 @@ section takes 1 s per recipe part, at least 3 s, and fires `OnStripped` (see
 gone.
 
 A rebuild takes the parts from the ship's cargo first and buys the rest from
-the station's stock at ask. The ship pays the recipe's `credits` plus the
+the station's stock at ask. The ship pays only for the
 bought parts; see [Rebuild](../stations/#rebuild). An add pays the new part's
 recipe the same way; see [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
-`Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
-`credits: 0`, or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
-a `strip_keep` that is not one of the recipe's `parts`. Lint also rejects a recipe
-whose strip pays as much as the build: the yielded parts at bid must be worth
-less than `credits` plus every part at ask. An inline section in a ship design
-is checked the same way.
+`Parts` (a `Material` such as `base/Steel` is not a build part), a count of 0,
+or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
+a `strip_keep` that is not a known assembly input. A section with no assembly
+recipe cannot name a kept part. The yielded parts at bid must be worth less
+than all assembly inputs at ask.
 
-Lint, then load, also refuse a section whose `advancement` is below the floor
-of the tier of a [recipe](../mod-files/#recipes) that makes one of its parts
-(T1 from 0, T2 from 0.25, T3 from 0.5): a station that builds the section
-must be able to craft its parts. A section at 0.3 may take `ArmorPlate`
-(T2), not `Composite` (T3). The refused pack is the one that last set the
-section or the recipe.
+An assembly recipe is available if no research node unlocks it, or if any
+one of its unlockers is complete. Sections without assembly recipes cannot
+be placed by the player. A generated civilization can build a section once
+its advancement reaches the earliest unlocker's normalized prerequisite depth.
 
-Base recipes, from the [item table](../objects/#inventory). The
-advancement is the section's; the parts of a first-tier section are all
-ship-made (T1), a second-tier section adds `ArmorPlate` (T2) and a
-third-tier section takes `Composite` (T3).
+Base assembly recipes:
 
-<!-- assets/base/sections/base.content.ron, from
+<!-- assets/base/recipes/base.nova, from
      crates/nova_authoring/src/base_content/sections/. -->
 
-| section | advancement | credits | parts | strip_yield | strip_keep |
-|---|---|---|---|---|---|
-| light hull | 0 | 80 | 1 Frame, 1 Panel | 0.5 | Panel |
-| truss | 0.2 | 60 | 2 Frame | 0.5 | - |
-| reinforced, cargo and tank hull | 0.3 | 160 | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| solar panel | 0.5 | 40 | 2 Circuit, 1 Frame, 1 Composite | 0.5 | - |
-| basic thruster | 0 | 60 | 1 Nozzle, 1 Frame, 1 Panel | 0.5 | Nozzle |
-| vector thruster | 0.25 | 400 | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 | - |
-| capital thruster | 0.5 | 1200 | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 | - |
-| basic controller | 0 | 100 | 2 Circuit, 1 Panel | 0.5 | - |
-| armoured controller | 0.3 | 150 | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| PDC turret (Kinetic) | 0 | 100 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| twin PDC turret (Kinetic) | 0 | 100 | 3 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| PDC turret (Pierce) | 0.25 | 100 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| twin PDC turret (Pierce) | 0.25 | 100 | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| Serpent and Lance torpedo bay | 0 | 150 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 | - |
-| Dart torpedo bay | 0.25 | 225 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| railgun lance | 0.5 | 300 | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 | - |
-| heavy lance | 0.6 | 450 | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 | - |
-| docking port | 0 | 80 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
-| wide-gate docking port | 0.3 | 120 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
-| cargo intake | 0 | 60 | 2 Mechanism, 1 Frame, 2 Panel | 0.5 | - |
-| wide intake | 0.3 | 90 | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
-| mining beam | 0 | 100 | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 | Capacitor |
-| long mining beam | 0.3 | 150 | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 | Capacitor |
+| section | parts | strip_yield | strip_keep |
+|---|---|---|---|
+| light hull | 1 Frame, 1 Panel | 0.5 | Panel |
+| truss | 2 Frame | 0.5 | - |
+| reinforced, cargo and tank hull | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| solar panel | 2 Circuit, 1 Frame, 1 Composite | 0.5 | - |
+| basic thruster | 1 Nozzle, 1 Frame, 1 Panel | 0.5 | Nozzle |
+| vector thruster | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 | - |
+| capital thruster | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 | - |
+| basic controller | 2 Circuit, 1 Panel | 0.5 | - |
+| armoured controller | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| PDC turret (Kinetic) | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| twin PDC turret (Kinetic) | 3 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| PDC turret (Pierce) | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| twin PDC turret (Pierce) | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| Serpent and Lance torpedo bay | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 | - |
+| Dart torpedo bay | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| railgun lance | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 | - |
+| heavy lance | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 | - |
+| docking port | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| wide-gate docking port | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| cargo intake | 2 Mechanism, 1 Frame, 2 Panel | 0.5 | - |
+| wide intake | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| mining beam | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 | Capacitor |
+| long mining beam | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 | Capacitor |
 
 ### Stats that content lint checks
 
 `content lint` checks each mod's full section catalog: base, every mod it
 depends on, and the mod itself. It rejects a section whose `health`, collider
-dimension, thruster `magnitude`, controller `max_torque`, turret
-`bullet_damage` or muzzle `fire_rate`, torpedo `blast_damage` or `fire_rate`,
-railgun `slug_damage`, or intake aperture is not positive and finite, and a
-railgun `charge_seconds` that is negative or not finite. It also rejects one
+dimension, thruster `magnitude`, controller `torque`, turret `damage` or
+muzzle `rpm`, torpedo `blast_damage` or `rpm`, railgun `damage`, or intake
+aperture is not positive and finite, and a railgun `charge` that is negative
+or not finite. It also rejects one
 section id defined by two mods in that catalog when neither depends on the
 other; replace a section only from a mod that depends on the one you replace.
-The catalog must also keep, at `advancement: 0.0`, at least one structural
+The catalog must also keep, at civilization advancement zero, at least one structural
 cube hull (one cell with a socket on every face), controller, thruster, cargo
 intake and docking port that a procedurally generated ship can use. A
 generated ship does not use a part without link points or a part that cannot
@@ -214,9 +219,109 @@ carry no socket on that face. A cargo intake's door face is its `-Z` face, and
 it must carry no socket either. Content lint rejects a part that breaks either
 rule, and the editor's Generate refuses a plan that names it.
 
+### `.nova` sections
+
+A `section` joins this catalog as part of the mod whose declaration wins its
+id. A mod declares a section only in `.nova`: a RON `Section` refuses the mod
+at load, and `content migrate --target <mod>` moves an old mod once (see
+[Migrate an old mod](../mod-files/#migrate-an-old-mod)).
+
+Every `kind` argument is required unless marked optional, and named once:
+
+```text
+kind = hull()
+kind = thruster(magnitude = 25)
+kind = controller(torque = 9760, steering_lag = 0.5s)
+kind = turret(
+  ammo = base/PdcRound,
+  muzzle_speed_mps = 1000,
+  range_m = 2000,
+  damage = 4,
+  damage_type = kinetic,  // or pierce
+  magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+  pivots = [
+    pivot(role = "yaw", speed_deg_s = 180),
+    pivot(role = "pitch", speed_deg_s = 180, min_deg = -10, max_deg = 90),
+  ],
+  muzzles = [muzzle(id = "main", rpm = 6000)],
+)
+kind = torpedo(ammo, rpm, launch_speed_mps, range_m, max_speed_mps, arm_time,
+  arm_distance_m, ignition_delay, nav_constant, linear_damping,
+  blast_radius_m, blast_damage, health, weave_angle_deg, weave_rate_deg_s,
+  magazine)
+kind = railgun(ammo, charge, speed_mps, range_m, damage, power,
+  rake_radius_m (optional), recoil, magazine)
+kind = docking(capture_radius_m, capture_angle_deg, max_speed_mps,
+  max_angular_speed_deg_s)
+kind = cargo_intake(reach_m, pull_speed_mps, capture_gap_m, aperture_width_m,
+  aperture_height_m, eject_speed_mps)
+kind = mining(range_m, pulse_interval, carve_radius_cells)
+```
+
+`arm_time`, `ignition_delay`, `charge` and `pulse_interval` are durations
+(`0.5s`). `magazine` is `unlimited`, or `limited(capacity = N, reload = none)`,
+or `limited(capacity = N, reload = batch(delay = 3s, amount = N))`. A
+projectile's lifetime is `range_m` over its speed: `muzzle_speed_mps` for a
+turret, `max_speed_mps` for a torpedo, `speed_mps` for a railgun.
+
+The look comes from a RON `SectionPresentation` with the same id: the meshes,
+sounds, effects, `destroy_sound`, `damage_effects`, `animations` and, for a
+turret, the joint `rig`. Its `kind` payload must be the `.nova` kind. A rig
+joint that turns names a pivot `role` and its `axis`; a muzzle joint names its
+muzzle `id`. Each `.nova` `pivot` and `muzzle` must meet exactly one rig joint
+with that role or id, and each rig role and id must meet one `.nova` entry:
+
+```ron
+SectionPresentation((
+    id: "my_mod/turret",
+    kind: Turret((
+        rig: (
+            offset: (0.0, -0.5, 0.0),
+            render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
+            children: [(
+                offset: (0.0, 0.1, 0.0),
+                pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))),
+                children: [(
+                    offset: (0.0, 0.2, 0.0),
+                    pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))),
+                    children: [(offset: (0.1, 0.2, -0.5), muzzle: Some((id: "main")))],
+                )],
+            )],
+        ),
+        fire_sound: Some("dep://base/sounds/turret_fire.wav"),
+    )),
+)),
+```
+
+A presentation resolves in dependency order: of the mods that dress one id,
+the one that depends on all the others wins. Every section rule on this page
+applies to the composed section. These fail `content lint` and refuse the mod
+at load:
+
+- `missing_section_presentation`: a `.nova` section has no presentation.
+- `orphan_section_presentation`: no `.nova` section has the presentation's id.
+- `duplicate_section_presentation`: one mod dresses an id twice.
+- `foreign_section_presentation`: a mod dresses an id in a namespace that is
+  neither its own nor a dependency's.
+- `section_presentation_collision`: no mod that dresses the id depends on all
+  the others.
+- A presentation of another kind, or a rig role or muzzle id with no `.nova`
+  match, in either direction.
+
+Each `.nova` socket needs a non-empty string `id`, as in
+`socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1))`. Two sockets
+with one id in a section fail (`duplicate_socket_id`). `all_six_faces()` names
+the six faces `positive_x` to `negative_z`. A `.nova` section with a socket
+on the face it fires, opens or docks through refuses its mod at load, and the
+error names the section. That face is `+Y` for a turret, `+Z`
+for a thruster, and `-Z` for a railgun, docking port, cargo intake or mining
+beam. So do not give these kinds `link_points = all_six_faces()`; list their
+sockets and leave that face out.
+
 ### Damage effects
 
-What a section LOOKS like as it takes damage, authored as a list:
+What a section LOOKS like as it takes damage, authored in its presentation as
+a list:
 
 ```ron
 damage_effects: ([Cracks, Sparks, Plume]),
@@ -273,22 +378,15 @@ tilts everything mated onto it by exactly its own angle. Size is free: a part
 authored at its own size mates one of any other size - a 0.3 mount sits on a 1.0
 hull face - so a small mount does not have to pretend to be a cube.
 
-A one-unit cube normally authors six face-center points. Example pair:
+A one-unit cube normally authors six face-center points, which
+`link_points = all_six_faces()` writes. Example pair:
 
-```ron
-link_points: [
-    (
-        id: "positive_x",
-        position: (0.5, 0.0, 0.0),
-        normal: (1.0, 0.0, 0.0),
-    ),
-    (
-        id: "negative_x",
-        position: (-0.5, 0.0, 0.0),
-        normal: (-1.0, 0.0, 0.0),
-    ),
-    // Add positive_y, negative_y, positive_z, and negative_z as needed.
-],
+```nova
+link_points = [
+  socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+  socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+  // Add positive_y, negative_y, positive_z, and negative_z as needed.
+]
 ```
 
 Rules:
@@ -297,13 +395,7 @@ Rules:
 - Normals must be finite, nonzero, and unit length.
 - One point cannot mate with multiple points.
 - Unused exterior points are valid.
-- `skin` is optional and is `Clad` or `Bare`. Omitted means `Clad`: while the
-  point is open, the derived skin puts a plate (and maybe a greeble) on its
-  face. `Bare` makes the point a dead end: it still mates and still places
-  parts, but left open it gets no plate and no greeble. Use it for the end of
-  a run that should stop clean, such as a solar wing tip:
-  `(id: "positive_x", position: (0.5, 0.0, 0.0), normal: (1.0, 0.0, 0.0), skin: Bare)`.
-  The shipped truss and solar panel sections are `Bare` on both ends.
+- A skinned hull clads open socket faces unless a section exit keeps the space clear.
 - A multi-section ship must form one connected mate graph.
 - Omitted `link_points` means no sockets. Collider contact and one-unit spacing
   do not provide compatibility behavior.
@@ -333,8 +425,8 @@ them for the built-in visual or silent audio behavior described below.
 
 A sound field names the file only. See [How sounds play](#how-sounds-play).
 
-Hull, thruster, controller, and torpedo sections can move their render mesh
-without moving the collider:
+A presentation can move a hull, thruster, controller, torpedo, railgun,
+docking, cargo intake or mining render mesh without moving the collider:
 
 ```ron
 render_mesh_transform: Some((
@@ -374,7 +466,7 @@ hears:
 
 ### Animation tracks
 
-`base.animations` is what makes a section's art MOVE. It is a list of TRACKS,
+A presentation's `animations` is what makes a section's art MOVE. It is a list of TRACKS,
 and one track binds a gameplay CUE to a set of named nodes and says what their
 travelled pose is:
 
@@ -466,28 +558,29 @@ gameplay geometry with it - the joints above it swing down too, muzzles
 included - which is exactly why a stowed mount is held off tracking and firing
 until it is back up.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from assets/base/sections/base.content.ron (bay :2008-2018, PDC :1156-1183). -->
+<!-- Grammar verified against crates/nova_ship/src/sections/section_animation.rs (cues :35-49, motions :55-97, fields :105-118, prefix match :267, travel + snap :303-321) and crates/nova_ship/src/sections/turret_section/stow.rs (armed on StowLift :101, live turrets only :82-92, spawns stowed :104-105, deploy gate :72-74, demand and unmanaged fail-open :169-172, settle 4.0 s :21, sequencing :190-231) and crates/nova_ship/src/sections/torpedo_section/bay.rs (held trigger :551-568). Values from the bay and PDC rows of assets/base/sections/base.content.ron. -->
 
 ## Hull
 
-`HullSectionConfig` - passive structure. One optional field:
+Passive structure. `kind = hull()` takes no argument:
+
+```nova
+section base/reinforced_hull_section {
+  name = "Reinforced Hull Section"
+  description = "A reinforced hull section for spaceships."
+  health = 200
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+```
+
+Its presentation:
 
 ```ron
-Section((
-    base: (
-        id: "reinforced_hull_section",
-        name: "Reinforced Hull Section",
-        description: "A reinforced hull section for spaceships.",
-        health: 200.0,
-        density: 1.0,
-        advancement: 0.3,
-        draw_weight: 1.0,
-        build: (
-            credits: 160,
-            parts: {"Frame": 1, "Panel": 2, "ArmorPlate": 1},
-            strip_yield: 0.5,
-        ),
-    ),
+SectionPresentation((
+    id: "base/reinforced_hull_section",
     kind: Hull((
         render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
     )),
@@ -497,7 +590,7 @@ Section((
 - `render_mesh` (optional) - the hull mesh; omit for a default 1x1x1 cuboid.
 - `render_mesh_transform` (optional) - visual-only position, rotation and
   scale; does not move or resize the collider.
-- every section's `base` block also takes `destroy_sound` (optional) - the
+- every presentation also takes `destroy_sound` (optional) - the
   sound THIS section's destruction plays, an asset ref like the meshes
   (`dep://base/sounds/explosion.wav` is the base voice); an omitted sound is
   silent.
@@ -509,19 +602,28 @@ Section((
 
 ## Thruster
 
-`ThrusterSectionConfig` - forward thrust.
+Forward thrust.
+
+```nova
+kind = thruster(magnitude = 1)
+```
 
 ```ron
 kind: Thruster((
-    magnitude: 1.0,
+    mesh: (render_mesh: Some("dep://base/gltf/shell_bell.glb#Scene0")),
+    loop_sound: Some("dep://base/sounds/thruster_loop.wav"),
 )),
 ```
 
 - `magnitude` - impulse applied at full throttle on each fixed simulation tick.
   Larger values accelerate the same ship faster; compare against the base
   prototypes when balancing.
-- `render_mesh` (optional) - custom mesh; omit for the default thruster body.
-- `render_mesh_transform` (optional) - visual-only position, rotation and scale.
+The rest are presentation fields:
+
+- `mesh.render_mesh` (optional) - custom mesh; omit for the default thruster
+  body.
+- `mesh.render_mesh_transform` (optional) - visual-only position, rotation and
+  scale.
 - `loop_sound` (optional) - the engine hum this thruster contributes to
   (`dep://base/sounds/thruster_loop.wav` is the base drone); one ship's
   thrusters that share a sound share one voice, held by the thruster at the
@@ -552,52 +654,30 @@ default, so a mod can override only the values it needs. Copy a drive from
 
 ## Controller
 
-`ControllerSectionConfig` - the steering PD controller; a ship needs a live one
-to fly.
+The steering PD controller; a ship needs a live one to fly.
 
-```ron
-kind: Controller((
-    steering_lag: 0.5,
-    max_torque: 9760.0,
-)),
+```nova
+kind = controller(torque = 9760, steering_lag = 0.5s)
 ```
 
-- `steering_lag` - approximate time in seconds that the hull trails a
+- `steering_lag` - a duration: approximate time that the hull trails a
   continuously moving steering command. Larger values make the computer feel
   laggier and brake earlier; smaller values track more tightly. The value must
   be positive and finite. Very small values are allowed but can make the
   fixed-step controller unstable. This is not a startup delay or total turn
   time: the computer reacts immediately, and the hull's turn ceiling still
   limits large turns.
-- `max_torque` - how hard this computer's reaction wheels twist the hull, in
-  torque units. Every shipped controller carries `9760.0`, which is pinned so
+- `torque` - how hard this computer's reaction wheels twist the hull, in
+  torque units. Every shipped controller carries `9760`, which is pinned so
   that the largest hull the base game ships is structure-bound with all ten of
   its computers alive and torque-bound once it loses one. Controllers on one
   hull ADD: two are twice the torque, with no cap and no stacking curve.
-- `render_mesh` (optional) - custom mesh; omit for the default body.
-- `render_mesh_transform` (optional) - visual-only position, rotation and scale.
-- `lock_on_sound`, `lock_off_sound`, `radar_deny_sound`,
-  `radar_retarget_sound`, `safety_on_sound`, `rcs_loop_sound` (all optional) - the computer's
-  radar/lock and weapons-safety feedback ticks, asset refs like the meshes
-  (`dep://base/sounds/lock_on.wav` etc. for the base cues); an omitted cue is
-  silent. Your ship's computer can have its own voice.
-- `warn_lock_sound` (optional) - the threat alarm, on the rising edge of a
-  hostile taking a combat lock on you (`dep://base/sounds/warn_lock.wav` is the
-  base tone). The COMPUTER owns it because knowing you are locked is a sensor
-  capability: a hull flown without a controller gets no warning at all.
-- `ammo_dry_sound` (optional) - a magazine running dry, heard at the GAUGE
-  (`dep://base/sounds/ammo_dry.wav`). It fires on the same edge as the gun's own
-  `dry_fire_sound` out on the mount and the two are meant to read as one event
-  from two places - the gun's is per-turret, this one is per-SHIP.
-- `warn_hull_sound` (optional) - the hull-critical alarm
-  (`dep://base/sounds/warn_hull.wav`). ONE alarm, on the falling edge through
-  `warn_hull_fraction`; the gravest thing the computer says.
-- `warn_hull_fraction` (default `0.3`) - the fraction of the integrity the ship
-  was BUILT with below which `warn_hull_sound` goes off. The same quantity
-  `collapse_threshold` is priced in (default `0.05`), so the alarm sits well
-  clear of the wreckage floor - which is the point of having it. A cheap
-  civilian computer may warn late, and `0.0` never warns at all. Clamped to
-  `0..=1`.
+- `render_mesh` and `render_mesh_transform` (optional, in the presentation) -
+  custom mesh and its visual-only transform; omit for the default body.
+
+The cockpit voice - the lock, radar, safety and alarm tones and
+`warn_hull_fraction` - belongs to the ship, not the computer: it is in the
+ship's [`ShipPresentation`](../ships/).
 
 ### What a hull does with the torque
 
@@ -608,12 +688,12 @@ never authored:
 <!-- Numbers verified against crates/nova_ship/src/physics/attitude.rs (envelope :75-90, arm in meters :75, structural_arm measured in world units :149, sustained rate :111, vector load :124-130), crates/nova_events/src/scale.rs (LOAD_LIMIT 8 * 9.81 :17), crates/nova_ship/src/sections/controller_section.rs (the one arm conversion, Meters::from_engine :490, linear torque sum :385-388, STACK_PRECISION_LIMIT 1.5 :259, stack_curve :267-269, smallest steering_lag :379-383) and crates/nova_authoring/src/base_content/sections/controller.rs (steering_lag 0.5, max_torque 9760.0). -->
 
 ```text
-ceiling = min( sum(max_torque) / I , 78.48 / r )   rad/s2
+ceiling = min( sum(torque) / I , 78.48 / r )   rad/s2
 ```
 
 - `I` - the hull's largest principal moment of angular inertia, measured by the
   physics engine from the live section colliders and their densities. An engine
-  number, and `max_torque` is one too: torque over inertia is a rate whatever
+  number, and `torque` is one too: torque over inertia is a rate whatever
   scale the two are measured in, as long as it is the same scale.
 - `r` - the structural arm in METERS: the distance from the hull's centre of
   mass to the outer FACE of its furthest live section. It is the one figure here
@@ -622,14 +702,14 @@ ceiling = min( sum(max_torque) / I , 78.48 / r )   rad/s2
 - `78.48` m/s2 is 8 G, the load hull metal takes. One global constant, the same
   for every ship and every mod.
 
-So `max_torque` is the only handling number you author, and it binds only on a
+So `torque` is the only handling number you author, and it binds only on a
 hull heavy enough that its computers give up before its metal does. Small hulls
 are all on the second term: the metal would tear first, so fitting more
 computers buys them no turn rate at all. Capital hulls can sit near the crossover. The development carrier fixture is
 on the structural term with all computers alive and on the torque term after it
 loses one. Size and shape set the rest.
 A long hull has a long arm and a low ceiling; a short one is sharp. Author a
-bigger `max_torque` for a capital-scale hull that reads sluggish, not for a small
+bigger `torque` for a capital-scale hull that reads sluggish, not for a small
 one - a small one is already at its limit.
 
 Four consequences to author around:
@@ -652,28 +732,50 @@ Four consequences to author around:
 
 ## Turret
 
-`TurretSectionConfig` - an articulated gun that aims with intercept lead and
-fires bullets. The mount is an arbitrary tree of joints (`root`): each joint
-sits at an `offset` from its parent, optionally rotates about an `axis` (a hinge
-the aim solver drives), optionally carries a `render_mesh`, optionally is a
-`muzzle` (a fire point), and hangs `children` joints off itself. Today's turret
-is one specific tree - housing(fixed) -> stow lift(fixed, named) -> yaw(axis Y)
--> pitch(axis X) -> barrel(fixed) -> muzzle - but you can build twin barrels,
-extra hinges, or a turret whose elevation lives two joints down. The shipped
-`pdc_kinetic_turret_section` is the reference. Its `base` block is half the
-part - a 0.5 mount box with ONE socket on its underside is why the same gun
-bolts to any hull face, and the two stow tracks are why it sinks out of sight
-between fights:
+An articulated gun that aims with intercept lead and fires bullets. The
+`.nova` declaration holds what the gun DOES: its round, reach, damage,
+magazine, the turn speed and arc of each `pivot`, and the rate of each
+`muzzle`. The presentation holds what it LOOKS like: the `rig`, an arbitrary
+tree of joints. Each joint sits at an `offset` from its parent, optionally
+turns as a `pivot` about an `axis` (a hinge the aim solver drives), optionally
+carries a `render_mesh`, optionally is a `muzzle` (a fire point), and hangs
+`children` joints off itself. Today's turret is one specific tree -
+housing(fixed) -> stow lift(fixed, named) -> yaw -> pitch -> barrel(fixed) ->
+muzzle - but you can build twin barrels, extra hinges, or a turret whose
+elevation lives two joints down. The shipped `base/pdc_kinetic_turret_section`
+is the reference. A 0.5 mount box with ONE socket on its underside is why the
+same gun bolts to any hull face, and the two stow tracks are why it sinks out
+of sight between fights:
+
+```nova
+section base/pdc_kinetic_turret_section {
+  name = "PDC Turret (Kinetic)"
+  description = "A compact point-defense mount that fits any hull face."
+  health = 130
+  density = 1
+  collider = cuboid(0.5, 0.5, 0.5)
+  link_points = [
+    socket(id = "base", pos = (0, -0.25, 0), normal = (0, -1, 0)),
+  ]
+  kind = turret(
+    ammo = base/PdcRound,
+    muzzle_speed_mps = 1000,
+    range_m = 2000,
+    damage = 4,
+    damage_type = kinetic,
+    magazine = limited(capacity = 500, reload = batch(delay = 3s, amount = 200)),
+    pivots = [
+      pivot(role = "yaw", speed_deg_s = 180),
+      pivot(role = "pitch", speed_deg_s = 180, min_deg = -10, max_deg = 90),
+    ],
+    muzzles = [muzzle(id = "main", rpm = 6000)],
+  )
+}
+```
 
 ```ron
-base: (
-    id: "pdc_kinetic_turret_section",
-    health: 130.0,
-    density: 1.0,
-    advancement: 0.0,
-    draw_weight: 1.0,
-    collider: Some(Cuboid(size: (0.5, 0.5, 0.5))),
-    link_points: [(id: "base", position: (0.0, -0.25, 0.0), normal: (0.0, -1.0, 0.0))],
+SectionPresentation((
+    id: "base/pdc_kinetic_turret_section",
     damage_effects: ([Cracks, Sparks]),
     animations: [
         (
@@ -691,65 +793,54 @@ base: (
             close_seconds: 0.25,
         ),
     ],
-    // name, description and sounds omitted
-),
-kind: Turret((
-    root: (
-        offset: (0.0, -0.25, 0.0),                                    // housing (fixed)
-        render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
-        children: [(
-            offset: (0.0, 0.0, 0.0),                                  // stow elevator (fixed)
-            name: Some("stow_lift"),
-            render_mesh_transform: Some((position: (0.0, 0.33, 0.0), scale: (0.44, 0.44, 0.44))),
+    kind: Turret((
+        rig: (
+            offset: (0.0, -0.25, 0.0),                                // housing (fixed)
+            render_mesh: Some("dep://base/gltf/pdc_housing.glb#Scene0"),
             children: [(
-                offset: (0.0, 0.4, 0.0),
-                axis: Some((0.0, 1.0, 0.0)),                          // yaw hinge (Y)
-                render_mesh: Some("dep://base/gltf/pdc_gatling_yaw.glb#Scene0"),
-                render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
+                offset: (0.0, 0.0, 0.0),                              // stow elevator (fixed)
+                name: Some("stow_lift"),
+                render_mesh_transform: Some((position: (0.0, 0.33, 0.0), scale: (0.44, 0.44, 0.44))),
                 children: [(
-                    offset: (0.0, 0.2, 0.0),
-                    axis: Some((1.0, 0.0, 0.0)),                      // pitch hinge (X)
-                    min: Some(-0.17453294), max: Some(1.5707964),     // -10 deg to +90 deg
-                    render_mesh: Some("dep://base/gltf/pdc_gatling_pitch.glb#Scene0"),
+                    offset: (0.0, 0.4, 0.0),
+                    pivot: Some((role: "yaw", axis: (0.0, 1.0, 0.0))), // yaw hinge (Y)
+                    render_mesh: Some("dep://base/gltf/pdc_gatling_yaw.glb#Scene0"),
                     render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
                     children: [(
-                        offset: (0.0, 0.01, -0.05),                   // barrel (fixed)
-                        render_mesh: Some("dep://base/gltf/pdc_gatling_barrel.glb#Scene0"),
+                        offset: (0.0, 0.2, 0.0),
+                        pivot: Some((role: "pitch", axis: (1.0, 0.0, 0.0))), // pitch hinge (X)
+                        render_mesh: Some("dep://base/gltf/pdc_gatling_pitch.glb#Scene0"),
                         render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
                         children: [(
-                            offset: (0.0, 0.0, -0.475),               // muzzle (fixed)
-                            muzzle: Some((id: "main", fire_rate: 100.0)),
+                            offset: (0.0, 0.01, -0.05),               // barrel (fixed)
+                            render_mesh: Some("dep://base/gltf/pdc_gatling_barrel.glb#Scene0"),
+                            render_mesh_transform: Some((scale: (0.5, 0.5, 0.5))),
+                            children: [(
+                                offset: (0.0, 0.0, -0.475),           // muzzle (fixed)
+                                muzzle: Some((id: "main")),
+                            )],
                         )],
                     )],
                 )],
             )],
-        )],
-    ),
-    muzzle_speed: 1000.0,
-    projectile_lifetime: 2.0,
-    bullet_damage: 4.0,
-    bullet_kind: Kinetic,
-    fire_sound: Some("dep://base/sounds/turret_fire.wav"),
-    dry_fire_sound: Some("dep://base/sounds/dry_fire.wav"),
-    ammunition: Limited(500),
-    reload: Batch((delay: 3.0, amount: 200)),
+        ),
+        fire_sound: Some("dep://base/sounds/turret_fire.wav"),
+        dry_fire_sound: Some("dep://base/sounds/dry_fire.wav"),
+    )),
 )),
 ```
 
-Per-joint fields (on every `root`/`children` node):
+Rig joint fields, in the presentation (on the `rig` node and every `children` node):
 
 - `offset` - `Vec3` local translation from the parent joint (the section origin
-  for `root`), a bare 3-tuple. A joint's `children` are placed in its ROTATED
+  for `rig`), a bare 3-tuple. A joint's `children` are placed in its ROTATED
   frame, so they swing with it.
-- `axis` (optional) - the local hinge axis (a bare 3-tuple like `(0.0, 1.0,
-  0.0)`). Omit for a FIXED node (offsets and can still carry a mesh/muzzle, never
-  rotates); set it to make the joint a hinge the aim solver steers. A muzzle's
-  forward is its local `-Z`; the solver distributes the aim across every hinge
-  above it.
-- `speed` (optional) - traverse speed in radians per second; omit for the
-  default 180 deg/s (PI). Only meaningful on a hinge (`axis` set).
-- `min`, `max` (optional) - rotation limits in radians for this hinge; `None`
-  for no limit.
+- `pivot` (optional) - `Some((role: "yaw", axis: (0.0, 1.0, 0.0)))` makes the
+  joint a hinge the aim solver steers about the local `axis`. Omit for a FIXED
+  node (offsets and can still carry a mesh/muzzle, never rotates). The `role`
+  meets the `.nova` `pivot` of that role, which holds the hinge's turn speed
+  and arc. A muzzle's forward is its local `-Z`; the solver distributes the
+  aim across every hinge above it.
 - `render_mesh` (optional) - this joint's mesh; omit for a plain default
   primitive. Shipped turrets author a GLB per visible joint.
 - `render_mesh_transform` (optional) - re-seats or resizes this joint's render
@@ -763,20 +854,29 @@ Per-joint fields (on every `root`/`children` node):
   a named node inside a scene mesh (the shipped PDC names its elevator joint
   `stow_lift`, and the `StowLift` track above targets that name). Omit it on a
   joint no track touches.
-- `muzzle` (optional) - marks this joint a fire point:
-  `Some((id: "main", fire_rate: N))` - an id unique within the turret (`main` on
-  a single barrel, `left` and `right` on a twin) and rounds per second - plus an
-  optional `muzzle_effect` flash asset ref. The id is the handle a
+- `muzzle` (optional) - marks this joint a fire point: `Some((id: "main"))` -
+  an id unique within the turret (`main` on a single barrel, `left` and `right`
+  on a twin) - plus an optional `muzzle_effect` flash asset ref. The id meets
+  the `.nova` `muzzle` of that id, which holds its rate in rounds per minute. The id is the handle a
   [patch](../objects/#the-sections-list) and an editor row address the barrel
   by, so re-parenting one never moves an authored rate onto the other gun; two
   muzzles sharing an id is a lint error. A turret aims and fires ALL of its
   muzzles: hang two off one barrel for a twin PDC, or give each its own arm.
-  Every muzzle fires at its own `fire_rate` but draws from the ONE shared
-  section magazine (`ammunition`), so a twin barrel empties the same mag twice
+  Every muzzle fires at its own `rpm` but draws from the ONE shared
+  section magazine (`magazine`), so a twin barrel empties the same mag twice
   as fast rather than carrying a pool per gun.
 - `children` (optional) - joints hanging off this one; omit for a leaf.
 
-Section-wide fields (once, alongside `root`):
+`.nova` `pivot` and `muzzle` arguments:
+
+- `pivot(role, speed_deg_s, min_deg, max_deg)` - `role` names the rig joint it
+  tunes; `speed_deg_s` is its traverse speed in degrees per second;
+  `min_deg` and `max_deg` (optional) limit its arc, and an omitted limit turns
+  freely on that side.
+- `muzzle(id, rpm)` - `id` names the rig muzzle; `rpm` is its rate of fire in
+  rounds per minute.
+
+Section-wide fields (sounds and meshes in the presentation, the rest in `.nova`):
 
 - `fire_sound` (optional) - the sound each fired round plays, an asset ref like
   the meshes (`self://` a wav your mod ships, or `dep://base/sounds/
@@ -793,35 +893,33 @@ Section-wide fields (once, alongside `root`):
   sinking. A mount that authors no `StowLift`
   [animation track](#animation-tracks) never stows, so these two mean nothing on
   a fixed gun; omit either for a silent half.
-- `muzzle_speed` - projectile launch speed in METERS PER SECOND (shared by all
-  muzzles; `fire_rate` is per-muzzle, see the joint fields above).
-- `projectile_lifetime` - projectile lifetime in seconds. A turret has no
-  range field: `muzzle_speed * projectile_lifetime` IS its reach, in meters (the
-  stock PDC reaches 2 km). An AI ship holds fire past 90% of that and settles
+- `muzzle_speed_mps` - projectile launch speed in METERS PER SECOND (shared by
+  all muzzles; `rpm` is per-muzzle, see above).
+- `range_m` - the reach in meters (the stock PDC reaches 2 km). A round lives
+  `range_m / muzzle_speed_mps` seconds. An AI ship holds fire past 90% of that and settles
   into a fight at ~1 km, so a gun authored with much less reach than that
   belongs on a player ship - an AI carrying it orbits outside its own range and
   never fires.
-- `bullet_damage` - authored damage per hit, before the closing-speed curve. It
+- `damage` - authored damage per hit, before the closing-speed curve. It
   is the SAME number against every section: there is no resistance table, so a
   damage type never multiplies what a round deals.
-- `bullet_kind` - the damage type of the loaded round (`Kinetic`, `Pierce`, or
-  `Explosive`). A type decides how the round TRAVELS, not how much it deals:
-  - `Kinetic` is the punch. `bullet_damage` doubles as its budget: it continues
+- `damage_type` - the damage type of the loaded round (`kinetic` or
+  `pierce`). A type decides how the round TRAVELS, not how much it deals:
+  - `kinetic` is the punch. `damage` doubles as its budget: it continues
     only through what it DESTROYS, spending the target's health out of that
     budget, and stops at anything it fails to kill. Closing speed scales its
     damage (clamped 0.25x..2.0x).
-  - `Pierce` is the rake. It deals `bullet_damage` in full to EVERY section it
+  - `pierce` is the rake. It deals `damage` in full to EVERY section it
     crosses, alive or dead, undiminished by depth, so its total legitimately
     exceeds one round's worth. It pays for travel out of a separate power
     budget: crossing a section costs that section's `health` RATING (not its
     remaining health), and closing speed divides that cost (clamped
     0.5x..3.0x). POWER IS THE ONLY BOUND - there is no layer cap. A `health`
     of zero or less fails lint, so every crossing costs power.
-  - `Explosive` on a bullet is spent on its first hit. A torpedo blast uses the
-    Explosive pressure rule described below.
+  - A torpedo blast is explosive and uses the pressure rule described below.
 
   Both curves read exactly 1.0 when the round closes at 1,000 m/s, a stock PDC's
-  `muzzle_speed`, so author `bullet_damage` for a station-keeping engagement
+  `muzzle_speed_mps`, so author `damage` for a station-keeping engagement
   and speed does the rest. Nothing of any type gets through a collider with no
   health of its own - an asteroid or a planetoid is a wall.
 - `projectile_render_mesh` (optional) - custom bullet mesh. Omit it and the
@@ -830,54 +928,63 @@ Section-wide fields (once, alongside `root`):
   round a long thin dart, an Explosive shell squat and wide, each in that
   type's HUD colour. Setting this field overrides all three - one mesh,
   whatever the turret has loaded.
-- `ammunition` - the magazine, as a decision rather than a missing number:
-  `Unlimited` (the default - fires without a limit and never reloads) or
-  `Limited(n)` for an ammo slot of `n` rounds.
-- `reload` - how spent rounds come back: `Disabled` (the default - a spent
-  magazine stays empty) or `Batch((delay, amount))`. Every successful shot
-  resets the timer; after `delay` quiet seconds, `amount` rounds move from the
-  ship's own [inventory](../objects/#inventory) into the magazine - `PdcRound`
-  for a turret (both Kinetic and Pierce mounts draw the same item), `Torpedo`
-  for a bay, `RailSlug` for a railgun - clamped to the least of the magazine's
+- `magazine` - the magazine, as a decision rather than a missing number:
+  `unlimited` (fires without a limit and never reloads) or
+  `limited(capacity = n, reload = ...)` for an ammo slot of `n` rounds.
+- `ammo` - required item ID for each turret, torpedo bay, and railgun. The item
+  must exist even if the weapon does not reload.
+- `reload` - how spent rounds come back: `none` (a spent magazine stays empty)
+  or `batch(delay = 3s, amount = n)`. Every successful shot resets the timer;
+  after `delay` quiet seconds, `amount` rounds move from the
+  ship's own [inventory](../objects/#inventory) into the magazine. The batch
+  draws the `ammo` item and is clamped to the least of the magazine's
   missing rounds, `amount`, and what the ship carries. With none of that item
   in the ship's inventory the delay does not advance, so an empty magazine
   stays empty until the ship is restocked. Batches repeat while the weapon
-  stays idle, and an empty trigger pull does not reset the timer. A `Batch` on
-  an `Unlimited` weapon is a lint error - there is nothing to refill, and the
-  section's parent ship must carry a `ShipInventory` or the reload panics.
+  stays idle, and an empty trigger pull does not reset the timer. Only a
+  `limited` magazine takes a reload; the section's parent ship must carry a
+  `ShipInventory` or the reload panics.
 
 ## Torpedo
 
-`TorpedoSectionConfig` - a bay that launches guided, proportional-navigation
-torpedoes dealing blast damage. The shipped `torpedo_section`:
+A bay that launches guided, proportional-navigation torpedoes dealing blast
+damage. The shipped `base/torpedo_section`:
+
+```nova
+kind = torpedo(
+  ammo = base/Torpedo,
+  rpm = 60,
+  launch_speed_mps = 80,
+  range_m = 32000,
+  max_speed_mps = 320,
+  arm_time = 0.5s,
+  arm_distance_m = 50,
+  ignition_delay = 0.6s,
+  nav_constant = 3,
+  linear_damping = 0.8,
+  blast_radius_m = 300,
+  blast_damage = 750,
+  health = 10,
+  weave_angle_deg = 25.2,
+  weave_rate_deg_s = 80.2,
+  magazine = limited(capacity = 6, reload = batch(delay = 10s, amount = 1)),
+)
+```
 
 ```ron
 kind: Torpedo((
-    render_mesh: Some("dep://base/gltf/bay_tube.glb#Scene0"),
+    mesh: (render_mesh: Some("dep://base/gltf/bay_tube.glb#Scene0")),
     spawn_offset: (0.0, 0.0, -1.0),
     spawn_rotation: (-0.70710677, 0.0, 0.0, 0.70710677),
     spawn_recess: 1.0,
-    fire_rate: 1.0,
-    spawner_speed: 80.0,
-    projectile_lifetime: 100.0,
-    arm_time: 0.5,
-    arm_distance: 50.0,
-    ignition_delay: 0.6,
-    nav_constant: 3.0,
-    linear_damping: 0.8,
-    blast_radius: 300.0,
-    blast_damage: 750.0,
-    torpedo_type: (
-        name: "Serpent",
-        tint: Srgba((red: 0.95, green: 0.45, blue: 0.1, alpha: 1.0)),
-        max_speed: 320.0,
-        weave_angle: 0.44,
-        weave_rate: 1.4,
-    ),
-    ammunition: Limited(6),
-    reload: Batch((delay: 10.0, amount: 1)),
+    torpedo_name: "Serpent",
+    torpedo_tint: Srgba((red: 0.95, green: 0.45, blue: 0.1, alpha: 1.0)),
+    launch_sound: Some("dep://base/sounds/torpedo_launch.wav"),
 )),
 ```
+
+Presentation fields:
+
 
 - `launch_sound` (optional) - the sound a departing torpedo plays
   (`dep://base/sounds/torpedo_launch.wav` is the base whoosh); omit for a
@@ -904,14 +1011,14 @@ kind: Torpedo((
   `MuzzleDoor` [animation track](#animation-tracks) has no iris and stays silent
   whatever this says - the cue answers the door moving, and a doorless bay's
   door never moves.
-- `render_mesh`, `projectile_render_mesh` (both optional) - the bay mesh and the
-  torpedo mesh. Omit `projectile_render_mesh` and the warhead flies as the
+- `mesh.render_mesh`, `projectile_render_mesh` (both optional) - the bay mesh
+  and the torpedo mesh. Omit `projectile_render_mesh` and the warhead flies as the
   built-in coned body, nose along its direction of travel. The shipped tube
   carries the `door_petal_*` iris nodes its `MuzzleDoor`
   [animation track](#animation-tracks) folds open; a bay drawn with other art
   simply has no doors to move.
-- `render_mesh_transform` (optional) - visual-only bay mesh position, rotation
-  and scale. It does not move the launch point.
+- `mesh.render_mesh_transform` (optional) - visual-only bay mesh position,
+  rotation and scale. It does not move the launch point.
 - `spawn_offset` (`Vec3`), `spawn_rotation` (`Quat`, a bare 4-tuple) - the
   MUZZLE point, relative to the section: where the torpedo crosses the hull
   line, and where the launch flash and sound play.
@@ -920,34 +1027,47 @@ kind: Torpedo((
   starts inside the tube and slides its whole length out past the muzzle.
   `0.0` births it at the muzzle point itself, and any depth is safe: the cold
   coast means the torpedo has no colliders until its drive lights.
-- `fire_rate` - launches per second. The value must be positive and finite;
+- `torpedo_name` - the ordnance's player-facing name (`"Lance"`, `"Serpent"`,
+  `"Dart"`). It names the launched projectile, so a log line or a probe
+  snapshot says WHICH torpedo is in the air.
+- `torpedo_tint` - the warhead's colour in flight, as
+  `Srgba((red: .., green: .., blue: .., alpha: 1.0))`. Two types a player is
+  meant to tell apart want different colours: it is the only difference
+  visible before the flight paths have diverged.
+- `blast_effect`, `launch_effect` (both optional) - custom particle effects;
+  omit for the built-in bursts.
+
+`.nova` arguments:
+
+- `rpm` - launches per minute. The value must be positive and finite;
   lint rejects anything else, and a bay that reaches the game with a bad rate
   is built with no launcher at all rather than a guessed cadence.
-- `spawner_speed` - the ejection charge, in meters per second. A torpedo is not
+- `launch_speed_mps` - the ejection charge, in meters per second. A torpedo is not
   fired, it is dropped: this is the cold kick that pushes it clear of the hull,
   not the speed it flies at. That comes from the drive, once it lights.
-- `projectile_lifetime` - torpedo lifetime in seconds.
-- `arm_time`, `arm_distance` - the torpedo may detonate only after this many
-  seconds OR this many METERS from the muzzle (arms on whichever comes first).
+- `range_m` - the reach in meters. A torpedo lives `range_m / max_speed_mps`
+  seconds.
+- `arm_time`, `arm_distance_m` - the torpedo may detonate only after this long
+  (a duration) OR this many METERS from the muzzle (arms on whichever comes first).
   This is the WARHEAD's condition and it is not the only one: the torpedo must
-  ALSO be clear of the hull that launched it plus the full `blast_radius`, a
+  ALSO be clear of the hull that launched it plus the full `blast_radius_m`, a
   distance snapshotted at launch and not authorable from here. That second
   condition is what actually sets the bay's minimum range - about 324 m off a
   small boat with a 300 m warhead, or 494 m off the 194 m development carrier
-  fixture - so authoring a shorter `arm_distance` buys nothing below it.
-- `ignition_delay` - seconds the torpedo coasts INERT before its drive lights.
+  fixture - so authoring a shorter `arm_distance_m` buys nothing below it.
+- `ignition_delay` - how long (a duration) the torpedo coasts INERT before its drive lights.
   For that whole window it has no thrust, no guidance, no fuze and no colliders:
   it can neither be shot down nor touch the ship it is leaving. Size it against
-  `spawner_speed` so the motor catches once the torpedo is clear of the hull.
-  `0.0` lights it on the first tick, which is the old launch-under-power
+  `launch_speed_mps` so the motor catches once the torpedo is clear of the hull.
+  `0s` lights it on the first tick, which is the old launch-under-power
   behavior.
 - `nav_constant` - the proportional-navigation constant `N` (typically 3-5;
   higher leads a moving target harder).
 - `linear_damping` - drag on the torpedo body (gives a real terminal velocity so
   the flight path follows guidance).
-- `blast_radius`, `blast_damage` - damage radius in meters and peak centre
+- `blast_radius_m`, `blast_damage` - damage radius in meters and peak centre
   pressure.
-  `blast_radius` no longer decides WHERE a torpedo goes off against a locked
+  `blast_radius_m` no longer decides WHERE a torpedo goes off against a locked
   body (see [the fuze](#the-fuze-is-not-a-bay-field)); it is the reach of the
   pressure and the band the weave fades over. The visible sphere is the damage radius; pressure falls
   linearly to zero at its edge, measured from each collider's world centre. Ship
@@ -958,50 +1078,43 @@ kind: Torpedo((
   behind them, but those non-structural targets do not consume penetration
   themselves. Health is charged PER COLLIDER, but a blast cuts one crater PER
   BODY: a warhead over forty sections of one hull is one crater, not forty.
-- `blast_effect`, `launch_effect` (both optional) - custom particle effects;
-  omit for the built-in bursts.
-- `projectile_health` (optional, default `10.0`) - hit points on each of the
-  torpedo's two collider sections; either reaching zero shoots it down
-  (silently, no blast). The default sits above the hardest single round a stock
+- `health` - hit points on each of the torpedo's two collider sections; either reaching zero shoots it down
+  (silently, no blast). The shipped `10` sits above the hardest single round a stock
   PDC can land (4.0 authored x the 2.0 kinetic speed ceiling), so an intercept
   costs a short burst rather than one lucky tap; author far more for armored
   ordnance point defense has to chew through across the closing window.
-- `torpedo_type` (optional, defaults to the Serpent) - **what the bay loads**, as
-  opposed to the tube it loads into. A type is DATA, not an enum: base authors
-  three (the straight-running Lance, the weaving Serpent and the Dart, a faster
-  Lance), and a mod authors its own by writing the same five fields:
-  - `name` - the ordnance's player-facing name (`"Lance"`, `"Serpent"`, `"Dart"`). It names
-    the launched projectile, so a log line or a probe snapshot says WHICH torpedo
-    is in the air.
-  - `tint` - the warhead's colour in flight, as
-    `Srgba((red: .., green: .., blue: .., alpha: 1.0))`. Two types a player is
-    meant to tell apart want different colours: it is the only difference visible
-    before the flight paths have diverged.
-  - `max_speed` (m/s; `350.0` on the Lance, `320.0` on the Serpent, `450.0` on
+- **What the bay loads**, as opposed to the tube it loads into, is DATA, not
+  an enum: base authors three (the straight-running Lance, the weaving Serpent
+  and the Dart, a faster Lance), and a mod authors its own with the
+  presentation's `torpedo_name` and `torpedo_tint` and these three arguments:
+  - `max_speed_mps` (`350` on the Lance, `320` on the Serpent, `450` on
+    the Dart) `350.0` on the Lance, `320.0` on the Serpent, `450.0` on
     the Dart) - cruise speed cap. The thruster tapers off over the last
     **15 percent** of it, so every type gets the same run-up in its own terms
     and a slow one is not stranded inside its own taper. It decides time to
-    target and, with `projectile_lifetime`, how far the ordnance can reach.
+    target.
     **This is where an evasive type pays for its weave**, and it has to be
     authored: see the note below. The torpedo's drive holds about 365 m/s
     along the line against the shipped `linear_damping`, so a cap above 450
     buys almost nothing.
-  - `weave_angle` (rad; `0.44`, ~25 degrees, on the Serpent) - the terminal
+  - `weave_angle_deg` (~25 degrees on the Serpent) - the terminal
     weave: how far off the guidance solution an armed torpedo corkscrews. It
     PERTURBS the solution rather than replacing it and fades linearly to nothing
     between three blast radii and HALF a blast radius of the target, so a weaving
     torpedo still arrives on the aim point. The band is measured off
-    `blast_radius`, never off the fuze: the terminal sprint has to start out at
-    point-defense range, not a unit from the hull. `0.0` flies the bare
+    `blast_radius_m`, never off the fuze: the terminal sprint has to start out at
+    point-defense range, not a unit from the hull. `0` flies the bare
     intercept, which is what the Lance authors.
-  - `weave_rate` (rad/s; `1.4` on the Serpent, `0.0` on the two straight types) -
+  - `weave_rate_deg_s` (~80 deg/s on the Serpent, `0` on the two straight
+    types) -
     how fast the weave spins
     about the guidance command. A defender's lead solution follows the
     torpedo's acceleration, but the weave keeps turning it; the lateral
     acceleration that lead has to chase scales with
-    `max_speed * sin(weave_angle) * weave_rate`, while the helix radius
-    (`max_speed * sin(weave_angle) / weave_rate`) shrinks with it - keep that
-    radius comfortably inside the terminal band, `blast_radius * 0.5`, or the
+    `max_speed * sin(weave_angle) * weave_rate` (the rate in rad/s), while the
+    helix radius (`max_speed * sin(weave_angle) / weave_rate`) shrinks with it -
+    keep that radius comfortably inside the terminal band,
+    `blast_radius_m * 0.5`, or the
     torpedo is still swinging when the weave is meant to be gone. Unread at zero
     amplitude.
 
@@ -1009,20 +1122,20 @@ kind: Torpedo((
   1,500 m point-defense envelope, a Serpent costs ~370 rounds to stop and is only
   killed ~400 m out, where a Lance costs ~120 and dies ~1,150 m out. The RATE is
   the picture, not the price - the intercept cost barely moves with it, while the
-  visible swing runs 240 m at 0.7 rad/s down to 60 m at 2.2.
+  visible swing runs 240 m at 40 deg/s down to 60 m at 126 deg/s.
 
   A weave does NOT pay for itself, which is why the shipped Serpent authors a
-  lower `max_speed`. A corkscrew is a longer path, but only by ~1.5% as the real
+  lower `max_speed_mps`. A corkscrew is a longer path, but only by ~1.5% as the real
   body flies it, and thrust is capped on the ALONG-NOSE speed - so a torpedo
   holding its nose off its own velocity never reaches the taper band, keeps its
   engine lit, and settles FASTER than a straight one. Author a weave without
   dropping the cap and you get evasion for free. Do not try to fix it by capping
   total speed instead: a total-speed cap leaves the torpedo ballistic at cruise
   and unable to steer at all.
-- `ammunition` - the magazine in torpedoes: `Unlimited` or `Limited(n)`.
-- `reload` - `Disabled`, or the same `Batch((delay, amount))` a turret uses,
-  drawing `Torpedo` items from the ship's inventory. The shipped bay restores
-  one torpedo after ten seconds without a launch, taking one `Torpedo` item
+- `magazine` - the magazine in torpedoes: `unlimited` or
+  `limited(capacity = n, reload = ...)`, with the same `reload` a turret uses,
+  drawing `base/Torpedo` items from the ship's inventory. The shipped bay restores
+  one torpedo after ten seconds without a launch, taking one `base/Torpedo` item
   from the ship's stock to do it; with none left the ten seconds does not
   start. Another launch resets that timer. Ammunition is a rate limit, not a
   permanent budget, but a bay must win through its six-round salvo rather than
@@ -1038,10 +1151,10 @@ next physics step while keeping the pressure and crater on the target. Two other
 cases:
 
 - a torpedo holding a target POSITION but no entity - a scripted launch, or one
-  whose target died in flight - fuzes at `blast_radius * 0.5`, which is the only
+  whose target died in flight - fuzes at `blast_radius_m * 0.5`, which is the only
   sense "arrived" has at a bare point;
 - a torpedo launched with NO lock never fuzes at all. It flies its
-  `projectile_lifetime`, deals a contact ding and is deleted, and the bay still
+  `range_m`, deals a contact ding and is deleted, and the bay still
   spends the round. That is what
   [`ForceTorpedoFire`](../actions/#forcetorpedofire) produces when its target
   dies between the order and the launch, and what an unlocked player launch
@@ -1049,31 +1162,39 @@ cases:
 
 ## Railgun
 
-`RailgunSectionConfig` - a spinal railgun with no traverse of its own: the HULL
+A spinal railgun with no traverse of its own: the HULL
 aims it, and tapping the trigger COMMITS the shot. One ships:
-`railgun_lance_section`, the balanced lance every buildable hull can mount.
+`base/railgun_lance_section`, the balanced lance every buildable hull can mount.
+
+```nova
+kind = railgun(
+  ammo = base/RailSlug,
+  charge = 1.5s,
+  speed_mps = 15000,
+  range_m = 18000,
+  damage = 300,
+  power = 1800,
+  rake_radius_m = 10,
+  recoil = 45,
+  magazine = limited(capacity = 1, reload = batch(delay = 12s, amount = 1)),
+)
+```
 
 ```ron
 kind: Railgun((
-    render_mesh: Some("dep://base/gltf/railgun_lance.glb#Scene0"),
+    mesh: (render_mesh: Some("dep://base/gltf/railgun_lance.glb#Scene0")),
     muzzle_offset: (0.0, 0.0, -1.5),
-    charge_seconds: 1.5,
-    slug_speed: 15000.0,
-    slug_damage: 300.0,
-    slug_power: 1800.0,
-    slug_lifetime: 1.2,
-    rake_radius: Some(10.0),
-    recoil_impulse: 45.0,
     fire_sound: Some("dep://base/sounds/railgun_fire.wav"),
     charge_sound: Some("dep://base/sounds/railgun_charge.wav"),
     reload_sound: Some("dep://base/sounds/railgun_reload.wav"),
     impact_sound: Some("dep://base/sounds/railgun_impact.wav"),
-    ammunition: Limited(1),
-    reload: Batch((delay: 12.0, amount: 1)),
 )),
 ```
 
-- `render_mesh`, `render_mesh_transform` (both optional) - the railgun mesh and a
+The mesh, `muzzle_offset` and the sounds are presentation fields; the rest are
+`.nova` arguments.
+
+- `mesh.render_mesh`, `mesh.render_mesh_transform` (both optional) - the railgun mesh and a
   visual-only transform for it. The transform never moves the collider and
   never moves the bore, so a mesh nudged for looks still fires down the
   authored line. Omit the mesh and the gun draws as a unit cuboid.
@@ -1082,24 +1203,24 @@ kind: Railgun((
   applied AT. Author it on the muzzle face. The recoil lever arm is measured
   from this point, so a muzzle left at the section origin shoves a three-cell
   gun as if it were a one-cell one.
-- `charge_seconds` - seconds from the trigger to the shot. It cannot be
+- `charge` - a duration: the time from the trigger to the shot. It cannot be
   aborted: this is AIMING time, not a hold. The gun does not re-check the nose
   when the charge ends, so a target that slid off the line in that window is
   simply missed.
-- `slug_speed`, `slug_lifetime` - muzzle speed in meters per second, and how
+- `speed_mps`, `range_m` - muzzle speed in meters per second, and how
   long the slug lives. Their product is the reach: the shipped railgun is
   15,000 m/s for 1.2 s, so 18 km. No Pierce round has a layer cap, so the
   lifetime is also what stops a miss travelling forever.
-- `slug_damage` - Pierce damage dealt to EVERY layer the slug rakes. Flat: it
+- `damage` - Pierce damage dealt to EVERY layer the slug rakes. Flat: it
   is not scaled by closing speed and it does not decay with depth, so the tenth
   section in the line takes what the first did.
-- `slug_power` - the pierce budget, spent in the MAX health of each section
+- `power` - the pierce budget, spent in the MAX health of each section
   the shot takes. This is the ONLY bound; the layer count is deliberately
   unlimited, so a slug stops when it runs out of material to spend rather than
   at an arbitrary layer. A crossing costs that section's max health divided by
   the pierce speed curve, which a slug at 15,000 m/s pins at its 3.0 ceiling, so the
   shipped 1800 buys twenty-seven crossings of 200 hp reinforced hull.
-- `rake_radius` (optional) - how wide a corridor the shot cuts, in meters. Omit
+- `rake_radius_m` (optional) - how wide a corridor the shot cuts, in meters. Omit
   it and the slug is a needle: it cuts exactly the column its bore crossed,
   which is what every railgun did before this field existed.
   Author it and a sphere of that radius TRAILS the tip, its front tangent to
@@ -1113,7 +1234,7 @@ kind: Railgun((
     It keeps sweeping after the tip leaves the far side, which is what opens
     an exit as wide as the corridor instead of a bore-sized one.
   - **It spends the same budget.** Every section in the corridor takes the
-    flat `slug_damage` once and pays out of the same `slug_power`. There is no
+    flat `damage` once and pays out of the same `power`. There is no
     second damage number, no falloff and no blast.
   Wider is not more, unless the budget can pay for it. Against dense material
   the budget usually binds either way, so a big radius removes the same total
@@ -1123,7 +1244,7 @@ kind: Railgun((
   stops one cell in. Widen only when the power is no longer the constraint.
   Pick the radius for the SHAPE you want, then let the power decide how much of
   it you get.
-- `recoil_impulse` - impulse applied backwards along the bore at the muzzle
+- `recoil` - impulse applied backwards along the bore at the muzzle
   point on the tick the slug leaves. Raw impulse with no `dt`, in the units a
   thruster's magnitude carries. Because it lands at the muzzle and not at the
   centre of mass, an off-axis railgun YAWS the ship every time it fires, which is
@@ -1132,7 +1253,7 @@ kind: Railgun((
 - `charge_sound` (optional) - the capacitor bank filling. A LOOP held for the
   whole charge, played back faster as the charge runs, so the gun sounds like
   it is arriving at something. A loop and not a one-shot because
-  `charge_seconds` is a number a mod may set to anything, and a fixed-length
+  `charge` is a number a mod may set to anything, and a fixed-length
   file would either end early or be cut off.
 - `reload_sound` (optional) - a shell going back into the breech, played each
   time a reload batch lands. For a one-shell railgun that IS the whole of its
@@ -1142,16 +1263,15 @@ kind: Railgun((
   first body in its line, in place of the impact table's Pierce row. Omit it
   and the hit keeps the table's voice; every hit has one. An empty path is a
   lint error.
-- `ammunition` - shells carried: `Limited(n)`, or `Unlimited` (the default
-  every weapon section shares).
-- `reload` - the same `Disabled` / `Batch((delay, amount))` a turret and a bay
-  use, drawing `RailSlug` items from the ship's inventory; with none left the
+- `magazine` - shells carried: `limited(capacity = n, reload = ...)`, or
+  `unlimited`. The `reload` is the same `none` / `batch(delay, amount)` a turret
+  and a bay use, drawing the `ammo` item from the ship's inventory; with none left the
   wait does not start. For a one-shell magazine it IS the cadence: the shipped
   railgun is one shot every twelve quiet seconds, and the section's ammo gauge is the
   countdown.
 
 The scope below is the walk the game runs, on the block the range measures
-the gun with: drag `rake_radius` and read what a shot takes, what it spends and
+the gun with: drag `rake_radius_m` and read what a shot takes, what it spends and
 where it stops. The other faders are the slug's power and the block, so a
 mod's own gun and hull can be approximated - a 60 hp cell is light plating,
 480 a vector drive.
@@ -1171,29 +1291,34 @@ the bolt has travelled is how much charge is left to run - readable by the
 firing player on their own hull and by an enemy across the gap. Without the
 track the gun still charges; it just charges invisibly.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from assets/base/sections/base.content.ron (:2258-2484). Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/railgun_section/mod.rs (config :61-147 including rake_radius, commit :179-185, charge state :187-193) and firing.rs (Pierce :207, authored-or-narrow rake :215). Rake rules: crates/nova_gameplay/src/rounds.rs sweep_raking. Values from the railgun sections of assets/base/sections/base.nova. Radius comparison measured in examples/systems/system_railgun_lance.rs's stand bank. -->
 
 ## Docking
 
-`DockingSectionConfig` - a docking port: a cylindrical, rotationally symmetric
+A docking port: a cylindrical, rotationally symmetric
 collar that holds this hull to another one. One ship,
-`docking_port_section`, carried on the port flank of every crewed base hull
+`base/docking_port_section`, carried on the port flank of every crewed base hull
 and on both flanks of the line warship; build a hull with one in the editor, or author your own port on a
 modded craft.
 
+```nova
+kind = docking(
+  capture_radius_m = 10,
+  capture_angle_deg = 15,
+  max_speed_mps = 5,
+  max_angular_speed_deg_s = 5,
+)
+```
+
 ```ron
 kind: Docking((
-    render_mesh: Some("dep://base/gltf/dock_flush.glb#Scene0"),
+    mesh: (render_mesh: Some("dep://base/gltf/dock_flush.glb#Scene0")),
     clamp_sound: Some("dep://base/sounds/dock_clamp.wav"),
     release_sound: Some("dep://base/sounds/dock_release.wav"),
-    capture_distance: 10.0,
-    capture_angle: 15.0,
-    maximum_relative_speed: 5.0,
-    maximum_relative_angular_speed: 5.0,
 )),
 ```
 
-- `render_mesh`, `render_mesh_transform` (both optional) - the port mesh and a
+- `mesh.render_mesh`, `mesh.render_mesh_transform` (both optional, in the presentation) - the port mesh and a
   visual-only transform for it. Omit the mesh and the port draws as a unit
   cuboid, and still docks.
 - `clamp_sound` (optional) - the clamp closing
@@ -1206,17 +1331,17 @@ kind: Docking((
   port of the hull that asked: `DOCK` again, or an AI release. A dock a
   destroyed port or a lost hull takes apart plays nothing. Omit for a silent
   release. Either sound set to an empty path fails lint.
-- `capture_distance` (meters) - the widest FACE GAP a dock is offered at,
+- `capture_radius_m` (meters) - the widest FACE GAP a dock is offered at,
   measured between the two ports' retracted outer faces and not between their
   section origins. The shipped 10.0 is one build cell.
-- `capture_angle` (degrees) - how far the two ports' outward axes may be from
+- `capture_angle_deg` (degrees) - how far the two ports' outward axes may be from
   directly opposed. Roll about the docking axis is NOT read: the ports are
   cylinders, so a twist is not a misalignment, and the dock simply holds
   whatever roll the two hulls met at.
-- `maximum_relative_speed` (meters per second) - the fastest the two HULLS may
+- `max_speed_mps` (meters per second) - the fastest the two HULLS may
   be closing. It is relative, so two ships holding formation at 2 km/s are
   stationary to each other and may dock.
-- `maximum_relative_angular_speed` (radians per second) - the same ceiling for
+- `max_angular_speed_deg_s` (degrees per second) - the same ceiling for
   their relative spin.
 
 A pair is graded on the STRICTER of its two ports' numbers, so a lax port
@@ -1249,19 +1374,30 @@ refuses `HELM`, a dead one (derelict or neutralized) hands the helm to the docke
 a living station on the Enemy side, or one hostile to the ship, refuses the
 dock with a line on the HUD, unless the player owns it.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.content.ron docking_port_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/docking_section/mod.rs (config and defaults) and port.rs (the envelope and its strictest-of-two grading). Values from assets/base/sections/base.nova docking_port_section. -->
 
 ## Cargo intake
 
-`CargoIntakeSectionConfig` - a cargo intake: a cargo mouth behind a door on the
+A cargo intake: a cargo mouth behind a door on the
 section's local `-Z` face. The door opens for a nearby canister that fits the
 cargo, the intake takes one, at any speed, into the ship's
 [inventory](../objects/#inventory), and the Inventory pane's Jettison drops
-canisters out through it. Two ship: `cargo_intake_section`, a 3x2x1 box on
+canisters out through it. Two ship: `base/cargo_intake_section`, a 3x2x1 box on
 the top deck of the mining tug, the salvage hauler and the line warship, door
-up, and `wide_intake_section`, the same box with a 160 m pull at 10 m/s and
+up, and `base/wide_intake_section`, the same box with a 160 m pull at 10 m/s and
 a 28 x 18 m opening. The base intake pulls
 120 m at 8 m/s.
+
+```nova
+kind = cargo_intake(
+  reach_m = 120,
+  pull_speed_mps = 8,
+  capture_gap_m = 1,
+  aperture_width_m = 22.2,
+  aperture_height_m = 15.3,
+  eject_speed_mps = 3,
+)
+```
 
 ```ron
 kind: CargoIntake((
@@ -1270,14 +1406,10 @@ kind: CargoIntake((
     door_sound: "dep://base/sounds/bay_door.wav",
     eject_sound: "dep://base/sounds/cargo_eject.wav",
     take_sound: "dep://base/sounds/salvage_pickup.wav",
-    capture_gap: 1.0,
-    aperture_width: 22.2,
-    aperture_height: 15.3,
-    eject_speed: 3.0,
-    pull_range: 120.0,
-    pull_speed: 8.0,
 )),
 ```
+
+The meshes and sounds are presentation fields; the rest are `.nova` arguments.
 
 - `render_mesh` - the intake's scene: its frame and the slat nodes its door
   track folds. `render_mesh_transform` (optional) moves the mesh only.
@@ -1286,20 +1418,20 @@ kind: CargoIntake((
   and to close. Required.
 - `eject_sound` - played as a canister leaves the door. Required.
 - `take_sound` - played as a canister is taken into the cargo. Required.
-- `capture_gap` (meters) - the depth, out from the face plane, of the intake's
+- `capture_gap_m` (meters) - the depth, out from the face plane, of the intake's
   trigger: a box a canister's collider must touch to be taken. Less than
-  `pull_range`.
-- `aperture_width`, `aperture_height` (meters) - the trigger's width and
+  `reach_m`.
+- `aperture_width_m`, `aperture_height_m` (meters) - the trigger's width and
   height, across the face along the section's local X and Y. At most the
   collider face.
-- `eject_speed` (meters per second) - how fast a dropped canister leaves the
+- `eject_speed_mps` (meters per second) - how fast a dropped canister leaves the
   face, relative to the intake's own point velocity.
-- `pull_range` (meters) - the intake's reach. A canister centre in front of
+- `reach_m` (meters) - the intake's reach. A canister centre in front of
   the face and within this distance of the face centre, with an item the cargo
   has room for, is pulled to the trigger and opens the door; the pull does not
   wait for the door. The HUD tags every canister in reach and draws a pickup
-  line to it. More than `capture_gap`. Required.
-- `pull_speed` (meters per second) - the top speed the pull draws a canister
+  line to it. More than `capture_gap_m`. Required.
+- `pull_speed_mps` (meters per second) - the top speed the pull draws a canister
   at toward the trigger centre, relative to the intake's own point velocity.
   The pull is a tractor beam: it changes that relative velocity by at most
   4 m/s each second, the same for every intake and every canister, slows the
@@ -1328,39 +1460,42 @@ are lost with the intake. The canister is born 1.5 m clear of the face,
 outside the trigger and moving away, so any intake takes it back only once it
 turns and closes on the trigger again. No intake pulls a dropped canister, or
 opens its door for one, until its centre has been out of every intake's
-`pull_range`; a save keeps that. A
+`reach_m`; a save keeps that. A
 canister in two intakes' pull goes to the nearer face centre. Author an
 [`IntakeDoor` track](#animation-tracks) with a `Fold` motion to give the door
 its slats. Lint rejects an intake without a `Cuboid` collider, a
-`pull_range`, gap, aperture or speed that is not finite and positive, a
-`capture_gap` not less than `pull_range`, an aperture wider than the collider
-face, or no `IntakeDoor` track. A missing sound, `pull_range` or `pull_speed`
+`reach_m`, gap, aperture or speed that is not finite and positive, a
+`capture_gap_m` not less than `reach_m`, an aperture wider than the collider
+face, or no `IntakeDoor` track. A missing sound, `reach_m` or `pull_speed_mps`
 field, or an unknown field such as the removed `detection_range`, fails the
 parse. Offer no link point
 on the `-Z` face: that face is the door.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.content.ron cargo_intake_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/cargo_intake_section.rs (config, trigger, run_cargo_intakes, in_pull_reach, pull_canisters_to_intakes) and crates/nova_scenario/src/lint/ship.rs check_cargo_intake_config. Values from assets/base/sections/base.nova cargo_intake_section. -->
 
 ## Mining
 
-`MiningSectionConfig` - a mining emitter: a beam out of the section's local
+A mining emitter: a beam out of the section's local
 `-Z` face that cuts ore from the nearest asteroid it meets within reach, without a travel lock. Two ship:
-`mining_beam_section`, a 1x1x1 emitter at the tip of the mining tug's bow
-boom, and `long_mining_beam_section`, the same emitter reaching 160 m every
+`base/mining_beam_section`, a 1x1x1 emitter at the tip of the mining tug's bow
+boom, and `base/long_mining_beam_section`, the same emitter reaching 160 m every
 0.8 s.
+
+```nova
+kind = mining(range_m = 100, pulse_interval = 1s, carve_radius_cells = 1.5)
+```
 
 ```ron
 kind: Mining((
     render_mesh: "dep://base/gltf/mining_beam_compact.glb#Scene0",
-    pulse_sound: "self://sounds/mining_pulse.wav",
-    refusal_sound: "self://sounds/radar_deny.wav",
-    door_open_sound: "self://sounds/mining_door_open.wav",
-    door_close_sound: "self://sounds/mining_door_close.wav",
-    reach: 100.0,
-    pulse_interval_seconds: 1.0,
-    carve_radius_cells: 1.5,
+    pulse_sound: "dep://base/sounds/mining_pulse.wav",
+    refusal_sound: "dep://base/sounds/radar_deny.wav",
+    door_open_sound: "dep://base/sounds/mining_door_open.wav",
+    door_close_sound: "dep://base/sounds/mining_door_close.wav",
 )),
 ```
+
+The mesh and sounds are presentation fields; the rest are `.nova` arguments.
 
 - `render_mesh` - the emitter's scene: its casing, the doors its `StowDoors`
   track slides and the tip its `StowLift` track retracts.
@@ -1372,9 +1507,9 @@ kind: Mining((
 - `door_open_sound` and `door_close_sound` - played at the section when its
   doors start to part and start to shut. Base content ships
   `mining_door_open.wav` and `mining_door_close.wav`.
-- `reach` (meters) - the rock must be within this distance of the emitter face,
+- `range_m` (meters) - the rock must be within this distance of the emitter face,
   and the beam must meet it within this distance.
-- `pulse_interval_seconds` - game seconds between the pulses of one deployed
+- `pulse_interval` - a duration: the game time between the pulses of one deployed
   emitter. The first pulse comes at once.
 - `carve_radius_cells` - the radius of the sphere one pulse cuts, in cells of
   the rock's own field.
@@ -1385,7 +1520,7 @@ or two mining sections that share a button.
 Hold that key and only that emitter opens its doors, then extends its tip.
 Release it and the tip goes in before the doors shut. Only a
 fully deployed emitter pulses, and each one pulses on its own clock. A pulse
-needs a travel-locked asteroid of a kind that yields ore, within `reach`, and a
+needs a travel-locked asteroid of a kind that yields ore, within `range_m`, and a
 straight line out of the face that meets it. A pulse that fails any check
 changes nothing, is logged and plays `refusal_sound`. A pulse pays one ore per cell corner it empties,
 once the rock is redrawn, so material already shot away pays nothing. The ore
@@ -1404,37 +1539,30 @@ stowed. Lint rejects an emitter without a `Cuboid` collider, a stat that is not
 finite and positive, or a missing track. A missing sound field fails the
 parse. Offer no link point on the `-Z` face: that face is the emitter.
 
-<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.content.ron mining_beam_section. -->
+<!-- Grammar verified against crates/nova_ship/src/sections/mining_section.rs (config, validate, drive_mining_emitters), crates/nova_scenario/src/mining.rs (pulse_mining_beams, aim_beam, carve) and crates/nova_scenario/src/lint/ship.rs check_mining_config. Values from assets/base/sections/base.nova mining_beam_section. -->
 
 ## A section in a mod
 
-The example mod (`assets/mods/example/example.content.ron`) overlays the base
-`reinforced_hull_section` - same id, so it REPLACES the base part everywhere
+The example mod (`assets/mods/example/example.nova`) overlays the base
+`base/reinforced_hull_section` - same id, so it REPLACES the base part everywhere
 (editor palette, ships) with more health and a renamed label:
 
-```ron
-Section((
-    base: (
-        id: "reinforced_hull_section",
-        name: "Reinforced Hull Section (Example Mod)",
-        description: "Base hull, up-armored by the example mod to show section overlay by id.",
-        health: 400.0,
-        density: 1.0,
-        advancement: 0.0,
-        draw_weight: 1.0,
-        build: (
-            credits: 160,
-            parts: {"Frame": 1, "Panel": 2},
-            strip_yield: 0.5,
-        ),
-    ),
-    kind: Hull((
-        render_mesh: Some("dep://base/gltf/hull-01.glb#Scene0"),
-    )),
-)),
+```nova
+section base/reinforced_hull_section {
+  name = "Reinforced Hull Section (Example Mod)"
+  description = "Base hull, up-armored by the example mod to show section overlay by id."
+  health = 400
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
 ```
 
-To build a section without writing RON, open your mod in the **Sandbox** and
+Its presentation in `example.content.ron` comes with it, because a `.nova`
+section with no presentation fails lint and load.
+
+To build a section without writing `.nova`, open your mod in the **Sandbox** and
 press **+** in the Assets tab and pick **Sections**. Start from a loaded prototype or a
 plain hull: a new kind is code, so the bench copies one and edits it. The Viewport
 shows the section alone, the Hierarchy lists its collider, mesh and sockets, and
@@ -1448,7 +1576,7 @@ saved or not. A rename updates the ships that use it; a delete is refused while 
 
 Reuse a base id to REBALANCE or re-skin that part; give a NEW id to ADD a part
 alongside the base catalog. Either way, a ship references the section by id via
-`source: Prototype(id: "<id>")` in its `sections` list. To ship the section, package
+`section = <id>` in its `sections` list. To ship the section, package
 the file as a mod - [Publish a mod](../publish-a-mod/) is the release flow.
 
 Base ships a whole catalog of GENERIC prototypes - hull cells, drives, mounts,
@@ -1459,7 +1587,7 @@ carry any mesh paths: build one as a compact list of
 prototype resolves the base's meshes and sounds for you. A mod that brings
 MODELLED craft brings their part prototypes with it, the way The Ledger does. Vary a ship by grade
 with a per-spawn `health` [patch](../ships/) on the parts you want
-weaker - a scavenger flies the same `pdc_kinetic_turret_section` at 60 mount
+weaker - a scavenger flies the same `base/pdc_kinetic_turret_section` at 60 mount
 health - rather than re-authoring the parts. `SectionSource` is `Inline`
 (the full config, for a one-off part) or `Prototype` (a catalog reference, the
 compact reusable form). Every prototype id base ships - with its kind, so you

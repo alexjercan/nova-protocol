@@ -10,7 +10,7 @@ use super::*;
 use crate::icons::InterfaceIcons;
 
 fn pack() -> ItemDesignId {
-    ItemDesignId::from("ResearchPack")
+    ItemDesignId::from("base/ResearchPack")
 }
 
 fn node(
@@ -23,21 +23,22 @@ fn node(
         id: ResearchNodeDesignId::from(id),
         name: id.to_string(),
         about: format!("{id} for tests."),
-        tier: CraftTierType::T1,
         needs: needs
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
             .collect(),
-        units,
-        unit_secs: 30.0,
-        packs: if needs.is_empty() {
-            BTreeMap::new()
+        costs: if needs.is_empty() {
+            Vec::new()
         } else {
-            [(pack(), 2)].into()
+            vec![ResearchCostLine {
+                item: pack(),
+                count: units * 2,
+                duration_secs: 15.0,
+            }]
         },
         effects,
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
+        repeat_scale: None,
     }
 }
 
@@ -45,17 +46,16 @@ fn node(
 /// need it; `t2` needs both.
 fn tree() -> GameResearchTree {
     GameResearchTree::new([
-        node(
-            "root",
-            &[],
-            1,
-            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-        ),
+        node("root", &[], 1, vec![]),
         node(
             "bays",
             &["root"],
             4,
-            vec![ResearchEffectType::UnlockSection("torpedo_bay".to_string())],
+            vec![ResearchEffectType::UnlockRecipe(
+                format!("fixture/assemble_{}", "torpedo_bay")
+                    .as_str()
+                    .into(),
+            )],
         ),
         node(
             "speed",
@@ -83,9 +83,9 @@ fn player(done: &[&str], queue: &[&str], units: &[(&str, u32)]) -> PlayerResearc
     PlayerResearch {
         done: held(done).0,
         queue: queue.iter().map(|each| id(each)).collect(),
-        units: units
+        progress: units
             .iter()
-            .map(|(each, count)| (id(each), *count))
+            .map(|(each, count)| (id(each), [(pack(), *count)].into()))
             .collect(),
         ..PlayerResearch::default()
     }
@@ -109,11 +109,11 @@ fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() 
     };
     let queued = player(&["root"], &["speed", "bays"], &[]);
     assert_eq!(state(&queued, 2, "root"), NodeStateType::Done);
-    assert_eq!(state(&queued, 2, "speed"), NodeStateType::Running);
+    assert_eq!(state(&queued, 1, "speed"), NodeStateType::Running);
     assert_eq!(
-        state(&queued, 1, "speed"),
+        state(&queued, 0, "speed"),
         NodeStateType::Blocked,
-        "a head short of a unit's packs waits"
+        "a head short of packs waits"
     );
     assert_eq!(
         node_state(&tree, &queued, None, &id("speed")),
@@ -136,18 +136,19 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(5)),
-        &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
+        &player(&["root", "speed"], &["bays", "t2"], &[("bays", 2)]),
     );
     assert_eq!(view.queue, [id("bays"), id("t2")]);
     let bays = view.node(&id("bays")).expect("bays is in the tree");
-    assert_eq!((bays.units, bays.total), (1, 4));
+    assert_eq!((bays.units, bays.total), (2, 8));
     assert_eq!(
         view.node(&id("speed")).map(|row| row.units),
-        Some(2),
+        Some(4),
         "a done node reads all its units"
     );
-    // Bays has 3 units left at 2 packs, T2 2 units at 2 packs.
+    // Bays has 6 packs left, T2 has 4 packs left.
     assert_eq!(
         view.packs
             .iter()
@@ -157,9 +158,13 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     );
     assert!(view.bonuses.contains(&(ResearchStatType::CraftTime, -10)));
     assert!(view.bonuses.contains(&(ResearchStatType::StorageCap, 0)));
-    // Bays: 3 units left, half of one running; T2: 2 units.
-    assert_eq!(view.queue_secs(0.5), (2.5 + 2.0) * 30.0);
-    assert_eq!(bays.fraction(0.5), 1.5 / 4.0);
+    // Bays: 6 packs * 15s = 90s remaining, half through one unit -> 75s; T2: 4 * 15s = 60s.
+    let head = HeadProgress {
+        fraction: 3.0 / 8.0,
+        left_secs: 75.0,
+    };
+    assert_eq!(view.queue_secs(head), 135.0);
+    assert_eq!(bays.fraction(head), 3.0 / 8.0);
 }
 
 /// An effect that opens a recipe or a section hovers that item's or that
@@ -169,26 +174,19 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
 fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
     let recipe = |id: &str, output: &str| RecipeDesign {
         id: RecipeDesignId::from(id),
-        inputs: vec![(ItemDesignId::from("IronPlate"), 2)],
-        output: (ItemDesignId::from(output), 1),
-        duration_secs: 8.0,
-        station_fee_cr: 10,
-        tier: CraftTierType::T2,
+        inputs: vec![(ItemDesignId::from("base/IronPlate"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from(output), 1),
+        duration_secs: Some(8.0),
     };
     let recipes = GameRecipes::new([
-        recipe("test/steel", "Steel"),
-        recipe("test/pack", "ResearchPack"),
+        recipe("test/steel", "base/Steel"),
+        recipe("test/pack", "base/ResearchPack"),
+        nova_gameplay::test_support::test_section_recipe("torpedo_bay", &[("base/Panel", 2)]),
     ]);
     let sections = GameSections(vec![SectionConfig {
         base: BaseSectionConfig {
             id: "torpedo_bay".to_string(),
             name: "Torpedo bay".to_string(),
-            build: BuildRecipe {
-                credits: 100,
-                parts: [("Panel".into(), 2)].into(),
-                strip_yield: 0.5,
-                strip_keep: None,
-            },
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -202,10 +200,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
                 1,
                 vec![
                     ResearchEffectType::UnlockRecipe(RecipeDesignId::from("test/steel")),
-                    ResearchEffectType::UnlockSectionWith {
-                        section: "torpedo_bay".to_string(),
-                        with: id("root"),
-                    },
+                    ResearchEffectType::UnlockRecipe("fixture/assemble_torpedo_bay".into()),
                     ResearchEffectType::Bonus {
                         stat: ResearchStatType::CraftTime,
                         percent: -10,
@@ -275,7 +270,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
                 Ok(step("Iron plate", "Steel"))
             ),
             (
-                "Torpedo bay with root".to_string(),
+                "Torpedo bay".to_string(),
                 "Section",
                 Ok(step("Panel", "Torpedo bay"))
             ),
@@ -310,18 +305,35 @@ fn pack_rows_show_work_left_in_the_node_not_just_the_current_unit() {
     let tree = tree();
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[]),
     );
+    let head = HeadProgress {
+        fraction: 0.4,
+        left_secs: 72.0,
+    };
     let bays = view.node(&id("bays")).expect("bays is in the tree");
-    assert_eq!(bays.left_secs(0.4), (bays.total as f32 - 0.4) * 30.0);
+    assert_eq!(
+        bays.left_secs(head),
+        72.0,
+        "the running head reads its live time"
+    );
+    assert_eq!(bays.left_secs_base, 120.0, "8 packs at 15 s");
     let speed = view.node(&id("speed")).expect("speed is in the tree");
-    assert_eq!(speed.left_secs(0.4), speed.total as f32 * 30.0);
+    assert_eq!(
+        speed.left_secs(head),
+        60.0,
+        "a queued node reads its whole work"
+    );
 }
 
 /// Each pack line of `view` spawned at `progress`, in order, with the text
 /// of its time cell, if any, and the count of live work times.
-fn pack_line_times(view: &ResearchDetailView, progress: f32) -> (Vec<Option<String>>, usize) {
+fn pack_line_times(
+    view: &ResearchDetailView,
+    progress: HeadProgress,
+) -> (Vec<Option<String>>, usize) {
     let mut app = App::new();
     app.add_message::<ResearchCommand>();
     let world = app.world_mut();
@@ -393,9 +405,14 @@ fn only_the_first_pack_row_reads_the_node_time_left() {
     };
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[("bays", 1)]),
     );
+    let head = HeadProgress {
+        fraction: 0.4,
+        left_secs: 78.0,
+    };
     let detail = |node: &str, needs: &[u32]| {
         let row = view
             .node(&id(node))
@@ -410,25 +427,25 @@ fn only_the_first_pack_row_reads_the_node_time_left() {
     };
     let bays = view.node(&id("bays")).unwrap();
     assert_eq!(bays.state, NodeStateType::Running);
-    assert_eq!(bays.left_secs(0.4), 78.0);
+    assert_eq!(bays.left_secs(head), 78.0);
     assert_eq!(
-        pack_line_times(&detail("bays", &[2, 8, 6]), 0.4),
+        pack_line_times(&detail("bays", &[2, 8, 6]), head),
         (vec![Some("1:18".to_string()), None, None], 1),
         "the first row is not the largest need and still carries the one time"
     );
     assert_eq!(
-        pack_line_times(&detail("speed", &[4]), 0.4),
+        pack_line_times(&detail("speed", &[4]), head),
         (vec![Some("1:00".to_string())], 1),
         "a queued single row carries its whole time"
     );
-    assert_eq!(pack_line_times(&detail("t2", &[]), 0.4), (Vec::new(), 0));
+    assert_eq!(pack_line_times(&detail("t2", &[]), head), (Vec::new(), 0));
     assert_eq!(view.node(&id("root")).unwrap().state, NodeStateType::Done);
     assert_eq!(
-        pack_line_times(&detail("root", &[2, 5]), 0.4),
+        pack_line_times(&detail("root", &[2, 5]), head),
         (Vec::new(), 0)
     );
     let player_view = ResearchDetailView::Player(view.clone(), packs(&[6, 8]));
-    assert_eq!(pack_line_times(&player_view, 0.4), (Vec::new(), 0));
+    assert_eq!(pack_line_times(&player_view, head), (Vec::new(), 0));
 }
 
 #[test]
@@ -448,22 +465,23 @@ fn a_queued_research_time_explains_the_duration_it_inherits_from_the_queue() {
     ]);
     let view = player_research(
         &tree,
+        &GameRecipes::default(),
         Some(&hold(9)),
         &player(&["root"], &["speed", "bays"], &[]),
     );
     let bays = view.node(&id("bays")).unwrap();
-    assert_eq!(bays.left_secs(0.0), 108.0);
+    assert_eq!(bays.left_secs(HeadProgress::default()), 108.0);
     let tip = bays.work_time_tip();
-    assert!(tip.contains("Base: 30 s per unit"));
+    assert!(tip.contains("Base: 120.00 s of parallel pack work"));
     assert!(tip.contains("Research duration: 0.90x (-10.0%)"));
-    assert!(tip.contains("Effective: 27.00 s per unit"));
-    assert!(tip.contains("4 remaining units: 108.00 s"));
+    assert!(tip.contains("Effective: 108.00 s"));
+    assert!(tip.contains("8 remaining units: 108.00 s"));
 }
 
-fn place(node: &str, tier: CraftTierType, depth: u32, row: u32) -> ResearchNodePlace {
+fn place(node: &str, band: usize, depth: u32, row: u32) -> ResearchNodePlace {
     ResearchNodePlace {
         node: id(node),
-        tier,
+        band,
         depth,
         row,
     }
@@ -476,11 +494,11 @@ fn small_tree() -> (
     BTreeMap<ResearchNodeDesignId, Vec<ResearchNodeDesignId>>,
 ) {
     let places = vec![
-        place("core", CraftTierType::T1, 0, 0),
-        place("a", CraftTierType::T1, 1, 0),
-        place("b", CraftTierType::T1, 1, 1),
-        place("t2", CraftTierType::T2, 0, 0),
-        place("c", CraftTierType::T2, 1, 0),
+        place("core", 0, 0, 0),
+        place("a", 0, 1, 0),
+        place("b", 0, 1, 1),
+        place("t2", 1, 0, 0),
+        place("c", 1, 1, 0),
     ];
     let needs = [
         ("a", vec!["core"]),
@@ -523,9 +541,9 @@ fn the_tree_reads_left_to_right_a_column_per_tier_and_depth_centred_on_the_talle
         layout
             .heads
             .iter()
-            .map(|head| (head.tier, head.x))
+            .map(|head| (head.band, head.x))
             .collect::<Vec<_>>(),
-        vec![(CraftTierType::T1, x("core")), (CraftTierType::T2, x("t2"))]
+        vec![(0, x("core")), (1, x("t2"))]
     );
     assert_eq!(layout.size.x, x("c") + CHIP_W);
 }
@@ -573,7 +591,8 @@ fn each_need_links_to_the_left_edge_of_each_node_that_needs_it() {
 }
 
 /// The pane's tree: the root; bays (4 units), speed (2), armor and scan
-/// need it, scan 10% faster crafting; t2, a T2 node, needs bays and speed.
+/// need it, scan 10% faster crafting; t2 needs bays and speed and costs
+/// steel, so it lands in the complexity 1 band of [`pane_recipes`].
 fn pane_tree() -> GameResearchTree {
     GameResearchTree::new(pane_nodes())
 }
@@ -594,10 +613,24 @@ fn pane_nodes() -> Vec<ResearchNodeDesign> {
             }],
         ),
         ResearchNodeDesign {
-            tier: CraftTierType::T2,
+            costs: vec![ResearchCostLine {
+                item: ItemDesignId::from("base/Steel"),
+                count: 4,
+                duration_secs: 15.0,
+            }],
             ..node("t2", &["bays", "speed"], 2, Vec::new())
         },
     ]
+}
+
+/// One recipe: steel from iron plate, so steel has complexity 1.
+fn pane_recipes() -> GameRecipes {
+    GameRecipes::new([RecipeDesign {
+        id: RecipeDesignId::from("test/steel"),
+        inputs: vec![(ItemDesignId::from("base/IronPlate"), 2)],
+        output: RecipeOutput::Item(ItemDesignId::from("base/Steel"), 1),
+        duration_secs: Some(8.0),
+    }])
 }
 
 /// The Research pane's own view systems and body, open on `tree` with the
@@ -611,7 +644,7 @@ fn pane_app(tree: GameResearchTree, research: PlayerResearch) -> App {
     app.insert_resource(InterfacePaneType::Research);
     app.insert_resource(InterfaceIcons::blank());
     app.insert_resource(test_items());
-    app.insert_resource(GameRecipes::new([]));
+    app.insert_resource(pane_recipes());
     app.insert_resource(GameSections(Vec::new()));
     app.insert_resource(tree);
     app.insert_resource(research);
@@ -653,7 +686,7 @@ fn pick(app: &mut App, node: Option<&str>) {
     app.update();
 }
 
-/// The player view's Research block is what the pane drew: the tier heads,
+/// The player view's Research block is what the pane drew: the band heads,
 /// each chip with its state, bar and drawn needs, the Queue overlay with
 /// its work time, and the player's Bonuses and Packs; then a picked Ready
 /// node with Research, and a picked queued node with Cancel, First, Up and
@@ -665,20 +698,22 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
         ResearchQueueView, ResearchTierView, VerbView,
     };
 
-    // Bays runs with 12 of its unit's 30 s banked: 3.6 units left.
+    // Bays runs with 12 s of its 8 x 15 s pack line banked: 108 s left.
     let mut app = pane_app(
         pane_tree(),
         PlayerResearch {
-            banked_seconds: 12.0,
+            head_banked: [(pack(), 12.0)].into(),
             ..player(&["root"], &["bays", "speed", "armor"], &[])
         },
     );
     let research = research_export(&mut app);
     assert_eq!(
         research.tiers,
-        [("T1", "1 / 5"), ("T2", "0 / 1")].map(|(tier, done)| ResearchTierView {
-            tier,
-            done: done.to_string()
+        [("Complexity 0", "1 / 5"), ("Complexity 1", "0 / 1")].map(|(tier, done)| {
+            ResearchTierView {
+                tier: tier.to_string(),
+                done: done.to_string(),
+            }
         })
     );
     let chips: Vec<_> = research
@@ -688,7 +723,7 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
             (
                 node.chip.chip.as_str(),
                 node.chip.name.as_str(),
-                node.tier,
+                node.tier.as_str(),
                 node.chip.state.as_str(),
                 node.chip.bar,
                 node.chip.picked,
@@ -697,50 +732,51 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
         })
         .collect();
     let needs = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+    // The layout orders a column by node id.
     assert_eq!(
         chips,
         [
             (
                 "ResearchNode-root",
                 "root",
-                "T1",
+                "Complexity 0",
                 "Done",
                 false,
                 false,
                 needs(&[])
             ),
             (
-                "ResearchNode-bays",
-                "bays",
-                "T1",
-                "Running",
-                true,
-                false,
-                needs(&["root"])
-            ),
-            (
-                "ResearchNode-speed",
-                "speed",
-                "T1",
-                "Queued 2",
-                false,
-                false,
-                needs(&["root"])
-            ),
-            (
                 "ResearchNode-armor",
                 "armor",
-                "T1",
+                "Complexity 0",
                 "Queued 3",
                 false,
                 false,
                 needs(&["root"])
             ),
             (
+                "ResearchNode-bays",
+                "bays",
+                "Complexity 0",
+                "Running",
+                true,
+                false,
+                needs(&["root"])
+            ),
+            (
                 "ResearchNode-scan",
                 "scan",
-                "T1",
+                "Complexity 0",
                 "Ready",
+                false,
+                false,
+                needs(&["root"])
+            ),
+            (
+                "ResearchNode-speed",
+                "speed",
+                "Complexity 0",
+                "Queued 2",
                 false,
                 false,
                 needs(&["root"])
@@ -748,7 +784,7 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
             (
                 "ResearchNode-t2",
                 "t2",
-                "T2",
+                "Complexity 1",
                 "Locked",
                 false,
                 false,
@@ -766,7 +802,7 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
         bar,
         picked,
     };
-    // 3.6 units of bays, 2 of speed and 1 of armor at 30 s.
+    // 108 s of bays, 60 s of speed and 30 s of armor.
     assert_eq!(
         research.queue,
         Some(ResearchQueueView {
@@ -801,14 +837,22 @@ fn the_research_export_reads_the_tree_queue_and_detail_as_drawn() {
     );
     assert_eq!(player.bonuses.len(), ResearchStatType::ALL.len());
     assert_eq!(player.warning, None);
-    // The queue spends 8 + 4 + 2 packs; the hold has 5.
+    // The queue spends 8 + 4 + 2 packs; the hold has 5. The tree's other
+    // cost item, t2's steel, lists with nothing queued against it.
     assert_eq!(
         player.packs,
-        [ProductionNeedView {
-            item: "Research pack".to_string(),
-            need: 14,
-            have: Some(5),
-        }]
+        [
+            ProductionNeedView {
+                item: "Research pack".to_string(),
+                need: 14,
+                have: Some(5),
+            },
+            ProductionNeedView {
+                item: "Steel".to_string(),
+                need: 0,
+                have: None,
+            },
+        ]
     );
 
     pick(&mut app, Some("scan"));

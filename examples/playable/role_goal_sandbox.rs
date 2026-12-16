@@ -7,17 +7,17 @@
 //! around the docked start, the fixture lands, once, as DISCLOSED FIXTURE
 //! STATE: three valid Neutralize jobs are completed through the production
 //! `Jobs` API (`accept`, `mark_done`, `complete`), each naming a distinct
-//! hull. That stands the goal's step 1, `Bounties handed in 3 / 3`, ready,
+//! hull. That stands the goal's step 1, `Raider bounty 3 / 3`, ready,
 //! and the Jobs tab opens on it. `NOVA_SANDBOX_HUNT=1` leaves the fixture
 //! out: the starter board posts the bounty hunter's neutralizations, and
 //! three of them handed in ready the step.
 //!
-//! Try: TAB > Jobs: the Goal section lists `GOAL-1 Bounties handed in` and
+//! Try: TAB > Jobs: the Goal section lists `GOAL-1 Raider bounty` and
 //! `GOAL-2 Stations owned` under the goal's title, step 1 lit with its
-//! 3,000 cr reward, step 2 dim; step 1's row ends in its claim. TAB, `D` to undock, TAB > Jobs, step 1's claim: the
-//! payout sound plays, the balance counts up by 3,000 and step 1 reads dim
+//! 3,200 cr reward, step 2 dim; step 1's row ends in its claim. TAB, `D` to undock, TAB > Jobs, step 1's claim: the
+//! payout sound plays, the balance counts up by 3,200 and step 1 reads dim
 //! with how long ago it was paid. TAB: the HUD notice
-//! reads `GOAL-1 PAID 3,000 CR`. Step 2 needs a station: dock again, `;` for
+//! reads `GOAL-1 PAID 3,200 CR`. Step 2 needs a station: dock again, `;` for
 //! the shell, `cheats enable`, `credits @player add 100000`, TAB > Station >
 //! Buy station twice; the HUD notice reads `GOAL-2 done: hand in` once the
 //! interface shuts. TAB > Jobs, step 2's claim pays 10,000 cr. The
@@ -26,9 +26,9 @@
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk reads step 1 ready on the Jobs tab
 //! (shot on the phosphor and the hardware theme), undocks, picks the step's
-//! row and presses its `GoalHandIn` by name and checks the balance rose by 3,000 cr with one
+//! row and presses its `GoalHandIn` by name and checks the balance rose by 3,200 cr with one
 //! `OnGoalStepHandedIn`, and that step 2 is now the current step with no
-//! claim. It shuts the interface, reads `GOAL-1 PAID 3,000 CR`
+//! claim. It shuts the interface, reads `GOAL-1 PAID 3,200 CR`
 //! in the HUD notice and hears one `OnCreditsChanged` of cause
 //! `GoalReward`: the scenario drains a pane's credit change on the next
 //! fixed tick, which the open interface holds. The clock is held while both
@@ -63,7 +63,7 @@ struct Cli;
 /// The world seed: the one the start-role sandboxes pin.
 const SANDBOX_SEED: u32 = 10;
 /// The start role whose goal the run plays.
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -152,10 +152,10 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -169,10 +169,10 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
+        &rocks,
     )
     .unwrap_or_else(|refusal| panic!("role goal sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!(
@@ -220,8 +220,11 @@ fn complete_three_bounties(world: &mut World) {
         let cell = SectorCoord::new(x, 0, 0);
         let station = GeneratedBodyId::new(cell, "cluster_station", 0);
         let job = Job {
+            job_id: Some("base/raider_bounty".into()),
+            item_ask_cr: 0,
+            target_sections: 8,
             id: JobId::slot(station.clone(), 0, 0),
-            kind: JobType::Neutralize {
+            kind: JobType::Bounty {
                 hull: GeneratedBodyId::new(cell, "cluster_hull", index as u32),
                 hull_name: format!("Fixture target {index}"),
             },
@@ -366,8 +369,8 @@ mod smoke {
     /// The Stations pane's detail panel, which holds Buy station and
     /// scrolls under the wheel.
     const STATION_PANEL: &str = STATIONS_DETAIL;
-    /// What each step's hand-in pays on every base role.
-    const STEP_REWARDS_CR: [u32; 2] = [3_000, 10_000];
+    /// What the fixture bounty and station steps pay.
+    const STEP_REWARDS_CR: [u32; 2] = [3_200, 10_000];
     /// The disclosed fixture balance that makes the station affordable.
     const FIXTURE_CREDITS: u32 = 100_000_000;
     /// The themes every frame is shot on, by id and file tag.
@@ -609,7 +612,7 @@ mod smoke {
             .expect("role goal sandbox: the step 1 row");
         assert!(
             row.contains(&"GOAL-1".to_string())
-                && row.contains(&"Bounties handed in".to_string())
+                && row.contains(&"Raider bounty".to_string())
                 && row.contains(&"3 / 3".to_string()),
             "role goal sandbox: step 1 reads its line: {row:?}"
         );
@@ -710,7 +713,7 @@ mod smoke {
         })
     }
 
-    /// Claim 2: in flight, step 1's claim pays 3,000 cr, and step 2 is
+    /// Claim 2: in flight, step 1's claim pays 3,200 cr, and step 2 is
     /// the current step with no claim.
     fn assert_step_one_paid(world: &mut World) {
         assert!(
@@ -730,7 +733,7 @@ mod smoke {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: goal step 1 pays 3,000 cr in flight",
+            "outcome: goal step 1 pays 3,200 cr in flight",
             data.clone(),
         );
         info!("role goal sandbox: PASS goal step 1 paid in flight: {data}");

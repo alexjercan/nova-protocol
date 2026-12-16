@@ -25,9 +25,9 @@ use bevy::{
     prelude::*,
 };
 use nova_gameplay::prelude::{
-    plan_consumable_use, plan_repair_split, ConsumableDesign, ConsumableRefusalType,
-    ConsumableType, ConsumableUseFacts, GameConsumables, Health, IntegrityDisabledMarker,
-    ItemDesignId, SectionMarker, ShipInventory, SpaceshipRootMarker,
+    plan_consumable_use, plan_repair_split, ConsumableRefusalType, ConsumableUseFacts,
+    GameNovaWorld, Health, IntegrityDisabledMarker, ItemDesignId, RepairOnUse, SectionMarker,
+    ShipInventory, SpaceshipRootMarker,
 };
 
 use super::prelude::ShipRepairJobs;
@@ -55,15 +55,9 @@ pub struct ShipConsumableEffect {
 }
 
 impl ShipConsumableEffect {
-    /// Game seconds left of the effect.
-    ///
-    /// # Panics
-    ///
-    /// When the item has no loaded consumable; see
-    /// [`GameConsumables::design`].
-    pub fn remaining_secs(&self, consumables: &GameConsumables) -> f32 {
-        let duration = consumables.design(&self.item).effect.duration_secs();
-        (duration - self.elapsed_secs).max(0.0)
+    /// Game seconds left of this effect under its compiled rule.
+    pub fn remaining_secs(&self, repair: &RepairOnUse) -> f32 {
+        (repair.duration_secs - self.elapsed_secs).max(0.0)
     }
 }
 
@@ -137,18 +131,18 @@ pub struct ConsumableFactsQuery<'w, 's> {
 }
 
 impl ConsumableFactsQuery<'_, '_> {
-    /// The facts for a use of `design` on `ship`, whose hold is `hold`.
+    /// The facts for a use of `item` on `ship`, whose hold is `hold`.
     /// `None` when `ship` is no ship root.
     pub fn facts(
         &self,
         ship: Entity,
-        design: &ConsumableDesign,
+        item: &ItemDesignId,
         hold: &ShipInventory,
     ) -> Option<ConsumableUseFacts> {
         let (repairs, running, children) = self.ships.get(ship).ok()?;
         let held = match repairs {
-            Some(repairs) => repairs.free_hold(hold).count(&design.item),
-            None => hold.count(&design.item),
+            Some(repairs) => repairs.free_hold(hold).count(item),
+            None => hold.count(item),
         };
         let sections = live_sections(children, &self.sections);
         Some(ConsumableUseFacts {
@@ -165,7 +159,7 @@ impl ConsumableFactsQuery<'_, '_> {
 /// takes, is dropped with a debug line.
 pub fn use_consumables(
     mut requests: MessageReader<ConsumableUseRequest>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
     mut commands: Commands,
     mut q_hold: Query<&mut ShipInventory, With<SpaceshipRootMarker>>,
     q_facts: ConsumableFactsQuery,
@@ -179,25 +173,25 @@ pub fn use_consumables(
             debug!("use_consumables: no consumable catalog loaded");
             continue;
         };
-        let Some(design) = consumables.get(&request.item) else {
+        if consumables.item_use(&request.item).is_none() {
             debug!("use_consumables: no consumable takes '{}'", request.item);
             continue;
-        };
+        }
         let Ok(mut hold) = q_hold.get_mut(request.ship) else {
             debug!("use_consumables: ship {:?} is gone", request.ship);
             continue;
         };
-        let Some(mut facts) = q_facts.facts(request.ship, design, &hold) else {
+        let Some(mut facts) = q_facts.facts(request.ship, &request.item, &hold) else {
             debug!("use_consumables: ship {:?} is gone", request.ship);
             continue;
         };
         facts.running |= started.contains(&request.ship);
-        let outcome = match plan_consumable_use(design, &facts) {
+        let outcome = match plan_consumable_use(&facts) {
             Err(refusal) => ConsumableOutcomeType::Refused(refusal),
             Ok(()) => {
-                hold.remove(&design.item, 1);
+                hold.remove(&request.item, 1);
                 commands.entity(request.ship).insert(ShipConsumableEffect {
-                    item: design.item.clone(),
+                    item: request.item.clone(),
                     elapsed_secs: 0.0,
                 });
                 started.insert(request.ship);
@@ -206,11 +200,11 @@ pub fn use_consumables(
         };
         debug!(
             "use_consumables: {} on {:?}: {outcome:?}",
-            design.item, request.ship
+            request.item, request.ship
         );
         used.write(ConsumableUsed {
             ship: request.ship,
-            item: design.item.clone(),
+            item: request.item.clone(),
             outcome,
         });
     }
@@ -225,7 +219,7 @@ pub fn use_consumables(
 /// check refuses an unknown one.
 pub fn advance_consumable_effects(
     time: Res<Time>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
     mut commands: Commands,
     mut q_ship: Query<(Entity, &mut ShipConsumableEffect, Option<&Children>)>,
     mut q_health: Query<(&mut Health, Has<IntegrityDisabledMarker>), With<SectionMarker>>,
@@ -238,30 +232,27 @@ pub fn advance_consumable_effects(
         let consumables = consumables
             .as_deref()
             .expect("consumable effects: an effect runs only after the catalog loads");
-        let design = consumables.design(&running.item);
-        let duration = design.effect.duration_secs();
+        let repair = consumables
+            .item_use(&running.item)
+            .unwrap_or_else(|| panic!("item '{}' has no compiled item-use rule", running.item));
+        let duration = repair.duration_secs;
         let step = dt.min(duration - running.elapsed_secs).max(0.0);
         running.elapsed_secs += step;
-        let ended = match design.effect {
-            ConsumableType::Repair { health, .. } => {
-                let mut sections = live_sections(children, &q_health.as_readonly());
-                let pools: Vec<(f32, f32)> = sections.iter().map(|(_, c, m)| (*c, *m)).collect();
-                for (index, current) in plan_repair_split(health * step / duration, &pools) {
-                    sections[index].1 = current;
-                    if let Ok((mut section, _)) = q_health.get_mut(sections[index].0) {
-                        section.current = current;
-                    }
-                }
-                let repaired = sections.iter().all(|(_, current, max)| current >= max);
-                if repaired {
-                    debug!(
-                        "consumable effects: {} on {ship:?} has nothing left to repair",
-                        running.item
-                    );
-                }
-                repaired
+        let mut sections = live_sections(children, &q_health.as_readonly());
+        let pools: Vec<(f32, f32)> = sections.iter().map(|(_, c, m)| (*c, *m)).collect();
+        for (index, current) in plan_repair_split(repair.health * step / duration, &pools) {
+            sections[index].1 = current;
+            if let Ok((mut section, _)) = q_health.get_mut(sections[index].0) {
+                section.current = current;
             }
-        };
+        }
+        let ended = sections.iter().all(|(_, current, max)| current >= max);
+        if ended {
+            debug!(
+                "consumable effects: {} on {ship:?} has nothing left to repair",
+                running.item
+            );
+        }
         if ended || running.elapsed_secs >= duration {
             commands.entity(ship).remove::<ShipConsumableEffect>();
         }
@@ -277,7 +268,7 @@ mod tests {
 
     use super::*;
 
-    const KIT: &str = "RepairKit";
+    const KIT: &str = "base/RepairKit";
 
     /// A ship with `kits` repair kits and one section at `health` of 100,
     /// its clock stepping one game second a frame after the warm-up frame.
@@ -288,13 +279,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<Time<Virtual>>()
             .set_max_delta(Duration::from_secs(60));
-        app.insert_resource(GameConsumables::new([ConsumableDesign {
-            item: ItemDesignId::from(KIT),
-            effect: ConsumableType::Repair {
-                health: 80.0,
-                duration_secs: 10.0,
-            },
-        }]));
+        app.insert_resource(nova_gameplay::test_support::item_use_world(KIT, 80.0, 10.0));
         app.add_message::<ConsumableUseRequest>();
         app.add_message::<ConsumableUsed>();
         app.add_systems(

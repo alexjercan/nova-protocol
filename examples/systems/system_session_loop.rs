@@ -48,7 +48,7 @@ struct Cli;
 /// in nova_core). What it contains is not the subject - that it is spent after
 /// one boot is.
 #[cfg(feature = "debug")]
-const LAUNCH_SCENARIO: &str = "menu_weave";
+const LAUNCH_SCENARIO: &str = "base/menu_weave";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();

@@ -96,7 +96,7 @@ struct Cli {
 /// The world seed and the start role: `system_job_distress`'s, whose
 /// starting station posts a board.
 const SANDBOX_SEED: u32 = 16;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// The scenario New Game plays: the open world plus this sandbox's handlers.
 const FIXTURE_SCENARIO_ID: &str = "scenario_vocabulary_sandbox";
 /// The player's ship, by the id the open world spawns it under.
@@ -105,7 +105,7 @@ const PLAYER_ID: &str = "player";
 const POST_KEY: &str = "sandbox";
 /// The goods the posted job asks for, how many, and how many `GiveItems`
 /// puts aboard.
-const GOODS: &str = "Rations";
+const GOODS: &str = "base/Rations";
 const GOODS_ASKED: u32 = 3;
 /// What the posted job pays, in credits.
 const POST_REWARD_CR: u32 = 40;
@@ -457,10 +457,9 @@ fn register_the_scenario(
     ships: Res<GameShipDesigns>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
-    profiles: Res<GameTradeProfiles>,
 ) {
     let mut scenario = scenarios
-        .get(OPEN_WORLD_SCENARIO_ID)
+        .get("base/open_world")
         .cloned()
         .expect("scenario_vocabulary_sandbox: the base bundle registers the open world");
     scenario.id = FIXTURE_SCENARIO_ID.to_string();
@@ -483,7 +482,7 @@ fn register_the_scenario(
         &HashSet::from([scenario.id.clone()]),
         &items,
         &styles,
-        &profiles,
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<&str> = issues
         .iter()
@@ -694,7 +693,7 @@ mod smoke {
             job.reward.total_cr() == POST_REWARD_CR
                 && matches!(
                     &job.kind,
-                    JobType::Procure { item, count } if *item == goods && *count == GOODS_ASKED
+                    JobType::Delivery { item, count } if *item == goods && *count == GOODS_ASKED
                 )
         });
         assert!(
@@ -749,7 +748,7 @@ mod smoke {
                     job.reward.total_cr() == POST_REWARD_CR
                         && matches!(
                             &job.kind,
-                            JobType::Procure { item, count }
+                            JobType::Delivery { item, count }
                                 if *item == goods && *count == GOODS_ASKED
                         )
                 })

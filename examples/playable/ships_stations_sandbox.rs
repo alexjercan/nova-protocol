@@ -210,7 +210,7 @@ mod smoke {
     const TRADER_SHOT: &str = "ships-trader-game.png";
     const IDLE_SHOT: &str = "ships-idle-game.png";
     /// The item the walk takes off HOME's Trade targets and puts back.
-    const REMOVED_ITEM: &str = "Frame";
+    const REMOVED_ITEM: &str = "base/Frame";
     /// The themes the removed row is shot on, by id and file tag.
     const THEMES: [(&str, &str); 2] = [
         (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),

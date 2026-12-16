@@ -82,7 +82,7 @@ struct Cli;
 /// Armed on purpose - the claims are about a ship whose own judgement can
 /// take a helm back for a fight. An unarmed hull spawns an `AINonCombatant`
 /// and never acquires anything, so its order could never be interrupted.
-const INTERCEPTOR: &str = "interceptor";
+const INTERCEPTOR: &str = "base/interceptor";
 
 /// The ordered ship's scenario id.
 const INTERCEPTOR_ID: &str = "helm_orders_interceptor";
@@ -266,7 +266,10 @@ fn orders_range(
             dev_fixtures::raider(),
             CONTACT_AT,
             nose_up,
-            contact,
+            SpaceshipConfig {
+                look: ShipLook::styled("base/salvage"),
+                ..contact
+            },
         ),
         EventActionConfig::PatrolShip(PatrolShipActionConfig {
             order: ORDER_KEY.to_string(),

@@ -23,7 +23,9 @@ use nova_ship::prelude::*;
 
 use crate::{
     base_content::{
+        items::PDC_ROUND,
         scenarios::{marks::Mark, SCATTER_SEED},
+        sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships,
     },
     scenario_helpers::prelude::*,
@@ -125,6 +127,7 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             allegiance: None,
             controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
             capabilities,
+            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             design: ships::patched_design(
                 ships::TRAINING_PICKET_SHIP_ID,
                 [
@@ -139,7 +142,7 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             // `PLANETOID_MASS`): an intentional stationary start.
             initial_velocity: MetersPerSecond3::ZERO,
             // The gun's idle reload draws on this finite reserve.
-            inventory: ShipInventoryStock::new([(ItemRoleType::PdcRound.into(), 2000)]),
+            inventory: ShipInventoryStock::new([(PDC_ROUND.into(), 2000)]),
             lootable: false,
             credits: 2_000,
         }),
@@ -304,6 +307,7 @@ pub(crate) fn drone(id: &str, name: &str, position: Meters3) -> ScenarioObjectCo
                 ..Default::default()
             }),
             design: ships::patched_design(ships::TRAINING_PICKET_SHIP_ID, section_patches),
+            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
             credits: 2_000,
@@ -451,6 +455,7 @@ pub(crate) fn belts(texture: &AssetRef<Image>) -> Vec<EventActionConfig> {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                        design: "base/rock".into(),
                         kind: KIND_ROCK.into(),
                         destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                         radius: belt.radius.0,
@@ -464,11 +469,11 @@ pub(crate) fn belts(texture: &AssetRef<Image>) -> Vec<EventActionConfig> {
                     }),
                 },
                 asteroid_radius: Some(belt.radius),
-                asteroid_kinds: vec![
-                    (KIND_ROCK.into(), 10),
-                    (KIND_CARBON.into(), 3),
-                    (KIND_ICE.into(), 2),
-                    (KIND_METAL.into(), 1),
+                asteroid_designs: vec![
+                    ("base/rock".into(), KIND_ROCK.into(), 10),
+                    ("base/carbon".into(), KIND_CARBON.into(), 3),
+                    ("base/ice".into(), KIND_ICE.into(), 2),
+                    ("base/metal".into(), KIND_METAL.into(), 1),
                 ],
                 min_separation: Some(belt.min_separation),
             })

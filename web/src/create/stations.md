@@ -1,18 +1,18 @@
 # Stations for mods
 
-A `Station` is a hull that never flies, authored once and parked by id. It
-owns a [ship design](../ships/) for its hull, a storage cap, the stock its
-cargo opens with and the credits it trades with. Every living station trades,
-stores, rebuilds, refits, crafts and posts jobs; no field turns one off. A [Station](../objects/#station) spawn names it and adds what differs
-per spawn: where it sits, which side it is on, whether it is a derelict.
+A `station` is a hull that never flies, declared once in `.nova` and parked
+by id. It owns its section layout. Every
+living station trades, stores, rebuilds, refits, crafts and posts jobs; no
+field turns one off. A [Station](../objects/#station) spawn names it and adds
+what differs per spawn: where it sits, which side it is on, whether it is a
+derelict, its advancement, the stock its cargo opens with and the credits it
+trades with.
 
 Stations are content like ships and sections. Create a new id to add a
 station, or reuse a base id to rebuild the base waystation everywhere it is
 parked.
 
-This page is the field-by-field station reference. For general RON spelling
-rules such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+This page is the field-by-field station reference.
 
 ## Why a station is its own kind
 
@@ -22,68 +22,40 @@ its own kind lets the lint refuse a station that could fly, lets a save
 freeze it as a station, and keeps a ship's spawn fields (a controller, a
 capability set) off it.
 
-## The Station item
+## The station declaration
 
-```ron
-[
-    Station((
-        id: "my_outpost",
-        name: "My Outpost",
-        about: "A collar, a bridge and four plates. Dock to trade.",
-        design: (
-            hull: (
-                sections: [
-                    (
-                        id: "collar",
-                        position: (-1.0, 0.0, 0.0),
-                        rotation: (0.0, 0.70710677, 0.0, 0.70710677),
-                        source: Prototype(id: "docking_port_section"),
-                    ),
-                    (
-                        id: "bridge",
-                        position: (0.0, 1.0, 0.0),
-                        rotation: (0.0, 0.0, 0.0, 1.0),
-                        source: Prototype(id: "basic_controller_section"),
-                    ),
-                    // ... hull plates ...
-                ],
-                integrity: (collapse_threshold: Some(0.5)),
-            ),
-            research: ["base/t1_core"],
-            advancement: 0.0,
-            storage_cap_g: 50000,
-            stock: {"HullPlate": 4},
-            credits: 1000,
-            kept_port: "collar",
-        ),
-    )),
-]
+```nova
+station my_mod/outpost {
+  name = "My Outpost"
+  sections = [
+    { id = "plate_0", section = base/reinforced_hull_section, pos = (0, 0, 0) },
+    { id = "plate_1", section = base/reinforced_hull_section, pos = (1, 0, 0) },
+    { id = "bridge", section = base/basic_controller_section, pos = (0, 1, 0) },
+    { id = "collar", section = base/docking_port_section, pos = (-1, 0, 0), rot = (0, 90, 0) },
+  ]
+}
 ```
-
-Every field is required. `id`, `name` and `about` name the catalog entry;
-`design` holds the station.
 
 | field | type | meaning |
 |---|---|---|
-| `id` | string | what a spawn names this design by. A mod reusing a base id REPLACES that station everywhere |
+| id | `<namespace>/<name>` | what a spawn names this station by. A mod reusing a base id REPLACES that station everywhere |
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
-| `about` | string | what this station is, for a reader |
-| `design` | station | the station itself: the seven fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
-| `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
-| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and the `Station` recipes they open it crafts above its tier (see [Craft](#craft)) |
-| `advancement` | number | the station's advancement, in [0, 1]. Its tier, stock and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
-| `storage_cap_g` | whole number | the station's Storage capacity in grams before research bonuses. Above zero: lint refuses 0 |
-| `stock` | stock | what the hull's own cargo opens with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) and list no `Research` item |
-| `credits` | whole number | the credits the station trades with at spawn |
-| `kept_port` | string | the id of the hull's `Docking` section the station keeps for the player. No AI ship docks there, or where its hull would stand in that port's DOCK corridor, so the player always finds a way in. Lint refuses an id that names no `Docking` section |
+| `sections` | list | the layout, as a [ship's](../ships/#the-ship-declaration). It must hold a `Docking` section and a `Controller` section and no `Thruster` section |
 
-The `Docking` section is what a ship docks to. The `Controller` section is
+Both fields are required. A station takes its voice from a RON
+`ShipPresentation` with its id, as a [ship](../ships/#the-presentation) does.
+It holds the research at advancement 0: every node with no `needs`. The
+sections those nodes open are what it rebuilds, and their unlocked item
+recipes are available at that station (see [Craft](#craft)). The spawn names
+its style; a generated station wears its faction profile's station style.
+
+The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
 what levels the station, see below.
 
 Every living station does the same things; a derelict does none of them. A
 docked ship trades with a living station as it trades with a ship and keeps
 items in its storage (see [Trade and storage](#trade-and-storage)). It crafts
-the recipes of its tier for their fee (see [Craft](#craft)), rebuilds and
+its unlocked item recipes (see [Craft](#craft)), rebuilds and
 refits (see [Rebuild](#rebuild), [Add](#add), [Switch](#switch) and
 [Hire a worker](#hire-a-worker)) and posts a job board (see [Jobs](#jobs)).
 The Stations pane lists its roster as **Ships**.
@@ -102,10 +74,10 @@ stays, and a docked player tows it freely.
 |---|---|
 | self-levelling | the `Controller` section parks its target attitude on the spawn rotation and drives the hull with torque alone. Spun by a hit, the hull comes to rest within `STATION_LEVEL_TOLERANCE_RAD` (0.03 rad, about 1.7 degrees) of that attitude. No main-drive thrust is ever applied: only a `Thruster` section writes thrust, and the lint refuses one |
 | the post | a living station's RCS flies it back onto its post: toward the post at up to 5 m/s, slowing on a 1 m/s^2 curve, torque-free at each hull's centre of mass so the attitude hold and the dock joints see nothing. It idles inside 5 m of the post and 0.5 m/s of the post's motion, so a settled station spends nothing and its RCS magazine refills. A station under a scenario order, a dead station, a station you [control](#switch) and a hub whose docked ship holds the helm are left to whoever moves them |
-| damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below `collapse_threshold` of the pool it was built with (0.5 on every base station) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
+| damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below half the pool it was built with (the engine's station threshold, 0.5; a ship's is 0.10) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its cargo and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
 | turning dead | a living station whose last turret or last `Controller` section is lost (an unarmed station: its last `Controller`) turns into a dead station on the spot: services stop, it goes Neutral and lootable, its sections other than structure and docking ports switch off, and a docked player gets the helm. Cargo and storage stay. See [Dead stations](#dead-stations) |
 | the guns | a living station is AI-driven. Its turrets aim, its point defense covers it, and it answers fire; with no thruster the AI never moves it. An `Enemy` or `Player` station fires on hostile sides; a `Neutral` one only answers a ship that has dealt it 30 hit points in quick succession, so a scrape or a stray round does not provoke it. Primary fire holds while a ship is docked, and point defense never fires through the docked hull |
-| the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
+| the PDC reserve | a station's PDC turrets reload only from its private reserve of 10,000 rounds, never from its cargo, so selling out its `base/PdcRound` stock never disarms it and an empty reserve never falls back to the cargo. A station spawns with it full. A living station refills it at 10,000 rounds per 1,800 s of play, live and on a thaw for the time it stood frozen; a dead or neutralized one never does. Its other weapons draw on the cargo as a ship's do. The frozen record and the save carry it; a Load refuses a reserve above 10,000 rounds or a part-round outside [0, 1) |
 | severed pieces | a piece cut off a station leaves at the separation speed while the station keeps its own velocity, so a cut never puts a station on a new orbit |
 | orbit | a station spawned in a planet's well rides a circular orbit: its `initial_velocity` is `sqrt(mass / r)` on the tangent of its radial with +Y (with +X when the radial is near +Y), in engine units, the speed the gravity pull integrates. The generator sets it. Its post is that orbit - the well's centre, the radius and the plane - and the station holds the ring against the kick and against the integrator (the pull is held constant over each physics step, so an unheld orbit widens a little every step) |
 | the post rule | the post is the one a station's authored motion defines, or the scenario fails at lint and the spawn panics: in the well that pulls on it hardest (the rule the force layer applies to a body with no well yet) the velocity is the circular speed on the tangent within `STATION_POST_CIRCULAR_TOLERANCE` (5 percent) in magnitude and radial component; out of every well it is `(0.0, 0.0, 0.0)`. A station at rest in a well would fall, and a station drifting in flat space would never stand anywhere |
@@ -142,9 +114,9 @@ not a derelict.
 
 | rule | what happens |
 |---|---|
-| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
+| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Market pricing](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
-| storage | the Target select offers **Storage**: its used mass against the base `storage_cap_g` with the [`StorageCap`](../research/#effects) bonus applied. **Give** stores an item, **Take** withdraws one. No credits move |
+| storage | the Target select offers **Storage**: its used mass against the station's base Storage cap with the [`storage_cap`](../research/#effects) bonus applied. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
 | refusals | a move that does not fit, storage full for a Give or cargo full for a Take, disables the verb and shows the weight red, as the room left over the weight |
 | persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against the saved Storage cap. A destroyed station drops it as cargo canisters with its cargo. A Take all or a strip at a dead station takes it |
@@ -158,60 +130,23 @@ over-cap refusal, and finds the storage in the leave save and after a Load.
 
 ## Craft
 
-A ship runs recipes from the **Craft** view of the TAB interface's Inventory
-pane. A recipe is content, see [Content files](../mod-files/#recipes). No
-recipe is station-only. A recipe runs on board, anywhere and in flight too,
-with no fee, while no research node opens it or the player holds the node
-that does, done or granted. It runs on board first, docked too, and the
-docked market still sells it any short input at its quote. Otherwise it
-runs only while the ship is docked to a living station whose tier, from its
-`advancement`, is at least the recipe's `tier`, or whose `research` opens
-the recipe, and pays that station its `station_fee_cr` a batch; the buys
-still cost. A station you own crafts the same way, with no fee: the
-player's research adds no recipe above its tier to its Craft list. Its
-Production slots also make each recipe that a node of the player's
-research opens. No research moves its tier. A recipe may take `Raw` items:
-the base ore recipes are opened by no node, so every ship refines ore with
-no fee. The Craft list shows only the recipes that run there. A recipe the
-player cannot run on board is not listed above the station's tier, or
-undocked. The Production slot select lists the recipes above
-the station's tier the same way, after the live ones, and they cannot be
-picked.
+A ship can run an item recipe in **Craft** if it has no unlocker or the
+player holds any one unlocker. Otherwise it can run at a living docked station
+whose own research opens it. There is no station fee. The docked market can
+sell missing inputs. Production at an owned station also uses player research.
 
-| tier | station `advancement` | base recipes of the tier | base fee a batch |
-|---|---|---|---|
-| `T1` | below 0.25 | the ore refining, the six parts, `HullPlate`, `PdcRound`, `RepairKit`, `Medkit`, `ResearchPack` | 2 cr |
-| `T2` | from 0.25 | `Steel`, `ArmorPlate`, `Torpedo`, `AdvancedResearchPack` | 8 cr |
-| `T3` | from 0.5 | `CarbonFibre`, `Composite`, `RailSlug`, `ExpertResearchPack` | 20 cr |
-
-`base/t2_metallurgy` and `base/t3_composites` mark the first nodes of the
-`T2` and `T3` research bands. They move no station tier. They open the
-`AdvancedResearchPack` and `ExpertResearchPack` recipes, so a station that
-holds one crafts that pack below its tier, your ships craft it on board
-once you hold it, and a station you own makes it in Production below its
-tier.
-
-The base game authors 24 recipes. Seven run on every ship from the start:
-they refine `IronPlate`, `Graphite`, `Water`, `Ceramic` and `Silicon`, and
-make `Medkit` and `ResearchPack`. A research node opens each of the other
-17, on board for the player who holds it. See
-[Crafting](../../wiki/crafting/#recipes) for every recipe.
-
-A generated station stocks every `Material` and `Parts` item that a recipe
-it crafts makes, by its tier or its research, at least one of each,
-so a `Craft` there can buy a short input. A `T1` station sells `IronPlate` and
-no `Steel`.
+Generated stations stock materials and parts they can craft and the inputs
+of section recipes they can assemble.
 
 | rule | what happens |
 |---|---|
-| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a recipe that runs neither on board nor at the docked station (a recipe runs on board while no node opens it or the player holds the node that does, else at a station that crafts it for its `station_fee_cr`), an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
+| a Craft | queues the recipe chain if the recipes run here, stocks, sub-crafts or the market cover the inputs, and the player can pay for purchases |
 | sources | each input comes first from the ship's cargo, the docked station's Storage, the cargo of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedo_bays` is 10 steps |
 | the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the cargo. A batch whose output does not fit the cargo waits at its end |
 | a Station step | it waits while the ship is not docked at a living station that crafts it. A step keeps the mode it was queued in: a station step stays one after the player gains the node |
-| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
+| a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the credits paid for buys |
 | cargo use | inputs that running repair jobs hold back are not counted |
-| events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
 | a saved world | the queue is saved with the ship and resumes on load. A save whose queue names a recipe the catalog lacks or holds counts no session wrote is refused on open |
 
 The proofs are `system_ship_craft`, where a recipe crafts in flight and
@@ -231,9 +166,9 @@ holds the root, so any station rebuilds a start hull's parts.
 | rule | what happens |
 |---|---|
 | the gate | docked to a living station. A dead station and a ship offer no rebuild, and a station you control rebuilds nothing on itself: Rebuild needs a dock |
-| the recipe | the section's [build recipe](../sections/#build-recipe): its `credits` plus every part |
+| the recipe | the section's [build recipe](../sections/#build-recipe): every part |
 | parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
-| credits | the ship pays the recipe's `credits` plus the bought parts. The station receives all of it |
+| credits | the ship pays only for the bought parts. The station receives all of it |
 | refusals | in this order: no `Rebuild` service, the station does not build the section, section not lost, no live section to attach to where the design places it, a part neither cargo nor stock can cover, too few credits |
 | the result | the section spawns where the design places it, at full integrity, with the key binding it had when it was lost |
 | events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
@@ -269,7 +204,7 @@ chosen point with a price or the reason it cannot be added.
 | the recipe | the part's [build recipe](../sections/#build-recipe), paid as a rebuild pays it |
 | the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
 | the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
-| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a part above the tier (`NEEDS T2 REFIT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
+| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
 | the result | the part spawns at full integrity under the next code of its kind. The ship keeps it across a save |
 | events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
 
@@ -402,38 +337,42 @@ Ships pane, and the playable
 
 ## Spawning one
 
-A scenario parks a station with a [Station](../objects/#station) object.
-Its `design` names a catalog station with `Prototype(id)`:
+A scenario handler parks a station with `spawn_station`:
 
-```ron
-SpawnScenarioObject((
-    base: (id: "outpost", name: "OUTPOST", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Station((
-        design: Prototype("my_outpost"),
-        allegiance: Neutral,
-        derelict: false,
-        initial_velocity: (0.0, 0.0, 0.0),
-    )),
-)),
+```nova
+spawn_station(
+  id = "outpost",
+  station = my_mod/outpost,
+  style = base/station,
+  cargo = my_mod/outpost_stock,
+  pos = (0, 0, -15000),
+)
 ```
 
-Or it carries a one-off station whole with `Inline((hull: .., research: ..,
-storage_cap_g: .., stock: .., credits: ..))`, the fields of `design` above.
-The lint checks an inline station as it checks a `Station` item. A station
-spawn takes no section patches.
+| argument | meaning |
+|---|---|
+| `id` | the scenario object id |
+| `station` | the station id |
+| `style` | the [style](../styles/) the hull wears |
+| `cargo` | the [cargo table](../cargo/) its opening stock and credits roll from |
+| `pos`, `rot` | where it sits, in meters, and its rotation; `rot` is optional |
 
-The editor writes the same pair. A ship marked **Station** in its
-inspector saves as a `Station` item under the ship's node id and a `Station`
-object that spawns it. The editor writes the hull and its side and fills the
-rest: every research node, a 100 kg storage cap, 5000 credits, and the base
-waystation's hull plates, rations and frames cut to fit the hull's
-cargo. Driver **None** saves `derelict: true`. The content lint checks the
-saved station like any other.
+A parked station is neutral, living and at advancement 0. For another side, a
+derelict or a fixed stock, spawn it with
+`spawn_scenario_object(kind = station(..))`; see
+[Station](../objects/#station). A station spawn takes no section patches.
+
+The editor saves a ship marked **Station** in its inspector inline in its
+spawn, as a `station(..)` object. The editor writes the hull and its side
+and fills the rest: advancement 1, 5000 credits and the base waystation's
+hull plates, rations and frames cut to fit the hull's cargo. Driver
+**None** saves a derelict. The content lint checks the saved station like
+any other.
 
 ## Overlay and lint
 
-Overlay is last-wins by id, as for every content kind: a mod that defines a
-`Station` with a base id replaces it whole.
+Overlay is last-wins by id, as for every content kind: a mod that declares a
+`station` with a base id replaces it whole.
 
 The static lint and the load gate both refuse a station that:
 
@@ -442,17 +381,14 @@ The static lint and the load gate both refuse a station that:
 - has no `Docking` section (nothing could dock with it);
 - has any `Thruster` section (a station never flies);
 - has no `Controller` section (nothing would hold its attitude);
-- authors no `integrity.collapse_threshold`, or one outside `0..=1` (a
-  station states the share it collapses at);
-- lists no service;
-- has a `research` entry that no loaded node declares or that repeats, lacks
-  the root `base/t1_core`, or holds a node without one it needs;
-- lists `Storage` with `storage_cap_g: 0`, or sets `storage_cap_g` above zero
-  without `Storage`;
-- seeds its `stock` with an unknown item, or more than the hull's cargo space takes.
+- is spawned inline with a `research` entry that no loaded node declares or
+  that repeats, that lacks the root `base/t1_core`, or that holds a node
+  without one it needs;
+- is spawned with an `advancement` outside `0..=1`, or an `inventory` that
+  lists an unknown or unpriced item or more than the hull's cargo space takes.
 
-A service listed twice is a warning. A spawn naming a station id no loaded
-content declares is an error, like an unknown ship design.
+A spawn naming a station id no loaded content declares is an error, like an
+unknown ship design.
 
 ## Generated-world stations
 
@@ -479,11 +415,14 @@ chance each, and builds one design from it at its advancement `a`. All of
 its stations share that design, so a cluster shows the same station from
 every cell.
 
-| archetype | shape | style |
-|---|---|---|
-| ring | a solid hub, one to three rings round it and four spokes, eight from `a` 0.5 | `station` |
-| spire | two to five solid decks on columns, with wings: struts below `a` 0.5, solar panels from it | `armoured` |
-| yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it | `industrial` |
+| archetype | shape |
+|---|---|
+| ring | a solid hub, one to three rings round it and four spokes, eight from `a` 0.5 |
+| spire | two to five solid decks on columns, with wings: struts below `a` 0.5, solar panels from it |
+| yard | a spine between two end blocks, with rows of arms: struts below `a` 0.5, solar panels from it |
+
+Every archetype wears the station style of its civilization's
+[palette](../palettes/#styles); the base palettes name `base/station`.
 
 | what | at `a` 0 | at `a` 1 |
 |---|---|---|
@@ -513,18 +452,15 @@ is drawn again.
 Every living generated station trades, stores, rebuilds, refits, crafts and
 posts jobs. Its stock is half goods and half parts: the recipe parts of every
 section its civilization builds, and every `Material` and `Parts` item that a
-recipe it crafts makes. It crafts the recipes of its tier and below, and
-those its research set opens.
-It rebuilds the sections its research set opens. The set is every `Always`
-node whose threshold its advancement reaches, and
-each `Drawn` one with chance 0.5 keyed to the civilization and the node id,
-when every node it needs is held. The parts hold at least one
+recipe it crafts makes. A generated station holds all research up to its
+civilization's advancement, measured by normalized prerequisite depth.
+It can assemble each section whose recipe is unlocked. The parts hold at least one
 recipe of every section it rebuilds: for each item, the largest count any
 one of those recipes asks, so it can sell the parts of each of those
 sections from its own stock. Each of those made items has at least one unit. Its goods are hull
 plates, medkits, rations, frames and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
-(`PdcRound`, `RailSlug`, `Torpedo`): at least 4,000 `PdcRound` when one of
+(`base/PdcRound`, `base/RailSlug`, `base/Torpedo`): at least 4,000 `base/PdcRound` when one of
 those weapons reloads from it, and at least one unit of each other such
 item. It draws the parts its civilization knows at its advancement, by draw
 weight, those within 0.25 below its advancement first, and carries
@@ -536,13 +472,13 @@ them. A balance over them is left alone, and a station the player owns
 regains none. A station a scenario places regains none either: only a
 generated station's spawn credits follow from its advancement.
 
-The open world refuses to arm when no loaded style authors an archetype's
-style, or when no station hull, flight computer, docking port or turret part
+The open world refuses to arm when no loaded style authors a palette's
+station style, or when no station hull, flight computer, docking port or turret part
 is open at advancement 0. A station that no layout fits fails its sector
 with the seed, civilization, archetype, advancement and failed constraint.
 A station whose opening stock, PDC floor included, weighs more than its
 hull holds fails its sector with a `station_stock` fault.
-`block_waystation` is for scenarios; the generator never places it. A
+`base/block_waystation` is for scenarios; the generator never places it. A
 mod's `Station` items are for its scenarios too.
 
 A generated station spawns with a typed generated id and no scenario
@@ -571,7 +507,7 @@ read the side alone.
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
 | arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |
-| the charter | the base `pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
+| the charter | the base `base/pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
 | sectors and saves | the relations live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
 | events | a Ceasefire fires one `OnCreditsChanged` on your ship with `cause: Ceasefire`, see [Hold events](../events/#hold-events) |
 
@@ -614,7 +550,7 @@ field - also wears `StarterBoardMarker` beside its board, for every posting
 of the session; it is the one board that draws for the player's hull, and no
 other board ever carries the marker. Every slot that posts there posts a job
 the player's current hull can do: a slot whose drawn kind the hull is refused
-for draws again, by the mix's weights and off the same slot stream, among the
+for draws again, by eligible job weights and off the same slot stream, among the
 kinds the hull can do, and a procurement too heavy for the cargo is cut to it.
 The board waits for the player's ship to stand before it draws. A held slot,
 and a slot that does not renew, stays as it is. Each
@@ -623,7 +559,7 @@ the offer it posted (`SlotPosting`, kept per station in the `JobPostings`
 session resource, saved with the world). A slot's offer is drawn once, when
 the slot posts, from the world seed, the station's generated id, the slot, the
 posting number, the cluster types of its sector, the advancement of the
-station's civilization, the start role's job mix, the board's standing offers, the field around the station and, on the starting
+station's civilization, eligible authored job definitions and their draw weights, the board's standing offers, the field around the station and, on the starting
 station's board, the player's hull, off its own `WyRand` seeded from FNV-64 of
 `(seed, "station_jobs", station id, slot, posting)`. The offer then stands as drawn until its slot renews: a
 looted wreck, a job held elsewhere, a thaw or a Load never changes it. A job's
@@ -632,8 +568,8 @@ id is the posting station's id, its board slot and its posting number
 
 A slot renews - moves to its next posting, stamped now - when its job is
 handed in, when a player pays to delete a current unheld offer at the posting station, or when an
-unheld offer stands past the price table's `jobs.offer_seconds`
-(`jobs.escort_offer_seconds` for an escort). The bodies the old posting
+unheld offer stands past the engine job offer window
+(the escort offer window for an escort). The bodies the old posting
 could have put in the world (a hauler, its raiders, a caller, a wreck, each named
 `<station stem>_job_<slot>_<posting>_<part>`) are despawned before the
 slot posts again under the next posting number, with fresh body ids.
@@ -643,28 +579,21 @@ hauler, wreck, caller or poster, retires the job and its bodies at
 once. Its slot waits until the original offer window expires before it
 renews; the old offer's Accept is refused as expired.
 
-Each slot draws its kind by the start role's `jobs` mix (see
-[start roles](../start-roles/)), as weights over `Procure`, `Recover`,
-`Escort`, `Distress`, `Neutralize` and `Supply`:
-
-| mix | roles | Procure | Recover | Escort | Distress | Neutralize | Supply |
-|---|---|---|---|---|---|---|---|
-| `Mining` | industrial | 5 | 1 | 0 | 2 | 0 | 4 |
-| `Salvage` | scavenger | 1 | 6 | 1 | 2 | 1 | 1 |
-| `Trade` | transport; no session | 3 | 1 | 1 | 2 | 0 | 5 |
-| `Bounty` | bounty hunter | 2 | 2 | 2 | 2 | 4 | 0 |
-| `Patrol` | military | 2 | 0 | 4 | 1 | 3 | 2 |
-| `Raid` | pirate | 1 | 5 | 0 | 1 | 4 | 1 |
+Each slot draws from the loaded `job` definitions. The player's hull must pass the
+job's `player_filter`, and the chance to draw an eligible job is proportional to
+its `weight`. A zero-weight job never posts. The slot quotes the job's `reward_cr`
+using the requested cargo, the station's ask price, and the target and distance
+when they apply. The payout is fixed for that offer.
 
 A weight of 0 never draws its kind.
 
 | kind | title | what it asks | reward |
 |---|---|---|---|
-| `Procure` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
-| `Recover` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict into the cargo, by Take or Strip. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its cargo | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
+| `Delivery` | `Bring 8 Iron ore` | bring that many units of the item to the poster | goods: the stack at the ask plus half |
+| `Salvage` | `Recover 2 Hull plate from <wreck>` | take that many off the named derelict into the cargo, by Take or Strip. The board names a derelict standing in the cube; with none left to name, the job names a wreck of its own, a derelict civilian hull of the poster's civilization that the accept spawns at the end of the job's leg, and one stack of its cargo | base 100; goods: half the stack at the ask, at most 2,000 cr; range: the metres from the poster to the wreck at the posting, or the drawn leg of its own wreck |
 | `Escort` | `Escort a hauler carrying 1200 cr` | a working-hull hauler spawns 2 km off the poster, clear of the largest station, on the job's leg and leaves at 100 m/s once you are undocked and within 1 km of it; see it reach its mark. Raiders lie in wait 2.5 km off the leg, 75 % along it, and engage within 3 km; they hunt the hauler and turn on a ship that shoots them for as long as it keeps shooting. The posting draws their count once from its civilization's advancement: 1 below 0.25, 1 or 2 below 0.5, 2 or 3 below 0.75, then 3. Each raider is a scavenger held to a size budget by the same bands: about 40 sections and one turret below 0.25, 68 and two turrets below 0.5, 108 and three below 0.75, with no torpedo bay or lance; then the full hull. The hauler mounts a mirrored pair of its bank's drive, firing aft, as near its primary flight computer as the hull allows, so a split keeps a drive on the piece that keeps the computer | base 200; goods: a quarter of the cargo value; range: the leg; threat: the raiders times the weapons of one raider, which is its band's turret count, or a full scavenger hull's weapon slots in the top band (3 at 0.75, 4 at 1) |
 | `Distress` | `Answer a distress call` | a neutral drifting caller spawns at the end of the job's leg: dock with the caller | base 200; range: the leg |
-| `Neutralize` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
+| `Bounty` | `Neutralize <hull>` | neutralize the named Enemy hull. The board names one standing in the cube; with none left to name, the job names a raider of its own, one scavenger of the escort raiders' size band that the accept spawns at the end of the job's leg, Enemy, lying in wait there and engaging within 3 km | base 300; range: the metres from the poster to the hull at the posting, or the drawn leg of its own raider; threat: the hull's live turrets, torpedo bays and railguns at the posting, or the weapons of one raider of the band |
 | `Supply` | `Rescue a stranded crew with 3 Medkit` | a neutral drifting caller spawns at the end of the job's leg, with none of the asked item aboard: dock with the caller with the whole stack in the cargo. The dock takes the stack. With the cargo short the dock takes nothing, the job stays open and the HUD posts `JOB-1: SHORT 2 MEDKIT` | base 200; goods: the stack at the ask plus half; range: the leg |
 
 A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
@@ -680,32 +609,31 @@ A reward is the sum of four terms, kept on the job as `base_cr`, `goods_cr`,
 An `Escort`, a `Distress` and a `Supply` draw their leg per posting, in steps
 of 2,000 m: a `Distress` and a `Supply` 6,000 to 16,000 m, an `Escort` 12,000
 to 16,000 m. A raider chases within 6,000 m of where it lay in wait, and on a
-shorter escort leg that reaches the waiting hauler. A `Recover`
-and a `Neutralize` that name a body of the cube read theirs off the world at
+shorter escort leg that reaches the waiting hauler. A `Salvage`
+and a `Bounty` that name a body of the cube read theirs off the world at
 the posting, to 100 m; one that names its own target draws its leg like the
-others, a `Recover` 6,000 to 16,000 m and a `Neutralize` 8,000 to 16,000 m,
-so its raider's chase ends short of the poster. A `Procure` has no leg. A job posted by a [trade profile](../trade-profiles/) or
-a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
+others, a `Salvage` 6,000 to 16,000 m and a `Bounty` 8,000 to 16,000 m,
+so its raider's chase ends short of the poster. A `Delivery` has no leg. A job posted by a scenario's `PostJob` pays its authored `reward_cr` as its base alone, with
 no leg and no threat.
 
-A `Supply` draws its item from its own pool: every `Food`, `Ammo` and
-`Repair` item, and a `Raw` or `Parts` item that asks at most 20 cr a unit,
-never `Contraband` or `Research`. It draws the framing first and then an item of that
-framing, so a cheap raw item never crowds out a rescue. The count is 2 to 8
-lots of the item's `lot`, capped at the units that fit in 200 kg, the
-smallest start cargo space, and at least one. The item frames the title and the
+A `Supply` draws its item from its own pool: every `Medical`, `Food`, `Ammo`
+and `Repair` item, and a `Raw`, `Material` or `Parts` item that asks at most
+20 cr a unit, never `Contraband` or an item with no `target_price_cr`. It
+draws the framing first and then an item of that framing, so a cheap raw
+item never crowds out a rescue. The count is 2 to 8 units, capped at the
+units that fit in 200 kg, the smallest start cargo space, and at least one. The item frames the title and the
 task:
 
 | item | frame | title | task |
 |---|---|---|---|
-| the `Medkit` role | rescue | `Rescue a stranded crew with <n> <item>` | dock with the stranded caller with the stack aboard for its injured crew |
+| `Medical` | rescue | `Rescue a stranded crew with <n> <item>` | dock with the stranded caller with the stack aboard for its injured crew |
 | `Food` | resupply | `Resupply a stranded ship with <n> <item>` | ... to feed its crew |
 | `Ammo` | rearm | `Rearm a stranded ship with <n> <item>` | ... to refill its magazines |
 | other `Repair` | repair | `Repair a stranded ship with <n> <item>` | ... to patch its breached hull |
-| `Raw`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | ... to get it under way |
+| `Raw`, `Material`, `Parts` | supply run | `Supply a stranded ship with <n> <item>` | ... to get it under way |
 
 The fee is 50 to 250 cr. The sector's clusters pick the item categories a
-`Procure` or `Recover` asks for:
+`Delivery` or `Salvage` asks for:
 
 | clusters | asks for |
 |---|---|
@@ -714,40 +642,40 @@ The fee is 50 to 250 cr. The sector's clusters pick the item categories a
 | `DerelictField` | `Parts`, `Repair` |
 | none | every category but `Ammo` |
 
-A `Procure` draws a distinct item from those categories while the pool
+A `Delivery` draws a distinct item from those categories while the pool
 allows (a catalog with none of them draws from every item a lawful market
-deals in, so never a `Contraband` or `CraftOnly` item) and a count of 2
-to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Recover` names a derelict with cargo that is not empty in the cube and one
-of its stacks; a `Neutralize` names an intact, un-neutralized Enemy hull in
+deals in, so never a `Contraband` item or one with no `target_price_cr`) and a count of 2
+to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Salvage` names a derelict with cargo that is not empty in the cube and one
+of its stacks; a `Bounty` names an intact, un-neutralized Enemy hull in
 the cube. A new offer never names a wreck or hull that a held job, a body a
 held job spawned, or an unexpired offer on any board already names, so two
 boards never pay for one target; a slot with no candidate left names its
 own target, which the accept spawns. A `Supply` drawn while its item pool is
-empty posts a `Procure` instead.
+empty posts a `Delivery` instead.
 
 The player accepts and hands in only while docked at a living station
 (`plan_job_accept`, `plan_job_hand_in`). An accept is refused
 while the job is held or completed, while its offer's window has passed
-(`Expired`: the station no longer offers it), and for a `Recover` or
-`Neutralize` whose target is gone. An accept raises `JobAccepted`: an `Escort`
+(`Expired`: the station no longer offers it), and for a `Salvage` or
+`Bounty` whose target is gone. An accept raises `JobAccepted`: an `Escort`
 spawns its hauler and its raiders, and the hauler waits with no helm order
 until the player stands undocked from the poster and within 1 km of the
 hauler, then flies a `Move` to its mark under a 100 m/s cruise cap; a
-`Distress` or a `Supply` spawns its caller, and a `Recover` or a `Neutralize`
+`Distress` or a `Supply` spawns its caller, and a `Salvage` or a `Bounty`
 that names its own target spawns it, with no refusal for a target that does
 not stand yet. A job is DONE when the open world sees its
 completion over the shipped event kinds: `onundocked` naming the wreck with
-the stack aboard and the wreck's stack gone (`Recover`), `onshipordercomplete`
+the stack aboard and the wreck's stack gone (`Salvage`), `onshipordercomplete`
 for the hauler's `Move` (`Escort`; the hauler neutralized or destroyed, or its
 `Move` failed because it lost its drives or its flight computer, drops the job
 and its bodies), `ondocked` with the caller (`Distress`; a `Supply` with the whole stack in
 the cargo, which the dock removes), `onneutralized` or
-`ondestroyed` naming the hull (`Neutralize`). A hand-in needs the posting
-station, the job done (a `Procure` is done with the goods in the cargo), and a
-station balance that covers the reward; it removes a `Procure`'s goods, pays
+`ondestroyed` naming the hull (`Bounty`). A hand-in needs the posting
+station, the job done (a `Delivery` is done with the goods in the cargo), and a
+station balance that covers the reward; it removes a `Delivery`'s goods, pays
 `OnCreditsChanged` with cause `JobReward` on both sides and lists the job
 completed. A scenario hears each step as a [job event](../events/#job-events):
-`OnJobAccepted`, `OnJobDone` (never for a `Procure`), `OnJobHandedIn`, and
+`OnJobAccepted`, `OnJobDone`, `OnJobHandedIn`, and
 `OnJobDropped` with cause `Lost` for a job the world took or `Abandoned` for
 the pane's Drop. Held, done and completed jobs are the `Jobs` session resource, and
 every board's slot postings and offers are the `JobPostings` session resource;
@@ -768,7 +696,7 @@ board is seeded from.
 
 | id | what it is |
 |---|---|
-| `block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft; its cargo opens with hull plates, medkits, rations, frames to trade and a few of each hull, drive, controller and PDC part |
+| `base/block_waystation` | Waystation - a plated two-deck block about 40 m across, unarmed, with a bridge set into the top deck, a second flight computer (`lower_bridge`) in the far corner of the lower deck and a docking collar off the port flank (`port_collar`). Offers Rebuild, Refit, Trade, Storage and Craft. A `.nova` station in `assets/base/stations/base.nova`: it holds the root research nodes and wears the style its spawn names |
 
 The waystation collapses at half its hull pool, as every generated station
 does.

@@ -723,7 +723,7 @@ from the structure you have assembled, and it is re-derived as you build -
 including around the part you are still holding, so a hull is dragged about UNDER
 the skin and the plating closes over it before you click. A placement the editor
 refuses stays bare. The toggle carries through to Play, so the ship you built
-clad is the ship you fly clad.
+clad shows what the ship will fly with.
 
 **Station**, a checkbox on a ship's inspector, spawns that hull as a station:
 parked, docked with, and offering Rebuild, Refit, Trade and Storage. The hull

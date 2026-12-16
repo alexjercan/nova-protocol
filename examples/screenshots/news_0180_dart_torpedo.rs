@@ -51,8 +51,8 @@ struct Cli;
 const BOAT_ID: &str = "dart_boat";
 
 /// The bay the fixture carries, and the bay this set swaps into it.
-const SERPENT_BAY_SECTION: &str = "torpedo_section";
-const DART_BAY_SECTION: &str = "dart_torpedo_section";
+const SERPENT_BAY_SECTION: &str = "base/torpedo_section";
+const DART_BAY_SECTION: &str = "base/dart_torpedo_section";
 
 /// The name the Dart's type carries in flight.
 const DART: &str = "Dart";
@@ -151,6 +151,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         SpaceshipController::None,
         Some(Allegiance::Player),
         dart_loaded(dev_fixtures::cleanup_leader()),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     let raider = hollow::ship(
@@ -161,6 +162,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         SpaceshipController::None,
         Some(Allegiance::Enemy),
         dev_fixtures::raider(),
+        ShipLook::styled("base/salvage"),
         ShipInventoryStock::new([]),
     );
     // Every hollow framing is measured from a player parked at the origin.
@@ -173,7 +175,8 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             input_mapping: BTreeMap::new(),
         }),
         None,
-        kit::catalog_ship(ships, "interceptor"),
+        kit::catalog_ship(ships, "base/interceptor"),
+        ShipLook::default(),
         ShipInventoryStock::new([]),
     );
     let shell = kit::NearField {

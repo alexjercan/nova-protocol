@@ -2,15 +2,18 @@
 
 Every id and asset the base game ships, so your mod can reference them
 instead of guessing. Six registries matter to a mod author: **section
-prototype ids** (what `source: Prototype(id: "<id>")` can name), **ship ids**
-(what `design: Prototype(id: "<id>")` can name - tabled in
-[Ships](../ships/#base-ships)), **style ids** (what a design's `style:` can
+prototype ids** (what `source = prototype(id = "<id>")` can name), **ship ids**
+(what `design = prototype(id = "<id>")` can name - tabled in
+[Ships](../ships/#base-ships)), **style ids** (what a spawn's `style` can
 name), **scenario ids** (what `NextScenario` and campaigns can target), **UI
 theme ids** (what a theme's `inherit:` can name), and
 **base asset paths** (what `dep://base/<path>` can reach). All of it is generated from the Rust builders
-by `cargo run content gen` into
-`assets/base/**/*.content.ron` - the generated RON is the shipped truth, and
-`content -- lint` checks your references against it.
+by `cargo run content gen` into `assets/base/**/*.nova` (items, sections,
+recipes, research, repairs, ships, stations, faction palettes, jobs, start
+roles, encounters, ship and station cargo, and global handlers) and
+`assets/base/**/*.content.ron` (presentations and the rest). The generated
+files are the shipped truth, and `content -- lint` checks your references
+against them.
 
 `base` is the IMPLICIT universal dependency: every mod may reference base
 content and `dep://base/` assets without listing `base` in
@@ -26,48 +29,49 @@ whose cell is 10 m on a side. A section's `collider`, its `link_points` and its
 `position` in a ship's `sections` list are counted in cells, and so is a
 thruster's exhaust cone; everything else on this page is metric.
 
-A prototype id is used two ways: a ship's section list references it
-compactly (`source: Prototype(id: "<id>")` resolves the whole config, meshes
-and sounds included, with an optional `patch` over it), and a mod `Section` item that reuses the id REPLACES that
-part everywhere. See [Ship sections for mods](../sections/) for
-the `Section` grammar and the overlay flow.
+A prototype id is used three ways: a `ship` or `station` blueprint places it
+(`{ id = "plate_0", section = base/light_hull_section, pos = (0, 0, -5) }`), a
+scenario's inline hull names it (`source = prototype(id = "<id>")`, with an
+optional `patch` over it), and a mod `section` declaration that reuses the id
+REPLACES that part everywhere. See [Ship sections for mods](../sections/) for
+the `section` grammar and the overlay flow.
 
 Ids are lowercase snake_case, in the `<variant>_<kind>_section` form. Every
 base prototype is GENERIC - a hull cell, a drive, a mount, a bay - so the same
-part serves every hull. Section kinds are `Hull`, `Thruster`, `Controller`,
-`Turret`, `Torpedo`, and `Railgun`.
+part serves every hull. Section kinds are `hull`, `thruster`, `controller`,
+`turret`, `torpedo`, `railgun`, `docking`, `cargo_intake` and `mining`.
 
 ### Core sections (the editor palette)
 
 | id | kind | display name | integrity (`health`) | notes |
 |---|---|---|---|---|
-| `reinforced_hull_section` | Hull | Reinforced Hull Section | 200 | the structural workhorse |
-| `basic_thruster_section` | Thruster | Basic Thruster Section | 70 | magnitude 1.0; authored 1x1 shell bell; one socket on the `-Z` mounting face; cone plume starts at `Z = 0.51` with radius 0.24 and exits `+Z` |
-| `vector_thruster_section` | Thruster | Vector Thruster Section | 480 | 3x3x2 collider and footprint; magnitude 9; nine `-Z` mounting sockets; one vectoring bell and plume |
-| `capital_thruster_section` | Thruster | Capital Thruster Section | 1250 | 5x5x3 collider and footprint; magnitude 75; 25 `-Z` mounting sockets; one capital bell and plume |
-| `basic_controller_section` | Controller | Basic Controller Section | 100 | steering lag 0.5 s, max torque 9760.0; the hull derives its own turn ceiling from that torque, its inertia and its length |
-| `armoured_controller_section` | Controller | Armoured Controller Section | 160 | the same core in an armoured cell at advancement 0.3: steering lag 0.7 s, max torque 11000.0; one ArmorPlate on the recipe |
-| `light_hull_section` | Hull | Light Hull Section | 60 | scavenger-grade hull |
-| `cargo_hull_section` | Hull | Cargo Hull Section | 200 | the reinforced cell's stats under caged freight; a visual choice until real hull types arrive |
-| `tank_hull_section` | Hull | Tank Hull Section | 200 | the reinforced cell's stats around a pressure vessel in open frame rails |
-| `truss_hull_section` | Hull | Truss Section | 120 | an open girder cell for station spokes and rings; it mates only at its two Z ends |
-| `capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | the reinforced art at advancement 0.6 and `density` 1.5, so 1.5 t; every other base section has `density` 1.0 |
-| `solar_panel_section` | Hull | Solar Panel Section | 40 | a 1 x 0.1 x 1 panel that mates only side to side along X, so panels chain into a wing |
-| `pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | the gatling every craft mounts, on a 0.5 mount box; fits any hull face. Kinetic 4.0/hit at 100 rps, ammo 500, +200 after 3 s idle |
-| `pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | the same 500-round, +200 after 3 s idle gatling loading penetrators: Pierce 2.0/hit, dealt to every section it rakes through |
-| `pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | the same slugs from the two-barrel mount: each tube at half the gatling's cadence, so two offset streams at the same total rate and magazine drain |
-| `pdc_twin_pierce_turret_section` | Turret | Twin PDC Turret (Pierce) | 130 | penetrators from the two-barrel mount - half per-hit damage through every layer, split across two offset streams |
-| `torpedo_section` | Torpedo | Torpedo Bay (Serpent) | 100 | blast 750 dmg over a radius of 300 m, ordnance 10 hp, ammo 6 restoring +1 after 10 s idle; loads the WEAVING Serpent - cruise 320 m/s, ~390 PDC rounds an intercept, killed ~400 m out |
-| `lance_torpedo_section` | Torpedo | Torpedo Bay (Lance) | 100 | the same six-round, +1 after 10 s idle bay and warhead loading the straight-running Lance: no weave, cruise 350 m/s, ~116 PDC rounds an intercept, killed ~1.14 km out |
-| `dart_torpedo_section` | Torpedo | Torpedo Bay (Dart) | 100 | the same bay and warhead at advancement 0.25 loading the straight-running Dart: no weave, cruise 450 m/s, ~110 PDC rounds an intercept, killed ~1.08 km out; one ArmorPlate on the recipe |
-| `railgun_lance_section` | Railgun | Railgun Lance | 180 | the spinal lance: no traverse, so the HULL aims it. A 1.5 s charge you can see walk the bore, then Pierce 300 to every layer it rakes until 1800 slug power runs out; a slug at 15,000 m/s for 1.2 s, rake radius 10 m, recoil 45 at the muzzle, one round reloading over 12 s |
-| `heavy_railgun_section` | Railgun | Heavy Lance | 180 | the same lance at advancement 0.6 with a 2 s charge: Pierce 450 to every layer until 2700 slug power runs out; same slug, rake, recoil and one-round 12 s reload |
-| `docking_port_section` | Docking | Docking Port Section | 90 | the sealed-hatch port: DOCK holds the hull to the ship it has locked, port face to port face, within 10 m of gap, 15 deg of opposed and 5 m/s of closing speed. Its sleeve reaches 5 m out once the dock holds and is art alone. Every crewed base hull carries one on the port flank, and the line warship a second on the starboard flank |
-| `wide_docking_port_section` | Docking | Wide-Gate Docking Port Section | 110 | the same hatch at advancement 0.3 with a wider gate: 15 m of gap, 25 deg of opposed, 8 m/s of closing speed and 8 deg/s of spin |
-| `cargo_intake_section` | Cargo intake | Cargo Intake Section | 90 | a 3x2x1 cargo mouth behind an accordion door on its -Z face: the intake pulls a canister within 120 m in front of it with at least one item that fits the cargo in at 8 m/s and opens the door for it, and takes every whole item that fits, at any speed, once the canister touches the 1 m deep trigger in front of the 22.2 x 15.3 m opening; the rest stays in the canister. One jettison may queue several canisters; each drops out at 3 m/s. The mining tug, the salvage hauler and the line warship carry one on the top deck |
-| `wide_intake_section` | Cargo intake | Wide Intake Section | 120 | the same 3x2x1 box and door at advancement 0.3 with a wider trigger: the door opens for a canister within 60 m, and the take reaches 1.5 m out over a 28 x 18 m opening |
-| `mining_beam_section` | Mining | Mining Beam Section | 90 | a 1x1x1 emitter behind sliding doors on its -Z face: while its own `input_mapping` key is held the doors part, the tip runs out, and once a second the beam cuts a 1.5-cell sphere from the nearest asteroid in its path within 100 m, without a travel lock. The mining tug carries one at the tip of its bow boom |
-| `long_mining_beam_section` | Mining | Long Mining Beam Section | 110 | the same 1x1x1 emitter at advancement 0.3 with a longer, faster beam: it cuts the same 1.5-cell sphere within 160 m, every 0.8 s |
+| `base/reinforced_hull_section` | Hull | Reinforced Hull Section | 200 | the structural workhorse |
+| `base/basic_thruster_section` | Thruster | Basic Thruster Section | 70 | magnitude 1.0; authored 1x1 shell bell; one socket on the `-Z` mounting face; cone plume starts at `Z = 0.51` with radius 0.24 and exits `+Z` |
+| `base/vector_thruster_section` | Thruster | Vector Thruster Section | 480 | 3x3x2 collider and footprint; magnitude 9; nine `-Z` mounting sockets; one vectoring bell and plume |
+| `base/capital_thruster_section` | Thruster | Capital Thruster Section | 1250 | 5x5x3 collider and footprint; magnitude 75; 25 `-Z` mounting sockets; one capital bell and plume |
+| `base/basic_controller_section` | Controller | Basic Controller Section | 100 | steering lag 0.5 s, max torque 9760.0; the hull derives its own turn ceiling from that torque, its inertia and its length |
+| `base/armoured_controller_section` | Controller | Armoured Controller Section | 160 | the same core in an armoured cell: steering lag 0.7 s, max torque 11000.0; one ArmorPlate on the recipe |
+| `base/light_hull_section` | Hull | Light Hull Section | 60 | scavenger-grade hull |
+| `base/cargo_hull_section` | Hull | Cargo Hull Section | 200 | the reinforced cell's stats under caged freight; a visual choice until real hull types arrive |
+| `base/tank_hull_section` | Hull | Tank Hull Section | 200 | the reinforced cell's stats around a pressure vessel in open frame rails |
+| `base/truss_hull_section` | Hull | Truss Section | 120 | an open girder cell for station spokes and rings; it mates only at its two Z ends |
+| `base/capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | the reinforced art at `density` 1.5, so 1.5 t; every other base section has `density` 1.0 |
+| `base/solar_panel_section` | Hull | Solar Panel Section | 40 | a 1 x 0.1 x 1 panel that mates only side to side along X, so panels chain into a wing |
+| `base/pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | the gatling every craft mounts, on a 0.5 mount box; fits any hull face. Kinetic 4.0/hit at 100 rps, ammo 500, +200 after 3 s idle |
+| `base/pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | the same 500-round, +200 after 3 s idle gatling loading penetrators: Pierce 2.0/hit, dealt to every section it rakes through |
+| `base/pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | the same slugs from the two-barrel mount: each tube at half the gatling's cadence, so two offset streams at the same total rate and magazine drain |
+| `base/pdc_twin_pierce_turret_section` | Turret | Twin PDC Turret (Pierce) | 130 | penetrators from the two-barrel mount - half per-hit damage through every layer, split across two offset streams |
+| `base/torpedo_section` | Torpedo | Torpedo Bay (Serpent) | 100 | blast 750 dmg over a radius of 300 m, ordnance 10 hp, ammo 6 restoring +1 after 10 s idle; loads the WEAVING Serpent - cruise 320 m/s, ~390 PDC rounds an intercept, killed ~400 m out |
+| `base/lance_torpedo_section` | Torpedo | Torpedo Bay (Lance) | 100 | the same six-round, +1 after 10 s idle bay and warhead loading the straight-running Lance: no weave, cruise 350 m/s, ~116 PDC rounds an intercept, killed ~1.14 km out |
+| `base/dart_torpedo_section` | Torpedo | Torpedo Bay (Dart) | 100 | the same bay and warhead loading the straight-running Dart: no weave, cruise 450 m/s, ~110 PDC rounds an intercept, killed ~1.08 km out; one ArmorPlate on the recipe |
+| `base/railgun_lance_section` | Railgun | Railgun Lance | 180 | the spinal lance: no traverse, so the HULL aims it. A 1.5 s charge you can see walk the bore, then Pierce 300 to every layer it rakes until 1800 slug power runs out; a slug at 15,000 m/s for 1.2 s, rake radius 10 m, recoil 45 at the muzzle, one round reloading over 12 s |
+| `base/heavy_railgun_section` | Railgun | Heavy Lance | 180 | the same lance with a 2 s charge: Pierce 450 to every layer until 2700 slug power runs out; same slug, rake, recoil and one-round 12 s reload |
+| `base/docking_port_section` | Docking | Docking Port Section | 90 | the sealed-hatch port: DOCK holds the hull to the ship it has locked, port face to port face, within 10 m of gap, 15 deg of opposed and 5 m/s of closing speed. Its sleeve reaches 5 m out once the dock holds and is art alone. Every crewed base hull carries one on the port flank, and the line warship a second on the starboard flank |
+| `base/wide_docking_port_section` | Docking | Wide-Gate Docking Port Section | 110 | the same hatch with a wider gate: 15 m of gap, 25 deg of opposed, 8 m/s of closing speed and 8 deg/s of spin |
+| `base/cargo_intake_section` | Cargo intake | Cargo Intake Section | 90 | a 3x2x1 cargo mouth behind an accordion door on its -Z face: the intake pulls a canister within 120 m in front of it with at least one item that fits the cargo in at 8 m/s and opens the door for it, and takes every whole item that fits, at any speed, once the canister touches the 1 m deep trigger in front of the 22.2 x 15.3 m opening; the rest stays in the canister. One jettison may queue several canisters; each drops out at 3 m/s. The mining tug, the salvage hauler and the line warship carry one on the top deck |
+| `base/wide_intake_section` | Cargo intake | Wide Intake Section | 120 | the same 3x2x1 box and door with a wider trigger: the door opens for a canister within 60 m, and the take reaches 1.5 m out over a 28 x 18 m opening |
+| `base/mining_beam_section` | Mining | Mining Beam Section | 90 | a 1x1x1 emitter behind sliding doors on its -Z face: while its own `input_mapping` key is held the doors part, the tip runs out, and once a second the beam cuts a 1.5-cell sphere from the nearest asteroid in its path within 100 m, without a travel lock. The mining tug carries one at the tip of its bow boom |
+| `base/long_mining_beam_section` | Mining | Long Mining Beam Section | 110 | the same 1x1x1 emitter with a longer, faster beam: it cuts the same 1.5-cell sphere within 160 m, every 0.8 s |
 
 Every shipped prototype authors its [damage
 effects](../sections/#damage-effects) by kind, and the whole catalog follows one
@@ -82,8 +86,7 @@ A ship's outer SKIN is DERIVED from the structure it wraps, as a pure function
 of it: nothing places a plate, no id names one, and none is saved. Build the
 structure and the skin follows. There is nothing here for a mod to reference.
 
-A ship asks for it with one field - `skin: true` on the
-[ship](../ships/)'s hull - and gets destructible cladding: each plate
+Ships and stations derive cladding at spawn.
 carries its own health and mass, comes off when it is shot out, and leaves the
 hull behind it bare. Build the hull out of the unit-cell sections above;
 modelled parts a mod brings are shapes of their own sizes and are not on the
@@ -96,23 +99,26 @@ have an id.
 
 | id | what it is |
 |---|---|
-| `industrial` | a working hull: exposed services, corrugation, radiators, safety-yellow paint on its edges |
-| `armoured` | flat plate, a belt down every straight edge, sensor blisters |
-| `civilian` | a private yacht's: pale satin paint, a cobalt livery rail, lit cabin windows |
-| `salvage` | rusted plate, mismatched patches, weld beads, a lashed drum, a whip antenna |
-| `scrap` | dark red-brown plate, steel patches, chains, armour tiles and tally marks, built from `salvage` and `armoured` pieces. The Raider wears it |
-| `patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `armoured`, `civilian` and `station` pieces. The Patrol Picket wears it |
-| `station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
+| `base/industrial` | a working hull: exposed services, corrugation, radiators, safety-yellow paint on its edges |
+| `base/armoured` | flat plate, a belt down every straight edge, sensor blisters |
+| `base/civilian` | a private yacht's: pale satin paint, a cobalt livery rail, lit cabin windows |
+| `base/salvage` | rusted plate, mismatched patches, weld beads, a lashed drum, a whip antenna |
+| `base/scrap` | dark red-brown plate, steel patches, chains, armour tiles and tally marks, built from `base/salvage` and `base/armoured` pieces. The Raider wears it |
+| `base/patrol` | slate plate, a cobalt stripe, a belt, a sensor blister and red beacons, built from `base/armoured`, `base/civilian` and `base/station` pieces. The Patrol Picket wears it |
+| `base/station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
 
-A ship names one with `style: Some("<id>")` beside `skin: true` on its
-[design](../ships/#the-design). A mod declaring
-a `Style` with the same id replaces that look everywhere; a new id is a new look.
-See [Ship skin styles](../styles/).
+A ship or station blueprint names no style. A spawn can set
+`look = { style = "base/industrial" }`. A start role or faction profile role
+names a style with `style = <id>`. A mod declaring a `Style` with the same id
+replaces that look everywhere; a new id is a new look. See
+[Ship skin styles](../styles/).
 
-Open-world ships wear one of these by role, intact or wrecked: civilian
-`civilian`, industrial `industrial`, scavenger `salvage`, armored `armoured`.
-Overlay the id to restyle them. The open world does not start if one of these
-ids is missing.
+Open-world ships wear the style their faction profile names for their role,
+intact or wrecked. Every base profile names civilian `base/civilian`,
+industrial `base/industrial`, scavenger `base/salvage`, armored
+`base/armoured` and station `base/station`. Overlay the id to restyle them.
+The open world does not start if a profile names a style that no content
+declares.
 
 ### Modelled ship parts (not base content)
 
@@ -127,30 +133,30 @@ carries under its own `gltf/parts/`. Those ids resolve only where The Ledger is
 installed; nothing in base references them.
 
 Turret MOUNTS are not prototypes either, in base or in a mod. A hull names where
-a gun goes; the gun is `pdc_kinetic_turret_section`, seated on the face it stands
+a gun goes; the gun is `base/pdc_kinetic_turret_section`, seated on the face it stands
 on, and a scavenger-grade craft flies the SAME gun with a
-`patch: (health: Some(60.0))` on the mount.
+`patch = { health = 60 }` on the mount.
 
 ## Scenario ids
 
-What `NextScenario((scenario_id: ...))`, a `Campaign` member list, and the
-Scenarios picker can target. Only a [`role: Chapter`](../scenarios/#roles)
+What `next_scenario(scenario_id = ...)`, a `Campaign` member list, and the
+Scenarios picker can target. Only a [`role = chapter`](../scenarios/#roles)
 scenario is a picker row; a backdrop or a practice range stays off it but is
 still launchable by id.
 
 | id | display name | in the picker | what it is |
 |---|---|---|---|
-| `open_world` | Open World | no | the New Game start (`world: Generated((seed: None, bounds: None, extent: Unbounded))`): the picked [start role](../start-roles/)'s ship, spawned by `SpawnStartRole` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
-| `tutorial` | Basic Training | yes | the first-flight course: the Fleet gunnery range, a qualification card read over the radio |
-| `season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: thread a working lane on RCS, come about on a stranded ship, and dock to take three people off |
-| `menu_waystation` | Waystation Traffic | no | menu backdrop: hauler convoy; done after a 150 s rotation limit |
-| `menu_gauntlet` | Torpedo Gauntlet | no | menu backdrop: a doomed point-defense stand; done when the stand falls |
-| `menu_weave` | Asteroid Weave | no | menu backdrop: waypoint run through a dense rock band; done after a 150 s rotation limit |
-| `menu_duel` | Duel Cycle | no | menu backdrop: a duel ended by a siege torpedo; done when the victor is erased |
-| `drill_momentum` | Momentum Range | no | practice range: two marks and no flight computer |
-| `drill_stop` | STOP Range | no | practice range: one mark, and room to overshoot it |
-| `drill_autopilot` | Autopilot Range | no | practice range: a rock to fly out to, and a mark to come home to |
-| `drill_gunnery` | Gunnery Range | no | practice range: five hulks on the line, and none of them answer |
+| `base/open_world` | Open World | no | the New Game start (`world = generated(seed = none, bounds = none, extent = unbounded)`): the picked [start role](../start-roles/)'s ship, spawned by `spawn_start_role` docked at the starting station - the nearest allied station to the origin of the world generated from the seed the player picks |
+| `base/tutorial` | Basic Training | yes | the first-flight course: the Fleet gunnery range, a qualification card read over the radio |
+| `base/season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: thread a working lane on RCS, come about on a stranded ship, and dock to take three people off |
+| `base/menu_waystation` | Waystation Traffic | no | menu backdrop: hauler convoy; done after a 150 s rotation limit |
+| `base/menu_gauntlet` | Torpedo Gauntlet | no | menu backdrop: a doomed point-defense stand; done when the stand falls |
+| `base/menu_weave` | Asteroid Weave | no | menu backdrop: waypoint run through a dense rock band; done after a 150 s rotation limit |
+| `base/menu_duel` | Duel Cycle | no | menu backdrop: a duel ended by a siege torpedo; done when the victor is erased |
+| `base/drill_momentum` | Momentum Range | no | practice range: two marks and no flight computer |
+| `base/drill_stop` | STOP Range | no | practice range: one mark, and room to overshoot it |
+| `base/drill_autopilot` | Autopilot Range | no | practice range: a rock to fly out to, and a mark to come home to |
+| `base/drill_gunnery` | Gunnery Range | no | practice range: five hulks on the line, and none of them answer |
 
 The four `drill_*` ranges belong to the handbook: each is reached from the
 Practice button of the [lessons](../lessons/) that name it, and from nowhere
@@ -161,7 +167,7 @@ The base bundle ships ONE campaign, in
 
 | id | header | chapters |
 |---|---|---|
-| `season_one` | Season 1 | `season_one_chapter_one` |
+| `season_one` | Season 1 | `base/season_one_chapter_one` |
 
 A campaign is a list, not a container: every chapter it names is also an
 ordinary picker row that can be launched on its own, and what the campaign adds
@@ -169,10 +175,11 @@ is the order they are meant to be flown in and the header the Scenarios board
 draws them under. A mod may add its own campaigns, or replace `season_one` by
 reusing its id - see [Campaigns](../campaigns/).
 
-There are no other content kinds - a content file holds `Section`, `Scenario`,
-`Campaign`, `Ship`, `Station`, `StartRole`, `Style`, `Palette`, `Lesson`,
-`UiTheme`, `Item`, `PriceTable`, `TradeProfile`, `Recipe`, `Consumable`,
-`ResearchPack`, `ResearchNode`, `Encounter` and `MusicTrack` items only (the base songs are in
+There are no other content kinds. A `.nova` file holds the gameplay
+declarations listed in [Mod files](../mod-files/#content-files); a
+`*.content.ron` file holds `SectionPresentation`, `AsteroidPresentation`,
+`ShipPresentation`, `Style`, `Campaign`, `Lesson`, `UiTheme` and `MusicTrack`
+items only (the base songs are in
 [Mod files](../mod-files/#music-tracks), the base research tree in
 [Research for mods](../research/#base-tree));
 factions are not content, and neither is impact audio, a comms channel or the
@@ -181,9 +188,18 @@ ship ids are tabled in [Ships](../ships/#base-ships), the start role ids in
 [Start roles](../start-roles/#base-start-roles), the style ids
 [above](#skin-styles), the theme ids [below](#ui-theme-ids).
 
-New Game is base-owned: `new_game_scenario: Some("open_world")` in
+New Game is base-owned: `new_game_scenario: Some("base/open_world")` in
 `assets/base/base.bundle.ron` is honored only from the base bundle; a mod
-declaring it is warned and ignored.
+declaring it is warned and ignored. Basic Training is base-owned the same way:
+`training_scenario: Some("base/tutorial")`.
+
+The rock defaults are base-owned too. `rock_designs` names one asteroid for
+each natural kind, `base/rock`, `base/metal`, `base/ice` and `base/carbon`.
+The open-world generator and the editor's stock rocks use them. Each id must
+be a `.nova` asteroid of its kind, or the load refuses the defaults and no
+generated world starts. A mod changes a default by overriding the named
+asteroid with the same kind. A mod may add other asteroids of any kind; they
+appear only where content names them.
 
 ## UI theme ids
 
@@ -328,36 +344,18 @@ the upload itself is fatal.
 
 ## The overlay rule
 
-How a mod item interacts with this catalog (implemented in
-`crates/nova_assets/src/merge.rs`, with `Item`, `ResearchPack` and
-`ResearchNode` collision checks in
-`crates/nova_assets/src/items.rs`):
+A mod overrides a base gameplay declaration by declaring the same
+`base/<name>` id and kind in `.nova`; base counts as a dependency of every
+mod. The override replaces the whole declaration: it is not a field-level
+patch, so restate every field you want to keep. A new id in your own
+namespace adds alongside the catalog. The full rule and its faults are in
+[Mod files](../mod-files/#overlay-behavior) (`compile_world` in
+`crates/nova_lang`, which `crates/nova_assets/src/merge.rs` runs at load).
 
-- The matching key is the id string per kind - `Section` matches on
-  `base.id`; `Scenario`, `Campaign`, `Ship`, `Station`, `StartRole`, `Style`,
-  `Lesson`, `UiTheme`, `Item`, `TradeProfile`, `Recipe`, `Encounter` and
-  `ResearchNode` on `id`; `Consumable` and `ResearchPack` on `item`. There is one
-  `PriceTable`: a later bundle's table replaces it whole. Names and file paths
-  never participate.
-- Same id as base (or an earlier bundle) = REPLACE, whole item. It is not a
-  field-level patch: an overlay must restate every field it wants to keep.
-  `Item`, `ResearchPack` and `ResearchNode` replacement requires a one-way
-  dependency chain from the replacing pack to the original, directly or
-  through other packs. Base counts as a dependency of every mod. Sections
-  and research nodes replace in place, so the editor palette order and the
-  Research pane rows are kept.
-- New id = ADD alongside the catalog. Prefix your own ids with your mod's
-  name (`example_*` in the shipped example mod) so they cannot collide.
-- Same id twice within ONE bundle = a conflict: for kinds other than `Item`,
-  the first definition is kept and the duplicate is skipped and logged. A
-  duplicate `Item` id refuses the defining pack.
-- Merge order is catalog order (base first), then downloaded mods, then a
-  topological pass so a dependency merges before its dependents. For kinds
-  other than `Item`, the last independent mod defining an id wins. For `Item`,
-  only a dependent pack may replace the whole item. Two unrelated packs, or
-  two packs in a dependency cycle, defining the same item id are both refused
-  regardless of load order. Their dependent packs are refused too; a base
-  refusal stops loading.
+A RON asset item (a presentation, style, campaign, lesson, UI theme or music
+track) with a base id replaces that whole item. A section, asteroid or ship
+presentation resolves in dependency order
+(`crates/nova_assets/src/merge/overrides.rs`).
 
 ## See the source
 
@@ -366,12 +364,19 @@ The builders behind this page live under
 prototypes, one module per family (`hull`, `controller`, `thruster`, `turret`,
 `torpedo_bay`, `railgun`, `docking_port`), `styles.rs` the
 skin styles, `ships/` owns the block hulls,
-`scenarios/` groups the training range and the main-menu backdrops,
+`scenarios/` groups the training range and the main-menu backdrops
+(generated into `assets/base/scenarios/*.nova`),
 `lessons.rs` owns the handbook screens, `start_roles.rs` owns the New Game
-start roles (generated into `assets/base/roles/base.content.ron`), and
+start roles (generated into `assets/base/roles/base.nova`), and
 `items.rs` owns the item catalog (generated into
-`assets/base/items/base.content.ron`). The two UI themes are
+`assets/base/items/base.nova`), `events.rs` owns the global handlers
+(generated into `assets/base/events/base.nova`), and the recipes, research
+tree, Hull pane repair and repair kit are generated into
+`assets/base/{recipes,research,repairs}/base.nova`. A section's gameplay is
+generated into `assets/base/sections/base.nova` and its meshes, sounds and
+rig into the `SectionPresentation` rows of
+`assets/base/sections/base.content.ron`. The two UI themes are
 built one level down, in `crates/nova_ui/src/theme/base.rs`, beside their
-format. If this page and the generated RON ever disagree, the RON is the
-truth and this page has a bug - the `content_ron_parity` test pins the RON to
+format. If this page and the generated files ever disagree, the files are
+the truth and this page has a bug - the `content_ron_parity` test pins them to
 the builders.

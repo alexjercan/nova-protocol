@@ -141,7 +141,7 @@ struct Cli;
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as: the scavenger's salvage hauler has
 /// the largest start hold, so it takes the most recipe parts.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// The player's balance once docked: above the station's own price, which
 /// counts the station's balance twice.
 const PLAYER_CREDITS: u32 = 50_000_000;
@@ -151,10 +151,10 @@ const STATION_CREDITS: u32 = 1_000_000;
 const PARTS_PER_ITEM: u32 = 4;
 /// The three-cell intake the walk aims into the docked station. `nova_ship`
 /// exports no id for it: fixture ids stay local.
-const CARGO_INTAKE_SECTION_ID: &str = "cargo_intake_section";
+const CARGO_INTAKE_SECTION_ID: &str = "base/cargo_intake_section";
 /// The parts the walk takes from the Catalogue, whose blueprints
 /// [`set_the_fixture`] gives. The sandbox picks a station that builds both.
-const WALK_PARTS: [&str; 2] = [PDC_KINETIC_TURRET_SECTION_ID, CARGO_INTAKE_SECTION_ID];
+const WALK_PARTS: [&str; 2] = ["base/pdc_kinetic_turret_section", CARGO_INTAKE_SECTION_ID];
 /// How far from the station the player parks before the berth.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 fn main() -> bevy::app::AppExit {
@@ -241,10 +241,10 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -258,10 +258,10 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
+        &rocks,
     )
     .unwrap_or_else(|refusal| panic!("station sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     info!("station sandbox: the start docks at '{}'", session.start.id);
@@ -569,9 +569,9 @@ fn set_the_fixture(world: &mut World, player: Entity) {
     world.resource_mut::<PlayerResearch>().done.extend(nodes);
     let items = world.resource::<GameItems>().clone();
     let parts: std::collections::BTreeSet<ItemDesignId> = world
-        .resource::<GameSections>()
-        .iter()
-        .flat_map(|section| section.base.build.parts.keys().cloned())
+        .resource::<GameRecipes>()
+        .section_recipes()
+        .flat_map(|(_, recipe)| recipe.inputs.iter().map(|(item, _)| item.clone()))
         .collect();
     let mut given: Vec<(ItemDesignId, u32)> = Vec::new();
     if let Some(mut hold) = world.get_mut::<ShipInventory>(player) {
@@ -1004,7 +1004,7 @@ mod smoke {
     /// The tooltip of the disabled Remove on the port the dock holds by.
     const DOCKED_PORT_REASON: &str = "Docked port";
     /// The catalog ID of the salvage hauler's mining beam.
-    const MINING_BEAM_PROTOTYPE: &str = "mining_beam_section";
+    const MINING_BEAM_PROTOTYPE: &str = "base/mining_beam_section";
     /// The tooltip of the disabled Remove on a section the ship hangs from.
     const SPLIT_REASON: &str = "Splits ship";
     /// The PNG of the Catalogue open on the kinetic PDC's category.
@@ -1137,7 +1137,7 @@ mod smoke {
     /// Where the placed kinetic PDC stands, once the add selected it.
     fn placed_position(world: &World) -> Option<Vec3> {
         let section = world.resource::<HullRuntime>().selected()?;
-        if built_part(world, section).as_deref() != Some(PDC_KINETIC_TURRET_SECTION_ID) {
+        if built_part(world, section).as_deref() != Some("base/pdc_kinetic_turret_section") {
             return None;
         }
         design_position(world, section)
@@ -1918,14 +1918,29 @@ mod smoke {
     }
 
     /// The live section `section`'s design prototype and its recipe.
-    fn built(world: &World, section: Entity) -> Option<(String, BuildRecipe)> {
+    fn built(world: &World, section: Entity) -> Option<(&str, StripTarget<'_>)> {
         let id = &world.get::<EntityId>(section)?.0;
-        let design = world
+        let base = &world
             .get::<ShipDesignSections>(player_root(world)?)?
-            .get(id)?;
+            .get(id)?
+            .config
+            .base;
+        let inputs = world
+            .resource::<GameRecipes>()
+            .section_recipe(&base.id)?
+            .inputs
+            .as_slice();
+        let strip_yield = base
+            .strip_yield
+            .unwrap_or_else(|| world.resource::<GameSalvageConsts>().0.default_strip_yield as f32);
         Some((
-            design.config.base.id.clone(),
-            design.config.base.build.clone(),
+            &base.id,
+            StripTarget {
+                inputs,
+                strip_yield,
+                strip_keep: base.strip_keep.as_ref(),
+                health_share: integrity(world, section),
+            },
         ))
     }
 
@@ -1946,8 +1961,9 @@ mod smoke {
         let (_, recipe) = built(world, selected).expect("station sandbox: a design section");
         let items = world.resource::<GameItems>();
         recipe
-            .strip_parts_at(integrity(world, selected))
-            .map(|(item, count)| (items.design(item).name.clone(), count))
+            .parts()
+            .into_iter()
+            .map(|(item, count)| (items.design(&item).name.clone(), count))
             .collect()
     }
 
@@ -2153,7 +2169,7 @@ mod smoke {
         let card = shown.card.expect("a card");
         let player = player_root(world).expect("the player ship is live");
         let items = world.resource::<GameItems>();
-        let ration = ItemDesignId::from("Rations");
+        let ration = ItemDesignId::from("base/Rations");
         let hold = world.get::<ShipInventory>(player).expect("a hold");
         let filler = hold.free_g(items) / items.design(&ration).mass_g;
         let items = items.clone();
@@ -2180,11 +2196,11 @@ mod smoke {
         let (_, recipe) = selected
             .and_then(|selected| built(world, selected))
             .expect("station sandbox: a design section");
-        let share = integrity(world, selected.expect("a selection"));
         let items = world.resource::<GameItems>();
         let need: u64 = recipe
-            .strip_parts_at(share)
-            .map(|(item, count)| u64::from(items.design(item).mass_g) * u64::from(count))
+            .parts()
+            .into_iter()
+            .map(|(item, count)| u64::from(items.design(&item).mass_g) * u64::from(count))
             .sum();
         let hold = player_root(world)
             .and_then(|player| world.get::<ShipInventory>(player))
@@ -2204,7 +2220,7 @@ mod smoke {
             world
                 .get_mut::<ShipInventory>(player)
                 .expect("a hold")
-                .remove(&ItemDesignId::from("Rations"), filler);
+                .remove(&ItemDesignId::from("base/Rations"), filler);
         }
     }
 
@@ -2387,7 +2403,7 @@ mod smoke {
     }
 
     fn first_thruster_built(world: &World) -> Option<Entity> {
-        first_of(world, BASIC_THRUSTER_SECTION_ID)
+        first_of(world, "base/basic_thruster_section")
     }
 
     fn first_mining_beam(world: &World) -> Option<Entity> {
@@ -2456,7 +2472,7 @@ mod smoke {
             .resource::<HullRuntime>()
             .selected()
             .is_some_and(|selected| {
-                built(world, selected).is_some_and(|(id, _)| id == LIGHT_HULL_SECTION_ID)
+                built(world, selected).is_some_and(|(id, _)| id == "base/light_hull_section")
                     && integrity(world, selected) >= 1.0
                     && may_come_off(world, true)
             })
@@ -2478,8 +2494,8 @@ mod smoke {
     /// card shows; restored, a full hold refuses it; and, the hold emptied, a
     /// click on Remove delivers the panel.
     fn remove_cases(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let script = kept_part_card(script, "thruster", first_thruster_built, "Nozzle");
-        let script = kept_part_card(script, "beam", first_mining_beam, "Capacitor")
+        let script = kept_part_card(script, "thruster", first_thruster_built, "base/Nozzle");
+        let script = kept_part_card(script, "beam", first_mining_beam, "base/Capacitor")
             .step("station sandbox: cycle to a whole light hull that may come off")
             .each(tap_while("viewer_next", |world| {
                 !whole_light_hull_selected(world)
@@ -2496,7 +2512,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 assert!(whole_light_hull_selected(world));
                 assert_remove_card(world);
-                let panel = ItemDesignId::from("Panel");
+                let panel = ItemDesignId::from("base/Panel");
                 let verdict = world
                     .resource::<HullRuntime>()
                     .delete_verdict()
@@ -2627,7 +2643,7 @@ mod smoke {
                 let player = player_root(world).expect("the player ship is live");
                 let hold = world.get::<ShipInventory>(player).expect("a hold").clone();
                 let items = world.resource::<GameItems>().clone();
-                let panel = ItemDesignId::from("Panel");
+                let panel = ItemDesignId::from("base/Panel");
                 let mut wanted = before.hold.clone();
                 wanted.add(&items, &panel, 1);
                 assert_eq!(hold, wanted, "the hold gains exactly one panel");
@@ -3338,7 +3354,7 @@ mod smoke {
             .add();
         let script = take_the_part(
             script,
-            PDC_KINETIC_TURRET_SECTION_ID,
+            "base/pdc_kinetic_turret_section",
             Some(CATALOGUE_ALL_SHOT),
             CATALOGUE_SHOT,
         );

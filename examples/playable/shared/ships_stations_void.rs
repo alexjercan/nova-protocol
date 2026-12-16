@@ -24,8 +24,8 @@
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
 //!   [`SHOP_CREDITS`];
 //! - once its books are open, HOME's first slot runs [`HOME_RECIPE`] and keeps
-//!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Salvaged
-//!   parts on it. The Home Hauler takes a Trade run with Iron ore aboard and
+//!   [`HOME_KEEP`]: Iron ore over its target, Hull plate under it, Frame
+//!   on it. The Home Hauler takes a Trade run with Iron ore aboard and
 //!   SHOP takes a civilization's market, so the hauler flies to SHOP to sell;
 //!   the Home Lighter takes a Patrol run round HOME. Both stations hold the
 //!   waystation's authored research: the T1 and T2 spine, no weapon branch
@@ -91,7 +91,7 @@ const SHOP_OFFER_AT: [Meters3; 2] = [
 const GUARD_AT: Meters3 = Meters3::new(500.0, 300.0, 0.0);
 
 /// The catalog hull every worker flies.
-pub const WORKER_HULL: &str = "light_freighter";
+pub const WORKER_HULL: &str = "base/light_freighter";
 
 /// The balances.
 pub const PLAYER_CREDITS: u32 = 50_000_000;
@@ -102,37 +102,41 @@ pub const SHOP_CREDITS: u32 = 5_000;
 pub const OUTPOST_CREDITS: u32 = 90;
 
 /// OUTPOST's hold.
-const OUTPOST_STOCK: [(&str, u32); 2] = [("CarbonOre", 12), ("Rations", 6)];
+const OUTPOST_STOCK: [(&str, u32); 2] = [("base/CarbonOre", 12), ("base/Rations", 6)];
 
 /// The catalog hulls of the extra SHOP workers and the Shop Guard.
-const SHOP_OFFER_HULLS: [&str; 2] = ["mining_tug", "patrol_picket"];
-const GUARD_HULL: &str = "patrol_picket";
+const SHOP_OFFER_HULLS: [&str; 2] = ["base/mining_tug", "base/patrol_picket"];
+const GUARD_HULL: &str = "base/patrol_picket";
 
 /// SHOP's hold: its market, and the stock that comes with a station buy.
 const SHOP_STOCK: [(&str, u32); 4] = [
-    ("Rations", 40),
-    ("HullPlate", 12),
-    ("IronOre", 30),
-    ("Frame", 8),
+    ("base/Rations", 40),
+    ("base/HullPlate", 12),
+    ("base/IronOre", 30),
+    ("base/Frame", 8),
 ];
 
 /// HOME's hold.
 const HOME_STOCK: [(&str, u32); 5] = [
-    ("IronOre", 60),
-    ("CarbonOre", 20),
-    ("Graphite", 3),
-    ("Frame", 20),
-    ("HullPlate", 4),
+    ("base/IronOre", 60),
+    ("base/CarbonOre", 20),
+    ("base/Graphite", 3),
+    ("base/Frame", 20),
+    ("base/HullPlate", 4),
 ];
 
 /// The recipe HOME's first slot runs.
 pub const HOME_RECIPE: &str = "base/graphite";
 
 /// HOME's keep targets: over, under and on what it holds.
-pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("Frame", 20)];
+pub const HOME_KEEP: [(&str, u32); 3] = [
+    ("base/IronOre", 40),
+    ("base/HullPlate", 30),
+    ("base/Frame", 20),
+];
 
 /// What the Home Hauler carries to sell.
-const HAULER_CARGO: (&str, u32) = ("IronOre", 10);
+const HAULER_CARGO: (&str, u32) = ("base/IronOre", 10);
 
 /// Objects an including example spawns with the void, beside the base
 /// cast. The staging gives them no id, side or run.
@@ -221,23 +225,29 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The waystation with `stock` in its hold and `credits`.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("ships stations void: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = station_void::stock(stock);
-    design.credits = credits;
-    design
+/// The shipped waystation with `stock` in its hold and `credits`.
+fn waystation(
+    id: &str,
+    name: &str,
+    at: Meters3,
+    stock: &[(&str, u32)],
+    credits: u32,
+) -> ScenarioObjectConfig {
+    station_void::station(
+        id,
+        name,
+        at,
+        StationDesignSource::Prototype("base/block_waystation".into()),
+        station_void::waystation_spawn::ADVANCEMENT,
+        station_void::stock(stock),
+        credits,
+    )
 }
 
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
     cast: Res<Cast>,
     extras: Option<Res<VoidExtras>>,
 ) {
@@ -258,18 +268,8 @@ fn load_the_void(
     };
     let worker = |id: &str, name: &str, at: Meters3| worker_of(id, name, at, WORKER_HULL);
     let mut objects = vec![
-        station_void::station(
-            SHOP_ID,
-            "SHOP",
-            SHOP_AT,
-            StationDesignSource::Inline(waystation(&stations, &SHOP_STOCK, SHOP_CREDITS)),
-        ),
-        station_void::station(
-            HOME_ID,
-            "HOME",
-            HOME_AT,
-            StationDesignSource::Inline(waystation(&stations, &HOME_STOCK, HOME_CREDITS)),
-        ),
+        waystation(SHOP_ID, "SHOP", SHOP_AT, &SHOP_STOCK, SHOP_CREDITS),
+        waystation(HOME_ID, "HOME", HOME_AT, &HOME_STOCK, HOME_CREDITS),
         worker(SHOP_WORKER_ID, "Shop Hauler", SHOP_WORKER_AT),
         worker(HOME_WORKER_IDS[0], "Home Hauler", HOME_WORKER_AT[0]),
         worker(HOME_WORKER_IDS[1], "Home Lighter", HOME_WORKER_AT[1]),
@@ -279,6 +279,7 @@ fn load_the_void(
             station_void::tender_berth(SHOP_AT),
             SpaceshipConfig {
                 controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+                look: ShipLook::styled("base/industrial"),
                 design: ShipDesignSource::Inline(docking_pair::tender()),
                 credits: PLAYER_CREDITS,
                 ..default()
@@ -288,11 +289,12 @@ fn load_the_void(
     let mut lit = vec![(SHOP_AT, 1.0), (HOME_AT, 1.0)];
     if cast.full {
         objects.extend([
-            station_void::station(
+            waystation(
                 OUTPOST_ID,
                 "OUTPOST",
                 OUTPOST_AT,
-                StationDesignSource::Inline(waystation(&stations, &OUTPOST_STOCK, OUTPOST_CREDITS)),
+                &OUTPOST_STOCK,
+                OUTPOST_CREDITS,
             ),
             worker(OUTPOST_WORKER_ID, "Outpost Picket", OUTPOST_WORKER_AT),
             worker_of(
@@ -371,7 +373,6 @@ fn market() -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 

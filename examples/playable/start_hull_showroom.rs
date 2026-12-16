@@ -14,7 +14,7 @@
 //!
 //! ```text
 //! nix develop --command cargo run --example start_hull_showroom --features debug
-//! nix develop --command cargo run --example start_hull_showroom --features debug -- --ship raider
+//! nix develop --command cargo run --example start_hull_showroom --features debug -- --ship base/raider
 //! ```
 //!
 //! The diagnostics (`F3`) name the hull on stage, the style it wears and the
@@ -22,7 +22,7 @@
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk stands each hull in turn, checks
 //! that it carries greeble pieces and that the six hulls wear six styles, and
-//! shoots `start-hull-<id>.png` with `NOVA_CAPTURE=1`. Unset, no walk and no
+//! shoots `start-hull-<name>.png` with `NOVA_CAPTURE=1`. Unset, no walk and no
 //! deadline run.
 
 #[path = "../screenshots/shared/kit.rs"]
@@ -39,19 +39,19 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(about = "The six start hulls, one at a time, up close", long_about = None)]
 struct Cli {
     /// The start hull to stand first.
-    #[arg(long, default_value = "mining_tug")]
+    #[arg(long, default_value = "base/mining_tug")]
     ship: String,
 }
 
 /// The start hulls, in the order the keys `1` to `6` pick them, each with
 /// the scale of its eye offset.
 const HULLS: [(&str, f32); 6] = [
-    ("mining_tug", 1.0),
-    ("salvage_hauler", 1.0),
-    ("light_freighter", 1.0),
-    ("interceptor", 0.9),
-    ("raider", 0.9),
-    ("patrol_picket", 0.8),
+    ("base/mining_tug", 1.0),
+    ("base/salvage_hauler", 1.0),
+    ("base/light_freighter", 1.0),
+    ("base/interceptor", 0.9),
+    ("base/raider", 0.9),
+    ("base/patrol_picket", 0.8),
 ];
 
 /// The keys that pick a hull, in [`HULLS`] order.
@@ -326,7 +326,7 @@ mod smoke {
                 staged.pieces
             );
             world.get_resource_or_init::<Worn>().0.push(style);
-            shoot(world, &format!("start-hull-{id}.png"));
+            shoot(world, &format!("start-hull-{}.png", local_name(id)));
         }
     }
 
@@ -353,7 +353,7 @@ mod smoke {
             .deadline(SETUP_SECS)
             .add();
         for (hull, (id, _)) in HULLS.into_iter().enumerate() {
-            let shot = format!("start-hull-{id}.png");
+            let shot = format!("start-hull-{}.png", local_name(id));
             script = script
                 .step(format!("start hull showroom: stand {id}"))
                 .on_enter(stand(hull))
@@ -374,4 +374,9 @@ mod smoke {
             .on_enter(assert_six_styles)
             .add()
     }
+}
+
+/// The id without its namespace, so a shot keeps one flat file name.
+fn local_name(id: &str) -> &str {
+    id.rsplit('/').next().unwrap_or(id)
 }

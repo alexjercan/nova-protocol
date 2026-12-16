@@ -21,7 +21,7 @@
 //! from the loaded catalog, and refuses a
 //! catalog that changes under it; the content lint and the `world_ships`
 //! debug example build their own. [`generate_ship`] lays out one ship from a
-//! snapshot and [`generate_wreck`] ruins that same ship. [`plan_ship`] picks
+//! snapshot and [`generate_wreck`] ruins that same ship. The sector planner picks
 //! the civilization and role of one planned hull, lays it out from the pinned
 //! snapshot, and poses it: every ship a sector holds comes from it, and the
 //! example-owned clustered world lays its hulls out through it too.
@@ -54,19 +54,19 @@ use bevy::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
-    Chart, ClockFreeze, GameConsumables, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock,
-    RefurbishmentJob, StationVisits,
+    Chart, ClockFreeze, GameCargoTables, GameItems, GameRecipes, GameResearchTree, JobPostings,
+    Jobs, PauseStates, PlayerSpaceshipMarker, PresentationClock, RefurbishmentJob, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
-    ScenarioWorldType,
+    RockDesigns, ScenarioWorldType,
 };
 use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
     RepairJobSystems, RescueSystems, ShipAudioSystems, SpaceshipTargetingSystems,
 };
+use nova_sound::prelude::MusicDeckSystems;
 use nova_world::prelude::*;
 
 mod build_doctrine;
@@ -115,14 +115,14 @@ pub use crate::save::{
     SavedChartMark, SavedChartMarkType, SavedComponentLock, SavedControlledShip,
     SavedControlledType, SavedControls, SavedCraftPane, SavedDock, SavedDockForecast,
     SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet, SavedFleetAutopilot,
-    SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane, SavedInterface,
-    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-    SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine,
-    SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane,
-    SavedResearchPane, SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
+    SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane, SavedHullSectionCodes,
+    SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
+    SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType,
+    SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective,
+    SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer,
+    SavedProductionPane, SavedResearchPane, SavedShipAutopilot, SavedShipCombat,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType,
+    SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
     SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
     WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeCoverMarker,
     WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
@@ -131,8 +131,8 @@ pub use crate::save::{
 pub use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
     civilizations::{
-        role_style_id, Civilization, CivilizationField, CivilizationReach, CivilizationStatusType,
-        LAWFUL_SHARE, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS,
+        Civilization, CivilizationField, CivilizationReach, CivilizationStatusType, LAWFUL_SHARE,
+        RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS,
     },
     clusters::{
         generated_planet_name, sector_clusters, station_worker_distance, ClusterSummary,
@@ -144,7 +144,6 @@ pub use crate::{
     },
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
     fleet_orders::{run_fleet_order, FleetOrderCommand, FleetOrderType, FLEET_HOLD_KEY},
-    goal::{goal_progress, GoalFacts},
     hull_names::{
         apply_hull_renames, hull_name, HullNameRefusalType, HullRenameCommand,
         HullRenameTargetType, OwnedHulls, HULL_NAME_MAX_CHARS,
@@ -162,8 +161,7 @@ pub use crate::{
     },
     rescue::{find_rescue_station, RescueStation},
     sector_ships::{
-        plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
-        PlannedShip,
+        ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot, PlannedShip,
     },
     sector_stations::station_count,
     ship_layout::{
@@ -179,8 +177,8 @@ pub use crate::{
     station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
     station_layout::{
         generate_station, generated_station, largest_visitor, station_archetype, station_ceiling,
-        station_visitor, StationArchetypeType, StationLayout, StationLayoutConstraintType,
-        StationLayoutFailure, StationLayoutRequest,
+        station_visitor, GeneratedStation, StationArchetypeType, StationLayout,
+        StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest,
     },
     station_ledger::{
         buy_slot, finish_frozen_runs, mine_run, mine_site, ores_in_reach, patrol_run,
@@ -202,33 +200,31 @@ pub mod prelude {
     pub use super::{
         apply_hull_renames, apply_offence, ceasefire, ceasefire_cr, civilization_hostility,
         civilization_relation, count_recover_transfers, find_rescue_station, generate_ship,
-        generate_station, generate_wreck, generated_planet_name, generated_station, goal_progress,
-        hull_name, largest_visitor, mine_site, ores_in_reach, plan_ship, post_station_boards,
-        record_merit, retire_dropped_job_bodies, role_style_id, run_fleet_order, run_hail_answer,
-        run_research_command, run_station_ledger_command, sector_clusters, seeded_relation,
-        ship_ceiling, ship_stock, slot_block, start_preview, start_session, starting_station,
-        station_archetype, station_ceiling, station_count, station_visitor,
-        station_worker_distance, sync_civilization_hostility, waypoint_mark, BuildDoctrine,
-        Civilization, CivilizationField, CivilizationReach, CivilizationRelation,
-        CivilizationStatusType, ClusterSummary, CubePatternType, EncounterPlugin, EncounterSystems,
-        Environment, EnvironmentFieldType, EnvironmentFields, FieldBodies, FleetOrderCommand,
-        FleetOrderType, GoalFacts, HailAnswerRefusalType, HullLineageType, HullNameRefusalType,
-        HullRenameCommand, HullRenameTargetType, HullRoleType, HullSlot, NovaLayeredWorld,
-        NovaWorldBasePlugin, NovaWorldBaseSystems, OreRock, OwnedHulls, PlannedShip, PlayerHull,
-        ProductionSlot, RescueStation, ResearchCommand, SavedDockForecast, SectorClusters,
-        ShipDriveLayoutType, ShipLayout, ShipLayoutConstraintType, ShipLayoutFailure,
-        ShipLayoutRequest, ShipMiningType, ShipPart, ShipPartExclusionType, ShipPartFamilyType,
-        ShipPartFault, ShipPartPack, ShipPartSnapshot, ShipSpareDriveType, SlotBlockType,
-        StartPreview, StationArchetypeType, StationFleetPlugin, StationFleetSystems, StationLayout,
-        StationLayoutConstraintType, StationLayoutFailure, StationLayoutRequest, StationLedger,
-        StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites, WaypointFault,
-        WaypointPlugin, WaypointSystems, WorkerRecord, ARMOURED_STYLE_ID,
-        BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN,
-        FLEET_HOLD_KEY, HAIL_CHIP, HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID,
-        MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX,
-        OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, RELATION_ALLY_SHARE,
-        RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SALVAGE_STYLE_ID, SCRAP_STYLE_ID,
-        SIGNAL_CHIP, START_PREVIEW_REACH, STATION_STYLE_ID, TRADE_REACH,
+        generate_station, generate_wreck, generated_planet_name, generated_station, hull_name,
+        largest_visitor, mine_site, ores_in_reach, post_station_boards, record_merit,
+        retire_dropped_job_bodies, run_fleet_order, run_hail_answer, run_research_command,
+        run_station_ledger_command, sector_clusters, seeded_relation, ship_ceiling, ship_stock,
+        slot_block, start_preview, start_session, starting_station, station_archetype,
+        station_ceiling, station_count, station_visitor, station_worker_distance,
+        sync_civilization_hostility, waypoint_mark, BuildDoctrine, Civilization, CivilizationField,
+        CivilizationReach, CivilizationRelation, CivilizationStatusType, ClusterSummary,
+        CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
+        EnvironmentFields, FieldBodies, FleetOrderCommand, FleetOrderType, GeneratedStation,
+        HailAnswerRefusalType, HullLineageType, HullNameRefusalType, HullRenameCommand,
+        HullRenameTargetType, HullRoleType, HullSlot, NovaLayeredWorld, NovaWorldBasePlugin,
+        NovaWorldBaseSystems, OreRock, OwnedHulls, PlannedShip, PlayerHull, ProductionSlot,
+        RescueStation, ResearchCommand, SavedDockForecast, SectorClusters, ShipDriveLayoutType,
+        ShipLayout, ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType,
+        ShipPart, ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack,
+        ShipPartSnapshot, ShipSpareDriveType, SlotBlockType, StartPreview, StationArchetypeType,
+        StationFleetPlugin, StationFleetSystems, StationLayout, StationLayoutConstraintType,
+        StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
+        StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
+        WaypointSystems, WorkerRecord, CEASEFIRE_CR, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
+        HAULER_CRUISE, HULL_NAME_MAX_CHARS, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SECTOR_EDGE, RELATION_ALLY_SHARE,
+        RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS, SIGNAL_CHIP, START_PREVIEW_REACH,
+        TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
@@ -239,51 +235,22 @@ pub mod prelude {
         SavedChartCell, SavedChartMark, SavedChartMarkType, SavedComponentLock,
         SavedControlledShip, SavedControlledType, SavedControls, SavedCraftPane, SavedDock,
         SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet, SavedFleetAutopilot,
-        SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane, SavedInterface,
-        SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-        SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-        SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine,
-        SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane,
-        SavedResearchPane, SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType,
-        SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane,
-        SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
-        SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
-        WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeCoverMarker,
-        WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-        WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
+        SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane,
+        SavedHullSectionCodes, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
+        SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType,
+        SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType,
+        SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType,
+        SavedPlayer, SavedProductionPane, SavedResearchPane, SavedShipAutopilot, SavedShipCombat,
+        SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder,
+        SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth,
+        SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+        SavedTurretAim, SavedWaypoint, WorldFolder, WorldListing, WorldLock, WorldRefusal,
+        WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
+        WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
+        WORLD_SAVE_VERSION,
     };
     pub use crate::refurbishment::{press_refurbishment, refurbishment_quote, RefurbishmentQuote};
 }
-
-/// The id of the base bootstrap New Game launches: the player's start role
-/// ship, the lights and the sky, with every sector streamed in around them.
-pub const OPEN_WORLD_SCENARIO_ID: &str = "open_world";
-
-/// The id the block-built waystation is spawned by: an unarmed plated block
-/// with a bridge on top and a docking collar off its port flank, no drive.
-/// Scenarios place it; generated worlds generate their own stations.
-pub const BLOCK_WAYSTATION_STATION_ID: &str = "block_waystation";
-
-/// The id the industrial look is named by. Industrial world ships wear it.
-pub const INDUSTRIAL_STYLE_ID: &str = "industrial";
-
-/// The id the armoured look is named by. Armored world ships wear it.
-pub const ARMOURED_STYLE_ID: &str = "armoured";
-
-/// The id the civilian look is named by. Civilian world ships wear it.
-pub const CIVILIAN_STYLE_ID: &str = "civilian";
-
-/// The id the salvage look is named by. Scavenger world ships wear it.
-pub const SALVAGE_STYLE_ID: &str = "salvage";
-
-/// The id the scrap look is named by. The raider start hull wears it.
-pub const SCRAP_STYLE_ID: &str = "scrap";
-
-/// The id the patrol look is named by. The patrol picket start hull wears it.
-pub const PATROL_STYLE_ID: &str = "patrol";
-
-/// The id the station look is named by. The ring station wears it.
-pub const STATION_STYLE_ID: &str = "station";
 
 /// The open world's cell edge.
 ///
@@ -375,11 +342,7 @@ impl Plugin for NovaWorldBasePlugin {
         // apply frame, under its hold. The dock's verb hints read the restored
         // dock there too: the comms stack and the skip prompt stand on the
         // dock row's last layout, so a row laid out from the world before the
-        // Load put them off their saved place on the first tick. The music
-        // director does not tick under a Load's hold: the save took its
-        // frame's tick, and its waits count real time, which the frames
-        // under the loading screen would add. It plays on from the restored
-        // gap and pause duck on the first tick.
+        // Load put them off their saved place on the first tick.
         app.configure_sets(
             Update,
             NovaWorldBaseSystems::Resume
@@ -387,12 +350,8 @@ impl Plugin for NovaWorldBasePlugin {
                 .before(FlightVerbHintSystems)
                 .before(MusicSystems),
         );
-        app.configure_sets(
-            Update,
-            MusicSystems.run_if(|freeze: Option<Res<ClockFreeze>>| {
-                !ClockFreeze::is_resuming(freeze.as_deref())
-            }),
-        );
+        app.configure_sets(Update, MusicSystems.run_if(world_music_frame));
+        app.configure_sets(PostUpdate, MusicDeckSystems.run_if(world_music_frame));
         // A save carries the HUD's pulse clock; the HUD advances it.
         app.init_resource::<PresentationClock>();
         app.init_resource::<Chart>();
@@ -577,6 +536,23 @@ impl Plugin for NovaWorldBasePlugin {
 
 /// Whether the live scenario declares a generated world, so the arming system
 /// runs for a fixed-seed scenario that never inserted a session.
+// The saved director and deck have already consumed the save frame's time.
+// Neither may spend time under the Load cover. On an in-place unpause, Bevy
+// gives the transition frame real time but no game time; do not spend that
+// extra frame before the first common tick. Music still runs while paused.
+fn world_music_frame(
+    freeze: Option<Res<ClockFreeze>>,
+    world: Option<Res<WorldConfig<NovaLayeredWorld>>>,
+    pause: Option<Res<State<PauseStates>>>,
+    time: Res<Time<Virtual>>,
+) -> bool {
+    !ClockFreeze::is_resuming(freeze.as_deref())
+        && !(world.is_some()
+            && time.delta().is_zero()
+            && pause
+                .is_some_and(|pause| pause.is_changed() && *pause.get() == PauseStates::Unpaused))
+}
+
 fn generated_scenario_is_live(current: Option<Res<CurrentScenario>>) -> bool {
     current.is_some_and(|current| {
         current
@@ -714,21 +690,15 @@ fn sync_open_world(world: &mut World) {
              content merge refused the catalog and logged why"
         );
     };
-    let Some(consumables) = world.get_resource::<GameConsumables>() else {
-        panic!(
-            "nova_world_base: a generated-world scenario is live with no GameConsumables; the \
-             content merge refused the catalog and logged why"
-        );
-    };
     let Some(recipes) = world.get_resource::<GameRecipes>() else {
         panic!(
             "nova_world_base: a generated-world scenario is live with no GameRecipes; the \
              content merge refused the catalog and logged why"
         );
     };
-    let Some(profiles) = world.get_resource::<GameTradeProfiles>() else {
+    let Some(cargo) = world.get_resource::<GameCargoTables>() else {
         panic!(
-            "nova_world_base: a generated-world scenario is live with no GameTradeProfiles; the \
+            "nova_world_base: a generated-world scenario is live with no GameCargoTables; the \
              content merge refused the catalog and logged why"
         );
     };
@@ -738,36 +708,45 @@ fn sync_open_world(world: &mut World) {
              content merge refused the catalog and logged why"
         );
     };
-    let armed = world.get_resource::<WorldConfig<NovaLayeredWorld>>();
-    let generator = match armed {
-        Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
-            "nova_world_base: the loaded content changed under an armed open world (catalog \
-             {:#018x} became {:#018x}); the world is generated from the catalog it armed over",
-            armed.generator.catalog().0,
-            loaded.digest.0
-        ),
-        Some(armed) => armed.generator.over(extent),
-        None => NovaLayeredWorld::from_loaded(
-            loaded,
-            styles,
-            items,
-            consumables,
-            recipes,
-            research,
-            profiles,
-            extent,
-        )
-        .unwrap_or_else(|faults| {
-            panic!(
-                "nova_world_base: the loaded content does not arm the open world:\n  {}",
-                faults
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("\n  ")
-            )
-        }),
+    let Some(rocks) = world.get_resource::<RockDesigns>() else {
+        panic!(
+            "nova_world_base: a generated-world scenario is live with no RockDesigns; the base \
+             manifest declares no rock_designs or the content merge refused them and logged why"
+        );
     };
+    let armed = world.get_resource::<WorldConfig<NovaLayeredWorld>>();
+    let generator =
+        match armed {
+            Some(armed) if armed.generator.catalog() != loaded.digest => panic!(
+                "nova_world_base: the loaded content changed under an armed open world (catalog \
+             {:#018x} became {:#018x}); the world is generated from the catalog it armed over",
+                armed.generator.catalog().0,
+                loaded.digest.0
+            ),
+            Some(armed) if armed.generator.rocks() != rocks => panic!(
+            "nova_world_base: the rock designs changed under an armed open world; the world is \
+             generated from the designs it armed with"
+        ),
+            Some(armed) => armed.generator.over(extent),
+            None => {
+                let generator =
+                    NovaLayeredWorld::from_loaded(
+                        loaded, styles, items, recipes, research, cargo, rocks, extent,
+                    )
+                    .unwrap_or_else(|faults| {
+                        panic!(
+                    "nova_world_base: the loaded content does not arm the open world:\n  {}",
+                    faults.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n  ")
+                )
+                    });
+                #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+                let generator = match world.get_resource::<test_support::FixtureCargo>() {
+                    Some(input) => input.clone().install(generator),
+                    None => generator,
+                };
+                generator
+            }
+        };
     let config = WorldConfig {
         seed,
         sector_edge: OPEN_WORLD_SECTOR_EDGE,

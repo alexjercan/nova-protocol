@@ -50,14 +50,15 @@ pub mod prelude {
         units::prelude::*,
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,
         CreditChangeCauseType, CreditsChangedEventInfo, DockingEventInfo, EntityId, EntityTypeName,
-        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, JobDropCauseType,
-        JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo, MinedEventInfo,
-        OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent,
-        OnCombatLockEndEvent, OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent,
-        OnDefeatedEventInfo, OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent,
-        OnEnterEventInfo, OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent,
-        OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
-        OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnJettisonedEvent, OnJobAcceptedEvent,
+        EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, ItemUsedEventInfo,
+        JobDropCauseType, JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo,
+        MinedEventInfo, OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent,
+        OnCinematicSkippedEvent, OnCombatLockEndEvent, OnCombatLockStartEvent,
+        OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo, OnDestroyedEvent,
+        OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo, OnEscortHiredEvent,
+        OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent, OnGoalStepHandedInEvent,
+        OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnInterfaceOpenedEvent,
+        OnInterfaceOpenedEventInfo, OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent,
         OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
         OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
         OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
@@ -280,6 +281,23 @@ pub struct OnDefeatedEventInfo {
     /// Type name of the defeated ship.
     #[serde(rename = "type_name")]
     pub type_name: String,
+}
+
+/// A damage pulse decreased a ship's aggregate hull health.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("ondamage")]
+#[event_info(OnHullDamageEventInfo)]
+pub struct OnHullDamageEvent;
+
+/// The damaged ship and its post-damage aggregate health.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct OnHullDamageEventInfo {
+    /// Scenario object ID.
+    pub id: String,
+    /// Scenario entity type name.
+    pub type_name: String,
+    /// Remaining health divided by the hull's pinned maximum health.
+    pub hp_fraction: f32,
 }
 
 /// Event kind fired when a scenario object is destroyed (`ondestroyed`); carries
@@ -929,8 +947,8 @@ pub const DELTA_CREDITS_FIELD_NAME: &str = "delta_cr";
 pub const CREDIT_CAUSE_FIELD_NAME: &str = "cause";
 /// Field name for the pane section code a repair named.
 pub const SECTION_FIELD_NAME: &str = "section";
-/// Field name for the kind of job a job event names: `Procure`, `Recover`,
-/// `Escort`, `Distress`, `Neutralize` or `Supply`.
+/// Field name for the kind of job a job event names: `Delivery`, `Salvage`,
+/// `Escort`, `Distress`, `Bounty` or `Supply`.
 pub const JOB_KIND_FIELD_NAME: &str = "kind";
 /// Field name for the scenario id of the station that posted a job event's
 /// job.
@@ -1055,20 +1073,21 @@ impl CreditChangeCauseType {
 /// One event per pulse that flips at least one corner: the pulse is the
 /// irrevocable mutation, and the canister it later ejects is a drop that
 /// `onpickedup` already reports. A pulse that only warms the beam or hits a
-/// barren rock fires nothing.
+/// barren rock fires nothing. It carries no `item`: the yield is the cargo
+/// the rock's `OnAsteroidMined` tables roll, not one ore.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onmined")]
 #[event_info(MinedEventInfo)]
 pub struct OnMinedEvent;
 
 /// Payload for [`OnMinedEvent`]: the asteroid that lost ore (`id`) and the
-/// ship whose beam took it (`other_id` / `other_type_name`), with the ore
-/// item id and the units carved.
+/// ship whose beam took it (`other_id` / `other_type_name`), with the
+/// corners carved and the `.nova` asteroid whose engine handlers paid them.
 ///
 /// Passive subject first, the way the docking payload names the ship docked
 /// WITH first: a handler that watches one rock filters on `id`, one that
 /// watches the miner filters on `other_id`.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Reflect)]
 pub struct MinedEventInfo {
     /// Scenario id of the asteroid that lost ore.
     #[serde(rename = "id")]
@@ -1079,12 +1098,33 @@ pub struct MinedEventInfo {
     /// Type name of the mining ship.
     #[serde(rename = "other_type_name")]
     pub other_type_name: String,
-    /// Item design id of the ore the pulse carved.
-    #[serde(rename = "item")]
-    pub item: String,
-    /// Ore units the pulse carved: one per flipped corner.
+    /// Always absent: a pulse pays rolled cargo, not one ore item, so a
+    /// filter on `item` fails closed.
+    #[serde(rename = "item", skip_serializing_if = "Option::is_none")]
+    pub item: Option<String>,
+    /// Corners the pulse flipped. Each rolls the rock's cargo tables once.
     #[serde(rename = "count")]
     pub count: u32,
+    /// The rock's `.nova` asteroid design, which its `OnAsteroidMined` engine
+    /// handlers matched. Present on every pulse.
+    #[serde(rename = "asteroid", skip_serializing_if = "Option::is_none")]
+    pub asteroid: Option<String>,
+}
+
+/// Names both optional fields: the scenario lint lists the fields an
+/// `OnMined` expression may read off a default payload, and a pulse can carry
+/// either.
+impl Default for MinedEventInfo {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            other_id: String::new(),
+            other_type_name: String::new(),
+            item: Some(String::new()),
+            count: 0,
+            asteroid: Some(String::new()),
+        }
+    }
 }
 
 /// A cargo intake took whole items from a canister into a ship's hold
@@ -1241,6 +1281,30 @@ impl Default for CreditsChangedEventInfo {
             cause: CreditChangeCauseType::Trade,
         }
     }
+}
+
+/// A ship used one consumable item and its effect started (`onitemused`).
+///
+/// One event per use that passed its checks and took the item. A refused use
+/// takes nothing and fires nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onitemused")]
+#[event_info(ItemUsedEventInfo)]
+pub struct OnItemUsedEvent;
+
+/// Payload for [`OnItemUsedEvent`]: the ship that used the item (`id` /
+/// `type_name`) and the item design id.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct ItemUsedEventInfo {
+    /// Scenario id of the ship.
+    #[serde(rename = "id")]
+    pub id: String,
+    /// Type name of that ship.
+    #[serde(rename = "type_name")]
+    pub type_name: String,
+    /// Item design id of the used item.
+    #[serde(rename = "item")]
+    pub item: String,
 }
 
 /// A Hull pane repair job fitted hull plates on a section (`onrepaired`).
@@ -1478,8 +1542,8 @@ pub struct JobEventInfo {
     /// space fires no job event.
     #[serde(rename = "id")]
     pub id: String,
-    /// The kind of job: `Procure`, `Recover`, `Escort`, `Distress`,
-    /// `Neutralize` or `Supply`.
+    /// The kind of job: `Delivery`, `Salvage`, `Escort`, `Distress`,
+    /// `Bounty` or `Supply`.
     #[serde(rename = "kind")]
     pub kind: String,
     /// Scenario id of the station that posted the job: the part of `id`
@@ -1887,7 +1951,7 @@ mod inventory_event_tests {
             other_id: "miner".to_string(),
             other_type_name: SPACESHIP_TYPE_NAME.to_string(),
             trade: ItemTradeType::Sell,
-            item: "StoneOre".to_string(),
+            item: "base/StoneOre".to_string(),
             count: 4,
             price_cr: 12,
         };

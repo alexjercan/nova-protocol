@@ -43,7 +43,7 @@ struct Cli;
 
 /// The backdrop behind the Settings panel, pinned: menu entry draws one of
 /// the shipped backdrops at random.
-const BACKDROP: &str = "menu_gauntlet";
+const BACKDROP: &str = "base/menu_gauntlet";
 
 /// The still this producer writes.
 const SHOT: &str = "news-0160-settings-presets.png";

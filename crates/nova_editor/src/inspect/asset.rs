@@ -3,16 +3,14 @@
 //! A form is the config walked by reflection, the same walk a scenario's nodes
 //! get. What reflection cannot reach is written here by hand. A section's mesh
 //! and its destroy sound are `#[reflect(ignore)]`, so they are text with a
-//! rule. A build recipe's parts, a start role's stock and a campaign's member
+//! rule. A start role's stock and a campaign's member
 //! list are list editors ([`RowValue::List`]): a row per entry, picked from
 //! the ids the mod sees. A theme's palette is the fixed colour set, drawn as a
 //! grid of swatches ([`RowValue::Palette`]).
 
 use bevy::{prelude::*, reflect::PartialReflect};
-use nova_gameplay::prelude::{
-    ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ShipInventoryStock,
-};
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
+use nova_gameplay::prelude::{ItemDesign, ItemDesignId, ShipInventoryStock};
 use nova_ship::prelude::{RenderMeshTransform, SectionCollider, SectionConfig};
 use nova_ui::theme::{UiColorType, UiPalette, UiThemeConfig};
 
@@ -66,8 +64,6 @@ impl AssetTextType {
 /// A list field of the item, edited a row at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AssetListType {
-    /// A section's build recipe: an item and a count a row.
-    Parts,
     /// A start role's kit stock: an item and a count a row.
     Stock,
     /// A campaign's member scenarios, in play order.
@@ -78,7 +74,6 @@ impl AssetListType {
     /// The undo step an edit of this list records.
     pub(crate) fn edit_label(self) -> &'static str {
         match self {
-            Self::Parts => "Edit Parts",
             Self::Stock => "Edit Stock",
             Self::Scenarios => "Edit Scenarios",
         }
@@ -86,22 +81,18 @@ impl AssetListType {
 
     /// Whether a row carries a count.
     pub(crate) fn counted(self) -> bool {
-        matches!(self, Self::Parts | Self::Stock)
+        matches!(self, Self::Stock)
     }
 
-    /// Whether `item` may stand on a row: a build recipe takes only items of
-    /// the Parts category, which is what the recipe lint holds it to.
-    pub(crate) fn takes(self, item: &Content) -> bool {
-        match (self, item) {
-            (Self::Parts, Content::Item(design)) => design.category == ItemCategoryType::Parts,
-            _ => item.kind() == self.names_kind(),
-        }
+    /// Whether `item` has the content kind the row needs.
+    pub(crate) fn takes(self, item: &AssetDraft) -> bool {
+        item.kind() == self.names_kind()
     }
 
     /// The content kind a row names.
     pub(crate) fn names_kind(self) -> &'static str {
         match self {
-            Self::Parts | Self::Stock => "item",
+            Self::Stock => "item",
             Self::Scenarios => "scenario",
         }
     }
@@ -109,7 +100,6 @@ impl AssetListType {
     /// A row's content kind with its article, for a refusal.
     pub(crate) fn noun(self) -> &'static str {
         match self {
-            Self::Parts => "a Parts item",
             Self::Stock => "an item",
             Self::Scenarios => "a scenario",
         }
@@ -118,7 +108,6 @@ impl AssetListType {
     /// What the add row says.
     pub(crate) fn add_word(self) -> &'static str {
         match self {
-            Self::Parts => "Add part",
             Self::Stock => "Add item",
             Self::Scenarios => "Add scenario",
         }
@@ -197,73 +186,78 @@ impl MeshPose {
 
 /// The part of `item` the walk runs over: a section's base, or the whole config
 /// of a form kind. `None` for a kind with no form.
-pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
+pub(crate) fn content_reflect(item: &AssetDraft) -> Option<&dyn PartialReflect> {
     Some(match item {
-        Content::Section(config) => &config.base,
-        Content::Style(config) => config,
-        Content::Palette(config) => config,
-        Content::StartRole(config) => config,
-        Content::Item(config) => config,
-        Content::PriceTable(config) => config,
-        Content::TradeProfile(config) => config,
-        Content::Recipe(config) => config,
-        Content::Consumable(config) => config,
-        Content::ResearchPack(config) => config,
-        Content::Encounter(config) => config,
-        Content::MusicTrack(config) => config,
-        Content::UiTheme(config) => config.as_ref(),
-        Content::Campaign(config) => config,
-        Content::Scenario(_)
-        | Content::Ship(_)
-        | Content::Station(_)
-        | Content::Lesson(_)
-        | Content::ResearchNode(_) => return None,
+        AssetDraft::Section(config) => &config.base,
+        AssetDraft::Style(config) => config,
+        AssetDraft::Palette(config) => config,
+        AssetDraft::StartRole(config) => config,
+        AssetDraft::Item(config) => config,
+        AssetDraft::Cargo(config) => config,
+        AssetDraft::Recipe(config) => config,
+        AssetDraft::Encounter(config) => config,
+        AssetDraft::MusicTrack(config) => config,
+        AssetDraft::UiTheme(config) => config.as_ref(),
+        AssetDraft::Campaign(config) => config,
+        AssetDraft::Scenario(_)
+        | AssetDraft::SectionPresentation(_)
+        | AssetDraft::AsteroidPresentation(_)
+        | AssetDraft::ShipPresentation(_)
+        | AssetDraft::Ship(_)
+        | AssetDraft::Station(_)
+        | AssetDraft::Lesson(_)
+        | AssetDraft::Job(_)
+        | AssetDraft::ResearchNode(_) => return None,
     })
 }
 
 /// [`content_reflect`], for writing.
-pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn PartialReflect> {
+pub(crate) fn content_reflect_mut(item: &mut AssetDraft) -> Option<&mut dyn PartialReflect> {
     Some(match item {
-        Content::Section(config) => &mut config.base,
-        Content::Style(config) => config,
-        Content::Palette(config) => config,
-        Content::StartRole(config) => config,
-        Content::Item(config) => config,
-        Content::PriceTable(config) => config,
-        Content::TradeProfile(config) => config,
-        Content::Recipe(config) => config,
-        Content::Consumable(config) => config,
-        Content::ResearchPack(config) => config,
-        Content::Encounter(config) => config,
-        Content::MusicTrack(config) => config,
-        Content::UiTheme(config) => config.as_mut(),
-        Content::Campaign(config) => config,
-        Content::Scenario(_)
-        | Content::Ship(_)
-        | Content::Station(_)
-        | Content::Lesson(_)
-        | Content::ResearchNode(_) => return None,
+        AssetDraft::Section(config) => &mut config.base,
+        AssetDraft::Style(config) => config,
+        AssetDraft::Palette(config) => config,
+        AssetDraft::StartRole(config) => config,
+        AssetDraft::Item(config) => config,
+        AssetDraft::Cargo(config) => config,
+        AssetDraft::Recipe(config) => config,
+        AssetDraft::Encounter(config) => config,
+        AssetDraft::MusicTrack(config) => config,
+        AssetDraft::UiTheme(config) => config.as_mut(),
+        AssetDraft::Campaign(config) => config,
+        AssetDraft::Scenario(_)
+        | AssetDraft::SectionPresentation(_)
+        | AssetDraft::AsteroidPresentation(_)
+        | AssetDraft::ShipPresentation(_)
+        | AssetDraft::Ship(_)
+        | AssetDraft::Station(_)
+        | AssetDraft::Lesson(_)
+        | AssetDraft::Job(_)
+        | AssetDraft::ResearchNode(_) => return None,
     })
 }
 
 /// What one field of `item` breaks against another, in the words the unit
-/// slot shows, or `None` when its fields agree. The cross-field rule of
-/// `item_faults`: a traded lot never bids above its ask, or buying and
-/// selling back would gain credits.
-pub(crate) fn form_fault(item: &Content) -> Option<String> {
+/// slot shows, or `None` when its fields agree.
+pub(crate) fn form_fault(item: &AssetDraft) -> Option<String> {
     match item {
-        Content::Item(ItemDesign {
-            market: ItemMarketType::Traded { ask_cr, bid_cr, .. },
+        AssetDraft::Item(ItemDesign {
+            target_price_cr: Some(0),
             ..
-        }) if bid_cr > ask_cr => Some(format!("bid over ask {ask_cr}")),
+        }) => Some("price must be above 0".to_string()),
+        AssetDraft::Item(ItemDesign {
+            target_price_cr: Some(_),
+            craft_only: true,
+            ..
+        }) => Some("a craft-only item has no price".to_string()),
         _ => None,
     }
 }
 
 /// A section's kind payload, for writing.
-pub(crate) fn asset_kind_mut(item: &mut Content) -> Option<&mut dyn PartialReflect> {
+pub(crate) fn asset_kind_mut(item: &mut AssetDraft) -> Option<&mut dyn PartialReflect> {
     match item {
-        Content::Section(config) => Some(section_config_mut(&mut config.kind)),
+        AssetDraft::Section(config) => Some(section_config_mut(&mut config.kind)),
         _ => None,
     }
 }
@@ -291,7 +285,7 @@ fn press_row(press: AssetPressType, label: &str, word: &str) -> InspectorRow {
 }
 
 /// The row the item's id is typed in. A rename, so it runs as a verb.
-fn id_row(item: &Content) -> InspectorRow {
+fn id_row(item: &AssetDraft) -> InspectorRow {
     InspectorRow {
         root: FieldRoot::AssetId,
         ..name_row(item.id().to_string())
@@ -311,20 +305,12 @@ fn counted_entries<'a>(stacks: impl Iterator<Item = (&'a ItemDesignId, u32)>) ->
 }
 
 /// The rows `kind` reads as on `item`.
-pub(crate) fn list_entries(item: &Content, kind: AssetListType) -> Vec<ListEntry> {
+pub(crate) fn list_entries(item: &AssetDraft, kind: AssetListType) -> Vec<ListEntry> {
     match (item, kind) {
-        (Content::Section(config), AssetListType::Parts) => counted_entries(
-            config
-                .base
-                .build
-                .parts
-                .iter()
-                .map(|(id, count)| (id, *count)),
-        ),
-        (Content::StartRole(role), AssetListType::Stock) => {
+        (AssetDraft::StartRole(role), AssetListType::Stock) => {
             counted_entries(role.kit.stock.stacks())
         }
-        (Content::Campaign(campaign), AssetListType::Scenarios) => campaign
+        (AssetDraft::Campaign(campaign), AssetListType::Scenarios) => campaign
             .scenarios
             .iter()
             .map(|id| ListEntry {
@@ -396,7 +382,7 @@ pub(crate) fn edited_entries(
 
 /// Write `entries` into `kind`'s field of `item`.
 pub(crate) fn set_list_entries(
-    item: &mut Content,
+    item: &mut AssetDraft,
     kind: AssetListType,
     entries: &[ListEntry],
 ) -> Result<(), String> {
@@ -412,13 +398,10 @@ pub(crate) fn set_list_entries(
             .collect::<Vec<_>>()
     };
     match (item, kind) {
-        (Content::Section(config), AssetListType::Parts) => {
-            config.base.build.parts = counted().into_iter().collect();
-        }
-        (Content::StartRole(role), AssetListType::Stock) => {
+        (AssetDraft::StartRole(role), AssetListType::Stock) => {
             role.kit.stock = ShipInventoryStock::new(counted());
         }
-        (Content::Campaign(campaign), AssetListType::Scenarios) => {
+        (AssetDraft::Campaign(campaign), AssetListType::Scenarios) => {
             campaign.scenarios = entries.iter().map(|entry| entry.id.clone()).collect();
         }
         _ => return Err("not a list of this item".to_string()),
@@ -427,7 +410,7 @@ pub(crate) fn set_list_entries(
 }
 
 /// The row a list field stands in.
-fn list_row(kind: AssetListType, label: &str, item: &Content) -> InspectorRow {
+fn list_row(kind: AssetListType, label: &str, item: &AssetDraft) -> InspectorRow {
     InspectorRow {
         value: RowValue::List(list_entries(item, kind)),
         ..fixed(FieldRoot::AssetList(kind), label, "")
@@ -468,20 +451,20 @@ fn reshaped(held: Option<SectionCollider>, word: &str) -> Result<Option<SectionC
 }
 
 /// What `kind`'s field reads as on `item`.
-pub(crate) fn item_text(item: &Content, kind: AssetTextType) -> String {
+pub(crate) fn item_text(item: &AssetDraft, kind: AssetTextType) -> String {
     match (item, kind) {
-        (Content::Section(config), AssetTextType::Mesh) => mesh_of(&config.kind),
-        (Content::Section(config), AssetTextType::DestroySound) => config
+        (AssetDraft::Section(config), AssetTextType::Mesh) => mesh_of(&config.kind),
+        (AssetDraft::Section(config), AssetTextType::DestroySound) => config
             .base
             .destroy_sound
             .as_ref()
             .and_then(|sound| sound.path())
             .map(str::to_string)
             .unwrap_or_default(),
-        (Content::Section(config), AssetTextType::ColliderShape) => {
+        (AssetDraft::Section(config), AssetTextType::ColliderShape) => {
             shape_word(config.base.collider).to_string()
         }
-        (Content::Style(style), AssetTextType::FixtureModel(index)) => style
+        (AssetDraft::Style(style), AssetTextType::FixtureModel(index)) => style
             .fixtures
             .get(index)
             .and_then(|fixture| fixture.model.path())
@@ -493,22 +476,22 @@ pub(crate) fn item_text(item: &Content, kind: AssetTextType) -> String {
 
 /// Write `text` into `kind`'s field of `item`, or say why it cannot go there.
 pub(crate) fn set_item_text(
-    item: &mut Content,
+    item: &mut AssetDraft,
     kind: AssetTextType,
     text: &str,
 ) -> Result<(), String> {
     match (item, kind) {
-        (Content::Section(config), AssetTextType::Mesh) => set_mesh(&mut config.kind, text),
-        (Content::Section(config), AssetTextType::DestroySound) => {
+        (AssetDraft::Section(config), AssetTextType::Mesh) => set_mesh(&mut config.kind, text),
+        (AssetDraft::Section(config), AssetTextType::DestroySound) => {
             let text = text.trim();
             config.base.destroy_sound = (!text.is_empty()).then(|| text.to_string().into());
             Ok(())
         }
-        (Content::Section(config), AssetTextType::ColliderShape) => {
+        (AssetDraft::Section(config), AssetTextType::ColliderShape) => {
             config.base.collider = reshaped(config.base.collider, text)?;
             Ok(())
         }
-        (Content::Style(style), AssetTextType::FixtureModel(index)) => {
+        (AssetDraft::Style(style), AssetTextType::FixtureModel(index)) => {
             let fixture = style
                 .fixtures
                 .get_mut(index)
@@ -544,35 +527,14 @@ fn section_rows(config: &SectionConfig, rows: &mut Vec<InspectorRow>) {
     let mut base = Vec::new();
     walk_edited(&config.base, FieldRoot::Asset, Vec::new(), &mut base);
     base.retain(|row| {
-        !is_under(row, "id")
-            && !is_under(row, "collider")
-            && !is_under(row, "link_points")
-            && row.path.get(1) != Some(&PathStep::Field("parts".to_string()))
+        !is_under(row, "id") && !is_under(row, "collider") && !is_under(row, "link_points")
     });
     rows.extend(base);
-    // Beside the rest of its group: a group heading repeats after any other row.
-    let build = "Build".to_string();
-    let after = rows
-        .iter()
-        .rposition(|row| row.group.first() == Some(&build))
-        .map_or(rows.len(), |last| last + 1);
-    rows.insert(
-        after,
-        InspectorRow {
-            group: vec![build],
-            ..list_row(
-                AssetListType::Parts,
-                "Parts",
-                &Content::Section(Box::new(config.clone())),
-            )
-        }
-        .saying("What the section costs in items: an item and a count a row."),
-    );
     let mut sound = text_row(
         AssetTextType::DestroySound,
         "Destroy Sound",
         item_text(
-            &Content::Section(Box::new(config.clone())),
+            &AssetDraft::Section(Box::new(config.clone())),
             AssetTextType::DestroySound,
         ),
     );
@@ -607,7 +569,7 @@ fn kept_row(label: &str, text: String) -> InspectorRow {
 }
 
 /// The rows of a form kind.
-fn form_rows(item: &Content, inherited: &UiPalette, rows: &mut Vec<InspectorRow>) {
+fn form_rows(item: &AssetDraft, inherited: &UiPalette, rows: &mut Vec<InspectorRow>) {
     let Some(config) = content_reflect(item) else {
         return;
     };
@@ -617,7 +579,7 @@ fn form_rows(item: &Content, inherited: &UiPalette, rows: &mut Vec<InspectorRow>
         !is_under(row, "id") && !is_under(row, "palette_map") && !is_under(row, "scenarios")
     });
     match item {
-        Content::UiTheme(theme) => {
+        AssetDraft::UiTheme(theme) => {
             walked.retain(|row| !is_under(row, "palette"));
             rows.extend(walked);
             rows.push(palette_row(theme, inherited));
@@ -628,14 +590,14 @@ fn form_rows(item: &Content, inherited: &UiPalette, rows: &mut Vec<InspectorRow>
             };
             rows.push(kept_row("Roles", roles.to_string()));
         }
-        Content::Campaign(_) => {
+        AssetDraft::Campaign(_) => {
             rows.extend(walked);
             rows.push(
                 list_row(AssetListType::Scenarios, "Scenarios", item)
                     .saying("The member scenarios, in play order. A new one plays last."),
             );
         }
-        Content::StartRole(_) => {
+        AssetDraft::StartRole(_) => {
             let kit = "Kit".to_string();
             walked.retain(|row| !(is_under(row, "kit") && row.path.get(1) == Some(&stock_step())));
             let after = walked
@@ -652,7 +614,7 @@ fn form_rows(item: &Content, inherited: &UiPalette, rows: &mut Vec<InspectorRow>
             );
             rows.extend(walked);
         }
-        Content::Style(style) => {
+        AssetDraft::Style(style) => {
             // Each fixture's model under its own entry: the field is kept out
             // of reflection, so the walk has no row for it.
             for index in (0..style.fixtures.len()).rev() {
@@ -749,17 +711,100 @@ fn palette_row(theme: &UiThemeConfig, inherited: &UiPalette) -> InspectorRow {
 
 /// The rows of the bench's root: the item itself. `inherited` is the palette
 /// a UI theme takes from the themes it inherits, and empty for anything else.
-pub(crate) fn asset_rows(item: &Content, inherited: &UiPalette) -> Vec<InspectorRow> {
-    let mut rows = match item {
-        Content::PriceTable(_) => vec![fixed(FieldRoot::Asset, "Id", item.id())
-            .saying("A mod states one price table, and it replaces the base table whole.")],
-        _ => vec![id_row(item)],
-    };
+pub(crate) fn asset_rows(item: &AssetDraft, inherited: &UiPalette) -> Vec<InspectorRow> {
+    let mut rows = vec![id_row(item)];
     match item {
-        Content::Section(config) => section_rows(config, &mut rows),
+        AssetDraft::Section(config) => section_rows(config, &mut rows),
         other => form_rows(other, inherited, &mut rows),
     }
     rows
+}
+
+/// The repair form edits one authored action, never a reconstructed handler.
+pub(crate) fn item_use_rows(handler: &nova_lang::ast::EventHandler) -> Option<Vec<InspectorRow>> {
+    use nova_lang::ast::CallArgValue;
+    let (id, repair) = handler.item_use_repair()?;
+    let id_row = InspectorRow {
+        root: FieldRoot::AssetId,
+        ..name_row(id.to_string())
+    }
+    .labelled("Id")
+    .saying("The item this handler repairs with.");
+    let health = repair.arg("health", 0).or_else(|| repair.arg("amount", 0));
+    let duration = repair
+        .args
+        .iter()
+        .find(|arg| arg.name.as_deref() == Some("duration"))
+        .map(|arg| &arg.value);
+    let number = |name, field: &str, value: Option<&CallArgValue>| InspectorRow {
+        value: RowValue::Number(match value {
+            Some(CallArgValue::Int(value)) => value.to_string(),
+            Some(CallArgValue::Float(value) | CallArgValue::DurationSecs(value)) => {
+                value.to_string()
+            }
+            _ => String::new(),
+        }),
+        path: vec![PathStep::Field(field.into())],
+        ..fixed(FieldRoot::Asset, name, "")
+    };
+    Some(vec![
+        id_row,
+        number("Health", "health", health),
+        number("Duration", "duration", duration),
+    ])
+}
+
+/// Write the edited numeric field into its original argument, keeping its spelling and position.
+pub(crate) fn edit_item_use(
+    handler: &mut nova_lang::ast::EventHandler,
+    path: &[PathStep],
+    edit: impl FnOnce(&mut dyn PartialReflect, &[PathStep], bool) -> Result<(), String>,
+) -> Result<(), String> {
+    use nova_lang::ast::{CallArg, CallArgValue};
+    let [PathStep::Field(field)] = path else {
+        return Err("not a repair field".into());
+    };
+    let duration = field == "duration";
+    if !(duration || field == "health") {
+        return Err("not a repair field".into());
+    }
+    let action = handler
+        .actions
+        .iter_mut()
+        .find(|action| action.name == "repair_section")
+        .ok_or("the repair action is missing")?;
+    let index = action.args.iter().position(|arg| {
+        if duration {
+            arg.name.as_deref() == Some("duration")
+        } else {
+            matches!(arg.name.as_deref(), Some("health" | "amount"))
+        }
+    });
+    let old = index.map(|index| &action.args[index].value);
+    let mut value = match old {
+        Some(CallArgValue::Int(value)) => *value as f64,
+        Some(CallArgValue::Float(value) | CallArgValue::DurationSecs(value)) => *value,
+        _ => 0.0,
+    };
+    let before = value;
+    edit(&mut value, &[], false)?;
+    if old.is_some() && value == before {
+        return Ok(());
+    }
+    let value = if duration {
+        CallArgValue::DurationSecs(value)
+    } else {
+        CallArgValue::Float(value)
+    };
+    if let Some(index) = index {
+        action.args[index].value = value;
+    } else {
+        action.args.push(CallArg {
+            name: Some(field.clone()),
+            value,
+        });
+    }
+    Ok(())
 }
 
 /// The rows of a collider part. They write to `root`, which holds the config.
@@ -844,7 +889,7 @@ pub(crate) fn part_rows(
     root: Entity,
     fault: Option<String>,
 ) -> Vec<InspectorRow> {
-    let Content::Section(config) = &node.0 else {
+    let AssetDraft::Section(config) = &node.0 else {
         return Vec::new();
     };
     match part {

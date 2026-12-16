@@ -19,19 +19,14 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
+use nova_assets::{draft::prelude::AssetDraft, prelude::*};
 use nova_gameplay::{
-    prelude::{
-        GameStates, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-        StationEconomyRule,
-    },
-    test_support::{
-        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-    },
+    prelude::GameStates,
+    test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
-    BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
-    NovaModdingPlugin,
+    parse_content, parse_nova_bytes, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog,
+    ModEntry, ModMeta, NovaFileAsset, NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     ContentIssues, GameScenarios, InterfaceFeatureType, ScenarioConfig, ScenarioWorldType,
@@ -39,46 +34,27 @@ use nova_scenario::prelude::{
 
 /// A minimal valid price table, with no cluster or role rules. A synthetic base
 /// pack needs one: the merge refuses a base bundle that states none.
-fn price_table() -> Content {
-    Content::PriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor {
-                ask: 1.5,
-                bid: 1.25,
-            },
-            glut: PriceFactor { ask: 0.9, bid: 0.5 },
-            glut_share: 3.0,
-            unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_000.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: vec![],
-        roles: vec![],
-    })
-}
 
 /// A headless app: asset server on the workspace `assets/`, modding loaders, and
 /// the empty downloaded and optional sets (production always inits both;
 /// register_bundles reads them).
+/// The two content files of one in-memory bundle that carries `items`, split
+/// the way an author splits them.
+fn add_content(
+    app: &mut App,
+    items: impl IntoIterator<Item = AssetDraft>,
+) -> (Handle<ContentAsset>, Handle<NovaFileAsset>) {
+    let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
+    (
+        app.world_mut()
+            .resource_mut::<Assets<ContentAsset>>()
+            .add(ContentAsset(ron)),
+        app.world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .add(NovaFileAsset(nova)),
+    )
+}
+
 fn headless_app() -> App {
     let mut app = App::new();
     app.add_plugins((
@@ -186,7 +162,7 @@ fn example_mod_self_refs_resolve_against_its_own_folder() {
     let app = merge_with_enabled(&["base", "example"]);
     let scenarios = app.world().resource::<GameScenarios>();
     let scenario = scenarios
-        .get("example_arena")
+        .get("example/arena")
         .expect("the example scenario merged");
 
     // The skybox is a top-level AssetRef: it must point at the mod's own folder.
@@ -212,7 +188,7 @@ fn example_mod_self_refs_resolve_against_its_own_folder() {
     assert!(
         app.world()
             .resource::<ContentIssues>()
-            .errors("example_arena")
+            .errors("example/arena")
             .is_empty(),
         "the example scenario has no content-gate errors",
     );
@@ -243,40 +219,38 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
     let scenario = ScenarioConfig {
         description: "references a resource it never shipped".to_string(),
         ..ScenarioConfig::new(
-            "greedy_scenario".to_string(),
+            "base/greedy_scenario".to_string(),
             "Greedy".to_string(),
             nova_gameplay::prelude::AssetRef::from("self://textures/missing.png".to_string()),
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        // The merge refuses a base pack without every role item and a price table.
-        .add(ContentAsset(
-            std::iter::once(Content::Scenario(scenario))
-                .chain(std::iter::once(price_table()))
-                .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
-                .chain(
-                    test_research_pack_recipes()
-                        .into_iter()
-                        .map(Content::Recipe),
-                )
-                .chain(
-                    test_research_tree(&[])
-                        .into_iter()
-                        .map(Content::ResearchNode),
-                )
-                .collect(),
-        ));
+    // The merge refuses a base pack without every role item and a price table.
+    let (content, content_nova) = add_content(
+        &mut app,
+        std::iter::once(AssetDraft::Scenario(scenario))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
+            .chain(
+                test_research_pack_recipes()
+                    .into_iter()
+                    .map(AssetDraft::Recipe),
+            )
+            .chain(
+                test_research_tree(&[])
+                    .into_iter()
+                    .map(AssetDraft::ResearchNode),
+            ),
+    );
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![content_nova],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             // Declares NO resources, so the self:// ref above is undeclared.
             resources: vec![],
             resource_base: "mods/greedy".to_string(),
@@ -304,7 +278,7 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
         .expect("register bundles");
 
     let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors("greedy_scenario");
+    let errors = issues.errors("base/greedy_scenario");
     assert_eq!(
         errors.len(),
         1,
@@ -332,8 +306,11 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: art_resources.iter().map(|s| s.to_string()).collect(),
             resource_base: "mods/art".to_string(),
         });
@@ -342,26 +319,26 @@ fn merge_cross_mod(reference: &str, consumer_deps: &[&str], art_resources: &[&st
     let scenario = ScenarioConfig {
         description: "references a dependency's resource".to_string(),
         ..ScenarioConfig::new(
-            "consumer_scenario".to_string(),
+            "consumer/consumer_scenario".to_string(),
             "Consumer".to_string(),
             nova_gameplay::prelude::AssetRef::from(reference.to_string()),
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![Content::Scenario(scenario)]));
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![content_nova],
             meta: ModMeta {
                 dependencies: consumer_deps.iter().map(|s| s.to_string()).collect(),
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
@@ -403,7 +380,7 @@ fn a_dep_ref_resolves_against_the_dependency_folder() {
     );
     let scenarios = app.world().resource::<GameScenarios>();
     let scenario = scenarios
-        .get("consumer_scenario")
+        .get("consumer/consumer_scenario")
         .expect("the consumer scenario merged");
     assert_eq!(
         scenario.cubemap.path(),
@@ -413,7 +390,7 @@ fn a_dep_ref_resolves_against_the_dependency_folder() {
     assert!(
         app.world()
             .resource::<ContentIssues>()
-            .errors("consumer_scenario")
+            .errors("consumer/consumer_scenario")
             .is_empty(),
         "a declared dep + declared resource merges issue-free",
     );
@@ -424,7 +401,7 @@ fn a_dep_ref_to_a_non_declared_mod_is_an_error() {
     // The consumer references `art` but does NOT declare it as a dependency.
     let app = merge_cross_mod("dep://art/textures/sky.png", &[], &["textures/sky.png"]);
     let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors("consumer_scenario");
+    let errors = issues.errors("consumer/consumer_scenario");
     assert_eq!(errors.len(), 1, "one gate error: {:?}", issues.0);
     assert!(
         errors[0].message.contains("not a declared dependency"),
@@ -435,7 +412,11 @@ fn a_dep_ref_to_a_non_declared_mod_is_an_error() {
     // into a mod the consumer may not reach.
     let scenarios = app.world().resource::<GameScenarios>();
     assert_eq!(
-        scenarios.get("consumer_scenario").unwrap().cubemap.path(),
+        scenarios
+            .get("consumer/consumer_scenario")
+            .unwrap()
+            .cubemap
+            .path(),
         Some("dep://art/textures/sky.png"),
     );
 }
@@ -449,7 +430,7 @@ fn a_dep_ref_to_an_undeclared_resource_of_a_dependency_is_an_error() {
         &["textures/sky.png"],
     );
     let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors("consumer_scenario");
+    let errors = issues.errors("consumer/consumer_scenario");
     assert_eq!(errors.len(), 1, "one gate error: {:?}", issues.0);
     assert!(
         errors[0]
@@ -471,13 +452,16 @@ fn a_nested_dep_ref_is_rewritten() {
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![],
+            nova_files: vec![],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/rock.png".to_string()],
             resource_base: "mods/art".to_string(),
         });
     let ron = r#"(
-        id: "consumer_scenario",
+        id: "consumer/consumer_scenario",
         name: "Consumer",
         description: "",
         cubemap: "textures/base.png",
@@ -495,6 +479,7 @@ fn a_nested_dep_ref_is_rewritten() {
                             rotation: (0.0, 0.0, 0.0, 1.0),
                         ),
                         kind: Asteroid((
+                            design: "base/rock",
                             radius: 20.0,
                             initial_velocity: (0.0, 0.0, 0.0),
                             texture: "dep://art/textures/rock.png",
@@ -508,33 +493,66 @@ fn a_nested_dep_ref_is_rewritten() {
         ],
     )"#;
     let scenario: ScenarioConfig = ron::from_str(ron).expect("scenario parses");
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![Content::Scenario(scenario)]));
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![content_nova],
             meta: ModMeta {
                 dependencies: vec!["art".to_string()],
                 ..Default::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
-    let entry = |id: &str, bundle| CatalogEntry {
+    // The `.nova` asteroid the scenario rock names, with its presentation.
+    let rock = parse_nova_bytes(b"mod \"base\"\nasteroid base/rock {\n  kind = rock\n}\n")
+        .expect("the base asteroid parses");
+    let rock = app
+        .world_mut()
+        .resource_mut::<Assets<NovaFileAsset>>()
+        .add(NovaFileAsset(rock));
+    let rock_art = app
+        .world_mut()
+        .resource_mut::<Assets<ContentAsset>>()
+        .add(ContentAsset(
+        parse_content(
+            br#"[AsteroidPresentation((id: "base/rock", texture: "self://textures/rock.png"))]"#,
+        )
+        .expect("the base presentation parses"),
+    ));
+    let base_bundle = app
+        .world_mut()
+        .resource_mut::<Assets<BundleAsset>>()
+        .add(BundleAsset {
+            content: vec![rock_art],
+            nova_files: vec![rock],
+            meta: ModMeta::default(),
+            new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
+            resources: vec!["textures/rock.png".to_string()],
+            resource_base: "base".to_string(),
+        });
+    let entry = |id: &str, bundle, base| CatalogEntry {
         decl: ModEntry {
             id: id.to_string(),
             bundle: format!("mods/{id}/{id}.bundle.ron"),
-            base: false,
+            base,
         },
         bundle: Some(bundle),
     };
     let catalog = InstalledCatalog {
-        entries: vec![entry("art", art_bundle), entry("consumer", consumer_bundle)],
+        entries: vec![
+            entry("base", base_bundle, true),
+            entry("art", art_bundle, false),
+            entry("consumer", consumer_bundle, false),
+        ],
     };
     let handle = app
         .world_mut()
@@ -543,9 +561,13 @@ fn a_nested_dep_ref_is_rewritten() {
     app.world_mut()
         .insert_resource(game_assets_with_catalog(handle));
     app.world_mut().insert_resource(EnabledMods(
-        ["art".to_string(), "consumer".to_string()]
-            .into_iter()
-            .collect(),
+        [
+            "base".to_string(),
+            "art".to_string(),
+            "consumer".to_string(),
+        ]
+        .into_iter()
+        .collect(),
     ));
     app.world_mut()
         .run_system_once(nova_assets::register_bundles_for_test)
@@ -553,7 +575,7 @@ fn a_nested_dep_ref_is_rewritten() {
 
     let scenarios = app.world().resource::<GameScenarios>();
     let scenario = scenarios
-        .get("consumer_scenario")
+        .get("consumer/consumer_scenario")
         .expect("the consumer scenario merged");
     let json = serde_json::to_string(scenario).expect("scenario serializes");
     assert!(
@@ -567,7 +589,7 @@ fn a_nested_dep_ref_is_rewritten() {
     assert!(
         app.world()
             .resource::<ContentIssues>()
-            .errors("consumer_scenario")
+            .errors("consumer/consumer_scenario")
             .is_empty(),
         "a declared dep + declared resource merges issue-free",
     );
@@ -580,56 +602,55 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
     // against base's own folder. (Synthetic base bundle.)
     let mut app = headless_app();
     // The merge refuses a base pack without every role item.
-    let base_items = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        // The merge refuses a base pack without a price table.
-        .add(ContentAsset(
-            std::iter::once(price_table())
-                .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
-                .chain(
-                    test_research_pack_recipes()
-                        .into_iter()
-                        .map(Content::Recipe),
-                )
-                .chain(
-                    test_research_tree(&[])
-                        .into_iter()
-                        .map(Content::ResearchNode),
-                )
-                .collect(),
-        ));
+    // The merge refuses a base pack without a price table.
+    let (base_items, base_items_nova) = add_content(
+        &mut app,
+        std::iter::empty()
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
+            .chain(
+                test_research_pack_recipes()
+                    .into_iter()
+                    .map(AssetDraft::Recipe),
+            )
+            .chain(
+                test_research_tree(&[])
+                    .into_iter()
+                    .map(AssetDraft::ResearchNode),
+            ),
+    );
     let base_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![base_items],
+            nova_files: vec![base_items_nova],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec!["textures/cubemap.png".to_string()],
             resource_base: "base".to_string(),
         });
     let scenario = ScenarioConfig {
         description: "reuses base art".to_string(),
         ..ScenarioConfig::new(
-            "consumer_scenario".to_string(),
+            "consumer/consumer_scenario".to_string(),
             "Consumer".to_string(),
             nova_gameplay::prelude::AssetRef::from("dep://base/textures/cubemap.png".to_string()),
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ) // No dependencies: ["base"] - base is implicit
     };
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![Content::Scenario(scenario)]));
+    let (content, content_nova) = add_content(&mut app, [AssetDraft::Scenario(scenario)]);
     let consumer_bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![content_nova],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/consumer".to_string(),
         });
@@ -670,7 +691,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
 
     let scenarios = app.world().resource::<GameScenarios>();
     let scenario = scenarios
-        .get("consumer_scenario")
+        .get("consumer/consumer_scenario")
         .expect("the consumer scenario merged");
     assert_eq!(
         scenario.cubemap.path(),
@@ -680,7 +701,7 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
     assert!(
         app.world()
             .resource::<ContentIssues>()
-            .errors("consumer_scenario")
+            .errors("consumer/consumer_scenario")
             .is_empty(),
         "dep://base to a declared base resource merges issue-free (base implicit)",
     );

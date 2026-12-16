@@ -5,8 +5,7 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::Alpha;
 use nova_events::prelude::{GeneratedBodyId, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
-    is_job_post_key, GameItems, GameTradeProfiles, GravitySettings, GravityWell, ItemDesignId,
-    SectionClass,
+    is_job_post_key, GameItems, GravitySettings, GravityWell, ItemDesignId, SectionClass,
 };
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::GameStyles;
@@ -49,13 +48,13 @@ struct Declared {
 /// scenario's own declarations live in [`Declared`]; these are the ids it can
 /// only borrow.
 struct Catalog<'a> {
+    asteroids: &'a KnownAsteroidDesigns,
     sections: &'a KnownSections,
     ships: &'a KnownShipDesigns,
     stations: &'a KnownStationDesigns,
     scenarios: &'a HashSet<String>,
     items: &'a GameItems,
     styles: &'a GameStyles,
-    profiles: &'a GameTradeProfiles,
 }
 
 /// What the lint knows about one ship a spawn declares.
@@ -134,8 +133,9 @@ pub fn lint_campaign(
 /// bundle), `ships` (the ship catalog it may spawn by id), `stations` (the
 /// station catalog it may spawn by id), `known_scenarios` (every scenario id
 /// a `NextScenario` may target), `items` (every item a ship's stock may
-/// name), `styles` (every style an inline design may wear) and `profiles`
-/// (every trade profile a `SetTradeProfile` may give) - all of them normally
+/// name), `styles` (every style an inline design may wear), `asteroids`
+/// (every `.nova` asteroid a rock may be).
+/// They are normally
 /// base + all installed bundles.
 pub fn lint_scenario(
     scenario: &ScenarioConfig,
@@ -145,16 +145,16 @@ pub fn lint_scenario(
     known_scenarios: &HashSet<String>,
     items: &GameItems,
     styles: &GameStyles,
-    profiles: &GameTradeProfiles,
+    asteroids: &KnownAsteroidDesigns,
 ) -> Vec<LintIssue> {
     let catalog = Catalog {
+        asteroids,
         sections,
         ships,
         stations,
         scenarios: known_scenarios,
         items,
         styles,
-        profiles,
     };
     let id = scenario.id.as_str();
     let mut issues = Vec::new();
@@ -795,7 +795,12 @@ pub fn lint_scenario(
 /// There is no default kind and no fallback for an unknown one, so an id this
 /// build does not ship is a rock that does not spawn. Catching it here names
 /// the object before the scenario refuses to start.
-fn check_asteroid_kind(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<LintIssue>) {
+fn check_asteroid_kind(
+    config: &ScenarioObjectConfig,
+    scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
+    issues: &mut Vec<LintIssue>,
+) {
     let ScenarioObjectKind::Asteroid(asteroid) = &config.kind else {
         return;
     };
@@ -807,6 +812,40 @@ fn check_asteroid_kind(config: &ScenarioObjectConfig, scenario: &str, issues: &m
                 config.base.id, asteroid.kind, ASTEROID_KINDS
             ),
         ));
+    }
+    check_asteroid_design(
+        &config.base.id,
+        &asteroid.design,
+        &asteroid.kind,
+        scenario,
+        asteroids,
+        issues,
+    );
+}
+
+/// A rock's `.nova` asteroid is declared, and the rock shades as that
+/// asteroid's kind. `what` names the rock or the scatter entry.
+fn check_asteroid_design(
+    what: &str,
+    design: &AsteroidDesignId,
+    kind: &AsteroidKindId,
+    scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
+    issues: &mut Vec<LintIssue>,
+) {
+    match asteroids.kind(design) {
+        None => issues.push(LintIssue::error(
+            scenario,
+            format!("asteroid '{what}': design '{design}' is not a declared `.nova` asteroid"),
+        )),
+        Some(declared) if declared != kind => issues.push(LintIssue::error(
+            scenario,
+            format!(
+                "asteroid '{what}': kind '{kind}' is not the kind '{declared}' its design \
+                 '{design}' declares"
+            ),
+        )),
+        Some(_) => {}
     }
 }
 
@@ -899,23 +938,24 @@ fn check_station_posts(config: &ScenarioConfig, scenario: &str, issues: &mut Vec
     }
 }
 
-/// A scattered asteroid field's kind mix: present, weighted, and made of kinds
-/// that exist.
+/// A scattered asteroid field's mix: present, weighted, and made of declared
+/// designs at their own kinds.
 ///
 /// A mix on a template that is not an asteroid is an error too, not a harmless
 /// no-op: it is an author who believes they said something about their field.
 fn check_scatter_kind_mix(
     config: &ScatterObjectsConfig,
     scenario: &str,
+    asteroids: &KnownAsteroidDesigns,
     issues: &mut Vec<LintIssue>,
 ) {
     let field = &config.id_prefix;
     if !matches!(config.template.kind, ScenarioObjectKind::Asteroid(_)) {
-        if !config.asteroid_kinds.is_empty() {
+        if !config.asteroid_designs.is_empty() {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
-                    "ScatterObjects '{field}' authors an asteroid kind mix on a template \
+                    "ScatterObjects '{field}' authors an asteroid mix on a template \
                      that is not an asteroid, so the mix does nothing"
                 ),
             ));
@@ -923,18 +963,18 @@ fn check_scatter_kind_mix(
         return;
     }
 
-    if config.asteroid_kinds.is_empty() {
+    if config.asteroid_designs.is_empty() {
         issues.push(LintIssue::error(
             scenario,
             format!(
-                "ScatterObjects '{field}' scatters asteroids with no `asteroid_kinds` mix - \
-                 a field says what it is made of; author at least one of {ASTEROID_KINDS:?}"
+                "ScatterObjects '{field}' scatters asteroids with no `asteroid_designs` mix - \
+                 a field says what it is made of; author at least one declared asteroid"
             ),
         ));
         return;
     }
 
-    for (kind, weight) in &config.asteroid_kinds {
+    for (design, kind, weight) in &config.asteroid_designs {
         if !is_asteroid_kind(kind) {
             issues.push(LintIssue::error(
                 scenario,
@@ -944,11 +984,12 @@ fn check_scatter_kind_mix(
                 ),
             ));
         }
+        check_asteroid_design(field, design, kind, scenario, asteroids, issues);
         if *weight == 0 {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
-                    "ScatterObjects '{field}': '{kind}' is weighted 0, so it never appears - \
+                    "ScatterObjects '{field}': '{design}' is weighted 0, so it never appears - \
                      give it a share or take it out"
                 ),
             ));
@@ -1167,7 +1208,7 @@ fn check_action(
             );
             check_spawned_arrival_standoff(config, scenario, issues);
             check_spawned_patrol_stops(config, scenario, issues);
-            check_asteroid_kind(config, scenario, issues);
+            check_asteroid_kind(config, scenario, catalog.asteroids, issues);
             check_asteroid_lock_signature(config, scenario, issues);
             check_initial_velocity(config, scenario, issues);
             check_planet(config, scenario, issues);
@@ -1197,7 +1238,7 @@ fn check_action(
                     issues,
                 );
             }
-            check_scatter_kind_mix(config, scenario, issues);
+            check_scatter_kind_mix(config, scenario, catalog.asteroids, issues);
             check_asteroid_lock_signature(&config.template, scenario, issues);
             check_initial_velocity(&config.template, scenario, issues);
             check_planet(&config.template, scenario, issues);
@@ -1466,21 +1507,6 @@ fn check_action(
         }
         EventActionConfig::ClearShipOrder(config) => {
             check_orderable_ship(&config.ship, "ClearShipOrder", scenario, declared, issues);
-        }
-        EventActionConfig::SetTradeProfile(config) => {
-            check_ai_ship(&config.ship, "SetTradeProfile", scenario, declared, issues);
-            if let Some(profile) = &config.profile {
-                if catalog.profiles.get(profile).is_none() {
-                    issues.push(LintIssue::error(
-                        scenario,
-                        format!(
-                            "SetTradeProfile on '{}' names the trade profile '{profile}', which \
-                             no loaded bundle defines",
-                            config.ship
-                        ),
-                    ));
-                }
-            }
         }
         EventActionConfig::GrantCredits(config) => {
             check_purse_holder(&config.ship, "GrantCredits", scenario, declared, issues);
@@ -3010,9 +3036,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let messages: Vec<&str> = errors(&issues)
             .iter()
@@ -3064,9 +3090,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -3096,9 +3122,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(
             issues
@@ -3134,9 +3160,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&[]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             assert!(
                 issues.iter().any(|issue| {
@@ -3157,9 +3183,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -3193,9 +3219,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|issue| {
@@ -3388,9 +3414,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario", "next_chapter"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(issues.is_empty(), "clean scenario flagged: {issues:?}");
     }
@@ -3425,9 +3451,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
 
         let errs = errors(&issues);
@@ -3454,9 +3480,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -3490,9 +3516,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -3526,9 +3552,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -3560,9 +3586,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -3611,9 +3637,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
 
@@ -3714,9 +3740,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         )
         .into_iter()
         .map(|issue| (issue.severity, issue.message))
@@ -3834,9 +3860,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
 
@@ -3887,9 +3913,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
         let session_seeded = |role: ScenarioRole| {
@@ -3956,9 +3982,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
 
@@ -4047,9 +4073,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4074,9 +4100,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
 
@@ -4088,9 +4114,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4108,9 +4134,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -4189,9 +4215,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -4217,11 +4243,8 @@ mod tests {
     /// fails lint, to the gram.
     #[test]
     fn inventory_stock_heavier_than_the_hold_fails_lint() {
-        use nova_gameplay::{
-            prelude::{ItemDesignId, ItemRoleType},
-            test_support::test_items,
-        };
-        let overstock = |item: ItemRoleType, count| {
+        use nova_gameplay::{prelude::ItemDesignId, test_support::test_items};
+        let overstock = |item: &str, count| {
             let mut spawn = spawn_armed_ship(
                 "warship",
                 SpaceshipController::AI(AIControllerConfig::default()),
@@ -4246,7 +4269,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -4256,16 +4279,16 @@ mod tests {
         };
 
         assert!(
-            overstock(ItemRoleType::HullPlate, 10).is_empty(),
+            overstock("base/HullPlate", 10).is_empty(),
             "100 kg fits a 100 kg hold"
         );
         assert_eq!(
-            overstock(ItemRoleType::HullPlate, 11),
+            overstock("base/HullPlate", 11),
             ["ship 'warship': inventory stock of 110 kg exceeds its 100 kg cargo capacity"]
         );
-        assert!(overstock(ItemRoleType::PdcRound, 500).is_empty());
+        assert!(overstock("base/PdcRound", 500).is_empty());
         assert_eq!(
-            overstock(ItemRoleType::PdcRound, 501),
+            overstock("base/PdcRound", 501),
             ["ship 'warship': inventory stock of 100.2 kg exceeds its 100 kg cargo capacity"]
         );
     }
@@ -4275,7 +4298,7 @@ mod tests {
     #[test]
     fn a_ship_stocking_an_item_the_catalog_lacks_fails_lint() {
         use nova_gameplay::{
-            prelude::{ItemDesignId, ItemRoleType, ShipInventoryStock},
+            prelude::{ItemDesignId, ShipInventoryStock},
             test_support::test_items,
         };
         let mut spawn = spawn_armed_ship(
@@ -4290,7 +4313,7 @@ mod tests {
             unreachable!("spawn_armed_ship spawns a spaceship");
         };
         ship.inventory = ShipInventoryStock::new([
-            (ItemDesignId::from(ItemRoleType::HullPlate), 1),
+            (ItemDesignId::from("base/HullPlate"), 1),
             (ItemDesignId::from("lost_core"), 50),
         ]);
         let s = scenario(vec![spawn], vec![]);
@@ -4302,7 +4325,7 @@ mod tests {
             &known(&["test_scenario"]),
             &test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let messages: Vec<&str> = errors(&issues)
             .into_iter()
@@ -4336,9 +4359,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             let refusals: Vec<_> = errors(&issues)
                 .into_iter()
@@ -4372,69 +4395,15 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let refusals: Vec<_> = errors(&issues)
             .into_iter()
             .filter(|issue| issue.message.contains("SetAIEngageRange"))
             .collect();
         assert_eq!(refusals.len(), 1, "{issues:?}");
-    }
-
-    /// `SetTradeProfile` names a profile some loaded bundle defines; an
-    /// unknown one is an error, a known one and a clear are not.
-    #[test]
-    fn a_trade_profile_action_refuses_a_profile_no_bundle_defines() {
-        use nova_gameplay::prelude::{TradeProfileDesign, TradeProfileDesignId};
-
-        let set = |profile: Option<&str>| {
-            EventActionConfig::SetTradeProfile(SetTradeProfileActionConfig {
-                ship: "trader".to_string(),
-                profile: profile.map(TradeProfileDesignId::from),
-            })
-        };
-        let s = scenario(
-            vec![
-                spawn_armed_ship(
-                    "trader",
-                    SpaceshipController::AI(AIControllerConfig::default()),
-                ),
-                set(Some("known")),
-                set(Some("lost")),
-                set(None),
-            ],
-            vec![],
-        );
-        let profiles = GameTradeProfiles(
-            [(
-                TradeProfileDesignId::from("known"),
-                TradeProfileDesign {
-                    id: "known".into(),
-                    generated: Vec::new(),
-                    trades: Vec::new(),
-                    jobs: Vec::new(),
-                },
-            )]
-            .into(),
-        );
-        let issues = lint_scenario(
-            &s,
-            &sections(&[]),
-            &ships(&[]),
-            &stations(&[]),
-            &known(&["test_scenario"]),
-            &GameItems::default(),
-            &GameStyles::default(),
-            &profiles,
-        );
-        let refusals: Vec<_> = errors(&issues)
-            .into_iter()
-            .filter(|issue| issue.message.contains("SetTradeProfile"))
-            .collect();
-        assert_eq!(refusals.len(), 1, "{issues:?}");
-        assert!(refusals[0].message.contains("'lost'"), "{issues:?}");
     }
 
     /// A patrol with no waypoints has no loop to fly, so nothing could ever
@@ -4462,9 +4431,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -4506,9 +4475,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4544,9 +4513,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert!(
@@ -4602,9 +4571,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4673,9 +4642,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         for id in [
@@ -4749,9 +4718,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -4780,7 +4749,12 @@ mod tests {
         };
         let station = |velocity: MetersPerSecond3| {
             ScenarioObjectKind::Station(StationConfig {
+                market: None,
                 design: StationDesignSource::Prototype("depot".into()),
+                look: ShipLook::default(),
+                advancement: 0.0,
+                inventory: default(),
+                credits: 0,
                 allegiance: nova_gameplay::prelude::Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: velocity,
@@ -4821,9 +4795,9 @@ mod tests {
             &ships(&[]),
             &stations(&["depot"]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         for id in ["falling", "elliptic", "drifting"] {
@@ -4872,9 +4846,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
     }
@@ -4909,9 +4883,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 3, "{issues:?}");
@@ -4946,9 +4920,7 @@ mod tests {
                 base: nova_ship::prelude::BaseSectionConfig {
                     id: id.to_string(),
                     link_points: nova_ship::prelude::unit_cube_link_points(),
-                    build: fixture_recipe(),
-                    advancement: 0.0,
-                    draw_weight: 1.0,
+
                     health: 1.0,
                     ..default()
                 },
@@ -5000,9 +4972,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .into_iter()
@@ -5021,7 +4993,7 @@ mod tests {
             },
             template: miner,
             asteroid_radius: None,
-            asteroid_kinds: vec![],
+            asteroid_designs: vec![],
             min_separation: None,
         }));
         assert_eq!(
@@ -5088,9 +5060,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -5129,9 +5101,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "{issues:?}");
 
@@ -5141,9 +5113,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -5156,9 +5128,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -5185,9 +5157,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 2, "{issues:?}");
@@ -5205,9 +5177,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "{issues:?}");
@@ -5233,9 +5205,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -5256,6 +5228,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: AsteroidDesignId(format!("base/{}", kind)),
                     kind: kind.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -5274,9 +5247,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -5292,9 +5265,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -5327,6 +5300,7 @@ mod tests {
         }
         fn asteroid(velocity: MetersPerSecond3) -> ScenarioObjectConfig {
             template(ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: None,
                 radius: Meters(20.0),
@@ -5340,8 +5314,8 @@ mod tests {
             EventActionConfig::SpawnScenarioObject(template)
         }
         fn scatter(template: ScenarioObjectConfig) -> EventActionConfig {
-            let asteroid_kinds = if matches!(&template.kind, ScenarioObjectKind::Asteroid(_)) {
-                vec![(KIND_ROCK.into(), 1)]
+            let asteroid_designs = if matches!(&template.kind, ScenarioObjectKind::Asteroid(_)) {
+                vec![("base/rock".into(), KIND_ROCK.into(), 1)]
             } else {
                 vec![]
             };
@@ -5355,7 +5329,7 @@ mod tests {
                 },
                 template,
                 asteroid_radius: None,
-                asteroid_kinds,
+                asteroid_designs,
                 min_separation: None,
             })
         }
@@ -5367,9 +5341,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
         let kinds: [(&str, fn(MetersPerSecond3) -> ScenarioObjectConfig); 2] =
@@ -5418,6 +5392,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -5442,7 +5417,7 @@ mod tests {
                 },
                 template,
                 asteroid_radius: None,
-                asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+                asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
                 min_separation: None,
             })
         }
@@ -5454,9 +5429,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
         let paths: [(&str, fn(ScenarioObjectConfig) -> EventActionConfig); 2] =
@@ -5504,6 +5479,7 @@ mod tests {
                         rotation: Quat::IDENTITY,
                     },
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                        design: "base/rock".into(),
                         kind: KIND_ROCK.into(),
                         destroy_sound: None,
                         radius: Meters(20.0),
@@ -5514,7 +5490,12 @@ mod tests {
                     }),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: mix,
+                asteroid_designs: mix
+                    .into_iter()
+                    .map(|(kind, weight): (AsteroidKindId, u32)| {
+                        (AsteroidDesignId(format!("base/{kind}")), kind, weight)
+                    })
+                    .collect(),
                 min_separation: None,
             })
         };
@@ -5526,9 +5507,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&["test_scenario"]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             )
         };
 
@@ -5536,7 +5517,7 @@ mod tests {
         assert!(
             errors(&issues)
                 .iter()
-                .any(|i| i.message.contains("no `asteroid_kinds` mix")),
+                .any(|i| i.message.contains("no `asteroid_designs` mix")),
             "a field with no mix is an error: {issues:?}"
         );
 
@@ -5582,7 +5563,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![],
@@ -5593,9 +5574,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -5624,7 +5605,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![
@@ -5644,9 +5625,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         let errs = errors(&issues);
         assert_eq!(errs.len(), 1, "only the ghost flags: {issues:?}");
@@ -5677,7 +5658,7 @@ mod tests {
                     _ => unreachable!(),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![],
+                asteroid_designs: vec![],
                 min_separation: None,
             })],
             vec![EventFilterConfig::Entity(EntityFilterConfig {
@@ -5691,9 +5672,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|i| i.message.contains("ghost")),
@@ -5726,9 +5707,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 2, "{issues:?}");
         assert!(issues
@@ -5766,9 +5747,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("non-lingering"));
@@ -5780,9 +5761,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "delayed is the same trap: {issues:?}");
 
@@ -5793,9 +5774,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -5831,9 +5812,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("one line per beat"));
@@ -5845,9 +5826,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("never read"));
@@ -5859,9 +5840,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         )
         .is_empty());
     }
@@ -5894,9 +5875,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 2, "{issues:?}");
@@ -5911,9 +5892,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("auto_advance_secs"));
@@ -5928,9 +5909,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("auto_advance_secs"));
@@ -5941,9 +5922,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(issues.len(), 1, "{issues:?}");
         assert!(issues[0].message.contains("outside (0, 60]"));
@@ -5956,9 +5937,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         )
         .is_empty());
         let s = scenario(vec![outcome_adv(Some(6.0))], vec![]);
@@ -5968,9 +5949,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         )
         .is_empty());
     }
@@ -6006,9 +5987,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(errors(&issues).is_empty(), "warn-only: {issues:?}");
         assert_eq!(issues.len(), 1, "{issues:?}");
@@ -6047,9 +6028,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -6073,9 +6054,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues).len(),
@@ -6120,9 +6101,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.is_empty(),
@@ -6149,9 +6130,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&["test_scenario"]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues).len(),
@@ -6178,9 +6159,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6271,9 +6252,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6391,7 +6372,12 @@ mod tests {
                             rotation: Quat::IDENTITY,
                         },
                         kind: ScenarioObjectKind::Station(StationConfig {
+                            market: None,
                             design: StationDesignSource::Prototype("depot".into()),
+                            look: ShipLook::default(),
+                            advancement: 0.0,
+                            inventory: default(),
+                            credits: 0,
                             allegiance: nova_gameplay::prelude::Allegiance::Neutral,
                             derelict: false,
                             initial_velocity: MetersPerSecond3::ZERO,
@@ -6415,7 +6401,7 @@ mod tests {
                 &known(&["test_scenario"]),
                 &test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -6425,9 +6411,9 @@ mod tests {
 
         for clean in [
             "entity(\"freighter\").credits > 5",
-            "entity(\"freighter\").items(\"IronOre\") > 0",
+            "entity(\"freighter\").items(\"base/IronOre\") > 0",
             "entity(\"post\").credits > 5",
-            "entity(\"post\").items(\"IronOre\") > 0",
+            "entity(\"post\").items(\"base/IronOre\") > 0",
             "entity(\"dock\").speed > 0",
         ] {
             assert!(query_errors(clean).is_empty(), "{:?}", query_errors(clean));
@@ -6444,7 +6430,7 @@ mod tests {
                 "reads 'dock', which this scenario spawns as neither a ship nor a station",
             ),
             (
-                "entity(\"dock\").items(\"IronOre\") > 0",
+                "entity(\"dock\").items(\"base/IronOre\") > 0",
                 "reads 'dock', which this scenario spawns as neither a ship nor a station",
             ),
         ] {
@@ -6483,14 +6469,14 @@ mod tests {
     #[test]
     fn a_hold_action_names_a_purse_holder_a_known_item_and_a_real_count() {
         let found = purse_action_errors(vec![
-            give("freighter", "IronOre", 4),
-            take("freighter", "IronOre", 4),
+            give("freighter", "base/IronOre", 4),
+            take("freighter", "base/IronOre", 4),
         ]);
         assert!(found.is_empty(), "{found:?}");
 
         for (action, reason) in [
-            (give("freighter", "IronOre", 0), "GiveItems on 'freighter' moves 0 of 'IronOre'"),
-            (take("freighter", "IronOre", 0), "TakeItems on 'freighter' moves 0 of 'IronOre'"),
+            (give("freighter", "base/IronOre", 0), "GiveItems on 'freighter' moves 0 of 'base/IronOre'"),
+            (take("freighter", "base/IronOre", 0), "TakeItems on 'freighter' moves 0 of 'base/IronOre'"),
             (
                 give("freighter", "Unobtainium", 1),
                 "GiveItems on 'freighter' names the item 'Unobtainium'",
@@ -6500,15 +6486,15 @@ mod tests {
                 "TakeItems on 'freighter' names the item 'Unobtainium'",
             ),
             (
-                give("dock", "IronOre", 1),
+                give("dock", "base/IronOre", 1),
                 "GiveItems targets 'dock', which this scenario spawns as neither a ship nor a station",
             ),
             (
-                take("dock", "IronOre", 1),
+                take("dock", "base/IronOre", 1),
                 "TakeItems targets 'dock', which this scenario spawns as neither a ship nor a station",
             ),
-            (give("ghost", "IronOre", 1), "targets id 'ghost'"),
-            (take("ghost", "IronOre", 1), "targets id 'ghost'"),
+            (give("ghost", "base/IronOre", 1), "targets id 'ghost'"),
+            (take("ghost", "base/IronOre", 1), "targets id 'ghost'"),
         ] {
             let found = purse_action_errors(vec![action]);
             assert_eq!(found.len(), 1, "{reason}: {found:?}");
@@ -6539,7 +6525,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6593,7 +6579,7 @@ mod tests {
             &known(&["test_scenario"]),
             &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         errors(&issues)
             .iter()
@@ -6687,7 +6673,7 @@ mod tests {
     /// `Job::validate` refuses the rest at the post, so each stops at lint.
     #[test]
     fn post_job_binds_a_station_and_posts_a_job_a_board_can_carry() {
-        let item = "IronOre";
+        let item = "base/IronOre";
         for binding in ["$id", "$other_id"] {
             let found = generated_world_errors(
                 EventConfig::OnDocked,
@@ -6749,7 +6735,7 @@ mod tests {
     /// refused on every run.
     #[test]
     fn post_job_on_a_void_world_is_an_error() {
-        let mut docked = scenario(vec![post_job("$id", "walk", "IronOre", 4, 90)], vec![]);
+        let mut docked = scenario(vec![post_job("$id", "walk", "base/IronOre", 4, 90)], vec![]);
         docked.events[0].name = EventConfig::OnDocked;
         let found = void_world_errors(&docked);
         assert_eq!(found.len(), 1, "{found:?}");
@@ -6823,9 +6809,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -6852,9 +6838,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -6888,9 +6874,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -6931,9 +6917,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).is_empty(),
@@ -6965,9 +6951,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !issues.iter().any(|i| i.message.contains("NarrativeCues")),
@@ -6990,9 +6976,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|i| i.message.contains("NarrativeCues")),
@@ -7030,9 +7016,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -7078,9 +7064,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues
@@ -7125,9 +7111,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -7170,9 +7156,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !issues
@@ -7209,9 +7195,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7245,9 +7231,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&[]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -7298,9 +7284,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&[]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             errors(&issues)
                 .iter()
@@ -7346,9 +7332,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert_eq!(
             errors(&issues)
@@ -7388,9 +7374,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)
@@ -7407,9 +7393,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             !errors(&issues)
@@ -7445,9 +7431,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             issues.iter().any(|issue| {
@@ -7476,9 +7462,9 @@ mod tests {
                 &ships(&[]),
                 &stations(&[]),
                 &known(&[]),
-                &GameItems::default(),
+                &nova_gameplay::test_support::test_items(),
                 &GameStyles::default(),
-                &GameTradeProfiles::default(),
+                &asteroids(),
             );
             let reserved = errors(&issues)
                 .iter()
@@ -7498,9 +7484,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7537,9 +7523,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues).iter().any(|issue| {
@@ -7580,8 +7566,7 @@ mod tests {
         let catalog_issues = lint_ship_design_config(
             &prototype,
             &sections(&["hull"]),
-            &GameItems::default(),
-            &GameStyles::default(),
+            &nova_gameplay::test_support::test_items(),
             "corvette",
         );
         assert!(
@@ -7611,9 +7596,9 @@ mod tests {
             &ships(&[]),
             &stations(&[]),
             &known(&[]),
-            &GameItems::default(),
+            &nova_gameplay::test_support::test_items(),
             &GameStyles::default(),
-            &GameTradeProfiles::default(),
+            &asteroids(),
         );
         assert!(
             errors(&issues)

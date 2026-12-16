@@ -7,7 +7,7 @@
 use nova_gameplay::prelude::CivilizationId;
 use nova_protocol::prelude::*;
 
-/// The layout and the station design a living Neutral civilization at
+/// The layout and the generated station a living Neutral civilization at
 /// `advancement` builds in `archetype` from the parts of `loaded`, as the
 /// open world builds one, against the loaded `research` tree.
 ///
@@ -22,7 +22,7 @@ pub fn generated_station_design(
     archetype: StationArchetypeType,
     advancement: f32,
     seed: u32,
-) -> (StationLayout, StationDesign) {
+) -> (StationLayout, GeneratedStation) {
     let packs: Vec<ShipPartPack> = loaded
         .packs
         .iter()
@@ -36,6 +36,7 @@ pub fn generated_station_design(
         &packs,
         &nova_authoring::generation::build_palettes(),
         research,
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("generated station: the loaded parts are refused: {faults:?}"));
     let civilization = Civilization {
@@ -60,14 +61,14 @@ pub fn generated_station_design(
         },
     )
     .unwrap_or_else(|failure| panic!("generated station: {failure}"));
-    let design = generated_station(
+    let station = generated_station(
         &snapshot,
         items,
-        &GameConsumables::default(),
+        &Default::default(),
         &GameRecipes::default(),
         &layout,
         &civilization,
     )
     .unwrap_or_else(|failure| panic!("generated station: {failure}"));
-    (layout, design)
+    (layout, station)
 }

@@ -1,6 +1,6 @@
 //! The station design a marked ship writes, and what refuses it.
 
-use nova_gameplay::prelude::{GameResearchTree, ItemCategoryType, ItemDesign, ItemMarketType};
+use nova_gameplay::prelude::{GameResearchTree, ItemCategoryType, ItemDesign};
 use nova_scenario::prelude::{SectionSource, SpaceshipSectionConfig};
 use nova_ship::prelude::{
     unit_cube_link_points, BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig,
@@ -40,22 +40,19 @@ fn sections() -> GameSections {
 
 /// The three role goods, at 10 kg, 2 kg and 25 kg each.
 fn items() -> GameItems {
-    let item = |role: ItemRoleType, mass_g: u32| ItemDesign {
-        id: ItemDesignId::from(role),
-        name: role.id().to_string(),
+    let item = |role: &str, category: ItemCategoryType, mass_g: u32| ItemDesign {
+        id: role.into(),
+        name: role.to_string(),
         about: String::new(),
-        category: ItemCategoryType::Parts,
+        category,
         mass_g,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 1,
-            bid_cr: 1,
-        },
+        target_price_cr: Some(1),
+        craft_only: false,
     };
     GameItems::new([
-        item(ItemRoleType::HullPlate, 10_000),
-        item(ItemRoleType::Rations, 2_000),
-        item(ItemRoleType::Frame, 25_000),
+        item("base/HullPlate", ItemCategoryType::Repair, 10_000),
+        item("base/Rations", ItemCategoryType::Food, 2_000),
+        item("base/Frame", ItemCategoryType::Parts, 25_000),
     ])
 }
 
@@ -79,94 +76,62 @@ fn marked(parts: &[&str]) -> LoweredShip {
     }
 }
 
-/// A port, a computer and two plates make a station with the sandbox
-/// defaults: the waystation's cap and credits, the
-/// station collapse share, and the role goods cut to the 200 kg hold - eight
-/// plates and twenty rations fit whole, three of ten salvage crates fit the
-/// 80 kg left.
+/// A port, a computer and two plates make a station the lint takes, and its
+/// spawn opens with the role goods cut to the 200 kg hold: eight plates and
+/// twenty rations fit whole, three of ten frames fit the 80 kg left.
 #[test]
 fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     let ship = marked(&[DOCK, BRIDGE, PLATE, PLATE]);
 
-    let design = station_design(
-        &ship,
-        HullForm::Inline,
-        &sections(),
-        &items(),
-        &GameResearchTree::default(),
-    );
+    let design = station_design(&ship, &GameResearchTree::default());
 
     assert_eq!(design.id.as_str(), "editor_sandbox_ship_2");
-    assert_eq!(
-        station_design(
-            &ship,
-            HullForm::Prototype {
-                scenario: "red.run"
-            },
-            &sections(),
-            &items(),
-            &GameResearchTree::default()
-        )
-        .id
-        .as_str(),
-        "red.run.ship_2",
-        "a save writes the design under its scenario and the node's own id"
-    );
     assert_eq!(design.name, "Outpost");
-    assert_eq!(design.design.storage_cap_g, STORAGE_CAP_G);
-    assert_eq!(design.design.credits, CREDITS);
-    assert_eq!(
-        design.design.hull.integrity.collapse_threshold,
-        Some(STATION_COLLAPSE_THRESHOLD)
-    );
-    let stock: Vec<(String, u32)> = design
-        .design
-        .stock
-        .stacks()
-        .map(|(item, count)| (item.to_string(), count))
-        .collect();
+    let (sections, items) = (sections(), items());
+    let stock: Vec<(String, u32)> = StationStock {
+        sections: &sections,
+        items: &items,
+        research: &GameResearchTree::default(),
+    }
+    .of(&ship)
+    .stacks()
+    .map(|(item, count)| (item.to_string(), count))
+    .collect();
     assert_eq!(
         stock,
         [
-            (ItemRoleType::Frame.id().to_string(), 3),
-            (ItemRoleType::HullPlate.id().to_string(), 8),
-            (ItemRoleType::Rations.id().to_string(), 20),
+            ("base/Frame".to_string(), 3),
+            ("base/HullPlate".to_string(), 8),
+            ("base/Rations".to_string(), 20),
         ]
     );
     assert!(
-        station_faults(
-            &design,
-            &sections(),
-            &items(),
-            &GameStyles::default(),
-            &GameResearchTree::default()
-        )
-        .is_empty(),
+        station_faults(&design, &sections, &items, &GameResearchTree::default()).is_empty(),
         "the station lint takes it"
     );
 }
 
-/// A hull with no plates has no hold, so it opens with nothing to sell
-/// rather than with stock the spawn could not fit.
+/// A hull with no Hull section has no storage capacity, so its spawn opens
+/// with nothing to sell and the station lint refuses it.
 #[test]
-fn a_marked_hull_with_no_hold_opens_with_no_stock() {
-    let design = station_design(
-        &marked(&[DOCK, BRIDGE]),
-        HullForm::Inline,
-        &sections(),
-        &items(),
-        &GameResearchTree::default(),
-    );
+fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
+    let ship = marked(&[DOCK, BRIDGE]);
+    let design = station_design(&ship, &GameResearchTree::default());
+    let (sections, items) = (sections(), items());
 
-    assert_eq!(design.design.stock.stacks().count(), 0);
-    assert!(station_faults(
-        &design,
-        &sections(),
-        &items(),
-        &GameStyles::default(),
-        &GameResearchTree::default()
-    )
-    .is_empty());
+    let stock = StationStock {
+        sections: &sections,
+        items: &items,
+        research: &GameResearchTree::default(),
+    }
+    .of(&ship);
+    assert_eq!(stock.stacks().count(), 0);
+    let faults: Vec<String> =
+        station_faults(&design, &sections, &items, &GameResearchTree::default())
+            .iter()
+            .map(|fault| short_fault(fault).to_string())
+            .collect();
+    assert_eq!(faults, ["hull has no Hull section"]);
 }
 
 /// The three ways a hull fails as a station are the station lint's, and the
@@ -174,23 +139,11 @@ fn a_marked_hull_with_no_hold_opens_with_no_stock() {
 #[test]
 fn a_drive_a_missing_port_or_a_missing_computer_refuses_the_station() {
     let short = |parts: &[&str]| -> Vec<String> {
-        let design = station_design(
-            &marked(parts),
-            HullForm::Inline,
-            &sections(),
-            &items(),
-            &GameResearchTree::default(),
-        );
-        station_faults(
-            &design,
-            &sections(),
-            &items(),
-            &GameStyles::default(),
-            &GameResearchTree::default(),
-        )
-        .iter()
-        .map(|fault| short_fault(fault).to_string())
-        .collect()
+        let design = station_design(&marked(parts), &GameResearchTree::default());
+        station_faults(&design, &sections(), &items(), &GameResearchTree::default())
+            .iter()
+            .map(|fault| short_fault(fault).to_string())
+            .collect()
     };
 
     assert_eq!(

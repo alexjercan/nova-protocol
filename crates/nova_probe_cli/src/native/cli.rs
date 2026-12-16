@@ -12,7 +12,7 @@ use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 pub(crate) enum ScenarioTarget {
     /// An id resolved against the merged registry inside the game binary.
     Id(String),
-    /// A loose `*.content.ron`, registered for the run and never installed.
+    /// A loose `*.nova`, registered for the run and never installed.
     File(PathBuf),
 }
 
@@ -20,25 +20,21 @@ impl ScenarioTarget {
     /// Classify a positional. Pure - a path that does not exist is refused by
     /// the child, which is the half that can also say what the file contained.
     pub(crate) fn parse(token: &str) -> Self {
-        if token.ends_with(".ron") {
+        if token.ends_with(".nova") {
             Self::File(PathBuf::from(token))
         } else {
             Self::Id(token.to_string())
         }
     }
 
-    /// The run label: the id, or the file's stem with `.content` trimmed.
+    /// The run label: the id, or the file's stem.
     pub(crate) fn label(&self) -> String {
         match self {
             Self::Id(id) => id.clone(),
             Self::File(path) => path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
-                .map(|name| {
-                    name.trim_end_matches(".ron")
-                        .trim_end_matches(".content")
-                        .to_string()
-                })
+                .map(|name| name.trim_end_matches(".nova").to_string())
                 .filter(|stem| !stem.is_empty())
                 .unwrap_or_else(|| "scenario".into()),
         }
@@ -274,15 +270,15 @@ The matrix flags (--scenario/--preset, repeatable) and --platform web \
 Measure a scenario through the game binary: it boots into the scenario and the \
 same passes run (clean, frame time, profiled). No catalog is consulted.
 
-A positional ending in .ron is a loose content file, registered for the run \
+A positional ending in .nova is a loose scenario file, registered for the run \
 whether or not it ships in the catalog; anything else is an id from the merged \
 registry.
 
 The spec axes (--all/--scenario/--preset/--platform) belong to `run`: the \
 positional IS the scenario, and there is nothing to expand.")]
     Scenario {
-        /// A scenario id, or a path to a loose `*.content.ron`.
-        #[arg(value_name = "ID|FILE.RON")]
+        /// A scenario id, or a path to a loose `*.nova`.
+        #[arg(value_name = "ID|FILE.NOVA")]
         target: String,
         #[command(flatten)]
         measure: MeasureArgs,
@@ -634,23 +630,16 @@ mod tests {
             s(&["--scenario", "some_scenario"])
         );
 
-        let Ok(Cmd::Scenario { base }) = parse(&s(&["scenario", "mods/x/thing.content.ron"]))
-        else {
+        let Ok(Cmd::Scenario { base }) = parse(&s(&["scenario", "mods/x/thing.nova"])) else {
             panic!("a file parses");
         };
         let target = base.scenario_target.expect("a target");
         assert_eq!(
             target,
-            ScenarioTarget::File(PathBuf::from("mods/x/thing.content.ron"))
+            ScenarioTarget::File(PathBuf::from("mods/x/thing.nova"))
         );
-        assert_eq!(
-            base.example, "thing",
-            "the label drops the .content.ron suffix"
-        );
-        assert_eq!(
-            target.args(),
-            s(&["--scenario-file", "mods/x/thing.content.ron"])
-        );
+        assert_eq!(base.example, "thing", "the label drops the .nova suffix");
+        assert_eq!(target.args(), s(&["--scenario-file", "mods/x/thing.nova"]));
     }
 
     #[test]

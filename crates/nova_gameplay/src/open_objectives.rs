@@ -95,7 +95,7 @@ mod tests {
     use super::*;
     use crate::{
         goal::prelude::GoalStep,
-        inventory::prelude::{ItemCategoryType, ItemDesign, ItemMarketType},
+        inventory::prelude::{ItemCategoryType, ItemDesign},
         jobs::prelude::{Job, JobReward, JobType},
     };
 
@@ -108,6 +108,9 @@ mod tests {
         let mut chart = Chart::default();
         chart.find_station(&station, false, false, None, 0.0);
         let job = |slot: u32, kind: JobType| Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), slot, 0),
             kind,
             target: station.clone(),
@@ -117,8 +120,8 @@ mod tests {
         };
         let procure = job(
             0,
-            JobType::Procure {
-                item: "IronOre".into(),
+            JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 4,
             },
         );
@@ -137,18 +140,15 @@ mod tests {
         jobs.accept(distress.clone());
         jobs.mark_done(&distress.id);
         let items = GameItems::new([ItemDesign {
-            id: "IronOre".into(),
+            id: "base/IronOre".into(),
             name: "Iron ore".into(),
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 16,
-                bid_cr: 12,
-            },
+            target_price_cr: Some(14),
+            craft_only: false,
         }]);
-        let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 3)]);
+        let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 3)]);
         let progress = GoalProgress {
             role: "Hauler".to_string(),
             title: "Cargo runs".to_string(),

@@ -221,7 +221,7 @@ for play in "${wanted[@]}"; do
     record=()
     ((RECORD)) && record=(--record "$OUT/$play")
     echo "=== $play ($PLAY_FIXTURE) start $(date -Is)"
-    if "$BIN" bench play "crates/nova_bench/scenarios/$PLAY_FIXTURE.content.ron" \
+    if "$BIN" bench play "crates/nova_bench/scenarios/$PLAY_FIXTURE.nova" \
         --agent "$AGENT" --model "$MODEL" --thinking "$THINKING" --seed "$SEED" \
         --ticks "$PLAY_TICKS" --turns "$PLAY_TURNS" --deadline 1800 \
         --goal "$PLAY_GOAL" \

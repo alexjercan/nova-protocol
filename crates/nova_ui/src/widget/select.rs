@@ -440,7 +440,7 @@ mod tests {
         let owner = app
             .world_mut()
             .spawn((
-                select(vec!["Iron plate".into(), "Steel".into()], 0, 1),
+                select(vec!["Iron plate".into(), "base/Steel".into()], 0, 1),
                 SelectDimmed(vec![None, Some("T2".into())]),
             ))
             .id();

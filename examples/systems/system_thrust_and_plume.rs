@@ -178,19 +178,19 @@ fn burn_rig(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("basic_controller_section")),
+                    source: SectionSource::Inline(section("base/basic_controller_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "hull".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("reinforced_hull_section")),
+                    source: SectionSource::Inline(section("base/reinforced_hull_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "main_drive".to_string(),
                     position: Vec3::new(0.0, 0.0, 2.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("basic_thruster_section")),
+                    source: SectionSource::Inline(section("base/basic_thruster_section")),
                 },
             ],
             ..default()

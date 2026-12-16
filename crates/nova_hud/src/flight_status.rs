@@ -27,7 +27,7 @@
 use avian3d::prelude::*;
 use bevy::{prelude::*, ui_render::prelude::MaterialNode};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{GameConsumables, GameRecipes, HullStripPauseType, RefurbishmentJob};
+use nova_gameplay::prelude::{GameNovaWorld, GameRecipes, HullStripPauseType, RefurbishmentJob};
 use nova_ship::{
     flight::prelude::*,
     prelude::{
@@ -666,7 +666,7 @@ fn running_ship_jobs(
         Option<&RefurbishmentJob>,
     ),
     recipes: Option<&GameRecipes>,
-    consumables: Option<&GameConsumables>,
+    consumables: Option<&GameNovaWorld>,
 ) -> Vec<RunningShipJob> {
     let plain = |kind, ring| RunningShipJob {
         kind,
@@ -681,13 +681,13 @@ fn running_ship_jobs(
         });
     }
     if let Some((effect, consumables)) = effect.zip(consumables) {
-        let duration = consumables.design(&effect.item).effect.duration_secs();
-        let left = if duration > 0.0 {
-            effect.remaining_secs(consumables) / duration
-        } else {
-            0.0
-        };
-        running.push(plain(ShipJobType::Kit, left));
+        let repair = consumables
+            .item_use(&effect.item)
+            .unwrap_or_else(|| panic!("item '{}' has no compiled item-use rule", effect.item));
+        running.push(plain(
+            ShipJobType::Kit,
+            effect.remaining_secs(repair) / repair.duration_secs,
+        ));
     }
     // A rebuild job runs no clock and is instant once it runs: the strip
     // shows timed work only.
@@ -758,7 +758,7 @@ fn drive_speed_chip(
     )>,
     q_connections: Query<&DockingConnection>,
     recipes: Option<Res<GameRecipes>>,
-    consumables: Option<Res<GameConsumables>>,
+    consumables: Option<Res<GameNovaWorld>>,
 ) {
     for (mut anchor, mut state, mut chip, &ChildOf(parent)) in &mut q_chip {
         let Ok(ship) = q_hud.get(parent) else {
@@ -1312,12 +1312,14 @@ mod tests {
             first,
             "HULL-1".into(),
             4,
+            ("base/HullPlate".into(), 20.0, 4.0),
         ));
         jobs.push(nova_ship::prelude::RepairJob::plates(
             "hull_2".into(),
             second,
             "HULL-2".into(),
             2,
+            ("base/HullPlate".into(), 20.0, 4.0),
         ));
         let ship = world.spawn((LinearVelocity(Vec3::ZERO), jobs)).id();
         let chip = spawn_status_hud(&mut world, ship);
@@ -1336,13 +1338,13 @@ mod tests {
 
     #[test]
     fn speed_chip_reads_only_its_ship_and_uses_the_refurbishment_remainder() {
-        use nova_gameplay::prelude::{ItemRoleType, RefurbishmentDock, RefurbishmentFit};
+        use nova_gameplay::prelude::{RefurbishmentDock, RefurbishmentFit};
 
         let mut world = World::new();
         let fit = RefurbishmentFit {
             work: Default::default(),
             systems: Default::default(),
-            parts: [(ItemRoleType::Frame.into(), 10)].into(),
+            parts: [("base/Frame".into(), 10)].into(),
         };
         let fresh = RefurbishmentJob {
             remaining: fit.seconds(),

@@ -306,7 +306,7 @@ impl std::error::Error for StyleGreebleError {}
 /// [`get_palette`](GameStyles::get_palette).
 ///
 /// One catalog and not two, because a look is resolved from both at once
-/// ([`ShipStyle::resolve`]) and a palette's accent pieces name style fixtures.
+/// ([`ShipStyle::resolve`]).
 /// Dereferences to the styles.
 #[derive(Resource, Clone, Debug, Deref, DerefMut, Default)]
 pub struct GameStyles {
@@ -384,11 +384,7 @@ impl ShipStyle {
             });
             (config, palette.role)
         });
-        Some(SkinLook {
-            catalog: styles,
-            style,
-            palette,
-        })
+        Some(SkinLook { style, palette })
     }
 }
 

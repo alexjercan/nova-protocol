@@ -538,7 +538,7 @@ fn map_verb(name: String, objective: SectorCoord, job: Option<JobId>) -> JobVerb
 /// An Available row's verbs: the Map, while the target stands; Accept,
 /// its hover the refusal; then the X: the hail offer's Decline, at one
 /// press, or a board offer's paid Drop, which asks. A paid Drop that cannot
-/// happen here, such as on a visit posting, leaves its box empty, so every
+/// happen here, such as on a scripted posting, leaves its box empty, so every
 /// Accept stands in one column. While the Drop asks, Back takes Accept's
 /// place and Confirm the X's.
 pub(super) fn available_verbs(index: usize, row: &AvailableRow) -> RowVerbs {

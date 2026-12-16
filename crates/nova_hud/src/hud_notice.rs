@@ -1130,7 +1130,7 @@ mod tests {
             .write(notice);
     }
 
-    fn pickup(item: ItemRoleType, count: u32, hold_total: u32) -> HudNotice {
+    fn pickup(item: &str, count: u32, hold_total: u32) -> HudNotice {
         HudNotice::pickup(&TakenStack {
             item: item.into(),
             count,
@@ -1231,7 +1231,7 @@ mod tests {
         advance(&mut app, 1.0);
         post(&mut app, HudNotice::objective_done("Hold station"));
         app.update();
-        post(&mut app, pickup(ItemRoleType::IronOre, 4, 16));
+        post(&mut app, pickup("base/IronOre", 4, 16));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1289,10 +1289,10 @@ mod tests {
     fn the_oldest_pickup_leaves_before_older_text_notices_at_the_cap() {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("UNDOCKED"));
-        post(&mut app, pickup(ItemRoleType::IronOre, 4, 16));
+        post(&mut app, pickup("base/IronOre", 4, 16));
         post(&mut app, HudNotice::new("DOCK: TOO FAR"));
         app.update();
-        post(&mut app, pickup(ItemRoleType::HullPlate, 2, 6));
+        post(&mut app, pickup("base/HullPlate", 2, 6));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1333,16 +1333,16 @@ mod tests {
     #[test]
     fn a_fading_pickup_restarts_at_the_bottom_with_the_latest_take_and_total() {
         let mut app = notice_app();
-        post(&mut app, pickup(ItemRoleType::IronOre, 1_200, 1_210));
+        post(&mut app, pickup("base/IronOre", 1_200, 1_210));
         app.update();
         advance(&mut app, 1.0);
-        post(&mut app, pickup(ItemRoleType::HullPlate, 2, 6));
+        post(&mut app, pickup("base/HullPlate", 2, 6));
         app.update();
         advance(&mut app, 3.0);
         let original = drawn(&mut app)[0].1;
         assert!(original > 0.0 && original < 1.0);
         app.world_mut().resource_mut::<Time<Virtual>>().pause();
-        post(&mut app, pickup(ItemRoleType::IronOre, 50, 99));
+        post(&mut app, pickup("base/IronOre", 50, 99));
         app.update();
         assert_eq!(
             texts(&mut app),
@@ -1362,7 +1362,7 @@ mod tests {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("JOB-1 PAID 300 CR").job());
         post(&mut app, HudNotice::objective_done("Hold station"));
-        post(&mut app, pickup(ItemRoleType::IronOre, 4, 1_216));
+        post(&mut app, pickup("base/IronOre", 4, 1_216));
         app.update();
         let theme = app.world().resource::<ActiveUiTheme>().clone();
         let world = app.world_mut();
@@ -1436,6 +1436,9 @@ mod tests {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let id = JobId::slot(station.clone(), 0, 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: id.clone(),
             kind: JobType::Escort {
                 hauler: GeneratedBodyId::new(
@@ -1502,6 +1505,9 @@ mod tests {
         let mut app = notice_app();
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), 0, 0),
             kind: JobType::Escort {
                 hauler: GeneratedBodyId::new(
@@ -1556,6 +1562,9 @@ mod tests {
         let mut app = notice_app();
         let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "encounter_0_caller", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::hail(caller.clone(), 0),
             kind: JobType::Distress {
                 caller: caller.clone(),
@@ -1617,6 +1626,9 @@ mod tests {
         let id = JobId::slot(station.clone(), 0, 0);
         let mut jobs = Jobs::default();
         jobs.accept(Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: id.clone(),
             kind: JobType::Supply {
                 caller: GeneratedBodyId::new(
@@ -1624,7 +1636,7 @@ mod tests {
                     "cluster_0_0_0_station_job_0_0_caller",
                     0,
                 ),
-                item: ItemRoleType::Medkit.into(),
+                item: "base/Medkit".into(),
                 count: 4,
             },
             target: station,
@@ -1636,7 +1648,7 @@ mod tests {
         let short = || SupplyRefused {
             id: id.clone(),
             refusal: SupplyRefusalType::ShortItems {
-                item: ItemRoleType::Medkit.into(),
+                item: "base/Medkit".into(),
                 need: 4,
                 have: 1,
             },
@@ -1728,7 +1740,7 @@ mod tests {
         app.insert_resource(nova_gameplay::test_support::test_items());
         let (player, _) = hull(&mut app, "Kestrel", true);
         let (raider, _) = hull(&mut app, "Raider", false);
-        let crossed = |ship, item: ItemRoleType, warning, reserve| AmmoReserveCrossed {
+        let crossed = |ship, item: &str, warning, reserve| AmmoReserveCrossed {
             ship,
             item: item.into(),
             warning,
@@ -1737,7 +1749,7 @@ mod tests {
 
         app.world_mut().trigger(crossed(
             raider,
-            ItemRoleType::PdcRound,
+            "base/PdcRound",
             AmmoReserveWarningType::Low,
             400,
         ));
@@ -1749,7 +1761,7 @@ mod tests {
 
         app.world_mut().trigger(crossed(
             player,
-            ItemRoleType::PdcRound,
+            "base/PdcRound",
             AmmoReserveWarningType::Low,
             400,
         ));
@@ -1759,7 +1771,7 @@ mod tests {
 
         app.world_mut().trigger(crossed(
             player,
-            ItemRoleType::Torpedo,
+            "base/Torpedo",
             AmmoReserveWarningType::Dry,
             0,
         ));
@@ -1795,8 +1807,11 @@ mod tests {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         JobHandedIn {
             job: Job {
+                job_id: None,
+                item_ask_cr: 0,
+                target_sections: 0,
                 id: JobId::slot(station.clone(), 0, 0),
-                kind: JobType::Neutralize {
+                kind: JobType::Bounty {
                     hull: GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_hull", 0),
                     hull_name: "Raider".to_string(),
                 },

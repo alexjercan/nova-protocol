@@ -70,7 +70,7 @@ use nova_ui::{
 use nova_wfc::prelude::{WfcPlan, WfcZone};
 
 use crate::{
-    asset::{item_name, AssetNode, AssetPartType, SocketNode},
+    asset::{item_name, AssetNode, AssetPartType, ItemUseNode, SocketNode},
     bundle::{ask_to_save, ask_to_save_copy},
     camera::EditorRig,
     clipboard::{copy_item, duplicate_item, paste_item},
@@ -864,9 +864,7 @@ pub(crate) fn setup_editor_scene(
 
 /// Flip the skin on or off.
 ///
-/// One bool on the build state and nothing else: the build view watches it (see
-/// [`crate::skin`]) and Play reads it, so the ship on the stage and the ship
-/// that flies cannot disagree about whether it is clad.
+/// Show or hide cladding in the viewport without changing the saved design.
 pub(crate) fn on_skin_toggle(
     _activate: On<Activate>,
     mut commands: Commands,
@@ -914,8 +912,8 @@ fn listed_styles(styles: &GameStyles) -> Vec<(String, String, Color)> {
 /// The standard plan's own draw starts ticked, so pressing Generate without
 /// touching the list rolls the ship the base game rolls.
 fn listed_parts(sections: &GameSections) -> Vec<(String, String, bool, Option<WfcZone>)> {
-    let base = WfcPlan::standard_hull();
-    let drawn = base.parts.as_slice();
+    let base = WfcPlan::standard_hull(sections);
+    let drawn = base.as_ref().map_or(&[][..], |plan| plan.parts.as_slice());
     sections
         .iter()
         .map(|section| {
@@ -1046,10 +1044,11 @@ pub(crate) fn sync_hull_plan(
     // The two roles the TICKS decide. The keel and the bridge are the standard
     // plan's and are the same on every hull, so naming them here would cost two
     // lines of a narrow rail to say nothing.
-    let stern = WfcPlan::standard_hull().keel.stern_drive;
+    let standard = WfcPlan::standard_hull(sections).ok();
+    let stern = standard.as_ref().map(|plan| plan.keel.stern_drive.as_str());
     let plan = format!(
         "stern {}\nbow {}",
-        named(main_engine(sections, &drawn).as_deref().or(Some(&stern))),
+        named(main_engine(sections, &drawn).as_deref().or(stern)),
         named(bow_gun(sections, &drawn).as_deref()),
     );
     for mut text in &mut lines {
@@ -1423,6 +1422,7 @@ fn wanted_rows(
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct BenchTree<'w, 's> {
     assets: Query<'w, 's, &'static AssetNode>,
+    item_uses: Query<'w, 's, &'static ItemUseNode>,
     parts: Query<'w, 's, (Entity, &'static AssetPartType, &'static ChildOf)>,
     sockets: Query<
         'w,
@@ -1440,6 +1440,25 @@ impl BenchTree<'_, '_> {
     /// The rows of the item under `root`: the item, then a section's collider,
     /// mesh and sockets. `None` when `root` holds a scenario.
     fn rows(&self, root: Entity) -> Option<Vec<WantedRow>> {
+        if let Some((id, _)) = self
+            .item_uses
+            .get(root)
+            .ok()
+            .and_then(|held| held.0.item_use_repair())
+        {
+            return Some(vec![WantedRow {
+                node: root,
+                depth: 0,
+                open: None,
+                count: 0,
+                lead: SCENARIO.to_string(),
+                id: id.to_string(),
+                label: elide(id.as_str(), label_budget(0)),
+                full: id.to_string(),
+                trail: String::new(),
+                kind: "CONSUMABLE".to_string(),
+            }]);
+        }
         let item = &self.assets.get(root).ok()?.0;
         let leaf = |node: Entity, lead: &str, id: &str, label: &str, kind: &str| WantedRow {
             node,
@@ -2973,7 +2992,10 @@ mod tests {
             &mut app,
             scenario,
             "asteroid_1",
-            ObjectChoice::Asteroid.stock().kind,
+            ObjectChoice::Asteroid
+                .stock(Some(&crate::node::test_rocks()))
+                .unwrap()
+                .kind,
         );
         spawn_object(
             &mut app,
@@ -3951,7 +3973,10 @@ mod tests {
             .filter(|(_, _, drawn, _)| *drawn)
             .map(|(id, _, _, _)| id.as_str())
             .collect();
-        for part in &WfcPlan::standard_hull().parts {
+        for part in &WfcPlan::standard_hull(&sections)
+            .expect("standard hull catalog")
+            .parts
+        {
             assert!(
                 ticked.contains(&part.prototype.as_str()),
                 "'{}' is in the standard draw, so its row starts ticked",
@@ -3961,7 +3986,7 @@ mod tests {
         assert!(
             listed
                 .iter()
-                .any(|(id, _, drawn, _)| id == "railgun_lance_section" && !drawn),
+                .any(|(id, _, drawn, _)| id == "base/railgun_lance_section" && !drawn),
             "the lance is on the list and starts untouched, which is the row a \
              builder came for"
         );

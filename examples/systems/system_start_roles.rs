@@ -137,12 +137,12 @@ mod walk {
     /// asserts the loaded catalogue holds exactly these, so a new role needs
     /// a line here.
     const ROLES: [&str; 6] = [
-        "industrial",
-        "transport",
-        "scavenger",
-        "bounty_hunter",
-        "military",
-        "pirate",
+        "base/industrial",
+        "base/transport",
+        "base/scavenger",
+        "base/bounty_hunter",
+        "base/military",
+        "base/pirate",
     ];
 
     /// The seed every role's world plays: its start docks every role at the
@@ -717,7 +717,11 @@ mod walk {
         let fault = ship_build_fault(&placed);
         assert_eq!(fault, None, "start roles: '{id}' fails a post-build check");
         let items = world.resource::<GameItems>();
-        let hull_cr = hull_price_cr(items, design.0.iter().map(|s| &s.config.base.build));
+        let hull_cr = hull_price_cr(
+            items,
+            world.resource::<GameRecipes>(),
+            design.0.iter().map(|s| s.config.base.id.as_str()),
+        );
         let role = role_of(world, id);
         let stock_cr: u64 = role
             .kit

@@ -2,8 +2,7 @@
 //!
 //! A blank copies nothing. Every field the form shows holds its least value:
 //! zero, an empty text, list or map, `None`, or the first variant of an enum.
-//! Where the format refuses a least value (a section's `draw_weight` of 0, a
-//! recipe that costs 0 credits), the content lint says so in Problems, and
+//! Where the format refuses a least value, the content lint says so in Problems, and
 //! Save, Play and Package wait until the builder fills it. The blank never
 //! hides a value the form does not show.
 //!
@@ -27,11 +26,13 @@ use bevy::{
         TypeInfo, Typed,
     },
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_gameplay::prelude::AssetRef;
-use nova_modding::prelude::{serialize_content, Content};
-use nova_ship::prelude::{SectionConfig, SectionKind};
+use nova_modding::prelude::serialize_content;
+use nova_ship::prelude::{default_joint_speed, SectionConfig, SectionKind};
 
 use super::blank_mesh;
+use crate::project::ids::is_nova_kind;
 
 /// A blank `T`: the least value of every reflected field.
 pub(crate) fn blank<T: FromReflect + Typed>() -> Result<T, String> {
@@ -74,6 +75,11 @@ pub(crate) fn blank_section(kind: &str) -> Result<SectionConfig, String> {
         .ok_or_else(|| format!("a blank {} section did not build", variant.name()))?;
     // The render mesh is the mesh part's row, out of the reflection walk.
     blank_mesh(&mut kind);
+    // The blank rig is one fixed joint, and `.nova` states no speed for one:
+    // it turns at the default speed until it is a pivot.
+    if let SectionKind::Turret(turret) = &mut kind {
+        turret.root.speed = default_joint_speed();
+    }
     Ok(SectionConfig {
         base: blank()?,
         kind,
@@ -87,9 +93,21 @@ pub(crate) fn blank_section(kind: &str) -> Result<SectionConfig, String> {
 /// A blank a file cannot hold is an error: a field the form does not show has
 /// no least value a save can write, and an item nobody could finish here is
 /// not one to make.
-pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, String> {
+pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<AssetDraft, String> {
     let item = blank_content(kind, section)?;
-    if let Err(fault) = serialize_content(std::slice::from_ref(&item)) {
+    let written = if is_nova_kind(kind) {
+        nova_assets::nova_decl(&item).map(drop)
+    } else {
+        item.clone()
+            .into_ron()
+            .map_err(|_| "it is gameplay; it belongs in a .nova file".to_string())
+            .and_then(|asset| {
+                serialize_content(&[asset])
+                    .map(drop)
+                    .map_err(|fault| fault.to_string())
+            })
+    };
+    if let Err(fault) = written {
         let what = section.map_or_else(|| kind.to_string(), spaced);
         return Err(format!("a new {what} does not save: {fault}"));
     }
@@ -97,33 +115,30 @@ pub(crate) fn blank_item(kind: &str, section: Option<&str>) -> Result<Content, S
 }
 
 /// [`blank_item`] before the check that a file can hold it.
-fn blank_content(kind: &str, section: Option<&str>) -> Result<Content, String> {
+fn blank_content(kind: &str, section: Option<&str>) -> Result<AssetDraft, String> {
     Ok(match kind {
         "section" => {
             let section = section.ok_or("a new section needs its kind")?;
-            Content::Section(Box::new(blank_section(section)?))
+            AssetDraft::Section(Box::new(blank_section(section)?))
         }
         // A ship holds no part yet, and carries the sounds every ship the
         // editor writes carries: the same design a blank ship of a scenario
         // writes, so the two read the same.
-        "ship" => Content::Ship(nova_scenario::prelude::ShipDesignPrototype {
+        "ship" => AssetDraft::Ship(nova_scenario::prelude::ShipDesignPrototype {
             id: "".into(),
             name: String::new(),
             design: crate::scenario::ship_design(&crate::scenario::LoweredShip::default()),
         }),
-        "campaign" => Content::Campaign(blank()?),
-        "style" => Content::Style(blank()?),
-        "palette" => Content::Palette(blank()?),
-        "ui theme" => Content::UiTheme(Box::new(blank()?)),
-        "item" => Content::Item(blank()?),
-        "start role" => Content::StartRole(blank()?),
-        "price table" => Content::PriceTable(blank()?),
-        "trade profile" => Content::TradeProfile(blank()?),
-        "recipe" => Content::Recipe(blank()?),
-        "consumable" => Content::Consumable(blank()?),
-        "research pack" => Content::ResearchPack(blank()?),
-        "encounter" => Content::Encounter(blank()?),
-        "music track" => Content::MusicTrack(blank()?),
+        "campaign" => AssetDraft::Campaign(blank()?),
+        "style" => AssetDraft::Style(blank()?),
+        "palette" => AssetDraft::Palette(blank()?),
+        "ui theme" => AssetDraft::UiTheme(Box::new(blank()?)),
+        "item" => AssetDraft::Item(blank()?),
+        "start role" => AssetDraft::StartRole(blank()?),
+        "cargo" => AssetDraft::Cargo(blank()?),
+        "recipe" => AssetDraft::Recipe(blank()?),
+        "encounter" => AssetDraft::Encounter(blank()?),
+        "music track" => AssetDraft::MusicTrack(blank()?),
         other => return Err(format!("a {other} has no blank")),
     })
 }
@@ -239,17 +254,20 @@ fn leaf(id: TypeId) -> Option<Box<dyn PartialReflect>> {
 
 #[cfg(test)]
 mod tests {
-    use nova_modding::prelude::{parse_content, serialize_content};
-
     use super::{blank_item, section_kinds};
-    use crate::project::KINDS;
+    use crate::project::{ids::is_nova_kind, tests::saved_and_read, KINDS};
 
     /// Every kind `+ Add` offers, each section kind with it, makes a blank a
-    /// save can write and a load can read.
+    /// save can write. A RON blank reads back as written. A `.nova` blank
+    /// lowers to its declaration ([`blank_item`]), and an id the format
+    /// refuses, such as a blank turret's ammo, waits for the builder.
     #[test]
     fn every_addable_kind_has_a_blank_a_file_can_hold() {
         let mut blanks = Vec::new();
-        for row in KINDS.iter().filter(|row| row.add && row.kind != "scenario") {
+        for row in KINDS
+            .iter()
+            .filter(|row| row.add && !matches!(row.kind, "scenario" | "consumable"))
+        {
             if row.kind == "section" {
                 for kind in section_kinds() {
                     blanks.push(
@@ -260,8 +278,9 @@ mod tests {
                 blanks.push(blank_item(row.kind, None).unwrap_or_else(|fault| panic!("{fault}")));
             }
         }
-        let text = serialize_content(&blanks).expect("a blank serializes");
-        let back = parse_content(text.as_bytes()).expect("a blank parses");
+        blanks.retain(|blank| !is_nova_kind(blank.kind()));
+        assert!(!blanks.is_empty(), "some kind `+ Add` offers is RON");
+        let (_, back) = saved_and_read(&blanks);
         assert_eq!(format!("{back:?}"), format!("{blanks:?}"));
     }
 }

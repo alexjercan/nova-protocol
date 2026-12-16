@@ -308,8 +308,12 @@ fn attitude_rig(
     };
 
     let ship_sections = vec![
-        at("controller", "basic_controller_section", Vec3::ZERO),
-        at("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+        at("controller", "base/basic_controller_section", Vec3::ZERO),
+        at(
+            "hull",
+            "base/reinforced_hull_section",
+            Vec3::new(0.0, 0.0, 1.0),
+        ),
     ];
 
     let ship = SpaceshipConfig {

@@ -67,12 +67,12 @@ enum SupplyItemType {
 
 impl SupplyItemType {
     /// The base item the goods are.
-    fn role(self) -> ItemRoleType {
+    fn role(self) -> &'static str {
         match self {
-            Self::Medkit => ItemRoleType::Medkit,
-            Self::Rations => ItemRoleType::Rations,
-            Self::Ammo => ItemRoleType::PdcRound,
-            Self::Plates => ItemRoleType::HullPlate,
+            Self::Medkit => "base/Medkit",
+            Self::Rations => "base/Rations",
+            Self::Ammo => "base/PdcRound",
+            Self::Plates => "base/HullPlate",
         }
     }
 
@@ -123,7 +123,7 @@ impl Cli {
 /// The world seed and the start role: `system_job_supply`'s, whose window
 /// around the start holds a living station that posts a supply job.
 const SANDBOX_SEED: u32 = 5;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// How far from the poster the player parks while its window streams in.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// How far off the caller the player starts, on the caller's poster side.
@@ -202,11 +202,11 @@ struct Sandbox {
 fn caller_of(job: &Job) -> Option<&GeneratedBodyId> {
     match &job.kind {
         JobType::Supply { caller, .. } => Some(caller),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Escort { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 
@@ -445,7 +445,7 @@ fn draw_the_supply(
     ) else {
         return;
     };
-    let goods = items.role(cli.item.role());
+    let goods = items.design(&cli.item.role().into());
     let connection = docked.and_then(|docked| q_connections.get(docked.connection).ok());
     let body = |id: &GeneratedBodyId| q_bodies.iter().find(|(_, worn, ..)| *worn == id);
     let range =

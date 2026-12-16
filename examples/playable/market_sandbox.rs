@@ -57,7 +57,7 @@ const MARKETS: [(u32, ClusterType); 2] = [
     (7, ClusterType::PlanetHeavy),
 ];
 /// The start role the player spawns as: the industrial mining tug.
-const SANDBOX_ROLE: &str = "industrial";
+const SANDBOX_ROLE: &str = "base/industrial";
 /// How much iron ore the fixture puts in the hold, as far as it has room.
 const ORE_COUNT: u32 = 20;
 /// How far from the station the player parks before the berth.
@@ -287,7 +287,7 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
 /// When the hold has no room for one.
 fn set_the_fixture(world: &mut World, player: Entity) {
     let items = world.resource::<GameItems>().clone();
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("base/IronOre");
     let mut hold = world
         .get_mut::<ShipInventory>(player)
         .expect("market sandbox: the player ship has a hold");
@@ -316,7 +316,7 @@ fn the_station(world: &mut World) -> Option<(Entity, TraderMarket)> {
 fn ore_reference(world: &World) -> ItemPrice {
     world
         .resource::<GameItems>()
-        .design(&ItemDesignId::from(ItemRoleType::IronOre))
+        .design(&ItemDesignId::from("base/IronOre"))
         .traded_price()
 }
 
@@ -324,11 +324,11 @@ fn ore_reference(world: &World) -> ItemPrice {
 /// its live stock.
 fn ore_quote(world: &mut World) -> Option<PriceQuote> {
     let (station, market) = the_station(world)?;
-    let ore = ItemDesignId::from(ItemRoleType::IronOre);
+    let ore = ItemDesignId::from("base/IronOre");
     let stock = world.get::<ShipInventory>(station)?.count(&ore);
     let items = world.get_resource::<GameItems>()?;
-    let table = world.get_resource::<GamePriceTable>()?;
-    price(&table.0, items.design(&ore), &market, stock)
+    let table = world.get_resource::<GamePricingConsts>()?;
+    price(table, items.design(&ore), &market.target, stock)
 }
 
 /// What the sandbox is for, for the diagnostics intro.
@@ -352,12 +352,8 @@ fn read_the_market(world: &mut World) {
     }
     if let Some(quote) = quote {
         panel.detail(format!(
-            "iron ore: ask {} bid {} (scarcity {:?}, cluster {:?}, civilization {:?})",
-            quote.price.ask_cr,
-            quote.price.bid_cr,
-            quote.scarcity,
-            quote.cluster,
-            quote.civilization
+            "iron ore: ask {} bid {} (scarcity x{:.2})",
+            quote.price.ask_cr, quote.price.bid_cr, quote.multiplier
         ));
     }
     for sale in sales {
@@ -416,9 +412,7 @@ mod smoke {
     fn ore_held(world: &World) -> u32 {
         the_player_ship(world)
             .and_then(|player| world.get::<ShipInventory>(player))
-            .map_or(0, |hold| {
-                hold.count(&ItemDesignId::from(ItemRoleType::IronOre))
-            })
+            .map_or(0, |hold| hold.count(&ItemDesignId::from("base/IronOre")))
     }
 
     fn credits(world: &World) -> u32 {

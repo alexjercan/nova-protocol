@@ -886,19 +886,25 @@ mod walk {
         world.get_mut::<ShipCredits>(player).expect("a balance").0 = FIXTURE_CREDITS;
         info!("station own: fixture sets the player's balance to {FIXTURE_CREDITS} cr");
         let items = world.resource::<GameItems>().clone();
-        let recipes: Vec<BuildRecipe> = world
+        let sections: Vec<&str> = world
             .get::<Children>(station)
             .expect("station own: a station has sections")
             .iter()
             .filter_map(|child| world.get::<SectionBuildConfig>(child))
-            .map(|config| config.0.base.build.clone())
+            .map(|config| config.0.base.id.as_str())
             .collect();
         let stock = world
             .get::<ShipInventory>(station)
             .expect("station own: a station has a hold")
             .clone();
         let station_cr = credits(world, station);
-        let price_cr = station_price_cr(&items, &recipes, &stock, station_cr);
+        let price_cr = station_price_cr(
+            &items,
+            world.resource::<GameRecipes>(),
+            sections.iter().copied(),
+            &stock,
+            station_cr,
+        );
         assert!(
             price_cr <= u64::from(FIXTURE_CREDITS),
             "station own: the fixture balance covers the {price_cr} cr price"
@@ -912,7 +918,7 @@ mod walk {
             "station own: '{}' sells for {} cr ({} sections, station balance {} cr)",
             station_id(world),
             before.price_cr,
-            recipes.len(),
+            sections.len(),
             station_cr
         );
         world.resource_mut::<OwnWatch>().before = Some(before);
@@ -1107,11 +1113,10 @@ mod walk {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

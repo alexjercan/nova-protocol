@@ -88,9 +88,9 @@ impl SandboxHullType {
     /// The catalog id of the hull.
     fn ship_id(self) -> &'static str {
         match self {
-            Self::Picket => "patrol_picket",
-            Self::Tug => "mining_tug",
-            Self::Warship => "line_warship",
+            Self::Picket => "base/patrol_picket",
+            Self::Tug => "base/mining_tug",
+            Self::Warship => "base/line_warship",
         }
     }
 }
@@ -112,22 +112,34 @@ struct Cli {
 /// Each first-tier part, the second-tier part that takes its socket and the
 /// Catalogue filter that lists it.
 const UPGRADES: [(&str, &str, &str); 6] = [
-    ("torpedo_section", "dart_torpedo_section", "Ordnance"),
-    ("railgun_lance_section", "heavy_railgun_section", "Weapons"),
     (
-        "mining_beam_section",
-        "long_mining_beam_section",
+        "base/torpedo_section",
+        "base/dart_torpedo_section",
+        "Ordnance",
+    ),
+    (
+        "base/railgun_lance_section",
+        "base/heavy_railgun_section",
+        "Weapons",
+    ),
+    (
+        "base/mining_beam_section",
+        "base/long_mining_beam_section",
         "Structure",
     ),
-    ("cargo_intake_section", "wide_intake_section", "Structure"),
     (
-        "docking_port_section",
-        "wide_docking_port_section",
+        "base/cargo_intake_section",
+        "base/wide_intake_section",
+        "Structure",
+    ),
+    (
+        "base/docking_port_section",
+        "base/wide_docking_port_section",
         "Docking",
     ),
     (
-        "basic_controller_section",
-        "armoured_controller_section",
+        "base/basic_controller_section",
+        "base/armoured_controller_section",
         "Control",
     ),
 ];
@@ -135,11 +147,6 @@ const UPGRADES: [(&str, &str, &str); 6] = [
 /// The yard's scenario id and name.
 const YARD_ID: &str = "yard";
 const YARD_NAME: &str = "YARD";
-/// The civilization's advancement: past the 0.6 the heavy railgun opens at.
-const YARD_ADVANCEMENT: f32 = 0.65;
-/// How many station seeds the search tries. Six 50 % draws make one seed in
-/// 64 build all six parts.
-const YARD_SEEDS: u32 = 2_048;
 /// The yard's park, meters.
 const YARD_POSITION: Meters3 = Meters3::new(0.0, 0.0, 0.0);
 /// Where the player spawns, meters: clear of the largest yard, which keeps
@@ -192,51 +199,29 @@ fn second_tier_plugin(app: &mut App) {
     app.add_systems(Update, stage_the_dock.run_if(in_state(GameStates::Playing)));
 }
 
-/// The first yard whose civilization knows all six second-tier parts.
-///
-/// # Panics
-///
-/// When no seed under [`YARD_SEEDS`] builds them: the sandbox has no yard to
-/// refit at.
+/// A yard at the first advancement where it can install all six upgrades.
 fn the_yard(
     loaded: &LoadedSectionPacks,
     research: &GameResearchTree,
+    recipes: &GameRecipes,
     items: &GameItems,
-) -> StationDesign {
-    let (seed, yard) = (0..YARD_SEEDS)
-        .map(|seed| {
-            let (_, yard) = generated_station_design(
-                loaded,
-                research,
-                items,
-                StationArchetypeType::Yard,
-                YARD_ADVANCEMENT,
-                seed,
-            );
-            (seed, yard)
+) -> (StationLayout, GeneratedStation) {
+    let advancement = UPGRADES
+        .iter()
+        .map(|(_, id, _)| {
+            research
+                .section_advancement(recipes, id)
+                .expect("upgrade has an assembly recipe")
         })
-        .find(|(_, yard)| {
-            UPGRADES
-                .iter()
-                .all(|(_, second, _)| builds(research, yard).iter().any(|id| id == second))
-        })
-        .unwrap_or_else(|| {
-            panic!(
-                "second_tier_sandbox: no yard of seeds 0..{YARD_SEEDS} at advancement \
-                 {YARD_ADVANCEMENT} builds all six second-tier parts"
-            )
-        });
-    info!(
-        "second_tier_sandbox: the yard of seed {seed} builds {} parts, all six second-tier \
-         parts among them",
-        builds(research, &yard).len()
-    );
-    yard
-}
-
-/// The sections a generated station's research set opens.
-fn builds(research: &GameResearchTree, design: &StationDesign) -> Vec<String> {
-    research.sections(&design.research.iter().cloned().collect())
+        .fold(0.0, f32::max);
+    generated_station_design(
+        loaded,
+        research,
+        items,
+        StationArchetypeType::Yard,
+        advancement,
+        0,
+    )
 }
 
 /// One recipe of the second-tier part for every first-tier part on `hull`.
@@ -244,7 +229,7 @@ fn builds(research: &GameResearchTree, design: &StationDesign) -> Vec<String> {
 /// # Panics
 ///
 /// When the catalog lacks a part of [`UPGRADES`].
-fn recipe_stock(hull: &ResolvedShipDesign, sections: &GameSections) -> BTreeMap<ItemDesignId, u32> {
+fn recipe_stock(hull: &ResolvedShipDesign, recipes: &GameRecipes) -> BTreeMap<ItemDesignId, u32> {
     let mut stock = BTreeMap::new();
     for mounted in &hull.sections {
         let Some((_, second, _)) = UPGRADES
@@ -253,10 +238,10 @@ fn recipe_stock(hull: &ResolvedShipDesign, sections: &GameSections) -> BTreeMap<
         else {
             continue;
         };
-        let offered = sections
-            .get_section(second)
-            .unwrap_or_else(|| panic!("second_tier_sandbox: the catalog has no '{second}'"));
-        for (item, count) in &offered.base.build.parts {
+        let recipe = recipes.section_recipe(second).unwrap_or_else(|| {
+            panic!("second_tier_sandbox: the catalog has no recipe for '{second}'")
+        });
+        for (item, count) in &recipe.inputs {
             *stock.entry(item.clone()).or_default() += count;
         }
     }
@@ -271,6 +256,7 @@ fn load_the_void(
     items: Res<GameItems>,
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
+    recipes: Res<GameRecipes>,
     cli: Res<Cli>,
 ) {
     // The blueprints of the six second-tier parts; the closures carry the
@@ -286,7 +272,7 @@ fn load_the_void(
         blueprints.done.extend(research.closure(&node.into()));
     }
     commands.insert_resource(blueprints);
-    let yard = the_yard(&loaded, &research, &items);
+    let (layout, yard) = the_yard(&loaded, &research, &recipes, &items);
     let design = ShipDesignSource::prototype(cli.hull.ship_id());
     let (hull, errors) = resolve_ship_design(&design, &designs, &sections);
     assert!(
@@ -294,7 +280,7 @@ fn load_the_void(
         "second_tier_sandbox: the hull '{}' does not resolve: {errors:?}",
         cli.hull.ship_id()
     );
-    let stock = recipe_stock(&hull, &sections);
+    let stock = recipe_stock(&hull, &recipes);
     let stock_g: u64 = stock
         .iter()
         .map(|(item, count)| u64::from(items.design(item).mass_g) * u64::from(*count))
@@ -325,6 +311,7 @@ fn load_the_void(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/metal".into(),
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_METAL.into(),
@@ -334,19 +321,23 @@ fn load_the_void(
             seed: Some(ROCK_SEED),
         }),
     };
+    let mut yard_object = station_void::station(
+        YARD_ID,
+        YARD_NAME,
+        YARD_POSITION,
+        StationDesignSource::Inline(yard.design),
+        yard.advancement,
+        yard.inventory,
+        yard.credits,
+    );
+    let ScenarioObjectKind::Station(station) = &mut yard_object.kind else {
+        unreachable!()
+    };
+    station.look = layout.look;
     commands.trigger(LoadScenario(station_void::void(
         "second_tier_sandbox",
         "Second Tier Sandbox",
-        vec![
-            station_void::station(
-                YARD_ID,
-                YARD_NAME,
-                YARD_POSITION,
-                StationDesignSource::Inline(yard),
-            ),
-            player,
-            rock,
-        ],
+        vec![yard_object, player, rock],
         &[(YARD_POSITION, 8.0), (ROCK_POSITION, 4.0)],
         &game_assets,
     )));
@@ -555,7 +546,11 @@ mod smoke {
             );
             let payment = plan_recipe_payment(
                 items,
-                &offered.base.build,
+                &world
+                    .resource::<GameRecipes>()
+                    .section_recipe(&offered.base.id)
+                    .unwrap()
+                    .inputs,
                 yard_hold,
                 yard_cr,
                 hold,
@@ -896,7 +891,11 @@ mod smoke {
             .clone();
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            &offered.base.build,
+            &world
+                .resource::<GameRecipes>()
+                .section_recipe(&offered.base.id)
+                .unwrap()
+                .inputs,
             &yard_books.0,
             yard_books.1,
             &own.0,
@@ -1180,7 +1179,7 @@ mod smoke {
         let script = picture(
             script,
             format!("{at}: shoot the removal"),
-            format!("second-tier-{second}-removed.png"),
+            format!("second-tier-{}-removed.png", local_name(second)),
         );
         let filter_button = format!("{HULL_PART_FILTER_PREFIX}{filter}");
         let row = format!("{HULL_PART_PREFIX}{second}");
@@ -1250,7 +1249,12 @@ mod smoke {
         picture(
             script,
             format!("{at}: shoot the part"),
-            format!("second-tier-{second}-placed.png"),
+            format!("second-tier-{}-placed.png", local_name(second)),
         )
     }
+}
+
+/// The id without its namespace, so a shot keeps one flat file name.
+fn local_name(id: &str) -> &str {
+    id.rsplit('/').next().unwrap_or(id)
 }

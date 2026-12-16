@@ -193,6 +193,7 @@ pub(crate) fn menu_waystation(
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: AsteroidDesignId(format!("base/{}", kind)),
                     kind: (*kind).into(),
                     destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                     radius: *radius,

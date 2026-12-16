@@ -2,10 +2,12 @@
 //! player on a long flight.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/encounters/base.content.ron`. The weights are provisional:
+//! `assets/base/encounters/base.nova`. The weights are provisional:
 //! the two finds a hull can answer without a fight outweigh the ambush.
 
-use nova_gameplay::prelude::{EncounterDesign, EncounterPlayerType, EncounterType, HailJobType};
+use nova_gameplay::prelude::{
+    EncounterDesign, EncounterPlayerType, EncounterSpawnOverrides, EncounterType, HailJobType,
+};
 
 /// The base game's encounters.
 pub(crate) fn encounter_catalog() -> Vec<EncounterDesign> {
@@ -37,13 +39,13 @@ pub(crate) fn encounter_catalog() -> Vec<EncounterDesign> {
             id: "base/ambush".into(),
             weight: 2,
             player: EncounterPlayerType::Armed,
-            kind: EncounterType::Ambush,
+            kind: EncounterType::Ambush(EncounterSpawnOverrides::default()),
         },
         EncounterDesign {
             id: "base/derelict_find".into(),
             weight: 3,
             player: EncounterPlayerType::Any,
-            kind: EncounterType::Derelict,
+            kind: EncounterType::Derelict(EncounterSpawnOverrides::default()),
         },
     ]
 }

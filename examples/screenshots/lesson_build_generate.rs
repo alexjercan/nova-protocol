@@ -292,9 +292,9 @@ fn build_generate_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         .add()
         // The stub: something built by hand, so the loop has a BEFORE that a
         // reader can see was replaced.
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
         .step("the stub stands")

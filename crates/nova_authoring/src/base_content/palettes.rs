@@ -1,8 +1,8 @@
 //! Built-in FACTION PALETTE content: the hull colours the world generator deals
 //! to its civilizations.
 //!
-//! `content gen` serializes this into `assets/base/palettes/base.content.ron`
-//! and a mod overlays it by id. The generator gives each civilization one
+//! `content gen` writes this as the `faction_profile`s of
+//! `assets/base/palettes/base.nova`, and a mod overlays it by id. The generator gives each civilization one
 //! palette from the catalog by its lattice node, so eight is the floor: below
 //! that two neighbours could share one.
 //!
@@ -20,15 +20,18 @@
 //! No hue sits within 20 degrees of the greeble key magenta (300): lint refuses
 //! that band, and plum and the reds keep more than 30 degrees from it.
 
-use bevy::prelude::Color;
-use nova_ship::prelude::{
-    FactionPaletteConfig, GreebleAccentConfig, PaletteRoleType, PaletteRolesConfig, StylePalette,
-    SurfaceFinish,
+use bevy::{
+    color::ColorToPacked,
+    prelude::{Color, Srgba},
 };
-use nova_world_base::prelude::{
-    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID,
+use nova_ship::prelude::{
+    FactionPaletteConfig, PaletteRoleStylesConfig, PaletteRoleType, PaletteRolesConfig,
+    StylePalette, SurfaceFinish,
 };
 
+use super::styles::{
+    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, SALVAGE_STYLE_ID, STATION_STYLE_ID,
+};
 /// One role's tone: sRGB HSL saturation and lightness scales for the top
 /// surface, and its roughness and metallic.
 struct Tone {
@@ -90,8 +93,13 @@ fn finish(hue: Hue, role: PaletteRoleType) -> StylePalette {
     let tone = tone(role);
     let saturation = hue.saturation * tone.saturation;
     let top = tone.lightness * hue.lightness;
-    let colour =
-        |lightness: f32| Color::LinearRgba(Color::hsl(hue.hue, saturation, lightness).into());
+    // `.nova` authors a colour as 8-bit sRGB hex, so the builder rounds to
+    // it and the generated file loads back to the same colour.
+    let colour = |lightness: f32| {
+        let [red, green, blue, _] =
+            Srgba::from(Color::hsl(hue.hue, saturation, lightness)).to_u8_array();
+        Color::LinearRgba(Srgba::rgb_u8(red, green, blue).into())
+    };
     StylePalette {
         top: SurfaceFinish {
             color: colour(top),
@@ -106,39 +114,20 @@ fn finish(hue: Hue, role: PaletteRoleType) -> StylePalette {
     }
 }
 
-/// One accent piece of `style`.
-fn accent(style: &str, fixture: &str, weight: f32, max_count: u32) -> GreebleAccentConfig {
-    GreebleAccentConfig {
-        style: style.to_string(),
-        fixture: fixture.to_string(),
-        weight,
-        max_count,
-    }
-}
-
 /// The palette `id` of `hue` (sRGB HSL degrees) and `saturation` at the role
-/// tones, with its greeble habit.
-fn palette(
-    id: &str,
-    name: &str,
-    hue: f32,
-    saturation: f32,
-    greeble_density: f32,
-    accents: Vec<GreebleAccentConfig>,
-) -> FactionPaletteConfig {
-    shaded_palette(id, name, hue, saturation, 1.0, greeble_density, accents)
+/// tones.
+fn palette(id: &str, name: &str, hue: f32, saturation: f32) -> FactionPaletteConfig {
+    shaded_palette(id, name, hue, saturation, 1.0)
 }
 
 /// The palette `id` of `hue` and `saturation` with every role tone's lightness
-/// scaled by `lightness`, with its greeble habit.
+/// scaled by `lightness`.
 fn shaded_palette(
     id: &str,
     name: &str,
     hue: f32,
     saturation: f32,
     lightness: f32,
-    greeble_density: f32,
-    accents: Vec<GreebleAccentConfig>,
 ) -> FactionPaletteConfig {
     let hue = Hue {
         hue,
@@ -155,8 +144,13 @@ fn shaded_palette(
             armored: finish(hue, PaletteRoleType::Armored),
             station: finish(hue, PaletteRoleType::Station),
         },
-        greeble_density,
-        accents,
+        styles: PaletteRoleStylesConfig {
+            civilian: CIVILIAN_STYLE_ID.to_string(),
+            industrial: INDUSTRIAL_STYLE_ID.to_string(),
+            scavenger: SALVAGE_STYLE_ID.to_string(),
+            armored: ARMOURED_STYLE_ID.to_string(),
+            station: STATION_STYLE_ID.to_string(),
+        },
     }
 }
 
@@ -169,124 +163,20 @@ fn shaded_palette(
 /// key band it reads as indigo under the looks light.
 pub(crate) fn palette_catalog() -> Vec<FactionPaletteConfig> {
     vec![
-        shaded_palette(
-            "maroon",
-            "Maroon",
-            2.0,
-            0.45,
-            0.7,
-            0.9,
-            vec![accent(ARMOURED_STYLE_ID, "armoured_applique", 0.4, 2)],
-        ),
-        palette(
-            "rust",
-            "Rust",
-            18.0,
-            0.55,
-            1.7,
-            vec![accent(SALVAGE_STYLE_ID, "salvage_weld_seam", 0.5, 4)],
-        ),
-        palette(
-            "ochre",
-            "Ochre",
-            38.0,
-            0.45,
-            1.3,
-            vec![accent(INDUSTRIAL_STYLE_ID, "industrial_floodlight", 0.5, 3)],
-        ),
-        shaded_palette("bone", "Bone", 45.0, 0.18, 1.3, 0.55, Vec::new()),
-        palette(
-            "olive",
-            "Olive",
-            70.0,
-            0.35,
-            0.8,
-            vec![accent(SALVAGE_STYLE_ID, "salvage_drum", 0.4, 2)],
-        ),
-        palette(
-            "moss",
-            "Moss",
-            125.0,
-            0.3,
-            1.0,
-            vec![accent(CIVILIAN_STYLE_ID, "civilian_dish", 0.3, 2)],
-        ),
-        shaded_palette(
-            "emerald",
-            "Emerald",
-            140.0,
-            0.55,
-            1.15,
-            0.75,
-            vec![accent(CIVILIAN_STYLE_ID, "civilian_skylight", 0.3, 2)],
-        ),
-        palette("teal", "Teal", 172.0, 0.4, 0.7, Vec::new()),
-        shaded_palette(
-            "sky",
-            "Sky",
-            195.0,
-            0.5,
-            1.25,
-            1.25,
-            vec![accent(INDUSTRIAL_STYLE_ID, "industrial_radiator", 0.4, 2)],
-        ),
-        palette(
-            "steel",
-            "Steel Blue",
-            205.0,
-            0.3,
-            1.2,
-            vec![accent(ARMOURED_STYLE_ID, "armoured_sensor", 0.4, 3)],
-        ),
-        palette(
-            "cobalt",
-            "Cobalt",
-            226.0,
-            0.5,
-            1.0,
-            vec![accent(CIVILIAN_STYLE_ID, "civilian_beacon", 0.4, 4)],
-        ),
-        palette(
-            "indigo",
-            "Indigo",
-            255.0,
-            0.35,
-            1.5,
-            vec![
-                accent(INDUSTRIAL_STYLE_ID, "industrial_stencil", 0.6, 4),
-                accent(ARMOURED_STYLE_ID, "armoured_mast", 0.3, 1),
-            ],
-        ),
-        shaded_palette(
-            "plum",
-            "Plum",
-            267.0,
-            0.4,
-            0.7,
-            1.8,
-            vec![
-                accent(SALVAGE_STYLE_ID, "salvage_hose", 0.4, 2),
-                accent(ARMOURED_STYLE_ID, "armoured_chaff", 0.3, 2),
-            ],
-        ),
-        palette(
-            "crimson",
-            "Crimson",
-            352.0,
-            0.6,
-            1.4,
-            vec![
-                accent(ARMOURED_STYLE_ID, "armoured_strake", 0.4, 3),
-                accent(INDUSTRIAL_STYLE_ID, "industrial_hazard_band", 0.3, 2),
-            ],
-        ),
-        palette(
-            "slate",
-            "Slate",
-            210.0,
-            0.08,
-            0.6,
-            vec![accent(SALVAGE_STYLE_ID, "salvage_grille", 0.4, 2)],
-        ),
+        shaded_palette("base/maroon", "Maroon", 2.0, 0.45, 0.7),
+        palette("base/rust", "Rust", 18.0, 0.55),
+        palette("base/ochre", "Ochre", 38.0, 0.45),
+        shaded_palette("base/bone", "Bone", 45.0, 0.18, 1.3),
+        palette("base/olive", "Olive", 70.0, 0.35),
+        palette("base/moss", "Moss", 125.0, 0.3),
+        shaded_palette("base/emerald", "Emerald", 140.0, 0.55, 1.15),
+        palette("base/teal", "Teal", 172.0, 0.4),
+        shaded_palette("base/sky", "Sky", 195.0, 0.5, 1.25),
+        palette("base/steel", "Steel Blue", 205.0, 0.3),
+        palette("base/cobalt", "Cobalt", 226.0, 0.5),
+        palette("base/indigo", "Indigo", 255.0, 0.35),
+        shaded_palette("base/plum", "Plum", 267.0, 0.4, 0.7),
+        palette("base/crimson", "Crimson", 352.0, 0.6),
+        palette("base/slate", "Slate", 210.0, 0.08),
     ]
 }

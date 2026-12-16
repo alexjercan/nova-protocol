@@ -235,6 +235,7 @@ fn lane(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/rock".into(),
             radius: ASTEROID_NOMINAL_RADIUS,
             initial_velocity: MetersPerSecond3::ZERO,
             texture: game_assets.asteroid_texture.clone().into(),
@@ -260,6 +261,7 @@ fn lane(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+            look: ShipLook::styled("base/salvage"),
             design: ShipDesignSource::Inline(dev_fixtures::skiff()),
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             allegiance: Some(Allegiance::Player),

@@ -2,9 +2,9 @@
 
 The first PORTAL mod: published to the static mod portal by `scripts/gen-portal.py`,
 NOT shipped inside the game's `assets/`. A mod is the same shape as the base
-game: a folder with a `*.bundle.ron` manifest listing its `*.content.ron` files.
+game: a folder with a `*.bundle.ron` manifest listing its `*.nova` files.
 
-This mod adds one scenario, `gauntlet_run` - a parkour course (currently v1.15.0;
+This mod adds one scenario, `gauntlet/run` - a parkour course (currently v2.0.0;
 grown from a thin four-gate slalom in v1.0.0): six ordered gates across three escalating acts
 (warmup / slalom / hazard), asteroids crowding the racing line, and
 an act-3 gravity well to sling or avoid. Crossing FINISH declares Victory;
@@ -46,9 +46,8 @@ copy this folder as a template:
 
 - `gauntlet.bundle.ron` - the manifest: a `content` list plus a `meta`
   self-description (`name` and `version` are required by the portal generator).
-- `gauntlet.content.ron` - the content: a `[Content]` list of `Scenario` /
-  `Section` items (see `web/src/wiki/modding/scenarios.md` and
-  `web/src/wiki/modding/sections.md`).
+- `gauntlet.nova` - the content: one `.nova` `scenario` (see
+  `web/src/create/scenarios.md`).
 
 ## How it publishes
 

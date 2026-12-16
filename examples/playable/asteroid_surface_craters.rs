@@ -292,6 +292,7 @@ fn load_scene(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: AsteroidDesignId(format!("base/{kind}")),
                 radius: Meters::from_engine(CURRENT_RADIUS),
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: kind.into(),

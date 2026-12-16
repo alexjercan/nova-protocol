@@ -39,30 +39,29 @@ use bevy::{
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
 use nova_authoring::{
     generation::{
-        build_consumables, build_items, build_palettes, build_price_table, build_recipes,
-        build_research_nodes, build_section_catalog, build_ships, build_start_roles, build_styles,
-        build_trade_profiles,
+        build_cargo, build_items, build_jobs, build_palettes, build_recipes, build_research_nodes,
+        build_rock_designs, build_section_catalog, build_ships, build_start_roles, build_styles,
     },
     lint_walk::repo_ship_part_packs,
 };
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
-    price, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters, GameConsumables,
-    GameItems, GamePriceTable, GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesignId,
-    ItemTradeType, ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId,
-    JobKindType, JobPostings, JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable,
-    RailgunSectionMarker, RelationType, SectionMarker, ShipInventory, SlotDraw,
-    SpaceshipRootMarker, StationMarker, TorpedoSectionMarker, TradePriceType, TraderMarket,
-    TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
+    price, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters, GameCargoTables,
+    GameItems, GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, ItemTradeType,
+    ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId, JobKindType, JobPostings,
+    JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, RailgunSectionMarker, RelationType,
+    SectionMarker, ShipInventory, SpaceshipRootMarker, StationMarker, TorpedoSectionMarker,
+    TradePriceType, TraderMarket, TurretSectionMarker, WorldClock, JOBS_PER_BOARD, JOB_OFFERS,
+    OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
-    ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession,
-    RoleGoalType, ShipDesignSource, StartRole, StartingStation,
+    goal_progress, resolve_ship_design, GameShipDesigns, GameStartRoles, GoalFacts,
+    OpenWorldSession, ShipDesignSource, StartRole, StartingStation,
 };
 use nova_ship::prelude::{
     hull_price_cr, AmmoCapacity, DockingSectionMarker, GameSections, GameStyles, SectionKind,
-    ShipMeasure, TurretJoint, TurretSectionConfig,
+    ShipMeasure, TurretJoint,
 };
 use nova_world::prelude::{
     desired_sectors, FrozenSectors, GeneratedBodyId, SectorClusterTypes, SectorCoord,
@@ -70,9 +69,8 @@ use nova_world::prelude::{
     WorldConfig, WorldGeometry,
 };
 use nova_world_base::prelude::{
-    goal_progress, post_station_boards, seeded_relation, starting_station, CivilizationField,
-    FieldBodies, GoalFacts, NovaLayeredWorld, PlayerHull, HAULER_CRUISE, OPEN_WORLD_ACTIVE_RADIUS,
-    OPEN_WORLD_SECTOR_EDGE,
+    post_station_boards, seeded_relation, starting_station, CivilizationField, FieldBodies,
+    NovaLayeredWorld, PlayerHull, HAULER_CRUISE, OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_SECTOR_EDGE,
 };
 
 /// How many world seeds one run measures.
@@ -118,18 +116,18 @@ const SHOWN_SEEDS: [u32; 2] = [10, 17];
 
 /// The six job kinds in the order every table lists them.
 const KINDS: [JobKindType; 6] = [
-    JobKindType::Procure,
-    JobKindType::Recover,
+    JobKindType::Delivery,
+    JobKindType::Salvage,
     JobKindType::Escort,
     JobKindType::Distress,
-    JobKindType::Neutralize,
+    JobKindType::Bounty,
     JobKindType::Supply,
 ];
 
 /// The base content one run reads, built once and shared by the workers.
 struct Catalog {
     items: GameItems,
-    table: PriceTable,
+    table: GamePricingConsts,
     roles: Vec<StartRole>,
     hulls: Vec<RoleHull>,
     designs: GameShipDesigns,
@@ -279,7 +277,7 @@ struct StartFacts {
     spawns_in_station_cell: bool,
     cluster: ClusterType,
     advancement: f32,
-    design_advancement: f32,
+    spawn_advancement: f32,
     credits: u32,
     trades: bool,
     lawful: bool,
@@ -321,7 +319,7 @@ enum FillType {
     Short,
 }
 
-/// The goods a Procure or a Supply row asks for.
+/// The goods a Delivery or a Supply row asks for.
 #[derive(Clone)]
 struct Goods {
     kit_holds: bool,
@@ -335,13 +333,10 @@ struct Goods {
 struct Row {
     posting: u32,
     slot: u32,
-    drawn: JobKindType,
     posted: JobKindType,
-    /// A recovery or a neutralize that names its own target: the field had
+    /// A Salvage or a Bounty that names its own target: the field had
     /// no body left to name, so the accept puts one in the world.
     spawned: bool,
-    /// The starter board's redraw posted another kind than the slot drew.
-    redrawn: bool,
     /// The real hull gate passes: the Jobs pane offers Accept on the row.
     fits: bool,
     /// Handing the job in alone counts toward the role's goal.
@@ -481,6 +476,7 @@ struct Mirror {
 
 fn catalog() -> Catalog {
     let items = GameItems::new(build_items());
+    let recipes = GameRecipes::new(build_recipes());
     let loaded = LoadedSectionPacks {
         packs: repo_ship_part_packs(&["base"])
             .into_iter()
@@ -496,28 +492,24 @@ fn catalog() -> Catalog {
         &loaded,
         &GameStyles::new(build_styles(), build_palettes()),
         &items,
-        &GameConsumables::new(build_consumables()),
-        &GameRecipes::new(build_recipes()),
+        &recipes,
         &GameResearchTree::new(build_research_nodes()),
-        &GameTradeProfiles(
-            build_trade_profiles()
-                .into_iter()
-                .map(|profile| (profile.id.clone(), profile))
-                .collect(),
-        ),
+        &GameCargoTables::new(build_cargo()),
+        &build_rock_designs(),
         WorldExtentType::Unbounded,
     )
+    .map(|world| nova_world_base::test_support::fixture_cargo_slots().install(world))
     .unwrap_or_else(|faults| panic!("the base part packs build a generator: {faults:?}"));
     let designs = GameShipDesigns(build_ships());
     let sections = GameSections(build_section_catalog());
     let roles = build_start_roles();
     let hulls = roles
         .iter()
-        .map(|role| role_hull(role, &designs, &sections, &items))
+        .map(|role| role_hull(role, &designs, &sections, &items, &recipes))
         .collect();
     Catalog {
         items,
-        table: build_price_table(),
+        table: GamePricingConsts::default(),
         roles,
         hulls,
         designs,
@@ -537,6 +529,7 @@ fn role_hull(
     designs: &GameShipDesigns,
     sections: &GameSections,
     items: &GameItems,
+    recipes: &GameRecipes,
 ) -> RoleHull {
     let (design, errors) = resolve_ship_design(
         &ShipDesignSource::prototype(role.hull.clone()),
@@ -553,7 +546,7 @@ fn role_hull(
     // is `thrust / (mass * tick)` in engine units.
     let tick = Time::<Fixed>::default().timestep().as_secs_f32();
     let accel = f64::from(Meters::from_engine(measure.thrust / (measure.mass * tick)).get());
-    let pdc: ItemDesignId = TurretSectionConfig::RELOAD_ITEM.into();
+    let pdc: ItemDesignId = "base/PdcRound".into();
     let mut hull = RoleHull {
         sections: design.sections.len(),
         mass: measure.mass,
@@ -579,10 +572,11 @@ fn role_hull(
         beam: None,
         hull_cr: hull_price_cr(
             items,
+            recipes,
             design
                 .sections
                 .iter()
-                .map(|section| &section.config.base.build),
+                .map(|section| section.config.base.id.as_str()),
         ),
         stock_cr: role
             .kit
@@ -726,13 +720,14 @@ fn seed_world(catalog: &Catalog, seed: u32) -> Result<SeedWorld, String> {
         .expect("the start station's cell is in the window");
     let station_at = station.position.get();
     let mut rocks: BTreeMap<ItemDesignId, f64> = BTreeMap::new();
+    let nova = base_asteroid_world();
     for rock in &home.asteroids {
-        let Some(ore) = ore_for_asteroid_kind(&rock.config.kind) else {
+        let Some(ore) = nova.asteroid_ore(rock.config.design.as_str()) else {
             continue;
         };
         let off = f64::from((rock.position.get() - station_at).length() - rock.config.radius.get())
             .max(0.0);
-        let nearest = rocks.entry(ore.id().into()).or_insert(f64::INFINITY);
+        let nearest = rocks.entry(ore.clone()).or_insert(f64::INFINITY);
         *nearest = nearest.min(off);
     }
     let prey = manifests
@@ -774,7 +769,7 @@ fn start_station(world: &SeedWorld) -> &nova_world::prelude::SectorStation {
 
 fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
     let station = start_station(world);
-    let design = station.design();
+    let spawn = &station.spawn;
     let market = station
         .market
         .as_ref()
@@ -793,13 +788,13 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
             == station.id.origin,
         cluster: market.cluster,
         advancement: civilization.advancement,
-        design_advancement: design.advancement,
-        credits: design.credits,
-        trades: !station.spawn.derelict,
+        spawn_advancement: spawn.advancement,
+        credits: spawn.credits,
+        trades: !spawn.derelict,
         lawful: civilization.lawful,
-        stock_stacks: design.stock.stacks().count(),
-        stock_cr: design
-            .stock
+        stock_stacks: spawn.inventory.stacks().count(),
+        stock_cr: spawn
+            .inventory
             .stacks()
             .map(|(item, count)| catalog.items.design(item).traded_price().buy_cr(count))
             .sum(),
@@ -812,7 +807,6 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
 /// The player's purse and the start station's counter at the start.
 fn opening(catalog: &Catalog, world: &SeedWorld, role: usize) -> (Purse, Counter) {
     let station = start_station(world);
-    let design = station.design();
     let market = station
         .market
         .clone()
@@ -839,8 +833,12 @@ fn opening(catalog: &Catalog, world: &SeedWorld, role: usize) -> (Purse, Counter
             id: station.id.clone(),
             trades: !station.spawn.derelict,
             lawful: civilization.lawful,
-            stock: ShipInventory::new(&catalog.items, world.station_hold_g, stacks(&design.stock)),
-            credits: design.credits,
+            stock: ShipInventory::new(
+                &catalog.items,
+                world.station_hold_g,
+                stacks(&station.spawn.inventory),
+            ),
+            credits: station.spawn.credits,
             market,
         },
     )
@@ -857,8 +855,10 @@ fn mirror(catalog: &Catalog, world: &SeedWorld, role: usize) -> Mirror {
         generator: catalog.generator.clone(),
     });
     app.insert_resource(catalog.items.clone());
-    app.insert_resource(GamePriceTable(catalog.table.clone()));
+    app.insert_resource(catalog.table.clone());
     app.insert_resource(GameStartRoles(catalog.roles.clone()));
+    app.insert_resource(build_jobs());
+    app.insert_resource(catalog.table.clone());
     app.insert_resource(OpenWorldSession {
         seed: world.seed,
         role: catalog.roles[role].id.clone(),
@@ -1035,7 +1035,7 @@ fn read_field(
 /// named.
 fn pass(mirror: &mut Mirror, start: &GeneratedBodyId) -> Option<FieldSeen> {
     let world = mirror.app.world();
-    let rule = world.resource::<GamePriceTable>().0.jobs;
+    let rule = JOB_OFFERS;
     let now = world.resource::<WorldClock>().play_seconds;
     let mut excluded =
         world
@@ -1105,11 +1105,11 @@ fn hull_fit(app: &mut App) -> JobHullFit {
 
 fn kind_of(job: &Job) -> JobKindType {
     match job.kind {
-        JobType::Procure { .. } => JobKindType::Procure,
-        JobType::Recover { .. } => JobKindType::Recover,
+        JobType::Delivery { .. } => JobKindType::Delivery,
+        JobType::Salvage { .. } => JobKindType::Salvage,
         JobType::Escort { .. } => JobKindType::Escort,
         JobType::Distress { .. } => JobKindType::Distress,
-        JobType::Neutralize { .. } => JobKindType::Neutralize,
+        JobType::Bounty { .. } => JobKindType::Bounty,
         JobType::Supply { .. } => JobKindType::Supply,
     }
 }
@@ -1123,7 +1123,8 @@ fn goal_count(catalog: &Catalog, role: usize, completed: &[Job], hulls_taken: u6
         &GoalFacts {
             completed,
             owned_stations: 0,
-            items: &catalog.items,
+
+            designs: &build_jobs(),
             hulls_taken,
         },
     );
@@ -1136,16 +1137,16 @@ fn goal_count(catalog: &Catalog, role: usize, completed: &[Job], hulls_taken: u6
 }
 
 /// The ships the player raids doing `job`: every hull it neutralizes,
-/// whatever its side and whether it carries a market. A Neutralize takes
+/// whatever its side and whether it carries a market. A Bounty takes
 /// its one hull, a field hostile or the job's own raider; an Escort takes
 /// each of its raiders, as the paper time charges a fight for each; the
 /// other kinds take none.
 fn ships_raided(job: &Job) -> u64 {
     match &job.kind {
-        JobType::Neutralize { .. } => 1,
+        JobType::Bounty { .. } => 1,
         JobType::Escort { raiders, .. } => u64::from(*raiders),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Distress { .. }
         | JobType::Supply { .. } => 0,
     }
@@ -1218,7 +1219,7 @@ fn quote(
     price(
         &catalog.table,
         catalog.items.design(item),
-        &counter.market,
+        &counter.market.target,
         counter.stock.count(item),
     )
     .expect("a census good is traded")
@@ -1233,7 +1234,6 @@ fn judge(
     role: usize,
     fit: JobHullFit,
     job: &Job,
-    drawn: JobKindType,
     purse: &Purse,
     counter: &Counter,
 ) -> Row {
@@ -1275,7 +1275,7 @@ fn judge(
     let dock = DOCK_ALLOWANCE_S;
     let burn = hull.burn_s(job.leg_m);
     let (goods, cost_cr, kept_cr, paper_s) = match &job.kind {
-        JobType::Procure { item, count } => {
+        JobType::Delivery { item, count } => {
             let (mut goods, cost_cr) = stocked(item, *count);
             let mut paper = (goods.fill != FillType::Short).then_some(0.0);
             // The beam cuts what the kit and the station lack: out to the
@@ -1297,7 +1297,7 @@ fn judge(
             let paper = (goods.fill != FillType::Short).then_some(2.0 * burn + 2.0 * dock);
             (Some(goods), cost_cr, 0, paper)
         }
-        JobType::Recover { item, count, .. } => {
+        JobType::Salvage { item, count, .. } => {
             // The lift is done only with the whole stack in the hold.
             let room =
                 items.design(item).stack_mass_g(*count) <= u64::from(purse.hold.free_g(items));
@@ -1320,7 +1320,7 @@ fn judge(
                     + dock,
             ),
         ),
-        JobType::Neutralize { .. } => (None, 0, 0, Some(2.0 * burn + FIGHT_S_PER_HOSTILE + dock)),
+        JobType::Bounty { .. } => (None, 0, 0, Some(2.0 * burn + FIGHT_S_PER_HOSTILE + dock)),
     };
     let (posting, slot) = job
         .id
@@ -1330,10 +1330,8 @@ fn judge(
     Row {
         posting,
         slot,
-        drawn,
         posted: kind_of(job),
         spawned: job.spawns_target(),
-        redrawn: kind_of(job) != drawn,
         fits: plan_job_hull_fit(job, items, fit).is_ok(),
         goal: goal_count(catalog, role, std::slice::from_ref(job), ships_raided(job)).0 > 0,
         goods,
@@ -1349,19 +1347,10 @@ fn judge(
 ///
 /// # Panics
 ///
-/// When the starter board's redraw posted a job the hull is refused for, or
-/// a row names a body as the field's that the cube does not hold: the board
-/// pass would then be doing something this census does not report.
+/// When a row names a field body that the cube does not hold.
 fn check_row(seed: u32, row: &Row, field: &FieldSeen) {
-    assert!(
-        !row.redrawn || row.fits,
-        "seed {seed}: '{}' drew {:?} and was redrawn to a {:?} the hull is refused for",
-        row.job.id,
-        row.drawn,
-        row.posted
-    );
     let target = match &row.job.kind {
-        JobType::Recover { wreck: target, .. } | JobType::Neutralize { hull: target, .. }
+        JobType::Salvage { wreck: target, .. } | JobType::Bounty { hull: target, .. }
             if !row.spawned =>
         {
             target
@@ -1383,13 +1372,13 @@ fn board_census(
     catalog: &Catalog,
     world: &SeedWorld,
     role: usize,
-    advancement: f32,
+    _advancement: f32,
 ) -> (usize, FieldSeen, Vec<Row>, Vec<String>) {
     let (mut mirror, cells_live, first) = stream(catalog, world, role);
     let fit = hull_fit(&mut mirror.app);
     let (purse, counter) = opening(catalog, world, role);
-    let mix = catalog.roles[role].jobs;
-    let rule = catalog.table.jobs;
+
+    let rule = JOB_OFFERS;
     let window = rule.offer_seconds.max(rule.escort_offer_seconds) + 1.0;
     let mut rows = Vec::new();
     let mut titles = Vec::new();
@@ -1415,11 +1404,7 @@ fn board_census(
             "seed {}: the start board's slots",
             world.seed
         );
-        let drawn: Vec<JobKindType> = offers
-            .iter()
-            .map(|job| SlotDraw::of(world.seed, &job.id, mix, advancement).kind)
-            .collect();
-        for (job, drawn) in offers.iter().zip(drawn) {
+        for job in &offers {
             assert_eq!(
                 job.id.slot_posting().map(|(_, at)| at),
                 Some(posting),
@@ -1430,7 +1415,7 @@ fn board_census(
             if posting == 0 && SHOWN_SEEDS.contains(&world.seed) {
                 titles.push(job.title(&catalog.items));
             }
-            let row = judge(catalog, world, role, fit, job, drawn, &purse, &counter);
+            let row = judge(catalog, world, role, fit, job, &purse, &counter);
             check_row(world.seed, &row, &field);
             rows.push(row);
         }
@@ -1438,7 +1423,7 @@ fn board_census(
     (cells_live, first, rows, titles)
 }
 
-/// Whether the body of the field a recovery or a neutralize names still
+/// Whether the body of the field a Salvage or a Bounty names still
 /// qualifies in the mirror, by the Jobs pane's rule: the wreck carries the
 /// whole stack, or the hull stands un-neutralized. A job's own target is not
 /// mirrored, and the accept rule does not read this for it.
@@ -1446,15 +1431,15 @@ fn target_standing(mirror: &Mirror, job: &Job) -> bool {
     let world = mirror.app.world();
     let standing = |body: &GeneratedBodyId| mirror.bodies.get(body).copied();
     match &job.kind {
-        JobType::Recover {
+        JobType::Salvage {
             wreck, item, count, ..
         } => standing(wreck)
             .and_then(|wreck| world.get::<ShipInventory>(wreck))
             .is_some_and(|hold| hold.count(item) >= *count),
-        JobType::Neutralize { hull, .. } => {
+        JobType::Bounty { hull, .. } => {
             standing(hull).is_some_and(|hull| world.get::<NeutralizedMarker>(hull).is_none())
         }
-        JobType::Procure { .. }
+        JobType::Delivery { .. }
         | JobType::Escort { .. }
         | JobType::Distress { .. }
         | JobType::Supply { .. } => true,
@@ -1462,12 +1447,12 @@ fn target_standing(mirror: &Mirror, job: &Job) -> bool {
 }
 
 /// The greedy model of one role on one seed.
-fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -> Greedy {
+fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, _advancement: f32) -> Greedy {
     let (mut mirror, ..) = stream(catalog, world, role);
     let fit = hull_fit(&mut mirror.app);
     let (mut purse, mut counter) = opening(catalog, world, role);
     let items = &catalog.items;
-    let mix = catalog.roles[role].jobs;
+
     // The player spawns off the station and docks once before any accept.
     let mut clock = DOCK_ALLOWANCE_S;
     let mut done: Vec<Done> = Vec::new();
@@ -1475,12 +1460,6 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
     let mut first_payout_s = None;
     let mut hulls_taken = 0;
     let mut goal_paid_s = None;
-    let step_one_cr = catalog.roles[role]
-        .goal
-        .steps
-        .first()
-        .expect("a goal has a step")
-        .reward_cr;
     let stop = loop {
         if done.len() >= GREEDY_JOB_CAP {
             break StopType::JobCap;
@@ -1508,8 +1487,7 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
             if matches!(accept, Err(BoardAcceptRefusalType::Accept(_))) {
                 continue;
             }
-            let drawn = SlotDraw::of(world.seed, &job.id, mix, advancement).kind;
-            let row = judge(catalog, world, role, fit, &job, drawn, &purse, &counter);
+            let row = judge(catalog, world, role, fit, &job, &purse, &counter);
             let stage = if accept.is_err() {
                 StopType::NothingFits
             } else if row.paper_s.is_none() {
@@ -1536,13 +1514,13 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
         };
         let job = &row.job;
         let goods = match &job.kind {
-            JobType::Procure { item, count } | JobType::Supply { item, count, .. } => {
+            JobType::Delivery { item, count } | JobType::Supply { item, count, .. } => {
                 Some((item, *count))
             }
-            JobType::Recover { .. }
+            JobType::Salvage { .. }
             | JobType::Escort { .. }
             | JobType::Distress { .. }
-            | JobType::Neutralize { .. } => None,
+            | JobType::Bounty { .. } => None,
         };
         match (goods, row.goods.as_ref().map(|goods| goods.fill)) {
             (Some((item, count)), Some(FillType::Station)) => {
@@ -1561,9 +1539,9 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
             .accept(job.clone());
         let mut lifted = None;
         match &job.kind {
-            JobType::Procure { .. } => {}
+            JobType::Delivery { .. } => {}
             JobType::Supply { item, count, .. } => purse.hold.remove(item, *count),
-            JobType::Recover {
+            JobType::Salvage {
                 wreck, item, count, ..
             } => {
                 // A job's own wreck is not mirrored: no accept runs here
@@ -1585,7 +1563,7 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
                     .count_wreck_transfer(&job.id, ItemTransferType::Take, *count);
                 lifted = Some((item, *count));
             }
-            JobType::Neutralize { hull, .. } => {
+            JobType::Bounty { hull, .. } => {
                 if !job.spawns_target() {
                     let hull = mirror.bodies[hull];
                     mirror
@@ -1599,7 +1577,7 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
         }
         hulls_taken += ships_raided(job);
         let mut jobs = mirror.app.world_mut().resource_mut::<Jobs>();
-        if !matches!(job.kind, JobType::Procure { .. } | JobType::Recover { .. }) {
+        if !matches!(job.kind, JobType::Delivery { .. } | JobType::Salvage { .. }) {
             jobs.mark_done(&job.id);
         }
         let plan = plan_job_hand_in(
@@ -1662,7 +1640,18 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
                 hulls_taken,
             );
             if have >= need {
-                purse.credits += step_one_cr;
+                purse.credits += goal_progress(
+                    &catalog.roles[role].name,
+                    &catalog.roles[role].goal,
+                    &GoalFacts {
+                        completed: mirror.app.world().resource::<Jobs>().completed(),
+                        owned_stations: 0,
+                        designs: &build_jobs(),
+                        hulls_taken,
+                    },
+                )
+                .steps[0]
+                    .reward_cr;
                 goal_paid_s = Some(clock);
             }
         }
@@ -1725,7 +1714,7 @@ fn measure_seed(catalog: &Catalog, seed: u32) -> Result<SeedMeasure, String> {
             role.goal
                 .steps
                 .first()
-                .is_some_and(|step| matches!(step.kind, RoleGoalType::Outlaw { .. }))
+                .is_some_and(|step| step.job.as_str() == "base/outlaw_raid")
         })
         .map(|(role, _)| (role, hunt(&catalog.hulls[role], &world)))
         .collect();
@@ -1818,16 +1807,16 @@ fn share(part: usize, whole: usize) -> String {
 
 fn kind_label(kind: JobKindType) -> &'static str {
     match kind {
-        JobKindType::Procure => "Procure",
-        JobKindType::Recover => "Recover",
+        JobKindType::Delivery => "Delivery",
+        JobKindType::Salvage => "Salvage",
         JobKindType::Escort => "Escort",
         JobKindType::Distress => "Distress",
-        JobKindType::Neutralize => "Neutralize",
+        JobKindType::Bounty => "Bounty",
         JobKindType::Supply => "Supply",
     }
 }
 
-/// `Procure 41.2%, Recover 3.0%, ...` over `kinds`.
+/// `Delivery 41.2%, Salvage 3.0%, ...` over `kinds`.
 fn kind_shares(kinds: &[JobKindType]) -> String {
     KINDS
         .iter()
@@ -1896,8 +1885,8 @@ const SUMMARY_HEAD: [&str; 22] = [
     "fire s",
     "rows that fit (mean)",
     "boards with 0 rows that fit",
-    "Recover rows with a spawned target",
-    "Neutralize rows with a spawned target",
+    "Salvage rows with a spawned target",
+    "Bounty rows with a spawned target",
     "first board has a row that pays",
     "first board has a goal row",
     "first board has a goal row that pays",
@@ -1907,11 +1896,11 @@ const SUMMARY_HEAD: [&str; 22] = [
     "greedy jobs (median)",
     "greedy seeds with no job",
     "greedy goal at 15 min (median / need)",
-    "Escort and Neutralize share of greedy pay",
+    "Escort and Bounty share of greedy pay",
 ];
 
-fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: &[(u32, String)]) {
-    let rule = catalog.table.jobs;
+fn report_header(out: &mut String, measured: usize, refused: &[(u32, String)]) {
+    let rule = JOB_OFFERS;
     let _ = writeln!(
         out,
         "# Start-role census\n\n\
@@ -1940,12 +1929,12 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
         out,
         "## What is real and what is modelled\n\n\
          Real, called and not copied:\n\n\
-         - Base content from the Rust builders: items, sections, ship designs, start roles, the \
-         price table, trade profiles, and the base ship part packs.\n\
+         - Base content from the Rust builders: items, sections, ship designs, start roles, \
+         cargo tables and the base ship part packs.\n\
          - The world generator (`NovaLayeredWorld`) and the start pick (`starting_station`).\n\
          - The board pass `post_station_boards`, run as a system: station order, the 27-cell \
          cube gate, the field rule (`FieldBodies`), the bodies other boards name, the draw \
-         (`station_job_offers`, `SlotDraw`), the target a Recover or a Neutralize names for \
+         (`station_job_offers`), the target a Salvage or a Bounty names for \
          itself with none left in the field (its leg, its threat and the hold of its wreck, \
          `job_wreck`), the starter board's redraw for the hull, rewards and renewals.\n\
          - The hull read (`PlayerHull::fit`), the accept gate the Jobs pane and the accept \
@@ -1969,7 +1958,7 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          - A spawned target is not mirrored: no accept runs, so its wreck and its raider never \
          stand. The row carries the leg, the threat and the stack the board posted.\n\
          - Postings 2 to {POSTINGS} of a slot are window renewals: the play clock steps past \
-         the longer offer window ({} s; Procure and the rest stand {} s, Escort {} s), no job \
+         the longer offer window ({} s; Delivery and the rest stand {} s, Escort {} s), no job \
          taken, so every board of the window renews, the start board whole. Kit, credits and \
          station stock stay as at the start for every posting.\n\
          - Visit postings, scenario postings, hails and encounters do not exist here. No \
@@ -1977,7 +1966,7 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          - Goal: a row counts when `goal_progress` over that one job alone moves the role's \
          own line, the first. Stations owned is 0. For a goal that reads hulls taken, every \
          ship a job neutralizes counts as one raid, whatever its side and whether it carries \
-         a market: a Neutralize takes its one hull, a field hostile or the job's own raider, \
+         a market: a Bounty takes its one hull, a field hostile or the job's own raider, \
          and an Escort each of its raiders. The greedy run measures such a goal as it \
          measures every other. Beside it, the hunt-only paper run: from the start station to \
          the nearest trading hull of the window (an intact ship with a market, at its \
@@ -2005,17 +1994,17 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          measurement).\n\n\
          | kind | paper seconds from accept to payout |\n\
          |---|---|\n\
-         | Procure | 0 when the kit holds the stack or the station sells it and the player can \
+         | Delivery | 0 when the kit holds the stack or the station sells it and the player can \
          pay and stow it; else, for a hull with a mining beam, a stack of an ore a rock of \
          the station's cell yields and the free hold takes: 2 t(rock) + cut + 1 dock; else \
          not doable (trade elsewhere is not modelled) |\n\
          | Supply | 2 t(leg) + 2 docks, with the stack from the kit or the station; else not \
          doable |\n\
-         | Recover | 2 t(leg) + 2 docks; not doable when the stack does not fit the free hold |\n\
+         | Salvage | 2 t(leg) + 2 docks; not doable when the stack does not fit the free hold |\n\
          | Distress | 2 t(leg) + 2 docks |\n\
          | Escort | leg / {} m/s (the hauler's cruise, `HAULER_CRUISE`) + raiders x fight + \
          t(leg) + 1 dock |\n\
-         | Neutralize | 2 t(leg) + fight + 1 dock |\n\n\
+         | Bounty | 2 t(leg) + fight + 1 dock |\n\n\
          Fight: {FIGHT_S_PER_HOSTILE} s a hostile hull (`FIGHT_S_PER_HOSTILE`, an assumption, \
          not a measurement). Content does not give it: a start-band raider's health over two \
          point-defence mounts' raw damage rate is a few seconds, and the measured ammunition \
@@ -2024,7 +2013,7 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          section is refused such rows by the hull gate. No losses, no hull damage, no deaths \
          and no ammunition spent are modelled.\n\n\
          Mining: rock is the metres from the start station to the nearest asteroid of its cell \
-         whose kind yields the ore (`ore_for_asteroid_kind`), less the rock's authored radius \
+         whose `.nova` asteroid yields the ore (`GameNovaWorld::asteroid_ore`), less the rock's authored radius \
          and the beam's reach. The cut is {MINING_SETUP_S} s (`MINING_SETUP_S`, an assumption: \
          stop, open the emitter, aim, and the first pulse, which takes nothing) plus one pulse \
          interval for every pulse, each pulse yielding half the carve sphere's volume in cells \
@@ -2046,11 +2035,11 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          that costs 0 s goes before any timed row, the larger net pay first. The job is \
          accepted, done, and handed in through the real plans; goods are bought through the \
          real trade plan and leave the station's stock; the station's credits pay the reward. \
-         The handed-in slot renews on the next board pass, the other slots stand. A Recover \
+         The handed-in slot renews on the next board pass, the other slots stand. A Salvage \
          empties its stack off the wreck and the player sells the stack to the station at its \
-         bid when the market takes it; that sale is listed apart. A Neutralize marks its hull \
+         bid when the market takes it; that sale is listed apart. A Bounty marks its hull \
          neutralized. A spawned target has no body here: its stack goes to the player and its \
-         raider counts as neutralized. A run stops at {GREEDY_JOB_CAP} jobs. Escort and Neutralize income is \
+         raider counts as neutralized. A run stops at {GREEDY_JOB_CAP} jobs. Escort and Bounty income is \
          listed apart because the model gives them a flat fight time and no losses.\n"
     );
 }
@@ -2072,7 +2061,7 @@ fn report_starts(out: &mut String, seeds: &[SeedMeasure]) {
          | seeds measured | {n} |\n\
          | cluster type of the start station's market | {} |\n\
          | civilization advancement (the draw's), min / median / max | {} |\n\
-         | station design advancement, min / median / max | {} |\n\
+         | station spawn advancement, min / median / max | {} |\n\
          | station credits, min / median / max | {} |\n\
          | station stock stacks, min / median / max | {} |\n\
          | station stock at reference ask cr, min / median / max | {} |\n\
@@ -2088,7 +2077,7 @@ fn report_starts(out: &mut String, seeds: &[SeedMeasure]) {
             .collect::<Vec<_>>()
             .join(", "),
         span_unit(of(|start| f64::from(start.advancement))),
-        span_unit(of(|start| f64::from(start.design_advancement))),
+        span_unit(of(|start| f64::from(start.spawn_advancement))),
         span(of(|start| f64::from(start.credits))),
         span(of(|start| start.stock_stacks as f64)),
         span(of(|start| start.stock_cr as f64)),
@@ -2125,7 +2114,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     let _ = writeln!(
         out,
         "## {} ({})\n\n\
-         Hull `{}`, job mix {:?}, goal \"{}\" ({:?}).\n\n\
+         Hull `{}`, goal \"{}\" ({:?}).\n\n\
          | start worth | cr |\n|---|---|\n\
          | hull (every section's recipe at reference ask) | {} |\n\
          | kit stock at reference ask | {} |\n\
@@ -2134,12 +2123,11 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
         spec.id,
         spec.name,
         spec.hull,
-        spec.jobs,
         spec.goal.title,
         spec.goal
             .steps
             .iter()
-            .map(|step| (&step.kind, step.reward_cr))
+            .map(|step| (&step.job, step.count))
             .collect::<Vec<_>>(),
         hull.hull_cr,
         hull.stock_cr,
@@ -2243,12 +2231,10 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     let _ = writeln!(
         out,
         "| kind share | value |\n|---|---|\n\
-         | drawn, {POSTINGS} postings | {} |\n\
          | posted, first board | {} |\n\
          | posted, {POSTINGS} postings | {} |\n\
          | posted and fit, first board | {} |\n\
          | posted and fit, {POSTINGS} postings | {} |\n",
-        kind_shares(&kinds_of(&all, |row| row.drawn)),
         kind_shares(&kinds_of(&first, |row| row.posted)),
         kind_shares(&kinds_of(&all, |row| row.posted)),
         kind_shares(&kinds_of(
@@ -2278,17 +2264,13 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
             format!("{spawned} of {posted} ({})", share(spawned, posted)),
         )
     };
-    let (recover_spawned, recover_line) = spawned(JobKindType::Recover);
-    let (neutralize_spawned, neutralize_line) = spawned(JobKindType::Neutralize);
-    let redrawn = all.iter().filter(|row| row.redrawn).count();
+    let (recover_spawned, recover_line) = spawned(JobKindType::Salvage);
+    let (neutralize_spawned, neutralize_line) = spawned(JobKindType::Bounty);
     let _ = writeln!(
         out,
         "| draw outcome, {POSTINGS} postings | value |\n|---|---|\n\
-         | Recover rows with a spawned target | {recover_line} |\n\
-         | Neutralize rows with a spawned target | {neutralize_line} |\n\
-         | rows the starter redraw posted as another kind | {redrawn} of {} ({}) |\n",
-        all.len(),
-        share(redrawn, all.len()),
+         | Salvage rows with a spawned target | {recover_line} |\n\
+         | Bounty rows with a spawned target | {neutralize_line} |\n",
     );
 
     // Per kind.
@@ -2334,7 +2316,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     // Goods.
     let _ = writeln!(
         out,
-        "| goods of the rows that fit, {POSTINGS} postings | Procure | Supply |\n|---|---|---|"
+        "| goods of the rows that fit, {POSTINGS} postings | Delivery | Supply |\n|---|---|---|"
     );
     let goods_rows = |kind: JobKindType| -> Vec<(&Row, &Goods)> {
         all.iter()
@@ -2343,7 +2325,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
             .collect()
     };
     let (procure, supply) = (
-        goods_rows(JobKindType::Procure),
+        goods_rows(JobKindType::Delivery),
         goods_rows(JobKindType::Supply),
     );
     let goods_line = |label: &str, cell: &dyn Fn(&[(&Row, &Goods)]) -> String| {
@@ -2383,11 +2365,11 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     );
     let lifts: Vec<&&Row> = all
         .iter()
-        .filter(|row| row.posted == JobKindType::Recover && row.fits)
+        .filter(|row| row.posted == JobKindType::Salvage && row.fits)
         .collect();
     let _ = writeln!(
         out,
-        "Recover rows that fit: {}; stack has room in the free hold: {}; the stack at the \
+        "Salvage rows that fit: {}; stack has room in the free hold: {}; the stack at the \
          station's bid, min / median / max: {} cr (kept by the player, not in net pay).\n",
         lifts.len(),
         share(
@@ -2409,7 +2391,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
          | seeds with a row that pays | {} |\n\
          | best row by net pay per paper minute: net pay cr, median | {} |\n\
          | best row: paper minutes, median | {} |\n\
-         | best row costs 0 s (a docked Procure) | {} |\n\
+         | best row costs 0 s (a docked Delivery) | {} |\n\
          | best row kind | {} |\n\
          | quickest row: paper seconds, median | {} |\n\
          | quickest row: seconds to first payout with the start dock, median | {} |\n\
@@ -2510,8 +2492,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
     for run in &runs {
         *stops.entry(run.stop).or_default() += 1;
     }
-    let fight =
-        net_share(&|done| matches!(done.kind, JobKindType::Escort | JobKindType::Neutralize));
+    let fight = net_share(&|done| matches!(done.kind, JobKindType::Escort | JobKindType::Bounty));
     let _ = writeln!(
         out,
         "| greedy 15-minute model | value |\n|---|---|\n\
@@ -2526,7 +2507,7 @@ fn report_role(out: &mut String, catalog: &Catalog, role: usize, seeds: &[SeedMe
          | goal count at 15 min of {need}, quartiles | {} |\n\
          | seeds with goal step 1 paid by 15 min / its paper s, quartiles | {} / {} |\n\
          | net job pay by kind | {} |\n\
-         | Escort and Neutralize share of net job pay | {fight} |\n\
+         | Escort and Bounty share of net job pay | {fight} |\n\
          | docked 0 s rows: share of jobs / of net job pay | {} / {} |\n\
          | sale of recovered stacks cr, quartiles | {} |\n\
          | why the run stopped | {} |\n",
@@ -2759,7 +2740,7 @@ fn report_shown(out: &mut String, catalog: &Catalog, seeds: &[SeedMeasure]) {
 /// Every board row of every seed and role, one tab-separated line each.
 fn rows_dump(catalog: &Catalog, seeds: &[SeedMeasure]) -> String {
     let mut out = String::from(
-        "seed\trole\tposting\tslot\tdrawn\tposted\tspawned_target\tredrawn\tfits\tgoal\t\
+        "seed\trole\tposting\tslot\tjob_id\tposted\tspawned_target\tfits\tgoal\t\
          leg_m\tthreat\tbase_cr\tgoods_cr\trange_cr\tthreat_cr\treward_cr\tkit_holds\t\
          station_stocks\tstack_at_ask_cr\tfill\tgoods_cost_cr\tnet_cr\tpaper_s\ttitle\n",
     );
@@ -2771,16 +2752,15 @@ fn rows_dump(catalog: &Catalog, seeds: &[SeedMeasure]) -> String {
                 let goods = row.goods.as_ref();
                 let _ = writeln!(
                     out,
-                    "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t\
+                    "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t\
                      {}\t{}\t{}\t{}\t{}",
                     seed.seed,
                     catalog.roles[role].id,
                     row.posting,
                     row.slot,
-                    kind_label(row.drawn),
+                    row.job.job_id.as_ref().map_or("-", |id| id.as_str()),
                     kind_label(row.posted),
                     flag(Some(row.spawned)),
-                    flag(Some(row.redrawn)),
                     flag(Some(row.fits)),
                     flag(Some(row.goal)),
                     row.job.leg_m,
@@ -2847,7 +2827,7 @@ fn every_start_role_is_measured_over_the_seed_list() {
     );
 
     let mut out = String::new();
-    report_header(&mut out, &catalog, measured.len(), &refused);
+    report_header(&mut out, measured.len(), &refused);
     report_starts(&mut out, &measured);
     let summaries: Vec<Summary> = (0..catalog.roles.len())
         .map(|role| report_role(&mut out, &catalog, role, &measured))
@@ -2880,4 +2860,27 @@ fn every_start_role_is_measured_over_the_seed_list() {
         "the census measures the six start roles: {:?}",
         summaries.iter().map(|s| &s.role).collect::<Vec<_>>()
     );
+}
+
+/// The base items and asteroids compiled alone: what a generated rock's
+/// `design` mines.
+fn base_asteroid_world() -> nova_gameplay::prelude::GameNovaWorld {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    let files = nova_authoring::generation::content_files()
+        .into_iter()
+        .filter(|(path, _)| path == "base/items/base.nova" || path == "base/asteroids/base.nova")
+        .map(|(path, source)| parse_nova(&source).unwrap_or_else(|error| panic!("{path}: {error}")))
+        .collect();
+    let world = compile_world(&[ModPackage {
+        id: "base".into(),
+        namespace: "base".into(),
+        dependencies: vec![],
+        external: Vec::new(),
+        files,
+    }])
+    .unwrap_or_else(|errors| panic!("the base asteroids compile: {errors:?}"));
+    nova_gameplay::prelude::GameNovaWorld(world)
 }

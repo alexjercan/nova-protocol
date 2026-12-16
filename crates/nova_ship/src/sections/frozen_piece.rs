@@ -1039,6 +1039,7 @@ mod tests {
                 // on the very next tick, before this test ever observes
                 // the glow lit. A real aiming delay keeps it charging.
                 section: SectionKind::Railgun(RailgunSectionConfig {
+                    ammo: "base/RailSlug".into(),
                     charge_seconds: 5.0,
                     ..RailgunSectionConfig::default()
                 }),
@@ -1091,6 +1092,7 @@ mod tests {
             Case {
                 kind: "torpedo",
                 section: SectionKind::Torpedo(TorpedoSectionConfig {
+                    ammo: "base/Torpedo".into(),
                     render_mesh: Some(AssetRef::from("base/gltf/bay_tube.glb#Scene0")),
                     ..Default::default()
                 }),

@@ -7,26 +7,29 @@
 //! here: the shipped list must resolve, and a mod-declared list must merge over
 //! base without a conflict.
 
-use nova_assets::merge_bundles;
+use nova_assets::{draft::prelude::AssetDraft, merge_draft_bundles};
 use nova_authoring::generation;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::CampaignConfig;
 
 /// The base campaign and the chapter it opens on.
 const CAMPAIGN: &str = "season_one";
-const CHAPTER_ONE: &str = "season_one_chapter_one";
+const CHAPTER_ONE: &str = "base/season_one_chapter_one";
 
 /// The scenario a MOD's campaign is declared over: the training range, which
 /// is base content and not a member of the base campaign.
-const MEMBER: &str = "tutorial";
+const MEMBER: &str = "base/tutorial";
 
 /// Base's own content, merged the way the game merges it.
-fn base_content() -> Vec<Content> {
-    let mut base: Vec<Content> = Vec::new();
-    for (_, content) in generation::build_scenario_contents() {
-        base.extend(content);
-    }
-    base.extend(generation::build_campaign_content());
+fn base_content() -> Vec<AssetDraft> {
+    let mut base: Vec<AssetDraft> = generation::build_scenarios()
+        .into_iter()
+        .map(AssetDraft::Scenario)
+        .collect();
+    base.extend(
+        generation::build_campaign_content()
+            .into_iter()
+            .map(AssetDraft::from),
+    );
     base
 }
 
@@ -35,7 +38,7 @@ fn base_content() -> Vec<Content> {
 #[test]
 fn the_shipped_campaign_resolves_its_chapters() {
     let base = base_content();
-    let outcome = merge_bundles([base.iter()]);
+    let outcome = merge_draft_bundles([base.iter()]);
     assert!(
         outcome.conflicts.is_empty(),
         "base content merges clean: {:?}",
@@ -76,13 +79,13 @@ fn the_shipped_campaign_resolves_its_chapters() {
 #[test]
 fn a_merged_mod_campaign_resolves_members_in_play_order() {
     let base = base_content();
-    let story = [Content::Campaign(CampaignConfig {
+    let story = [AssetDraft::Campaign(CampaignConfig {
         id: "campaign_under_test".to_string(),
         name: "Campaign Under Test".to_string(),
         scenarios: vec![MEMBER.to_string()],
     })];
 
-    let outcome = merge_bundles([base.iter(), story.iter()]);
+    let outcome = merge_draft_bundles([base.iter(), story.iter()]);
     assert!(
         outcome.conflicts.is_empty(),
         "base and campaign content merge clean: {:?}",

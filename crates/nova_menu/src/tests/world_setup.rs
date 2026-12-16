@@ -5,11 +5,11 @@
 use bevy::{a11y::AccessibilityNode, prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_interface::prelude::InterfaceIcons;
-use nova_scenario::prelude::{GameStartRoles, OpenWorldSession};
+use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, RockDesigns};
 use nova_ui::widget::{Selected, TextFieldError, TextFieldValue};
 use nova_world_base::{
-    prelude::{create_world, start_session, WorldSaveSession},
-    test_support::{fixture_loaded, fixture_styles},
+    prelude::{create_world, start_session, starting_station, NovaLayeredWorld, WorldSaveSession},
+    test_support::{fixture_cargo_slots, fixture_loaded, fixture_styles},
 };
 
 use super::support::{
@@ -311,18 +311,25 @@ fn create_starts_the_declared_new_game_on_the_typed_seed_as_the_selected_role() 
     assert_eq!(session.folder().path, root.path().join("long-haul"));
     assert!(root.path().join("long-haul/world.lock").exists());
 
-    let expected = start_session(
-        12_345,
-        TEST_ROLE_IDS[1].into(),
-        &fixture_loaded(),
-        &fixture_styles(),
-        app.world().resource::<GameItems>(),
-        app.world().resource::<GameConsumables>(),
-        app.world().resource::<GameRecipes>(),
-        app.world().resource::<GameResearchTree>(),
-        app.world().resource::<GameTradeProfiles>(),
-    )
-    .expect("the fixture seed has a living ally station near the origin");
+    let world = fixture_cargo_slots().install(
+        NovaLayeredWorld::from_loaded(
+            &fixture_loaded(),
+            &fixture_styles(),
+            app.world().resource::<GameItems>(),
+            app.world().resource::<GameRecipes>(),
+            app.world().resource::<GameResearchTree>(),
+            app.world().resource::<GameCargoTables>(),
+            app.world().resource::<RockDesigns>(),
+            nova_scenario::prelude::WorldExtentType::Unbounded,
+        )
+        .expect("the fixture content arms"),
+    );
+    let expected = OpenWorldSession {
+        seed: 12_345,
+        role: TEST_ROLE_IDS[1].into(),
+        start: starting_station(12_345, &world)
+            .expect("the fixture seed has a living ally station near the origin"),
+    };
     assert_eq!(
         app.world().get_resource::<OpenWorldSession>(),
         Some(&expected),
@@ -526,8 +533,8 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
     assert_eq!(
         row_values(&mut app, "Start Role Details Objective"),
         vec![
-            "1. Hand in bounties on 6 distinct ships".to_string(),
-            "2. Own a station".to_string(),
+            "1. 6 x Bounties handed in".to_string(),
+            "2. 1 x Stations owned".to_string(),
         ]
     );
     let mut hulls = app.world_mut().query::<&MenuHullPreview>();
@@ -712,10 +719,10 @@ fn a_direct_new_world_starts_what_create_starts_and_a_refusal_changes_nothing() 
         &fixture_loaded(),
         &fixture_styles(),
         app.world().resource::<GameItems>(),
-        app.world().resource::<GameConsumables>(),
         app.world().resource::<GameRecipes>(),
         app.world().resource::<GameResearchTree>(),
-        app.world().resource::<GameTradeProfiles>(),
+        app.world().resource::<GameCargoTables>(),
+        app.world().resource::<RockDesigns>(),
     )
     .expect("the fixture seed has a living ally station near the origin");
     assert_eq!(

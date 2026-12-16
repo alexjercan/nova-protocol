@@ -94,14 +94,13 @@ use bevy::prelude::{Quat, Vec3};
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
-    CivilizationId, ClusterType, Fnv32, GameConsumables, GameItems, GameRecipes, GravitySettings,
-    GravityWell, SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    CivilizationId, ClusterType, Fnv32, GameItems, GravitySettings, GravityWell, SeedStream,
+    ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
-    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
-    SpaceshipConfig, SpaceshipController, StationConfig, StationDesign, StationDesignSource,
-    ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH, KIND_CARBON, KIND_ICE, KIND_METAL,
-    KIND_ROCK,
+    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, AsteroidDesignId, PlanetConfig,
+    PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
 };
 use nova_world::prelude::*;
 
@@ -332,9 +331,16 @@ const BACKGROUND_SPREAD: (Meters, Meters) = (Meters(1_000.0), Meters(3_000.0));
 /// position at a few hundred kilometres.
 const ROUNDING_SLACK: Meters = Meters(1.0);
 
-/// Every natural asteroid kind. `plain` is the rendering control, not a rock a
-/// world would contain.
-const ROCK_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
+/// The `.nova` asteroid a generated rock of `kind` is. The generator draws
+/// only [`RockDesigns::KINDS`], so any other kind is a generator bug.
+fn rock_design(rocks: &RockDesigns, kind: &str) -> AsteroidDesignId {
+    rocks
+        .design(kind)
+        .unwrap_or_else(|| {
+            panic!("the generator drew rock kind '{kind}' outside RockDesigns::KINDS")
+        })
+        .clone()
+}
 
 /// The fewest and most worlds a cluster of `cluster_type` draws.
 const fn world_band(cluster_type: ClusterType) -> (usize, usize) {
@@ -430,8 +436,7 @@ pub fn sector_clusters(
         &EnvironmentFields::new(input.seed),
         world.parts(),
         world.items(),
-        world.consumables(),
-        world.recipes(),
+        world.cargo(),
         input,
     )?
     .summary())
@@ -563,8 +568,15 @@ struct PlannedStation {
     allegiance: Allegiance,
     /// The pinned design it is built from, copied into its manifest entry.
     design: StationDesign,
-    /// What a living station prices its trades by, its design's stock as
-    /// the target; `None` for a dead one.
+    /// What it wears, copied into its spawn.
+    look: ShipLook,
+    /// Its keeper's advancement, copied into its spawn.
+    advancement: f32,
+    /// Its opening stock, copied into its spawn.
+    inventory: ShipInventoryStock,
+    /// Its opening credits, copied into its spawn.
+    credits: u32,
+    /// Scarcity targets for a living station; `None` for a dead one.
     market: Option<TraderMarket>,
 }
 
@@ -1047,8 +1059,9 @@ impl SectorPlan {
         Ok(())
     }
 
-    /// The placed bodies as the manifest `nova_world` checks.
-    pub(crate) fn manifest(&self) -> Result<SectorManifest, SectorFault> {
+    /// The placed bodies as the manifest `nova_world` checks, each rock the
+    /// design `rocks` names for its kind.
+    pub(crate) fn manifest(&self, rocks: &RockDesigns) -> Result<SectorManifest, SectorFault> {
         let settings = GravitySettings::default();
         let wells: Vec<_> = self
             .clusters
@@ -1088,6 +1101,7 @@ impl SectorPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
+                        design: rock_design(rocks, kind),
                         radius: *radius,
                         initial_velocity: generated_initial_velocity(
                             &planned.id.to_string(),
@@ -1164,7 +1178,12 @@ impl SectorPlan {
                         clearance: station.clearance,
                         civilization: station.civilization,
                         spawn: StationConfig {
+                            market: None,
                             design: StationDesignSource::Inline(station.design.clone()),
+                            look: station.look.clone(),
+                            advancement: station.advancement,
+                            inventory: station.inventory.clone(),
+                            credits: station.credits,
                             allegiance: station.allegiance,
                             derelict: station.dead,
                             initial_velocity,
@@ -1302,7 +1321,7 @@ fn rock_kind(environment: Environment, draw: f32) -> &'static str {
         volatiles: v,
         human_activity: h,
     } = environment;
-    let [rock, metal, ice, carbon] = ROCK_KINDS;
+    let [rock, metal, ice, carbon] = RockDesigns::KINDS;
     pick(
         &[
             (rock, 0.3 + 0.4 * m * (1.0 - v)),
@@ -1867,16 +1886,14 @@ pub(crate) fn plan_sector(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
-    recipes: &GameRecipes,
+    cargo: crate::layered::CargoInput<'_>,
     input: SectorGenerationInput,
 ) -> Result<SectorPlan, SectorFault> {
     plan_sector_with(
         fields,
         parts,
         items,
-        consumables,
-        recipes,
+        cargo,
         input,
         StationWorkersType::Roster,
     )
@@ -1898,15 +1915,14 @@ fn plan_sector_with(
     fields: &EnvironmentFields,
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
-    recipes: &GameRecipes,
+    cargo: crate::layered::CargoInput<'_>,
     input: SectorGenerationInput,
     workers: StationWorkersType,
 ) -> Result<SectorPlan, SectorFault> {
     let coord = input.coord;
     let edge = input.geometry.sector_edge;
     let civilizations = CivilizationField::new(input.seed);
-    let mut claims = StationClaims::new(parts, items, consumables, recipes);
+    let mut claims = StationClaims::new(parts);
     let mut hosts = |clearance: Meters, node: [i32; 3]| {
         Ok(cluster_at(fields, input.seed, edge, node)?
             .is_some_and(|cluster| station_pose(&cluster, edge, clearance, input.seed).is_some()))
@@ -1969,6 +1985,7 @@ fn plan_sector_with(
             let ship = plan_ship(
                 parts,
                 items,
+                cargo,
                 &civilizations,
                 input.seed,
                 HullSlot {
@@ -2007,6 +2024,7 @@ fn plan_sector_with(
             let station = claims.station(&civilization)?;
             let clearance = station.clearance;
             let design = station.design.clone();
+            let look = station.look.clone();
             let Some(pose) = station_pose(&cluster, edge, clearance, input.seed) else {
                 unreachable!("a claimed node hosts a station: the claim checked its pose")
             };
@@ -2016,8 +2034,18 @@ fn plan_sector_with(
                     CivilizationStatusType::Extinct => (true, Allegiance::Neutral),
                 };
                 let id = sector_id(coord, &format!("{stem}_station"), 0);
-                let market = (!dead)
-                    .then(|| trader_market(cluster.cluster_type, &civilization, &design.stock));
+                let (inventory, credits, targets) = crate::layered::generated_cargo(
+                    cargo,
+                    parts,
+                    items,
+                    &civilization,
+                    crate::layered::CargoRole::Station,
+                    &id.to_string(),
+                    &design.hull,
+                    false,
+                )?;
+                let market =
+                    (!dead).then(|| trader_market(cluster.cluster_type, &civilization, targets));
                 let workers_at = (!dead).then(|| station_worker_distance(clearance));
                 stations_owned.push(Candidate {
                     id,
@@ -2030,6 +2058,10 @@ fn plan_sector_with(
                         dead,
                         allegiance,
                         design,
+                        look,
+                        advancement: civilization.advancement,
+                        inventory,
+                        credits,
                         market,
                     })),
                     position: pose.position,
@@ -2068,6 +2100,7 @@ fn plan_sector_with(
                         let ship = plan_ship(
                             parts,
                             items,
+                            cargo,
                             &civilizations,
                             input.seed,
                             HullSlot {
@@ -2551,6 +2584,7 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use nova_gameplay::prelude::GravityWell;
+    use nova_scenario::prelude::KIND_ROCK;
 
     use super::*;
     use crate::NovaLayeredWorld;
@@ -2577,8 +2611,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
@@ -2629,7 +2662,8 @@ mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&[pack(
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&[pack(
                 "base",
                 &[],
                 vec![
@@ -2654,8 +2688,7 @@ mod tests {
             &EnvironmentFields::new(SEED),
             &unbuildable,
             config().generator.items(),
-            config().generator.consumables(),
-            config().generator.recipes(),
+            config().generator.cargo(),
             config().input(owner),
         )
         .expect_err("a hull no layout fits must fail its cell");
@@ -2917,8 +2950,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                     workers,
                 )
@@ -2942,7 +2974,7 @@ mod tests {
                         Some((
                             node,
                             station.civilization,
-                            station.design.advancement,
+                            station.advancement,
                             station_patrol_radius(station.clearance),
                             station_worker_distance(station.clearance),
                         ))
@@ -3175,8 +3207,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(coord),
                 )
                 .unwrap_or_else(|fault| panic!("{seed} {coord}: {fault}"));
@@ -3426,8 +3457,7 @@ mod tests {
                     &fields,
                     config.generator.parts(),
                     config.generator.items(),
-                    config.generator.consumables(),
-                    config.generator.recipes(),
+                    config.generator.cargo(),
                     config.input(SectorCoord::new(x, 0, z)),
                 )
                 .unwrap_or_else(|fault| panic!("[{x}, 0, {z}]: {fault}"));
@@ -3476,7 +3506,7 @@ mod tests {
         let mut named = Vec::new();
         for (coord, plan) in window_plans() {
             let manifest = plan
-                .manifest()
+                .manifest(&crate::test_support::fixture_rocks())
                 .unwrap_or_else(|fault| panic!("{coord}: {fault}"));
             if manifest.planets.is_empty() {
                 continue;
@@ -3560,8 +3590,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3643,8 +3672,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3652,8 +3680,7 @@ mod tests {
             &fields,
             world.generator.parts(),
             world.generator.items(),
-            world.generator.consumables(),
-            world.generator.recipes(),
+            world.generator.cargo(),
             world.input(coord),
         )
         .unwrap();
@@ -3671,7 +3698,9 @@ mod tests {
                 .position
         );
         assert_eq!(first.summary(), second.summary());
-        let manifest = first.manifest().unwrap();
+        let manifest = first
+            .manifest(&crate::test_support::fixture_rocks())
+            .unwrap();
         assert_eq!(
             manifest
                 .asteroids
@@ -3771,12 +3800,13 @@ mod tests {
                     &fields,
                     world.generator.parts(),
                     world.generator.items(),
-                    world.generator.consumables(),
-                    world.generator.recipes(),
+                    world.generator.cargo(),
                     world.input(coord),
                 )
                 .unwrap();
-                let manifest = plan.manifest().unwrap();
+                let manifest = plan
+                    .manifest(&crate::test_support::fixture_rocks())
+                    .unwrap();
                 let wells: Vec<_> = plan
                     .clusters
                     .iter()

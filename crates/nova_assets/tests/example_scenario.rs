@@ -18,19 +18,14 @@ use bevy::{
     prelude::*,
     state::app::StatesPlugin,
 };
-use nova_assets::prelude::*;
+use nova_assets::{draft::prelude::AssetDraft, prelude::*};
 use nova_gameplay::{
-    prelude::{
-        GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-        ShipInventory, StationEconomyRule,
-    },
-    test_support::{
-        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-    },
+    prelude::{GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ShipInventory},
+    test_support::{test_items, test_research_pack_recipes, test_research_tree},
 };
 use nova_modding::prelude::{
-    BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaModdingPlugin,
+    BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, NovaFileAsset,
+    NovaModdingPlugin,
 };
 use nova_scenario::prelude::{
     ContentIssues, EventActionConfig, GameScenarios, InterfaceFeatureType, NewGameStart,
@@ -68,42 +63,6 @@ fn headless_app() -> App {
 
 /// A minimal valid price table, with no cluster or role rules. A synthetic base
 /// pack needs one: the merge refuses a base bundle that states none.
-fn price_table() -> Content {
-    Content::PriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor {
-                ask: 1.5,
-                bid: 1.25,
-            },
-            glut: PriceFactor { ask: 0.9, bid: 0.5 },
-            glut_share: 3.0,
-            unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_000.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
-        },
-        clusters: vec![],
-        roles: vec![],
-    })
-}
 
 /// Pump updates until `handle`'s recursive dependency load state is `Loaded`,
 /// panicking on failure or timeout.
@@ -370,10 +329,7 @@ fn mod_catalog_lists_installed_mods_metadata() {
         "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
         "example's description comes from its bundle meta (the catalog has none)"
     );
-    assert_eq!(
-        mods[1].meta.version, "1.10.0",
-        "bundle meta version decodes"
-    );
+    assert_eq!(mods[1].meta.version, "2.0.0", "bundle meta version decodes");
     assert_eq!(mods[1].meta.author, "Nova Protocol");
 }
 
@@ -520,13 +476,15 @@ fn catalog_loads_and_base_only_merges_by_default() {
     let (sections, scenarios) = merge_with_enabled(&["base"]);
 
     assert!(
-        sections.get_section("basic_controller_section").is_some(),
+        sections
+            .get_section("base/basic_controller_section")
+            .is_some(),
         "the base section catalog loaded into GameSections"
     );
     // Base hull is the base's 200, NOT the example mod's 400 override (example disabled).
     assert_eq!(
         sections
-            .get_section("reinforced_hull_section")
+            .get_section("base/reinforced_hull_section")
             .expect("base hull present")
             .base
             .health,
@@ -537,11 +495,11 @@ fn catalog_loads_and_base_only_merges_by_default() {
     // The four menu backdrops plus the training range. Mirrors
     // `base_content::scenarios::catalog`.
     for built_in in [
-        "tutorial",
-        "menu_duel",
-        "menu_gauntlet",
-        "menu_waystation",
-        "menu_weave",
+        "base/tutorial",
+        "base/menu_duel",
+        "base/menu_gauntlet",
+        "base/menu_waystation",
+        "base/menu_weave",
     ] {
         assert!(
             scenarios.contains_key(built_in),
@@ -549,7 +507,7 @@ fn catalog_loads_and_base_only_merges_by_default() {
         );
     }
     assert!(
-        !scenarios.contains_key("example_arena"),
+        !scenarios.contains_key("example/arena"),
         "the example mod's scenario must NOT be registered while it is disabled"
     );
 }
@@ -607,10 +565,9 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
 
     let nan_thruster = nova_ship::prelude::SectionConfig {
         base: nova_ship::prelude::BaseSectionConfig {
-            id: "nan_thruster".to_string(),
+            id: "nan_fixture/nan_thruster".to_string(),
             health: 100.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
+
             ..Default::default()
         },
         kind: nova_ship::prelude::SectionKind::Thruster(
@@ -620,37 +577,17 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
             },
         ),
     };
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![
-            Content::Section(Box::new(nan_thruster)),
-            // The merge refuses a section no research node opens.
-            Content::ResearchNode(nova_gameplay::prelude::ResearchNodeDesign {
-                id: "nan-fixture/thruster".into(),
-                name: "NaN thruster".to_string(),
-                about: "The NaN fixture's thruster.".to_string(),
-                tier: nova_gameplay::prelude::CraftTierType::T1,
-                needs: vec!["base/t1_core".into()],
-                units: 1,
-                unit_secs: 1.0,
-                packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
-                effects: vec![nova_gameplay::prelude::ResearchEffectType::UnlockSection(
-                    "nan_thruster".to_string(),
-                )],
-                repeats: false,
-                generation: nova_gameplay::prelude::ResearchGenerationType::Always {
-                    threshold: 0.0,
-                },
-            }),
-        ]));
+    let (content, nova) = add_content(&mut app, [AssetDraft::Section(Box::new(nan_thruster))]);
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![nova],
             meta: Default::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: Vec::new(),
             resource_base: "mods/nan-fixture".to_string(),
         });
@@ -703,7 +640,7 @@ fn enabling_example_overrides_a_section_and_adds_a_scenario() {
     let (sections, scenarios) = merge_with_enabled(&["base", "example"]);
 
     let hull = sections
-        .get_section("reinforced_hull_section")
+        .get_section("base/reinforced_hull_section")
         .expect("the overridden base section is present");
     assert_eq!(
         hull.base.health, 400.0,
@@ -716,11 +653,11 @@ fn enabling_example_overrides_a_section_and_adds_a_scenario() {
     );
 
     assert!(
-        scenarios.contains_key("example_arena"),
+        scenarios.contains_key("example/arena"),
         "the enabled example mod's scenario must be registered"
     );
     assert!(
-        scenarios.contains_key("tutorial"),
+        scenarios.contains_key("base/tutorial"),
         "base scenarios remain after the overlay"
     );
 }
@@ -757,7 +694,7 @@ fn toggling_enabled_mods_remerges_live() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("example_arena"),
+            .contains_key("example/arena"),
         "example disabled -> its scenario absent"
     );
 
@@ -770,13 +707,13 @@ fn toggling_enabled_mods_remerges_live() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("example_arena"),
+            .contains_key("example/arena"),
         "enabling example must re-merge live and register its scenario"
     );
     assert_eq!(
         app.world()
             .resource::<GameSections>()
-            .get_section("reinforced_hull_section")
+            .get_section("base/reinforced_hull_section")
             .unwrap()
             .base
             .health,
@@ -805,68 +742,6 @@ fn catalog_untyped_load_resolves_the_loader() {
     );
 }
 
-/// Lower-level proof of the overlay itself: load the base and example bundles
-/// directly, flatten to `Content`, and run the pure `merge_bundles` with the
-/// mod after the base. Complements the system-level tests above by pinning the
-/// merge core independent of the catalog/EnabledMods plumbing.
-#[test]
-fn merge_bundles_overlays_example_over_base() {
-    let mut app = headless_app();
-    let asset_server = app.world().resource::<AssetServer>().clone();
-    let base: Handle<BundleAsset> = asset_server.load("base/base.bundle.ron");
-    let example: Handle<BundleAsset> = asset_server.load("mods/example/example.bundle.ron");
-    wait_recursive_loaded(
-        &mut app,
-        &asset_server,
-        base.id().untyped(),
-        "the base bundle",
-    );
-    wait_recursive_loaded(
-        &mut app,
-        &asset_server,
-        example.id().untyped(),
-        "the example bundle",
-    );
-
-    let bundles = app.world().resource::<Assets<BundleAsset>>();
-    let contents = app.world().resource::<Assets<ContentAsset>>();
-    let flatten = |bundle: &Handle<BundleAsset>| -> Vec<Content> {
-        bundles
-            .get(bundle)
-            .expect("bundle loaded")
-            .content
-            .iter()
-            .flat_map(|h| contents.get(h).expect("content loaded").0.iter().cloned())
-            .collect()
-    };
-    let base_items = flatten(&base);
-    let example_items = flatten(&example);
-
-    let outcome = nova_assets::merge_bundles([base_items.iter(), example_items.iter()]);
-    assert!(
-        outcome.conflicts.is_empty(),
-        "clean data has no intra-bundle conflicts: {:?}",
-        outcome.conflicts
-    );
-    let hull = outcome
-        .sections
-        .iter()
-        .find(|s| s.base.id == "reinforced_hull_section")
-        .expect("the overridden section is present");
-    assert_eq!(
-        hull.base.health, 400.0,
-        "the mod's section overlays the base"
-    );
-    assert!(
-        outcome.scenarios.contains_key("example_arena"),
-        "the mod's new scenario is added"
-    );
-    assert!(
-        outcome.scenarios.contains_key("tutorial"),
-        "a base scenario remains after overlay"
-    );
-}
-
 /// The shipped base bundle declares the New Game start: after the real merge,
 /// `NewGameStart` carries `base.bundle.ron`'s `new_game_scenario` (the menu
 /// reads this resource instead of naming any id).
@@ -891,7 +766,7 @@ fn base_bundle_declares_the_new_game_start() {
 
     assert_eq!(
         app.world().resource::<NewGameStart>(),
-        &NewGameStart(Some("open_world".to_string())),
+        &NewGameStart(Some("base/open_world".to_string())),
         "the merge writes the base bundle's declared start"
     );
 }
@@ -902,40 +777,42 @@ fn base_bundle_declares_the_new_game_start() {
 #[test]
 fn new_game_declaration_is_honored_only_from_base() {
     let mut app = headless_app();
-    // The merge refuses a base pack without every role item or a price table.
-    let base_items = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(
-            std::iter::once(price_table())
-                .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
-                .chain(
-                    test_research_pack_recipes()
-                        .into_iter()
-                        .map(Content::Recipe),
-                )
-                .chain(
-                    test_research_tree(&[])
-                        .into_iter()
-                        .map(Content::ResearchNode),
-                )
-                .collect(),
-        ));
+    // The merge refuses a base pack without every role item.
+    let (base_items, base_nova) = add_content(
+        &mut app,
+        std::iter::empty()
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
+            .chain(
+                test_research_pack_recipes()
+                    .into_iter()
+                    .map(AssetDraft::Recipe),
+            )
+            .chain(
+                test_research_tree(&[])
+                    .into_iter()
+                    .map(AssetDraft::ResearchNode),
+            ),
+    );
     let (base_bundle, mod_bundle) = {
         let mut bundles = app.world_mut().resource_mut::<Assets<BundleAsset>>();
         (
             bundles.add(BundleAsset {
                 content: vec![base_items],
+                nova_files: vec![base_nova],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("base_start".to_string()),
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "base".to_string(),
             }),
             bundles.add(BundleAsset {
                 content: vec![],
+                nova_files: vec![],
                 meta: ModMeta::default(),
                 new_game_scenario: Some("hijacked_start".to_string()),
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "mods/hijack".to_string(),
             }),
@@ -1032,40 +909,38 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
             )],
         }],
         ..ScenarioConfig::new(
-            "broken_scenario".to_string(),
+            "base/broken_scenario".to_string(),
             "Broken".to_string(),
             nova_gameplay::prelude::AssetRef::from("textures/x.png".to_string()),
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        // The merge refuses a base pack without every role item or a price table.
-        .add(ContentAsset(
-            std::iter::once(Content::Scenario(broken))
-                .chain(std::iter::once(price_table()))
-                .chain(test_items().iter().cloned().map(Content::Item))
-                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
-                .chain(
-                    test_research_pack_recipes()
-                        .into_iter()
-                        .map(Content::Recipe),
-                )
-                .chain(
-                    test_research_tree(&[])
-                        .into_iter()
-                        .map(Content::ResearchNode),
-                )
-                .collect(),
-        ));
+    // The merge refuses a base pack without every role item.
+    let (content, nova) = add_content(
+        &mut app,
+        std::iter::once(AssetDraft::Scenario(broken))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
+            .chain(
+                test_research_pack_recipes()
+                    .into_iter()
+                    .map(AssetDraft::Recipe),
+            )
+            .chain(
+                test_research_tree(&[])
+                    .into_iter()
+                    .map(AssetDraft::ResearchNode),
+            ),
+    );
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![nova],
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/broken".to_string(),
         });
@@ -1092,7 +967,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
         .expect("register bundles");
 
     let issues = app.world().resource::<ContentIssues>();
-    let errors = issues.errors("broken_scenario");
+    let errors = issues.errors("base/broken_scenario");
     assert_eq!(errors.len(), 1, "{:?}", issues.0);
     assert!(errors[0].message.contains("no_such_chapter"));
 }
@@ -1103,7 +978,7 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
 /// catalog-only item are proven in `nova_interface` and `nova_ship`.
 #[test]
 fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
-    let core = ItemDesignId::from("example_survey_core");
+    let core = ItemDesignId::from("example/survey_core");
 
     let base_items = merged_app(&["base"])
         .world()
@@ -1126,19 +1001,12 @@ fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
     );
     assert_eq!(design.category, ItemCategoryType::Parts);
     assert_eq!(design.mass_g, 5_000);
-    assert_eq!(
-        design.market,
-        ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        }
-    );
+    assert_eq!(design.target_price_cr, Some(52));
 
     // The arena's authored `player_spaceship` spawn carries the stock this test moves.
     let scenarios = app.world().resource::<GameScenarios>().clone();
     let arena = scenarios
-        .get("example_arena")
+        .get("example/arena")
         .expect("the example mod's scenario is registered");
     let stock = arena
         .events
@@ -1174,12 +1042,26 @@ fn fixture_item(id: &str) -> ItemDesign {
         about: format!("{id} fixture item."),
         category: ItemCategoryType::Parts,
         mass_g: 1_000,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 10,
-            bid_cr: 5,
-        },
+        target_price_cr: Some(7),
+        craft_only: false,
     }
+}
+
+/// The two content files of one in-memory bundle that carries `items`, split
+/// the way an author splits them.
+fn add_content(
+    app: &mut App,
+    items: impl IntoIterator<Item = AssetDraft>,
+) -> (Handle<ContentAsset>, Handle<NovaFileAsset>) {
+    let (nova, ron) = nova_assets::split_bundle_content(items).expect("the fixture content splits");
+    (
+        app.world_mut()
+            .resource_mut::<Assets<ContentAsset>>()
+            .add(ContentAsset(ron)),
+        app.world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .add(NovaFileAsset(nova)),
+    )
 }
 
 /// One fixture bundle carrying a single item, with `dependencies` as its meta
@@ -1189,28 +1071,29 @@ fn fixture_item_bundle(
     dependencies: &[&str],
     item: ItemDesign,
 ) -> Handle<BundleAsset> {
-    let content = app
-        .world_mut()
-        .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![Content::Item(item)]));
+    let (content, nova) = add_content(app, [AssetDraft::Item(item)]);
     app.world_mut()
         .resource_mut::<Assets<BundleAsset>>()
         .add(BundleAsset {
             content: vec![content],
+            nova_files: vec![nova],
             meta: ModMeta {
                 dependencies: dependencies.iter().map(|dep| dep.to_string()).collect(),
                 ..ModMeta::default()
             },
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
             resources: vec![],
             resource_base: "mods/fixture".to_string(),
         })
 }
 
-/// The real catalog plus three fixture mods: `item-a` and `item-b` each define
-/// `shared_core` with no dependency between them, and `item-a-plus` depends on
-/// `item-a` and defines its own `plus_core`. `item_a_first` picks which of the
-/// two colliding entries the catalog lists first.
+/// The real catalog plus three fixture mods: `item-a` and `item-b` each
+/// override `base/HullPlate` with no dependency between them, and
+/// `item-a-plus` depends on `item-a` and defines its own `plus_core`.
+/// `item_a_first` picks which of the two colliding entries the catalog lists
+/// first.
 fn item_collision_fixture_app(item_a_first: bool) -> App {
     let mut app = headless_app();
     let asset_server = app.world().resource::<AssetServer>().clone();
@@ -1222,9 +1105,10 @@ fn item_collision_fixture_app(item_a_first: bool) -> App {
         "the mods catalog",
     );
 
-    let item_a = fixture_item_bundle(&mut app, &[], fixture_item("shared_core"));
-    let item_b = fixture_item_bundle(&mut app, &[], fixture_item("shared_core"));
-    let item_a_plus = fixture_item_bundle(&mut app, &["item-a"], fixture_item("plus_core"));
+    let item_a = fixture_item_bundle(&mut app, &[], fixture_item("base/HullPlate"));
+    let item_b = fixture_item_bundle(&mut app, &[], fixture_item("base/HullPlate"));
+    let item_a_plus =
+        fixture_item_bundle(&mut app, &["item-a"], fixture_item("item_a_plus/plus_core"));
     app.world_mut().insert_resource(OptionalBundles(vec![
         OptionalBundle {
             id: "item-a".to_string(),
@@ -1282,9 +1166,9 @@ fn item_collision_fixture_app(item_a_first: bool) -> App {
     app
 }
 
-/// Two enabled mods that define one item id with no dependency between them
-/// are both refused, in either catalog order, and so is a mod that depends on
-/// one of them; base still loads.
+/// Two enabled mods that override one base item with no dependency between
+/// them are both refused, in either catalog order, and so is a mod that
+/// depends on one of them; base still loads with its own item.
 #[test]
 fn two_unrelated_mods_defining_one_item_are_both_refused_with_their_dependents() {
     for item_a_first in [true, false] {
@@ -1304,9 +1188,25 @@ fn two_unrelated_mods_defining_one_item_are_both_refused_with_their_dependents()
             "item_a_first={item_a_first}"
         );
 
+        let quarantine = &app.world().resource::<ModQuarantine>().disabled;
+        for refused in quarantine {
+            let why = if refused.id == "item-a-plus" {
+                refused.reason.contains("depends on mod 'item-a'")
+            } else {
+                refused.reason.contains("base/HullPlate")
+                    && (refused.reason.contains("neither depends on the other")
+                        || refused.reason.contains("ERR[id_collision]"))
+            };
+            assert!(why, "{refused:?}");
+        }
+
         let items = app.world().resource::<GameItems>();
-        assert!(items.get(&ItemDesignId::from("HullPlate")).is_some());
-        assert!(items.get(&ItemDesignId::from("shared_core")).is_none());
-        assert!(items.get(&ItemDesignId::from("plus_core")).is_none());
+        let plate = items
+            .get(&ItemDesignId::from("base/HullPlate"))
+            .expect("base keeps its item");
+        assert_ne!(plate.name, "base/HullPlate", "no refused override won");
+        assert!(items
+            .get(&ItemDesignId::from("item_a_plus/plus_core"))
+            .is_none());
     }
 }

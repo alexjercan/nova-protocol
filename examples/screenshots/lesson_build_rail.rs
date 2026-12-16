@@ -291,9 +291,9 @@ fn build_rail_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
         // click the face it grows out of. Four cells of spine, because the
         // structural ceiling is the arm's reciprocal and a stubby hull runs
         // out of computer before it runs out of metal.
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
         .place(
@@ -301,7 +301,7 @@ fn build_rail_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
             Vec3::new(2.0, 0.0, 0.0),
             Vec3::X,
         )
-        .arm("arm the thruster", "basic_thruster_section")
+        .arm("arm the thruster", "base/basic_thruster_section")
         .place("thruster on the tail", Vec3::new(3.0, 0.0, 0.0), Vec3::X)
         .step("the spine carries its parts")
         .on_enter(|world: &mut World| {
@@ -370,7 +370,7 @@ fn build_rail_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Ga
         // mass on a lever, so wherever it lands it moves the centre it is
         // measured from, and the middle is where that movement is smallest and
         // square to the hull rather than along it.
-        .arm("arm the second computer", "basic_controller_section")
+        .arm("arm the second computer", "base/basic_controller_section")
         .place("computer on the spine", Vec3::new(2.0, 0.0, 0.0), Vec3::Y)
         .step("the spine carries two computers")
         .on_enter(|world: &mut World| {

@@ -353,9 +353,9 @@ fn build_geometry_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         .add()
         // WHAT DECIDES YOUR TURN RATE: one computer, and then as much hull as
         // the lesson's claim needs.
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
         .place(
@@ -395,13 +395,13 @@ fn build_geometry_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         // WHERE A WEAPON CAN POINT: a turret out on the flank, where a
         // traverse has nothing in its way, and a railgun on the nose face,
         // where the barrel runs out along the face it is bolted to.
-        .arm("arm the turret", "pdc_kinetic_turret_section")
+        .arm("arm the turret", "base/pdc_kinetic_turret_section")
         .place(
             "turret on the spine's top face",
             Vec3::new(3.0, 0.0, 0.0),
             Vec3::Y,
         )
-        .arm("arm the railgun", "railgun_lance_section")
+        .arm("arm the railgun", "base/railgun_lance_section")
         .step("bring the nose into reach")
         .on_enter(|world: &mut World| stand_at(world, NOSE_LOOK, NOSE_STAND_OFF))
         .until(the_camera_stands_at(NOSE_LOOK, NOSE_STAND_OFF))
@@ -435,7 +435,7 @@ fn build_geometry_script() -> nova_protocol::nova_debug::harness::AutopilotPlugi
         .add()
         // BOLTING ON A DOCKING PORT: seated on the spine's top face, hatch
         // outward, on a ship that had no way to dock a moment ago.
-        .arm("arm the docking port", "docking_port_section")
+        .arm("arm the docking port", "base/docking_port_section")
         .place(
             "port on the spine's top face",
             Vec3::new(1.0, 0.0, 0.0),

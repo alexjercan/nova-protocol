@@ -472,6 +472,7 @@ mod tests {
         // already armed but still coasting cold, which is the "mid-flight in
         // cold launch" window the save has to carry faithfully.
         let config = TorpedoSectionConfig {
+            ammo: "base/Torpedo".into(),
             fire_rate: 100.0,
             ammunition: AmmoCapacity::Limited(1),
             arm_time: 0.01,
@@ -753,6 +754,7 @@ mod tests {
     #[test]
     fn a_resumed_torpedo_with_a_frozen_target_keeps_its_last_known_position() {
         let config = TorpedoSectionConfig {
+            ammo: "base/Torpedo".into(),
             fire_rate: 100.0,
             ammunition: AmmoCapacity::Limited(1),
             arm_time: 0.01,

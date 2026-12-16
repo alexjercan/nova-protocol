@@ -9,12 +9,17 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_scenario::prelude::*;
+use nova_scenario::{
+    prelude::*,
+    variables::{
+        VariableConditionNode, VariableExpressionNode, VariableFactorNode, VariableTermNode,
+    },
+};
 use nova_ship::prelude::*;
 
 use super::shared::{backdrop_camera, backdrop_rig, planetoid_glow};
 use crate::{
-    base_content::{assets::BaseContentAssets, scenarios::SCATTER_SEED, sections::recipes, ships},
+    base_content::{assets::BaseContentAssets, items::PDC_ROUND, scenarios::SCATTER_SEED, ships},
     scenario_helpers::{entity, entity_pair, number, number_equals, set_number},
 };
 
@@ -127,11 +132,9 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
                 .to_string(),
             health: 100.0,
             density: 1.0,
-            advancement: 1.0,
-            draw_weight: 1.0,
-            // The standard bay's row: the battery is a bay with heavier
-            // ordnance, not a different tube.
-            build: recipes::torpedo_bay(),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(assets.section_destroy_sound.clone()),
             collider: Some(SectionCollider::Cuboid { size: BAY_CELLS }),
             link_points: bay_link_points(),
@@ -141,6 +144,7 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
+            ammo: "base/Torpedo".into(),
             render_mesh: Some(assets.torpedo_bay.clone()),
             render_mesh_transform: None,
             projectile_render_mesh: None,
@@ -216,7 +220,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
         id: "positive_z".to_string(),
         position: Vec3::Z * (BAY_CELLS.z * 0.5),
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     for (face, normal) in [
         ("positive_x", Vec3::X),
@@ -229,7 +232,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
                 id: format!("{face}_{cell}"),
                 position: normal * 0.5 + Vec3::Z * z,
                 normal,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }
@@ -308,8 +310,9 @@ fn retuned(
         })
 }
 
-/// One duelist: a block hull that flies in from off-screen onto an in-frame
-/// patrol triangle. The arrival grace keeps its guns quiet on the entrance;
+/// One duelist: the shipped `hull`, in its own look, that flies in from
+/// off-screen onto an in-frame patrol triangle. The arrival grace keeps its
+/// guns quiet on the entrance;
 /// the scenario patrol order owns its helm before and during combat. The AI
 /// still acquires, aims and fires under an order, but cannot replace the
 /// centered route with target-relative combat motion.
@@ -318,6 +321,7 @@ fn duelist(
     name: &str,
     spawn: Meters3,
     patrol: [Meters3; 3],
+    hull: &str,
     design: ShipDesignSource,
     allegiance: Option<Allegiance>,
 ) -> ScenarioObjectConfig {
@@ -356,10 +360,11 @@ fn duelist(
                 ships::BLOCK_BRIDGE_SECTION_ID,
                 ships::section_health(DUELIST_BRIDGE_HEALTH),
             ),
+            look: ships::look(hull),
             lootable: false,
             // Equal reserves keep the duel even: each magazine refills from
             // its own hold, and a dry duelist fights on with what is loaded.
-            inventory: ShipInventoryStock::new([(ItemRoleType::PdcRound.into(), 2_000)]),
+            inventory: ShipInventoryStock::new([(PDC_ROUND.into(), 2_000)]),
             credits: 2_000,
             ..Default::default()
         }),
@@ -447,6 +452,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),
@@ -464,7 +470,10 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         // gunfight that owns the frame's light. Stone and dark carbon only -
         // carbon reads as depth without competing with a muzzle flash, and a
         // glossy ice body down there would pull the eye off the duel.
-        asteroid_kinds: vec![(KIND_ROCK.into(), 7), (KIND_CARBON.into(), 3)],
+        asteroid_designs: vec![
+            ("base/rock".into(), KIND_ROCK.into(), 7),
+            ("base/carbon".into(), KIND_CARBON.into(), 3),
+        ],
         min_separation: None,
     });
 
@@ -482,8 +491,9 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         "Duel Victor",
         VICTOR_SPAWN,
         VICTOR_PATROL,
+        ships::INTERCEPTOR_SHIP_ID,
         retuned(
-            ships::design(ships::INTERCEPTOR_SHIP_ID),
+            ShipDesignSource::prototype(ships::INTERCEPTOR_SHIP_ID),
             [
                 ("pdc_port", victor_mount.clone()),
                 ("pdc_starboard", victor_mount),
@@ -502,12 +512,11 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
         "Duel Rival",
         RIVAL_SPAWN,
         RIVAL_PATROL,
-        // An inline copy, so this actor comes apart early rather than
-        // holding together at the engine's 5% floor and lingering as a
-        // nearly empty hull; its guns are retuned down so the victor keeps
-        // its own.
+        // Catalog raider with retuned guns; its early collapse is authored
+        // below as a once OnDamage scenario event rather than a hull field.
+        ships::RAIDER_SHIP_ID,
         retuned(
-            ships::inline_raider(assets, RIVAL_COLLAPSE_THRESHOLD),
+            ShipDesignSource::prototype(ships::RAIDER_SHIP_ID),
             [
                 ("pdc_port", rival_mount.clone()),
                 ("pdc_starboard", rival_mount),
@@ -645,6 +654,28 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 kind: Some(ShipOrderKind::Patrol),
             })],
             actions: vec![rival_patrol],
+        },
+        // The rival comes apart once it loses a fifth of its built health so
+        // the duel's first half finishes on the first pass.
+        ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnDamage,
+            once: true,
+            filters: vec![
+                entity(RIVAL_ID),
+                EventFilterConfig::Expression(ExpressionFilterConfig(
+                    VariableConditionNode::new_less_than(
+                        VariableExpressionNode::new_term(VariableTermNode::new_factor(
+                            VariableFactorNode::new_event_field("hp_fraction"),
+                        )),
+                        number(f64::from(RIVAL_COLLAPSE_THRESHOLD)),
+                    ),
+                )),
+            ],
+            actions: vec![EventActionConfig::DestroyShip(DestroyShipActionConfig {
+                id: RIVAL_ID.to_string(),
+            })],
         },
         // Act two, armed by the rival's defeat (destroyed OR neutralized -
         // AI stops shooting a neutralized wreck, so waiting for full
@@ -831,13 +862,24 @@ mod tests {
                 _ => None,
             })
             .expect("the duel must spawn its rival");
-        let ShipDesignSource::Inline(design) = &rival.design else {
-            panic!("the duel rival must not retune the shared raider prototype");
+        let ShipDesignSource::Prototype { id, .. } = &rival.design else {
+            panic!("the duel rival should reference the catalog raider blueprint");
         };
-        assert_eq!(
-            design.integrity.collapse_threshold,
-            Some(RIVAL_COLLAPSE_THRESHOLD),
-            "the set-piece rival must collapse early"
+        assert_eq!(id.as_str(), ships::RAIDER_SHIP_ID);
+        let has_early_collapse = scenario.events.iter().any(|event| {
+            event.name == EventConfig::OnDamage
+                && event.once
+                && event.actions.iter().any(|action| {
+                    matches!(
+                        action,
+                        EventActionConfig::DestroyShip(DestroyShipActionConfig { id })
+                            if id == RIVAL_ID
+                    )
+                })
+        });
+        assert!(
+            has_early_collapse,
+            "the set-piece rival must collapse early through an OnDamage handler"
         );
     }
 

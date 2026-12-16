@@ -451,13 +451,11 @@ mod tests {
     #[test]
     fn an_on_update_handler_sees_a_purse_a_hold_and_a_sector_change() {
         use nova_gameplay::{
-            prelude::{
-                ItemDesignId, ItemRoleType, ShipCredits, ShipInventory, SpaceshipRootMarker,
-            },
+            prelude::{ItemDesignId, ShipCredits, ShipInventory, SpaceshipRootMarker},
             test_support::test_items,
         };
 
-        let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+        let iron = ItemDesignId::from("base/IronOre");
         let ship_watch = |variable: &str, property: EntityProperty| WatchConfig {
             variable: variable.to_string(),
             query: QueryConfig::Entity(EntityQuery {
@@ -486,7 +484,7 @@ mod tests {
                 vec![ship_watch("ore", EntityProperty::Items(iron.clone()))],
                 "ore > 2",
                 |world, ship| {
-                    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+                    let iron = ItemDesignId::from("base/IronOre");
                     world
                         .get_mut::<ShipInventory>(ship)
                         .unwrap()
@@ -496,9 +494,9 @@ mod tests {
             (
                 "an inline hold count",
                 vec![],
-                "entity(\"player\").items(\"IronOre\") > 2",
+                "entity(\"player\").items(\"base/IronOre\") > 2",
                 |world, ship| {
-                    let iron = ItemDesignId::from(ItemRoleType::IronOre.id());
+                    let iron = ItemDesignId::from("base/IronOre");
                     world
                         .get_mut::<ShipInventory>(ship)
                         .unwrap()

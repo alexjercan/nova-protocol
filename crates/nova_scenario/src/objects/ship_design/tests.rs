@@ -406,7 +406,7 @@ fn a_spawn_patch_moves_and_turns_the_placement_it_names() {
 /// the asset server and noticed by nobody.
 #[test]
 fn the_base_voice_names_every_cue_at_a_file_that_exists() {
-    let voice = ShipPresentationConfig::base_voice();
+    let voice = ShipVoice::base_voice();
     let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     for (cue, sound) in [
         ("collapse", &voice.collapse_sound),
@@ -431,8 +431,6 @@ fn the_base_voice_names_every_cue_at_a_file_that_exists() {
             "{cue}: no file at assets/{path}"
         );
     }
-    assert!(!voice.skin, "the voice is not a look");
-    assert_eq!(voice.style, None);
 }
 
 /// The hold counts resolved hull sections only: two plates and an engine give

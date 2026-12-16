@@ -1248,6 +1248,9 @@ mod tests {
         let wreck_cell = SectorCoord::new(0, 1, 0);
         let wreck = GeneratedBodyId::new(wreck_cell, "cluster_0_1_0_wreck", 0);
         let job = |poster: &GeneratedBodyId, slot: u32, kind: JobType| Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(poster.clone(), slot, 0),
             kind,
             target: poster.clone(),
@@ -1255,8 +1258,8 @@ mod tests {
             threat: 0,
             reward: JobReward::flat(100 + slot),
         };
-        let bring = |count: u32| JobType::Procure {
-            item: ItemDesignId::from("IronOre"),
+        let bring = |count: u32| JobType::Delivery {
+            item: ItemDesignId::from("base/IronOre"),
             count,
         };
         let mut jobs = Jobs::default();
@@ -1266,10 +1269,10 @@ mod tests {
         jobs.accept(job(
             &station,
             2,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Vell derelict".to_string(),
-                item: ItemDesignId::from("Frame"),
+                item: ItemDesignId::from("base/Frame"),
                 count: 3,
             },
         ));

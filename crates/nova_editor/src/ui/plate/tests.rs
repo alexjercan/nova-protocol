@@ -34,7 +34,9 @@ fn stage() -> (App, Entity, Entity) {
             // way the tree row does.
             ObjectNode {
                 name: String::new(),
-                ..ObjectChoice::Asteroid.stock()
+                ..ObjectChoice::Asteroid
+                    .stock(Some(&crate::node::test_rocks()))
+                    .unwrap()
             },
             NodeId("asteroid_3".to_string()),
             ChildOf(scenario),

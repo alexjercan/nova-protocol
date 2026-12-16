@@ -18,7 +18,7 @@ struct Cli {
     #[cfg(not(target_arch = "wasm32"))]
     #[arg(long, value_name = "ID")]
     scenario: Option<String>,
-    /// Register the scenarios in this loose `*.content.ron` and boot into one,
+    /// Register the scenarios in this loose `*.nova` and boot into one,
     /// without installing it as a mod. `--scenario` picks which; without it,
     /// the file's first scenario.
     #[cfg(not(target_arch = "wasm32"))]

@@ -56,7 +56,7 @@ const RAIDER_ID: &str = "surrender_raider";
 /// The raider's flight computer, the section `1` kills.
 const RAIDER_COMPUTER: &str = "surrender_computer";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "industrial";
+const PLAYER_ROLE: &str = "base/industrial";
 /// How far out from the intake door the raider stands, in cells (10 m). Its
 /// hold's canister is born about 25 m off its top, 85 m from the door, inside
 /// the 120 m pull range. Its top faces straight away from the door, so the
@@ -132,6 +132,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig, Vec3, Vec3)
         .unwrap_or_else(|| panic!("surrender_sandbox: hull '{}' has no intake", role.hull));
     let (door, normal) = (intake.position, intake.rotation * Vec3::NEG_Z);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
@@ -153,8 +154,17 @@ fn raider(world: &World) -> SpaceshipConfig {
     SpaceshipConfig {
         allegiance: Some(Allegiance::Enemy),
         inventory: ShipInventoryStock::new([
-            (items.role(ItemRoleType::IronOre).id.clone(), RAIDER_ORE),
-            (items.role(ItemRoleType::PdcRound).id.clone(), RAIDER_ROUNDS),
+            (
+                items.design(&ItemDesignId::from("base/IronOre")).id.clone(),
+                RAIDER_ORE,
+            ),
+            (
+                items
+                    .design(&ItemDesignId::from("base/PdcRound"))
+                    .id
+                    .clone(),
+                RAIDER_ROUNDS,
+            ),
         ]),
         ..fixtures::ship(
             world.resource::<GameSections>(),
@@ -163,15 +173,15 @@ fn raider(world: &World) -> SpaceshipConfig {
                 ..default()
             }),
             &[
-                SectionSpec::new("surrender_hull", "reinforced_hull_section", Vec3::ZERO),
+                SectionSpec::new("surrender_hull", "base/reinforced_hull_section", Vec3::ZERO),
                 SectionSpec::new(
                     RAIDER_COMPUTER,
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 SectionSpec::new(
                     "surrender_guns",
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                 ),
             ],
@@ -275,8 +285,11 @@ fn read_the_keys(world: &mut World) {
 /// How many of the raider's ore and rounds `ship` holds.
 fn raider_items(world: &World, ship: Option<Entity>) -> (u32, u32) {
     let items = world.resource::<GameItems>();
-    let ore = items.role(ItemRoleType::IronOre).id.clone();
-    let rounds = items.role(ItemRoleType::PdcRound).id.clone();
+    let ore = items.design(&ItemDesignId::from("base/IronOre")).id.clone();
+    let rounds = items
+        .design(&ItemDesignId::from("base/PdcRound"))
+        .id
+        .clone();
     ship.and_then(|ship| world.get::<ShipInventory>(ship))
         .map_or((0, 0), |hold| (hold.count(&ore), hold.count(&rounds)))
 }
@@ -365,8 +378,11 @@ mod smoke {
             return false;
         }
         let items = world.resource::<GameItems>();
-        let ore = items.role(ItemRoleType::IronOre).id.clone();
-        let rounds = items.role(ItemRoleType::PdcRound).id.clone();
+        let ore = items.design(&ItemDesignId::from("base/IronOre")).id.clone();
+        let rounds = items
+            .design(&ItemDesignId::from("base/PdcRound"))
+            .id
+            .clone();
         world
             .try_query::<&CargoCanister>()
             .is_some_and(|mut query| {

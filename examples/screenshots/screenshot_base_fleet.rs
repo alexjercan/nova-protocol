@@ -3,7 +3,7 @@
 //! Spawns the base fleet in a row, inert and frozen, under the photo rig, and
 //! frames each hull three-quarters from above its port bow, the flank every
 //! crewed hull carries its docking collar on. One still per ship:
-//! `fleet-<ship id>.png`. The shots are for reviewing a hull, so no manifest
+//! `fleet-<ship name>.png`. The shots are for reviewing a hull, so no manifest
 //! image ships from here.
 //!
 //! - `NOVA_AUTOPILOT=1` alone: walk the framings and exit clean, capturing
@@ -47,15 +47,15 @@ struct Looks(bool);
 /// The fleet, in catalog order, with the eye distance each hull needs: the
 /// start hulls are about a hundred meters long, the line warship twice that.
 const FLEET: [(&str, f32); 9] = [
-    ("mining_tug", 1.0),
-    ("salvage_hauler", 1.0),
-    ("light_freighter", 1.0),
-    ("interceptor", 0.9),
-    ("raider", 0.9),
-    ("patrol_picket", 0.8),
-    ("line_warship", 2.0),
-    ("freighter_derelict", 1.0),
-    ("debris_plate", 0.6),
+    ("base/mining_tug", 1.0),
+    ("base/salvage_hauler", 1.0),
+    ("base/light_freighter", 1.0),
+    ("base/interceptor", 0.9),
+    ("base/raider", 0.9),
+    ("base/patrol_picket", 0.8),
+    ("base/line_warship", 2.0),
+    ("base/freighter_derelict", 1.0),
+    ("base/debris_plate", 0.6),
 ];
 
 /// Space between two hulls in the row: wider than the longest hull, so no
@@ -245,7 +245,7 @@ fn main() -> bevy::app::AppExit {
             let frame: Box<dyn Fn(&mut World) + Send + Sync> = Box::new(move |world| {
                 pose_camera(world, centre + EYE * scale, centre);
             });
-            (format!("fleet-{id}.png"), frame)
+            (format!("fleet-{}.png", local_name(id)), frame)
         });
         let views = FLEET
             .into_iter()
@@ -262,7 +262,7 @@ fn main() -> bevy::app::AppExit {
                             let (eye, aim) = looks_pose(world, id, at, rotation);
                             pose_camera(world, eye, aim);
                         });
-                        (format!("{id}-{name}.png"), frame)
+                        (format!("{}-{name}.png", local_name(id)), frame)
                     })
             });
         let shots: Vec<_> = if looks {
@@ -363,4 +363,9 @@ fn load_scene(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     }));
+}
+
+/// The id without its namespace, so a shot keeps one flat file name.
+fn local_name(id: &str) -> &str {
+    id.rsplit('/').next().unwrap_or(id)
 }

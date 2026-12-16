@@ -31,7 +31,9 @@ pub mod prelude {
 
 use std::collections::{HashMap, HashSet};
 
-use nova_modding::prelude::{Content, BASE_MOD_ID};
+use nova_modding::prelude::{RonAssetType, BASE_MOD_ID};
+
+use crate::draft::prelude::AssetDraft;
 
 /// The reserved scheme for a ref to the owning mod's OWN folder.
 pub const SELF_SCHEME: &str = "self://";
@@ -168,7 +170,8 @@ enum ResourceRef {
 /// its concrete asset path per `scope`. Returns the rewritten owned item; a
 /// `content` with nothing to rewrite is cloned unchanged.
 ///
-/// Generic over the whole content tree: it serializes to a `serde_json::Value`,
+/// Generic over the whole content tree: its payload serializes to a
+/// `serde_json::Value` ([`AssetDraft::to_json`]),
 /// rewrites every matching string leaf, and deserializes back, so it catches
 /// EVERY `AssetRef` field (all serialize as bare strings) with no per-field code
 /// and no maintenance as fields are added. The round-trip is lossless - the
@@ -176,14 +179,36 @@ enum ResourceRef {
 /// exact. On the rare (de)serialization failure it logs and returns a clone of
 /// the original, so bad data never panics the merge.
 ///
-/// That failure is UNREACHABLE for RON-authored content (the only thing
-/// `register_bundles` ever feeds): `to_value`/`from_value` only `Err` for
-/// programmatically-built configs - an `AssetRef::Handle` (a code default), a
-/// non-authorable `Binding`, or a non-finite `f32` - none of which a parsed
-/// `*.content.ron` produces. When it does fire, the item's refs are left literal
-/// (they fail to load loudly as an unknown source), never silently mis-resolved.
-pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
-    let mut value = match serde_json::to_value(content) {
+/// A draft can contain an `AssetRef::Handle` or another value with no authored
+/// form. If the rewrite cannot round-trip the payload, it leaves the refs
+/// literal rather than guessing an asset source.
+pub fn rewrite_refs(content: &AssetDraft, scope: &RefScope) -> AssetDraft {
+    rewrite_refs_with(
+        content,
+        content.to_json(),
+        |value| content.with_json(value),
+        scope,
+    )
+}
+
+/// Check and rewrite a concrete payload without routing it through a draft.
+pub(crate) fn resolve_serialized_refs<T>(asset: &T, scope: &RefScope) -> (T, Vec<String>)
+where
+    T: Clone + serde::Serialize + serde::de::DeserializeOwned,
+{
+    let value = serde_json::to_value(asset);
+    let violations = ref_violations(value.as_ref().ok(), scope);
+    let rewritten = rewrite_refs_with(asset, value, serde_json::from_value, scope);
+    (rewritten, violations)
+}
+
+fn rewrite_refs_with<T: Clone>(
+    content: &T,
+    value: Result<serde_json::Value, serde_json::Error>,
+    rebuild: impl FnOnce(serde_json::Value) -> Result<T, serde_json::Error>,
+    scope: &RefScope,
+) -> T {
+    let mut value = match value {
         Ok(value) => value,
         Err(err) => {
             bevy::log::error!(
@@ -197,7 +222,7 @@ pub fn rewrite_refs(content: &Content, scope: &RefScope) -> Content {
         // No resource-ref leaf anywhere - skip the deserialize round-trip.
         return content.clone();
     }
-    match serde_json::from_value(value) {
+    match rebuild(value) {
         Ok(rewritten) => rewritten,
         Err(err) => {
             bevy::log::error!(
@@ -272,15 +297,6 @@ fn parse_leaf(s: &str) -> Option<ResourceRef> {
     None
 }
 
-/// Every resource ref (`self://` or `dep://`) a content item names.
-fn collect_refs(content: &Content) -> Vec<ResourceRef> {
-    let mut out = Vec::new();
-    if let Ok(value) = serde_json::to_value(content) {
-        collect_value(&value, &mut out);
-    }
-    out
-}
-
 fn collect_value(value: &serde_json::Value, out: &mut Vec<ResourceRef>) {
     match value {
         serde_json::Value::String(s) => {
@@ -297,11 +313,28 @@ fn collect_value(value: &serde_json::Value, out: &mut Vec<ResourceRef>) {
 /// The reasons a content item's resource refs are invalid in `scope` - the
 /// validation gate's finding set, sorted and deduplicated. Empty means every
 /// `self://` and `dep://` ref names a declared resource of a valid target.
-pub fn resource_ref_violations(content: &Content, scope: &RefScope) -> Vec<String> {
-    let mut out: Vec<String> = collect_refs(content)
-        .iter()
-        .filter_map(|r| scope.violation(r))
-        .collect();
+pub fn resource_ref_violations(content: &AssetDraft, scope: &RefScope) -> Vec<String> {
+    ref_violations(content.to_json().as_ref().ok(), scope)
+}
+
+/// Invalid resource references and bare asset paths in a presentation asset, respectively.
+pub fn ron_ref_findings(asset: &RonAssetType, scope: &RefScope) -> (Vec<String>, Vec<String>) {
+    find_ref_faults(serde_json::to_value(asset).as_ref().ok(), scope)
+}
+
+pub(crate) fn find_ref_faults(
+    value: Option<&serde_json::Value>,
+    scope: &RefScope,
+) -> (Vec<String>, Vec<String>) {
+    (ref_violations(value, scope), bare_refs(value))
+}
+
+fn ref_violations(value: Option<&serde_json::Value>, scope: &RefScope) -> Vec<String> {
+    let mut refs = Vec::new();
+    if let Some(value) = value {
+        collect_value(value, &mut refs);
+    }
+    let mut out: Vec<String> = refs.iter().filter_map(|r| scope.violation(r)).collect();
     out.sort();
     out.dedup();
     out
@@ -339,10 +372,14 @@ fn looks_like_bare_asset(s: &str) -> bool {
 /// Every BARE (scheme-less) asset-path ref a content item makes - the canonical
 /// gate's finding set, sorted and deduplicated. Empty means every asset ref
 /// carries a `self:/` or `dep:/` scheme.
-pub fn bare_asset_refs(content: &Content) -> Vec<String> {
+pub fn bare_asset_refs(content: &AssetDraft) -> Vec<String> {
+    bare_refs(content.to_json().as_ref().ok())
+}
+
+fn bare_refs(value: Option<&serde_json::Value>) -> Vec<String> {
     let mut out = Vec::new();
-    if let Ok(value) = serde_json::to_value(content) {
-        collect_bare(&value, &mut out);
+    if let Some(value) = value {
+        collect_bare(value, &mut out);
     }
     out.sort();
     out.dedup();
@@ -352,7 +389,7 @@ pub fn bare_asset_refs(content: &Content) -> Vec<String> {
 /// Every string in `content`, keys excepted. What a reference search reads: an
 /// id or a ref is a whole leaf in any kind of content, so one walk answers for
 /// the twelve kinds and for a kind added later.
-pub fn string_leaves(content: &Content) -> Vec<String> {
+pub fn string_leaves(content: &AssetDraft) -> Vec<String> {
     fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
         match value {
             serde_json::Value::String(s) => out.push(s.clone()),
@@ -362,7 +399,7 @@ pub fn string_leaves(content: &Content) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => collect(&value, &mut out),
         Err(err) => bevy::log::error!("mod content walk: did not serialize ({err})"),
     }
@@ -372,7 +409,7 @@ pub fn string_leaves(content: &Content) -> Vec<String> {
 /// Whether `content` holds `text` as a whole string, map keys included. A build
 /// recipe holds its parts by key, so a search for what uses an item has to read
 /// the keys [`string_leaves`] leaves out.
-pub fn names_string(content: &Content, text: &str) -> bool {
+pub fn names_string(content: &AssetDraft, text: &str) -> bool {
     fn holds(value: &serde_json::Value, text: &str) -> bool {
         match value {
             serde_json::Value::String(s) => s == text,
@@ -383,7 +420,7 @@ pub fn names_string(content: &Content, text: &str) -> bool {
             _ => false,
         }
     }
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => holds(&value, text),
         Err(err) => {
             bevy::log::error!("mod content walk: did not serialize ({err})");
@@ -395,7 +432,7 @@ pub fn names_string(content: &Content, text: &str) -> bool {
 /// Every id `content` names through a `Prototype` source: the designs a scenario
 /// spawns, at any depth. Apart from [`string_leaves`] because a spawned ship's
 /// own id is a leaf too, and an old save gives it the same text as its design.
-pub fn prototype_refs(content: &Content) -> Vec<String> {
+pub fn prototype_refs(content: &AssetDraft) -> Vec<String> {
     fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
         match value {
             serde_json::Value::Array(items) => items.iter().for_each(|i| collect(i, out)),
@@ -412,7 +449,7 @@ pub fn prototype_refs(content: &Content) -> Vec<String> {
         }
     }
     let mut out = Vec::new();
-    match serde_json::to_value(content) {
+    match content.to_json() {
         Ok(value) => collect(&value, &mut out),
         Err(err) => bevy::log::error!("mod content walk: did not serialize ({err})"),
     }
@@ -424,9 +461,9 @@ pub fn prototype_refs(content: &Content) -> Vec<String> {
 /// [`rewrite_refs`] rests on, without its scope: a caller renaming ids or
 /// respelling refs has no owning bundle.
 pub fn map_string_leaves(
-    content: &Content,
+    content: &AssetDraft,
     change: &dyn Fn(&str) -> Option<String>,
-) -> Result<Content, String> {
+) -> Result<AssetDraft, String> {
     rebuilt(content, |value| walk_leaves(value, change, false))
 }
 
@@ -434,18 +471,18 @@ pub fn map_string_leaves(
 /// key, so a caller moving ids has to reach those. Field names are keys here as
 /// well, so `change` must answer only for ids no field is named.
 pub fn map_strings_and_keys(
-    content: &Content,
+    content: &AssetDraft,
     change: &dyn Fn(&str) -> Option<String>,
-) -> Result<Content, String> {
+) -> Result<AssetDraft, String> {
     rebuilt(content, |value| walk_leaves(value, change, true))
 }
 
 /// `content` with each id it names through a `Prototype` source replaced where
 /// `change` answers. The other half of [`prototype_refs`].
 pub fn map_prototype_refs(
-    content: &Content,
+    content: &AssetDraft,
     change: &dyn Fn(&str) -> Option<String>,
-) -> Result<Content, String> {
+) -> Result<AssetDraft, String> {
     fn walk(value: &mut serde_json::Value, change: &dyn Fn(&str) -> Option<String>) -> bool {
         match value {
             serde_json::Value::Array(items) => {
@@ -523,14 +560,14 @@ fn walk_leaves(
 /// `content` through its JSON form, with `walk` run over it. The item is only
 /// rebuilt when the walk says it changed.
 fn rebuilt(
-    content: &Content,
+    content: &AssetDraft,
     walk: impl FnOnce(&mut serde_json::Value) -> bool,
-) -> Result<Content, String> {
-    let mut value = serde_json::to_value(content).map_err(|error| error.to_string())?;
+) -> Result<AssetDraft, String> {
+    let mut value = content.to_json().map_err(|error| error.to_string())?;
     if !walk(&mut value) {
         return Ok(content.clone());
     }
-    serde_json::from_value(value).map_err(|error| error.to_string())
+    content.with_json(value).map_err(|error| error.to_string())
 }
 
 fn collect_bare(value: &serde_json::Value, out: &mut Vec<String>) {
@@ -591,6 +628,7 @@ mod tests {
                                 rotation: (0.0, 0.0, 0.0, 1.0),
                             ),
                             kind: Asteroid((
+                                design: "base/rock",
                                 radius: 2.0,
                                 initial_velocity: (0.0, 0.0, 0.0),
                                 texture: "self://textures/rock.png",
@@ -608,13 +646,13 @@ mod tests {
 
     #[test]
     fn rewrites_self_refs_against_the_bundle_base() {
-        let content = Content::Scenario(scenario_with_refs());
+        let content = AssetDraft::Scenario(scenario_with_refs());
         let resources = vec![
             "textures/nebula.png".to_string(),
             "textures/rock.png".to_string(),
         ];
         let rewritten = rewrite_refs(&content, &self_only_scope("mods/example", &resources));
-        let Content::Scenario(cfg) = rewritten else {
+        let AssetDraft::Scenario(cfg) = rewritten else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -626,13 +664,13 @@ mod tests {
 
     #[test]
     fn downloaded_base_keeps_the_mods_scheme() {
-        let content = Content::Scenario(scenario_with_refs());
+        let content = AssetDraft::Scenario(scenario_with_refs());
         let resources = vec![
             "textures/nebula.png".to_string(),
             "textures/rock.png".to_string(),
         ];
         let rewritten = rewrite_refs(&content, &self_only_scope("mods://example", &resources));
-        let Content::Scenario(cfg) = rewritten else {
+        let AssetDraft::Scenario(cfg) = rewritten else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -647,10 +685,10 @@ mod tests {
         // `cubemap` is base-relative here (no scheme): it must survive verbatim.
         let mut cfg = scenario_with_refs();
         cfg.cubemap = AssetRef::from("textures/cubemap.png".to_string());
-        let content = Content::Scenario(cfg);
+        let content = AssetDraft::Scenario(cfg);
         let resources = vec!["textures/rock.png".to_string()];
         let rewritten = rewrite_refs(&content, &self_only_scope("mods/example", &resources));
-        let Content::Scenario(cfg) = rewritten else {
+        let AssetDraft::Scenario(cfg) = rewritten else {
             panic!("still a scenario");
         };
         assert_eq!(cfg.cubemap.path(), Some("textures/cubemap.png"));
@@ -668,9 +706,9 @@ mod tests {
             None,
             "precondition: a handle, not a path"
         );
-        let content = Content::Scenario(cfg);
+        let content = AssetDraft::Scenario(cfg);
         let rewritten = rewrite_refs(&content, &self_only_scope("mods/example", &[]));
-        let Content::Scenario(cfg) = rewritten else {
+        let AssetDraft::Scenario(cfg) = rewritten else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -682,7 +720,7 @@ mod tests {
 
     #[test]
     fn undeclared_self_refs_are_flagged() {
-        let content = Content::Scenario(scenario_with_refs());
+        let content = AssetDraft::Scenario(scenario_with_refs());
         // Only the skybox is declared; the rock texture is not.
         let declared = vec!["textures/nebula.png".to_string()];
         let violations =
@@ -712,11 +750,11 @@ mod tests {
     fn a_labeled_glb_ref_validates_against_the_bare_file() {
         // A section render mesh with a `#Scene0` label: validation strips the
         // label, rewrite keeps it.
-        let ron = r#"Section((
-            base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {}, strip_yield: 0.5)),
+        let ron = r#"(
+            base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0),
             kind: Hull((render_mesh: Some("self://models/hull.glb#Scene0"))),
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("section parses");
+        )"#;
+        let content = AssetDraft::Section(ron::from_str(ron).expect("section parses"));
         let declared = vec!["models/hull.glb".to_string()];
         assert!(
             resource_ref_violations(&content, &self_only_scope("mods/example", &declared))
@@ -724,7 +762,7 @@ mod tests {
             "the bare file path satisfies the label-bearing ref"
         );
         let rewritten = rewrite_refs(&content, &self_only_scope("mods/example", &declared));
-        let ron_out = ron::to_string(&rewritten).expect("re-serializes");
+        let ron_out = rewritten.to_json().expect("re-serializes").to_string();
         assert!(
             ron_out.contains("mods/example/models/hull.glb#Scene0"),
             "the rewrite keeps the #Scene0 label: {ron_out}"
@@ -734,11 +772,12 @@ mod tests {
     /// A turret section whose `fire_sound` (an `AssetRef<AudioSource>` content
     /// field) references `reference`. Only the required config fields are set;
     /// the mesh/effect/ammo options are omitted.
-    fn turret_section_with_fire_sound(reference: &str) -> Content {
+    fn turret_section_with_fire_sound(reference: &str) -> AssetDraft {
         let ron = format!(
-            r#"Section((
-                base: (id: "mod_turret", name: "Mod Turret", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5)),
+            r#"(
+                base: (id: "mod_turret", name: "Mod Turret", description: "", health: 100.0, density: 1.0),
                 kind: Turret((
+                    ammo: "base/PdcRound",
                     root: (
                         offset: (0.0, 0.0, 0.0),
                         muzzle: Some((id: "main", fire_rate: 10.0)),
@@ -747,15 +786,15 @@ mod tests {
                     bullet_damage: 4.0, bullet_kind: Kinetic,
                     fire_sound: Some("{reference}"),
                 )),
-            ))"#
+            )"#
         );
-        ron::from_str(&ron).expect("turret section parses")
+        AssetDraft::Section(ron::from_str(&ron).expect("turret section parses"))
     }
 
     /// F56: `register_bundles` only turned a violation into a gate-blocking
-    /// content issue for `Content::Scenario`, so a SECTION with a bad ref was
+    /// content issue for `AssetDraft::Scenario`, so a SECTION with a bad ref was
     /// logged and merged anyway. The detector always covered every kind - the
-    /// generic walk is over the serialized `Content` - which is what makes the
+    /// generic walk is over the serialized `AssetDraft` - which is what makes the
     /// scenario-only filter on the push side a defect rather than a gap here.
     #[test]
     fn a_section_ref_to_an_undeclared_resource_is_a_violation() {
@@ -799,7 +838,7 @@ mod tests {
             resource_ref_violations(&content, &scope).is_empty(),
             "a declared base dep + declared base sound resource is valid"
         );
-        let Content::Section(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Section(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a section");
         };
         let SectionKind::Turret(turret) = cfg.kind else {
@@ -824,7 +863,7 @@ mod tests {
             resource_ref_violations(&content, &scope).is_empty(),
             "a self:// sound the mod declares in its own resources is valid"
         );
-        let Content::Section(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Section(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a section");
         };
         let SectionKind::Turret(turret) = cfg.kind else {
@@ -838,18 +877,18 @@ mod tests {
     }
 
     /// A scenario whose skybox references dependency `art`'s texture.
-    fn scenario_with_dep_ref(reference: &str) -> Content {
+    fn scenario_with_dep_ref(reference: &str) -> AssetDraft {
         let ron = format!(
-            r#"Scenario((
+            r#"(
                 id: "consumer",
                 name: "Consumer",
                 description: "",
                 cubemap: "{reference}",
                 world: Void((interface: [Map, Hull, Inventory])),
                 events: [],
-            ))"#
+            )"#
         );
-        ron::from_str(&ron).expect("scenario parses")
+        AssetDraft::Scenario(ron::from_str(&ron).expect("scenario parses"))
     }
 
     /// A scope declaring dependency `art` with the given availability/resources.
@@ -883,7 +922,7 @@ mod tests {
             resource_ref_violations(&content, &scope).is_empty(),
             "a declared dep + declared resource is valid"
         );
-        let Content::Scenario(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -906,7 +945,7 @@ mod tests {
                 resources: Some(&art_resources),
             },
         );
-        let Content::Scenario(cfg) = rewrite_refs(&content, &dep_scope(&declared, &deps)) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &dep_scope(&declared, &deps)) else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -931,7 +970,7 @@ mod tests {
             violations[0]
         );
         // Ungated dep refs are left literal so they fail to load loudly.
-        let Content::Scenario(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a scenario");
         };
         assert_eq!(cfg.cubemap.path(), Some("dep://art/textures/sky.png"));
@@ -991,7 +1030,7 @@ mod tests {
             resource_ref_violations(&content, &scope).is_empty(),
             "dep://base with a declared base resource is valid without declaring base",
         );
-        let Content::Scenario(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a scenario");
         };
         assert_eq!(
@@ -1003,7 +1042,7 @@ mod tests {
 
     #[test]
     fn story_message_icon_refs_rewrite_and_validate_like_other_assets() {
-        let ron = r#"Scenario((
+        let ron = r#"(
             id: "comms_icons",
             name: "Comms Icons",
             description: "",
@@ -1023,8 +1062,8 @@ mod tests {
                     )),
                 ]),
             ],
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("scenario content parses");
+        )"#;
+        let content = AssetDraft::Scenario(ron::from_str(ron).expect("scenario content parses"));
         let declared: HashSet<String> = HashSet::new();
         let self_resources = vec![
             "textures/sky.png".to_string(),
@@ -1050,7 +1089,7 @@ mod tests {
             "NarrativeCue icon refs use the normal resource-ref gate"
         );
 
-        let Content::Scenario(cfg) = rewrite_refs(&content, &scope) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &scope) else {
             panic!("still a scenario");
         };
         let actions = &cfg.events[0].actions;
@@ -1087,7 +1126,7 @@ mod tests {
         // F68: reporting it is not enough - an undeclared `self://` must also
         // be left literal, the way an ungated `dep://` already is. Rewriting it
         // hands an untrusted string to the path join.
-        let Content::Scenario(cfg) = rewrite_refs(&content, &missing_scope) else {
+        let AssetDraft::Scenario(cfg) = rewrite_refs(&content, &missing_scope) else {
             panic!("still a scenario");
         };
         let EventActionConfig::NarrativeCue(own) = &cfg.events[0].actions[0] else {
@@ -1148,18 +1187,18 @@ mod tests {
             "a dep:// ref is not bare"
         );
         assert!(
-            bare_asset_refs(&Content::Scenario(scenario_with_refs())).is_empty(),
+            bare_asset_refs(&AssetDraft::Scenario(scenario_with_refs())).is_empty(),
             "self:// refs are not bare"
         );
     }
 
     #[test]
     fn a_bare_labeled_model_ref_is_flagged() {
-        let ron = r#"Section((
-            base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {}, strip_yield: 0.5)),
+        let ron = r#"(
+            base: (id: "hull", name: "Hull", description: "", health: 100.0, density: 1.0),
             kind: Hull((render_mesh: Some("gltf/hull-01.glb#Scene0"))),
-        ))"#;
-        let content: Content = ron::from_str(ron).expect("section parses");
+        )"#;
+        let content = AssetDraft::Section(ron::from_str(ron).expect("section parses"));
         assert_eq!(
             bare_asset_refs(&content),
             vec!["gltf/hull-01.glb#Scene0".to_string()],
@@ -1183,7 +1222,8 @@ mod tests {
                 ] ),
             ],
         )"#;
-        let content: Content = Content::Scenario(ron::from_str(ron).expect("scenario parses"));
+        let content: AssetDraft =
+            AssetDraft::Scenario(ron::from_str(ron).expect("scenario parses"));
         assert!(
             bare_asset_refs(&content).is_empty(),
             "ids/names/messages are not asset refs: {:?}",

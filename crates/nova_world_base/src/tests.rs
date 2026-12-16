@@ -4,8 +4,7 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack};
 use nova_events::prelude::{Meters, Meters3, WorldExtentType};
 use nova_gameplay::prelude::{
-    Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ItemRoleType, ShipRoleType,
-    ShipSizeType,
+    Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
 };
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType,
@@ -46,17 +45,19 @@ fn styles() -> GameStyles {
 
 /// A generator pinned to [`loaded`] and checked against [`styles`].
 pub(crate) fn fixture_world() -> NovaLayeredWorld {
-    NovaLayeredWorld::from_loaded(
-        &loaded(),
-        &styles(),
-        &nova_gameplay::test_support::test_items(),
-        &nova_gameplay::prelude::GameConsumables::default(),
-        &nova_gameplay::prelude::GameRecipes::default(),
-        &crate::test_support::fixture_research(),
-        &nova_gameplay::prelude::GameTradeProfiles::default(),
-        WorldExtentType::Unbounded,
+    crate::test_support::fixture_cargo_slots().install(
+        NovaLayeredWorld::from_loaded(
+            &loaded(),
+            &styles(),
+            &nova_gameplay::test_support::test_items(),
+            &crate::test_support::fixture_recipes(),
+            &crate::test_support::fixture_research(),
+            &crate::test_support::fixture_cargo(),
+            &crate::test_support::fixture_rocks(),
+            WorldExtentType::Unbounded,
+        )
+        .expect("the fixture packs build a snapshot and every role and archetype has a style"),
     )
-    .expect("the fixture packs build a snapshot and every role and archetype has a style")
 }
 
 /// A generated world that takes its seed from the session.
@@ -104,9 +105,10 @@ fn world(on: ScenarioWorldType) -> World {
     world.insert_resource(loaded());
     world.insert_resource(styles());
     world.insert_resource(nova_gameplay::test_support::test_items());
-    world.init_resource::<nova_gameplay::prelude::GameConsumables>();
-    world.init_resource::<nova_gameplay::prelude::GameRecipes>();
-    world.init_resource::<GameTradeProfiles>();
+    world.insert_resource(crate::test_support::fixture_recipes());
+    world.insert_resource(crate::test_support::fixture_cargo());
+    world.insert_resource(crate::test_support::fixture_cargo_slots());
+    world.insert_resource(crate::test_support::fixture_rocks());
     world.insert_resource(crate::test_support::fixture_research());
     world
 }
@@ -164,6 +166,73 @@ fn the_open_world_describes_the_same_sectors_in_any_visit_order() {
     );
     assert_eq!(forward, reverse, "a reverse walk changed a sector");
     assert_eq!(forward, strided, "a strided walk changed a sector");
+}
+
+/// A generated station wears the station style its
+/// civilization's palette names, as the streamed sector spawns it. Arming
+/// refuses a palette station style that no loaded style authors.
+#[test]
+fn a_generated_station_wears_its_palette_station_style() {
+    let armed_with = |authored: bool| {
+        let fixture = styles();
+        let palettes = fixture.palettes.clone();
+        let station_styles = palettes
+            .iter()
+            .map(|palette| palette.styles.station.clone());
+        let authored_styles: Vec<_> = fixture
+            .styles
+            .iter()
+            .filter(|style| authored || !station_styles.clone().any(|id| id == style.id))
+            .cloned()
+            .collect();
+        NovaLayeredWorld::from_loaded(
+            &loaded(),
+            &GameStyles::new(authored_styles, palettes),
+            &nova_gameplay::test_support::test_items(),
+            &crate::test_support::fixture_recipes(),
+            &crate::test_support::fixture_research(),
+            &crate::test_support::fixture_cargo(),
+            &crate::test_support::fixture_rocks(),
+            WorldExtentType::Unbounded,
+        )
+        .map(|world| crate::test_support::fixture_cargo_slots().install(world))
+    };
+
+    let config = WorldConfig {
+        generator: armed_with(true).expect("every palette station style is authored"),
+        ..session_config()
+    };
+    let mut worn = 0;
+    for coord in desired_sectors(SectorCoord::ORIGIN, config.active_radius) {
+        let description = generate_sector(&config, coord)
+            .unwrap_or_else(|fault| panic!("sector {coord:?}: {fault}"));
+        for station in description.stations() {
+            let palette = config.generator.parts().palette(station.civilization);
+            let index = palette
+                .as_str()
+                .strip_prefix("palette_")
+                .expect("a fixture palette id");
+            assert_eq!(
+                station.spawn.look.style.as_deref(),
+                Some(format!("station_{index}").as_str()),
+                "station {} of {palette} wears its palette's station style",
+                station.id
+            );
+            worn += 1;
+        }
+    }
+    assert!(worn > 0, "the window must hold a generated station");
+
+    let faults =
+        armed_with(false).expect_err("an unauthored palette station style refuses the world");
+    assert!(
+        faults.iter().any(|fault| matches!(
+            fault,
+            ShipPartFault::MissingPaletteStationStyle { palette, style }
+                if palette.as_str() == "palette_0" && style == "station_0"
+        )),
+        "{faults:?}"
+    );
 }
 
 /// Every planned ship but a station worker is a goods and credit source: each
@@ -266,7 +335,7 @@ fn every_planned_ship_carries_goods_its_hold_fits_and_credits() {
                     plateless_wrecks += usize::from(
                         !stacks
                             .iter()
-                            .any(|(item, _)| item.as_str() == ItemRoleType::HullPlate.id()),
+                            .any(|(item, _)| item.as_str() == "base/HullPlate"),
                     );
                     1..=500
                 }
@@ -474,7 +543,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x0eb7_1cc5_11c5_fee4,
+        0xd1a6_6291_76d6_3060,
         "the pinned window's bodies changed"
     );
 }
@@ -648,12 +717,15 @@ fn an_open_world_whose_ship_parts_do_not_build_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "scavenger ships wear style 'salvage', and no loaded content authors it")]
-fn an_open_world_missing_a_role_style_is_refused() {
+#[should_panic(
+    expected = "palette 'palette_0' dresses scavenger ships in style 'scavenger_0', and no loaded \
+                content authors it"
+)]
+fn an_open_world_missing_a_palette_role_style_is_refused() {
     let mut world = world(session_world());
     world
         .resource_mut::<GameStyles>()
-        .retain(|style| style.id != SALVAGE_STYLE_ID);
+        .retain(|style| style.id != "scavenger_0");
     world.spawn(PlayerSpaceshipMarker);
 
     sync(&mut world);

@@ -84,6 +84,8 @@ pub mod prelude {
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RailgunSectionConfig {
+    /// Authored item drawn from cargo when this weapon reloads.
+    pub ammo: ItemDesignId,
     /// The render mesh of the lance, defaults to a cuboid of size 1x1x1.
     #[reflect(ignore)]
     #[cfg_attr(
@@ -193,9 +195,6 @@ pub struct RailgunSectionConfig {
 }
 
 impl RailgunSectionConfig {
-    /// The item a reloading lance draws from its ship's hold.
-    pub const RELOAD_ITEM: ItemRoleType = ItemRoleType::RailSlug;
-
     /// The rake this lance actually fires with, in meters.
     ///
     /// Authored-or-narrow: an omitted `rake_radius` and an authored zero are
@@ -214,6 +213,7 @@ impl Default for RailgunSectionConfig {
     /// per trigger pull and nothing else to arrange.
     fn default() -> Self {
         Self {
+            ammo: "".into(),
             render_mesh: None,
             render_mesh_transform: None,
             muzzle_offset: Vec3::NEG_Z * 0.5,

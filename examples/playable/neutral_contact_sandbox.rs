@@ -67,10 +67,10 @@ const RAIDER_ID: &str = "neutral_contact_raider";
 /// Scenario id of the Neutral station.
 const STATION_ID: &str = "neutral_contact_station";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "bounty_hunter";
+const PLAYER_ROLE: &str = "base/bounty_hunter";
 /// The start role whose hull and kit the Neutral raider carries: armed, and
 /// with rounds to answer.
-const RAIDER_ROLE: &str = "pirate";
+const RAIDER_ROLE: &str = "base/pirate";
 /// Where the raider holds station: 150 m ahead of the player, a little left
 /// and up, so the chase camera sees it past the player's hull.
 const RAIDER_POSITION: Meters3 = Meters3::new(-50.0, 15.0, -150.0);
@@ -164,6 +164,7 @@ fn role_ship(
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: controller(&hull),
         capabilities: default(),
@@ -206,18 +207,21 @@ fn sandbox(world: &World) -> ScenarioConfig {
         allegiance: Some(Allegiance::Neutral),
         ..raider
     };
+    let (layout, generated) = generated_station_design(
+        world.resource::<LoadedSectionPacks>(),
+        world.resource::<GameResearchTree>(),
+        world.resource::<GameItems>(),
+        StationArchetypeType::Ring,
+        STATION_ADVANCEMENT,
+        STATION_SEED,
+    );
     let station = StationConfig {
-        design: StationDesignSource::Inline(
-            generated_station_design(
-                world.resource::<LoadedSectionPacks>(),
-                world.resource::<GameResearchTree>(),
-                world.resource::<GameItems>(),
-                StationArchetypeType::Ring,
-                STATION_ADVANCEMENT,
-                STATION_SEED,
-            )
-            .1,
-        ),
+        look: layout.look,
+        market: None,
+        design: StationDesignSource::Inline(generated.design),
+        advancement: generated.advancement,
+        inventory: generated.inventory,
+        credits: generated.credits,
         allegiance: Allegiance::Neutral,
         derelict: false,
         initial_velocity: MetersPerSecond3::ZERO,

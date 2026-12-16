@@ -91,7 +91,7 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::{BodyRadius, RadarOccluder};
 
 use super::{
-    asteroid::{AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture},
+    asteroid::{AsteroidMarker, AsteroidRadius, AsteroidRenderMesh, AsteroidSeed, AsteroidTexture},
     asteroid_body::{paint_carved_mesh, prelude::paint_chunk_mesh},
     asteroid_kind::prelude::{AsteroidKind, AsteroidKindId},
     asteroid_surface::{
@@ -1183,6 +1183,7 @@ fn collect_asteroid_remeshes(
         &GlobalTransform,
         Option<&MeshMaterial3d<AsteroidSurfaceMaterial>>,
         Option<&Mesh3d>,
+        Option<&mut AsteroidRenderMesh>,
     )>,
     q_asteroid: Query<
         (
@@ -1208,7 +1209,8 @@ fn collect_asteroid_remeshes(
     let started = Instant::now();
     let mut frame_cost = CarveApplyReport::default();
 
-    for (node, mut remeshing, mut field, ChildOf(root), frame, material, drawn) in &mut q_remeshing
+    for (node, mut remeshing, mut field, ChildOf(root), frame, material, drawn, mut render) in
+        &mut q_remeshing
     {
         if !land_now(&mut remeshing.due_in) {
             continue;
@@ -1298,8 +1300,16 @@ fn collect_asteroid_remeshes(
         // The node's own handle (`insert_asteroid_render`), which its body
         // stops writing once the field draws it.
         field.drawn_by_field = carved.drawn.is_some();
-        if let Some((mesh, handle)) = carved.drawn.zip(drawn) {
-            if let Some(mut target) = meshes.get_mut(&handle.0) {
+        if let Some(mesh) = carved.drawn {
+            // A thaw draws the node with the field's mesh, so the live node
+            // keeps the same one, headless too, for an exact Save/Load.
+            render
+                .as_mut()
+                .unwrap_or_else(|| {
+                    panic!("collect_asteroid_remeshes: rock node {node} has no AsteroidRenderMesh")
+                })
+                .0 = mesh.clone();
+            if let Some(mut target) = drawn.and_then(|handle| meshes.get_mut(&handle.0)) {
                 *target = mesh;
             }
         }
@@ -2062,6 +2072,7 @@ mod tests {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: None,
                 radius: Meters(200.0),

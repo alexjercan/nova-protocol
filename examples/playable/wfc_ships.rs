@@ -67,7 +67,7 @@
 //! cargo run --example wfc_ships --features debug
 //! cargo run --example wfc_ships --features debug -- --seed 7 --ships 3
 //! cargo run --example wfc_ships --features debug -- --ships 1 --bare
-//! cargo run --example wfc_ships --features debug -- --style salvage
+//! cargo run --example wfc_ships --features debug -- --style base/salvage
 //! ```
 //!
 //! `L` - not `S`, which the free-fly camera owns - is what makes the authored
@@ -249,6 +249,14 @@ fn row_is_standing() -> impl Fn(&World) -> bool + Send + Sync + 'static {
 fn wfc_plugin(app: &mut App, roster: Roster, requested: StyleRequest) {
     app.insert_resource(roster);
     app.insert_resource(requested);
+    // Strip cladding only for this diagnostic view, before the skin system runs.
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, preview: Res<Roster>, mut skins: Query<&mut ShipSkin>| {
+            if !preview.clad {
+                skins.get_mut(add.entity).expect("skin was added").0 = false;
+            }
+        },
+    );
     // Enabled only for a hand-run: a capture composes its own frame, and an
     // orbit under it would photograph a different attitude every run - the
     // exact defect `freeze_bodies` exists to stop.
@@ -388,8 +396,11 @@ fn wfc_row(
     roster: Roster,
     style: StyleId,
 ) -> ScenarioConfig {
-    let tiles = TileSet::build(sections, &WfcPlan::standard_hull())
-        .unwrap_or_else(|error| panic!("wfc_ships: {error}"));
+    let tiles = TileSet::build(
+        sections,
+        &WfcPlan::standard_hull(sections).expect("standard hull catalog"),
+    )
+    .unwrap_or_else(|error| panic!("wfc_ships: {error}"));
     let ships = (0..roster.ships).map(|index| {
         let seed = roster.seed.wrapping_add(index as u64);
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -404,9 +415,13 @@ fn wfc_row(
                 // Scenery: these are subjects, not craft. Nothing flies them
                 // and nothing shoots them - `wfc_arena` is where they fight.
                 controller: SpaceshipController::None,
+                look: ShipLook {
+                    style: style.map(str::to_string),
+                    ..default()
+                },
                 design: ShipDesignSource::Inline(
                     tiles
-                        .hull(seed, roster.clad, style)
+                        .hull(seed)
                         .unwrap_or_else(|error| panic!("wfc_ships: {error}")),
                 ),
                 ..default()
@@ -444,7 +459,13 @@ fn wfc_row(
 /// those checks - `lint_errors` runs `lint_scenario`, the same function the
 /// `content lint` gate and the runtime loader run.
 fn refuse_broken_ships(scenario: &ScenarioConfig, sections: &GameSections, styles: &GameStyles) {
-    let errors = lint_errors(scenario, sections, &GameItems::default(), styles);
+    let errors = lint_errors(
+        scenario,
+        sections,
+        &GameItems::default(),
+        styles,
+        &KnownAsteroidDesigns::default(),
+    );
     assert!(
         errors.is_empty(),
         "wfc_ships: the collapse produced content the game would refuse:\n  {}",

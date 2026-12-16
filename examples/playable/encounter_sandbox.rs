@@ -33,7 +33,7 @@
 //! left.
 //!
 //! `NOVA_SANDBOX_ROLE=<start role id>` picks the start role; the default
-//! `bounty_hunter` carries weapons, so the ambush can fire.
+//! `base/bounty_hunter` carries weapons, so the ambush can fire.
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk presses `4` and reads the `SIGNAL`
 //! chip, jumps off the wreck and closes inside 1 km until the find ends;
@@ -80,7 +80,7 @@ struct Cli;
 const SANDBOX_SEED: u32 = 17;
 /// The start role the player spawns as when `NOVA_SANDBOX_ROLE` is unset: an
 /// armed hull, which the ambush asks for.
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// How far off a body key `5` puts the hull.
 const JUMP_OFF: Meters = Meters(1_500.0);
 /// The designs keys `1` to `4` ask for.
@@ -183,10 +183,10 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -200,10 +200,10 @@ fn start_the_world(
         &loaded,
         &styles,
         &items,
-        &consumables,
         &recipes,
         &research,
-        &profiles,
+        &cargo,
+        &rocks,
     )
     .unwrap_or_else(|refusal| panic!("encounter sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     commands.insert_resource(session);

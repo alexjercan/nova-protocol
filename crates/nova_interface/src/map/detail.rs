@@ -558,7 +558,7 @@ impl DetailFacts<'_> {
         let facts = live.facts(vec![distance_fact(contact.range_text())]);
         let job = held.first().map(|job| HeldJobView {
             code: self.code(&job.id),
-            kind: job.kind.display_name(),
+            kind: job.kind.name(),
             state: held_state(self.jobs, job, self.hold),
             objective: job_title(job, self.items),
             facts: vec![

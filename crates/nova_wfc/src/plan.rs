@@ -16,10 +16,8 @@
 //! diverge from the editor without a content schema moving.
 
 use bevy::prelude::*;
-use nova_ship::prelude::{
-    BASIC_CONTROLLER_SECTION_ID, BASIC_THRUSTER_SECTION_ID, PDC_KINETIC_TURRET_SECTION_ID,
-    PDC_PIERCE_TURRET_SECTION_ID, REINFORCED_HULL_SECTION_ID, TORPEDO_SECTION_ID,
-};
+use nova_gameplay::prelude::{DamageType, SectionClass};
+use nova_ship::prelude::{GameSections, SectionKind};
 
 /// The most cells one plan's grid may hold.
 ///
@@ -233,8 +231,55 @@ impl WfcPlan {
     ///
     /// The collapse the `wfc_ships` row and the `wfc_arena` fight were tuned
     /// on, and what the editor's Generate block starts from.
-    pub fn standard_hull() -> Self {
-        Self {
+    ///
+    /// # Errors
+    /// Returns an error if the catalog lacks a hull block, controller or drive.
+    pub fn standard_hull(sections: &GameSections) -> Result<Self, String> {
+        let hull = sections
+            .unit_hull_blocks()
+            .min_by(|a, b| {
+                let a = &a.base;
+                let b = &b.base;
+                (b.health / b.density)
+                    .total_cmp(&(a.health / a.density))
+                    .then_with(|| a.density.total_cmp(&b.density))
+            })
+            .ok_or("standard hull requires a six-socket hull block")?;
+        let lightest = |class| {
+            sections.by_class(class).min_by(|a, b| {
+                a.base
+                    .collider
+                    .unwrap_or_default()
+                    .volume()
+                    .total_cmp(&b.base.collider.unwrap_or_default().volume())
+                    .then_with(|| a.base.health.total_cmp(&b.base.health))
+            })
+        };
+        let bridge =
+            lightest(SectionClass::Controller).ok_or("standard hull requires a controller")?;
+        let drive = lightest(SectionClass::Thruster).ok_or("standard hull requires a thruster")?;
+        let part = |section: &nova_ship::prelude::SectionConfig, weight, aim| WfcPart {
+            prototype: section.base.id.clone(),
+            weight,
+            aim,
+            zone: None,
+        };
+        let mut parts = vec![
+            part(hull, 6.0, None),
+            part(bridge, 0.15, None),
+            part(drive, 6.4, Some(WfcAim::Aft)),
+        ];
+        if let Some(bay) = sections.by_class(SectionClass::Torpedo).next() {
+            parts.push(part(bay, 1.4, None));
+        }
+        for (kind, weight) in [(DamageType::Kinetic, 1.0), (DamageType::Pierce, 0.6)] {
+            if let Some(turret) = sections.by_class(SectionClass::Turret).find(|section| {
+                matches!(&section.kind, SectionKind::Turret(config) if config.bullet_kind == kind)
+            }) {
+                parts.push(part(turret, weight, None));
+            }
+        }
+        Ok(Self {
             grid: WfcGrid {
                 // Four cells to a side, so every face has an interior for the
                 // skin to run a flat plate across. Below three a hull is all
@@ -264,75 +309,17 @@ impl WfcPlan {
                 bow_taper: 24.0,
             },
             keel: WfcKeel {
-                hull: REINFORCED_HULL_SECTION_ID.to_string(),
-                bridge: BASIC_CONTROLLER_SECTION_ID.to_string(),
-                stern_deck: REINFORCED_HULL_SECTION_ID.to_string(),
-                stern_drive: BASIC_THRUSTER_SECTION_ID.to_string(),
+                hull: hull.base.id.clone(),
+                bridge: bridge.base.id.clone(),
+                stern_deck: hull.base.id.clone(),
+                stern_drive: drive.base.id.clone(),
                 // No spinal gun on the standard hull. A lance is a decision
                 // about what kind of ship this is, and the base warship is not
                 // one - the editor seats one when a builder ticks it.
                 bow_gun: None,
             },
-            parts: vec![
-                WfcPart {
-                    prototype: REINFORCED_HULL_SECTION_ID.to_string(),
-                    weight: 6.0,
-                    aim: None,
-                    zone: None,
-                },
-                WfcPart {
-                    // The keel already lays one down, so this only decides how
-                    // often a hull grows a second bridge blister. Harmless
-                    // either way: the section is the ship's heart, not a
-                    // resource.
-                    prototype: BASIC_CONTROLLER_SECTION_ID.to_string(),
-                    weight: 0.15,
-                    aim: None,
-                    zone: None,
-                },
-                WfcPart {
-                    // Priced at twice what an unaimed part would be, because an
-                    // aim is a rule and rules are paid for in weight: an
-                    // aft-only drive competes for a small set of cells instead
-                    // of for every exposed face. Measured over 12 seeds, the
-                    // aim alone took drives 258 -> 74; at 6.4 they come back to
-                    // 102, which is a stern bank instead of engines on the
-                    // roof.
-                    prototype: BASIC_THRUSTER_SECTION_ID.to_string(),
-                    weight: 6.4,
-                    aim: Some(WfcAim::Aft),
-                    zone: None,
-                },
-                WfcPart {
-                    // The fitting clearance costs most: a torpedo is born two
-                    // cells out, so its whole lane must be void and nothing
-                    // beside the lane may want cladding in it. Most of those
-                    // drawn are eroded. Free to point anywhere - a broadside
-                    // tube is a real warship.
-                    prototype: TORPEDO_SECTION_ID.to_string(),
-                    weight: 1.4,
-                    aim: None,
-                    zone: None,
-                },
-                WfcPart {
-                    // The two mounts are ONE housing on one socket wearing two
-                    // guns, so they split one share between them rather than
-                    // each carrying the full figure - which would double how
-                    // much battery a hull grows. Kinetic keeps the larger share
-                    // as the general-purpose round.
-                    prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
-                    weight: 1.0,
-                    aim: None,
-                    zone: None,
-                },
-                WfcPart {
-                    prototype: PDC_PIERCE_TURRET_SECTION_ID.to_string(),
-                    weight: 0.6,
-                    aim: None,
-                    zone: None,
-                },
-            ],
-        }
+            parts,
+        })
     }
 
     /// Every section id this plan names, in one pass - the set a caller

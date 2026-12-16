@@ -2,7 +2,7 @@
 //! owns the change, and the example mod's objectives completing on them.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod, and
-//! starts its `example_prospect` berth the way the Scenarios list does. Then
+//! starts its `example/prospect` berth the way the Scenarios list does. Then
 //! it performs each hold verb on its production path and reads what fired:
 //!
 //! - DOCK with the real key and Buy the tender's rations through the
@@ -42,6 +42,8 @@ use nova_protocol::prelude::*;
     long_about = None
 )]
 struct Cli;
+
+const HULL_PLATE_HEALTH: f32 = 45.0;
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -96,7 +98,7 @@ mod walk {
 
     /// The mod and the berth under test, as the example mod ships them.
     const EXAMPLE_MOD: &str = "example";
-    const SCENARIO: &str = "example_prospect";
+    const SCENARIO: &str = "example/prospect";
     /// The scenario ids the berth spawns.
     const PLAYER_ID: &str = "player_spaceship";
     const TENDER_ID: &str = "example_tender";
@@ -118,7 +120,7 @@ mod walk {
     const PLAYER_PLATES: u32 = 2;
     const TENDER_CREDITS: u32 = 1_000;
     const TENDER_RATIONS: u32 = 4;
-    const RATIONS: &str = "Rations";
+    const RATIONS: &str = "base/Rations";
     /// What every section is knocked down by before the repair: one and a
     /// half plates, so an All draft spends both plates the berth stocks and
     /// the smallest section (60 HP) stays well alive.
@@ -337,7 +339,7 @@ mod walk {
         let id = world.resource_mut::<CargoCanisterIdAllocator>().mint();
         world.spawn((
             cargo_canister(
-                CargoCanister::new(&items, &ItemRoleType::StoneOre.into(), PICKUP_ORE),
+                CargoCanister::new(&items, &"base/StoneOre".into(), PICKUP_ORE),
                 Transform::from_translation(face + normal * (gap * 0.5)),
                 velocity,
                 mesh,
@@ -729,11 +731,11 @@ mod walk {
                 "id": PLAYER_ID,
                 "type_name": SPACESHIP_TYPE_NAME,
                 "section": code,
-                "item": ItemRoleType::HullPlate.id(),
+                "item": "base/HullPlate",
                 "count": PLAYER_PLATES,
             })
         );
-        assert_eq!(held(world, PLAYER_ID, ItemRoleType::HullPlate.id()), 0);
+        assert_eq!(held(world, PLAYER_ID, "base/HullPlate"), 0);
         nova_probe::probe_marker(
             world,
             "outcome: a Hull pane repair fires OnRepaired once naming the section code and the plates",
@@ -775,7 +777,7 @@ mod walk {
         assert_eq!(taken.len(), 1, "one OnPickedUp: {taken:?}");
         assert_eq!(taken[0]["id"], PLAYER_ID);
         assert_eq!(taken[0]["type_name"], SPACESHIP_TYPE_NAME);
-        assert_eq!(taken[0]["item"], ItemRoleType::StoneOre.id());
+        assert_eq!(taken[0]["item"], "base/StoneOre");
         assert_eq!(taken[0]["count"], PICKUP_ORE);
         let canister = taken[0]["canister"]
             .as_u64()
@@ -785,10 +787,7 @@ mod walk {
             watch.named("onjettisoned")[0]["canister"].as_u64(),
             "the taken canister is not the dropped one"
         );
-        assert_eq!(
-            held(world, PLAYER_ID, ItemRoleType::StoneOre.id()),
-            PICKUP_ORE
-        );
+        assert_eq!(held(world, PLAYER_ID, "base/StoneOre"), PICKUP_ORE);
         nova_probe::probe_marker(
             world,
             "outcome: a canister the intake takes fires OnPickedUp once per stack",
@@ -820,7 +819,7 @@ mod walk {
                     "id": ROCK_ID,
                     "other_id": PLAYER_ID,
                     "other_type_name": SPACESHIP_TYPE_NAME,
-                    "item": ItemRoleType::StoneOre.id(),
+                    "item": "base/StoneOre",
                     "count": corners,
                 })
             );

@@ -56,7 +56,7 @@ struct Cli;
 const WORLD_SEED: u32 = 10;
 
 /// The start role the walk flies.
-const ROLE: &str = "transport";
+const ROLE: &str = "base/transport";
 
 /// How far off the planet's centre the player stands, in planet radii.
 const STANDOFF_RADII: f32 = 3.0;

@@ -309,6 +309,7 @@ fn rock(game_assets: &GameAssets) -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/rock".into(),
             radius: Meters::from_engine(ROCK_RADIUS),
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),

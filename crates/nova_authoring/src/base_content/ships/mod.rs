@@ -9,9 +9,8 @@
 //! here rather than patched at every spawn.
 
 use nova_scenario::prelude::{
-    SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource,
-    ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
-    SpaceshipSectionConfigPatch,
+    SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipLook,
+    ShipVoice, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
 };
 use nova_ship::prelude::{
     AmmoCapacity, SectionConfigPatch, SectionKindPatch, TurretSectionConfigPatch,
@@ -31,34 +30,35 @@ pub use block::{
 
 /// The industrial start hull: a work boat with a mining emitter on a bow
 /// boom, a cargo intake and a flank collar. Unarmed.
-pub const MINING_TUG_SHIP_ID: &str = "mining_tug";
+pub const MINING_TUG_SHIP_ID: &str = "base/mining_tug";
 /// The scavenger start hull: the biggest start hold, a cargo intake, one
 /// point-defense mount, a mining emitter and a flank collar.
-pub const SALVAGE_HAULER_SHIP_ID: &str = "salvage_hauler";
+pub const SALVAGE_HAULER_SHIP_ID: &str = "base/salvage_hauler";
 /// The transport start hull: a cab on a two-deck neck and a box hold of light
 /// plate on five bell drives, a cargo intake, a flank collar, unarmed.
-pub const LIGHT_FREIGHTER_SHIP_ID: &str = "light_freighter";
+pub const LIGHT_FREIGHTER_SHIP_ID: &str = "base/light_freighter";
 /// The bounty hunter start hull: two point-defense mounts and a cargo intake.
-pub const INTERCEPTOR_SHIP_ID: &str = "interceptor";
+pub const INTERCEPTOR_SHIP_ID: &str = "base/interceptor";
 /// The pirate start hull: two point-defense mounts and a cargo intake.
-pub const RAIDER_SHIP_ID: &str = "raider";
+pub const RAIDER_SHIP_ID: &str = "base/raider";
 /// The military start hull: two point-defense mounts, a torpedo bay, a cargo
 /// intake and two collars on light plate.
-pub const PATROL_PICKET_SHIP_ID: &str = "patrol_picket";
+pub const PATROL_PICKET_SHIP_ID: &str = "base/patrol_picket";
 /// The tutorial range's hull: one nose point-defense mount on light plate.
 /// Scenario-only, with no cargo intake.
-pub const TRAINING_PICKET_SHIP_ID: &str = "training_picket";
+pub const TRAINING_PICKET_SHIP_ID: &str = "base/training_picket";
 /// The Line Warship class, the military goal: six point-defense mounts, a
 /// railgun, two torpedo bays and two collars.
-pub const LINE_WARSHIP_SHIP_ID: &str = "line_warship";
+pub const LINE_WARSHIP_SHIP_ID: &str = "base/line_warship";
 /// A yard-fitted freighter with its stern and drive gone: a derelict to dock
 /// with.
-pub const FREIGHTER_DERELICT_SHIP_ID: &str = "freighter_derelict";
+pub const FREIGHTER_DERELICT_SHIP_ID: &str = "base/freighter_derelict";
 /// Loose debris plating: no computer, drive or gun.
-pub const DEBRIS_PLATE_SHIP_ID: &str = "debris_plate";
+pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 
-/// Every shipped ship, in stable generated-content order.
-pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
+/// Every shipped block hull with its id and name, in stable
+/// generated-content order.
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 10] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -91,14 +91,38 @@ pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototyp
         ),
         (DEBRIS_PLATE_SHIP_ID, "Debris Plate", block::debris_plate()),
     ]
-    .into_iter()
-    .map(|(id, name, design)| block_ship(assets, id, name, design))
-    .collect()
 }
 
-/// A spawn of one CATALOG design, by id, with nothing patched.
-pub fn design(id: &str) -> ShipDesignSource {
-    ShipDesignSource::prototype(id)
+/// Every shipped ship, in stable generated-content order, with the shipped
+/// voice. A spawn or a start role names the style it wears ([`look`],
+/// [`hull_style`]).
+pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
+    blocks()
+        .into_iter()
+        .map(|(id, name, design)| block_ship(assets, id, name, design))
+        .collect()
+}
+
+/// The style the shipped ship `id` is built to wear.
+///
+/// # Panics
+/// `id` is not a shipped ship.
+pub(crate) fn hull_style(id: &str) -> &'static str {
+    blocks()
+        .into_iter()
+        .find(|(ship, _, _)| *ship == id)
+        .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
+        .2
+        .style
+}
+
+/// The look a spawn of the shipped ship `id` wears: the style its block hull
+/// names ([`hull_style`]).
+///
+/// # Panics
+/// `id` is not a shipped ship.
+pub fn look(id: &str) -> ShipLook {
+    ShipLook::styled(hull_style(id))
 }
 
 /// A spawn of one CATALOG design with this spawn's own section patches.
@@ -110,28 +134,6 @@ pub(crate) fn patched_design(
         id: id.into(),
         section_patches: patches.into_iter().collect(),
     }
-}
-
-/// An inline copy of the raider hull with its own collapse threshold, which
-/// is a design-level field no spawn patch can reach.
-pub(crate) fn inline_raider(
-    assets: &BaseContentAssets,
-    collapse_threshold: f32,
-) -> ShipDesignSource {
-    let design = block::raider();
-    let style = design.style.to_string();
-    ShipDesignSource::Inline(ShipDesign {
-        sections: design.sections(),
-        integrity: ShipIntegrityConfig {
-            collapse_threshold: Some(collapse_threshold),
-        },
-        presentation: ShipPresentationConfig {
-            skin: true,
-            style: Some(style),
-            collapse_sound: Some(assets.ship_collapse_sound.clone()),
-            ..default_presentation(assets)
-        },
-    })
 }
 
 /// A ONE-OFF design, authored inline: a scripted battery that is a single tube,
@@ -239,10 +241,10 @@ pub(crate) fn turret_magazine(rounds: u32) -> SpaceshipSectionConfigPatch {
     }
 }
 
-/// The sound set every shipped design carries. These sounds belong to the
-/// game rather than to one hull, so they are authored once here.
-pub(crate) fn default_presentation(assets: &BaseContentAssets) -> ShipPresentationConfig {
-    ShipPresentationConfig {
+/// The voice every shipped design carries. These sounds belong to the game
+/// rather than to one hull, so they are authored once here.
+pub(crate) fn default_voice(assets: &BaseContentAssets) -> ShipVoice {
+    ShipVoice {
         collapse_sound: Some(assets.ship_collapse_sound.clone()),
         lock_on_sound: Some(assets.ship_lock_on_sound.clone()),
         lock_off_sound: Some(assets.ship_lock_off_sound.clone()),
@@ -255,32 +257,25 @@ pub(crate) fn default_presentation(assets: &BaseContentAssets) -> ShipPresentati
         kill_confirm_sound: Some(assets.ship_kill_confirm_sound.clone()),
         torpedo_closing_sound: Some(assets.ship_torpedo_closing_sound.clone()),
         rcs_loop_sound: Some(assets.ship_rcs_loop_sound.clone()),
-        ..ShipPresentationConfig::default()
+        ..ShipVoice::default()
     }
 }
 
 /// The waystation's hull, for the station catalog: the block hull with the
-/// skin, the style and the voice every shipped design carries.
+/// voice every shipped design carries.
 pub(crate) fn waystation_hull(assets: &BaseContentAssets) -> ShipDesign {
     block_hull(assets, block::waystation())
 }
 
-/// A BLOCK hull as a design: its section list, a derived skin, the style it
-/// wears and the shipped voice.
+/// A BLOCK hull as a design: its section list and the shipped voice.
 fn block_hull(assets: &BaseContentAssets, design: block::BlockShip) -> ShipDesign {
-    let style = design.style.to_string();
-    let mut presentation = default_presentation(assets);
-    presentation.skin = true;
-    presentation.style = Some(style);
     ShipDesign {
         sections: design.sections(),
-        presentation,
-        ..Default::default()
+        voice: default_voice(assets),
     }
 }
 
-/// One catalog entry over a BLOCK hull: the entry above plus the two fields a
-/// cell-built hull carries, a derived skin and the style it wears.
+/// One catalog entry over a BLOCK hull.
 fn block_ship(
     assets: &BaseContentAssets,
     id: &str,

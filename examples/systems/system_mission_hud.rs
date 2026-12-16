@@ -239,8 +239,12 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
             input_mapping: BTreeMap::new(),
         }),
         &[
-            SectionSpec::new("helm", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("plate", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("helm", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "plate",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
         ],
     );
 

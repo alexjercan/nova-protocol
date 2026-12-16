@@ -234,10 +234,16 @@ fn load_row(
     research: Res<GameResearchTree>,
     items: Res<GameItems>,
 ) {
-    let roster: Vec<(StationArchetypeType, StationDesign, Quat, (Vec3, Vec3))> = ARCHETYPES
+    let roster: Vec<(
+        StationArchetypeType,
+        StationDesign,
+        ShipLook,
+        Quat,
+        (Vec3, Vec3),
+    )> = ARCHETYPES
         .into_iter()
         .map(|(archetype, advancement)| {
-            let (_, design) = generated_station_design(
+            let (layout, station) = generated_station_design(
                 &loaded,
                 &research,
                 &items,
@@ -245,25 +251,25 @@ fn load_row(
                 advancement,
                 GENERATED_SEED,
             );
+            let design = station.design;
             assert_feature(archetype, advancement, &design.hull);
             let rotation = station_rotation(archetype);
             let bounds = turned_box(&design.hull, rotation);
-            (archetype, design, rotation, bounds)
+            (archetype, design, layout.look, rotation, bounds)
         })
         .collect();
     let width = roster
         .iter()
-        .map(|(_, _, _, (min, max))| max.x - min.x)
+        .map(|(_, _, _, _, (min, max))| max.x - min.x)
         .sum::<f32>()
         + SLOT_GAP.get() * roster.len() as f32;
-    let size = roster
-        .iter()
-        .fold(Vec3::new(width, 0.0, 0.0), |size, (_, _, _, (min, max))| {
-            size.max(Vec3::new(0.0, max.y - min.y, max.z - min.z))
-        });
+    let size = roster.iter().fold(
+        Vec3::new(width, 0.0, 0.0),
+        |size, (_, _, _, _, (min, max))| size.max(Vec3::new(0.0, max.y - min.y, max.z - min.z)),
+    );
     let mut cursor = (SLOT_GAP.get() - width) / 2.0;
     let mut actions = Vec::new();
-    for (archetype, design, rotation, (min, max)) in &roster {
+    for (archetype, design, look, rotation, (min, max)) in &roster {
         let root = Vec3::new(
             cursor - min.x,
             -(min.y + max.y) / 2.0,
@@ -284,7 +290,12 @@ fn load_row(
                     rotation: *rotation,
                 },
                 kind: ScenarioObjectKind::Station(StationConfig {
+                    market: None,
                     design: StationDesignSource::Inline(design.clone()),
+                    look: look.clone(),
+                    advancement: 0.0,
+                    inventory: ShipInventoryStock::default(),
+                    credits: 0,
                     allegiance: Allegiance::Neutral,
                     derelict: false,
                     initial_velocity: MetersPerSecond3::ZERO,

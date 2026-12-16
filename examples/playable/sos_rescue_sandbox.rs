@@ -51,7 +51,7 @@ use open_world_stage::OpenWorldStartPlugin;
 /// The world seed and the start role: the interceptor, armed with two point
 /// defense mounts.
 const SANDBOX_SEED: u32 = 5;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// How far from the starting station the player drifts.
 const DRIFT_DISTANCE: Meters = Meters(20_000.0);
 

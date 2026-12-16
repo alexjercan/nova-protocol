@@ -395,11 +395,19 @@ fn hud_indicators_scenario(game_assets: &GameAssets, sections: &GameSections) ->
         vec![
             at(
                 &format!("{prefix}_controller"),
-                "basic_controller_section",
+                "base/basic_controller_section",
                 0.0,
             ),
-            at(&format!("{prefix}_hull"), "reinforced_hull_section", 1.0),
-            at(&format!("{prefix}_thruster"), "basic_thruster_section", 2.0),
+            at(
+                &format!("{prefix}_hull"),
+                "base/reinforced_hull_section",
+                1.0,
+            ),
+            at(
+                &format!("{prefix}_thruster"),
+                "base/basic_thruster_section",
+                2.0,
+            ),
         ]
     };
 
@@ -410,7 +418,7 @@ fn hud_indicators_scenario(game_assets: &GameAssets, sections: &GameSections) ->
         // Matches the turret placement in system_turret_gunnery so the base sits
         // upright.
         rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-        source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+        source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
     });
     let player = SpaceshipConfig {
         allegiance: None,

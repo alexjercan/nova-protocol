@@ -75,10 +75,10 @@ pub(crate) struct InventoryShips<'w, 's> {
             Without<SectionInactiveMarker>,
         ),
     >,
-    /// Read only for a generated trader: the content merge inserts it, and a
-    /// trader without a market deals at reference.
-    price_table: Option<Res<'w, GamePriceTable>>,
+    /// The content merge supplies pricing before an authored or generated market spawns.
+    pricing: Option<Res<'w, GamePricingConsts>>,
     markets: Query<'w, 's, &'static TraderMarket>,
+    authored_markets: Query<'w, 's, &'static AuthoredStationMarket>,
     /// The generated identity a hull's name reads by ([`ContactName`]).
     identities: Query<'w, 's, &'static HullIdentity>,
 }
@@ -249,31 +249,29 @@ impl InventoryShips<'_, '_> {
 
     /// The docked partner's price for `item` and the factors that made it, or
     /// `None` while it does not trade or for a craft-only item, which no
-    /// market prices. A generated trader prices by its [`TraderMarket`] and
-    /// its live stock of the item; any other trader deals at reference, every
-    /// factor one.
+    /// market prices. Stations and ships with scarcity targets price against
+    /// their live holds. Partners without targets deal at reference.
     pub(crate) fn quote(&self, pair: InventoryPair, item: &ItemDesignId) -> Option<PriceQuote> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        match self.markets.get(partner) {
-            Ok(market) => price(
-                &self
-                    .price_table
-                    .as_ref()
-                    .expect("the content merge inserts GamePriceTable before a trader spawns")
-                    .0,
+        match self.market_targets(partner) {
+            Some(targets) => price(
+                self.market_pricing(),
                 design,
-                market,
+                targets,
                 self.ship(partner).1.count(item),
             ),
-            Err(_) => PriceQuote::reference(design),
+            None => PriceQuote::reference(
+                &self.pricing.as_deref().cloned().unwrap_or_default(),
+                design,
+            ),
         }
     }
 
     /// What the docked partner deals `item` at for `trade`: its quote while
-    /// it trades by a market, the reference at a trader with none, and the
-    /// reference while it does not deal in the item.
+    /// it prices by scarcity targets, the reference at a trader with none,
+    /// and the reference while it does not deal in the item.
     pub(crate) fn item_price(
         &self,
         pair: InventoryPair,
@@ -283,32 +281,35 @@ impl InventoryShips<'_, '_> {
         if !self.deals_in(pair, item) {
             return ItemPriceType::Reference;
         }
+        let scarce = pair
+            .partner
+            .is_some_and(|partner| self.market_targets(partner).is_some());
         match self.quote(pair, item) {
-            Some(quote) if self.trader_market(pair).is_some() => {
-                ItemPriceType::Quoted(trade, quote)
-            }
+            Some(quote) if scarce => ItemPriceType::Quoted(trade, quote),
             Some(_) => ItemPriceType::AtReference(trade),
             None => ItemPriceType::Reference,
         }
     }
 
-    /// The docked partner's [`TraderMarket`], the table it prices by and its
-    /// hold, while it trades by a market: a generated trader. `None` while
-    /// undocked, while the partner does not trade, or at an authored trader
-    /// that deals at reference.
-    pub(crate) fn trader_market(
-        &self,
-        pair: InventoryPair,
-    ) -> Option<(&PriceTable, &TraderMarket, &ShipInventory)> {
+    fn market_pricing(&self) -> &GamePricingConsts {
+        self.pricing
+            .as_deref()
+            .expect("markets require loaded pricing rules")
+    }
+
+    fn market_targets(&self, partner: Entity) -> Option<&BTreeMap<ItemDesignId, u32>> {
+        self.authored_markets
+            .get(partner)
+            .ok()
+            .map(|market| &market.0)
+            .or_else(|| self.markets.get(partner).ok().map(|market| &market.target))
+    }
+
+    /// The partner's generated market affiliation, if it trades and belongs to a civilization.
+    pub(crate) fn affiliated_market(&self, pair: InventoryPair) -> Option<&TraderMarket> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
-        let market = self.markets.get(partner).ok()?;
-        let table = &self
-            .price_table
-            .as_ref()
-            .expect("the content merge inserts GamePriceTable before a trader spawns")
-            .0;
-        Some((table, market, self.ship(partner).1))
+        self.markets.get(partner).ok()
     }
 
     /// Whether the docked partner is a lawful station: its market does not
@@ -332,9 +333,22 @@ impl InventoryShips<'_, '_> {
         &self,
         pair: InventoryPair,
         item: &ItemDesignId,
-    ) -> Option<TradePriceType> {
-        self.quote(pair, item)
-            .map(|quote| TradePriceType::Market(quote.price))
+    ) -> Option<TradePriceType<'_>> {
+        let partner = pair.partner?;
+        self.partner_terms(pair)?.trades.then_some(())?;
+        let design = self.items.design(item);
+        design.anchor_cr()?;
+        match self.market_targets(partner) {
+            Some(targets) => Some(TradePriceType::Scarcity {
+                pricing: self.market_pricing(),
+                design,
+                targets,
+                stock: self.ship(partner).1.count(item),
+            }),
+            None => self
+                .quote(pair, item)
+                .map(|quote| TradePriceType::Market(quote.price)),
+        }
     }
 
     /// The docked partner's storage while it is a living station, else
@@ -882,12 +896,10 @@ pub struct MarketRowView {
     pub trader_count: u32,
     /// What the player's hold holds.
     pub own_count: u32,
-    /// Items in one price lot.
-    pub lot: u32,
-    /// Credits a Buy pays for one lot; `None` while the market does not
+    /// Credits a Buy pays for one unit; `None` while the market does not
     /// deal in the item.
     pub ask_cr: Option<u32>,
-    /// Credits a Sell earns for one lot; `None` while the market does not
+    /// Credits a Sell earns for one unit; `None` while the market does not
     /// deal in the item.
     pub bid_cr: Option<u32>,
 }
@@ -935,7 +947,6 @@ pub fn market_view(world: &mut World) -> Result<MarketView, TradeRefusalType> {
                         item: ships.items().design(item).name.clone(),
                         trader_count: theirs.count(item),
                         own_count: own.count(item),
-                        lot: quote.as_ref().map_or(1, |quote| quote.price.lot),
                         ask_cr: quote.as_ref().map(|quote| quote.price.ask_cr),
                         bid_cr: quote.as_ref().map(|quote| quote.price.bid_cr),
                     }
@@ -1265,9 +1276,11 @@ pub(crate) struct DraftCheck {
     /// What a Buy or Sell moves in credits, while the partner deals in the
     /// item.
     pub(crate) price_cr: Option<u64>,
-    /// The price `price_cr` comes from: the credits of one lot and the lot,
-    /// while the partner deals in the item at a market price.
-    pub(crate) lot_price: Option<(u32, u32)>,
+    /// The price `price_cr` starts from, while the partner deals in the item
+    /// at a market price: the credits of one unit now, and whether each
+    /// further unit is priced at the stock the units before it leave
+    /// ([`TradePriceType::Scarcity`]).
+    pub(crate) unit_price: Option<(u32, bool)>,
     /// What keeps the verb from moving it, or `None` while it would move.
     pub(crate) block: Option<DraftBlockType>,
 }
@@ -1415,17 +1428,21 @@ impl InventoryShips<'_, '_> {
             .filter(|_| self.deals_in(pair, &draft.item))
             .and_then(|trade| Some((trade, self.prices(pair, &draft.item)?)));
         let price_cr = prices.map(|(trade, prices)| trade_price_cr(trade, prices, quantity));
-        let lot_price = prices.and_then(|(trade, prices)| match prices {
-            TradePriceType::Market(price) => Some(match trade {
-                ItemTradeType::Buy => (price.ask_cr, price.lot),
-                ItemTradeType::Sell => (price.bid_cr, price.lot),
-            }),
+        let side_cr = |trade: ItemTradeType, price: ItemPrice| match trade {
+            ItemTradeType::Buy => price.ask_cr,
+            ItemTradeType::Sell => price.bid_cr,
+        };
+        let unit_price = prices.and_then(|(trade, prices)| match prices {
+            TradePriceType::Market(price) => Some((side_cr(trade, price), false)),
+            TradePriceType::Scarcity { .. } => self
+                .quote(pair, &draft.item)
+                .map(|quote| (side_cr(trade, quote.price), true)),
             TradePriceType::Owned => None,
         });
         DraftCheck {
             have,
             price_cr,
-            lot_price,
+            unit_price,
             block,
         }
     }
@@ -1449,9 +1466,8 @@ pub(crate) enum DraftBlockType {
     /// The buyer holds `credits`, fewer than the price: the price is in the
     /// danger tone with the buyer's balance beside it.
     Credits { credits: u32 },
-    /// A Sell of too few of a lot priced item to earn a credit: the price is
-    /// in the danger tone, as for [`Self::Price`]. Unlike every other
-    /// refusal, a larger quantity may pass.
+    /// A Sell whose units each bid 0 cr, so it earns no credit: the price is
+    /// in the danger tone, as for [`Self::Price`].
     ZeroCredits,
     /// A partner no longer eligible, or a hold no longer docked, which the
     /// columns show.

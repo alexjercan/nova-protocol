@@ -15,14 +15,11 @@ use super::sections;
 
 /// The two large drives. Both are base prototypes, but only the ids engine
 /// code names live in `nova_ship`, so a fixture spells these itself.
-const VECTOR_THRUSTER_SECTION_ID: &str = "vector_thruster_section";
-const CAPITAL_THRUSTER_SECTION_ID: &str = "capital_thruster_section";
+const VECTOR_THRUSTER_SECTION_ID: &str = "base/vector_thruster_section";
+const CAPITAL_THRUSTER_SECTION_ID: &str = "base/capital_thruster_section";
 
 /// The style ids the fixture hulls wear. Base content owns the looks; a
 /// fixture only names one.
-const ARMOURED_STYLE: &str = "armoured";
-const INDUSTRIAL_STYLE: &str = "industrial";
-const SALVAGE_STYLE: &str = "salvage";
 
 /// How far a turret drops into its own cell to put its socket on the plate
 /// below: the mount's one link point sits a quarter cell under its centre.
@@ -81,7 +78,6 @@ pub struct BlockShip {
     cells: Vec<IVec3>,
     specials: Vec<Special>,
     plate: &'static str,
-    style: &'static str,
 }
 
 impl BlockShip {
@@ -129,14 +125,9 @@ impl BlockShip {
     /// wears. A `ShipDesign` over a bare section list spawns with
     /// `skin: false` and renders as bare cells.
     pub fn design(self) -> ShipDesign {
-        let style = self.style.to_string();
         ShipDesign {
             sections: self.sections(),
-            presentation: ShipPresentationConfig {
-                skin: true,
-                style: Some(style),
-                ..presentation()
-            },
+            voice: voice(),
             ..Default::default()
         }
     }
@@ -145,9 +136,9 @@ impl BlockShip {
 /// The feedback cues a fixture hull speaks with, by the paths base content
 /// ships them at. A fixture is not base content, so it names the resolved
 /// bundle paths rather than `self://`.
-fn presentation() -> ShipPresentationConfig {
+fn voice() -> ShipVoice {
     let sound = |name: &str| Some(AssetRef::from(format!("base/sounds/{name}.wav")));
-    ShipPresentationConfig {
+    ShipVoice {
         collapse_sound: sound("destroy_ship"),
         lock_on_sound: sound("lock_on"),
         lock_off_sound: sound("lock_off"),
@@ -160,7 +151,7 @@ fn presentation() -> ShipPresentationConfig {
         kill_confirm_sound: sound("kill_confirm"),
         torpedo_closing_sound: sound("torpedo_closing"),
         rcs_loop_sound: sound("rcs_loop"),
-        ..ShipPresentationConfig::default()
+        ..ShipVoice::default()
     }
 }
 
@@ -179,34 +170,33 @@ pub fn salvage_raider() -> BlockShip {
         specials: vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 1, -2),
             ),
             cell_part(
                 "drive_port",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(-1, 0, 3),
             ),
             cell_part(
                 "drive_center",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(0, 0, 3),
             ),
             cell_part(
                 "drive_starboard",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(1, 0, 3),
             ),
             cell_part(
                 "drive_outrigger",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(-2, 0, 1),
             ),
             turret("pdc_dorsal", IVec3::new(0, 2, -1)),
             turret("pdc_boom", IVec3::new(2, 2, 0)),
         ],
-        plate: REINFORCED_HULL_SECTION_ID,
-        style: SALVAGE_STYLE,
+        plate: "base/reinforced_hull_section",
     }
 }
 
@@ -248,7 +238,7 @@ pub fn industrial_carrier() -> BlockShip {
         specials: vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 6, -2),
             ),
             // Nine more computers down the spine and through both shoulders.
@@ -256,58 +246,58 @@ pub fn industrial_carrier() -> BlockShip {
             // a carrier that has lost one still has the authority to fly.
             cell_part(
                 "control_forward",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, -14),
             ),
             cell_part(
                 "control_forward_mid",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, -8),
             ),
             cell_part(
                 "control_midships",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 0),
             ),
             cell_part(
                 "control_aft_mid",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 8),
             ),
             cell_part(
                 "control_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 15),
             ),
             cell_part(
                 "control_port_forward",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(-1, 0, -11),
             ),
             cell_part(
                 "control_starboard_forward",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(1, 0, -11),
             ),
             cell_part(
                 "control_port_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(-1, 0, 11),
             ),
             cell_part(
                 "control_starboard_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(1, 0, 11),
             ),
             part(
                 "berth_drive_port",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 Vec3::new(6.0, 1.0, 2.0),
                 berthed,
             ),
             part(
                 "berth_drive_starboard",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 Vec3::new(6.0, -1.0, 2.0),
                 berthed,
             ),
@@ -324,8 +314,7 @@ pub fn industrial_carrier() -> BlockShip {
                 Quat::IDENTITY,
             ),
         ],
-        plate: REINFORCED_HULL_SECTION_ID,
-        style: INDUSTRIAL_STYLE,
+        plate: "base/reinforced_hull_section",
     }
 }
 
@@ -370,52 +359,52 @@ pub fn stolen_warship() -> BlockShip {
         specials: vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 2, 3),
             ),
             cell_part(
                 "control_bow",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, -5),
             ),
             cell_part(
                 "control_fore",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, -2),
             ),
             cell_part(
                 "control_forward",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 0),
             ),
             cell_part(
                 "control_forward_mid",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 3),
             ),
             cell_part(
                 "control_midships",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 6),
             ),
             cell_part(
                 "control_mid_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 8),
             ),
             cell_part(
                 "control_aft_mid",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 10),
             ),
             cell_part(
                 "control_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 12),
             ),
             cell_part(
                 "control_stern",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 0, 13),
             ),
             part(
@@ -449,8 +438,7 @@ pub fn stolen_warship() -> BlockShip {
             under_turret(WARSHIP_TURRET_IDS[8], IVec3::new(-2, -2, 10)),
             under_turret(WARSHIP_TURRET_IDS[9], IVec3::new(2, -2, 10)),
         ],
-        plate: REINFORCED_HULL_SECTION_ID,
-        style: ARMOURED_STYLE,
+        plate: "base/reinforced_hull_section",
     }
 }
 
@@ -467,17 +455,17 @@ pub fn salvage_skiff() -> BlockShip {
         vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 1, -1),
             ),
             cell_part(
                 "drive_port",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(-1, 0, 3),
             ),
             cell_part(
                 "drive_starboard",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(1, 0, 3),
             ),
         ],
@@ -496,17 +484,17 @@ pub fn salvage_tug() -> BlockShip {
         vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 1, 1),
             ),
             cell_part(
                 "drive_port",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(-2, 0, 3),
             ),
             cell_part(
                 "drive_starboard",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(2, 0, 3),
             ),
         ],
@@ -526,18 +514,22 @@ pub fn salvage_claw() -> BlockShip {
         vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(-1, 1, 1),
             ),
             cell_part(
                 "drive_spine",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(0, 0, 4),
             ),
-            cell_part("drive_pod", BASIC_THRUSTER_SECTION_ID, IVec3::new(-2, 0, 4)),
+            cell_part(
+                "drive_pod",
+                "base/basic_thruster_section",
+                IVec3::new(-2, 0, 4),
+            ),
             cell_part(
                 "drive_grapple",
-                BASIC_THRUSTER_SECTION_ID,
+                "base/basic_thruster_section",
                 IVec3::new(3, 0, -1),
             ),
             turret(CLEANUP_TURRET_ID, IVec3::new(3, 1, -2)),
@@ -562,12 +554,12 @@ pub fn salvage_leader() -> BlockShip {
         vec![
             cell_part(
                 BRIDGE_SECTION_ID,
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 1, -1),
             ),
             cell_part(
                 "control_aft",
-                BASIC_CONTROLLER_SECTION_ID,
+                "base/basic_controller_section",
                 IVec3::new(0, 1, 2),
             ),
             part(
@@ -579,7 +571,7 @@ pub fn salvage_leader() -> BlockShip {
             turret(CLEANUP_TURRET_ID, IVec3::new(0, 2, 1)),
             part(
                 CLEANUP_BAY_ID,
-                TORPEDO_SECTION_ID,
+                "base/torpedo_section",
                 Vec3::new(-1.5, 0.0, 0.0),
                 Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
             ),
@@ -593,8 +585,7 @@ fn salvage_craft(cells: Vec<IVec3>, specials: Vec<Special>) -> BlockShip {
     BlockShip {
         cells,
         specials,
-        plate: LIGHT_HULL_SECTION_ID,
-        style: SALVAGE_STYLE,
+        plate: "base/light_hull_section",
     }
 }
 
@@ -636,7 +627,7 @@ fn part(id: &'static str, prototype: &'static str, position: Vec3, rotation: Qua
 fn turret(id: &'static str, cell: IVec3) -> Special {
     part(
         id,
-        PDC_KINETIC_TURRET_SECTION_ID,
+        "base/pdc_kinetic_turret_section",
         cell.as_vec3() + TURRET_SEAT,
         Quat::IDENTITY,
     )
@@ -647,7 +638,7 @@ fn turret(id: &'static str, cell: IVec3) -> Special {
 fn under_turret(id: &'static str, cell: IVec3) -> Special {
     part(
         id,
-        PDC_KINETIC_TURRET_SECTION_ID,
+        "base/pdc_kinetic_turret_section",
         cell.as_vec3() - TURRET_SEAT,
         Quat::from_rotation_z(std::f32::consts::PI),
     )

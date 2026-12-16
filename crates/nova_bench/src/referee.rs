@@ -382,13 +382,12 @@ impl<G: GameChannel> Referee<G> {
                 let player = raw["ships"]
                     .as_array()
                     .is_some_and(|ships| ships.iter().any(|ship| ship["controller"] == "Player"));
-                if raw["scenario"] != "open_world"
-                    || raw["world_seed"].as_u64() != Some(u64::from(world_seed))
+                if !matches_new_game(&raw, raw["new_game_scenario"].as_str(), world_seed)
                     || (!player && !self.onboarded)
                 {
                     setup_error = Some(format!(
-                        "setup_error: expected Playing open_world with Player and world_seed {world_seed}; got state {}, scenario {}, world_seed {}, player {player}",
-                        raw["game_state"], raw["scenario"], raw["world_seed"]
+                        "setup_error: expected Playing in the declared New Game scenario {} with Player and world_seed {world_seed}; got scenario {}, world_seed {}, player {player}",
+                        raw["new_game_scenario"], raw["scenario"], raw["world_seed"]
                     ));
                 } else {
                     self.onboarded = true;
@@ -483,6 +482,11 @@ fn parse_expand(value: Option<&Value>) -> Result<Vec<String>, String> {
     }
 }
 
+pub(crate) fn matches_new_game(view: &Value, selected: Option<&str>, world_seed: u32) -> bool {
+    selected.is_some_and(|id| view["scenario"].as_str() == Some(id))
+        && view["world_seed"].as_u64() == Some(u64::from(world_seed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -542,7 +546,7 @@ mod tests {
             "applied": [],
             "input": { "live": [], "contexts": [] },
             "player": {
-                "game_state": "Playing", "scenario": "tutorial",
+                "game_state": "Playing", "scenario": "base/tutorial",
                 "mission": mission,
                 "ship": { "id": "player", "name": "Cutter", "position": [0, 0, 0], "rotation": [0, 0, 0, 1],
                   "linear_velocity": [0, 0, 0], "angular_velocity": [0, 0, 0], "health": { "current": 800, "max": 800 }, "sections": [] },
@@ -553,7 +557,7 @@ mod tests {
                 "ordnance": []
             },
             "diagnostics": {
-                "game_state": "Playing", "scenario": "tutorial", "world_seed": null,
+                "game_state": "Playing", "scenario": "base/tutorial", "world_seed": null,
                 "mission": mission,
                 "ships": [
                     { "id": "player", "controller": "Player", "allegiance": "Player", "health": { "current": 800, "max": 800 }, "sections": [] },
@@ -565,7 +569,8 @@ mod tests {
     }
 
     /// A New Game line: the state and scenario both halves carry, the seed
-    /// only `diagnostics` does, and a player ship or none.
+    /// and the declared New Game scenario only `diagnostics` does, and a
+    /// player ship or none.
     fn session(state: &str, scenario: &str, world_seed: Option<u32>, player: bool) -> Value {
         let ships = if player {
             json!([{ "id": "player", "allegiance": "Player", "controller": "Player" }])
@@ -580,7 +585,8 @@ mod tests {
                     json!([{ "code": "ENEMY-1", "kind": "enemy", "wreck": false, "position": [0, 0, -100] }])
                 }
             },
-            "diagnostics": { "game_state": state, "scenario": scenario, "world_seed": world_seed, "ships": ships }
+            "diagnostics": { "game_state": state, "scenario": scenario,
+                "new_game_scenario": "fixture/frontier", "world_seed": world_seed, "ships": ships }
         })
     }
 
@@ -605,7 +611,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         let view = referee.observe(&[]);
@@ -634,7 +640,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         let first = referee.start().unwrap();
         assert_eq!(first["tick"], 1);
@@ -682,7 +688,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         assert!(referee.handle(&json!([1, 2])).get("error").is_some());
@@ -714,7 +720,7 @@ mod tests {
             Bus::quiet(),
             budget(50, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         let reply = referee.act(&[], 30);
@@ -730,7 +736,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 1),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         referee.act(&[], 30);
@@ -741,7 +747,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         let reply = referee
@@ -761,7 +767,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
 
@@ -794,7 +800,7 @@ mod tests {
     #[test]
     fn new_game_menu_is_not_scored_and_only_the_requested_world_onboards() {
         let menu = session("MainMenu", "menu_backdrop", None, false);
-        let playing = session("Playing", "open_world", Some(42), true);
+        let playing = session("Playing", "fixture/frontier", Some(42), true);
         let mut referee = Referee::new(
             Scripted::new(vec![menu.clone(), playing.clone()]),
             Bus::quiet(),
@@ -811,7 +817,7 @@ mod tests {
             entered.get("world_seed").is_none(),
             "the seed is the referee's"
         );
-        assert_eq!(entered["scenario"], "open_world");
+        assert_eq!(entered["scenario"], "fixture/frontier");
         assert!(!referee.is_over());
         assert_eq!(
             referee.score_json()["kills"],
@@ -882,7 +888,7 @@ mod tests {
         for (label, target) in [
             (
                 "scenario",
-                PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+                PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
             ),
             ("new-game", PlayTarget::NewGame { world_seed: 42 }),
         ] {
@@ -894,8 +900,9 @@ mod tests {
             let mut snapshot = world(0.0, Some("Victory"));
             if label == "new-game" {
                 for half in ["player", "diagnostics"] {
-                    snapshot[half]["scenario"] = json!("open_world");
+                    snapshot[half]["scenario"] = json!("fixture/frontier");
                 }
+                snapshot["diagnostics"]["new_game_scenario"] = json!("fixture/frontier");
                 snapshot["diagnostics"]["world_seed"] = json!(42);
             }
             let mut game = Scripted::new(vec![snapshot]);
@@ -942,7 +949,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         let view = referee.act(&[], 1);
@@ -956,7 +963,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         referee.act(&[], 1);
@@ -974,7 +981,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         let view = referee.start().unwrap();
         assert_eq!(view["over"], true);
@@ -991,7 +998,7 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
         );
         referee.start().unwrap();
         let reply = referee.act(&[Gesture::Tap("x".into())], 30);

@@ -127,7 +127,8 @@ fn interceptor() -> ScenarioObjectConfig {
                 ..default()
             }),
             allegiance: Some(Allegiance::Player),
-            design: design(INTERCEPTOR_SHIP_ID),
+            design: ShipDesignSource::prototype(INTERCEPTOR_SHIP_ID),
+            look: nova_authoring::prelude::look(INTERCEPTOR_SHIP_ID),
             ..default()
         }),
     }
@@ -146,6 +147,7 @@ fn crosser() -> ScenarioObjectConfig {
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Neutral),
+            look: ShipLook::styled("base/salvage"),
             design: dev_fixtures::design(dev_fixtures::skiff()),
             ..default()
         }),
@@ -168,7 +170,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &GameTradeProfiles::default(),
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<_> = issues
         .iter()

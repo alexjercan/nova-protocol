@@ -1,7 +1,7 @@
 # Actions
 
 Everything a handler can DO. Actions run in authored order once every filter
-passes; each is a newtype variant - `Name((field: value, ...))`, double
+passes; each is a newtype variant - `name(field = value, ...)`, double
 parens even for one field. Failures warn and continue (a missing target id
 never panics a scenario). All 62 at a glance:
 
@@ -52,7 +52,6 @@ never panics a scenario). All 62 at a glance:
 | [`SetAILeash`](#setaileash) | [ship state](#ship-state) | tether an AI ship's combat to a centre and radius, or release it |
 | [`SetAIEngageRange`](#setaiengagerange) | [ship state](#ship-state) | change how far an AI ship looks for hostiles, or restore the default |
 | [`SetAIPointDefenseRange`](#setaipointdefenserange) | [ship state](#ship-state) | change how close an inbound torpedo gets before the guns answer |
-| [`SetTradeProfile`](#settradeprofile) | [ship state](#ship-state) | give a generated AI trader a trade profile for its station visits, or clear it |
 | [`GrantCredits`](#grantcredits) | [ship state](#ship-state) | grant credits to a ship or a station, or charge it |
 | [`GiveItems`](#giveitems) | [ship state](#ship-state) | put items into the cargo of a ship or a station |
 | [`TakeItems`](#takeitems) | [ship state](#ship-state) | take items out of the cargo of a ship or a station |
@@ -85,11 +84,16 @@ Spawn one object. `base` is the shared identity block; `kind` picks the
 object and carries its config - the seven kinds are the
 [Scenario objects reference](../objects/).
 
-```ron
-SpawnScenarioObject((
-    base: (id: "rock_1", name: "Rock", position: (100.0, 0.0, -400.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Asteroid((radius: 50.0, texture: "dep://base/textures/asteroid.png", kind: "rock", initial_velocity: (0.0, 0.0, 0.0))),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "rock_1", name = "Rock", position = (100, 0, -400), rotation = (0, 0, 0, 1) },
+  kind = asteroid(
+    radius = 50,
+    initial_velocity = (0, 0, 0),
+    texture = "dep://base/textures/asteroid.png",
+    kind = "rock",
+  ),
+)
 ```
 
 <details class="explain">
@@ -98,7 +102,7 @@ SpawnScenarioObject((
 | field | type | default | meaning |
 |---|---|---|---|
 | `base` | object base | required | identity + pose (below) |
-| `kind` | object kind | required | `Anchor((..))` / `Asteroid((..))` / `Planet((..))` / `Spaceship((..))` / `Beacon((..))` / `Light(..)` |
+| `kind` | object kind | required | `anchor(..)` / `asteroid(..)` / `planet(..)` / `spaceship(..)` / `beacon(..)` / `light(..)` |
 
 The `base` block:
 
@@ -119,19 +123,24 @@ one its travel lock is on.
 **Spawn a lootable wreck.** A wreck is a ship nobody flies that states
 `lootable: true`. A ship docked to it can Take its stock and its credits.
 
-```ron
-SpawnScenarioObject((
-    base: (id: "wreck_1", name: "Gutted Freighter", position: (400.0, 0.0, -900.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Spaceship((
-        design: Prototype(id: "freighter_derelict"),
-        controller: None,
-        initial_velocity: (0.0, 0.0, 0.0),
-        allegiance: Some(Neutral),
-        inventory: {"HullPlate": 4, "Frame": 2},
-        lootable: true,
-        credits: 250,
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = {
+    id = "wreck_1",
+    name = "Gutted Freighter",
+    position = (400, 0, -900),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = spaceship(
+    design = prototype(id = "base/freighter_derelict"),
+    controller = none,
+    initial_velocity = (0, 0, 0),
+    allegiance = neutral,
+    inventory = { "base/HullPlate" = 4, "base/Frame" = 2 },
+    lootable = true,
+    credits = 250,
+  ),
+)
 ```
 
 The fields are those of a [`Spaceship`](../objects/#spaceship) object. The
@@ -147,8 +156,8 @@ trigger, railguns to <kbd>R</kbd> and View, torpedo bays to <kbd>F</kbd> and
 the left bumper, the first mining beam to <kbd>V</kbd> and the right trigger
 and a second to <kbd>B</kbd>. The ship takes the hull's design name.
 
-```ron
-SpawnStartRole(()),
+```nova
+spawn_start_role(())
 ```
 
 <details class="explain">
@@ -167,7 +176,7 @@ it there as soon as the station streams in. New Game picks that station with
 the seed, and refuses a seed that keeps no allied station in the civilization
 block round the origin.
 
-Only a `world: Generated((seed: None))` scenario may use it: New Game's
+Only a `world = generated(seed = none)` scenario may use it: New Game's
 session names the role, and lint reports an error for it anywhere else. It
 counts as the scenario's player spawn. At run time, with no New Game session
 or a role the loaded content does not define, it logs an error and spawns
@@ -181,20 +190,31 @@ it, docked or free as it was saved.
 Spawn `count` copies of a template at deterministic random positions - the
 declarative asteroid-field primitive. Copy `i` gets id `"{id_prefix}{i}"`.
 
-```ron
-ScatterObjects((
-    id_prefix: "asteroid_",
-    count: 20,
-    seed: 433757350076153856,
-    region: Box(min: (-1000.0, -200.0, -1000.0), max: (1000.0, 200.0, 1000.0)),
-    template: (
-        base: (id: "asteroid_", name: "Asteroid", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-        kind: Asteroid((radius: 10.0, texture: "dep://base/textures/asteroid.png", kind: "rock", initial_velocity: (0.0, 0.0, 0.0))),
+```nova
+scatter_objects(
+  id_prefix = "asteroid_",
+  count = 20,
+  seed = 433757350076153856,
+  region = box(min = (-1000, -200, -1000), max = (1000, 200, 1000)),
+  template = {
+    base = { id = "asteroid_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+    kind = asteroid(
+      design = "base/rock",
+      radius = 10,
+      initial_velocity = (0, 0, 0),
+      texture = "dep://base/textures/asteroid.png",
+      kind = "rock",
     ),
-    asteroid_radius: Some((10.0, 30.0)),
-    asteroid_kinds: [("rock", 12), ("carbon", 4), ("ice", 3), ("metal", 1)],
-    min_separation: Some(320.0),
-)),
+  },
+  asteroid_radius = (10, 30),
+  asteroid_designs = [
+    ("base/rock", "rock", 12),
+    ("base/carbon", "carbon", 4),
+    ("base/ice", "ice", 3),
+    ("base/metal", "metal", 1),
+  ],
+  min_separation = 320,
+)
 ```
 
 <details class="explain">
@@ -208,20 +228,22 @@ ScatterObjects((
 | `region` | region | required | sampling volume in meters (below) |
 | `template` | object config | required | the object each copy clones (any kind; same `base`/`kind` shape as `SpawnScenarioObject`) |
 | `asteroid_radius` | `Option` (lo, hi) | `None` | Asteroid templates only: randomize each rock's radius, in meters, in `[lo, hi)` |
-| `asteroid_kinds` | list of (kind, weight) | required on an asteroid template | the field's [KINDS](../objects/#what-a-rock-is-made-of) and how common each one is. Weights are relative COUNTS, not percentages: `[("rock", 12), ("metal", 1)]` is one metal body in thirteen. Empty on any other template |
+| `asteroid_designs` | list of (design, kind, weight) | required on an asteroid template | the field's `.nova` asteroids, the [KIND](../objects/#what-a-rock-is-made-of) each declares, and how common each one is. Each copy takes the design and kind of its draw. Weights are relative COUNTS, not percentages: `[("base/rock", "rock", 12), ("base/metal", "metal", 1)]` is one metal body in thirteen. Empty on any other template |
 | `min_separation` | `Option` number | `None` | an EXTRA centre-to-centre floor in meters, on top of the automatic body-to-body clearance below. Measured against every body scattered so far this scenario, earlier scatters included; 64 placement tries per copy, unplaceable copies are DROPPED, never overlapped |
 
 `region` variants (struct variants - single parens, named fields):
 
 | variant | fields | meaning |
 |---|---|---|
-| `Box(min: (..), max: (..))` | both required | uniform per axis in `[min, max]` |
-| `Ring(center: (..), inner: .., outer: .., y_min: .., y_max: ..)` | all required | horizontal annulus: uniform angle, radius in `[inner, outer]`, y in `[y_min, y_max]` |
+| `box(min = (..), max = (..))` | both required | uniform per axis in `[min, max]` |
+| `ring(center = (..), inner = .., outer = .., y_min = .., y_max = ..)` | all required | horizontal annulus: uniform angle, radius in `[inner, outer]`, y in `[y_min, y_max]` |
 
-`asteroid_kinds` is drawn from the scatter's OWN seed, on a stream of its own:
-adding a kind to a field that already ships moves no rock and changes no
+`asteroid_designs` is drawn from the scatter's OWN seed, on a stream of its
+own: adding a design to a field that already ships moves no rock and changes no
 radius. An asteroid template with no mix, or with every weight at zero, is a
-lint error and spawns nothing - a belt has to say what it is made of.
+lint error and spawns nothing - a belt has to say what it is made of. A design
+that no `.nova` file declares, or a kind that is not its design's kind, is a
+lint error.
 
 Bodies are kept clear of each other WITHOUT you sizing anything. Every
 placement records its own reach - a rock's noise mesh reach (up to 6x the
@@ -253,8 +275,8 @@ quality.
 Remove the scoped object whose id matches (recursively, whole child
 hierarchy). The classic pairing is a beacon area the player has reached.
 
-```ron
-DespawnScenarioObject((id: "beacon_1")),
+```nova
+despawn_scenario_object(id = "beacon_1")
 ```
 
 <details class="explain">
@@ -274,9 +296,14 @@ Spawn an invisible spherical SENSOR zone that drives
 [`OnEnter`](../events/#onenter) / [`OnExit`](../events/#onexit) under its
 id.
 
-```ron
-CreateScenarioArea((id: "safe_zone", name: "Safe Zone",
-    position: (0.0, 0.0, -1000.0), rotation: (0.0, 0.0, 0.0, 1.0), radius: 100.0)),
+```nova
+create_scenario_area(
+  id = "safe_zone",
+  name = "Safe Zone",
+  position = (0, 0, -1000),
+  rotation = (0, 0, 0, 1),
+  radius = 100,
+)
 ```
 
 <details class="explain">
@@ -305,8 +332,8 @@ A beacon with `area_radius` is its OWN area - no separate
 Post a HUD objective. Objectives state goals; comms lines
 ([`NarrativeCue`](#narrativecue)) carry voice.
 
-```ron
-Objective((id: "destroy_asteroids", message: "Objective: Destroy 5 asteroids!")),
+```nova
+objective(id = "destroy_asteroids", text = "Objective: Destroy 5 asteroids!")
 ```
 
 <details class="explain">
@@ -326,8 +353,8 @@ Re-posting the same id with new text updates the entry in place (the
 
 Complete (remove) the HUD objective with this id.
 
-```ron
-ObjectiveComplete((id: "destroy_asteroids")),
+```nova
+objective_complete(id = "destroy_asteroids")
 ```
 
 <details class="explain">
@@ -343,8 +370,8 @@ ObjectiveComplete((id: "destroy_asteroids")),
 
 Pin the gold HUD marker chip (label + live distance) on a scoped object.
 
-```ron
-ObjectiveMarkerAttach((target_id: "beacon_1", label: "BEACON 1")),
+```nova
+objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
 ```
 
 <details class="explain">
@@ -371,8 +398,8 @@ chip is on the body again. It does not survive a save and load yet.
 
 Remove that marker.
 
-```ron
-ObjectiveMarkerDetach((target_id: "beacon_1")),
+```nova
+objective_marker_detach(target_id = "beacon_1")
 ```
 
 <details class="explain">
@@ -393,14 +420,14 @@ Speak one line into the HUD comms stack (bottom-left, arrival order, ~8 s hold
 each, at most three visible). Pending lines wait without being dropped. One
 line per beat is still the style; the queue is the safety net.
 
-```ron
-NarrativeCue((speaker: "Foreman Okono", text: "Strip it clean, Kestrel.", dwell: Some(12.0))),
-NarrativeCue((speaker: "Copilot", text: "You heard the man.")),
-NarrativeCue((
-    speaker: "Unknown Signal",
-    text: "- state registry and -",
-    accent: LinearRgba((red: 1.0, green: 0.55, blue: 0.2, alpha: 1.0)),
-)),
+```nova
+narrative_cue(speaker = "Foreman Okono", text = "Strip it clean, Kestrel.", dwell = 12s)
+narrative_cue(speaker = "Copilot", text = "You heard the man.")
+narrative_cue(
+  speaker = "Unknown Signal",
+  text = "- state registry and -",
+  accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
+)
 ```
 
 <details class="explain">
@@ -410,8 +437,8 @@ NarrativeCue((
 |---|---|---|---|
 | `speaker` | string | required | the distinct uppercase speaker header |
 | `text` | string | required | the line |
-| `dwell` | `Option` number | `None` | per-line hold override in seconds, clamped to [3, 30] (lint warns outside); `Some(12.0)` |
-| `icon` | `Option` asset ref | `None` | speaker portrait (`Some("self://icons/okono.png")`); omitted = the cockpit fallback tile |
+| `dwell` | `Option` number | `None` | per-line hold override in seconds, clamped to [3, 30] (lint warns outside); `12` |
+| `icon` | `Option` asset ref | `None` | speaker portrait (`"self://icons/okono.png"`); omitted = the cockpit fallback tile |
 | `accent` | color | the comms blue | the one colour the card is drawn in; see below |
 
 **The accent.** A line carries ONE presentation fact, and it is a colour, not an
@@ -430,7 +457,7 @@ Name a colour when the line is NOT ordinary traffic: a distress band, a
 corporate net, a voice in the room off the radio, something the cockpit merely
 overheard. Nothing looks an id up, so nothing can fail to resolve one, and a mod
 invents as many voices as it has colours. Colour is tagged the same way it is
-everywhere else in content - `LinearRgba((..))` or `Srgba((..))`.
+everywhere else in content - `linear_rgba(..)` or `srgba(..)`.
 
 Two lines the player must tell apart should differ by more than a shade. The
 useful distance is being CALLED versus OVERHEARING, and blue against amber reads
@@ -458,8 +485,14 @@ overlay). Let the outcome's own `message` carry the closing line.
 Bind a live HUD readout to a scenario variable - the DISPLAY half of the
 variable vocabulary (a run clock, a score, a countdown).
 
-```ron
-HudReadout((slot: "run_timer", variable: "scenario_elapsed", format: Time, label: Some("TIME"))),
+```nova
+hud_readout(
+  slot = "run_timer",
+  variable = "scenario_elapsed",
+  format = time,
+  label = "TIME",
+  visible = true,
+)
 ```
 
 <details class="explain">
@@ -470,7 +503,7 @@ HudReadout((slot: "run_timer", variable: "scenario_elapsed", format: Time, label
 | `slot` | string | required | stable readout id; several slots run side by side; fire again to update or clear |
 | `variable` | string | required | the variable shown (e.g. `"scenario_elapsed"`); undefined or non-numeric reads 0.0 |
 | `format` | format | `Number` | `Number` (one decimal), `Integer` (rounded), `Time` (`mm:ss.s`) |
-| `label` | `Option` string | `None` | caption before the value (`Some("TIME")`) |
+| `label` | `Option` string | `None` | caption before the value (`"TIME"`) |
 | `visible` | bool | `true` | `true` shows/updates; `false` clears exactly this slot |
 
 One fire is enough; the readout tracks the variable's current value every
@@ -486,8 +519,8 @@ Keep one objective's HUD chip up, led by the interface key, until the
 objective leaves - how a scenario holds a first-step cue on screen past its
 usual reading time.
 
-```ron
-ObjectiveChipHold((id: "take_a_job")),
+```nova
+objective_chip_hold(id = "take_a_job")
 ```
 
 <details class="explain">
@@ -524,8 +557,8 @@ Error, which fails lint and load.
 Pulse one keybind-dock chip gold - how a tutorial points at a key before
 granting it.
 
-```ron
-HintEmphasisSet((verb: "RADAR")),
+```nova
+hint_emphasis_set(verb = "RADAR")
 ```
 
 <details class="explain">
@@ -546,8 +579,8 @@ grants the capability (the
 
 Drop the gold emphasis on one chip (teardown clears all emphasis anyway).
 
-```ron
-HintEmphasisClear((verb: "RADAR")),
+```nova
+hint_emphasis_clear(verb = "RADAR")
 ```
 
 <details class="explain">
@@ -568,9 +601,9 @@ intake's take ding, a hull coming apart - is authored on that object and
 played where it happens. This is the other kind: the cue a scene needs and
 nothing in the world produces.
 
-```ron
-PlaySound((sound: "self://sounds/warn_lock.wav", category: Alarm, at: Ui)),
-PlaySound((sound: "self://sounds/hatch.wav", category: Machinery, at: Body("$id"))),
+```nova
+play_sound(sound = "self://sounds/warn_lock.wav", category = alarm, at = ui)
+play_sound(sound = "self://sounds/hatch.wav", category = machinery, at = body("$id"))
 ```
 
 <details class="explain">
@@ -580,7 +613,7 @@ PlaySound((sound: "self://sounds/hatch.wav", category: Machinery, at: Body("$id"
 |---|---|---|---|
 | `sound` | asset ref | required | the clip, resolved like any other content sound ref |
 | `category` | sound category | required | what kind of sound it is; its row sets the level and the reach |
-| `at` | `Ui` \| `Body(id)` | required | where it plays; `Body` takes a scenario object id, `$id` or `$other_id` |
+| `at` | `ui` \| `body(id)` | required | where it plays; `body` takes a scenario object id, `$id` or `$other_id` |
 
 The action has no volume. Every clip is evened out to one loudness when it
 loads, and the category's row sets its level. See
@@ -603,9 +636,14 @@ reveal. It replaces the songs the game picks for the situation (see
 [Music](../../wiki/settings/#music)) until it ends, `StopMusic` ends it, or the
 scenario ends.
 
-```ron
-PlayMusic((sound: "self://music/boss.ogg", fade_in: 2.0, then: Loop, in_combat: Keep)),
-PlayMusic((sound: "dep://base/music/unseen.ogg", fade_in: 4.0, then: Resume, in_combat: Yield)),
+```nova
+play_music(sound = "self://music/boss.ogg", fade_in = 2, then = loop, in_combat = keep)
+play_music(
+  sound = "dep://base/music/unseen.ogg",
+  fade_in = 4,
+  then = resume,
+  in_combat = yield,
+)
 ```
 
 <details class="explain">
@@ -638,8 +676,8 @@ End the scenario's own song. The situation's songs come back after their
 normal gap. With no scenario song playing, the song that plays fades out and
 the situation waits its gap.
 
-```ron
-StopMusic((fade_out: 3.0)),
+```nova
+stop_music(fade_out = 3)
 ```
 
 <details class="explain">
@@ -658,27 +696,22 @@ StopMusic((fade_out: 3.0)),
 Run an ordered list of BEATS. The ENGINE holds the cursor, so a paced chain
 costs one action and no scenario variable.
 
-```ron
-Sequence((
-    key: "opening",
-    steps: [
-        (
-            after: Some(2.0),
-            actions: [
-                NarrativeCue((
-                    speaker: "Capt. Halloran",
-                    text: "Kestrel, you are cleared to burn.",
-                )),
-            ],
+```nova
+sequence(
+  key = "opening",
+  steps = [
+    {
+      after = 2,
+      actions = [
+        narrative_cue(
+          speaker = "Capt. Halloran",
+          text = "Kestrel, you are cleared to burn.",
         ),
-        (
-            after: Some(8.4),
-            actions: [
-                Objective((id: "b1_burn", message: "Fly to BEACON 1.")),
-            ],
-        ),
-    ],
-)),
+      ],
+    },
+    { after = 8.4, actions = [objective(id = "b1_burn", text = "Fly to BEACON 1.")] },
+  ],
+)
 ```
 
 <details class="explain">
@@ -703,19 +736,18 @@ still owes the delay, and a delay that elapses first still owes the gate. A
 step with neither runs the moment it becomes current - which is how a hand-off
 beat rides the end of a chain.
 
-```ron
-(
-    after: Some(6.0),
-    until: Some((
-        name: OnUpdate,
-        filters: [Expression((Equal(
-            Term(Factor(Name("surveyed"))),
-            Term(Factor(Literal(Number(1.0)))),
-        )))],
-    )),
-    deadline: Some(600.0),
-    actions: [ /* the beat */ ],
-),
+```nova
+{
+  after = 6,
+  until = {
+    name = on_update,
+    filters = [
+      expression(equal(term(factor(name("surveyed"))), term(factor(literal(number(1)))))),
+    ],
+  },
+  deadline = 600,
+  actions = [],  // the beat
+},
 ```
 
 The semantics are WAIT, never SKIP: a step whose gate stays shut blocks the
@@ -754,26 +786,35 @@ Mechanically a [`Sequence`](#sequence) with a different contract: a sequence is
 scenario logic and always runs to its end; a scene takes the camera and the
 controls away, and a player who has seen it once must be able to get them back.
 
-```ron
-Cinematic((
-    key: "strike_approach",
-    skippable: true,
-    steps: [
-        (
-            after: Some(0.0),
-            actions: [
-                SuspendPlayerControl(()),
-                SetCameraAnchor((anchor: "cutter", offset: (440.0, 25.0, -235.0), frame: World, look_at: Object("warship"))),
-            ],
+```nova
+cinematic(
+  key = "strike_approach",
+  skippable = true,
+  steps = [
+    {
+      after = 0,
+      actions = [
+        suspend_player_control(()),
+        set_camera_anchor(
+          anchor = "cutter",
+          offset = (440, 25, -235),
+          frame = world,
+          look_at = object("warship"),
         ),
-        (
-            after: Some(14.0),
-            actions: [
-                NarrativeCue((speaker: "Unknown Signal", text: "- vessel this net -", accent: LinearRgba((red: 1.0, green: 0.55, blue: 0.2, alpha: 1.0)))),
-            ],
+      ],
+    },
+    {
+      after = 14,
+      actions = [
+        narrative_cue(
+          speaker = "Unknown Signal",
+          text = "- vessel this net -",
+          accent = linear_rgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
         ),
-    ],
-)),
+      ],
+    },
+  ],
+)
 ```
 
 <details class="explain">
@@ -796,7 +837,7 @@ action list; it REPORTS, and the handlers that answer live beside it:
   and carries only the catch-up: what the beats that never played would have
   left behind - the actors spawned, moved or destroyed, the variables latched.
 
-Filter both with [`Cinematic((key: "..."))`](../filters/#cinematic), or a
+Filter both with [`cinematic(key = "...")`](../filters/#cinematic), or a
 scenario with two scenes answers the wrong one. A filter naming a key no
 `Cinematic` plays is a lint Error, and a lint error refuses the scenario at
 load.
@@ -834,8 +875,8 @@ started.
 
 End a running scene now, from the scenario rather than from the player.
 
-```ron
-CancelCinematic((key: "strike_approach")),
+```nova
+cancel_cinematic(key = "strike_approach")
 ```
 
 <details class="explain">
@@ -856,14 +897,14 @@ leave. Cancelling a key that is not running is a quiet no-op.
 The shot's title card: where this is, when it is, and one line about it. Fades
 in top-left, holds, fades out.
 
-```ron
-CinematicTitle((
-    corner: TopLeft,
-    location: "SECTOR M, THE RINGS OF SATURN",
-    date: "Y0",
-    note: "The EWI carrier Meridian: a refinery that moves to the ice.",
-    seconds: 9.0,
-)),
+```nova
+cinematic_title(
+  corner = top_left,
+  location = "SECTOR M, THE RINGS OF SATURN",
+  date = "Y0",
+  note = "The EWI carrier Meridian: a refinery that moves to the ice.",
+  seconds = 9,
+)
 ```
 
 <details class="explain">
@@ -905,9 +946,9 @@ Declare the scenario's win or lose: the gold VICTORY / red DEFEAT banner,
 an optional message, and buttons - and it freezes the simulation behind it
 exactly like the pause menu until it clears.
 
-```ron
-Outcome((outcome: Defeat, message: Some("The cutter is lost."))),
-NextScenario((scenario_id: "the_wreck", linger: true)),
+```nova
+outcome(kind = defeat, message = "The cutter is lost.")
+next_scenario(scenario_id = "the_wreck", linger = true)
 ```
 
 <details class="explain">
@@ -916,7 +957,7 @@ NextScenario((scenario_id: "the_wreck", linger: true)),
 | field | type | default | meaning |
 |---|---|---|---|
 | `outcome` | kind | required | `Victory` or `Defeat` |
-| `message` | `Option` string | `None` | the line under the banner; strict RON `Some("...")` |
+| `message` | `Option` string | `None` | the line under the banner, such as `"..."` |
 | `auto_advance_secs` | `Option` number | `None` | timed banner: advance the queued LINGERING switch after this many REAL seconds (the player can still click sooner); cap 300 s; meaningless without a lingering switch queued |
 
 PRESENTATION ONLY: compose the consequence beside it. Queue a lingering
@@ -933,8 +974,8 @@ the same frame and SWALLOWS the banner (lint warns on that composition).
 Queue a switch to another scenario by id - a hard cut, a delayed cut, or a
 modal hold behind the outcome overlay.
 
-```ron
-NextScenario((scenario_id: "the_wreck", linger: true)),
+```nova
+next_scenario(scenario_id = "the_wreck", linger = true)
 ```
 
 <details class="explain">
@@ -943,7 +984,7 @@ NextScenario((scenario_id: "the_wreck", linger: true)),
 Three gears:
 
 - **Hard cut** - `linger: false`, no delay: switches on the next sync.
-- **Delayed cut** - `linger: false, delay: Some(4.0)`: the world keeps
+- **Delayed cut** - `linger = false, delay = 4`: the world keeps
   playing for the delay (a story line can land), then cuts. Ticks on
   pause-frozen time; Enter skips the wait.
 - **Modal hold** - `linger: true`: waits for the scenario-advance input
@@ -968,8 +1009,8 @@ A menu backdrop may not author `NextScenario` (lint Error): it reports with
 Report that a menu backdrop's act is finished. The menu holds the shot for
 one second, then cuts to the next backdrop in its rotation.
 
-```ron
-BackdropDone(()),
+```nova
+backdrop_done(())
 ```
 
 <details class="explain">
@@ -1001,10 +1042,10 @@ One action per capability: `SetShipCapabilityStop`, `SetShipCapabilityGoto`,
 `SetShipCapabilityPointDefense`. All six take the same two fields. The ship's
 seventh capability, `dock_enabled`, is authored at spawn and has no action.
 
-```ron
-SetShipCapabilityGoto((id: "player_spaceship", enabled: true)),
+```nova
+set_ship_capability_goto(id = "player_spaceship", enabled = true)
 // The battery answers a salvo by itself - until this takes it away.
-SetShipCapabilityPointDefense((id: "player_spaceship", enabled: false)),
+set_ship_capability_point_defense(id = "player_spaceship", enabled = false)
 ```
 
 <details class="explain">
@@ -1030,8 +1071,8 @@ actions are its runtime mirror.
 Overwrite a scoped ship's side at runtime - the neutral-until-provoked
 primitive: spawn a bystander `Neutral`, flip it `Enemy` on a trigger.
 
-```ron
-SetAllegiance((id: "magpie", allegiance: Enemy)),
+```nova
+set_allegiance(id = "magpie", allegiance = enemy)
 ```
 
 <details class="explain">
@@ -1081,13 +1122,13 @@ Fly an ordered ship to a mark and report when it gets there. The ship's own
 GOTO maneuver, so it accelerates, coasts and arrives on its authored thrust -
 this is the cinematic approach, not a teleport.
 
-```ron
-MoveShipTo((
-    order: "close_the_gap",
-    ship: "warship",
-    position: (0.0, 0.0, -1200.0),
-    arrival_standoff: Some(60.0),
-)),
+```nova
+move_ship_to(
+  order = "close_the_gap",
+  ship = "warship",
+  position = (0, 0, -1200),
+  arrival_standoff = 60,
+)
 ```
 
 <details class="explain">
@@ -1098,7 +1139,7 @@ MoveShipTo((
 | `order` | string | required | the key this order's completion is reported under; an empty key is a lint Error |
 | `ship` | string | required | scoped `None`- or AI-controller ship root; a dangling or player-driven id is a lint Error |
 | `position` | meters `(x, y, z)` | required | the mark to fly to, in world coordinates |
-| `arrival_standoff` | `Option` meters | `None` | the margin to leave between the ship's own hull and the mark; `Some(0.0)` parks the hull's face on it |
+| `arrival_standoff` | `Option` meters | `None` | the margin to leave between the ship's own hull and the mark; `0` parks the hull's face on it |
 
 Completes when the ship's autopilot lets go - it is inside the standoff and
 settled - and fires
@@ -1125,13 +1166,13 @@ Turn an ordered ship's whole hull onto a point and HOLD it there. Rotation
 only - no autopilot, so no drive ever burns for translation and the ship keeps
 whatever velocity it had.
 
-```ron
-ForceAlign((
-    order: "bore_on_target",
-    ship: "warship",
-    look_at: (0.0, 0.0, 0.0),
-    tolerance_degrees: 1.5,
-)),
+```nova
+force_align(
+  order = "bore_on_target",
+  ship = "warship",
+  look_at = (0, 0, 0),
+  tolerance_degrees = 1.5,
+)
 ```
 
 <details class="explain">
@@ -1163,8 +1204,8 @@ Brake an ordered ship with the real STOP maneuver - the same
 flip-retrograde-and-burn the player's X key runs, so it costs fuel and time,
 visibly.
 
-```ron
-StopShip((order: "hold_here", ship: "warship")),
+```nova
+stop_ship(order = "hold_here", ship = "warship")
 ```
 
 <details class="explain">
@@ -1192,16 +1233,12 @@ Fly ONE loop of an authored waypoint route: the ship visits each mark in
 order, returns to the first one, and reports. This is the sweep-and-come-back
 beat - not a standing assignment.
 
-```ron
-PatrolShip((
-    order: "sweep_the_belt",
-    ship: "picket",
-    waypoints: [
-        (0.0, 0.0, -800.0),
-        (900.0, 0.0, -800.0),
-        (900.0, 0.0, 0.0),
-    ],
-)),
+```nova
+patrol_ship(
+  order = "sweep_the_belt",
+  ship = "picket",
+  waypoints = [(0, 0, -800), (900, 0, -800), (900, 0, 0)],
+)
 ```
 
 <details class="explain">
@@ -1230,9 +1267,9 @@ the routine it returns to when nothing is happening.
 Put a ship in a stable ring around a gravity well and hold it there. The
 ship's own ORBIT maneuver, so it aligns, burns into the band, and stays.
 
-```ron
-OrbitShip((order: "take_the_ring", ship: "surveyor", well: Authored("planetoid"))),
-OrbitShip((order: "park", ship: "surveyor", well: NearestToShip)),
+```nova
+orbit_ship(order = "take_the_ring", ship = "surveyor", well = authored("planetoid"))
+orbit_ship(order = "park", ship = "surveyor", well = nearest_to_ship)
 ```
 
 <details class="explain">
@@ -1242,7 +1279,7 @@ OrbitShip((order: "park", ship: "surveyor", well: NearestToShip)),
 |---|---|---|---|
 | `order` | string | required | the key this order's completion is reported under |
 | `ship` | string | required | scoped `None`- or AI-controller ship root |
-| `well` | `Authored(id)` or `NearestToShip` | required | `Authored` names one gravity-well object this scenario spawned; a dangling id is a lint Error. `NearestToShip` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the order engages, else the one whose surface is nearest, streamed wells included. The ring can still cross a neighbouring world. An order resumed after an interruption picks again and can take another well |
+| `well` | `authored(id)` or `nearest_to_ship` | required | `authored` names one gravity-well object this scenario spawned; a dangling id is a lint Error. `nearest_to_ship` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the order engages, else the one whose surface is nearest, streamed wells included. The ring can still cross a neighbouring world. An order resumed after an interruption picks again and can take another well |
 
 Completes with `kind: Orbit` the moment the ring is ESTABLISHED - the ship is
 in the band and holding - and then keeps holding it, the same way
@@ -1265,8 +1302,8 @@ goes back to the ship. It does not pick the well up again if it reloads.
 Release a ship's helm. The counterpart to the five orders above: whatever the
 ship was told, it is no longer being told it.
 
-```ron
-ClearShipOrder((ship: "warship")),
+```nova
+clear_ship_order(ship = "warship")
 ```
 
 <details class="explain">
@@ -1296,8 +1333,8 @@ frame, with no maneuver flown and no fuel spent.
 NOT a helm order. It installs nothing, reports nothing, cancels nothing, and
 it is the one stop a PLAYER hull accepts.
 
-```ron
-ZeroShipMotion((id: "kaveri")),
+```nova
+zero_ship_motion(id = "kaveri")
 ```
 
 <details class="explain">
@@ -1338,8 +1375,8 @@ frame.
 
 Fire one named [railgun](../sections/#railgun) section of a scripted ship.
 
-```ron
-ForceRailgunFire((ship: "warship", section: "spinal")),
+```nova
+force_railgun_fire(ship = "warship", section = "spinal")
 ```
 
 <details class="explain">
@@ -1367,8 +1404,8 @@ second shell with a second action.
 Launch one named [torpedo bay](../sections/#torpedo) of a scripted ship at one
 named target.
 
-```ron
-ForceTorpedoFire((ship: "battery_west", section: "bay", target: "patrol_ship")),
+```nova
+force_torpedo_fire(ship = "battery_west", section = "bay", target = "patrol_ship")
 ```
 
 <details class="explain">
@@ -1396,9 +1433,9 @@ is mid-respawn. The order is one shot, like the railgun's.
 Suspend (or restore) the finite magazine on every weapon of a scoped ship, so
 a training range or a set-piece is not decided by a reload.
 
-```ron
-SetInfiniteAmmo((id: "player_spaceship", enabled: true)),
-SetInfiniteAmmo((id: "player_spaceship", enabled: false)),
+```nova
+set_infinite_ammo(id = "player_spaceship", enabled = true)
+set_infinite_ammo(id = "player_spaceship", enabled = false)
 ```
 
 <details class="explain">
@@ -1431,9 +1468,9 @@ it, in either direction.
 
 Top a scoped ship's finite magazines back up without changing how they work.
 
-```ron
-RefillAmmo((id: "player_spaceship")),                          // every weapon
-RefillAmmo((id: "player_spaceship", section: Some("turret_dorsal"))), // just one
+```nova
+refill_ammo(id = "player_spaceship")                            // every weapon
+refill_ammo(id = "player_spaceship", section = "turret_dorsal")  // just one
 ```
 
 <details class="explain">
@@ -1442,7 +1479,7 @@ RefillAmmo((id: "player_spaceship", section: Some("turret_dorsal"))), // just on
 | field | type | default | meaning |
 |---|---|---|---|
 | `id` | string | required | scoped ship root; a dangling id is a lint Error |
-| `section` | `Option` string | `None` | one section's authored id, written `Some("...")`; omitted refills every weapon on the ship |
+| `section` | `Option` string | `None` | one section's authored id, written `"..."`; omitted refills every weapon on the ship |
 
 Each magazine returns to its authored capacity and any reload in flight is
 cleared. Weapons with no finite magazine - and any whose magazine is
@@ -1476,9 +1513,9 @@ runtime mirrors.
 Tether an AI ship's combat to a centre and a radius, or release it. Past the
 radius the ship breaks off and comes home.
 
-```ron
-SetAILeash((ship: "picket", leash: Some((center: (0.0, 0.0, -800.0), radius: 2000.0)))),
-SetAILeash((ship: "picket")),   // let it chase freely
+```nova
+set_ai_leash(ship = "picket", leash = { center = (0, 0, -800), radius = 2000 })
+set_ai_leash(ship = "picket")  // let it chase freely
 ```
 
 <details class="explain">
@@ -1487,7 +1524,7 @@ SetAILeash((ship: "picket")),   // let it chase freely
 | field | type | default | meaning |
 |---|---|---|---|
 | `ship` | string | required | scoped AI-controller ship root |
-| `leash` | `Option` leash | `None` | `Some((center: ..., radius: ...))` installs or updates the tether; omitted RELEASES it |
+| `leash` | `Option` leash | `None` | `{ center = ..., radius = ... }` installs or updates the tether; omitted RELEASES it |
 | `leash.center` | meters `(x, y, z)` | required | the anchor the radius is measured from, in world coordinates |
 | `leash.radius` | meters | required | how far from the anchor combat may go; must be positive |
 
@@ -1502,9 +1539,9 @@ not the ship - moving the ship does not move the tether.
 Change how far an AI ship looks for hostiles, or restore the engine's 4 km
 default.
 
-```ron
-SetAIEngageRange((ship: "watchtower", range: Some(16000.0))),
-SetAIEngageRange((ship: "watchtower")),   // back to the default
+```nova
+set_ai_engage_range(ship = "watchtower", range = 16000)
+set_ai_engage_range(ship = "watchtower")  // back to the default
 ```
 
 <details class="explain">
@@ -1513,7 +1550,7 @@ SetAIEngageRange((ship: "watchtower")),   // back to the default
 | field | type | default | meaning |
 |---|---|---|---|
 | `ship` | string | required | scoped AI-controller ship root |
-| `range` | `Option` meters | `None` | `Some(16000.0)` installs or updates the range; omitted RESTORES the default; must be positive |
+| `range` | `Option` meters | `None` | `16000` installs or updates the range; omitted RESTORES the default; must be positive |
 
 Wide is a long-watch emplacement that wakes for targets parked outside
 everyone else's detection. Short is a ship that ignores a brawl next door.
@@ -1526,9 +1563,9 @@ Narrowing it mid-fight does NOT drop a target it has already acquired.
 Change how close an inbound torpedo gets before an AI ship's guns answer it,
 or restore the engine's 1.5 km default.
 
-```ron
-SetAIPointDefenseRange((ship: "escort", range: Some(600.0))),
-SetAIPointDefenseRange((ship: "escort")),   // back to the default
+```nova
+set_ai_point_defense_range(ship = "escort", range = 600)
+set_ai_point_defense_range(ship = "escort")  // back to the default
 ```
 
 <details class="explain">
@@ -1537,7 +1574,7 @@ SetAIPointDefenseRange((ship: "escort")),   // back to the default
 | field | type | default | meaning |
 |---|---|---|---|
 | `ship` | string | required | scoped AI-controller ship root |
-| `range` | `Option` meters | `None` | `Some(600.0)` installs or updates the range; omitted RESTORES the default; must be positive |
+| `range` | `Option` meters | `None` | `600` installs or updates the range; omitted RESTORES the default; must be positive |
 
 Short stages the intercept close in, where the player can see it. Past the
 turret's own ~1.8 km reach it only wastes the opening shots, so authoring
@@ -1545,39 +1582,14 @@ wider than the guns can shoot buys nothing.
 
 </details>
 
-### SetTradeProfile
-
-Give a generated AI trader the [trade profile](../trade-profiles/) it runs on
-its station visits, or take it away.
-
-```ron
-SetTradeProfile((ship: "sector_1_0_0_cluster_1_0_0_hull_2", profile: Some("base/ore_hauler"))),
-SetTradeProfile((ship: "sector_1_0_0_cluster_1_0_0_hull_2")),   // no further visits
-```
-
-<details class="explain">
-<summary>Show explanation</summary>
-
-| field | type | default | meaning |
-|---|---|---|---|
-| `ship` | string | required | scoped AI ship root with a trade market: a generated trader, never a station |
-| `profile` | `Option` profile id | `None` | `Some("id")` sets the profile its next visit runs; omitted takes it away |
-
-A visit already under way keeps the profile it started with. An unknown
-profile id or a ship that is not AI-driven fails lint. At run time a station,
-a ship without a trade market or an unknown profile is refused with an error
-in the log, and nothing changes.
-
-</details>
-
 ### GrantCredits
 
 Grant credits to one ship or station, or charge it.
 
-```ron
-GrantCredits((ship: "player", amount: 500)),    // grant 500 cr
-GrantCredits((ship: "player", amount: -200)),   // charge 200 cr
-GrantCredits((ship: "$other_id", amount: 50)),  // under OnJobHandedIn: the hull that handed the job in
+```nova
+grant_credits(ship = "player", amount = 500)    // grant 500 cr
+grant_credits(ship = "player", amount = -200)   // charge 200 cr
+grant_credits(ship = "$other_id", amount = 50)  // under on OnJobHandedIn: the hull that handed the job in
 ```
 
 <details class="explain">
@@ -1615,8 +1627,8 @@ binding fail lint.
 
 Put items into the cargo of one ship or station.
 
-```ron
-GiveItems((ship: "player", item: "IronOre", count: 4)),
+```nova
+give_items(ship = "player", item = "base/IronOre", count = 4)
 ```
 
 <details class="explain">
@@ -1650,8 +1662,8 @@ that is neither a ship nor a station fail lint, then load.
 Take items out of the cargo of one ship or station. The items are gone;
 nothing drops into the world.
 
-```ron
-TakeItems((ship: "player", item: "IronOre", count: 4)),
+```nova
+take_items(ship = "player", item = "base/IronOre", count = 4)
 ```
 
 <details class="explain">
@@ -1681,12 +1693,16 @@ authoring faults fail lint, then load.
 
 Post one procurement on the job board of a station of a generated world.
 
-```ron
-(
-    name: OnDocked,
-    once: true,
-    actions: [PostJob((station: "$id", key: "ore_run", item: "IronOre", count: 4, reward_cr: 250))],
-),
+```nova
+on OnDocked once {
+  post_job(
+    station = "$id",
+    key = "ore_run",
+    item = "base/IronOre",
+    count = 4,
+    reward_cr = 250,
+  )
+}
 ```
 
 <details class="explain">
@@ -1716,17 +1732,11 @@ job's id is `<station id>#<key>`. The four
 [job events](../events/#job-events) report the job like any other, with
 `event.post_key` equal to the key, so one filter finds it:
 
-```ron
-(
-    name: OnJobHandedIn,
-    filters: [
-        Expression((Equal(
-            Term(Factor(Event("post_key"))),
-            Term(Factor(Literal(String("ore_run")))),
-        ))),
-    ],
-    actions: [NarrativeCue((speaker: "Dockmaster", text: "That ore keeps us running."))],
-),
+```nova
+on OnJobHandedIn {
+  filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("ore_run"))))))
+  narrative_cue(speaker = "Dockmaster", text = "That ore keeps us running.")
+}
 ```
 
 A station uses a key once in a run. An action that cannot run posts nothing,
@@ -1751,11 +1761,10 @@ mod defines, and a `PostJob` in a scenario with no generated `world`.
 Set the relation one civilization of a generated world holds with the
 player: `Ally`, `Neutral` or `Enemy`.
 
-```ron
-(
-    name: OnDocked,
-    actions: [SetRelation((body: "$id", relation: Enemy))],
-),
+```nova
+on OnDocked {
+  set_relation(body = "$id", relation = enemy)
+}
 ```
 
 <details class="explain">
@@ -1806,11 +1815,8 @@ payload), and a `SetRelation` in a scenario with no generated `world`.
 
 Start a keyed scenario timer. Starting an existing key restarts its deadline.
 
-```ron
-TimerStart((
-    key: "orbit_hold",
-    seconds: Term(Factor(Literal(Number(8.0)))),
-)),
+```nova
+timer_start(key = "orbit_hold", seconds = term(factor(literal(number(8)))))
 ```
 
 <details class="explain">
@@ -1838,8 +1844,8 @@ waits for later is a [`Sequence`](#sequence) instead.
 
 Cancel a running timer. A missing key is a no-op.
 
-```ron
-TimerCancel((key: "orbit_hold")),
+```nova
+timer_cancel(key = "orbit_hold")
 ```
 
 ### VariableSet
@@ -1849,11 +1855,11 @@ the write half of the whole
 [variable vocabulary](../expressions/). Re-evaluated per event, so
 `n = n + 1` accumulates.
 
-```ron
-VariableSet((
-    key: "asteroids_destroyed",
-    expression: Add(Factor(Name("asteroids_destroyed")), Term(Factor(Literal(Number(1.0))))),
-)),
+```nova
+variable_set(
+  key = "asteroids_destroyed",
+  expression = add(factor(name("asteroids_destroyed")), term(factor(literal(number(1))))),
+)
 ```
 
 <details class="explain">
@@ -1876,8 +1882,8 @@ filter holds its condition. See
 Log a line (debug builds; run with `--features dev` while iterating). No
 game effect - sprinkle these to watch handlers fire.
 
-```ron
-DebugMessage((message: "gate 3 armed")),
+```nova
+debug_message(message = "gate 3 armed")
 ```
 
 <details class="explain">
@@ -1896,10 +1902,14 @@ DebugMessage((message: "gate 3 armed")),
 Pin the scenario camera at a pose (drops free-fly control; the pose is
 re-enforced every frame).
 
-```ron
-SetCamera((position: (0.0, 300.0, 800.0), look_at: (0.0, 0.0, 0.0))),
+```nova
+set_camera(position = (0, 300, 800), look_at = (0, 0, 0))
 // The same pose as a MOVE rather than a cut.
-SetCamera((position: (0.0, 300.0, 800.0), look_at: (0.0, 0.0, 0.0), blend: Some((seconds: 4.0)))),
+set_camera(
+  position = (0, 300, 800),
+  look_at = (0, 0, 0),
+  blend = { seconds = 4, easing = smooth },
+)
 ```
 
 <details class="explain">
@@ -1909,13 +1919,13 @@ SetCamera((position: (0.0, 300.0, 800.0), look_at: (0.0, 0.0, 0.0), blend: Some(
 |---|---|---|---|
 | `position` | 3-tuple | required | world camera position, meters |
 | `look_at` | 3-tuple | required | world point to face, meters (up is +Y) |
-| `blend` | `Option` blend | `None` | omitted is a CUT; `Some((seconds: 4.0))` moves the camera there over four seconds |
+| `blend` | `Option` blend | `None` | omitted is a CUT; `{ seconds = 4 }` moves the camera there over four seconds |
 
 **Blends.** A blend rides on top of the pose, so a blend onto an anchored shot
 keeps tracking its subject all the way in. `seconds` is how long the move takes;
 `easing` is how those seconds are spent - omitted is `Smooth`, and `Linear` is
 the special case that wants to look like a rig on a rail
-(`Some((seconds: 4.0, easing: Linear))`). A pose authored as a cut also REMOVES
+(`{ seconds = 4, easing = linear }`). A pose authored as a cut also REMOVES
 any blend still running, or the cut would be swallowed by the move it was meant
 to interrupt.
 
@@ -1930,11 +1940,21 @@ Ride the camera on a scenario object at a fixed offset, facing what you name.
 The shot follows the object every frame, so a cinematic can hold the player's
 own ship in frame while they are still flying it.
 
-```ron
+```nova
 // Over the player's shoulder, watching the carrier come apart.
-SetCameraAnchor((anchor: "cutter", offset: (140.0, 55.0, -195.0), frame: World, look_at: Point((-1000.0, 0.0, 2500.0)))),
+set_camera_anchor(
+  anchor = "cutter",
+  offset = (140, 55, -195),
+  frame = world,
+  look_at = point((-1000, 0, 2500)),
+)
 // Riding the hull, watching whatever is coming.
-SetCameraAnchor((anchor: "cutter", offset: (-165.0, 30.0, 70.0), look_at: Object("warship"))),
+set_camera_anchor(
+  anchor = "cutter",
+  offset = (-165, 30, 70),
+  frame = local,
+  look_at = object("warship"),
+)
 ```
 
 <details class="explain">
@@ -1945,7 +1965,7 @@ SetCameraAnchor((anchor: "cutter", offset: (-165.0, 30.0, 70.0), look_at: Object
 | `anchor` | object id | required | the scoped object the camera rides |
 | `offset` | 3-tuple | required | where the camera sits relative to it, meters |
 | `frame` | `Local` \| `World` | `Local` | whether `offset` turns with the anchor's hull or stays on world axes |
-| `look_at` | `Anchor` \| `Point((x,y,z))` \| `Object("id")` | `Anchor` | what the shot faces |
+| `look_at` | `anchor` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the shot faces |
 | `blend` | `Option` blend | `None` | omitted is a CUT; see [`SetCamera`](#setcamera) for the move
 
 `Local` composes the same shot whatever heading the anchor is on - an
@@ -1973,8 +1993,8 @@ nothing warns and leaves the camera alone.
 Drop every scripted camera override and hand the view back to the player's
 normal chase rig.
 
-```ron
-ReleaseCamera(()),
+```nova
+release_camera(())
 ```
 
 <details class="explain">
@@ -1995,8 +2015,8 @@ resume player control.
 Block human flight, look, targeting, combat-stance, and weapon input while the
 simulation and scripted scene continue.
 
-```ron
-SuspendPlayerControl(()),
+```nova
+suspend_player_control(())
 ```
 
 <details class="explain">
@@ -2018,8 +2038,8 @@ but authored content should still pair each interval with
 
 Restore human gameplay input after an explicit suspension.
 
-```ron
-ResumePlayerControl(()),
+```nova
+resume_player_control(())
 ```
 
 <details class="explain">
@@ -2035,8 +2055,8 @@ No fields. Repeated resume is harmless. This is input-only: pair it with
 Capture the primary window to a PNG. A dev tool - pair `SetCamera` + settle
 frames + `Screenshot` to script a framed shot.
 
-```ron
-Screenshot((path: "shots/my_scene.png")),
+```nova
+screenshot(path = "shots/my_scene.png")
 ```
 
 <details class="explain">
@@ -2055,8 +2075,8 @@ directories are created.
 
 Swap the scenario's skybox mid-scenario.
 
-```ron
-SetSkybox((cubemap: "self://textures/nebula.png", brightness: Some(700.0))),
+```nova
+set_skybox(cubemap = "self://textures/nebula.png", brightness = 700)
 ```
 
 <details class="explain">

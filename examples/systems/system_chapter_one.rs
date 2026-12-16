@@ -74,7 +74,7 @@ use nova_protocol::{
 
 /// The shipped chapter this range flies.
 #[cfg(feature = "debug")]
-const CHAPTER: &str = "season_one_chapter_one";
+const CHAPTER: &str = "base/season_one_chapter_one";
 
 /// The two hulls, by the scenario ids the chapter's own handlers name them by.
 #[cfg(feature = "debug")]

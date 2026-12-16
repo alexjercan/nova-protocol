@@ -250,7 +250,7 @@ mod tests {
             &[
                 BenchEvent::RunStart {
                     target: crate::game::PlayTarget::Scenario(crate::game::ScenarioTarget::File(
-                        "slingshot.content.ron".into(),
+                        "slingshot.nova".into(),
                     )),
                     agent: "pi-gpt-5.6-sol-medium".into(),
                     goal: "Reach EXIT".into(),

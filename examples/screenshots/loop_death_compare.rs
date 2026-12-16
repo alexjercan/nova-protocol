@@ -60,6 +60,13 @@ fn main() -> bevy::app::AppExit {
 fn plate_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_plate);
     app.add_systems(Update, pin_plate);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 fn load_plate(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
@@ -78,9 +85,6 @@ fn plate(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             controller: SpaceshipController::None,
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: plate_sections(sections),
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.0),
-                },
                 ..default()
             }),
             ..default()
@@ -113,7 +117,7 @@ fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
     let mut hull = vec![section(
         sections,
         "core",
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::ZERO,
     )];
     for x in -1..=1 {
@@ -124,7 +128,7 @@ fn plate_sections(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
             hull.push(section(
                 sections,
                 &format!("cell_{}_{}", x + 1, z + 1),
-                "light_hull_section",
+                "base/light_hull_section",
                 Vec3::new(x as f32, 0.0, z as f32),
             ));
         }

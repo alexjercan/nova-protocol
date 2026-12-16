@@ -28,10 +28,9 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart,
-    CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GameTradeProfiles,
-    GoalProgress, GoalRecord, JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RunCheats, ShipCredits,
-    StationMarker, StationVisits, UnsettledBody,
+    CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GoalProgress, GoalRecord,
+    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
+    PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
 use nova_hud::prelude::capture_comms_display;
 use nova_scenario::prelude::{
@@ -39,7 +38,7 @@ use nova_scenario::prelude::{
     GameStartRoles, OpenWorldSession, OwnedHullIdAllocator, ResumedScenario, ResumedSpaceship,
     ResumedStationControl, SavedScenario, ShipDesignSource, StartRoleDesignId,
 };
-use nova_ship::prelude::{CameraView, ResumedCameraView};
+use nova_ship::prelude::{CameraView, GameSections, ResumedCameraView};
 use nova_world::prelude::{
     snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
     WorldClock, WorldConfig,
@@ -47,14 +46,16 @@ use nova_world::prelude::{
 
 use super::{
     check_saved_assignments, check_saved_controls, check_saved_encounters, check_saved_fleet,
-    check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
-    check_saved_research, check_saved_stock, check_saved_visits,
+    check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_rcs, check_saved_research,
+    check_saved_stock, check_saved_visits,
+    collider_queries::freeze_collider_queries,
     combat::freeze_combat,
     contacts::freeze_contacts,
     controls::freeze_controls,
     dock_forecasts::freeze_dock_forecasts,
     fleet_orders::freeze_fleet_orders,
     interface::freeze_interface,
+    section_codes::{check_section_codes, freeze_section_codes},
     ship_legs::freeze_ship_legs,
     ship_orders::freeze_ship_orders,
     transients::{freeze_transients, hold_resumed_transients},
@@ -357,6 +358,7 @@ pub fn resume_world(
         ship_legs,
         dock_forecasts,
         contacts,
+        collider_queries,
         rng,
         scenario,
         chart,
@@ -373,6 +375,7 @@ pub fn resume_world(
         cheats,
         music,
         interface,
+        hull_section_codes,
         ..
     } = state;
     world.insert_resource(WorldSaveSession::opened(folder, lock, header));
@@ -424,10 +427,10 @@ pub fn resume_world(
             player.fleet_orders,
             (ship_orders, ship_legs),
             combat,
-            (dock_forecasts, contacts),
+            (dock_forecasts, contacts, collider_queries),
         ),
         rng,
-        (music, interface, player.view.handback),
+        (music, interface, player.view.handback, hull_section_codes),
     );
 }
 
@@ -630,34 +633,40 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let ship_orders = freeze_ship_orders(world)?;
             let dock_forecasts = freeze_dock_forecasts(world, &indices)?;
             let contacts = freeze_contacts(world, &indices)?;
+            let collider_queries = freeze_collider_queries(world, &indices)?;
             let ship_legs = freeze_ship_legs(world, &indices)?;
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
             let interface = freeze_interface(world, player)?;
+            let hull_section_codes = freeze_section_codes(world)?;
             Ok((
                 sectors,
                 transients,
-                (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
+                (
+                    combat,
+                    (ship_orders, ship_legs),
+                    (dock_forecasts, contacts, collider_queries),
+                ),
                 scenario,
                 ship,
                 fleet,
                 controls,
                 fleet_orders,
                 view,
-                (music, interface),
+                (music, interface, hull_section_codes),
             ))
         });
     let (
         sectors,
         transients,
-        (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
+        (combat, (ship_orders, ship_legs), (dock_forecasts, contacts, collider_queries)),
         scenario,
         ship,
         fleet,
         controls,
         fleet_orders,
         view,
-        (music, interface),
+        (music, interface, hull_section_codes),
     ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
@@ -802,7 +811,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     let designs = world.resource::<GameShipDesigns>().clone();
-    let profiles = world.resource::<GameTradeProfiles>().clone();
     let hull = match ship.design() {
         ShipDesignSource::Prototype { id, .. } => designs
             .get_design(id)
@@ -844,7 +852,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .collect();
     let chart_summary = SavedChart::of(&chart, &jobs);
 
-    let mut session = world.resource_mut::<WorldSaveSession>();
+    let session = world.resource::<WorldSaveSession>();
     // Set again when the write starts: a snapshot that waits for a writer
     // takes the generation after that writer's.
     let generation = session.generation + 1;
@@ -885,6 +893,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ship_legs,
         dock_forecasts,
         contacts,
+        collider_queries,
         rng,
         scenario,
         chart,
@@ -901,6 +910,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         cheats,
         music,
         interface,
+        hull_section_codes,
     };
     let checked = state
         .player
@@ -941,9 +951,16 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_research(&state, &research, &grants))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
-                .and_then(|()| check_saved_markets(&state, &profiles))
+                .and_then(|()| {
+                    if state.hull_section_codes.is_empty() {
+                        Ok(())
+                    } else {
+                        check_section_codes(&state, &designs, world.resource::<GameSections>())
+                    }
+                })
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })
         });
+    let mut session = world.resource_mut::<WorldSaveSession>();
     if let Err(error) = checked {
         session.wanted = None;
         session.settling_frames = 0;

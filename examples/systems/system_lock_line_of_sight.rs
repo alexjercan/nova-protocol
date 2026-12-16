@@ -354,11 +354,19 @@ fn range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
         vec![
             at(
                 &format!("{prefix}_controller"),
-                "basic_controller_section",
+                "base/basic_controller_section",
                 0.0,
             ),
-            at(&format!("{prefix}_hull"), "reinforced_hull_section", 1.0),
-            at(&format!("{prefix}_thruster"), "basic_thruster_section", 2.0),
+            at(
+                &format!("{prefix}_hull"),
+                "base/reinforced_hull_section",
+                1.0,
+            ),
+            at(
+                &format!("{prefix}_thruster"),
+                "base/basic_thruster_section",
+                2.0,
+            ),
         ]
     };
 
@@ -402,6 +410,7 @@ fn range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: "base/rock".into(),
             radius: ROCK_RADIUS,
             texture: game_assets.asteroid_texture.clone().into(),
             kind: KIND_ROCK.into(),

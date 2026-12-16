@@ -203,11 +203,11 @@ fn view_pose() -> (Vec3, Vec3) {
 }
 
 /// The turret content id every mount is built from.
-const MOUNT_SECTION: &str = PDC_KINETIC_TURRET_SECTION_ID;
+const MOUNT_SECTION: &str = "base/pdc_kinetic_turret_section";
 
 /// The bay content id every tube is built from: the shipped Serpent bay, so the
 /// weave point defense actually has to solve is the shipped one.
-const BAY_SECTION: &str = "torpedo_section";
+const BAY_SECTION: &str = "base/torpedo_section";
 
 /// Where a mount's centre sits above the spine cell it stands on: half a cell
 /// out to that cell's top face, then a quarter for the PDC's own base plate.
@@ -501,13 +501,13 @@ fn battery(sections: &GameSections) -> SpaceshipConfig {
     let computer = count / 2;
     let mut specs = vec![SectionSpec::new(
         "controller",
-        BASIC_CONTROLLER_SECTION_ID,
+        "base/basic_controller_section",
         Vec3::new(cell(computer), 0.0, 0.0),
     )];
     specs.extend((0..count).filter(|&i| i != computer).map(|i| {
         SectionSpec::new(
             format!("spine_{i}"),
-            REINFORCED_HULL_SECTION_ID,
+            "base/reinforced_hull_section",
             Vec3::new(cell(i), 0.0, 0.0),
         )
     }));
@@ -568,7 +568,7 @@ fn launcher(sections: &GameSections) -> SpaceshipConfig {
     let half = (side - 1.0) / 2.0;
     let mut specs = vec![SectionSpec::new(
         "controller",
-        BASIC_CONTROLLER_SECTION_ID,
+        "base/basic_controller_section",
         Vec3::new(-half - 1.0, -half, 0.0),
     )];
     specs.extend(

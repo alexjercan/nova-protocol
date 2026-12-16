@@ -76,7 +76,7 @@ const GUNNER_TURRET: &str = "gunner_turret";
 /// `plate_17` is a wingtip: it is authored at grid (2, 0, 1) with `plate_14` at
 /// (1, 0, 1) its only neighbour, so destroying `plate_14` disconnects exactly
 /// this one plate and nothing else. The shipped hull's own geometry decides
-/// that - see `assets/base/ships/base.content.ron` - and the range asserts the
+/// that - see `assets/base/ships/base.nova` - and the range asserts the
 /// split it got rather than trusting the reading.
 #[cfg(feature = "debug")]
 const PINNED_SECTION: &str = "plate_17";
@@ -207,10 +207,10 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
                 input_mapping: BTreeMap::new(),
             }),
             &[
-                SectionSpec::new(GUNNER_HULL, "reinforced_hull_section", Vec3::ZERO),
+                SectionSpec::new(GUNNER_HULL, "base/reinforced_hull_section", Vec3::ZERO),
                 SectionSpec::new(
                     GUNNER_COMPUTER,
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 // Unlimited: the range holds the trigger down until the
@@ -218,7 +218,7 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
                 // cannot reach it.
                 SectionSpec::new(
                     GUNNER_TURRET,
-                    "pdc_kinetic_turret_section",
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                 )
                 .unlimited(),
@@ -236,6 +236,7 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
 fn derelict(sections: &GameSections) -> SpaceshipConfig {
     let _ = sections;
     SpaceshipConfig {
+        look: ShipLook::styled("base/salvage"),
         design: ShipDesignSource::Inline(dev_fixtures::skiff()),
         controller: SpaceshipController::None,
         allegiance: Some(Allegiance::Neutral),

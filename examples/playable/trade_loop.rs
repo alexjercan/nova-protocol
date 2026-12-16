@@ -76,12 +76,18 @@ const TENDER_HEADING: Quat = Quat::IDENTITY;
 const TRADER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 
 /// What the tender carries at spawn: plates to sell.
-const TENDER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4)];
+const TENDER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4)];
 /// The tender's credits at spawn: enough for Rations, short of two
 /// mechanisms after the plates sell.
 const TENDER_CREDITS: u32 = 100;
+// XXX(merge887): the credits below and in `AFTER_BUY`, `AFTER_SELL` and
+// `REFUSED_PRICE` (8, 120, 248 cr) are master's price-table values. Branch
+// reference pricing quotes anchor x1.04 ask and x0.96 bid (Mechanism anchor
+// 70: about 73 cr ask, so two cost less than 212 cr and Max may not refuse).
+// Recheck every number, and the refusal item, against `PriceQuote::reference`
+// once this compiles. Remove this note when the walk passes.
 /// What the trader carries at spawn.
-const TRADER_STOCK: &[(&str, u32)] = &[("Rations", 10), ("Mechanism", 2)];
+const TRADER_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/Mechanism", 2)];
 /// The trader's credits at spawn: enough to buy the plates.
 const TRADER_CREDITS: u32 = 1_000;
 
@@ -172,6 +178,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
         TENDER_HEADING,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             inventory: ShipInventoryStock::new(
                 TENDER_STOCK.iter().map(|&(id, count)| (id.into(), count)),
@@ -189,6 +196,7 @@ fn trade(game_assets: &GameAssets) -> ScenarioConfig {
         Quat::from_rotation_y(std::f32::consts::PI),
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(spar()),
             allegiance: Some(Allegiance::Neutral),
             inventory: ShipInventoryStock::new(
@@ -234,11 +242,11 @@ struct Ledger {
 #[cfg(feature = "debug")]
 const AFTER_BUY: (Ledger, Ledger) = (
     Ledger {
-        stacks: &[(ItemRoleType::HullPlate.id(), 4), ("Rations", 1)],
+        stacks: &[("base/HullPlate", 4), ("base/Rations", 1)],
         credits: 92,
     },
     Ledger {
-        stacks: &[("Rations", 9), ("Mechanism", 2)],
+        stacks: &[("base/Rations", 9), ("base/Mechanism", 2)],
         credits: 1_008,
     },
 );
@@ -248,14 +256,14 @@ const AFTER_BUY: (Ledger, Ledger) = (
 #[cfg(feature = "debug")]
 const AFTER_SELL: (Ledger, Ledger) = (
     Ledger {
-        stacks: &[("Rations", 1)],
+        stacks: &[("base/Rations", 1)],
         credits: 212,
     },
     Ledger {
         stacks: &[
-            (ItemRoleType::HullPlate.id(), 4),
-            ("Rations", 9),
-            ("Mechanism", 2),
+            ("base/HullPlate", 4),
+            ("base/Rations", 9),
+            ("base/Mechanism", 2),
         ],
         credits: 888,
     },

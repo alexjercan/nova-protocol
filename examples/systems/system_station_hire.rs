@@ -1094,8 +1094,9 @@ mod walk {
             .get::<ShipDesignSections>(hull)
             .expect("a worker for hire has its design");
         let price = worker_hire_fee_cr(
-            &world.resource::<GamePriceTable>().0.stations,
+            &STATION_ECONOMY,
             world.resource::<GameItems>(),
+            world.resource::<GameRecipes>(),
             &design.0,
         );
         (hull, id, u64::from(price))
@@ -2350,11 +2351,10 @@ mod walk {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

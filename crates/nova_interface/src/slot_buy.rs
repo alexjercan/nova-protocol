@@ -49,18 +49,14 @@ pub(crate) struct AddSlotRow {
 
 impl StationsReads<'_, '_> {
     /// The `+` row of every owned station, in station order. A station whose
-    /// next price does not fit in a `u32` of credits has none; so does every
-    /// station without the price table.
+    /// next price does not fit in a `u32` of credits has none.
     pub(crate) fn add_slot_rows(&self) -> Vec<AddSlotRow> {
-        let Some(table) = self.table.as_deref() else {
-            return Vec::new();
-        };
         let player_cr = self.player_cr();
         self.station_slots()
             .into_iter()
             .filter_map(|station| {
                 let slot = station.ledger.slots.len();
-                let price_cr = table.0.stations.next_slot_price_cr(slot)?;
+                let price_cr = STATION_ECONOMY.next_slot_price_cr(slot)?;
                 Some(AddSlotRow {
                     station: station.id.clone(),
                     name: station.name,

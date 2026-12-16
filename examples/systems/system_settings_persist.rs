@@ -153,7 +153,7 @@ fn shipped_app_on(root: &std::path::Path) -> App {
             access: SettingsStoreAccess::ReadWrite,
             root: Some(root.to_path_buf()),
         })
-        .with_startup_scenario(Some(StartupScenario::Id("tutorial".to_string())))
+        .with_startup_scenario(Some(StartupScenario::Id("base/tutorial".to_string())))
         .build();
     // Headless has no winit, so the UI needs a window to lay out in - the same
     // stand-in `system_headless_rebind` spawns.

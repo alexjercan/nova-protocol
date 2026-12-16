@@ -67,7 +67,10 @@ pub fn stamp_large_drives(
     // Refused by NAME rather than stamped crooked. The drive centres below are
     // authored bench positions, not derived ones, so a grid the beam cannot
     // carry is a grid this stamp was never tuned for.
-    let needed = widest(&["capital_thruster_section", "vector_thruster_section"]);
+    let needed = widest(&[
+        "base/capital_thruster_section",
+        "base/vector_thruster_section",
+    ]);
     assert!(
         beam_half_x >= needed,
         "wfc_arena: the stamp bolts drives {needed} cell(s) either side of the keel onto a beam \
@@ -84,17 +87,17 @@ pub fn stamp_large_drives(
 
     let (prototype, length, centres): (&str, f32, Vec<Vec3>) = match seed % 3 {
         0 => (
-            "capital_thruster_section",
+            "base/capital_thruster_section",
             3.0,
             vec![Vec3::new(0.5, 0.0, 0.0)],
         ),
         1 => (
-            "vector_thruster_section",
+            "base/vector_thruster_section",
             2.0,
             vec![Vec3::new(-1.5, 0.0, 0.0), Vec3::new(1.5, 0.0, 0.0)],
         ),
         _ if seed & 1 == 0 => (
-            "vector_thruster_section",
+            "base/vector_thruster_section",
             2.0,
             vec![
                 Vec3::new(-3.5, 0.0, 0.0),
@@ -103,7 +106,7 @@ pub fn stamp_large_drives(
             ],
         ),
         _ => (
-            "vector_thruster_section",
+            "base/vector_thruster_section",
             2.0,
             vec![
                 Vec3::new(-2.5, 0.0, 0.0),
@@ -138,7 +141,7 @@ pub fn stamp_large_drives(
         let x = -(beam_half_x - 0.5) + index as f32;
         hull.sections.push(stamped_section(
             format!("large_drive_support_{index}"),
-            "reinforced_hull_section",
+            "base/reinforced_hull_section",
             Vec3::new(x, 0.0, support_z),
         ));
     }
@@ -192,8 +195,11 @@ mod stamp_tests {
     /// off disk.
     fn catalog_tiles() -> (GameSections, TileSet) {
         let sections = GameSections(nova_authoring::generation::build_section_catalog());
-        let tiles = TileSet::build(&sections, &WfcPlan::standard_hull())
-            .expect("the standard plan reads against the shipped catalog");
+        let tiles = TileSet::build(
+            &sections,
+            &WfcPlan::standard_hull(&sections).expect("standard hull catalog"),
+        )
+        .expect("the standard plan reads against the shipped catalog");
         (sections, tiles)
     }
 
@@ -201,9 +207,9 @@ mod stamp_tests {
     fn arena_stamps_one_capital_or_two_to_three_vector_drives() {
         let (sections, tiles) = catalog_tiles();
         for (seed, prototype, count) in [
-            (0, "capital_thruster_section", 1),
-            (1, "vector_thruster_section", 2),
-            (2, "vector_thruster_section", 3),
+            (0, "base/capital_thruster_section", 1),
+            (1, "base/vector_thruster_section", 2),
+            (2, "base/vector_thruster_section", 3),
         ] {
             let mut hull = ShipDesign::default();
             stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
@@ -237,12 +243,12 @@ mod stamp_tests {
     #[test]
     fn the_stamp_moves_its_beam_when_the_plan_retunes_the_grid() {
         let sections = GameSections(nova_authoring::generation::build_section_catalog());
-        let mut plan = WfcPlan::standard_hull();
+        let mut plan = WfcPlan::standard_hull(&sections).expect("standard hull catalog");
         plan.grid.half_width = 5;
         plan.grid.length = 13;
         let tiles = TileSet::build(&sections, &plan).expect("the retuned grid reads");
 
-        let mut hull = tiles.hull(0, false, None).expect("the seed collapses");
+        let mut hull = tiles.hull(0).expect("the seed collapses");
         stamp_large_drives(&mut hull, 0, &sections, tiles.grid());
 
         let supports: Vec<&SpaceshipSectionConfig> = hull
@@ -290,12 +296,12 @@ mod stamp_tests {
             sections: vec![
                 stamped_section(
                     "old_support_cell".to_string(),
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(2.5, 0.0, 4.0),
                 ),
                 stamped_section(
                     "outside_drive_face".to_string(),
-                    "reinforced_hull_section",
+                    "base/reinforced_hull_section",
                     Vec3::new(2.5, -2.0, 4.0),
                 ),
             ],
@@ -316,7 +322,7 @@ mod stamp_tests {
     fn seeded_large_drive_stamps_mate_to_generated_sterns() {
         let (sections, tiles) = catalog_tiles();
         for seed in [6, 7, 8, 20_260_829] {
-            let mut hull = tiles.hull(seed, true, None).expect("the seed collapses");
+            let mut hull = tiles.hull(seed).expect("the seed collapses");
             stamp_large_drives(&mut hull, seed, &sections, tiles.grid());
             refuse_unmated_contacts(&hull, &sections);
         }

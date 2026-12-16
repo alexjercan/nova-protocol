@@ -12,6 +12,7 @@ description = "Offline content authoring and validation for Nova Protocol"
 bevy = { version = "0.20.1" }
 # The builders serialize the code-built configs to RON; the walk parses bundle
 # manifests and content files back. serde carries balance_acks.ron's derive.
+proc-macro2 = "1"
 ron = { version = "0.12" }
 serde = { version = "1", features = ["derive"] }
 # The greeble key check reads a glTF binary's JSON chunk for its materials.
@@ -23,6 +24,7 @@ clap = { version = "4.5.48", features = ["derive"] }
 # through - the runtime asset stack owns both, so the tool sits above it.
 nova_input = { path = "../nova_input" }
 nova_assets = { path = "../nova_assets" }
+nova_lang = { path = "../nova_lang" }
 nova_gameplay = { path = "../nova_gameplay" }
 # The section catalog the builders write IS `nova_ship`'s config vocabulary, and
 # `serde` is what lets `gen` serialize it to RON.
@@ -72,6 +74,7 @@ image = { version = "0.25", default-features = false, features = ["webp"] }
 # `generated_wrecks.rs` names a layout request's civilization and role, which
 # `nova_world` owns.
 nova_world = { path = "../nova_world" }
+nova_world_base = { path = "../nova_world_base", features = ["test-support"] }
 
 [lints]
 workspace = true

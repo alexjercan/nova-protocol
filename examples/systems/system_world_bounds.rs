@@ -1,7 +1,7 @@
 //! system_world_bounds: a fixed-seed bounded world, left on purpose.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod, and
-//! starts its `example_bounds` chapter the way the Scenarios list does: the
+//! starts its `example/bounds` chapter the way the Scenarios list does: the
 //! `NewGameScenario` pick and the hand-off to Playing. Then it burns the
 //! player straight out of the 2 km `bounds` sphere and reads what the content
 //! authored for that.
@@ -81,8 +81,8 @@ fn main() -> bevy::app::AppExit {
 #[cfg(feature = "debug")]
 const EXAMPLE_MOD: &str = "example";
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "example_bounds";
-/// The seed and radius `example_bounds` authors.
+const SCENARIO: &str = "example/bounds";
+/// The seed and radius `example/bounds` authors.
 #[cfg(feature = "debug")]
 const SEED: u32 = 1701;
 #[cfg(feature = "debug")]

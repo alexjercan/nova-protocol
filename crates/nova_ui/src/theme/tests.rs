@@ -42,7 +42,7 @@ fn row(hex: &str) -> RowPaint {
     }
 }
 
-/// A theme file is ORDINARY RON content: the `Content::UiTheme` wrapper, the
+/// A theme file is ORDINARY RON content: the `RonAssetType::UiTheme` wrapper, the
 /// enum-tagged colour values, and `deny_unknown_fields` on every struct. Decode
 /// is what a mod author's file goes through, so it is proved on text rather
 /// than on a builder.

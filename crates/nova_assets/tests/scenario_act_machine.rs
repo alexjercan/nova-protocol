@@ -1,7 +1,7 @@
 //! The scenario ACT MACHINE, driven end to end on a synthetic scenario defined
 //! inline in this file. Content is authored here as a RON string with generic
 //! ids (`spaceship_1`, `scenario_1`), parsed through the real
-//! [`Content`](nova_modding::prelude::Content) vocabulary, registered as real
+//! [`ScenarioConfig`](nova_scenario::prelude::ScenarioConfig) shape, registered as real
 //! handlers the way the loader does, and driven with the same event infos the
 //! engine emits. No installed mod is read, so no mod can hold this coverage
 //! hostage.
@@ -33,7 +33,6 @@ use nova_events::prelude::{
     OnUpdateEventInfo,
 };
 use nova_gameplay::prelude::GameObjectives;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 
 /// The fixture: a two-hostile clear with a station, a deferred Victory and a
@@ -43,8 +42,7 @@ use nova_scenario::prelude::*;
 /// Acts: 1 = fighting, 2 = settled. `kills` counts broken hostiles, each
 /// guarded by its own `<id>_down` one-shot; `station_down` is the second win
 /// condition; `win_gate`/`win_said` defer the overlay a beat behind the kill.
-const SCENARIO_RON: &str = r#"[
-    Scenario((
+const SCENARIO_RON: &str = r#"(
         id: "scenario_1",
         name: "Scenario One",
         description: "Synthetic act-machine fixture.",
@@ -70,7 +68,7 @@ const SCENARIO_RON: &str = r#"[
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: Player(()),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -78,15 +76,15 @@ const SCENARIO_RON: &str = r#"[
                     )),
                     SpawnScenarioObject((
                         base: (id: "spaceship_2", name: "Ship Two", position: (0.0, 0.0, -6000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((controller: AI(()), design: Inline((sections: [])), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
+                        kind: Spaceship((controller: AI(()), design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
                     )),
                     SpawnScenarioObject((
                         base: (id: "spaceship_3", name: "Ship Three", position: (0.0, 0.0, -6200.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((controller: AI(()), design: Inline((sections: [])), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
+                        kind: Spaceship((controller: AI(()), design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
                     )),
                     SpawnScenarioObject((
                         base: (id: "station_1", name: "Station One", position: (0.0, 0.0, -9000.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-                        kind: Spaceship((controller: AI(()), design: Inline((sections: [])), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
+                        kind: Spaceship((controller: AI(()), design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))),
                     )),
                 ],
             ),
@@ -170,17 +168,12 @@ const SCENARIO_RON: &str = r#"[
                 ],
             ),
         ],
-    )),
-]"#;
+)"#;
 
 // --- content plumbing -------------------------------------------------------
 
 fn scenario_from(ron_str: &str) -> ScenarioConfig {
-    let items: Vec<Content> = ron::de::from_str(ron_str).expect("content RON parses");
-    items
-        .into_iter()
-        .find_map(Content::into_scenario)
-        .expect("content contains a Scenario")
+    ron::de::from_str(ron_str).expect("scenario RON parses")
 }
 
 fn on_start(scenario: &ScenarioConfig) -> &ScenarioEventConfig {

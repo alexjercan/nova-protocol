@@ -170,6 +170,7 @@ fn rock(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+            design: AsteroidDesignId(format!("base/{}", kind)),
             kind: kind.clone(),
             destroy_sound: Some(AssetRef::from("base/sounds/destroy_rock.wav")),
             radius,
@@ -237,7 +238,7 @@ pub fn belt(texture: &Handle<Image>) -> Vec<ScenarioObjectConfig> {
             &format!("Salvage Rock {}", index + 1),
             position,
             radius,
-            asteroid_kind_at(&salvage_mix, index).expect("the salvage mix has weight"),
+            mix_pick_at(&salvage_mix, index).expect("the salvage mix has weight"),
             texture,
         ));
     }
@@ -247,7 +248,7 @@ pub fn belt(texture: &Handle<Image>) -> Vec<ScenarioObjectConfig> {
             &format!("Belt Rock {}", index + 1),
             position,
             radius,
-            asteroid_kind_at(&ambient_mix, index).expect("the ambient mix has weight"),
+            mix_pick_at(&ambient_mix, index).expect("the ambient mix has weight"),
             texture,
         ));
     }

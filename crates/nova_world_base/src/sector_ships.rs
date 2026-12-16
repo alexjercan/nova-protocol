@@ -45,9 +45,9 @@ use std::collections::BTreeSet;
 use bevy::prelude::{Quat, Vec3};
 use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, MetersPerSecond3};
 use nova_gameplay::prelude::{
-    Allegiance, CivilizationId, ClusterType, Fnv32, GameItems, GameTradeProfiles, ItemCategoryType,
-    ItemDesign, ItemDesignId, ItemRoleType, SeedStream, ShipInventoryStock, ShipRoleType,
-    ShipSizeType, StationAssignment, StationWorkerType, TradeProfileDesignId, TraderMarket,
+    Allegiance, CivilizationId, ClusterType, Fnv32, GameItems, ItemCategoryType, ItemDesign,
+    ItemDesignId, SeedStream, ShipInventoryStock, ShipRoleType, ShipSizeType, StationAssignment,
+    StationWorkerType, TraderMarket,
 };
 use nova_scenario::prelude::{
     AIControllerConfig, ShipDesign, ShipDesignSource, SpaceshipConfig, SpaceshipController,
@@ -63,7 +63,7 @@ use crate::{
     ship_layout::{
         generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
     },
-    ship_parts::{ShipPartFamilyType, ShipPartSnapshot},
+    ship_parts::ShipPartSnapshot,
 };
 
 /// The chance that a cluster's hull after its first belongs to another
@@ -159,7 +159,8 @@ pub enum HullRoleType {
 
 /// Whether `civilization` can build the hull a station `worker` flies: its
 /// advancement builds the worker's role, and a miner's hull has a mining beam
-/// to carry.
+/// to carry under [`ShipMiningType::Required`] ([`ShipPartSnapshot::mining`]),
+/// the request [`plan_ship`] lays the miner out with.
 pub fn worker_buildable(
     parts: &ShipPartSnapshot,
     civilization: &Civilization,
@@ -167,16 +168,11 @@ pub fn worker_buildable(
 ) -> bool {
     let role = worker.role();
     parts
-        .eligible_roles(civilization.id, civilization.advancement)
+        .eligible_roles(civilization.advancement)
         .contains(&role)
         && (worker != StationWorkerType::Miner
             || !parts
-                .eligible(
-                    civilization.id,
-                    role,
-                    ShipPartFamilyType::Mining,
-                    civilization.advancement,
-                )
+                .mining(role, ShipMiningType::Required, civilization.advancement)
                 .is_empty())
 }
 
@@ -230,11 +226,11 @@ pub struct PlannedShip {
 /// hull; [`SectorFault::Generation`] on `role` when the civilization's
 /// advancement builds no role, on `layout` with the failed request when the
 /// layout fails, on `frame` when an intact hull stands at its planetoid's
-/// centre, where it has no outward direction to stand level on, and on
-/// `stock` when its hold cannot fit one unit of its role's lightest item.
-pub fn plan_ship(
+/// centre and on `cargo` when its table is unknown or its stock exceeds the hold.
+pub(crate) fn plan_ship(
     parts: &ShipPartSnapshot,
     items: &GameItems,
+    cargo: crate::layered::CargoInput<'_>,
     civilizations: &CivilizationField,
     seed: u32,
     hull: HullSlot<'_>,
@@ -273,7 +269,7 @@ pub fn plan_ship(
         }
     };
 
-    let buildable = parts.eligible_roles(civilization.id, civilization.advancement);
+    let buildable = parts.eligible_roles(civilization.advancement);
     let weights = civilization.role_weights(hull.environment);
     let roles: Vec<(ShipRoleType, f32)> = ShipRoleType::ALL
         .into_iter()
@@ -334,50 +330,20 @@ pub fn plan_ship(
     };
     let layout = layout.map_err(|failure| refuse("layout", failure.to_string()))?;
 
-    let stock_key = match condition {
-        SectorShipConditionType::Intact => key(b"sector_ship_stock"),
-        SectorShipConditionType::Derelict => key(b"sector_ship_wreck_stock"),
-    };
-    let stock = ship_stock(
-        parts,
-        items,
-        &layout.design,
-        role,
-        condition,
-        civilization.advancement,
-        stock_key,
-    )
-    .ok_or_else(|| {
-        refuse(
-            "stock",
-            format!(
-                "the {} hold cannot fit one unit of its lightest item",
-                role.label()
-            ),
-        )
-    })?;
-    // A miner and a trader start empty and broke: a miner's hold is for the
-    // ore it cuts, and a trader's hold and balance carry its station's goods
-    // and their price, so anything they started with would reach the
-    // station as goods and credits from nothing.
     let carrier = matches!(
         hull.role,
         HullRoleType::Worker(StationWorkerType::Miner | StationWorkerType::Trader)
     );
-    let stock = if carrier {
-        ShipInventoryStock::default()
-    } else {
-        stock
-    };
-    let credits = if carrier {
-        0
-    } else {
-        ship_credits(
-            civilization.advancement,
-            condition,
-            key(b"sector_ship_credits"),
-        )
-    };
+    let (stock, credits, targets) = crate::layered::generated_cargo(
+        cargo,
+        parts,
+        items,
+        &civilization,
+        crate::layered::CargoRole::Ship(role),
+        hull.id,
+        &layout.design,
+        carrier,
+    )?;
 
     let rotation = match condition {
         SectorShipConditionType::Intact => {
@@ -421,7 +387,7 @@ pub fn plan_ship(
     };
 
     let market = (condition == SectorShipConditionType::Intact)
-        .then(|| trader_market(hull.cluster, &civilization, &stock));
+        .then(|| trader_market(hull.cluster, &civilization, targets));
     Ok(PlannedShip {
         rotation,
         clearance: layout.clearance,
@@ -432,6 +398,7 @@ pub fn plan_ship(
         assignment: None,
         spawn: SpaceshipConfig {
             design: ShipDesignSource::Inline(layout.design),
+            look: layout.look,
             controller,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(allegiance),
@@ -444,47 +411,18 @@ pub fn plan_ship(
 }
 
 /// The market a trader of `civilization` keeps in a cluster of type
-/// `cluster`: the civilization's role preference, and `stock`, what the
-/// trader spawns holding, as its target. No trade profile: the generator
-/// draws a ship's profile when it writes the manifest
-/// ([`draw_trade_profile`]), and a station never has one.
+/// `cluster`: its civilization's role preference and cargo targets.
 pub(crate) fn trader_market(
     cluster: ClusterType,
     civilization: &Civilization,
-    stock: &ShipInventoryStock,
+    target: std::collections::BTreeMap<ItemDesignId, u32>,
 ) -> TraderMarket {
     TraderMarket {
         cluster,
         civilization: civilization.id,
         role_preference: civilization.role_preference,
-        target: stock
-            .stacks()
-            .map(|(item, count)| (item.clone(), count))
-            .collect(),
-        profile: None,
+        target,
     }
-}
-
-/// The trade profile the intact generated ship `ship` of `role` visits
-/// stations by in the world of `seed`: drawn by weight among the profiles
-/// that name the role ([`GameTradeProfiles::draw`]), off a stream keyed by
-/// the seed and the ship id alone, so no other draw of the ship moves.
-/// `None` when no profile names the role.
-pub(crate) fn draw_trade_profile(
-    seed: u32,
-    ship: &GeneratedBodyId,
-    role: ShipRoleType,
-    profiles: &GameTradeProfiles,
-) -> Option<TradeProfileDesignId> {
-    let draw = SeedStream::new(
-        Fnv32::new()
-            .write(&seed.to_le_bytes())
-            .write(b"sector_ship_trade_profile")
-            .write(ship.to_string().as_bytes())
-            .finish(),
-    )
-    .unit();
-    profiles.draw(role, draw).map(|profile| profile.id.clone())
 }
 
 /// The seed of one `aspect` of the hull in `slot` of the cluster at `node`.
@@ -580,8 +518,7 @@ pub(crate) fn plan_patrol(
 /// # Panics
 ///
 /// When a section of `design` names no part of `parts`: every generated
-/// design is built from the snapshot it is checked against. When `items`
-/// lacks an item of the role's mix.
+/// design is built from the snapshot it is checked against.
 pub fn ship_stock(
     parts: &ShipPartSnapshot,
     items: &GameItems,
@@ -601,56 +538,34 @@ pub fn ship_stock(
             .find(|part| part.id() == id)
             .unwrap_or_else(|| panic!("generated section '{}' names no part '{id}'", section.id));
         hulls += u64::from(matches!(part.config.kind, SectionKind::Hull(_)));
-        reloads.extend(part.config.kind.reload_item());
+        reloads.extend(part.config.kind.stock_ammo());
     }
     let hold = hulls * u64::from(HULL_SECTION_CARGO_G);
-    let mix: &[(ItemRoleType, f32)] = match role {
-        ShipRoleType::Industrial => &[
-            (ItemRoleType::StoneOre, 2.0),
-            (ItemRoleType::IronOre, 2.0),
-            (ItemRoleType::WaterIce, 2.0),
-            (ItemRoleType::CarbonOre, 2.0),
-            (ItemRoleType::Frame, 3.0),
-            (ItemRoleType::Rations, 1.0),
-        ],
-        ShipRoleType::Civilian => &[
-            (ItemRoleType::Rations, 5.0),
-            (ItemRoleType::Frame, 3.0),
-            (ItemRoleType::WaterIce, 1.0),
-            (ItemRoleType::HullPlate, 1.0),
-            (ItemRoleType::Medkit, 1.0),
-        ],
-        ShipRoleType::Scavenger => &[
-            (ItemRoleType::PdcRound, 2.0),
-            (ItemRoleType::RailSlug, 1.0),
-            (ItemRoleType::Torpedo, 1.0),
-            (ItemRoleType::HullPlate, 3.0),
-            (ItemRoleType::Frame, 3.0),
-            (ItemRoleType::Rations, 1.0),
-        ],
-        ShipRoleType::Armored => &[
-            (ItemRoleType::PdcRound, 3.0),
-            (ItemRoleType::RailSlug, 2.0),
-            (ItemRoleType::Torpedo, 1.0),
-            (ItemRoleType::HullPlate, 3.0),
-            (ItemRoleType::Frame, 2.0),
-            (ItemRoleType::Rations, 1.0),
-        ],
-    };
-    // Ammunition only for the reloading weapons the design mounts: an armed
-    // ship carries no item a weapon of its own cannot draw. Every role keeps
-    // at least `STOCK_STACKS` other items, so the draw below never runs dry.
-    let mix: Vec<(ItemRoleType, f32)> = mix
+    let mut mix: Vec<(&ItemDesignId, f32)> = items
         .iter()
-        .copied()
-        .filter(|(item, _)| item.category() != ItemCategoryType::Ammo || reloads.contains(item))
+        .filter_map(|item| {
+            use ItemCategoryType::{Food, Medical, Parts, Raw, Repair};
+            let weight = match (role, item.category) {
+                (ShipRoleType::Industrial, Raw) => 2.0,
+                (ShipRoleType::Industrial, Parts) => 3.0,
+                (ShipRoleType::Civilian, Food) => 5.0,
+                (ShipRoleType::Civilian, Parts) => 3.0,
+                (ShipRoleType::Civilian, Raw | Medical | Repair) => 1.0,
+                (ShipRoleType::Scavenger | ShipRoleType::Armored, Repair | Parts) => 3.0,
+                (_, Food) => 1.0,
+                _ => return None,
+            };
+            Some((&item.id, weight))
+        })
         .collect();
+    if matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored) {
+        mix.extend(reloads.into_iter().map(|item| (item, 2.0)));
+    }
     let lightest = mix
         .iter()
         .map(|(item, _)| *item)
-        .min_by_key(|item| items.role(*item).mass_g)
-        .expect("every role mixes at least one item");
-    if hold < u64::from(items.role(lightest).mass_g) {
+        .min_by_key(|item| items.design(item).mass_g)?;
+    if hold < u64::from(items.design(lightest).mass_g) {
         return None;
     }
 
@@ -665,7 +580,9 @@ pub fn ship_stock(
     }
     let target = (hold as f64 * f64::from(share)) as u64;
 
-    let kinds = (1 + (stream.unit() * STOCK_STACKS as f32) as usize).min(STOCK_STACKS);
+    let kinds = (1 + (stream.unit() * STOCK_STACKS as f32) as usize)
+        .min(STOCK_STACKS)
+        .min(mix.len());
     let mut left = mix;
     let mut drawn = Vec::with_capacity(kinds);
     for _ in 0..kinds {
@@ -677,7 +594,7 @@ pub fn ship_stock(
     let mut stacks: Vec<(ItemDesignId, u32)> = drawn
         .into_iter()
         .filter_map(|(item, weight)| {
-            let design = items.role(item);
+            let design = items.design(item);
             let portion = (target as f64 * f64::from(weight / total)) as u64;
             let units = portion / u64::from(design.mass_g);
             let units = u32::try_from(units).expect("a generated hold's units fit a u32");
@@ -685,7 +602,7 @@ pub fn ship_stock(
         })
         .collect();
     if stacks.is_empty() {
-        stacks.push((items.role(lightest).id.clone(), 1));
+        stacks.push((lightest.clone(), 1));
     }
     // Both draws are taken whatever the role, so a later rule can read the
     // stream after them without moving on the role.

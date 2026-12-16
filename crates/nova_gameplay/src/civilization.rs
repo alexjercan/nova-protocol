@@ -174,14 +174,16 @@ impl CivilizationHostility {
 ///
 /// The generator puts it on a ship or station root beside the generated
 /// `Name`. A Rename and a station buy take it off, so a hull the player
-/// named reads that name. Never saved: a thaw puts it back from the cell's
-/// regenerated entry while the body still carries the name the generator
-/// gave it, and a station job's body takes it from its standing posting
-/// and its poster. A hire keeps it on the escort it spawns again, but a
-/// Load thaws a hired escort without it. A wreck keeps it: its state reads
-/// apart from its identity.
+/// named reads that name. A sector record does not keep it: a thaw puts it
+/// back from the cell's regenerated entry while the body still carries the
+/// name the generator gave it, and a station job's body takes it from its
+/// standing posting and its poster. A hire keeps it on the escort it spawns
+/// again, and the fleet record keeps it across a Load. A wreck keeps it:
+/// its state reads apart from its identity.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct HullIdentity {
     /// The civilization that built the hull.
     pub civilization: CivilizationId,
@@ -195,6 +197,7 @@ pub struct StationPosterCivilization(pub CivilizationId);
 
 /// What a generated hull was built as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum HullIdentityType {
     /// A ship of a role. A wreck keeps the role it was built for.
     Ship(ShipRoleType),

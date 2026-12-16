@@ -24,6 +24,8 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_input::prelude::InputSource;
@@ -79,9 +81,9 @@ const MECHANISM_ASK: u32 = 124;
 const PRICE: u32 = RECIPE_CREDITS + FRAME_ASK + MECHANISM_ASK;
 
 /// Item ids the recipe names.
-const PANEL: &str = "Panel";
-const MECHANISM: &str = "Mechanism";
-const FRAME: &str = "Frame";
+const PANEL: &str = "base/Panel";
+const MECHANISM: &str = "base/Mechanism";
+const FRAME: &str = "base/Frame";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -121,7 +123,12 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -198,21 +205,31 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "base/basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    REINFORCED_HULL_SECTION_ID,
+                    "base/reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", DOCKING_PORT_SECTION_ID, Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z, Quat::IDENTITY),
+                section(
+                    "port",
+                    "base/docking_port_section",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                ),
+                section(
+                    "drive",
+                    "base/basic_thruster_section",
+                    Vec3::Z,
+                    Quat::IDENTITY,
+                ),
                 section(
                     LOST_PDC,
-                    PDC_KINETIC_TURRET_SECTION_ID,
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.0, 0.75, 0.0),
                     Quat::IDENTITY,
                 ),
@@ -220,7 +237,7 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
                 // against the controller's starboard face.
                 section(
                     KEPT_PDC,
-                    PDC_KINETIC_TURRET_SECTION_ID,
+                    "base/pdc_kinetic_turret_section",
                     Vec3::new(0.75, 0.0, 0.0),
                     Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
                 ),

@@ -119,45 +119,48 @@ pub fn stations(world: &mut World) -> CommandResult {
                 id.clone(),
                 allegiance_label(entity),
                 health_line(entity.get::<Health>()),
-                station_tier(entity).to_string(),
+                station_advancement(entity).to_string(),
                 station_state(entity).to_string(),
             ]
         })
         .collect();
-    CommandResult::ok("stations", CLASS, format!("{} {scope}", stations.len()))
-        .with_rows(table(&["ID", "SIDE", "INTEGRITY", "TIER", "STATE"], rows))
+    CommandResult::ok("stations", CLASS, format!("{} {scope}", stations.len())).with_rows(table(
+        &["ID", "SIDE", "INTEGRITY", "ADVANCEMENT", "STATE"],
+        rows,
+    ))
 }
 
-/// `station <station>`: one station's identity, integrity, craft tier and state.
+/// `station <station>`: one station's identity, integrity, advancement and state.
 pub fn station(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::station(world, id).or_error("station", CLASS)?;
     let id = &lookup::ship_id(world, entity);
     let sections = lookup::sections(world, entity).len();
     let entity = world.entity(entity);
-    let (tier, state) = (station_tier(entity), station_state(entity));
+    let (advancement, state) = (station_advancement(entity), station_state(entity));
     Ok(
-        CommandResult::ok("station", CLASS, format!("{id}: {tier}, {state}")).with_rows(vec![
-            TerminalRow::info(format!("ID ........... {id}")),
-            TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
-            TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
-            TerminalRow::output(format!(
-                "INTEGRITY .... {}",
-                health_line(entity.get::<Health>())
-            )),
-            TerminalRow::output(format!("SECTIONS ..... {sections}")),
-            TerminalRow::output(format!("TIER ......... {tier}")),
-            TerminalRow::output(format!("STATE ........ {state}")),
-        ]),
+        CommandResult::ok("station", CLASS, format!("{id}: {advancement}, {state}")).with_rows(
+            vec![
+                TerminalRow::info(format!("ID ........... {id}")),
+                TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
+                TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
+                TerminalRow::output(format!(
+                    "INTEGRITY .... {}",
+                    health_line(entity.get::<Health>())
+                )),
+                TerminalRow::output(format!("SECTIONS ..... {sections}")),
+                TerminalRow::output(format!("ADVANCEMENT .. {advancement}")),
+                TerminalRow::output(format!("STATE ........ {state}")),
+            ],
+        ),
     )
 }
 
-/// The craft tier of a station, from its advancement.
-fn station_tier(station: EntityRef) -> &'static str {
-    station
-        .get::<StationAdvancement>()
-        .map_or("-", |advancement| {
-            CraftTierType::at_advancement(advancement.0).tag()
-        })
+/// The displayed civilization advancement of a station.
+fn station_advancement(station: EntityRef) -> String {
+    station.get::<StationAdvancement>().map_or_else(
+        || "-".to_string(),
+        |advancement| format!("{:.0}%", advancement.0 * 100.0),
+    )
 }
 
 /// Whose a station is, or that it is dead. A dead station the player owns
@@ -304,8 +307,7 @@ pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
             .collect();
         return CommandResult::ok(NAME, CLASS, format!("{id}: {state}")).with_rows(vec![
             TerminalRow::info(format!("ID ........... {id}")),
-            TerminalRow::output(format!("NAME ......... {}", node.display_name())),
-            TerminalRow::output(format!("TIER ......... {}", node.tier.tag())),
+            TerminalRow::output(format!("NAME ......... {}", node.name)),
             TerminalRow::output(format!("STATE ........ {state}")),
             TerminalRow::output(format!(
                 "UNITS ........ {}",
@@ -316,26 +318,26 @@ pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
         ]);
     }
     let held = tree.iter().filter(|node| research.holds(&node.id)).count();
-    let tier = research.tier(tree).tag();
     let queue: Vec<&str> = research
         .queue
         .iter()
         .map(ResearchNodeDesignId::as_str)
         .collect();
-    let summary = format!("{tier}, {held} of {} held", tree.len());
+    let summary = format!("{held} of {} held", tree.len());
     CommandResult::ok(NAME, CLASS, summary)
         .with_rows(vec![
-            TerminalRow::info(format!("TIER ......... {tier}")),
             TerminalRow::output(format!("HELD ......... {held} of {}", tree.len())),
             TerminalRow::output(format!("QUEUE ........ {}", list_or_dash(&queue))),
         ])
         .and_rows(table(
-            &["ID", "TIER", "UNITS", "STATE"],
+            &["ID", "DEPTH", "UNITS", "STATE"],
             tree.iter()
                 .map(|node| {
                     vec![
                         node.id.to_string(),
-                        node.tier.tag().to_string(),
+                        tree.node_depth(&node.id)
+                            .expect("validated graph")
+                            .to_string(),
                         units_line(tree, research, node),
                         node_state(tree, research, node),
                     ]
@@ -374,9 +376,11 @@ fn units_line(
     node: &ResearchNodeDesign,
 ) -> String {
     let wanted = if research.researchable(tree, &node.id) {
-        research.next_units(tree, &node.id).unwrap_or(node.units)
+        research
+            .next_units(tree, &node.id)
+            .unwrap_or_else(|| node.total_units())
     } else {
-        node.units
+        node.total_units()
     };
     format!("{}/{wanted}", research.units_of(tree, &node.id))
 }
@@ -404,8 +408,8 @@ pub fn encounters(world: &mut World) -> CommandResult {
         .map(|design| {
             let kind = match design.kind {
                 EncounterType::Hail { .. } => "hail",
-                EncounterType::Ambush => "ambush",
-                EncounterType::Derelict => "derelict",
+                EncounterType::Ambush(_) => "ambush",
+                EncounterType::Derelict(_) => "derelict",
             };
             let state = match live {
                 Some(live) if live.design == design.id => "live",

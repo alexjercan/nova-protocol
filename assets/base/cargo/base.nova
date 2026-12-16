@@ -1,0 +1,109 @@
+cargo base/ship_industrial {
+  credits = 60..120
+  items = [
+    { item = base/IronOre, qty = 1..4 },
+    { item = base/StoneOre, qty = 1..4 },
+    { item = base/Rations, qty = 1..3 },
+  ]
+}
+
+cargo base/ship_civilian {
+  credits = 80..160
+  items = [
+    { item = base/Rations, qty = 2..8 },
+    { item = base/Medkit, qty = 1..4 },
+    { item = base/WaterIce, qty = 1..3 },
+  ]
+}
+
+cargo base/ship_scavenger {
+  credits = 60..120
+  items = [
+    { item = base/Frame, qty = 1..3 },
+    { item = base/HullPlate, qty = 1..4 },
+  ]
+}
+
+cargo base/ship_armored {
+  credits = 80..160
+  items = [
+    { item = base/PdcRound, qty = 8..32 },
+    { item = base/Rations, qty = 1..4 },
+    { item = base/HullPlate, qty = 1..3 },
+  ]
+}
+
+cargo base/station_ring {
+  credits = 10000
+  items = [
+    { item = base/IronOre, qty = 3..10 },
+    { item = base/StoneOre, qty = 3..10 },
+    { item = base/CarbonOre, qty = 3..10 },
+    { item = base/WaterIce, qty = 4..12 },
+    { item = base/HullPlate, qty = 12..24 },
+    { item = base/PdcRound, qty = 4000..5000 },
+    { item = base/Rations, qty = 12..36 },
+    { item = base/Medkit, qty = 2..8 },
+    { item = base/RailSlug, qty = 30..60 },
+    { item = base/Torpedo, qty = 4..10 },
+    { item = base/Frame, qty = 4..10 },
+    { item = base/Panel, qty = 4..10 },
+    { item = base/Mechanism, qty = 4..10 },
+    { item = base/Circuit, qty = 4..10 },
+    { item = base/Nozzle, qty = 4..10 },
+    { item = base/Capacitor, qty = 4..10 },
+    { item = base/ArmorPlate, qty = 4..10 },
+    { item = base/Composite, qty = 4..10 },
+    { item = base/RepairKit, qty = 4..10 },
+  ]
+}
+
+cargo base/station_spire {
+  credits = 10000
+  items = [
+    { item = base/IronOre, qty = 3..10 },
+    { item = base/StoneOre, qty = 3..10 },
+    { item = base/CarbonOre, qty = 3..10 },
+    { item = base/WaterIce, qty = 4..12 },
+    { item = base/HullPlate, qty = 12..24 },
+    { item = base/PdcRound, qty = 8000..10000 },
+    { item = base/Rations, qty = 6..18 },
+    { item = base/Medkit, qty = 2..8 },
+    { item = base/RailSlug, qty = 30..60 },
+    { item = base/Torpedo, qty = 4..10 },
+    { item = base/Frame, qty = 4..10 },
+    { item = base/Panel, qty = 4..10 },
+    { item = base/Mechanism, qty = 4..10 },
+    { item = base/Circuit, qty = 4..10 },
+    { item = base/Nozzle, qty = 4..10 },
+    { item = base/Capacitor, qty = 4..10 },
+    { item = base/ArmorPlate, qty = 4..10 },
+    { item = base/Composite, qty = 4..10 },
+    { item = base/RepairKit, qty = 4..10 },
+  ]
+}
+
+cargo base/station_yard {
+  credits = 10000
+  items = [
+    { item = base/IronOre, qty = 6..20 },
+    { item = base/StoneOre, qty = 3..10 },
+    { item = base/CarbonOre, qty = 3..10 },
+    { item = base/WaterIce, qty = 4..12 },
+    { item = base/HullPlate, qty = 12..24 },
+    { item = base/PdcRound, qty = 4000..5000 },
+    { item = base/Rations, qty = 6..18 },
+    { item = base/Medkit, qty = 2..8 },
+    { item = base/RailSlug, qty = 30..60 },
+    { item = base/Torpedo, qty = 4..10 },
+    { item = base/Frame, qty = 4..10 },
+    { item = base/Panel, qty = 4..10 },
+    { item = base/Mechanism, qty = 4..10 },
+    { item = base/Circuit, qty = 4..10 },
+    { item = base/Nozzle, qty = 4..10 },
+    { item = base/Capacitor, qty = 4..10 },
+    { item = base/ArmorPlate, qty = 4..10 },
+    { item = base/Composite, qty = 4..10 },
+    { item = base/RepairKit, qty = 4..10 },
+  ]
+}

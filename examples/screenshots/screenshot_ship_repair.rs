@@ -71,6 +71,9 @@ const STOCKED_PLATES: u32 = 10;
 #[cfg(feature = "debug")]
 const HULL_TITLE: &str = "HULL-1  ";
 
+const HULL_PLATE_HEALTH: f32 = 45.0;
+const PLATE_REPAIR_SECS: f32 = 4.0;
+
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
@@ -137,7 +140,7 @@ fn hurt_the_hull(world: &mut World) {
     *inventory = ShipInventory::new(
         &items,
         inventory.capacity_g(),
-        [(ItemRoleType::HullPlate.into(), STOCKED_PLATES)],
+        [("base/HullPlate".into(), STOCKED_PLATES)],
     );
 }
 
@@ -223,7 +226,7 @@ fn check_the_draft(world: &mut World) {
     let stock = ships
         .single(world)
         .expect("screenshot_ship_repair: one player inventory")
-        .count(&ItemRoleType::HullPlate.into());
+        .count(&"base/HullPlate".into());
     assert_eq!(
         stock, STOCKED_PLATES,
         "screenshot_ship_repair: plates spent before Repair"

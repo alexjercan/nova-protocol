@@ -300,9 +300,6 @@ CUTS = [
     ("news-0130-block-fleet.png",     "first-shift-ships.png",    "first_shift_ships", (120, 230, 1440, 810)),
     # The v0.17.0 post. Each window drops the dev readout, the status line or
     # the empty part of a 1920x1080 editor frame.
-    ("news-0170-trader-docked.png",   "station-visits-docked.png",    "system_station_visits", (440, 140, 1280, 720)),
-    ("thumb-news-0.17.0.png",         "station-visits-docked.png",    "system_station_visits", (440, 140, 1280, 720)),
-    ("news-0170-visitor-jobs.png",    "station-visits-jobs-pane.png", "system_station_visits", (214, 92, 1168, 657)),
     ("news-0170-first-job.png",       "news-0170-first-job.png",      "news_0170_first_job",   (320, 40, 1280, 720)),
     ("news-0170-mod-hub.png",         "editor-mod-new.png",           "editor_mod_project",    (640, 360, 640, 360)),
     ("news-0170-package.png",         "s10-package-modal.png",        "editor_mod_project",    (640, 360, 640, 360)),

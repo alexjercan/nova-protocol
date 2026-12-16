@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use nova_gameplay::prelude::GameResearchTree;
+use nova_gameplay::{nova_lang::compile::CompiledWorld, prelude::GameResearchTree};
 use nova_ship::prelude::{GameSections, SectionConfig};
 
 use crate::prelude::*;
@@ -32,7 +32,7 @@ pub use ship::{
     lint_strip_keep, section_craft_sites,
 };
 pub use start_role::lint_start_role;
-pub use station::lint_station_design;
+pub use station::{lint_station_design, lint_station_spawn};
 
 /// Glob-import surface: `use nova_scenario::lint::prelude::*` brings the
 /// content-lint entry points and result types into scope.
@@ -40,8 +40,8 @@ pub mod prelude {
     pub use super::{
         lint_campaign, lint_scenario, lint_section_config, lint_section_recipe,
         lint_section_requirements, lint_ship_design_config, lint_start_role, lint_station_design,
-        lint_strip_keep, section_craft_sites, KnownSections, KnownShipDesigns, KnownStationDesigns,
-        LintIssue, LintSeverity,
+        lint_station_spawn, lint_strip_keep, section_craft_sites, KnownAsteroidDesigns,
+        KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
     };
 }
 
@@ -88,6 +88,56 @@ impl KnownSections {
     /// The same prototypes as the catalog resource the resolver reads.
     pub fn catalog(&self) -> &GameSections {
         &self.catalog
+    }
+}
+
+/// The `.nova` asteroids a scenario's rocks may name, each with the kind it
+/// shades as.
+#[derive(Clone, Debug, Default)]
+pub struct KnownAsteroidDesigns {
+    entries: HashMap<AsteroidDesignId, AsteroidKindId>,
+}
+
+impl KnownAsteroidDesigns {
+    /// Every `.nova` asteroid `world` declares.
+    pub fn from_world(world: &CompiledWorld) -> Self {
+        Self::new(
+            world
+                .asteroids
+                .values()
+                .map(|asteroid| (asteroid.id.as_str().into(), asteroid.kind.as_str().into())),
+        )
+    }
+
+    /// The given `(design, kind)` pairs; a later duplicate design replaces an
+    /// earlier one.
+    pub fn new(entries: impl IntoIterator<Item = (AsteroidDesignId, AsteroidKindId)>) -> Self {
+        Self {
+            entries: entries.into_iter().collect(),
+        }
+    }
+
+    /// The kind `design` shades as, or `None` if no `.nova` asteroid
+    /// declares it.
+    pub fn kind(&self, design: &AsteroidDesignId) -> Option<&AsteroidKindId> {
+        self.entries.get(design)
+    }
+
+    /// Whether no `.nova` asteroid is known.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The manifest's `(kind, design)` defaults checked against these
+    /// asteroids; see [`RockDesigns::checked`].
+    ///
+    /// # Errors
+    ///
+    /// Every fault [`RockDesigns::checked`] reports.
+    pub fn rock_designs(&self, pairs: [(&str, &str); 4]) -> Result<RockDesigns, Vec<String>> {
+        RockDesigns::checked(pairs, |design| {
+            self.kind(design).map(AsteroidKindId::as_str)
+        })
     }
 }
 
@@ -152,6 +202,15 @@ impl KnownStationDesigns {
     /// The design one id resolves to, or `None` if nothing authored it.
     pub fn get(&self, id: &StationDesignId) -> Option<&StationDesign> {
         self.entries.get(id)
+    }
+
+    /// The design `source` spawns: the catalog design it names, or its
+    /// inline design. `None` when it names an id nothing authored.
+    pub fn resolve<'a>(&'a self, source: &'a StationDesignSource) -> Option<&'a StationDesign> {
+        match source {
+            StationDesignSource::Prototype(id) => self.get(id),
+            StationDesignSource::Inline(design) => Some(design),
+        }
     }
 }
 

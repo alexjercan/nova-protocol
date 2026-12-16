@@ -14,15 +14,15 @@ fn body(name: &str) -> GeneratedBodyId {
 }
 
 fn iron() -> ItemDesignId {
-    ItemRoleType::IronOre.into()
+    "base/IronOre".into()
 }
 
 fn stone() -> ItemDesignId {
-    ItemRoleType::StoneOre.into()
+    "base/StoneOre".into()
 }
 
 fn rounds() -> ItemDesignId {
-    ItemRoleType::PdcRound.into()
+    "base/PdcRound".into()
 }
 
 /// One iron ore and one stone ore make 100 PDC rounds in 90 s.
@@ -30,10 +30,8 @@ fn rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
         inputs: vec![(iron(), 1), (stone(), 1)],
-        output: (rounds(), 100),
-        duration_secs: 90.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(90.0),
     }
 }
 
@@ -42,10 +40,8 @@ fn stone_rounds_recipe() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/stone_rounds"),
         inputs: vec![(stone(), 1)],
-        output: (rounds(), 100),
-        duration_secs: 60.0,
-        station_fee_cr: 2,
-        tier: CraftTierType::T1,
+        output: RecipeOutput::Item(rounds(), 100),
+        duration_secs: Some(60.0),
     }
 }
 
@@ -311,11 +307,8 @@ fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
         id: id.clone(),
         name: "Speed".into(),
         about: "Faster Production batches.".into(),
-        tier: CraftTierType::T1,
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: BTreeMap::new(),
+        costs: Vec::new(),
         effects: vec![
             ResearchEffectType::Bonus {
                 stat: ResearchStatType::CraftTime,
@@ -327,7 +320,7 @@ fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
             },
         ],
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
+        repeat_scale: None,
     }]);
     let mut stations = fixture.stations();
     let station = &mut stations[1];
@@ -434,42 +427,6 @@ fn the_station_select_and_a_recipe_row_click() {
     }
 }
 
-/// A price table whose third production slot costs 20,000 cr; every other
-/// figure is unused.
-fn price_table() -> GamePriceTable {
-    GamePriceTable(PriceTable {
-        clamp: PriceClamp {
-            min: 0.25,
-            max: 3.0,
-        },
-        scarcity: ScarcityRule {
-            starved: PriceFactor::ONE,
-            glut: PriceFactor::ONE,
-            glut_share: 3.0,
-            unkept: PriceFactor::ONE,
-        },
-        restock: RestockRule {
-            recovery_seconds: 1_200.0,
-        },
-        jobs: JobOfferRule {
-            offer_seconds: 1_200.0,
-            escort_offer_seconds: 3_600.0,
-        },
-        stations: StationEconomyRule {
-            fee_share_per_run: 0.02,
-            patrol_shift_seconds: 3_600.0,
-            settle_step_seconds: 60.0,
-            mine_seconds: 600.0,
-            unload_seconds: 60.0,
-            worker_cruise_mps: 100.0,
-            unkept_target: 1_000_000,
-            slot_prices_cr: vec![10_000, 20_000],
-        },
-        clusters: Vec::new(),
-        roles: Vec::new(),
-    })
-}
-
 /// The Production pane's own view systems and body, open: the player ship
 /// with 25,000 cr; HOME, owned, whose hold covers a batch of rounds, its
 /// first slot running rounds and its second empty; and ZULU, a station the
@@ -489,7 +446,7 @@ fn pane_app() -> App {
     let items = test_items();
     app.insert_resource(items.clone());
     app.insert_resource(GameRecipes::new([rounds_recipe()]));
-    app.insert_resource(price_table());
+    app.init_resource::<GamePricingConsts>();
     app.init_resource::<GameResearchTree>();
     app.init_resource::<PlayerResearch>();
     app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
@@ -658,7 +615,7 @@ fn the_production_export_reads_the_table_and_the_picked_slot_as_drawn() {
     assert_eq!(station, "HOME");
     assert_eq!(
         (buy.label.as_str(), buy.price.as_str(), buy.short, buy.armed),
-        ("Buy slot 3", "20,000 cr", false, false)
+        ("Buy slot 3", "15,000 cr", false, false)
     );
     assert_eq!(
         buy.verb,

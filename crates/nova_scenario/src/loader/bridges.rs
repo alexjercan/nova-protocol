@@ -19,6 +19,15 @@
 //! The relation event: every site that steps a civilization's table relation
 //! raises [`RelationChanged`], which fires `OnRelationChanged`.
 //!
+//! The item-use event: `use_consumables` (`nova_ship`) writes one
+//! [`ConsumableUsed`] per request; a `Started` one, which took the item and
+//! started its effect, fires `OnItemUsed`. A refusal took nothing and fires
+//! nothing. The bridge is a system after [`ConsumableSystems`], since the
+//! use is a message, not an observed event. A ship with no scenario id or
+//! type name still uses the item but fires nothing: a ship spawned from a
+//! scenario object carries both (`base_scenario_object` and
+//! `spaceship_scenario_object`), so only a code-built fixture lacks them.
+//!
 //! The interface event: the interface toggle moves [`PauseStates`] from
 //! flight into the interface, and that transition fires `OnInterfaceOpened`.
 //! A state change, not a gameplay event, so it is a transition system rather
@@ -27,9 +36,10 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::{ConsumableOutcomeType, ConsumableSystems, ConsumableUsed};
 
 /// Register every bridge.
-pub(super) fn register_bridged_events(app: &mut App) {
+pub(crate) fn register_bridged_events(app: &mut App) {
     app.add_observer(fire_job_accepted);
     app.add_observer(fire_job_done);
     app.add_observer(fire_job_handed_in);
@@ -37,6 +47,36 @@ pub(super) fn register_bridged_events(app: &mut App) {
     app.add_observer(fire_goal_step_done);
     app.add_observer(fire_goal_step_handed_in);
     app.add_observer(fire_relation_changed);
+    // `SpaceshipSectionPlugin` registers it too; a rig without that plugin
+    // still runs the bridge.
+    app.add_message::<ConsumableUsed>();
+    app.add_systems(Update, fire_item_used.after(ConsumableSystems));
+}
+
+/// Fire `OnItemUsed` for every use this frame that started its effect. See
+/// the module docs.
+fn fire_item_used(
+    mut used: MessageReader<ConsumableUsed>,
+    q_ids: Query<(&EntityId, &EntityTypeName)>,
+    mut commands: Commands,
+) {
+    for used in used.read() {
+        if used.outcome != ConsumableOutcomeType::Started {
+            continue;
+        }
+        let Ok((id, type_name)) = q_ids.get(used.ship) else {
+            debug!(
+                "fire_item_used: ship {:?} has no scenario id; OnItemUsed skipped",
+                used.ship
+            );
+            continue;
+        };
+        commands.fire::<OnItemUsedEvent>(ItemUsedEventInfo {
+            id: id.0.clone(),
+            type_name: type_name.0.clone(),
+            item: used.item.to_string(),
+        });
+    }
 }
 
 /// Register the `OnInterfaceOpened` transition system.
@@ -173,11 +213,14 @@ mod tests {
     fn recovery() -> Job {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station.clone(), 1, 2),
-            kind: JobType::Recover {
+            kind: JobType::Salvage {
                 wreck: GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_wreck", 0),
                 wreck_name: "Wreck".to_string(),
-                item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+                item: ItemDesignId::from("base/IronOre"),
                 count: 4,
             },
             target: station,
@@ -202,6 +245,92 @@ mod tests {
         fields(&pairs)
     }
 
+    /// A ship with `kits` repair kits and one section at `health` of 100;
+    /// `ids` gives it the scenario id `player` and the spaceship type name.
+    fn spawn_kit_ship(app: &mut App, kits: u32, health: f32, ids: bool) -> Entity {
+        let items = nova_gameplay::test_support::test_items();
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                Transform::default(),
+                ShipInventory::new(
+                    &items,
+                    1_000_000,
+                    [(ItemDesignId::from("base/RepairKit"), kits)],
+                ),
+            ))
+            .id();
+        if ids {
+            app.world_mut().entity_mut(ship).insert((
+                EntityId::new("player"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+            ));
+        }
+        app.world_mut().spawn((
+            SectionMarker,
+            Health {
+                current: health,
+                max: 100.0,
+            },
+            ChildOf(ship),
+        ));
+        ship
+    }
+
+    fn kits(app: &App, ship: Entity) -> u32 {
+        app.world()
+            .get::<ShipInventory>(ship)
+            .unwrap()
+            .count(&ItemDesignId::from("base/RepairKit"))
+    }
+
+    /// Only a use that took the item and started its effect fires
+    /// `OnItemUsed`, once, with the ship and the item. A second use in the
+    /// same frame and a use with nothing to repair are refused, keep their
+    /// kit and fire nothing. A ship with no scenario id still uses its kit
+    /// but fires nothing.
+    #[test]
+    fn only_a_started_item_use_fires_on_item_used_with_the_ship_and_item() {
+        use nova_ship::prelude::{use_consumables, ConsumableUseRequest};
+
+        let mut app = bridge_app();
+        app.insert_resource(nova_gameplay::test_support::item_use_world(
+            "base/RepairKit",
+            80.0,
+            10.0,
+        ));
+        app.add_message::<ConsumableUseRequest>();
+        app.add_systems(Update, use_consumables.in_set(ConsumableSystems));
+        let damaged = spawn_kit_ship(&mut app, 2, 10.0, true);
+        let whole = spawn_kit_ship(&mut app, 1, 100.0, true);
+        let fixture = spawn_kit_ship(&mut app, 1, 10.0, false);
+        app.update();
+        let request = |ship| ConsumableUseRequest {
+            ship,
+            item: ItemDesignId::from("base/RepairKit"),
+        };
+        for ship in [damaged, damaged, whole, fixture] {
+            app.world_mut().write_message(request(ship));
+        }
+        app.update();
+
+        assert_eq!(
+            app.world().resource::<Fired>().0,
+            [(
+                OnItemUsedEvent::name(),
+                fields(&[
+                    (ENTITY_ID_COMPONENT_NAME, "player"),
+                    (ITEM_FIELD_NAME, "base/RepairKit"),
+                    (ENTITY_TYPE_NAME_COMPONENT_NAME, SPACESHIP_TYPE_NAME),
+                ])
+            )]
+        );
+        assert_eq!(kits(&app, damaged), 1);
+        assert_eq!(kits(&app, whole), 1);
+        assert_eq!(kits(&app, fixture), 0);
+    }
+
     #[test]
     fn each_job_step_fires_its_event_once_with_the_job_s_fields() {
         let job = recovery();
@@ -209,7 +338,7 @@ mod tests {
         let id = format!("{station}#1.2");
         let job_fields = [
             (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-            (JOB_KIND_FIELD_NAME, "Recover"),
+            (JOB_KIND_FIELD_NAME, "Salvage"),
             (JOB_POST_KEY_FIELD_NAME, ""),
             (JOB_REWARD_FIELD_NAME, "420"),
             (JOB_STATION_FIELD_NAME, station.as_str()),
@@ -243,6 +372,9 @@ mod tests {
     fn a_job_hailed_in_space_fires_no_job_event() {
         let caller = GeneratedBodyId::new(SectorCoord::ORIGIN, "encounter_0_caller", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::hail(caller.clone(), 0),
             kind: JobType::Distress {
                 caller: caller.clone(),
@@ -278,9 +410,12 @@ mod tests {
     fn a_scenario_s_job_carries_its_key_at_every_step() {
         let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::scenario(station.clone(), "walk"),
-            kind: JobType::Procure {
-                item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+            kind: JobType::Delivery {
+                item: ItemDesignId::from("base/IronOre"),
                 count: 4,
             },
             target: station.clone(),
@@ -292,7 +427,7 @@ mod tests {
         let id = format!("{station}#walk");
         let job_fields = [
             (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-            (JOB_KIND_FIELD_NAME, "Procure"),
+            (JOB_KIND_FIELD_NAME, "Delivery"),
             (JOB_POST_KEY_FIELD_NAME, "walk"),
             (JOB_REWARD_FIELD_NAME, "90"),
             (JOB_STATION_FIELD_NAME, station.as_str()),
@@ -348,7 +483,7 @@ mod tests {
                 fields(&[
                     (JOB_DROP_CAUSE_FIELD_NAME, cause),
                     (ENTITY_ID_COMPONENT_NAME, id.as_str()),
-                    (JOB_KIND_FIELD_NAME, "Recover"),
+                    (JOB_KIND_FIELD_NAME, "Salvage"),
                     (JOB_POST_KEY_FIELD_NAME, ""),
                     (JOB_REWARD_FIELD_NAME, "420"),
                     (JOB_STATION_FIELD_NAME, station.as_str()),

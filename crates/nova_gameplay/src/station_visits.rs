@@ -1,5 +1,5 @@
 //! Station visits: which generated ship flies to which station, what it
-//! traded and posted there, and when it may visit again.
+//! traded there, and when it may visit again.
 //!
 //! [`StationVisits`] is a session resource like
 //! [`JobPostings`](crate::jobs::JobPostings): the world save carries it, a
@@ -25,11 +25,7 @@ use std::{collections::BTreeMap, fmt};
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 
-use crate::{
-    inventory::prelude::{ItemDesignId, ItemTradeType},
-    jobs::prelude::{JobId, JobSourceType},
-    trade_profile::prelude::TradeProfileDesignId,
-};
+use crate::inventory::prelude::{ItemDesignId, ItemTradeType};
 
 /// Glob-import surface for the station visit types.
 pub mod prelude {
@@ -81,11 +77,8 @@ pub struct VisitTradeLine {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationVisitReceipt {
-    /// Each trade intention of the profile, in order.
+    /// Each completed trade, in order.
     pub trades: Vec<VisitTradeLine>,
-    /// The jobs the visit posted, in order. A job the station's cap
-    /// skipped is not listed.
-    pub jobs: Vec<JobId>,
 }
 
 /// Where a pending visit stands.
@@ -94,12 +87,12 @@ pub struct StationVisitReceipt {
 pub enum StationVisitPhaseType {
     /// Flying to the station under a Dock order.
     Approaching,
-    /// Docked at the station since `docked_at_s`; the trades and the jobs
+    /// Docked at the station since `docked_at_s`; the trades
     /// ran once then.
     Docked {
         /// The `WorldClock` play seconds at the capture.
         docked_at_s: f64,
-        /// What the visit traded and posted.
+        /// What the visit traded.
         receipt: StationVisitReceipt,
     },
     /// Let go at `released_at_s` and flying clear of the station's port
@@ -110,7 +103,7 @@ pub enum StationVisitPhaseType {
         docked_at_s: f64,
         /// The `WorldClock` play seconds at the release.
         released_at_s: f64,
-        /// What the visit traded and posted while docked.
+        /// What the visit traded while docked.
         receipt: StationVisitReceipt,
     },
     /// Its approach failed or ran out of time at `failed_at_s`, with nothing
@@ -124,7 +117,7 @@ pub enum StationVisitPhaseType {
 }
 
 impl StationVisitPhaseType {
-    /// What the visit traded and posted, once it docked.
+    /// What the visit traded, once it docked.
     pub fn receipt(&self) -> Option<&StationVisitReceipt> {
         match self {
             Self::Approaching | Self::Withdrawing { .. } => None,
@@ -142,17 +135,11 @@ pub struct StationVisit {
     pub id: StationVisitId,
     /// The station the ship visits.
     pub station: GeneratedBodyId,
-    /// The trade profile the ship carried at the bind. The visit runs it
-    /// even if a script changes the ship's profile on the way.
-    pub profile: TradeProfileDesignId,
-    /// The `WorldClock` play seconds at the bind.
+    /// World clock at the bind.
     pub bound_at_s: f64,
-    /// The play seconds the open world walked this visit in its current
-    /// phase: zero at the bind, the capture, the release and the failure, and
-    /// still while
-    /// the ship or its station stands frozen.
+    /// Play seconds spent in this phase while its bodies are live.
     pub live_s: f64,
-    /// Where it stands.
+    /// Current visit phase.
     pub phase: StationVisitPhaseType,
 }
 
@@ -202,7 +189,7 @@ impl StationVisits {
             .is_some_and(|visits| visit.ordinal < visits.next_ordinal)
     }
 
-    /// Bind `ship` to `station` under `profile` at `now_s`, the live
+    /// Bind `ship` to `station` at `now_s`, the live
     /// `WorldClock` reading, under the ship's next visit number. The number
     /// advances only on success. A refusal changes nothing. The caller must
     /// surface a refusal.
@@ -210,7 +197,6 @@ impl StationVisits {
         &mut self,
         ship: GeneratedBodyId,
         station: GeneratedBodyId,
-        profile: TradeProfileDesignId,
         now_s: f64,
     ) -> Result<StationVisitId, StationVisitRefusalType> {
         if ship == station {
@@ -242,7 +228,6 @@ impl StationVisits {
         entry.pending = Some(StationVisit {
             id: id.clone(),
             station,
-            profile,
             bound_at_s: now_s,
             live_s: 0.0,
             phase: StationVisitPhaseType::Approaching,
@@ -481,19 +466,6 @@ impl StationVisits {
                     visit.id, visit.live_s
                 ));
             }
-            let Some(receipt) = visit.phase.receipt() else {
-                continue;
-            };
-            for job in &receipt.jobs {
-                let own = job.poster == visit.station
-                    && matches!(&job.source, JobSourceType::Visit { visit: posted, .. } if *posted == visit.id);
-                if !own {
-                    return Err(format!(
-                        "the visit '{}' lists '{job}', which it did not post",
-                        visit.id
-                    ));
-                }
-            }
         }
         Ok(())
     }
@@ -548,10 +520,6 @@ mod tests {
         GeneratedBodyId::new(SectorCoord::new(1, 0, -2), stem, index)
     }
 
-    fn profile() -> TradeProfileDesignId {
-        TradeProfileDesignId::from("base/test")
-    }
-
     #[test]
     fn a_visit_number_is_never_reused_and_a_station_takes_one_visitor_at_a_time() {
         let ship_a = body("ship", 0);
@@ -559,17 +527,15 @@ mod tests {
         let station = body("station", 0);
         let mut visits = StationVisits::default();
 
-        let first = visits
-            .bind(ship_a.clone(), station.clone(), profile(), 10.0)
-            .unwrap();
+        let first = visits.bind(ship_a.clone(), station.clone(), 10.0).unwrap();
         assert_eq!(first.ordinal, 0);
         assert_eq!(
-            visits.bind(ship_b.clone(), station.clone(), profile(), 10.0),
+            visits.bind(ship_b.clone(), station.clone(), 10.0),
             Err(StationVisitRefusalType::StationBusy(first.clone()))
         );
         let before = visits.clone();
         assert_eq!(
-            visits.bind(ship_a.clone(), body("station", 1), profile(), 11.0),
+            visits.bind(ship_a.clone(), body("station", 1), 11.0),
             Err(StationVisitRefusalType::Pending(first.clone()))
         );
         assert_eq!(visits, before);
@@ -580,9 +546,7 @@ mod tests {
         assert_eq!(ended.id, first);
         assert_eq!(visits.next_visit_at(&ship_a), Some(400.0));
 
-        let second = visits
-            .bind(ship_a.clone(), station.clone(), profile(), 500.0)
-            .unwrap();
+        let second = visits.bind(ship_a.clone(), station.clone(), 500.0).unwrap();
         assert_eq!(second.ordinal, 1);
         assert_ne!(second, first);
         assert!(visits.validate(500.0).is_ok());

@@ -42,10 +42,10 @@ use bevy::prelude::*;
 use nova_protocol::prelude::*;
 
 /// The start role the player flies.
-pub const ROLE: &str = "pirate";
+pub const ROLE: &str = "base/pirate";
 
 /// The armed catalog hull every target flies.
-pub const TARGET_HULL: &str = "patrol_picket";
+pub const TARGET_HULL: &str = "base/patrol_picket";
 
 /// The scenario id of the player's ship.
 pub const PLAYER_ID: &str = "pirate_player";
@@ -177,6 +177,7 @@ fn pirate_ship(world: &World) -> (String, SpaceshipConfig) {
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
@@ -294,7 +295,6 @@ fn market(civilization: CivilizationId) -> TraderMarket {
         civilization,
         role_preference: [0.0, 0.0, 0.0, 1.0],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 
@@ -327,7 +327,7 @@ fn land_the_fixture(world: &mut World) {
 /// The pirate's step 1 line over the record's raid count.
 fn read_the_goal(
     roles: Res<GameStartRoles>,
-    items: Res<GameItems>,
+    designs: Res<GameJobDesigns>,
     record: Res<GoalRecord>,
     mut line: ResMut<RaidLine>,
 ) {
@@ -340,7 +340,7 @@ fn read_the_goal(
         &GoalFacts {
             completed: &[],
             owned_stations: 0,
-            items: &items,
+            designs: &designs,
             hulls_taken: u64::from(record.hulls_taken),
         },
     );

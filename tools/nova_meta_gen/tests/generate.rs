@@ -5,8 +5,9 @@
 
 use std::{fs, path::Path};
 
-use bevy::asset::AssetServer;
+use bevy::asset::{AssetServer, Assets, LoadState, RecursiveDependencyLoadState};
 use nova_meta_gen::{build_app, generate, Outcome, Summary};
+use nova_modding::prelude::{BundleAsset, NovaFileAsset};
 
 fn read_meta(dir: &Path, rel: &str) -> String {
     fs::read_to_string(dir.join(format!("{rel}.meta")))
@@ -18,16 +19,19 @@ fn generates_default_metas_for_every_loader() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let root = tmp.path();
 
-    // One asset per loader family the game ships. Contents are irrelevant:
-    // `default_meta()` reads only the loader's `Settings::default()`, never the
-    // asset bytes.
+    // `default_meta()` needs only the loader settings. The bundle and its
+    // `.nova` file also load below, so they need valid contents.
     let assets = [
         ("textures/ship.png", "not-a-real-png"),
         ("gltf/hull.glb", "not-a-real-glb"),
         ("shaders/ring.wgsl", "// wgsl"),
         ("audio/blip.wav", "not-a-real-wav"),
         ("scenarios/level.content.ron", "[]"),
-        ("mods/base.bundle.ron", "()"),
+        (
+            "mods/demo.nova",
+            r#"item demo/ore { name = "Ore", description = "Raw ore", category = material, mass_g = 100 }"#,
+        ),
+        ("mods/base.bundle.ron", r#"(content: ["demo.nova"])"#),
         ("mods.catalog.ron", "[]"),
         // The UI/NOVA OS font is a `.ttf` claimed by Bevy's built-in
         // `FontLoader`. It MUST get a sidecar too, or the web build serves the
@@ -50,7 +54,7 @@ fn generates_default_metas_for_every_loader() {
     fs::write(root.join("textures/skybox.png.meta"), sentinel).unwrap();
 
     let dir = root.to_str().unwrap();
-    let app = build_app(dir);
+    let mut app = build_app(dir);
     let server = app.world().resource::<AssetServer>().clone();
 
     let mut outcomes = Vec::new();
@@ -59,11 +63,11 @@ fn generates_default_metas_for_every_loader() {
     })
     .expect("generation should not error");
 
-    // 8 real assets get fresh metas; the .md is skipped; the skybox already has one.
+    // 9 real assets get fresh metas; the .md is skipped; the skybox already has one.
     assert_eq!(
         summary,
         Summary {
-            written: 8,
+            written: 9,
             already_exists: 1,
             no_loader: 1,
         },
@@ -78,6 +82,7 @@ fn generates_default_metas_for_every_loader() {
         ("audio/blip.wav", "AudioLoader"),
         ("scenarios/level.content.ron", "ContentAssetLoader"),
         ("mods/base.bundle.ron", "BundleAssetLoader"),
+        ("mods/demo.nova", "NovaAssetLoader"),
         ("mods.catalog.ron", "CatalogLoader"),
         ("fonts/term.ttf", "FontLoader"),
     ];
@@ -92,6 +97,34 @@ fn generates_default_metas_for_every_loader() {
             "{rel}.meta should name {loader}, got:\n{meta}"
         );
     }
+
+    // Load the bundle using the generated sidecar and wait for its .nova dependency.
+    let handle = server.load::<BundleAsset>("mods/base.bundle.ron");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !server.is_loaded_with_dependencies(handle.id()) {
+        app.update();
+        if let Some(LoadState::Failed(error)) = server.get_load_state(handle.id()) {
+            panic!("bundle load failed: {error}");
+        }
+        if let Some(RecursiveDependencyLoadState::Failed(error)) =
+            server.get_recursive_dependency_load_state(handle.id())
+        {
+            panic!("bundle dependency failed: {error}");
+        }
+        assert!(std::time::Instant::now() < deadline, "bundle did not load");
+        std::thread::yield_now();
+    }
+    let world = app.world();
+    let bundle = world
+        .resource::<Assets<BundleAsset>>()
+        .get(&handle)
+        .unwrap();
+    assert!(bundle.content.is_empty());
+    let [file] = bundle.nova_files.as_slice() else {
+        panic!("expected one .nova dependency")
+    };
+    let parsed = world.resource::<Assets<NovaFileAsset>>().get(file).unwrap();
+    assert_eq!(parsed.0.decls.len(), 1);
 
     // The .md file has no loader, so no sidecar is written.
     assert!(
@@ -111,7 +144,10 @@ fn generates_default_metas_for_every_loader() {
     let server2 = app2.world().resource::<AssetServer>().clone();
     let again = generate(&server2, dir, |_, _| {}).expect("second pass");
     assert_eq!(again.written, 0, "second pass must write nothing new");
-    assert_eq!(again.already_exists, 9, "all 9 real assets now have metas");
+    assert_eq!(
+        again.already_exists, 10,
+        "all 10 real assets now have metas"
+    );
 
     // Sanity: the generated pngs really are re-parseable as minimal meta (the
     // exact thing the web server would now serve instead of an HTML 404 page).

@@ -254,10 +254,10 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
             input_mapping: BTreeMap::from([(PILOT_GUN.to_string(), vec![TRIGGER_KEY.into()])]),
         }),
         &[
-            SectionSpec::new(PILOT_HELM, "basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(PILOT_HELM, "base/basic_controller_section", Vec3::ZERO),
             SectionSpec::new(
                 PILOT_DRIVE,
-                "basic_thruster_section",
+                "base/basic_thruster_section",
                 Vec3::new(0.0, 0.0, 1.0),
             ),
             // 0.75 above the helm, unrotated: the mount's one link point sits
@@ -268,12 +268,12 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
             // scenario refuses to start.
             SectionSpec::new(
                 PILOT_GUN,
-                "pdc_kinetic_turret_section",
+                "base/pdc_kinetic_turret_section",
                 Vec3::new(0.0, 0.75, 0.0),
             ),
             SectionSpec::new(
                 PILOT_PLATE,
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 Vec3::new(0.0, 0.0, -1.0),
             ),
         ],
@@ -285,15 +285,15 @@ fn audio_range(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCon
         sections,
         SpaceshipController::None,
         &[
-            SectionSpec::new(BOGEY_HELM, "basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(BOGEY_HELM, "base/basic_controller_section", Vec3::ZERO),
             SectionSpec::new(
                 BOGEY_PLATE_A,
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 Vec3::new(0.0, 0.0, 1.0),
             ),
             SectionSpec::new(
                 BOGEY_PLATE_B,
-                "reinforced_hull_section",
+                "base/reinforced_hull_section",
                 Vec3::new(0.0, 0.0, -1.0),
             ),
         ],

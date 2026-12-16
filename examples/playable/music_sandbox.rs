@@ -57,7 +57,7 @@ struct Cli;
 /// The world seed: `encounter_sandbox`'s, whose start docks the player.
 const SANDBOX_SEED: u32 = 17;
 /// The start role: an armed hull, which the ambush asks for.
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// The ambush design key `1` asks for.
 const AMBUSH: &str = "base/ambush";
 /// How far off the first raider key `2` puts the hull.
@@ -183,10 +183,10 @@ fn start_the_world(world: &mut World) {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStyles>(),
         world.resource::<GameItems>(),
-        world.resource::<GameConsumables>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
-        world.resource::<GameTradeProfiles>(),
+        world.resource::<GameCargoTables>(),
+        world.resource::<RockDesigns>(),
     )
     .unwrap_or_else(|refusal| panic!("music sandbox: seed {SANDBOX_SEED} refused: {refusal}"));
     world.insert_resource(session);

@@ -223,7 +223,7 @@ const WORLD_NEXT_BUTTON: &str = "World Next Button";
 #[cfg(feature = "debug")]
 const START_ROLE_BUTTON: &str = "Start Role Button: bounty_hunter";
 #[cfg(feature = "debug")]
-const START_ROLE: &str = "bounty_hunter";
+const START_ROLE: &str = "base/bounty_hunter";
 #[cfg(feature = "debug")]
 const LOAD_BUTTON: &str = "Load Button";
 #[cfg(feature = "debug")]
@@ -384,7 +384,7 @@ fn set_number(key: &str, value: f64) -> EventActionConfig {
 #[cfg(feature = "debug")]
 fn register_fixture_scenario(mut scenarios: ResMut<GameScenarios>) {
     let mut scenario = scenarios
-        .get(OPEN_WORLD_SCENARIO_ID)
+        .get("base/open_world")
         .cloned()
         .expect("world_resume: the base bundle registers the open world");
     scenario.id = FIXTURE_SCENARIO_ID.to_string();
@@ -907,7 +907,7 @@ fn inject_fixture(world: &mut World) {
         .get::<GlobalTransform>(rock)
         .expect("the fixture rock has a transform")
         .translation();
-    let canister_contents = CargoCanister::new(&items, &ItemRoleType::IronOre.into(), 3);
+    let canister_contents = CargoCanister::new(&items, &"base/IronOre".into(), 3);
     let canister = world
         .spawn((
             cargo_canister(
@@ -930,7 +930,7 @@ fn inject_fixture(world: &mut World) {
         let mut inventory = world
             .get_mut::<ShipInventory>(player)
             .expect("the player ship carries ShipInventory");
-        let ration_id = "Rations".into();
+        let ration_id = "base/Rations".into();
         let unit_mass = u64::from(items.design(&ration_id).mass_g);
         let max_count = (u64::from(inventory.free_g(&items)) / unit_mass) as u32;
         assert!(
@@ -1309,11 +1309,10 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStartRoles>(),
         world.resource::<GameItems>(),
-        &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+        &RegisteredScenarios::of(world),
         world.resource::<GameShipDesigns>(),
-        world.resource::<GameTradeProfiles>(),
         world.resource::<GameRecipes>(),
-        world.resource::<GameConsumables>(),
+        world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     )
@@ -2370,7 +2369,7 @@ fn load_script(
                     saved_count("round"),
                 );
                 assert_live_at_most_saved(
-                    "Torpedo",
+                    "base/Torpedo",
                     world
                         .query_filtered::<Entity, With<TorpedoProjectileMarker>>()
                         .iter(world)

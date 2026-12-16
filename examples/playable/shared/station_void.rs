@@ -30,12 +30,20 @@ pub const DRAFT_PRICE: &str = "InventoryDraftPrice";
 /// The `Name` of the Inventory draft form's Confirm button.
 pub const DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
 
-/// A living Neutral station of `design` at `position`.
+/// The shipped waystation's spawn values.
+#[path = "../../shared/waystation.rs"]
+pub mod waystation_spawn;
+
+/// A living Neutral station of `design` at `position`, spawned at
+/// `advancement` with `inventory` and `credits`.
 pub fn station(
     id: &str,
     name: &str,
     position: Meters3,
     design: StationDesignSource,
+    advancement: f32,
+    inventory: ShipInventoryStock,
+    credits: u32,
 ) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -45,7 +53,12 @@ pub fn station(
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
+            look: ShipLook::default(),
+            market: None,
             design,
+            advancement,
+            inventory,
+            credits,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -53,13 +66,17 @@ pub fn station(
     }
 }
 
-/// The shipped waystation, living and Neutral, at `position`.
+/// The shipped waystation, living and Neutral, at `position`, with its
+/// opening stock and credits.
 pub fn waystation(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
     station(
         id,
         name,
         position,
-        StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+        StationDesignSource::Prototype("base/block_waystation".into()),
+        waystation_spawn::ADVANCEMENT,
+        waystation_spawn::stock(),
+        waystation_spawn::CREDITS,
     )
 }
 

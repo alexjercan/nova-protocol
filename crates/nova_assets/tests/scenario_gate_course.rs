@@ -1,7 +1,7 @@
 //! An ORDERED GATE COURSE driven end to end on a synthetic scenario defined
 //! inline in this file. Content is authored here as a RON string with generic
 //! ids (`gate_1`..`gate_3`, `spaceship_1`), parsed through the real
-//! [`Content`](nova_modding::prelude::Content) vocabulary and registered as
+//! [`ScenarioConfig`](nova_scenario::prelude::ScenarioConfig) shape and registered as
 //! real handlers, so no installed mod owns this coverage.
 //!
 //! The ENGINE contract a sequenced, timed course leans on:
@@ -27,13 +27,11 @@ use nova_events::prelude::{
     OnEnterEventInfo, OnUpdateEvent, OnUpdateEventInfo,
 };
 use nova_gameplay::prelude::GameObjectives;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 
 /// The fixture: three gates then a finish, a repeatable penalty zone, and two
 /// win banners keyed on the penalty count. `gate` runs 1..4 and latches at 5.
-const SCENARIO_RON: &str = r#"[
-    Scenario((
+const SCENARIO_RON: &str = r#"(
         id: "scenario_1",
         name: "Scenario One",
         description: "Synthetic gate-course fixture.",
@@ -54,7 +52,7 @@ const SCENARIO_RON: &str = r#"[
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: Player(()),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -158,8 +156,7 @@ const SCENARIO_RON: &str = r#"[
                 ],
             ),
         ],
-    )),
-]"#;
+)"#;
 
 /// The gate ids in course order, paired with the `gate` value each is armed at.
 const GATE_CHAIN: [(&str, f64); 4] = [
@@ -172,11 +169,7 @@ const GATE_CHAIN: [(&str, f64); 4] = [
 // --- content plumbing -------------------------------------------------------
 
 fn scenario_from(ron_str: &str) -> ScenarioConfig {
-    let items: Vec<Content> = ron::de::from_str(ron_str).expect("content RON parses");
-    items
-        .into_iter()
-        .find_map(Content::into_scenario)
-        .expect("content contains a Scenario")
+    ron::de::from_str(ron_str).expect("scenario RON parses")
 }
 
 fn on_start(scenario: &ScenarioConfig) -> &ScenarioEventConfig {

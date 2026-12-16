@@ -311,16 +311,6 @@ pub(crate) struct StripYieldTile {
 #[derive(Component)]
 pub(crate) struct StripBlockButton;
 
-/// The recipe of a live section its hull's design does not list: a
-/// hand-built hull has no design. It gives no part and takes the shortest
-/// strip.
-static NO_RECIPE: BuildRecipe = BuildRecipe {
-    credits: 0,
-    parts: BTreeMap::new(),
-    strip_yield: 0.0,
-    strip_keep: None,
-};
-
 /// One live section of the docked partner.
 struct LiveSection<'a> {
     entity: Entity,
@@ -340,6 +330,8 @@ pub(crate) struct StripPartner<'a> {
     /// The player's hulls parked at the partner.
     owned_hulls: u32,
     design: Option<&'a ShipDesignSections>,
+    recipes: Option<&'a GameRecipes>,
+    salvage_consts: Option<&'a GameSalvageConsts>,
     live: Vec<LiveSection<'a>>,
     /// The parts the partner's lost sections left, which the berth brings.
     salvage: &'a ShipSalvage,
@@ -361,12 +353,22 @@ impl StripPartner<'_> {
     }
 
     fn target(&self, section: &LiveSection<'_>) -> StripTarget<'_> {
-        let recipe = self
+        let base = self
             .design
             .and_then(|design| design.get(section.id))
-            .map_or(&NO_RECIPE, |design| &design.config.base.build);
+            .map(|section| &section.config.base);
+        let recipe = base.and_then(|base| self.recipes?.section_recipe(&base.id));
         StripTarget {
-            recipe,
+            inputs: recipe.map_or(&[][..], |recipe| recipe.inputs.as_slice()),
+            strip_yield: recipe.map_or(0.0, |_| {
+                base.and_then(|base| base.strip_yield).unwrap_or_else(|| {
+                    self.salvage_consts
+                        .expect("assembly requires salvage constants")
+                        .0
+                        .default_strip_yield as f32
+                })
+            }),
+            strip_keep: base.and_then(|base| base.strip_keep.as_ref()),
             health_share: section.health_share,
         }
     }
@@ -452,6 +454,8 @@ pub(crate) struct StripSite<'w, 's> {
         ),
         With<SectionMarker>,
     >,
+    recipes: Option<Res<'w, GameRecipes>>,
+    salvage_consts: Option<Res<'w, GameSalvageConsts>>,
     tree: Option<Res<'w, GameResearchTree>>,
     research: Option<Res<'w, PlayerResearch>>,
 }
@@ -534,6 +538,8 @@ impl StripSite<'_, '_> {
             lootable: lootable || neutralized,
             owned_hulls: u32::try_from(owned_hulls).expect("parked hulls fit in u32"),
             design,
+            recipes: self.recipes.as_deref(),
+            salvage_consts: self.salvage_consts.as_deref(),
             live,
             salvage,
         })
@@ -1701,7 +1707,7 @@ pub(crate) fn advance_hull_strip(
             // partner always has a next section.
             return;
         };
-        let duration_secs = strip_duration_secs(partner.target(next).recipe);
+        let duration_secs = strip_duration_secs(partner.target(next).inputs);
         job.step = Some(HullStripStep {
             section: next.entity,
             section_id: next.id.to_string(),

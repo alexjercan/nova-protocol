@@ -135,7 +135,10 @@ struct PauseLayers {
 
 #[cfg(feature = "debug")]
 fn main() -> bevy::app::AppExit {
-    let mut app = editor_app(false, Some(StartupScenario::Id("tutorial".to_string())));
+    let mut app = editor_app(
+        false,
+        Some(StartupScenario::Id("base/tutorial".to_string())),
+    );
 
     // The virtual window: typing is read off `KeyboardInput`, which carries the
     // window it was typed into. It is also what `bevy_ui` lays out against and

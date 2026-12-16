@@ -8,7 +8,7 @@ use bevy::{
     ui_widgets::observe,
 };
 use nova_gameplay::prelude::{GuardedLeave, UnsavedWork};
-use nova_scenario::prelude::SectionSource;
+use nova_scenario::prelude::{RockDesigns, SectionSource};
 
 use super::*;
 use crate::{
@@ -108,6 +108,8 @@ pub(crate) fn history_app() -> App {
     app.init_resource::<CameraFraming>();
     app.init_resource::<Time>();
     app.init_resource::<EditHistory>();
+    app.insert_resource(crate::scenario::range_test_catalog());
+    app.insert_resource(crate::node::test_rocks());
     app.init_resource::<crate::ui::canvas::BlockPopup>();
     app.add_message::<ObjectBodyStale>();
     app.add_systems(Update, reflow_auto_ships);
@@ -274,14 +276,47 @@ fn every_document_verb_here_undoes_and_redoes_to_an_equal_lowered_document() {
 }
 
 #[test]
+fn a_base_free_editor_refuses_a_stock_asteroid_and_keeps_the_document() {
+    let mut app = history_app();
+    app.world_mut().remove_resource::<RockDesigns>();
+    let before = lowered(&mut app);
+
+    press(
+        &mut app,
+        (ObjectChoice::Asteroid, observe(create_scenario_object)),
+    );
+
+    assert_eq!(lowered(&mut app), before);
+    assert_eq!(
+        app.world()
+            .resource::<EditorStatus>()
+            .line()
+            .map(|(message, _)| message),
+        Some("the base game names no rock designs, so there is no stock asteroid")
+    );
+}
+
+#[test]
 fn toggling_a_ships_skin_is_one_step() {
     let mut app = history_app();
     let ship = first_with::<ShipNode>(&mut app);
     app.world_mut().resource_mut::<EditContext>().enter(ship);
 
-    assert_one_step(&mut app, "Toggle Skin", |app| {
-        press(app, observe(on_skin_toggle));
-    });
+    assert_one_step_of(
+        &mut app,
+        "Toggle Skin",
+        |app| {
+            let ship = first_with::<ShipNode>(app);
+            app.world()
+                .get::<ShipNode>(ship)
+                .expect("the ship stays standing")
+                .skin
+                .to_string()
+        },
+        |app| {
+            press(app, observe(on_skin_toggle));
+        },
+    );
 }
 
 #[test]

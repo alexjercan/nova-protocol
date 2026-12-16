@@ -831,6 +831,7 @@ mod tests {
                 ObjectNode {
                     name: "rock".to_string(),
                     kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                        design: "base/rock".into(),
                         radius: Meters(70.0),
                         initial_velocity: MetersPerSecond3::ZERO,
                         texture: default(),

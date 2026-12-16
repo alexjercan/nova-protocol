@@ -5,7 +5,7 @@ scenario picker and do not ship as game content. Pass the file path to
 `bench play`.
 
 ```sh
-cargo run --features dev bench play crates/nova_bench/scenarios/slingshot.content.ron \
+cargo run --features dev bench play crates/nova_bench/scenarios/slingshot.nova \
   --agent pi --model gpt-5.6-sol --thinking medium --seed 7 \
   --ticks 25000 --deadline 1000 --goal "Reach EXIT after a close gravity assist around Kestrel. Do not fire."
 ```
@@ -20,24 +20,24 @@ appear in the scenario.
 
 ## Fixtures
 
-- `hunt.content.ron`: a short scored gunfight. Use it as the control.
-- `range.content.ron`: a Line Warship, a planetoid, two rocks, a beacon, and
+- `hunt.nova`: a short scored gunfight. Use it as the control.
+- `range.nova`: a Line Warship, a planetoid, two rocks, a beacon, and
   an inert hostile freighter. Use it for basic navigation, orbit, parking, and PDC
   tests.
-- `slingshot.content.ron`: Kestrel sits off the direct line to EXIT. A hostile
+- `slingshot.nova`: Kestrel sits off the direct line to EXIT. A hostile
   pursuer wakes after 45 seconds. Use it for gravity assists, unsafe speed,
   collision, evasion, and route-cheese tests.
-- `arsenal.content.ron`: a player hull authored inline in the fixture - a
+- `arsenal.nova`: a player hull authored inline in the fixture - a
   railgun spine, a Serpent bay to port, a Lance bay to starboard and two
   point-defence mounts. A carvable rock blocks an inert target barge, a freighter
   ram target sits to port, and a picket wakes after 60 seconds. Use it for
   weapon choice, carving, NOVA OS commands, cheats, and destructive tests.
-- `docking.content.ron`: the `docking_approach` example as a fixture. A
+- `docking.nova`: the `docking_approach` example as a fixture. A
   tender with a bow port and an inert Mooring Spar 120 m ahead, turned 18
   degrees out of square, with the RCS and DOCK granted. Use it for docking,
   RCS and close-quarters tests. `me.docking` is the readout; the score's end
   row says `docked spar` or the gap the run ended at.
-- `docking_warship_tender.content.ron`: two catalog ships and a light. The
+- `docking_warship_tender.nova`: two catalog ships and a light. The
   player's Line Warship has its starboard collar 115 m from the port collar
   of an inert derelict freighter, 12 degrees out of square. Use it for
   captures between real multi-section hulls. It has no goal in the deck.

@@ -19,9 +19,9 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
-    job_fee_cr, DerelictShipMarker, GameItems, HireContract, NeutralizedMarker, OwnedShipMarker,
-    OwnedStationMarker, PlayerFleetMarker, ShipCredits, ShipInventory, StationAssignment,
-    StationEconomyRule, StationMarker,
+    job_fee_cr, DerelictShipMarker, GameItems, GameRecipes, HireContract, NeutralizedMarker,
+    OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker, ShipCredits, ShipInventory,
+    StationAssignment, StationEconomyRule, StationMarker,
 };
 
 use super::{parked_hull::hull_price_cr, prelude::*};
@@ -163,10 +163,13 @@ impl StationWorkersOnOffer<'_, '_> {
 
 /// A worker's hull price: every section's recipe at ask
 /// ([`hull_price_cr`]). A hire's shift fee is a share of it.
-pub fn worker_hull_cr(items: &GameItems, sections: &[DesignSection]) -> u64 {
+pub fn worker_hull_cr(items: &GameItems, recipes: &GameRecipes, sections: &[DesignSection]) -> u64 {
     hull_price_cr(
         items,
-        sections.iter().map(|section| &section.config.base.build),
+        recipes,
+        sections
+            .iter()
+            .map(|section| section.config.base.id.as_str()),
     )
 }
 
@@ -175,9 +178,10 @@ pub fn worker_hull_cr(items: &GameItems, sections: &[DesignSection]) -> u64 {
 pub fn worker_hire_fee_cr(
     rule: &StationEconomyRule,
     items: &GameItems,
+    recipes: &GameRecipes,
     sections: &[DesignSection],
 ) -> u32 {
-    job_fee_cr(rule, worker_hull_cr(items, sections))
+    job_fee_cr(rule, worker_hull_cr(items, recipes, sections))
 }
 
 /// The docked station a hire reads: the partner flies the player's side: an
@@ -270,7 +274,7 @@ pub fn plan_worker_deal(
 #[cfg(test)]
 mod tests {
     use super::{
-        super::parked_hull::tests::{items, offer},
+        super::parked_hull::tests::{items, offer, recipes},
         *,
     };
 
@@ -281,11 +285,13 @@ mod tests {
     fn a_hire_pays_a_shift_fee_to_no_one_and_takes_the_first_free_side() {
         let items = items();
         let escort = offer();
+        let recipes = recipes();
         let hull = hull_price_cr(
             &items,
-            escort.iter().map(|section| &section.config.base.build),
+            &recipes,
+            escort.iter().map(|section| section.config.base.id.as_str()),
         );
-        assert_eq!(worker_hull_cr(&items, &escort), hull);
+        assert_eq!(worker_hull_cr(&items, &recipes, &escort), hull);
         let rule = StationEconomyRule {
             fee_share_per_run: 0.02,
             patrol_shift_seconds: 3_600.0,
@@ -294,11 +300,12 @@ mod tests {
             unload_seconds: 30.0,
             worker_cruise_mps: 100.0,
             unkept_target: 20,
-            slot_prices_cr: vec![10_000, 15_000, 25_000],
+            slot_prices_cr: [10_000, 15_000, 25_000],
         };
-        let fee = worker_hire_fee_cr(&rule, &items, &escort);
+        let fee = worker_hire_fee_cr(&rule, &items, &recipes, &escort);
         assert_eq!(fee, job_fee_cr(&rule, hull));
         assert!(u64::from(fee) < hull, "a shift costs less than the hull");
+        let short = fee - 1;
         let fee = u64::from(fee);
         let partner = Some(WorkerDealPartner {
             offers: true,
@@ -322,8 +329,11 @@ mod tests {
             Err(WorkerDealRefusalType::FleetFull { cap: 2 })
         );
         assert_eq!(
-            plan_worker_deal(fee, partner, &[], 1),
-            Err(WorkerDealRefusalType::InsufficientCredits { need: fee, have: 1 })
+            plan_worker_deal(fee, partner, &[], short),
+            Err(WorkerDealRefusalType::InsufficientCredits {
+                need: fee,
+                have: short
+            })
         );
         let hire = plan_worker_deal(fee, partner, &[Vec3::X], 10_000)
             .expect("one side is free and the balance covers the fee");

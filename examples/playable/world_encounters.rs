@@ -148,7 +148,7 @@ const HULK_POSITION: Vec3 = Vec3::new(-1_400.0, 0.0, 1_200.0);
 /// What the hulk carries and holds at spawn, stated here rather than drawn by
 /// `ship_stock` so beat 14 asserts exact counts. The player spawns with an
 /// empty hold and no credits, so after the Takes it holds exactly this.
-const HULK_STOCK: &[(&str, u32)] = &[("Rations", 5), ("Frame", 2)];
+const HULK_STOCK: &[(&str, u32)] = &[("base/Rations", 5), ("base/Frame", 2)];
 const HULK_CREDITS: u32 = 340;
 #[cfg(feature = "debug")]
 const HULK_OUTSIDE_LEASH: Vec3 = Vec3::new(-800.0, 0.0, 2_500.0);
@@ -218,14 +218,10 @@ fn generated_hull(
     civilization: CivilizationId,
     role: ShipRoleType,
     seed: u32,
-) -> ShipDesign {
+) -> ShipLayout {
     let advancement = (0..=ADVANCEMENT_STEPS)
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .unwrap_or_else(|| {
             panic!(
                 "world_encounters: the snapshot serves no {} at any advancement",
@@ -241,9 +237,7 @@ fn generated_hull(
         spare_drive: ShipSpareDriveType::Without,
         mining: ShipMiningType::Drawn,
     };
-    generate_ship(snapshot, request)
-        .unwrap_or_else(|failure| panic!("world_encounters: {failure}"))
-        .design
+    generate_ship(snapshot, request).unwrap_or_else(|failure| panic!("world_encounters: {failure}"))
 }
 
 /// The range: a player and seven cast ships, each the world's own generated
@@ -255,6 +249,7 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&ids),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -275,13 +270,13 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
     // here is the encounter rules, not gunnery, and a dry raider is one beat
     // 1 can despawn without ever risking a live shot at the player.
     let dry = |role: ShipRoleType, seed: u32| {
-        let mut design = generated_hull(&snapshot, civilization, role, seed);
-        kit::dry_magazines(&mut design, sections);
-        design
+        let mut hull = generated_hull(&snapshot, civilization, role, seed);
+        kit::dry_magazines(&mut hull.design, sections);
+        hull
     };
     let live = |role: ShipRoleType, seed: u32| generated_hull(&snapshot, civilization, role, seed);
 
-    let ship = |id: &str, name: &str, design: ShipDesign, at: Vec3, spec: SpaceshipConfig| {
+    let ship = |id: &str, name: &str, hull: ShipLayout, at: Vec3, spec: SpaceshipConfig| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -290,7 +285,8 @@ fn encounters_scenario(game_assets: &GameAssets, sections: &GameSections) -> Sce
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-                design: ShipDesignSource::Inline(design),
+                design: ShipDesignSource::Inline(hull.design),
+                look: hull.look,
                 ..spec
             }),
         })

@@ -35,6 +35,8 @@
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the refused Sell
 //! form as `contraband-trade-refusal.png`.
 
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -71,7 +73,7 @@ const BERTH_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 4.0 + BERTH_GAP);
 
 /// The base contraband item, and the bid one unit sells at where no market
 /// prices it: an authored station deals at reference.
-const CORES: &str = "UnmarkedCores";
+const CORES: &str = "base/UnmarkedCores";
 const CORES_BID: u32 = 240;
 
 /// The disclosed fixture balance.
@@ -123,7 +125,12 @@ fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -192,18 +199,28 @@ fn player_ship() -> SpaceshipConfig {
             sections: vec![
                 section(
                     "controller",
-                    BASIC_CONTROLLER_SECTION_ID,
+                    "base/basic_controller_section",
                     Vec3::ZERO,
                     Quat::IDENTITY,
                 ),
                 section(
                     "hold",
-                    REINFORCED_HULL_SECTION_ID,
+                    "base/reinforced_hull_section",
                     Vec3::NEG_Y,
                     Quat::IDENTITY,
                 ),
-                section("port", DOCKING_PORT_SECTION_ID, Vec3::NEG_Z, Quat::IDENTITY),
-                section("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z, Quat::IDENTITY),
+                section(
+                    "port",
+                    "base/docking_port_section",
+                    Vec3::NEG_Z,
+                    Quat::IDENTITY,
+                ),
+                section(
+                    "drive",
+                    "base/basic_thruster_section",
+                    Vec3::Z,
+                    Quat::IDENTITY,
+                ),
             ],
             ..default()
         }),

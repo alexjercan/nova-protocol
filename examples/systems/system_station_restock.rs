@@ -470,7 +470,7 @@ mod walk {
             .unwrap_or_else(|| {
                 panic!("restock: '{id}' targets every catalog item; no untouched item to prove")
             });
-        let rule = world.resource::<GamePriceTable>().0.restock;
+        let rule = RESTOCK;
 
         info!(
             "station restock probe: nearest station '{id}' in cell {cell}, {distance:.0} m from \
@@ -759,11 +759,10 @@ mod walk {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

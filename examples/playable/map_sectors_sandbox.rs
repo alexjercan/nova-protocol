@@ -122,7 +122,7 @@ const ROCK_CELL: SectorCoord = SectorCoord::new(1, 0, 0);
 const STONE_CELL: SectorCoord = SectorCoord::new(0, 0, -1);
 /// The held procurements: item, count, reward. Their poster's id stands in
 /// [`STONE_CELL`].
-const HELD_JOBS: [(&str, u32, u32); 2] = [("IronOre", 4, 146), ("HullPlate", 3, 233)];
+const HELD_JOBS: [(&str, u32, u32); 2] = [("base/IronOre", 4, 146), ("base/HullPlate", 3, 233)];
 /// The scenario id of the wreck the held recovery names.
 const WRECK_ID: &str = "map_wreck";
 /// Where the wreck drifts off SHOP, in the Local view's frame.
@@ -130,7 +130,7 @@ const WRECK_AT: Meters3 = Meters3::new(-900.0, 300.0, 900.0);
 /// The Hull plate the recovery asks for, all of it aboard the wreck.
 const RECOVER_COUNT: u32 = 3;
 /// The procurements SHOP's board posts: item, count, reward.
-const POSTED_JOBS: [(&str, u32, u32); 2] = [("Rations", 6, 88), ("CarbonOre", 9, 120)];
+const POSTED_JOBS: [(&str, u32, u32); 2] = [("base/Rations", 6, 88), ("base/CarbonOre", 9, 120)];
 /// A visited cell west of the origin, an asteroid field with two planetoids,
 /// where FAR stands out of the streamed window.
 const FAR_CELL: SectorCoord = SectorCoord::new(-1, 0, 0);
@@ -162,9 +162,10 @@ fn bodies() -> Vec<ScenarioObjectConfig> {
             },
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 controller: SpaceshipController::None,
+                look: ShipLook::styled("base/industrial"),
                 design: ShipDesignSource::Inline(docking_pair::spar()),
                 allegiance: Some(Allegiance::Neutral),
-                inventory: station_void::stock(&[("HullPlate", RECOVER_COUNT)]),
+                inventory: station_void::stock(&[("base/HullPlate", RECOVER_COUNT)]),
                 lootable: true,
                 ..default()
             }),
@@ -177,6 +178,7 @@ fn bodies() -> Vec<ScenarioObjectConfig> {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/ice".into(),
                 radius: ROCK_RADIUS,
                 initial_velocity: MetersPerSecond3::ZERO,
                 texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
@@ -210,8 +212,11 @@ fn procurement(
     (item, count, reward): (&str, u32, u32),
 ) -> Job {
     Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(poster.clone(), slot, 0),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: ItemDesignId::from(item),
             count,
         },
@@ -324,11 +329,14 @@ fn stage_the_chart(world: &mut World) {
     world.entity_mut(wreck).insert(body_id(WRECK_ID));
     let mut jobs = world.resource_mut::<Jobs>();
     jobs.accept(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(shop_id.clone(), POSTED_JOBS.len() as u32, 0),
-        kind: JobType::Recover {
+        kind: JobType::Salvage {
             wreck: body_id(WRECK_ID),
             wreck_name: "Drifting spar".to_string(),
-            item: ItemDesignId::from(ItemRoleType::HullPlate),
+            item: ItemDesignId::from("base/HullPlate"),
             count: RECOVER_COUNT,
         },
         target: shop_id.clone(),

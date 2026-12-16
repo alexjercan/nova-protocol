@@ -9,25 +9,33 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use nova_assets::items::{item_pack_faults, ItemPack};
+use nova_assets::{
+    items::{item_pack_faults, ItemPack},
+    GameplayAssetType,
+};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
-    GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign,
-    ResearchNodeDesign, ResearchPackDesign, SectionClass, TradeProfileDesign,
+    CargoDesign, EncounterDesign, GameItems, GameRecipes, GameResearchTree, ItemDesign, JobDesign,
+    RecipeDesign, ResearchNodeDesign, SectionClass, ShipRoleType,
 };
 use nova_input::prelude::InputSource;
+use nova_lang::{
+    ast::NovaFile,
+    compile::{compile_world, DeclarationSource, ModPackage},
+    parser::parse_nova,
+};
 use nova_mod_format::{
     deps::{transitive_deps, DepGraph},
-    BundleManifest, BASE_MOD_ID,
+    is_nova_content_path, BundleManifest, BASE_MOD_ID,
 };
-use nova_modding::prelude::{Content, PRICE_TABLE_ID};
+use nova_modding::prelude::RonAssetType;
 use nova_scenario::prelude::{
     lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
-    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownSections,
-    KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity, MusicTrackDesign,
-    ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource, ShipDesignPrototype,
-    ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole, StationDesignPrototype,
+    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownAsteroidDesigns,
+    KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
+    MusicTrackDesign, ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource,
+    ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole,
+    StationDesignPrototype,
 };
 use nova_ship::prelude::{
     flight_rig_reserved_sources, shared_section_sources, DecorTintType, FactionPaletteConfig,
@@ -72,11 +80,9 @@ struct WalkedBundle {
     ships: Vec<ShipDesignPrototype>,
     stations: Vec<StationDesignPrototype>,
     start_roles: Vec<StartRole>,
-    price_tables: Vec<PriceTable>,
-    trade_profiles: Vec<TradeProfileDesign>,
+    job_designs: Vec<JobDesign>,
+    cargo_tables: Vec<CargoDesign>,
     recipes: Vec<RecipeDesign>,
-    consumables: Vec<ConsumableDesign>,
-    research_packs: Vec<ResearchPackDesign>,
     research_nodes: Vec<ResearchNodeDesign>,
     encounters: Vec<EncounterDesign>,
     music_tracks: Vec<MusicTrackDesign>,
@@ -90,7 +96,17 @@ struct WalkedBundle {
     /// read from (a bundle lists several content files). Kept so the
     /// mod-relative `self://` resource-ref check can see every kind, and so
     /// the unified report can point each finding at its source file.
-    content: Vec<(String, Content)>,
+    content: Vec<(String, LintAsset)>,
+    nova: Vec<(String, Result<NovaFile, String>)>,
+    nova_errors: Vec<(String, String, String)>,
+    /// `*.content.ron` files that do not parse as presentation, as (file,
+    /// message). A gameplay kind in RON lands here: lint reports it as an
+    /// error the way load refuses it.
+    ron_errors: Vec<(String, String)>,
+    /// The `.nova` asteroids this bundle sees with what it depends on: what a
+    /// scenario rock's `design` must name. Empty when that world did not
+    /// compile.
+    asteroids: KnownAsteroidDesigns,
     /// The balance findings this bundle's author declared intended, read from
     /// its own [`BALANCE_ACKS_FILE`]. Empty when the file is absent - most
     /// bundles ack nothing.
@@ -101,15 +117,26 @@ struct WalkedBundle {
     sound_faults: Vec<(String, String)>,
 }
 
+enum LintAsset {
+    Ron(RonAssetType),
+    Gameplay(GameplayAssetType),
+}
+
+impl LintAsset {
+    fn identity(&self) -> (&'static str, &str) {
+        match self {
+            Self::Ron(asset) => (asset.kind(), asset.id()),
+            Self::Gameplay(asset) => (asset.kind(), asset.id()),
+        }
+    }
+}
+
 impl WalkedBundle {
-    /// The bundle-relative file a content element (scenario, section or
-    /// campaign id) was authored in, for report provenance. `None` when no
-    /// content item carries that id (e.g. a finding about a missing/foreign
-    /// prototype).
-    fn file_of(&self, element_id: &str) -> Option<&str> {
-        self.content
-            .iter()
-            .find_map(|(file, item)| (item.id() == element_id).then_some(file.as_str()))
+    /// The bundle-relative file of an authored element of this kind.
+    fn file_of(&self, kind: &str, element_id: &str) -> Option<&str> {
+        self.content.iter().find_map(|(file, item)| {
+            (item.identity() == (kind, element_id)).then_some(file.as_str())
+        })
     }
 }
 
@@ -119,9 +146,9 @@ fn workspace_root() -> PathBuf {
 }
 
 /// Parse the single `*.bundle.ron` at `dir`'s root plus its content
-/// files. Panics with a readable message on unreadable/unparsable files
-/// (the loaders' own gates cover load-ability; the lint walk assumes a
-/// tree that passes them).
+/// files. Panics with a readable message on an unreadable file or manifest.
+/// A content file that does not parse is kept as a lint error, because an
+/// author can write one (a gameplay kind in RON) and lint must name it.
 fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     let manifest_path = std::fs::read_dir(dir)
         .unwrap_or_else(|err| panic!("read {}: {err}", dir.display()))
@@ -138,83 +165,252 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     .unwrap_or_else(|err| panic!("parse {}: {err}", manifest_path.display()));
 
     let mut content = Vec::new();
+    let mut nova = Vec::new();
+    let mut ron_errors = Vec::new();
     for rel in &manifest.content {
         let path = dir.join(rel);
-        let items: Vec<Content> = ron::de::from_str(
-            &std::fs::read_to_string(&path)
-                .unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
-        )
-        .unwrap_or_else(|err| panic!("parse {}: {err}", path.display()));
-        content.extend(items.into_iter().map(|item| (rel.clone(), item)));
-    }
-    let mut items = Vec::new();
-    let mut sections = Vec::new();
-    let mut ships = Vec::new();
-    let mut stations = Vec::new();
-    let mut start_roles = Vec::new();
-    let mut price_tables = Vec::new();
-    let mut trade_profiles = Vec::new();
-    let mut recipes = Vec::new();
-    let mut consumables = Vec::new();
-    let mut research_packs = Vec::new();
-    let mut research_nodes = Vec::new();
-    let mut encounters = Vec::new();
-    let mut music_tracks = Vec::new();
-    let mut scenarios = Vec::new();
-    let mut campaigns = Vec::new();
-    let mut lessons = Vec::new();
-    let mut ui_themes = Vec::new();
-    let mut styles = Vec::new();
-    let mut palettes = Vec::new();
-    for (_, item) in &content {
-        match item {
-            Content::Item(design) => items.push(design.clone()),
-            Content::Section(section) => sections.push(section.as_ref().clone()),
-            Content::Ship(ship) => ships.push(ship.clone()),
-            Content::Station(station) => stations.push(station.clone()),
-            Content::StartRole(role) => start_roles.push(role.clone()),
-            Content::PriceTable(table) => price_tables.push(table.clone()),
-            Content::TradeProfile(profile) => trade_profiles.push(profile.clone()),
-            Content::Recipe(recipe) => recipes.push(recipe.clone()),
-            Content::Consumable(consumable) => consumables.push(consumable.clone()),
-            Content::ResearchPack(pack) => research_packs.push(pack.clone()),
-            Content::ResearchNode(node) => research_nodes.push(node.clone()),
-            Content::Encounter(encounter) => encounters.push(encounter.clone()),
-            Content::MusicTrack(track) => music_tracks.push(track.clone()),
-            Content::Scenario(scenario) => scenarios.push(scenario.clone()),
-            Content::Campaign(campaign) => campaigns.push(campaign.clone()),
-            Content::Lesson(lesson) => lessons.push(lesson.clone()),
-            Content::UiTheme(theme) => ui_themes.push(theme.as_ref().clone()),
-            Content::Style(style) => styles.push(style.clone()),
-            Content::Palette(palette) => palettes.push(palette.clone()),
+        if is_nova_content_path(rel) {
+            let parsed = std::fs::read_to_string(&path)
+                .map_err(|error| format!("ERR[nova_read]: {error}"))
+                .and_then(|source| {
+                    parse_nova(&source).map_err(|error| {
+                        format!("{}: ERR[nova_parse]: {}", error.span, error.message)
+                    })
+                });
+            nova.push((rel.clone(), parsed));
+            continue;
+        }
+        match nova_modding::prelude::parse_content(
+            &std::fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display())),
+        ) {
+            Ok(items) => content.extend(
+                items
+                    .into_iter()
+                    .map(|item| (rel.clone(), LintAsset::Ron(item))),
+            ),
+            Err(err) => ron_errors.push((rel.clone(), format!("ERR[ron_parse]: {err}"))),
         }
     }
-    WalkedBundle {
+    let mut bundle = WalkedBundle {
         id: id.to_string(),
         dir: dir.to_path_buf(),
-        items,
-        sections,
-        ships,
-        stations,
-        start_roles,
-        price_tables,
-        trade_profiles,
-        recipes,
-        consumables,
-        research_packs,
-        research_nodes,
-        encounters,
-        music_tracks,
-        scenarios,
-        campaigns,
-        lessons,
-        ui_themes,
-        styles,
-        palettes,
+        items: Vec::new(),
+        sections: Vec::new(),
+        ships: Vec::new(),
+        stations: Vec::new(),
+        start_roles: Vec::new(),
+        job_designs: Vec::new(),
+        cargo_tables: Vec::new(),
+        recipes: Vec::new(),
+        research_nodes: Vec::new(),
+        encounters: Vec::new(),
+        music_tracks: Vec::new(),
+        scenarios: Vec::new(),
+        campaigns: Vec::new(),
+        lessons: Vec::new(),
+        ui_themes: Vec::new(),
+        styles: Vec::new(),
+        palettes: Vec::new(),
         sound_faults: sound_faults(dir, &manifest.resources),
         manifest,
-        content,
+        content: Vec::new(),
+        nova,
+        nova_errors: Vec::new(),
+        ron_errors,
+        asteroids: KnownAsteroidDesigns::default(),
         acks: read_acks(dir),
+    };
+    for (file, item) in content {
+        bundle.add_content(file, item);
+    }
+    bundle
+}
+
+impl WalkedBundle {
+    fn add_content(&mut self, file: String, item: LintAsset) {
+        match &item {
+            LintAsset::Ron(asset) => match asset {
+                RonAssetType::SectionPresentation(_)
+                | RonAssetType::AsteroidPresentation(_)
+                | RonAssetType::ShipPresentation(_) => {}
+                RonAssetType::MusicTrack(track) => self.music_tracks.push(track.clone()),
+                RonAssetType::Campaign(campaign) => self.campaigns.push(campaign.clone()),
+                RonAssetType::Lesson(lesson) => self.lessons.push(lesson.clone()),
+                RonAssetType::UiTheme(theme) => self.ui_themes.push(theme.as_ref().clone()),
+                RonAssetType::Style(style) => self.styles.push(style.clone()),
+            },
+            LintAsset::Gameplay(asset) => match asset {
+                GameplayAssetType::Item(design) => self.items.push(design.clone()),
+                GameplayAssetType::Section(section) => self.sections.push(section.as_ref().clone()),
+                GameplayAssetType::Ship(ship) => self.ships.push(ship.clone()),
+                GameplayAssetType::Station(station) => self.stations.push(station.clone()),
+                GameplayAssetType::StartRole(role) => self.start_roles.push(role.clone()),
+                GameplayAssetType::Job(job) => self.job_designs.push(job.clone()),
+                GameplayAssetType::Cargo(profile) => self.cargo_tables.push(profile.clone()),
+                GameplayAssetType::Recipe(recipe) => self.recipes.push(recipe.clone()),
+                GameplayAssetType::ResearchNode(node) => self.research_nodes.push(node.clone()),
+                GameplayAssetType::Encounter(encounter) => self.encounters.push(encounter.clone()),
+                GameplayAssetType::Scenario(scenario) => self.scenarios.push(scenario.clone()),
+                GameplayAssetType::Palette(palette) => self.palettes.push(palette.clone()),
+            },
+        }
+        self.content.push((file, item));
+    }
+}
+
+fn project_nova_bundles(all: &mut [WalkedBundle]) {
+    // Keep only RON assets in the inputs shared with the runtime projection.
+    let ron: BTreeMap<String, Vec<(String, RonAssetType)>> = all
+        .iter()
+        .map(|walked| {
+            let assets = walked
+                .content
+                .iter()
+                .filter_map(|(file, item)| match item {
+                    LintAsset::Ron(asset) => Some((file.clone(), asset.clone())),
+                    LintAsset::Gameplay(_) => None,
+                })
+                .collect();
+            (walked.id.clone(), assets)
+        })
+        .collect();
+    for index in 0..all.len() {
+        let bundle = &all[index];
+        // A bundle that only dresses `.nova` content still resolves its presentations
+        // against the `.nova` world it sees, or each one is an orphan.
+        if bundle.nova.is_empty()
+            && !ron[&bundle.id].iter().any(|(_, asset)| {
+                matches!(
+                    asset,
+                    RonAssetType::SectionPresentation(_)
+                        | RonAssetType::AsteroidPresentation(_)
+                        | RonAssetType::ShipPresentation(_)
+                )
+            })
+        {
+            continue;
+        }
+        let mut errors = Vec::new();
+        let mut packages = Vec::new();
+        let mut files_by_package = BTreeMap::new();
+        for dependency in effective_bundles(bundle, all) {
+            let mut files = Vec::new();
+            let mut paths = Vec::new();
+            for (file, parsed) in &dependency.nova {
+                match parsed {
+                    Ok(parsed) => {
+                        paths.push(file.as_str());
+                        files.push(parsed.clone());
+                    }
+                    Err(error) => errors.push((
+                        dependency.id.clone(),
+                        file.clone(),
+                        format!("{}/{}: {error}", dependency.id, file),
+                    )),
+                }
+            }
+            // A RON-only bundle is a package too, as at load: it carries
+            // dependencies and style IDs.
+            let mut dependencies = dependency.manifest.meta.dependencies.clone();
+            if dependency.id != BASE_MOD_ID && !dependencies.iter().any(|dep| dep == BASE_MOD_ID) {
+                dependencies.push(BASE_MOD_ID.to_string());
+            }
+            files_by_package.insert(dependency.id.as_str(), paths);
+            packages.push(ModPackage {
+                id: dependency.id.clone(),
+                namespace: nova_assets::mod_cache::package_namespace(&dependency.id),
+                dependencies,
+                files,
+                external: ron[&dependency.id]
+                    .iter()
+                    .filter_map(|(_, asset)| asset.external_declaration())
+                    .collect(),
+            });
+        }
+        let path =
+            |source: &DeclarationSource| files_by_package[source.package.as_str()][source.file];
+        let diagnostic = |source: &DeclarationSource, message: String| {
+            let owner = &source.package;
+            let file = path(source);
+            let span = source.span;
+            (
+                owner.clone(),
+                file.to_owned(),
+                format!("{owner}/{file}:{span}: {message}"),
+            )
+        };
+        let effective = effective_bundles(bundle, all);
+        let packs: Vec<nova_assets::OverridePack<'_>> = effective
+            .iter()
+            .map(|walked| nova_assets::OverridePack {
+                id: &walked.id,
+                namespace: nova_assets::mod_cache::package_namespace(&walked.id),
+                dependencies: &walked.manifest.meta.dependencies,
+                ron: ron[&walked.id].iter().map(|(_, item)| item).collect(),
+            })
+            .collect();
+        // A presentation fault, at the content file that declares the
+        // presentation.
+        let presentation_fault = |fault: nova_assets::PresentationFault| {
+            let file = effective
+                .iter()
+                .find(|walked| walked.id == fault.pack)
+                .and_then(|walked| {
+                    ron[&walked.id].iter().find(|(_, item)| {
+                        fault.target.presentation_id(item) == Some(fault.id.as_str())
+                    })
+                })
+                .map_or_else(String::new, |(file, _)| file.clone());
+            (
+                fault.pack.clone(),
+                file.clone(),
+                format!("{}/{file}: {}", fault.pack, fault.message),
+            )
+        };
+        let mut content = Vec::new();
+        let mut asteroids = KnownAsteroidDesigns::default();
+        if errors.is_empty() {
+            let projected = compile_world(&packages).map(|world| {
+                let presentations =
+                    nova_assets::presentations(&packs, &nova_assets::nova_dressable(&world));
+                (world, presentations)
+            });
+            match projected {
+                Ok((_, Err(faults))) => {
+                    errors.extend(faults.into_iter().map(presentation_fault));
+                }
+                Ok((world, Ok(presentations))) => {
+                    asteroids = KnownAsteroidDesigns::from_world(&world);
+                    match nova_assets::project_nova_gameplay(&world, &presentations) {
+                        Ok(projected) => {
+                            for entry in projected.content {
+                                if entry.source.package != bundle.id {
+                                    continue;
+                                }
+                                content.push((
+                                    path(entry.source).to_owned(),
+                                    LintAsset::Gameplay(entry.content),
+                                ));
+                            }
+                        }
+                        Err(error) => errors.push(diagnostic(
+                            error.source,
+                            format!("ERR[nova_projection]: {}", error.message),
+                        )),
+                    }
+                }
+                Err(diagnostics) => errors.extend(
+                    diagnostics
+                        .into_iter()
+                        .map(|error| diagnostic(error.location(), error.to_string())),
+                ),
+            }
+        }
+        all[index].nova_errors = errors;
+        all[index].asteroids = asteroids;
+        for (file, item) in content {
+            all[index].add_content(file, item);
+        }
     }
 }
 
@@ -415,7 +611,10 @@ fn extent_issues(scenario: &ScenarioConfig) -> Vec<LintIssue> {
 /// Lint `bundle`'s scenarios given the whole walked set (known sections
 /// = base + the bundle's own + its declared dependencies'; known
 /// scenarios = every id across `all` plus the bundle's own).
-fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, LintIssue)> {
+fn lint_bundle<'a>(
+    bundle: &'a WalkedBundle,
+    all: &[WalkedBundle],
+) -> Vec<(String, Option<&'a str>, LintIssue)> {
     let bundles_by_id: HashMap<&str, &WalkedBundle> =
         all.iter().map(|b| (b.id.as_str(), b)).collect();
     let mut known_scenarios: HashSet<String> = all
@@ -486,15 +685,32 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
 
     let known_styles = visible_catalog(bundle, all);
 
-    // Visible trade profiles, overlaid last-wins by id like the merge.
-    let mut known_profiles = GameTradeProfiles::default();
-    for walked in effective_bundles(bundle, all) {
-        for profile in &walked.trade_profiles {
-            known_profiles.0.insert(profile.id.clone(), profile.clone());
-        }
-    }
-
-    let mut issues = Vec::new();
+    let mut issues: Vec<_> = bundle
+        .nova_errors
+        .iter()
+        .map(|(owner, file, message)| {
+            (
+                owner.clone(),
+                Some(file.as_str()),
+                LintIssue {
+                    severity: LintSeverity::Error,
+                    scenario: file.clone(),
+                    message: message.clone(),
+                },
+            )
+        })
+        .chain(bundle.ron_errors.iter().map(|(file, message)| {
+            (
+                bundle.id.clone(),
+                Some(file.as_str()),
+                LintIssue {
+                    severity: LintSeverity::Error,
+                    scenario: file.clone(),
+                    message: message.clone(),
+                },
+            )
+        }))
+        .collect();
     for scenario in &bundle.scenarios {
         for issue in lint_scenario(
             scenario,
@@ -504,9 +720,13 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_scenarios,
             &known_items,
             &known_styles,
-            &known_profiles,
+            &bundle.asteroids,
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
+                issue,
+            ));
         }
     }
 
@@ -514,14 +734,13 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // disconnected or unresolvable ship is caught even when no scenario spawns
     // it. Same rule the section catalog follows below.
     for ship in &bundle.ships {
-        for issue in lint_ship_design_config(
-            ship,
-            &known_sections,
-            &known_items,
-            &known_styles,
-            ship.id.as_str(),
-        ) {
-            issues.push((bundle.id.clone(), issue));
+        for issue in lint_ship_design_config(ship, &known_sections, &known_items, ship.id.as_str())
+        {
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("ship", ship.id.as_str()),
+                issue,
+            ));
         }
     }
     // Station well-formedness, the same rule: every station THIS bundle
@@ -532,11 +751,52 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &station.design,
             &known_sections,
             &known_items,
-            &known_styles,
             &known_research,
             station.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("station", station.id.as_str()),
+                issue,
+            ));
+        }
+    }
+
+    // Palette role styles: every palette THIS bundle ships dresses each
+    // generated ship role and its stations in a visible style.
+    for palette in &bundle.palettes {
+        let style = &palette.styles.station;
+        if known_styles.get_style(style).is_none() {
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("palette", palette.id.as_str()),
+                LintIssue {
+                    severity: LintSeverity::Error,
+                    scenario: palette.id.to_string(),
+                    message: format!(
+                        "palette '{}' dresses stations in unknown style '{style}'",
+                        palette.id
+                    ),
+                },
+            ));
+        }
+        for role in ShipRoleType::ALL {
+            let style = palette.styles.get(role);
+            if known_styles.get_style(style).is_none() {
+                issues.push((
+                    bundle.id.clone(),
+                    bundle.file_of("palette", palette.id.as_str()),
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: palette.id.to_string(),
+                        message: format!(
+                            "palette '{}' dresses {} ships in unknown style '{style}'",
+                            palette.id,
+                            role.label()
+                        ),
+                    },
+                ));
+            }
         }
     }
 
@@ -548,47 +808,43 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &known_ships,
             &known_sections,
             &known_items,
+            &known_styles,
             &known_research,
             role.id.as_str(),
+            |id| {
+                std::iter::once(bundle)
+                    .chain(all.iter().filter(|candidate| {
+                        candidate.id == BASE_MOD_ID
+                            || bundle.manifest.meta.dependencies.contains(&candidate.id)
+                    }))
+                    .any(|candidate| candidate.job_designs.iter().any(|job| &job.id == id))
+            },
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("start role", role.id.as_str()),
+                issue,
+            ));
         }
     }
 
-    // The price table: the same refusals the merge gate makes, so a table
-    // that can push a bid above its ask, or a base without one, fails here
-    // before it fails at load.
-    let mut price_faults: Vec<String> = bundle
-        .price_tables
-        .iter()
-        .flat_map(price_table_faults)
-        .collect();
-    if bundle.price_tables.len() > 1 {
-        price_faults.push(format!(
-            "states {} price tables; a bundle states at most one",
-            bundle.price_tables.len()
-        ));
-    }
-    if bundle.id == BASE_MOD_ID && bundle.price_tables.is_empty() {
-        price_faults.push("states no price table; base must state one".to_string());
-    }
-    for message in price_faults {
-        issues.push((
-            bundle.id.clone(),
-            LintIssue {
-                severity: LintSeverity::Error,
-                scenario: PRICE_TABLE_ID.to_string(),
-                message,
-            },
-        ));
-    }
-
-    // Trade profiles: the faults the merge reports, against the items this
-    // bundle sees with what it depends on.
-    for profile in &bundle.trade_profiles {
-        for message in trade_profile_faults(profile, &known_items) {
+    for design in &bundle.job_designs {
+        for fault in design.faults(&known_items) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("job", design.id.as_str()),
+                LintIssue::error(design.id.as_str(), fault),
+            ));
+        }
+    }
+
+    // Cargo tables: the faults the merge reports, against the items this
+    // bundle sees with what it depends on.
+    for profile in &bundle.cargo_tables {
+        for message in nova_assets::items::cargo_faults(profile, &known_items) {
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("cargo", profile.id.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: profile.id.to_string(),
@@ -612,6 +868,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         if !(bounds.radius.0 > 0.0 && bounds.radius.0 <= OPEN_WORLD_BOUNDS_RADIUS_MAX.0) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.id.clone(),
@@ -629,7 +886,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // on the open world's cell edge.
     for scenario in &bundle.scenarios {
         for issue in extent_issues(scenario) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("scenario", &scenario.id),
+                issue,
+            ));
         }
     }
 
@@ -661,10 +922,64 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             if let Some(message) = message {
                 issues.push((
                     bundle.id.clone(),
+                    bundle.file_of("scenario", start),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: start.clone(),
                         message,
+                    },
+                ));
+            }
+        }
+        // Basic Training launches with no world setup, so its start must be a
+        // scenario a player is sent into and must bring its own world.
+        if let Some(start) = &bundle.manifest.training_scenario {
+            let message = match scenarios_by_id.get(start) {
+                None => Some(format!(
+                    "base declares training_scenario '{start}', which no bundle provides"
+                )),
+                Some(scenario) if scenario.role.is_backdrop() => Some(format!(
+                    "base declares training_scenario '{start}', which is a backdrop; Basic \
+                     Training must start a scenario a player flies"
+                )),
+                Some(scenario) if scenario.world.needs_session() => Some(format!(
+                    "base declares training_scenario '{start}', whose world takes its seed \
+                     from New Game; Basic Training has no world setup to supply one"
+                )),
+                Some(_) => None,
+            };
+            if let Some(message) = message {
+                issues.push((
+                    bundle.id.clone(),
+                    bundle.file_of("scenario", start),
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: start.clone(),
+                        message,
+                    },
+                ));
+            }
+        }
+    }
+    // The base rock defaults resolve against the compiled asteroids each
+    // bundle sees, so a mod's override of a named design is checked with the
+    // mod: an override to another kind breaks every generated world.
+    // A bundle whose world did not compile sees no asteroid; its compile
+    // errors already stand.
+    let base_rocks = bundles_by_id
+        .get(BASE_MOD_ID)
+        .and_then(|base| base.manifest.rock_designs.as_ref())
+        .filter(|_| !bundle.asteroids.is_empty());
+    if let Some(ids) = base_rocks {
+        if let Err(faults) = bundle.asteroids.rock_designs(ids.pairs()) {
+            for message in faults {
+                issues.push((
+                    bundle.id.clone(),
+                    None,
+                    LintIssue {
+                        severity: LintSeverity::Error,
+                        scenario: bundle.id.clone(),
+                        message: format!("base {message}"),
                     },
                 ));
             }
@@ -676,7 +991,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // renders a header row launching nothing.
     for campaign in &bundle.campaigns {
         for issue in lint_campaign(campaign, &scenarios_by_id) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("campaign", &campaign.id),
+                issue,
+            ));
         }
     }
 
@@ -702,11 +1021,15 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         &known_scenarios,
         &practice_ranges,
         &launchable,
-    )
-    .into_iter()
-    .chain(unused_practice_ranges(all_lessons, &own_ranges));
-    for issue in findings {
-        issues.push((bundle.id.clone(), lesson_issue(issue)));
+    );
+    for (kind, findings) in [
+        ("lesson", findings),
+        ("scenario", unused_practice_ranges(all_lessons, &own_ranges)),
+    ] {
+        for issue in findings {
+            let file = bundle.file_of(kind, &issue.lesson);
+            issues.push((bundle.id.clone(), file, lesson_issue(issue)));
+        }
     }
 
     // UI-theme well-formedness: a theme must RESOLVE - every role reachable
@@ -734,6 +1057,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         for issue in lint_theme(theme, &visible_themes) {
             issues.push((
                 bundle.id.clone(),
+                bundle.file_of("ui theme", &theme.id),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: theme.id.clone(),
@@ -748,16 +1072,28 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     // mod catalog is caught even when no scenario inlines it.
     for section in &bundle.sections {
         for issue in nova_scenario::prelude::lint_section_config(section, bundle.id.as_str()) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
         // A build recipe names parts, so it is judged against the catalog this
         // bundle sees, the same `known_items` the stations read.
         for issue in nova_scenario::prelude::lint_section_recipe(
             section,
+            known_recipes.section_recipe(&section.base.id),
             &known_items,
+            nova_gameplay::prelude::GameSalvageConsts::default()
+                .0
+                .default_strip_yield as f32,
             section.base.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
         for issue in nova_scenario::prelude::lint_section_requirements(
             section,
@@ -765,7 +1101,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             &craft_sites,
             section.base.id.as_str(),
         ) {
-            issues.push((bundle.id.clone(), issue));
+            issues.push((
+                bundle.id.clone(),
+                bundle.file_of("section", &section.base.id),
+                issue,
+            ));
         }
     }
 
@@ -811,11 +1151,17 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         declared_deps: &declared_deps,
         deps: &dep_refs,
     };
-    for (_, item) in &bundle.content {
-        let (scenario, kind) = (item.id().to_string(), item.kind());
-        for message in nova_assets::mod_refs::resource_ref_violations(item, &scope) {
+    for (file, item) in &bundle.content {
+        let (kind, id) = item.identity();
+        let scenario = id.to_owned();
+        let (violations, bare_refs) = match item {
+            LintAsset::Ron(asset) => nova_assets::mod_refs::ron_ref_findings(asset, &scope),
+            LintAsset::Gameplay(asset) => asset.resource_ref_findings(&scope),
+        };
+        for message in violations {
             issues.push((
                 bundle.id.clone(),
+                Some(file.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.clone(),
@@ -827,10 +1173,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         // connects, no hard ban on a forceable greeble, and every fixture a
         // greeble names listed by the style. The merge drops a style that
         // fails, so the fault is an error here.
-        if let Content::Style(style) = item {
+        if let LintAsset::Ron(RonAssetType::Style(style)) = item {
             for fault in style.compile_greebles().err().into_iter().flatten() {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -841,6 +1188,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
             for fault in fixture_tint_faults(bundle, all, style) {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -849,13 +1197,11 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
                 ));
             }
         }
-        // A palette's colours stay out of the hostile and key bands, and its
-        // greeble habit names real pieces and compiles on every style. The
-        // merge drops a palette that fails.
-        if let Content::Palette(palette) = item {
-            for fault in palette.faults(&visible_catalog(bundle, all)) {
+        if let LintAsset::Gameplay(GameplayAssetType::Palette(palette)) = item {
+            for fault in palette.faults() {
                 issues.push((
                     bundle.id.clone(),
+                    Some(file.as_str()),
                     LintIssue {
                         severity: LintSeverity::Error,
                         scenario: scenario.clone(),
@@ -868,9 +1214,10 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         // (scheme-less) asset-path ref no longer resolves (base art lives under
         // assets/base), so it is an Error - caught here at author time rather
         // than as a runtime 404.
-        for bare in nova_assets::mod_refs::bare_asset_refs(item) {
+        for bare in bare_refs {
             issues.push((
                 bundle.id.clone(),
+                Some(file.as_str()),
                 LintIssue {
                     severity: LintSeverity::Error,
                     scenario: scenario.clone(),
@@ -886,6 +1233,7 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     for (resource, fault) in &bundle.sound_faults {
         issues.push((
             bundle.id.clone(),
+            Some(resource.as_str()),
             LintIssue {
                 severity: LintSeverity::Error,
                 scenario: resource.clone(),
@@ -917,8 +1265,9 @@ pub struct AuditBundle {
 
 /// Every bundle in the repo tree for the balance audit, base first.
 pub fn audit_bundles() -> Vec<AuditBundle> {
-    walk_repo_bundles()
-        .into_iter()
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
+    all.into_iter()
         .map(|bundle| AuditBundle {
             dependencies: bundle.manifest.meta.dependencies.clone(),
             sections: bundle.sections,
@@ -946,10 +1295,15 @@ pub fn tree_acks() -> Vec<(String, BalanceAck)> {
 /// Walk the whole repo content tree and lint every scenario. Returns
 /// `(bundle id, issue)` pairs in a stable order.
 pub fn lint_content_tree() -> Vec<(String, LintIssue)> {
-    let bundles = walk_repo_bundles();
+    let mut bundles = walk_repo_bundles();
+    project_nova_bundles(&mut bundles);
     let mut issues = Vec::new();
     for bundle in &bundles {
-        issues.extend(lint_bundle(bundle, &bundles));
+        issues.extend(
+            lint_bundle(bundle, &bundles)
+                .into_iter()
+                .map(|(owner, _, issue)| (owner, issue)),
+        );
     }
     issues
 }
@@ -987,11 +1341,16 @@ pub fn lint_target(dir: &Path) -> Vec<(String, LintIssue)> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "target".to_string());
     let target = read_bundle(&id, dir);
-    let repo: Vec<WalkedBundle> = walk_repo_bundles()
+    let mut repo: Vec<WalkedBundle> = walk_repo_bundles()
         .into_iter()
         .filter(|b| b.id != target.id)
         .collect();
-    lint_bundle(&target, &repo)
+    repo.push(target);
+    project_nova_bundles(&mut repo);
+    lint_bundle(repo.last().expect("target was pushed"), &repo)
+        .into_iter()
+        .map(|(owner, _, issue)| (owner, issue))
+        .collect()
 }
 
 /// The effective section catalog of the repo bundles `ids` as ship-part
@@ -1003,7 +1362,8 @@ pub fn lint_target(dir: &Path) -> Vec<(String, LintIssue)> {
 ///
 /// If the repo tree holds no bundle with one of the ids.
 pub fn repo_ship_part_packs(ids: &[&str]) -> Vec<ShipPartPack> {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let mut packs = BTreeMap::new();
     for id in ids {
         let bundle = all
@@ -1025,7 +1385,8 @@ pub fn repo_ship_part_packs(ids: &[&str]) -> Vec<ShipPartPack> {
 ///
 /// If the repo tree holds no bundle with one of the ids.
 pub fn repo_research_tree(ids: &[&str]) -> GameResearchTree {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let mut nodes: Vec<ResearchNodeDesign> = Vec::new();
     let mut loaded: BTreeSet<&str> = BTreeSet::new();
     for id in ids {
@@ -1349,10 +1710,10 @@ fn build_report(
     target: Option<String>,
 ) -> ContentReport {
     let by_id: HashMap<&str, &WalkedBundle> = all.iter().map(|b| (b.id.as_str(), b)).collect();
-    let file_of = |bundle: &str, element: &str| -> Option<String> {
+    let file_of = |bundle: &str, kind: &str, element: &str| -> Option<String> {
         by_id
             .get(bundle)
-            .and_then(|b| b.file_of(element))
+            .and_then(|b| b.file_of(kind, element))
             .map(str::to_string)
     };
 
@@ -1360,11 +1721,10 @@ fn build_report(
 
     // 1. Reference / geometry / resource checks (nova_scenario::lint).
     for bundle in all.iter().filter(|b| report_ids.contains(&b.id)) {
-        for (bundle_id, issue) in lint_bundle(bundle, all) {
-            let file = file_of(&bundle_id, &issue.scenario);
+        for (bundle_id, file, issue) in lint_bundle(bundle, all) {
             findings.push(Finding {
                 bundle: bundle_id,
-                file,
+                file: file.map(str::to_owned),
                 severity: lint_severity(issue.severity),
                 category: Category::Reference,
                 element: issue.scenario,
@@ -1390,48 +1750,59 @@ fn build_report(
                 &ship_part_packs(base, all),
                 &visible_catalog(base, all).palettes,
                 &visible_research(base, all),
+                &GameRecipes::new(
+                    effective_bundles(base, all)
+                        .into_iter()
+                        .flat_map(|bundle| bundle.recipes.iter().cloned()),
+                ),
             )
             .err()
         })
         .unwrap_or_default();
-    let mut ship_part_faults: BTreeSet<(String, String, String)> = BTreeSet::new();
+    let mut ship_part_faults: BTreeSet<(String, &str, String, String)> = BTreeSet::new();
     for bundle in all.iter().filter(|b| report_ids.contains(&b.id)) {
         let Err(faults) = ShipPartSnapshot::build(
             &ship_part_packs(bundle, all),
             &visible_catalog(bundle, all).palettes,
             &visible_research(bundle, all),
+            &GameRecipes::new(
+                effective_bundles(bundle, all)
+                    .into_iter()
+                    .flat_map(|bundle| bundle.recipes.iter().cloned()),
+            ),
         ) else {
             continue;
         };
         for fault in faults {
-            let (owner, element) = match &fault {
+            let (owner, kind, element) = match &fault {
                 ShipPartFault::InvalidStat { pack, id, .. }
                 | ShipPartFault::DuplicateInPack { pack, id }
-                | ShipPartFault::UnlanedExit { pack, id, .. } => (pack, id.as_str()),
+                | ShipPartFault::UnlanedExit { pack, id, .. } => (pack, "section", id.as_str()),
                 ShipPartFault::DuplicatePack { pack }
-                | ShipPartFault::UnknownDependency { pack, .. } => (pack, "ship parts"),
+                | ShipPartFault::UnknownDependency { pack, .. } => (pack, "", "ship parts"),
                 ShipPartFault::UnorderedDuplicate { id, first, second } => {
                     let owner = if !report_ids.contains(first) && report_ids.contains(second) {
                         second
                     } else {
                         first
                     };
-                    (owner, id.as_str())
+                    (owner, "section", id.as_str())
                 }
                 ShipPartFault::MissingFamily(_) | ShipPartFault::MissingUniversalTurret
                     if base_ship_part_faults.contains(&fault) =>
                 {
-                    (&base_id, "ship parts")
+                    (&base_id, "", "ship parts")
                 }
                 ShipPartFault::MissingFamily(_) | ShipPartFault::MissingUniversalTurret => {
-                    (&bundle.id, "ship parts")
+                    (&bundle.id, "", "ship parts")
                 }
                 ShipPartFault::TooFewPalettes { .. } if base_ship_part_faults.contains(&fault) => {
-                    (&base_id, "palettes")
+                    (&base_id, "", "palettes")
                 }
-                ShipPartFault::TooFewPalettes { .. } => (&bundle.id, "palettes"),
+                ShipPartFault::TooFewPalettes { .. } => (&bundle.id, "", "palettes"),
+                ShipPartFault::InvalidResearch(id) => (&bundle.id, "research node", id.as_str()),
                 ShipPartFault::MissingRoleStyle { .. }
-                | ShipPartFault::MissingStationStyle { .. }
+                | ShipPartFault::MissingPaletteStationStyle { .. }
                 | ShipPartFault::MissingStationPart { .. } => {
                     unreachable!(
                         "only arming the open world checks styles and station parts, not a \
@@ -1439,12 +1810,12 @@ fn build_report(
                     )
                 }
             };
-            ship_part_faults.insert((owner.clone(), element.to_string(), fault.to_string()));
+            ship_part_faults.insert((owner.clone(), kind, element.to_string(), fault.to_string()));
         }
     }
-    for (bundle, element, message) in ship_part_faults {
+    for (bundle, kind, element, message) in ship_part_faults {
         findings.push(Finding {
-            file: file_of(&bundle, &element),
+            file: file_of(&bundle, kind, &element),
             bundle,
             severity: ReportSeverity::Error,
             category: Category::Reference,
@@ -1454,7 +1825,7 @@ fn build_report(
         });
     }
 
-    // 1c. Items, recipes, consumables, research packs, encounters and the ammo floor of recipes:
+    // 1c. Items, recipes, research packs, encounters and the ammo floor of recipes:
     // the rule the merge applies, over every walked pack at once, since a player may enable any of them together and the
     // merge then refuses both packs of an unrelated duplicate, or the mod
     // that cheapens a base recipe input. A fault is reported against
@@ -1476,8 +1847,6 @@ fn build_report(
             dependencies: walked.manifest.meta.dependencies.as_slice(),
             items: walked.items.iter().collect(),
             recipes: walked.recipes.iter().collect(),
-            consumables: walked.consumables.iter().collect(),
-            research_packs: walked.research_packs.iter().collect(),
             research_nodes: walked.research_nodes.iter().collect(),
             encounters: walked.encounters.iter().collect(),
             music_tracks: walked.music_tracks.iter().collect(),
@@ -1542,7 +1911,7 @@ fn build_report(
         .collect();
     let (active, acked, stale) = crate::balance::partition_findings(balance_findings, &acks);
     for (bundle, finding) in active {
-        let file = file_of(&bundle, &finding.scenario);
+        let file = file_of(&bundle, "scenario", &finding.scenario);
         let suggestion = match finding.kind {
             crate::balance::FindingKind::SpawnedDead => Some(format!(
                 "spawn '{}' outside its threat envelope, or delay it past OnStart so the \
@@ -1574,7 +1943,7 @@ fn build_report(
     for (bundle, ack) in stale {
         findings.push(Finding {
             bundle: bundle.to_string(),
-            file: file_of(bundle, &ack.scenario),
+            file: file_of(bundle, "scenario", &ack.scenario),
             severity: ReportSeverity::Error,
             category: Category::Balance,
             element: format!("{} > {}", ack.scenario, ack.hostile),
@@ -1590,7 +1959,7 @@ fn build_report(
     let acked_findings: Vec<AckedFinding> = acked
         .into_iter()
         .map(|(bundle, finding, ack)| AckedFinding {
-            file: file_of(&bundle, &finding.scenario),
+            file: file_of(&bundle, "scenario", &finding.scenario),
             element: format!("{} > {}", finding.scenario, finding.hostile),
             message: finding.message,
             ack_task: ack.task.clone(),
@@ -1607,7 +1976,7 @@ fn build_report(
                 let key = source.label();
                 findings.push(Finding {
                     bundle: bundle.id.clone(),
-                    file: file_of(&bundle.id, &scenario.id),
+                    file: file_of(&bundle.id, "scenario", &scenario.id),
                     severity: ReportSeverity::Error,
                     category: Category::InputOverlap,
                     element: format!("{} > {}", scenario.id, section_id),
@@ -1635,7 +2004,7 @@ fn build_report(
             }
             creative_maps.push(CreativeMap {
                 bundle: bundle.id.clone(),
-                file: file_of(&bundle.id, &scenario.id),
+                file: file_of(&bundle.id, "scenario", &scenario.id),
                 scenario: scenario.id.clone(),
                 actions,
             });
@@ -1665,7 +2034,8 @@ fn build_report(
 /// located to its source file. This is what `content lint` (no `--target`)
 /// produces.
 pub fn collect_tree() -> ContentReport {
-    let all = walk_repo_bundles();
+    let mut all = walk_repo_bundles();
+    project_nova_bundles(&mut all);
     let report_ids: HashSet<String> = all.iter().map(|b| b.id.clone()).collect();
     build_report(&all, &report_ids, None)
 }
@@ -1687,19 +2057,17 @@ pub fn collect_target(dir: &Path) -> ContentReport {
         .filter(|b| b.id != target_id)
         .collect();
     all.push(target);
+    project_nova_bundles(&mut all);
     let report_ids: HashSet<String> = std::iter::once(target_id.clone()).collect();
     build_report(&all, &report_ids, Some(target_id))
 }
 
 #[cfg(test)]
 mod tests {
+    use nova_assets::draft::prelude::AssetDraft;
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
-    use nova_gameplay::prelude::{
-        AssetRef, CraftTierType, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
-        ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-    };
+    use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
     use nova_mod_format::{BundleManifest, ModMeta};
-    use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
         GeneratedWorldConfig, InterfaceFeatureType, KnownSections, KnownShipDesigns, LintSeverity,
         ScenarioBoundsConfig, ScenarioConfig, ScenarioWorldType,
@@ -1709,12 +2077,407 @@ mod tests {
     };
 
     use super::{
-        build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
-        WalkedBundle,
+        build_report, extent_issues, lint_bundle, scenario_input_overlaps, GameplayAssetType,
+        KnownAsteroidDesigns, LintAsset, ReportSeverity, WalkedBundle,
     };
-    use crate::base_content::{
-        items::item_catalog, recipes::recipe_catalog, research::research_pack_catalog,
-    };
+    use crate::base_content::{items::item_catalog, recipes::recipe_catalog};
+
+    fn nova_bundle(
+        id: &str,
+        deps: &[&str],
+        files: &[(&str, &str)],
+    ) -> (tempfile::TempDir, WalkedBundle) {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = BundleManifest {
+            content: files.iter().map(|(name, _)| (*name).into()).collect(),
+            resources: vec![],
+            meta: ModMeta {
+                dependencies: deps.iter().map(|dep| (*dep).into()).collect(),
+                ..Default::default()
+            },
+            new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
+        };
+        std::fs::write(
+            dir.path().join("test.bundle.ron"),
+            ron::ser::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
+        for (name, source) in files {
+            std::fs::write(dir.path().join(name), source).unwrap();
+        }
+        let bundle = super::read_bundle(id, dir.path());
+        (dir, bundle)
+    }
+
+    #[test]
+    fn nova_consumable_and_diagnostics_point_to_the_handler_file() {
+        let item = r#"item demo/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
+        let handler = r#"on OnItemUsed {
+  filter item(id = demo/kit)
+  repair_section(target = most_damaged, amount = 40)
+}"#;
+        let (_dir, bundle) = nova_bundle(
+            "demo",
+            &[],
+            &[("items.nova", item), ("handlers.nova", handler)],
+        );
+        let mut bundles = [bundle];
+        super::project_nova_bundles(&mut bundles);
+        assert!(
+            bundles[0].nova_errors.is_empty(),
+            "{:?}",
+            bundles[0].nova_errors
+        );
+        for (invalid, diagnostic) in [
+            (
+                handler.replace("demo/kit", "demo/missing"),
+                "1:1: ERR[unknown_item]",
+            ),
+            (
+                format!("{handler}\n{handler}"),
+                "5:1: ERR[duplicate_item_use]: the consumable 'demo/kit' is defined more than once",
+            ),
+        ] {
+            let (_dir, bundle) = nova_bundle(
+                "demo",
+                &[],
+                &[("items.nova", item), ("handlers.nova", &invalid)],
+            );
+            let mut bundles = [bundle];
+            super::project_nova_bundles(&mut bundles);
+            let issues = lint_bundle(&bundles[0], &bundles);
+            let [(owner, file, issue)] = issues.as_slice() else {
+                panic!("expected one handler diagnostic: {issues:?}");
+            };
+            assert_eq!(owner, "demo");
+            assert_eq!(*file, Some("handlers.nova"));
+            assert_eq!(issue.scenario, "handlers.nova");
+            assert!(
+                issue
+                    .message
+                    .contains(&format!("demo/handlers.nova:{diagnostic}")),
+                "{}",
+                issue.message
+            );
+        }
+    }
+
+    #[test]
+    fn nova_overrides_and_diagnostics_point_to_the_dependent_file() {
+        let item = r#"item dep/kit { name = "Kit", description = "Repair kit", category = material, mass_g = 100 }"#;
+        let repair = "hull_repair * { item = dep/kit, health = 20, duration = 1s }";
+        let (dep_dir, dep) =
+            nova_bundle("dep", &[], &[("items.nova", item), ("repair.nova", repair)]);
+        let replacement = item.replace("100", "200");
+        let (_target, target) = nova_bundle(
+            "target",
+            &["dep"],
+            &[("skip.nova", ""), ("replacement.nova", &replacement)],
+        );
+        let mut bundles = [target, dep];
+        super::project_nova_bundles(&mut bundles);
+        assert!(
+            bundles[0].nova_errors.is_empty(),
+            "{:?}",
+            bundles[0].nova_errors
+        );
+        assert!(bundles[0].content.iter().any(|(file, item)| file == "replacement.nova"
+            && matches!(item, LintAsset::Gameplay(GameplayAssetType::Item(kit)) if kit.id.as_str() == "dep/kit" && kit.mass_g == 200)));
+
+        let invalid_item = item.replace("100", "0");
+        let invalid_repair = repair.replace("dep/kit", "dep/missing");
+        let (_target, target) = nova_bundle(
+            "target",
+            &["dep"],
+            &[
+                ("replacement.nova", &invalid_item),
+                ("override.nova", &invalid_repair),
+            ],
+        );
+        let mut bundles = [target, super::read_bundle("dep", dep_dir.path())];
+        super::project_nova_bundles(&mut bundles);
+        let issues = lint_bundle(&bundles[0], &bundles);
+        for (file, code) in [
+            ("replacement.nova", "invalid_item_mass"),
+            ("override.nova", "unknown_item"),
+        ] {
+            assert!(
+                issues.iter().any(|(owner, source, issue)| owner == "target"
+                    && *source == Some(file)
+                    && issue.scenario == file
+                    && issue
+                        .message
+                        .contains(&format!("target/{file}:1:1: ERR[{code}]"))),
+                "{issues:?}"
+            );
+        }
+    }
+
+    /// A `.nova` item the cargo fixtures name.
+    const ORE_NOVA: &str = "mod \"base\"\nitem base/ore { name = \"Ore\", description = \"A fixture ore\", category = raw, mass_g = 500 }\n";
+
+    /// A `.nova` `<id>` cargo table with `qty` ore, in a file headed `mod`.
+    fn hold_nova(header: &str, keyword: &str, id: &str, qty: u32) -> String {
+        if keyword == "item" {
+            return format!(
+                "mod \"{header}\"\nitem {id} {{ name = \"Hold\", description = \"A hold\", category = raw, mass_g = 500 }}\n"
+            );
+        }
+        format!(
+            "mod \"{header}\"\n{keyword} {id} {{ items = [{{ item = base/ore, qty = {qty} }}], rolls = 0 }}\n"
+        )
+    }
+
+    #[test]
+    fn nova_lint_applies_namespace_ownership_to_override_targets() {
+        let hold = hold_nova("base", "cargo", "base/hold", 1);
+        let check = |source: &str| {
+            let (_base_dir, base) = nova_bundle(
+                "base",
+                &[],
+                &[("ore.nova", ORE_NOVA), ("hold.nova", hold.as_str())],
+            );
+            let (_relay_dir, relay) = nova_bundle("relay", &["base"], &[]);
+            let (_refit_dir, refit) = nova_bundle("refit", &["relay"], &[("refit.nova", source)]);
+            let mut bundles = [base, relay, refit];
+            super::project_nova_bundles(&mut bundles);
+            let errors = bundles[2]
+                .nova_errors
+                .iter()
+                .map(|(_, _, message)| message.clone())
+                .collect::<Vec<_>>();
+            (bundles, errors)
+        };
+
+        let (bundles, errors) = check(&hold_nova("refit", "cargo", "base/hold", 7));
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(bundles[2].content.iter().any(|(file, item)| file == "refit.nova"
+            && matches!(item, LintAsset::Gameplay(GameplayAssetType::Cargo(hold)) if hold.id.as_str() == "base/hold" && hold.items[0].qty == (7, 7))));
+
+        for (source, code) in [
+            (
+                hold_nova("refit", "cargo", "base/ghost", 7),
+                "missing_override_target",
+            ),
+            (
+                hold_nova("refit", "cargo", "nobody/hold", 7),
+                "foreign_namespace",
+            ),
+            (
+                hold_nova("other", "cargo", "refit/hold", 7),
+                "mod_header_mismatch",
+            ),
+            (
+                hold_nova("refit", "item", "base/hold", 7),
+                "wrong_override_kind",
+            ),
+        ] {
+            let (_, errors) = check(&source);
+            assert!(
+                matches!(errors.as_slice(), [error] if error.contains(&format!("refit/refit.nova:")) && error.contains(&format!("ERR[{code}]"))),
+                "{code}: {errors:?}"
+            );
+        }
+    }
+
+    const PLATE_NOVA: &str = r#"mod "refit"
+
+section base/plate {
+  name = "Refit Plate"
+  description = "A .nova hull plate."
+  health = 140
+  density = 1.0
+  collider = cuboid(1, 1, 1)
+  link_points = all_six_faces()
+  kind = hull()
+}
+"#;
+
+    #[test]
+    fn nova_lint_refuses_a_missing_or_orphan_section_presentation_like_the_load() {
+        let plate = PLATE_NOVA.replace("mod \"refit\"", "mod \"base\"");
+        let (_base_dir, base) = nova_bundle("base", &[], &[("plate.nova", plate.as_str())]);
+        let (_art_dir, art) = nova_bundle(
+            "art",
+            &[],
+            &[(
+                "art.content.ron",
+                r#"[SectionPresentation((id: "art/ghost", kind: Hull(())))]"#,
+            )],
+        );
+        let mut bundles = vec![base, art];
+        super::project_nova_bundles(&mut bundles);
+        let errors = |id: &str| {
+            bundles
+                .iter()
+                .find(|bundle| bundle.id == id)
+                .map(|bundle| bundle.nova_errors.clone())
+                .unwrap_or_default()
+        };
+        assert!(
+            matches!(errors("base").as_slice(), [(_, file, message)]
+                if file == "plate.nova"
+                    && message.contains("ERR[missing_section_presentation]: section 'base/plate'")),
+            "{:?}",
+            errors("base")
+        );
+        assert_eq!(
+            errors("art"),
+            [(
+                "art".to_owned(),
+                "art.content.ron".to_owned(),
+                "art/art.content.ron: ERR[orphan_section_presentation]: mod `art` dresses section \
+                 `art/ghost`, which no .nova section declares"
+                    .to_owned()
+            )]
+        );
+    }
+
+    #[test]
+    fn nova_lint_refuses_a_missing_asteroid_and_orphan_asteroid_and_ship_presentations_like_the_load(
+    ) {
+        let (_base_dir, base) = nova_bundle(
+            "base",
+            &[],
+            &[(
+                "rock.nova",
+                "mod \"base\"\nasteroid base/rock {\n  kind = rock\n}\n",
+            )],
+        );
+        let (_art_dir, art) = nova_bundle(
+            "art",
+            &[],
+            &[(
+                "art.content.ron",
+                r#"[
+                    AsteroidPresentation((id: "art/ice", texture: "self://ice.png")),
+                    ShipPresentation((id: "art/skiff", warn_hull_fraction: 0.3)),
+                ]"#,
+            )],
+        );
+        let mut bundles = vec![base, art];
+        super::project_nova_bundles(&mut bundles);
+        let errors = |id: &str| {
+            bundles
+                .iter()
+                .find(|bundle| bundle.id == id)
+                .map(|bundle| bundle.nova_errors.clone())
+                .unwrap_or_default()
+        };
+        assert!(
+            matches!(errors("base").as_slice(), [(_, file, message)]
+                if file == "rock.nova"
+                    && message.contains("ERR[missing_asteroid_presentation]: asteroid 'base/rock'")),
+            "{:?}",
+            errors("base")
+        );
+        assert_eq!(
+            errors("art"),
+            [
+                (
+                    "art".to_owned(),
+                    "art.content.ron".to_owned(),
+                    "art/art.content.ron: ERR[orphan_asteroid_presentation]: mod `art` dresses \
+                     asteroid `art/ice`, which no .nova asteroid declares"
+                        .to_owned()
+                ),
+                (
+                    "art".to_owned(),
+                    "art.content.ron".to_owned(),
+                    "art/art.content.ron: ERR[orphan_ship_presentation]: mod `art` dresses ship \
+                     `art/skiff`, which no .nova ship or station declares"
+                        .to_owned()
+                )
+            ]
+        );
+    }
+
+    #[test]
+    fn nova_lint_projects_dependencies_and_reports_source_diagnostics() {
+        let dep = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let write_mod = |dir: &std::path::Path, deps: Vec<String>, source: &str| {
+            let manifest = BundleManifest {
+                content: vec!["content.nova".into(), "art.content.ron".into()],
+                resources: vec![],
+                meta: ModMeta {
+                    dependencies: deps,
+                    ..Default::default()
+                },
+                new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
+            };
+            std::fs::write(
+                dir.join("test.bundle.ron"),
+                ron::ser::to_string(&manifest).unwrap(),
+            )
+            .unwrap();
+            std::fs::write(dir.join("content.nova"), source).unwrap();
+            let art = if source.contains("section ore/drive") {
+                r#"[SectionPresentation((id: "ore/drive", kind: Thruster((mesh: ()))))]"#
+            } else {
+                "[]"
+            };
+            std::fs::write(dir.join("art.content.ron"), art).unwrap();
+        };
+        write_mod(
+            dep.path(),
+            vec![],
+            r#"
+item ore/raw { name = "Ore", description = "Raw ore", category = material, mass_g = 100, target_price_cr = 10 }
+section ore/drive { name = "Drive", description = "Drive", health = 10, density = 1.0, collider = cuboid(1, 1, 1), link_points = [socket(id = "positive_y", pos = (0, 0.5, 0), normal = (0, 1, 0))], kind = thruster(magnitude = 20) }
+"#,
+        );
+        let valid = r#"
+item works/plate { name = "Plate", description = "Metal plate", category = material, mass_g = 200 }
+recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, duration = 1s }
+"#;
+        let check = |source| {
+            write_mod(target.path(), vec!["ore".into()], source);
+            let mut bundles = [
+                super::read_bundle("works", target.path()),
+                super::read_bundle("ore", dep.path()),
+            ];
+            super::project_nova_bundles(&mut bundles);
+            let issues = lint_bundle(&bundles[0], &bundles)
+                .into_iter()
+                .map(|(owner, file, issue)| (owner, file.map(str::to_owned), issue))
+                .collect::<Vec<_>>();
+            (bundles, issues)
+        };
+        let (bundles, issues) = check(valid);
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(bundles[0].recipes.len(), 1);
+        assert_eq!(
+            bundles[0].file_of("recipe", "works/plate"),
+            Some("content.nova")
+        );
+        let (_, issues) = check(
+            r#"station works/bad {
+  name = "Bad", sections = [{ id = "drive", section = ore/drive, pos = (0, 0, 0) }]
+}"#,
+        );
+        assert!(
+            issues
+                .iter()
+                .any(|(_, _, issue)| issue.severity == super::LintSeverity::Error
+                    && issue.scenario == "content.nova"
+                    && issue
+                        .message
+                        .contains("works/content.nova:1:1: ERR[station_thruster]")),
+            "{issues:?}"
+        );
+        let (_, issues) = check("item ??");
+        assert!(
+            issues
+                .iter()
+                .any(|(_, _, issue)| issue.message.contains("content.nova: 1:6: ERR[nova_parse]")),
+            "{issues:?}"
+        );
+    }
 
     /// Whether `message` is a [`ShipPartFault::MissingFamily`] of some
     /// family.
@@ -1724,8 +2487,8 @@ mod tests {
             .any(|family| ShipPartFault::MissingFamily(family).to_string() == message)
     }
 
-    fn scenario(id: &str, cubemap: &str) -> Content {
-        Content::Scenario(ScenarioConfig {
+    fn scenario(id: &str, cubemap: &str) -> AssetDraft {
+        AssetDraft::Scenario(ScenarioConfig {
             description: String::new(),
             ..ScenarioConfig::new(
                 id.to_string(),
@@ -1737,11 +2500,11 @@ mod tests {
     }
 
     /// A hull section whose render mesh is `render_mesh` (a resource ref).
-    fn section(id: &str, render_mesh: &str) -> Content {
+    fn section(id: &str, render_mesh: &str) -> AssetDraft {
         let ron = format!(
-            r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5)), kind: Hull((render_mesh: Some("{render_mesh}")))))"#
+            r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0), kind: Hull((render_mesh: Some("{render_mesh}"))))"#
         );
-        ron::from_str(&ron).expect("section parses")
+        AssetDraft::Section(ron::from_str(&ron).expect("section parses"))
     }
 
     /// A greeble whose model carries the key magenta renders magenta unless
@@ -1786,77 +2549,97 @@ mod tests {
         assert!(clean.is_empty(), "{clean:?}");
     }
 
+    fn lint_fixture(draft: AssetDraft) -> LintAsset {
+        let draft = match draft.into_ron() {
+            Ok(asset) => return LintAsset::Ron(asset),
+            Err(gameplay) => gameplay,
+        };
+        LintAsset::Gameplay(match draft {
+            AssetDraft::Section(value) => GameplayAssetType::Section(value),
+            AssetDraft::Scenario(value) => GameplayAssetType::Scenario(value),
+            AssetDraft::Palette(value) => GameplayAssetType::Palette(value),
+            AssetDraft::Ship(value) => GameplayAssetType::Ship(value),
+            AssetDraft::Item(value) => GameplayAssetType::Item(value),
+            AssetDraft::Station(value) => GameplayAssetType::Station(value),
+            AssetDraft::StartRole(value) => GameplayAssetType::StartRole(value),
+            AssetDraft::Job(value) => GameplayAssetType::Job(value),
+            AssetDraft::Cargo(value) => GameplayAssetType::Cargo(value),
+            AssetDraft::Recipe(value) => GameplayAssetType::Recipe(value),
+            AssetDraft::ResearchNode(value) => GameplayAssetType::ResearchNode(value),
+            AssetDraft::Encounter(value) => GameplayAssetType::Encounter(value),
+            _ => unreachable!("RON fixtures returned above"),
+        })
+    }
+
     /// A walked bundle from its id, declared deps, declared resources, and
     /// content items (its scenario/section views are derived, as `read_bundle`
     /// does).
-    fn walked(id: &str, deps: &[&str], resources: &[&str], content: Vec<Content>) -> WalkedBundle {
+    fn walked(
+        id: &str,
+        deps: &[&str],
+        resources: &[&str],
+        content: Vec<AssetDraft>,
+    ) -> WalkedBundle {
         let scenarios = content
             .iter()
             .filter_map(|c| match c {
-                Content::Scenario(s) => Some(s.clone()),
+                AssetDraft::Scenario(s) => Some(s.clone()),
                 _ => None,
             })
             .collect();
         let sections = content
             .iter()
             .filter_map(|c| match c {
-                Content::Section(s) => Some(s.as_ref().clone()),
+                AssetDraft::Section(s) => Some(s.as_ref().clone()),
                 _ => None,
             })
             .collect();
         let campaigns = content
             .iter()
             .filter_map(|c| match c {
-                Content::Campaign(c) => Some(c.clone()),
+                AssetDraft::Campaign(c) => Some(c.clone()),
                 _ => None,
             })
             .collect();
         let ships = content
             .iter()
             .filter_map(|c| match c {
-                Content::Ship(s) => Some(s.clone()),
+                AssetDraft::Ship(s) => Some(s.clone()),
                 _ => None,
             })
             .collect();
         let lessons = content
             .iter()
             .filter_map(|c| match c {
-                Content::Lesson(lesson) => Some(lesson.clone()),
+                AssetDraft::Lesson(lesson) => Some(lesson.clone()),
                 _ => None,
             })
             .collect();
         let ui_themes = content
             .iter()
             .filter_map(|c| match c {
-                Content::UiTheme(theme) => Some(theme.as_ref().clone()),
+                AssetDraft::UiTheme(theme) => Some(theme.as_ref().clone()),
                 _ => None,
             })
             .collect();
         let items = content
             .iter()
             .filter_map(|c| match c {
-                Content::Item(design) => Some(design.clone()),
+                AssetDraft::Item(design) => Some(design.clone()),
                 _ => None,
             })
             .collect();
         let recipes = content
             .iter()
             .filter_map(|c| match c {
-                Content::Recipe(recipe) => Some(recipe.clone()),
-                _ => None,
-            })
-            .collect();
-        let research_packs = content
-            .iter()
-            .filter_map(|c| match c {
-                Content::ResearchPack(pack) => Some(pack.clone()),
+                AssetDraft::Recipe(recipe) => Some(recipe.clone()),
                 _ => None,
             })
             .collect();
         let research_nodes = content
             .iter()
             .filter_map(|c| match c {
-                Content::ResearchNode(node) => Some(node.clone()),
+                AssetDraft::ResearchNode(node) => Some(node.clone()),
                 _ => None,
             })
             .collect();
@@ -1871,17 +2654,17 @@ mod tests {
                     ..Default::default()
                 },
                 new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
             },
             items,
             sections,
             ships,
             stations: Vec::new(),
             start_roles: Vec::new(),
-            price_tables: Vec::new(),
-            trade_profiles: Vec::new(),
+            job_designs: Vec::new(),
+            cargo_tables: Vec::new(),
             recipes,
-            consumables: Vec::new(),
-            research_packs,
             research_nodes,
             encounters: Vec::new(),
             music_tracks: Vec::new(),
@@ -1895,10 +2678,14 @@ mod tests {
             // synthetic file name carries every item.
             content: content
                 .into_iter()
-                .map(|c| ("content.ron".to_string(), c))
+                .map(|c| ("content.ron".to_string(), lint_fixture(c)))
                 .collect(),
             acks: Vec::new(),
             sound_faults: Vec::new(),
+            asteroids: nova_scenario::prelude::KnownAsteroidDesigns::default(),
+            nova: Vec::new(),
+            nova_errors: Vec::new(),
+            ron_errors: Vec::new(),
         }
     }
 
@@ -1906,7 +2693,7 @@ mod tests {
     fn messages(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<String> {
         lint_bundle(bundle, all)
             .into_iter()
-            .map(|(_, issue)| issue.message)
+            .map(|(_, _, issue)| issue.message)
             .collect()
     }
 
@@ -1971,6 +2758,8 @@ mod tests {
             .to_vec(),
             meta: ModMeta::default(),
             new_game_scenario: None,
+            training_scenario: None,
+            rock_designs: None,
         };
         std::fs::write(
             dir.path().join("sounds.bundle.ron"),
@@ -1981,11 +2770,11 @@ mod tests {
         let bundle = super::read_bundle("sounds", dir.path());
         let issues: Vec<_> = lint_bundle(&bundle, &[])
             .into_iter()
-            .filter(|(_, issue)| issue.message.starts_with("sound "))
+            .filter(|(_, _, issue)| issue.message.starts_with("sound "))
             .collect();
         let refused: Vec<&str> = issues
             .iter()
-            .map(|(_, issue)| issue.scenario.as_str())
+            .map(|(_, _, issue)| issue.scenario.as_str())
             .collect();
         assert_eq!(
             refused,
@@ -1994,13 +2783,13 @@ mod tests {
         );
         assert!(issues
             .iter()
-            .all(|(_, issue)| issue.severity == LintSeverity::Error));
+            .all(|(_, _, issue)| issue.severity == LintSeverity::Error));
         let message = |resource: &str| {
             &issues
                 .iter()
-                .find(|(_, issue)| issue.scenario == resource)
+                .find(|(_, _, issue)| issue.scenario == resource)
                 .unwrap()
-                .1
+                .2
                 .message
         };
         assert!(message("sounds/silent.wav").contains("is silent"));
@@ -2017,17 +2806,14 @@ mod tests {
     #[test]
     fn two_unrelated_bundles_defining_one_item_are_both_reported() {
         let core = || {
-            Content::Item(ItemDesign {
+            AssetDraft::Item(ItemDesign {
                 id: ItemDesignId::from("core"),
                 name: "Core".to_string(),
                 about: "A fixture item.".to_string(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
-                },
+                target_price_cr: Some(7),
+                craft_only: false,
             })
         };
         let all = vec![
@@ -2037,13 +2823,8 @@ mod tests {
                 &[],
                 item_catalog()
                     .into_iter()
-                    .map(Content::Item)
-                    .chain(
-                        research_pack_catalog()
-                            .into_iter()
-                            .map(Content::ResearchPack),
-                    )
-                    .chain(recipe_catalog().into_iter().map(Content::Recipe))
+                    .map(AssetDraft::Item)
+                    .chain(recipe_catalog().into_iter().map(AssetDraft::Recipe))
                     .collect(),
             ),
             walked("a", &[], &[], vec![core()]),
@@ -2075,11 +2856,11 @@ mod tests {
 
     #[test]
     fn a_ship_part_stat_fault_is_reported_once_against_its_authoring_bundle() {
-        let hull = |id: &str, health: f32| -> Content {
+        let hull = |id: &str, health: f32| -> AssetDraft {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5)), kind: Hull((render_mesh: None))))"#
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: {health:?}, density: 1.0), kind: Hull((render_mesh: None)))"#
             );
-            ron::from_str(&ron).expect("section parses")
+            AssetDraft::Section(ron::from_str(&ron).expect("section parses"))
         };
         let all = vec![
             walked("base", &[], &[], vec![hull("base_hull", -1.0)]),
@@ -2140,7 +2921,7 @@ mod tests {
     /// and the whole-tree report names both mods and never base.
     #[test]
     fn two_unrelated_mods_missing_same_ship_part_family_are_each_reported() {
-        let socketed = |id: &str, sockets: &[[f32; 3]], kind: &str| -> Content {
+        let socketed = |id: &str, sockets: &[[f32; 3]], kind: &str| -> AssetDraft {
             let links: Vec<String> = sockets
                 .iter()
                 .enumerate()
@@ -2154,10 +2935,10 @@ mod tests {
                 })
                 .collect();
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5), link_points: [{}]), kind: {kind}))"#,
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [{}]), kind: {kind})"#,
                 links.join(", ")
             );
-            ron::from_str(&ron).expect("section parses")
+            AssetDraft::Section(ron::from_str(&ron).expect("section parses"))
         };
         let intake = |sockets: &[[f32; 3]]| {
             socketed(
@@ -2203,24 +2984,19 @@ mod tests {
             ),
         ];
         let mut base = base;
-        base.push(Content::ResearchNode(ResearchNodeDesign {
-            id: "base/root".into(),
-            name: "Root".to_string(),
-            about: "Opens the fixture parts.".to_string(),
-            tier: CraftTierType::T1,
-            needs: Vec::new(),
-            units: 0,
-            unit_secs: 0.0,
-            packs: Default::default(),
-            effects: std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
-                .chain(
-                    ["hull", "controller", "thruster", "intake", "dock"]
-                        .map(|id| ResearchEffectType::UnlockSection(id.to_string())),
-                )
-                .collect(),
-            repeats: false,
-            generation: ResearchGenerationType::Always { threshold: 0.0 },
-        }));
+        let recipes: Vec<_> = base
+            .iter()
+            .filter_map(|content| match content {
+                AssetDraft::Section(section) => Some(AssetDraft::Recipe(
+                    nova_gameplay::test_support::test_section_recipe(
+                        &section.base.id,
+                        &[("base/Panel", 1)],
+                    ),
+                )),
+                _ => None,
+            })
+            .collect();
+        base.extend(recipes);
         let all = vec![
             walked("base", &[], &[], base),
             walked("left", &["base"], &[], vec![intake(&[])]),
@@ -2253,11 +3029,11 @@ mod tests {
     /// against the pack that authors them exactly like an `InvalidStat`.
     #[test]
     fn an_unlaned_exit_is_reported_once_against_its_authoring_bundle() {
-        let bay = |id: &str| -> Content {
+        let bay = |id: &str| -> AssetDraft {
             let ron = format!(
-                r#"Section((base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, advancement: 0.0, draw_weight: 1.0, build: (credits: 1, parts: {{}}, strip_yield: 0.5), link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0))))"#
+                r#"(base: (id: "{id}", name: "{id}", description: "", health: 100.0, density: 1.0, link_points: [(id: "socket", position: (0.0, 0.0, -0.5), normal: (0.0, 0.0, -1.0))]), kind: Torpedo((ammo: "base/Torpedo", spawn_offset: (1.0, 1.0, 0.0), spawn_rotation: (0.0, 0.0, 0.0, 1.0), fire_rate: 1.0, spawner_speed: 80.0, projectile_lifetime: 100.0, arm_time: 0.5, arm_distance: 50.0, nav_constant: 3.0, linear_damping: 0.8, blast_radius: 300.0, blast_damage: 750.0)))"#
             );
-            ron::from_str(&ron).expect("section parses")
+            AssetDraft::Section(ron::from_str(&ron).expect("section parses"))
         };
         let all = vec![
             walked("base", &[], &[], vec![bay("base_bay")]),
@@ -2449,8 +3225,8 @@ mod tests {
 
     /// A generated scenario on `world`, with no handlers: the world checks
     /// below read the block, not the script.
-    fn generated_scenario(id: &str, world: ScenarioWorldType) -> Content {
-        Content::Scenario(ScenarioConfig {
+    fn generated_scenario(id: &str, world: ScenarioWorldType) -> AssetDraft {
+        AssetDraft::Scenario(ScenarioConfig {
             world,
             ..ScenarioConfig::new(
                 id.to_string(),
@@ -2505,7 +3281,7 @@ mod tests {
     /// stands at the origin.
     fn one_sector(player: f32, light: f32, radius: f32) -> ScenarioConfig {
         let ron = format!(
-            r#"Scenario((
+            r#"(
             id: "one_sector",
             name: "One Sector",
             description: "",
@@ -2524,7 +3300,7 @@ mod tests {
                             kind: Spaceship((
                                 initial_velocity: (0.0, 0.0, 0.0),
                                 controller: Player(()),
-                                design: Inline((sections: [])),
+                                design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                                 inventory: {{}},
                                 lootable: false,
                                 credits: 0,
@@ -2542,12 +3318,9 @@ mod tests {
                     ],
                 ),
             ],
-        ))"#
+        )"#
         );
-        let Content::Scenario(scenario) = ron::from_str::<Content>(&ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        let scenario: ScenarioConfig = ron::from_str(&ron).expect("scenario parses");
         scenario
     }
 
@@ -2652,6 +3425,90 @@ mod tests {
         }
     }
 
+    /// Basic Training launches with no world setup, so the base
+    /// `training_scenario` must be a scenario that exists and brings its own
+    /// world.
+    #[test]
+    fn a_training_start_that_is_missing_or_takes_a_session_seed_is_a_lint_error() {
+        let session = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            seed: None,
+            bounds: None,
+            extent: WorldExtentType::Unbounded,
+        });
+        let void = ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD);
+        for (start, scenarios, clean) in [
+            (
+                "drills",
+                vec![generated_scenario("drills", void.clone())],
+                true,
+            ),
+            (
+                "open_world",
+                vec![generated_scenario("open_world", session)],
+                false,
+            ),
+            ("missing", vec![generated_scenario("drills", void)], false),
+        ] {
+            let mut base = walked("base", &[], &["textures/cubemap.png"], scenarios);
+            base.manifest.training_scenario = Some(start.to_string());
+            let msgs = messages(&base, std::slice::from_ref(&base));
+            assert_eq!(
+                count_containing(&msgs, "training_scenario") == 0,
+                clean,
+                "start '{start}': {msgs:?}"
+            );
+        }
+    }
+
+    /// The base rock defaults are checked against what each bundle compiles:
+    /// a second design of a kind is clean, and an override of a named design
+    /// to another kind is an error on the overriding mod.
+    #[test]
+    fn a_mod_override_of_a_base_rock_default_to_another_kind_is_a_lint_error() {
+        let declared = |extra: &[(&str, &str)]| {
+            KnownAsteroidDesigns::new(
+                [
+                    ("base/rock", "rock"),
+                    ("base/metal", "metal"),
+                    ("base/ice", "ice"),
+                    ("base/carbon", "carbon"),
+                ]
+                .iter()
+                .chain(extra)
+                .map(|(id, kind)| ((*id).into(), (*kind).into())),
+            )
+        };
+        let mut base = walked("base", &[], &[], vec![]);
+        base.manifest.rock_designs = Some(nova_modding::prelude::RockDesignIds {
+            rock: "base/rock".into(),
+            metal: "base/metal".into(),
+            ice: "base/ice".into(),
+            carbon: "base/carbon".into(),
+        });
+        base.asteroids = declared(&[]);
+        let mut granite = walked("granite", &["base"], &[], vec![]);
+        granite.asteroids = declared(&[("granite/granite", "rock")]);
+        let mut slush = walked("slush", &["base"], &[], vec![]);
+        slush.asteroids = declared(&[("base/ice", "rock")]);
+        let all = vec![base, granite, slush];
+
+        assert_eq!(
+            count_containing(&messages(&all[0], &all), "rock_designs"),
+            0
+        );
+        assert_eq!(
+            count_containing(&messages(&all[1], &all), "rock_designs"),
+            0
+        );
+        let msgs = messages(&all[2], &all);
+        assert!(
+            msgs.iter().any(|m| m.contains(
+                "base rock_designs names 'base/ice' for kind 'ice', but that asteroid is kind 'rock'"
+            )),
+            "{msgs:?}"
+        );
+    }
+
     #[test]
     fn a_bare_asset_ref_is_a_lint_error() {
         // A scheme-less asset ref (the retired bare convention) is now an
@@ -2688,7 +3545,7 @@ mod tests {
     /// binding that silently fired the burn as well as the guns.
     #[test]
     fn an_input_overlap_is_found_on_a_player_staged_inside_a_sequence_step() {
-        let ron = r#"Scenario((
+        let ron = r#"(
             id: "staged_player",
             name: "Staged Player",
             description: "",
@@ -2713,7 +3570,7 @@ mod tests {
                                                         "guns": [ Keyboard(Space) ],
                                                     },
                                                 )),
-                                                design: Inline((sections: [])),
+                                                design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                                                 inventory: {},
                                                 lootable: false,
                                                 credits: 0,
@@ -2726,11 +3583,8 @@ mod tests {
                     ],
                 ),
             ],
-        ))"#;
-        let Content::Scenario(staged) = ron::from_str::<Content>(ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        )"#;
+        let staged: ScenarioConfig = ron::from_str(ron).expect("scenario parses");
 
         let overlaps = scenario_input_overlaps(
             &staged,
@@ -2749,7 +3603,7 @@ mod tests {
     /// A player ship of one section of catalog `prototype`, bound to `source`.
     fn bound_player(prototype: &str, source: &str) -> ScenarioConfig {
         let ron = format!(
-            r#"Scenario((
+            r#"(
             id: "bound",
             name: "Bound",
             description: "",
@@ -2772,6 +3626,7 @@ mod tests {
                                     sections: [
                                         (id: "part", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0), source: Prototype(id: "{prototype}")),
                                     ],
+                                    voice: (warn_hull_fraction: 0.3),
                                 )),
                                 inventory: {{}},
                                 lootable: false,
@@ -2781,12 +3636,9 @@ mod tests {
                     ],
                 ),
             ],
-        ))"#
+        )"#
         );
-        let Content::Scenario(scenario) = ron::from_str::<Content>(&ron).expect("scenario parses")
-        else {
-            unreachable!("the fixture is a Scenario");
-        };
+        let scenario: ScenarioConfig = ron::from_str(&ron).expect("scenario parses");
         scenario
     }
 
@@ -2807,13 +3659,13 @@ mod tests {
             .len()
         };
 
-        assert_eq!(overlaps("torpedo_section", "Gamepad(LeftTrigger)"), 0);
+        assert_eq!(overlaps("base/torpedo_section", "Gamepad(LeftTrigger)"), 0);
         assert_eq!(
-            overlaps("pdc_kinetic_turret_section", "Gamepad(LeftTrigger)"),
+            overlaps("base/pdc_kinetic_turret_section", "Gamepad(LeftTrigger)"),
             1
         );
         assert_eq!(
-            overlaps("torpedo_section", "Gamepad(LeftTrigger2)"),
+            overlaps("base/torpedo_section", "Gamepad(LeftTrigger2)"),
             1,
             "the left trigger raises the weapons, so a bay on it launches on the raise"
         );

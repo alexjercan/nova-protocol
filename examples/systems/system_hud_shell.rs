@@ -77,7 +77,7 @@ const CARRIER: &str = "fixture_carrier";
 /// The consort hull the world-anchored chips are measured against: a mid-size
 /// ship, so its silhouette is wide enough at the range it is parked at that a
 /// chip floating at a fixed pixel offset would land on its plating.
-const CONSORT: &str = "mining_tug";
+const CONSORT: &str = "base/mining_tug";
 
 /// The consort's scenario id.
 const CONSORT_ID: &str = "hud_shell_consort";
@@ -234,6 +234,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
         &game_assets,
         &ships,
         dev_fixtures::carrier(),
+        ShipLook::styled("base/industrial"),
     )));
 }
 
@@ -248,6 +249,7 @@ fn shell_range(
     game_assets: &GameAssets,
     ships: &GameShipDesigns,
     hull: ShipDesign,
+    look: ShipLook,
 ) -> ScenarioConfig {
     let ship = EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -262,6 +264,7 @@ fn shell_range(
             }),
             allegiance: None,
             design: ShipDesignSource::Inline(hull),
+            look,
             ..default()
         }),
     });
@@ -455,7 +458,12 @@ fn reload_as_skiff(world: &mut World) {
     let config = {
         let game_assets = world.resource::<GameAssets>();
         let ships = world.resource::<GameShipDesigns>();
-        shell_range(game_assets, ships, dev_fixtures::skiff())
+        shell_range(
+            game_assets,
+            ships,
+            dev_fixtures::skiff(),
+            ShipLook::styled("base/salvage"),
+        )
     };
     world.resource_mut::<ShellProbe>().before = None;
     info!("shell range: reloading as the skiff");

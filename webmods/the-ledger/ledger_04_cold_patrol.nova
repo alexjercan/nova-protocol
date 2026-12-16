@@ -1,0 +1,721 @@
+scenario the_ledger/ledger_04_cold_patrol {
+  name = "Cold Patrol"
+  description = "A patrol sweep through dark debris and relay platforms."
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/ledger_04_cold_patrol.png"
+  watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
+  on OnStart once {
+    spawn_scenario_object(
+      base = {
+        id = "player_spaceship",
+        name = "Corvette",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "the_ledger/cargoa",
+          section_patches = {
+            engine_port = { config = { health = 300 } },
+            engine_starboard = { config = { health = 300 } },
+            fuselage = { config = { health = 1200 } },
+            nose = { config = { health = 1200 } },
+          },
+        ),
+        controller = player(
+          input_mapping = {
+            turret_port = [mouse(left), gamepad(right_trigger2)],
+            turret_starboard = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    variable_set(key = "stage", expression = term(factor(literal(number(0)))))
+    variable_set(key = "inspected", expression = term(factor(literal(number(0)))))
+    variable_set(key = "cleared", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = { id = "key", name = "Sun", position = (-600, 500, 600), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.5, alpha = 1),
+          shadows = true,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "rim", name = "Rim", position = (300, 400, -800), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.62, green = 0.75, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "fill", name = "Fill", position = (700, -200, 400), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "primary",
+        name = "Primary",
+        position = (4500, 3300, -8900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 2100, planet_type = volcanic, seed = 8403, mass = 40000),
+    )
+    spawn_scenario_object(
+      base = { id = "moon", name = "Moon", position = (-5200, -1700, -9800), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 800, planet_type = barren_rock, seed = 8404, mass = 10000),
+    )
+    scatter_objects(
+      id_prefix = "port_rocks_",
+      count = 20,
+      seed = 8413,
+      region = box(min = (-3800, -400, -7900), max = (-2300, 550, -500)),
+      template = {
+        base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "starboard_rocks_",
+      count = 20,
+      seed = 8423,
+      region = box(min = (2300, -400, -5500), max = (3800, 550, -500)),
+      template = {
+        base = {
+          id = "starboard_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "lower_rocks_",
+      count = 14,
+      seed = 8433,
+      region = box(min = (-1300, -1250, -7900), max = (1300, -900, -1800)),
+      template = {
+        base = {
+          id = "lower_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [("base/carbon", "carbon", 6), ("base/metal", "metal", 3), ("base/rock", "rock", 1)],
+      min_separation = 300,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_shuttle",
+        name = "Shuttle",
+        position = (900, 450, -700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/racer"),
+        controller = ai(
+          patrol = [(900, 450, -700), (1500, 450, -3200), (900, 450, -4700)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_tug",
+        name = "Tug",
+        position = (-1200, -600, -1900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/ledger_freighter"),
+        controller = ai(
+          patrol = [(-1200, -600, -1900), (-1200, -600, -4500)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_cover_a",
+        name = "Asteroid",
+        position = (200, -250, -3300),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 60,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_cover_b",
+        name = "Asteroid",
+        position = (-1250, 600, -4600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 50,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_platform_a",
+        name = "Relay platform",
+        position = (-1400, -700, -2600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "core",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section", patch = { health = 600 }),
+            },
+            {
+              id = "spine_zp1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zp2",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm2",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp2",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm2",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_yp",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_ym",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "turret_zp",
+              position = (0, 0.75, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+            {
+              id = "turret_zm",
+              position = (0, 0.75, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_platform_b",
+        name = "Relay platform",
+        position = (1400, 750, -5000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "core",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section", patch = { health = 600 }),
+            },
+            {
+              id = "spine_zp1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zp2",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm2",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp2",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm2",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_yp",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_ym",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "turret_zp",
+              position = (0, 0.75, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+            {
+              id = "turret_zm",
+              position = (0, 0.75, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_a",
+        name = "RELAY A",
+        position = (-1000, 180, -2600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "RELAY A",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "relay_b",
+        name = "RELAY B",
+        position = (950, -160, -5200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "RELAY B",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "picket_a",
+        name = "Patrol 1",
+        position = (-1200, 0, -3700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "engine_starboard",
+              position = (1.205, 0.6, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_engine_starboard", patch = { health = 90 }),
+            },
+            {
+              id = "engine_port",
+              position = (-1.205, 0.6, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_engine_port", patch = { health = 90 }),
+            },
+            {
+              id = "pod_starboard",
+              position = (1.205, 0.7, 0.47500002),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_pod_starboard", patch = { health = 250 }),
+            },
+            {
+              id = "pod_port",
+              position = (-1.205, 0.7, 0.47500002),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_pod_port", patch = { health = 250 }),
+            },
+            {
+              id = "nose",
+              position = (0, 0.8, -1.8),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_nose", patch = { health = 200 }),
+            },
+            {
+              id = "tail",
+              position = (0, 0.5875, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_tail", patch = { health = 160 }),
+            },
+            {
+              id = "fuselage",
+              position = (0, 0.8, 0.17500001),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_fuselage", patch = { health = 300 }),
+            },
+            {
+              id = "turret_starboard",
+              position = (0.95, 0.8, -1.8),
+              rotation = (0, 0, -0.70710677, 0.70710677),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
+            },
+            {
+              id = "turret_port",
+              position = (-0.95, 0.8, -1.8),
+              rotation = (0, 0, 0.70710677, 0.70710677),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
+            },
+          ],
+          voice = {
+            warn_hull_fraction = 0.3,
+            collapse_sound = "dep://base/sounds/destroy_ship.wav",
+            lock_on_sound = "dep://base/sounds/lock_on.wav",
+            lock_off_sound = "dep://base/sounds/lock_off.wav",
+            radar_deny_sound = "dep://base/sounds/radar_deny.wav",
+            radar_retarget_sound = "dep://base/sounds/radar_retarget.wav",
+            safety_on_sound = "dep://base/sounds/safety_on.wav",
+            warn_lock_sound = "dep://base/sounds/warn_lock.wav",
+            ammo_dry_sound = "dep://base/sounds/ammo_dry.wav",
+            warn_hull_sound = "dep://base/sounds/warn_hull.wav",
+            rcs_loop_sound = "dep://base/sounds/rcs_loop.wav",
+          },
+        ),
+        controller = ai(
+          patrol = [(-1200, 0, -3700), (-600, 200, -4300)],
+          leash = 2500,
+          engage_delay = 10,
+          engage_range = 2300,
+          sensor_range = 3000,
+          standoff_clearance = 1250,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "picket_b",
+        name = "Patrol 2",
+        position = (1400, 100, -6200),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "engine_starboard",
+              position = (1.205, 0.6, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_engine_starboard", patch = { health = 90 }),
+            },
+            {
+              id = "engine_port",
+              position = (-1.205, 0.6, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_engine_port", patch = { health = 90 }),
+            },
+            {
+              id = "pod_starboard",
+              position = (1.205, 0.7, 0.47500002),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_pod_starboard", patch = { health = 250 }),
+            },
+            {
+              id = "pod_port",
+              position = (-1.205, 0.7, 0.47500002),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_pod_port", patch = { health = 250 }),
+            },
+            {
+              id = "nose",
+              position = (0, 0.8, -1.8),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_nose", patch = { health = 200 }),
+            },
+            {
+              id = "tail",
+              position = (0, 0.5875, 1.975),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_tail", patch = { health = 160 }),
+            },
+            {
+              id = "fuselage",
+              position = (0, 0.8, 0.17500001),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/cargoa_fuselage", patch = { health = 300 }),
+            },
+            {
+              id = "turret_starboard",
+              position = (0.95, 0.8, -1.8),
+              rotation = (0, 0, -0.70710677, 0.70710677),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
+            },
+            {
+              id = "turret_port",
+              position = (-0.95, 0.8, -1.8),
+              rotation = (0, 0, 0.70710677, 0.70710677),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 120 }),
+            },
+          ],
+          voice = {
+            warn_hull_fraction = 0.3,
+            collapse_sound = "dep://base/sounds/destroy_ship.wav",
+            lock_on_sound = "dep://base/sounds/lock_on.wav",
+            lock_off_sound = "dep://base/sounds/lock_off.wav",
+            radar_deny_sound = "dep://base/sounds/radar_deny.wav",
+            radar_retarget_sound = "dep://base/sounds/radar_retarget.wav",
+            safety_on_sound = "dep://base/sounds/safety_on.wav",
+            warn_lock_sound = "dep://base/sounds/warn_lock.wav",
+            ammo_dry_sound = "dep://base/sounds/ammo_dry.wav",
+            warn_hull_sound = "dep://base/sounds/warn_hull.wav",
+            rcs_loop_sound = "dep://base/sounds/rcs_loop.wav",
+          },
+        ),
+        controller = ai(
+          patrol = [(1400, 100, -6200), (800, -100, -5200)],
+          leash = 2500,
+          engage_delay = 10,
+          engage_range = 2200,
+          sensor_range = 2600,
+          standoff_clearance = 1250,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    objective(id = "patrol", text = "Inspect both relays and clear the patrols.")
+    hud_readout(
+      slot = "inspected",
+      variable = "inspected",
+      format = integer,
+      label = "RELAYS",
+      visible = true,
+    )
+    hud_readout(
+      slot = "cleared",
+      variable = "cleared",
+      format = integer,
+      label = "CLEARED",
+      visible = true,
+    )
+    cinematic_title(
+      corner = top_right,
+      location = "COLD PATROL",
+      date = "FIELD TRIAL 4 / 6",
+      note = "",
+      seconds = 5,
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "relay_a", other_id = "player_spaceship")
+    despawn_scenario_object(id = "relay_a")
+    variable_set(
+      key = "inspected",
+      expression = add(factor(name("inspected")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "relay_b", other_id = "player_spaceship")
+    despawn_scenario_object(id = "relay_b")
+    variable_set(
+      key = "inspected",
+      expression = add(factor(name("inspected")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "picket_a")
+    variable_set(
+      key = "cleared",
+      expression = add(factor(name("cleared")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "picket_b")
+    variable_set(
+      key = "cleared",
+      expression = add(factor(name("cleared")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once {
+    filter expression(greater_than(term(factor(name("inspected"))), term(factor(literal(number(1)))))),
+           expression(greater_than(term(factor(name("cleared"))), term(factor(literal(number(1))))))
+    objective_complete(id = "patrol")
+    variable_set(key = "stage", expression = term(factor(literal(number(99)))))
+    outcome(kind = victory, message = "Sector clear.")
+    next_scenario(scenario_id = "the_ledger/ledger_05_freight_lane", linger = true)
+  }
+  on OnDefeated once {
+    filter entity(id = "player_spaceship"),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "stage", expression = term(factor(literal(number(98)))))
+    outcome(kind = defeat, message = "Ship disabled.")
+    next_scenario(scenario_id = "the_ledger/ledger_04_cold_patrol", linger = true)
+  }
+}

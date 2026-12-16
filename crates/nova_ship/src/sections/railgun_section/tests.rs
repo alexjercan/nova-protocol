@@ -206,6 +206,7 @@ fn a_fired_slug_carries_its_authored_power_and_no_layer_cap() {
     let (_ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             slug_damage: 90.0,
             slug_power: 4_000.0,
             ..default()
@@ -238,6 +239,7 @@ fn recoil_shoves_the_hull_back_and_spins_it_when_the_bore_is_off_axis() {
         let (ship, lance) = spawn_lance_ship(
             &mut app,
             RailgunSectionConfig {
+                ammo: "base/RailSlug".into(),
                 recoil_impulse: 400.0,
                 ..default()
             },
@@ -284,6 +286,7 @@ fn an_empty_lance_refuses_the_commit_until_its_shell_returns() {
     let (_ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             ammunition: AmmoCapacity::Limited(1),
             reload: ReloadConfig::Batch(SectionReloadConfig {
                 delay: 5.0,
@@ -328,6 +331,7 @@ fn safing_a_ship_mid_charge_dumps_the_charge_and_keeps_the_shell() {
     let (ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             charge_seconds: 0.2,
             ammunition: AmmoCapacity::Limited(1),
             ..default()
@@ -442,6 +446,7 @@ fn the_charge_cue_tracks_the_gameplay_charge_and_resets_on_the_shot() {
 fn a_railgun_thawed_mid_charge_resumes_its_bolt() {
     let mut app = railgun_app();
     let config = RailgunSectionConfig {
+        ammo: "base/RailSlug".into(),
         charge_seconds: 0.5,
         ..default()
     };
@@ -552,6 +557,7 @@ fn glow_app(config: RailgunSectionConfig) -> (App, Entity, Entity) {
 #[test]
 fn the_charge_glow_walks_the_bore_and_arrives_at_the_muzzle() {
     let config = RailgunSectionConfig {
+        ammo: "base/RailSlug".into(),
         muzzle_offset: Vec3::NEG_Z * 1.5,
         charge_seconds: 2.0,
         ..default()
@@ -580,6 +586,7 @@ fn the_charge_glow_walks_the_bore_and_arrives_at_the_muzzle() {
 #[test]
 fn the_bore_stays_nearly_dark_until_the_shot_is_close() {
     let config = RailgunSectionConfig {
+        ammo: "base/RailSlug".into(),
         charge_seconds: 2.0,
         ..default()
     };
@@ -607,6 +614,7 @@ fn the_bore_stays_nearly_dark_until_the_shot_is_close() {
 #[test]
 fn an_uncommitted_lance_keeps_its_bore_dark() {
     let (mut app, _, glow) = glow_app(RailgunSectionConfig {
+        ammo: "base/RailSlug".into(),
         charge_seconds: 2.0,
         ..default()
     });
@@ -652,6 +660,7 @@ fn an_authored_rake_radius_reaches_the_slug() {
     let (_ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             rake_radius: Some(Meters(12.5)),
             ..default()
         },
@@ -672,6 +681,7 @@ fn a_rake_radius_of_zero_fires_a_narrow_slug() {
     let (_ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             rake_radius: Some(Meters::ZERO),
             ..default()
         },
@@ -693,6 +703,7 @@ fn a_rake_radius_of_zero_fires_a_narrow_slug() {
 #[test]
 fn a_lance_that_omits_the_rake_parses_and_stays_narrow() {
     let authored = r#"(
+        ammo: "base/RailSlug",
         muzzle_offset: (0.0, 0.0, -1.5),
         charge_seconds: 1.5,
         slug_speed: 15000.0,
@@ -719,6 +730,7 @@ fn a_lance_that_omits_the_rake_parses_and_stays_narrow() {
 #[test]
 fn an_authored_rake_survives_a_content_round_trip() {
     let config = RailgunSectionConfig {
+        ammo: "base/RailSlug".into(),
         rake_radius: Some(Meters(10.0)),
         ..default()
     };
@@ -796,6 +808,7 @@ fn a_scripted_railgun_order_waits_for_an_empty_gun_to_reload() {
     let (ship, lance) = spawn_lance_ship(
         &mut app,
         RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             ammunition: AmmoCapacity::Limited(1),
             reload: ReloadConfig::Batch(SectionReloadConfig {
                 delay: 0.2,
@@ -808,7 +821,7 @@ fn a_scripted_railgun_order_waits_for_an_empty_gun_to_reload() {
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
         20_000,
-        [(ItemRoleType::RailSlug.into(), 1)],
+        [("base/RailSlug".into(), 1)],
     ));
 
     // Empty the magazine before the order lands.
@@ -852,22 +865,21 @@ fn hold_rail_research(app: &mut App, stat: ResearchStatType, percent: i32) {
         id: "base/root".into(),
         name: "Root".to_string(),
         about: "The root.".to_string(),
-        tier: CraftTierType::T1,
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: Default::default(),
+        costs: Vec::new(),
         effects: Vec::new(),
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
+        repeat_scale: None,
     };
     let rail = ResearchNodeDesign {
         id: "base/rail".into(),
         name: "Rail".to_string(),
         needs: vec![root.id.clone()],
-        units: 1,
-        unit_secs: 1.0,
-        packs: [("ExpertResearchPack".into(), 1)].into(),
+        costs: vec![ResearchCostLine {
+            item: "base/ExpertResearchPack".into(),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::Bonus { stat, percent }],
         ..root.clone()
     };
@@ -891,6 +903,7 @@ fn rail_focus_softens_the_recoil_of_the_piloted_ship_only() {
         let (ship, lance) = spawn_lance_ship(
             &mut app,
             RailgunSectionConfig {
+                ammo: "base/RailSlug".into(),
                 recoil_impulse: 400.0,
                 ..default()
             },
@@ -937,7 +950,7 @@ fn rail_focus_softens_the_recoil_of_the_piloted_ship_only() {
 fn rail_battery_shortens_the_piloted_reload_and_keeps_the_authored_delay() {
     use bevy::time::{TimeUpdateStrategy, Virtual};
 
-    let slug = ItemDesignId::from(ItemRoleType::RailSlug);
+    let slug = ItemDesignId::from("base/RailSlug");
     let reload_ticks = |piloted: bool, leave_at: Option<u32>| {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);

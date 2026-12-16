@@ -480,6 +480,7 @@ mod torpedo_tests {
             ))
             .id();
         let config = TorpedoSectionConfig {
+            ammo: "base/Torpedo".into(),
             ammunition: AmmoCapacity::Limited(2),
             ..default()
         };

@@ -140,6 +140,7 @@ fn turret_with_muzzle(fire_rate: f32) -> SectionNode {
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig {
+                ammo: "base/PdcRound".into(),
                 root: joint(None, vec![muzzle]),
                 ..default()
             }),
@@ -170,6 +171,7 @@ fn asteroid(config: AsteroidConfig) -> ObjectNode {
 
 fn stock_asteroid() -> AsteroidConfig {
     AsteroidConfig {
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -390,6 +392,7 @@ fn the_kind_reads_as_a_pick_list_of_the_shipped_kinds() {
 #[test]
 fn a_kind_the_game_does_not_ship_stays_the_text_it_is() {
     let rock = asteroid(AsteroidConfig {
+        design: "base/obsidian".into(),
         kind: "obsidian".into(),
         ..stock_asteroid()
     });
@@ -699,6 +702,7 @@ fn weapons_open_on_valid_ammo_and_reload_controls() {
                 ..default()
             },
             kind: SectionKind::Torpedo(TorpedoSectionConfig {
+                ammo: "base/Torpedo".into(),
                 ammunition: AmmoCapacity::Limited(6),
                 reload: ReloadConfig::Batch(SectionReloadConfig {
                     delay: 10.0,
@@ -1360,6 +1364,7 @@ fn a_named_field_beats_the_family_it_belongs_to() {
 #[test]
 fn a_scrub_of_a_whole_number_stays_whole() {
     let mut config = AsteroidConfig {
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1387,6 +1392,7 @@ fn a_scrub_of_a_whole_number_stays_whole() {
 #[test]
 fn a_scrub_of_an_unsigned_number_stops_at_zero() {
     let mut config = AsteroidConfig {
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1417,6 +1423,7 @@ fn a_scrub_of_an_unsigned_number_stops_at_zero() {
 #[test]
 fn a_scrub_of_an_empty_optional_says_to_type_one() {
     let mut config = AsteroidConfig {
+        design: "base/rock".into(),
         radius: Meters(30.0),
         initial_velocity: MetersPerSecond3::ZERO,
         texture: default(),
@@ -1570,7 +1577,7 @@ fn a_filter_is_switched_to_any_other_kind_from_its_own_row() {
 #[test]
 fn an_action_is_switched_to_any_other_kind_from_its_own_row() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::Outcome.stock(),
+        kind: ActionChoice::Outcome.stock(Some(&crate::node::test_rocks())),
     });
 
     let kind = row(&rows, "Action");
@@ -1594,7 +1601,7 @@ fn an_action_is_switched_to_any_other_kind_from_its_own_row() {
 #[test]
 fn a_row_explains_itself_from_the_config_that_declares_it() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::NarrativeCue.stock(),
+        kind: ActionChoice::NarrativeCue.stock(Some(&crate::node::test_rocks())),
     });
 
     assert!(
@@ -1609,7 +1616,7 @@ fn a_row_explains_itself_from_the_config_that_declares_it() {
 #[test]
 fn a_choice_explains_the_option_it_is_on() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::Outcome.stock(),
+        kind: ActionChoice::Outcome.stock(Some(&crate::node::test_rocks())),
     });
 
     assert!(
@@ -1734,7 +1741,7 @@ fn an_operator_is_offered_the_kinds_its_place_allows() {
 #[test]
 fn an_asset_reference_is_authored_as_its_path() {
     let mut node = ActionNode {
-        kind: ActionChoice::SetSkybox.stock(),
+        kind: ActionChoice::SetSkybox.stock(Some(&crate::node::test_rocks())),
     };
     let config = action_config_mut(&mut node.kind).expect("a skybox has a config");
 
@@ -1991,7 +1998,7 @@ fn a_wrapper_that_is_not_a_quantity_is_labelled_with_no_unit() {
 #[test]
 fn a_whole_field_scrubs_by_one_with_nothing_declared_about_it() {
     let node = ActionNode {
-        kind: ActionChoice::ScatterObjects.stock(),
+        kind: ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks())),
     };
     let rows = action_rows(&node);
 
@@ -2024,7 +2031,7 @@ fn a_whole_field_scrubs_by_one_with_nothing_declared_about_it() {
 #[test]
 fn a_declared_fractional_field_keeps_its_own_step() {
     let rows = action_rows(&ActionNode {
-        kind: ActionChoice::ScatterObjects.stock(),
+        kind: ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks())),
     });
 
     let seed = row(&rows, "Seed");
@@ -2237,6 +2244,7 @@ fn twin_pdc() -> SectionConfig {
             ..default()
         },
         kind: SectionKind::Turret(TurretSectionConfig {
+            ammo: "base/PdcRound".into(),
             root: TurretJoint {
                 children: vec![barrel("left", 10.0), barrel("right", 10.0)],
                 ..barrel("unused", 0.0)
@@ -2493,7 +2501,7 @@ fn a_hull_held_as_an_object_says_it_is_preserved_as_authored() {
 /// A stock action of `choice`, as the palette drops it.
 fn stock_action(choice: ActionChoice) -> ActionNode {
     ActionNode {
-        kind: choice.stock(),
+        kind: choice.stock(Some(&crate::node::test_rocks())),
     }
 }
 
@@ -2537,7 +2545,7 @@ fn a_spawned_object_switched_to_a_beacon_takes_the_palette_beacon() {
         &[PathStep::Field("kind".to_string()), PathStep::Slot(0)],
     )
     .expect("the beacon");
-    let ScenarioObjectKind::Beacon(stock) = ObjectChoice::Beacon.stock().kind else {
+    let ScenarioObjectKind::Beacon(stock) = ObjectChoice::Beacon.stock(None).unwrap().kind else {
         panic!("the palette beacon is a beacon");
     };
     assert_eq!(held.reflect_partial_eq(&stock), Some(true));
@@ -2618,7 +2626,7 @@ fn a_scatter_mix_entry_reads_as_kind_and_weight() {
 
     let kind = rows
         .iter()
-        .find(|row| row.label == "Kind" && row.group == ["Asteroid Kinds 1"])
+        .find(|row| row.label == "Kind" && row.group == ["Asteroid Designs 1"])
         .expect("the mix entry's kind row");
     assert!(matches!(kind.value, RowValue::Choice { .. }));
     assert_eq!(
@@ -2658,7 +2666,7 @@ fn a_spawn_rotation_is_three_degree_boxes_written_one_at_a_time() {
 }
 
 /// The form of `kind` from the stand-in content, as the bench holds it.
-fn form_of(kind: &str) -> nova_modding::prelude::Content {
+fn form_of(kind: &str) -> nova_assets::draft::prelude::AssetDraft {
     crate::project::tests::one_of_every_other_kind()
         .into_iter()
         .find(|item| item.kind() == kind)
@@ -2666,7 +2674,7 @@ fn form_of(kind: &str) -> nova_modding::prelude::Content {
 }
 
 /// The rows of `item`'s form.
-fn form_rows_of(item: &nova_modding::prelude::Content) -> Vec<InspectorRow> {
+fn form_rows_of(item: &nova_assets::draft::prelude::AssetDraft) -> Vec<InspectorRow> {
     asset_rows(item, &Default::default())
 }
 
@@ -2682,39 +2690,6 @@ fn entries(rows: &[InspectorRow], label: &str) -> usize {
     rows.iter()
         .filter(|row| matches!(row.value, RowValue::Remove) && row.label.starts_with(label))
         .count()
-}
-
-/// A price rule added to the table is a rule no other rule keys alike, and a
-/// removed one is gone. Once every cluster holds a rule for every category,
-/// the add is refused and says why.
-#[test]
-fn a_price_rule_is_added_distinct_removed_and_refused_when_none_is_left() {
-    let mut item = form_of("price table");
-    let rows = form_rows_of(&item);
-    let before = entries(&rows, "Clusters");
-    let add = append_row(&rows, "Clusters").path.clone();
-    let config = content_reflect_mut(&mut item).expect("a form");
-
-    append_item(config, &add, ADD).expect("a free cluster and category");
-    let rows = form_rows_of(&item);
-    assert_eq!(entries(&rows, "Clusters"), before + 1);
-
-    let last = rows
-        .iter()
-        .rfind(|row| matches!(row.value, RowValue::Remove) && row.label.starts_with("Clusters"))
-        .expect("the new rule")
-        .path
-        .clone();
-    let config = content_reflect_mut(&mut item).expect("a form");
-    remove_item(config, &last).expect("the rule drops");
-    assert_eq!(entries(&form_rows_of(&item), "Clusters"), before);
-
-    let config = content_reflect_mut(&mut item).expect("a form");
-    let refused = (0..1_000)
-        .find_map(|_| append_item(config, &add, ADD).err())
-        .expect("the keys run out");
-    assert_eq!(refused, "every cluster already has an entry");
-    assert!(append_item(config, &add, "Gold").is_err());
 }
 
 /// A fixture added to a style mints its own id and takes a model through its
@@ -2797,7 +2772,7 @@ fn a_track_offers_only_situations_with_a_playlist() {
 #[test]
 fn a_scatter_mix_adds_an_unused_kind_and_drops_one() {
     let mut node = stock_action(ActionChoice::ScatterObjects);
-    let add = append_row(&action_rows(&node), "Asteroid Kinds")
+    let add = append_row(&action_rows(&node), "Asteroid Designs")
         .path
         .clone();
     let config = action_config_mut(&mut node.kind).expect("a config");
@@ -2807,7 +2782,7 @@ fn a_scatter_mix_adds_an_unused_kind_and_drops_one() {
     let rows = action_rows(&node);
     let kinds: Vec<String> = rows
         .iter()
-        .filter(|row| row.label == "Kind" && row.group[0].starts_with("Asteroid Kinds"))
+        .filter(|row| row.label == "Kind" && row.group[0].starts_with("Asteroid Designs"))
         .map(|row| row.value.reading())
         .collect();
     assert_eq!(kinds, ["rock", "metal"]);

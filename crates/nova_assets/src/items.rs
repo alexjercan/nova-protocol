@@ -9,16 +9,9 @@
 //! whatever order they load in. The merge then refuses every pack that
 //! depends on a refused one. The base game is a dependency of every other pack.
 //!
-//! Recipes, consumables and research packs are judged here too, against the
-//! item catalog the merge keeps, since a pack that replaces an item can
-//! break a recipe, a consumable or a research pack another pack owns. A recipe of ammo is judged
-//! against the sections the merge keeps, since a pack that raises a weapon's
-//! advancement can put a recipe's floor below it. A recipe is judged
-//! against the other recipes the merge keeps, since a station that crafts it
-//! must reach the tier of every input's recipe, and a section against them
-//! too, since a station that builds it must reach the tier of every part's
-//! recipe. Encounters and music tracks are judged here as well, each on its own, so one walk refuses a
-//! pack for every catalog fault it carries.
+//! Recipes and research nodes are judged against the merged item
+//! catalog. Sections must name known ammo items. Encounters and music tracks
+//! are judged on their own.
 //!
 //! The runtime merge (`register_bundles`) and the `content lint` walk both
 //! call [`item_pack_faults`], so a pack lint passes is a pack the game loads.
@@ -26,12 +19,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nova_gameplay::prelude::{
-    consumable_faults, encounter_faults, recipe_floor_fault, recipe_output_faults,
-    recipe_shape_faults, recipe_tier_faults, recipe_value_faults, research_pack_faults,
-    research_tree_faults, ConsumableDesign, EncounterDesign, GameItems, GameRecipes,
-    GameResearchPacks, GameResearchTree, ItemCategoryType, ItemDesign, ItemMarketType,
-    ItemRoleType, RecipeDesign, RecipeDesignId, ResearchNodeDesign, ResearchPackDesign,
-    ResearchSectionFacts, CARGO_CANISTER_MAX_MASS_G,
+    encounter_faults, recipe_output_faults, recipe_shape_faults, recipe_value_faults,
+    research_tree_faults, section_parts_value_cr, section_strip_value_cr, EncounterDesign,
+    GameItems, GameRecipes, GameResearchTree, GameSalvageConsts, ItemDesign, RecipeDesign,
+    RecipeOutput, ResearchNodeDesign, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::BASE_MOD_ID;
@@ -55,10 +46,6 @@ pub struct ItemPack<'a> {
     pub items: Vec<&'a ItemDesign>,
     /// Every recipe it defines, in authored order.
     pub recipes: Vec<&'a RecipeDesign>,
-    /// Every consumable it defines, in authored order.
-    pub consumables: Vec<&'a ConsumableDesign>,
-    /// Every research pack it defines, in authored order.
-    pub research_packs: Vec<&'a ResearchPackDesign>,
     /// Every research node it defines, in authored order, repeats included.
     pub research_nodes: Vec<&'a ResearchNodeDesign>,
     /// Every encounter it defines, in authored order, repeats included.
@@ -75,9 +62,7 @@ pub struct ItemPack<'a> {
 ///
 /// A pack is refused for an invalid item it defines, an item id it defines
 /// twice, an item id it shares with a pack it has no one-way dependency
-/// chain with, and a dependency chain too deep to walk. The base game is
-/// also refused when it lacks one of [`ItemRoleType::ALL`] or a recipe for
-/// a [`crafted`](ItemRoleType::crafted) one.
+/// chain with, and a dependency chain too deep to walk.
 ///
 /// A recipe is judged against the catalog the merge keeps: its pack is
 /// refused for each [`recipe_shape_faults`] finding, such as an unknown
@@ -86,29 +71,11 @@ pub struct ItemPack<'a> {
 /// set the recipe or the price or mass of one of its items is refused: a
 /// pack that cheapens a base input is refused, and the base game stays.
 ///
-/// A recipe is judged against the sections the merge keeps, the
-/// last definition of each id in `packs` order: for a [`recipe_floor_fault`]
-/// (a floor below the lowest advancement of a section that fires its
-/// output), the last pack that set the recipe or one of those sections is
-/// refused.
-///
 /// Each output has one recipe: of the recipes the merge keeps, the pack
 /// that set one making an output an earlier one makes is refused
 /// ([`recipe_output_faults`]).
 ///
-/// Of the recipes the merge keeps, one below the tier of an input's recipe
-/// refuses the last pack that set either recipe ([`recipe_tier_faults`]).
-///
-/// A consumable is judged against the same catalog: the pack that set the
-/// consumable the merge keeps is refused for each [`consumable_faults`]
-/// finding, and a pack is refused for a second consumable of one item.
-///
-/// A research pack follows the item rule: two packs define one item's
-/// research pack only along a dependency chain, else both are refused. The
-/// kept one is judged by [`research_pack_faults`], and refused when no kept
-/// recipe makes its item or that recipe's tier differs from its tier. A
-/// Research item of the kept catalog with no kept research pack refuses the
-/// pack that set the item. A craft-only item a kept section takes as a build
+/// A craft-only item a kept section takes as a build
 /// part refuses the last pack that set the section or the item, since a
 /// build pays its missing parts at their market price.
 ///
@@ -122,8 +89,7 @@ pub struct ItemPack<'a> {
 /// refused for a node id it defines twice. The tree the merge keeps, in
 /// `packs` order with an override in the place of the node it replaces, is
 /// judged by [`research_tree_faults`]; each fault refuses the last pack
-/// that set one of the nodes, the section or the recipe it names, and the
-/// base game when it names none (a tree with no root).
+/// that set one of the nodes or recipes it names.
 pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
     let mut faults = catalog_faults(packs);
     for (pack, messages) in research_faults(packs) {
@@ -227,46 +193,8 @@ fn kept_sections<'p>(packs: &[ItemPack<'p>]) -> BTreeMap<&'p str, (&'p str, &'p 
     sections
 }
 
-/// The research packs the merge keeps, by item, with the pack that set
-/// each, under the item rule.
-fn kept_research_packs<'p>(
-    packs: &[ItemPack<'p>],
-    definers: &BTreeMap<&'p str, BTreeSet<&'p str>>,
-    depends: impl Fn(&str, &str) -> bool,
-) -> BTreeMap<&'p str, (&'p str, &'p ResearchPackDesign)> {
-    let mut kept = BTreeMap::new();
-    for (item, owners) in definers {
-        let owner = kept_owner(owners, &depends);
-        let design = packs.iter().find(|pack| pack.id == owner).and_then(|pack| {
-            pack.research_packs
-                .iter()
-                .rev()
-                .find(|design| design.item.as_str() == *item)
-        });
-        if let Some(design) = design {
-            kept.insert(*item, (owner, *design));
-        }
-    }
-    kept
-}
-
-/// The packs that define each research pack item.
-fn research_pack_definers<'p>(packs: &[ItemPack<'p>]) -> BTreeMap<&'p str, BTreeSet<&'p str>> {
-    let mut definers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for pack in packs {
-        for research_pack in &pack.research_packs {
-            definers
-                .entry(research_pack.item.as_str())
-                .or_default()
-                .insert(pack.id);
-        }
-    }
-    definers
-}
-
 /// The research node rules of [`item_pack_faults`]: the item rule on node
-/// ids, then the kept tree against the kept recipes, sections and research
-/// packs. A dependency walk fault is [`catalog_faults`]'s.
+/// ids, then the kept tree against the merged items, recipes and sections.
 fn research_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
     let mut faults: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut fault = |pack: &str, message: String| {
@@ -317,34 +245,21 @@ fn research_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
     let tree = GameResearchTree::new(nodes);
 
     let recipes = kept_recipes(packs);
-    let sections = kept_sections(packs);
-    let research_packs = kept_research_packs(packs, &research_pack_definers(packs), depends);
-    let facts: Vec<ResearchSectionFacts<'_>> = sections
-        .values()
-        .map(|(_, section)| ResearchSectionFacts {
-            id: section.base.id.as_str(),
-            advancement: section.base.advancement,
-            parts: section.base.build.parts.keys().collect(),
-        })
-        .collect();
+    let catalog_recipes = GameRecipes::new(recipes.iter().map(|(_, recipe)| (*recipe).clone()));
     let judged = research_tree_faults(
         &tree,
-        &GameResearchPacks::new(research_packs.values().map(|(_, pack)| (*pack).clone())),
-        &GameRecipes::new(recipes.iter().map(|(_, recipe)| (*recipe).clone())),
-        &facts,
+        &GameItems::new(
+            packs
+                .iter()
+                .flat_map(|pack| pack.items.iter().map(|item| (*item).clone())),
+        ),
+        &catalog_recipes,
     );
     for judged in judged {
         let set_by: BTreeSet<&str> = judged
             .nodes
             .iter()
             .filter_map(|node| owners.get(node.as_str()).copied())
-            .chain(
-                judged
-                    .section
-                    .as_deref()
-                    .and_then(|section| sections.get(section))
-                    .map(|(owner, _)| *owner),
-            )
             .chain(judged.recipe.as_ref().and_then(|recipe| {
                 recipes
                     .iter()
@@ -419,33 +334,29 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
         .collect();
     let catalog = GameItems::new(effective.values().map(|(_, item)| (*item).clone()));
     let sections = kept_sections(packs);
+    for (owner, section) in sections.values() {
+        if let Some(ammo) = section.kind.reload_item() {
+            if catalog.get(ammo).is_none() {
+                fault(
+                    owner,
+                    format!("section '{}': unknown ammo item '{ammo}'", section.base.id),
+                );
+            }
+        }
+    }
     for pack in packs {
         for recipe in &pack.recipes {
-            let firing: Vec<(&str, f32)> = sections
-                .values()
-                .filter(|(_, section)| {
-                    section
-                        .kind
-                        .reload_item()
-                        .is_some_and(|role| role.id() == recipe.output_item().as_str())
-                })
-                .map(|(owner, section)| (*owner, section.base.advancement))
-                .collect();
-            let tier = firing.iter().map(|(_, tier)| *tier).reduce(f32::min);
-            if let Some(message) = recipe_floor_fault(recipe, tier) {
-                let set_by: BTreeSet<&str> = firing
-                    .iter()
-                    .map(|(owner, _)| *owner)
-                    .chain(std::iter::once(pack.id))
-                    .collect();
-                for owner in &set_by {
-                    if !set_by.iter().any(|later| depends(later, owner)) {
-                        fault(owner, message.clone());
-                    }
-                }
-            }
             for message in recipe_shape_faults(recipe, &catalog) {
                 fault(pack.id, message);
+            }
+            if let RecipeOutput::Section(section) = &recipe.output {
+                if !sections.contains_key(section.as_str()) {
+                    fault(
+                        pack.id,
+                        format!("recipe '{}': unknown section '{section}'", recipe.id),
+                    );
+                }
+                continue;
             }
             let value = recipe_value_faults(recipe, &catalog);
             if value.is_empty() {
@@ -456,7 +367,7 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
                 .inputs
                 .iter()
                 .map(|(input, _)| input)
-                .chain(std::iter::once(&recipe.output.0))
+                .chain(std::iter::once(recipe.output_item()))
                 .filter_map(|item| effective.get(item.as_str()).map(|(owner, _)| *owner))
                 .chain(std::iter::once(pack.id))
                 .collect();
@@ -476,131 +387,92 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
     // later recipe that makes an earlier one's output refuses the pack that
     // set it, since a Make picks its sub-craft by output.
     let kept_recipes = kept_recipes(packs);
+    for (owner, recipe) in &kept_recipes {
+        if !matches!(recipe.output, RecipeOutput::Section(_)) {
+            continue;
+        }
+        for (input, _) in &recipe.inputs {
+            let Some((item_owner, item)) = effective.get(input.as_str()) else {
+                continue;
+            };
+            if item.is_traded() {
+                continue;
+            }
+            let setters: BTreeSet<&str> = [*owner, *item_owner].into_iter().collect();
+            for setter in &setters {
+                if !setters.iter().any(|later| depends(later, setter)) {
+                    fault(
+                        setter,
+                        format!(
+                            "section recipe '{}': input '{input}' has no resolved target price",
+                            recipe.id
+                        ),
+                    );
+                }
+            }
+        }
+    }
     for (id, message) in recipe_output_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
         if let Some((owner, _)) = kept_recipes.iter().find(|(_, recipe)| recipe.id == id) {
             fault(owner, message);
         }
     }
 
-    // A tier fault spans two definitions: the pack that set either one last
-    // broke the rule, and a pack it depends on stays loadable.
-    let owner_of = |id: &RecipeDesignId| {
-        kept_recipes
-            .iter()
-            .find(|(_, recipe)| recipe.id == *id)
-            .map(|(owner, _)| *owner)
-    };
-    let mut tier_faults: Vec<(BTreeSet<&str>, String)> = Vec::new();
-    for (low, high, message) in recipe_tier_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
-        let set_by = [&low, &high].into_iter().filter_map(owner_of).collect();
-        tier_faults.push((set_by, message));
-    }
-    for (set_by, message) in tier_faults {
-        for owner in &set_by {
-            if !set_by.iter().any(|later| depends(later, owner)) {
-                fault(owner, message.clone());
-            }
-        }
-    }
-
-    // The consumables the merge keeps: the last definition of each item in
-    // load order, as a recipe overlay.
-    let mut kept: BTreeMap<&str, (&str, &ConsumableDesign)> = BTreeMap::new();
-    for pack in packs {
-        let mut seen = HashSet::new();
-        for consumable in &pack.consumables {
-            let item = consumable.item.as_str();
-            if !seen.insert(item) {
-                fault(
-                    pack.id,
-                    format!("the consumable '{item}' is defined more than once"),
-                );
-            }
-            kept.insert(item, (pack.id, consumable));
-        }
-    }
-    for (owner, consumable) in kept.values() {
-        for message in consumable_faults(consumable, &catalog) {
-            fault(owner, message);
-        }
-    }
-
-    // Research packs follow the item rule: two packs may define one only
-    // along a dependency chain, and the pack that depends on the others
-    // sets the one the merge keeps.
-    for pack in packs {
-        let mut seen = HashSet::new();
-        for research_pack in &pack.research_packs {
-            let item = research_pack.item.as_str();
-            if !seen.insert(item) {
-                fault(
-                    pack.id,
-                    format!("the research pack '{item}' is defined more than once"),
-                );
-            }
-        }
-    }
-    let research_definers = research_pack_definers(packs);
-    for (pack, message) in fight_faults("research pack", &research_definers, depends) {
-        fault(pack, message);
-    }
-    let kept = kept_research_packs(packs, &research_definers, depends);
-    for (owner, research_pack) in kept.values() {
-        for message in research_pack_faults(research_pack, &catalog) {
-            fault(owner, message);
-        }
-        // Craft is the only source of a pack, and its tier is the tier of
-        // the recipe that makes it.
-        let item = &research_pack.item;
-        let Some((recipe_owner, recipe)) = kept_recipes
-            .iter()
-            .find(|(_, recipe)| recipe.output_item() == item)
-        else {
+    let default_yield = GameSalvageConsts::default().0.default_strip_yield as f32;
+    for (owner, section) in sections.values() {
+        let id = section.base.id.as_str();
+        let assembly = kept_recipes.iter().find(
+            |(_, recipe)| matches!(&recipe.output, RecipeOutput::Section(output) if output == id),
+        );
+        let yield_ = section.base.strip_yield.unwrap_or(default_yield);
+        let valid_yield = yield_ > 0.0 && yield_ <= 1.0;
+        if !valid_yield {
             fault(
                 owner,
-                format!("the research pack '{item}' has no recipe that makes it"),
+                format!("section '{id}': strip_yield {yield_} is outside (0, 1]"),
             );
+        }
+        let keep = section.base.strip_keep.as_ref();
+        if let Some(keep) = keep {
+            if !effective.contains_key(keep.as_str()) {
+                fault(
+                    owner,
+                    format!("section '{id}': strip_keep '{keep}' is not a known item"),
+                );
+            } else if !assembly
+                .is_some_and(|(_, recipe)| recipe.inputs.iter().any(|(item, _)| item == keep))
+            {
+                fault(
+                    owner,
+                    format!("section '{id}': strip_keep '{keep}' is not a section recipe input"),
+                );
+            }
+        }
+        let Some((recipe_owner, recipe)) = assembly else {
             continue;
         };
-        if recipe.tier != research_pack.tier {
-            let message = format!(
-                "the research pack '{item}' is {:?}, but recipe '{}' makes it at {:?}",
-                research_pack.tier, recipe.id, recipe.tier
-            );
-            let set_by: BTreeSet<&str> = [*owner, *recipe_owner].into_iter().collect();
+        if !valid_yield
+            || recipe.inputs.iter().any(|(item, count)| {
+                *count == 0 || !catalog.get(item).is_some_and(ItemDesign::is_traded)
+            })
+        {
+            continue;
+        }
+        let value = section_parts_value_cr(&recipe.inputs, &catalog);
+        let strip = section_strip_value_cr(&recipe.inputs, yield_, keep, &catalog);
+        if strip >= value {
+            let set_by: BTreeSet<_> = [*owner, *recipe_owner]
+                .into_iter()
+                .chain(
+                    recipe
+                        .inputs
+                        .iter()
+                        .filter_map(|(id, _)| effective.get(id.as_str()).map(|(owner, _)| *owner)),
+                )
+                .collect();
             for setter in &set_by {
                 if !set_by.iter().any(|later| depends(later, setter)) {
-                    fault(setter, message.clone());
-                }
-            }
-        }
-    }
-    for (id, (owner, item)) in &effective {
-        if item.category == ItemCategoryType::Research && !kept.contains_key(id) {
-            fault(
-                owner,
-                format!("item '{id}' is a Research item with no research pack"),
-            );
-        }
-    }
-
-    for (owner, section) in sections.values() {
-        for part in section.base.build.parts.keys() {
-            let Some((item_owner, item)) = effective.get(part.as_str()) else {
-                continue;
-            };
-            if item.market != ItemMarketType::CraftOnly {
-                continue;
-            }
-            let message = format!(
-                "section '{}' takes '{part}', a craft-only item, as a build part; a section must \
-                 not take an item no market prices",
-                section.base.id
-            );
-            let set_by: BTreeSet<&str> = [*owner, *item_owner].into_iter().collect();
-            for setter in &set_by {
-                if !set_by.iter().any(|later| depends(later, setter)) {
-                    fault(setter, message.clone());
+                    fault(setter, format!("section '{id}': build recipe strips for {strip} cr at bid, not below its {value} cr at ask"));
                 }
             }
         }
@@ -635,33 +507,6 @@ fn catalog_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>> {
         }
     }
 
-    if let Some(base) = packs.iter().find(|pack| pack.id == BASE_MOD_ID) {
-        for role in ItemRoleType::ALL {
-            if !base.items.iter().any(|item| item.id.as_str() == role.id()) {
-                fault(BASE_MOD_ID, format!("item '{}' is not defined", role.id()));
-            }
-            if role.crafted() {
-                if !base
-                    .recipes
-                    .iter()
-                    .any(|recipe| recipe.output_item().as_str() == role.id())
-                {
-                    fault(
-                        BASE_MOD_ID,
-                        format!("item '{}' has no base recipe that makes it", role.id()),
-                    );
-                } else if !kept_recipes
-                    .iter()
-                    .any(|(_, recipe)| recipe.output_item().as_str() == role.id())
-                {
-                    fault(
-                        BASE_MOD_ID,
-                        format!("item '{}' has no recipe after the merge", role.id()),
-                    );
-                }
-            }
-        }
-    }
     faults
 }
 
@@ -681,52 +526,18 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
     if item.mass_g == 0 {
         faults.push(format!("item '{id}' has a mass_g of 0"));
     }
-    match item.market {
-        ItemMarketType::Traded {
-            lot,
-            ask_cr,
-            bid_cr,
-        } => {
-            if item.category == ItemCategoryType::Research {
-                faults.push(format!(
-                    "item '{id}' is a Research item with a market price; a Research item must \
-                     be CraftOnly"
-                ));
-            }
-            if lot == 0 {
-                faults.push(format!("item '{id}' has a price lot of 0"));
-            }
-            if bid_cr > ask_cr {
-                faults.push(format!(
-                    "item '{id}' has a bid_cr of {bid_cr} above its ask_cr of {ask_cr}"
-                ));
-            }
-        }
-        ItemMarketType::CraftOnly => {
-            if item.category != ItemCategoryType::Research {
-                faults.push(format!(
-                    "item '{id}' is CraftOnly and filed under {:?}; only a Research item may be \
-                     CraftOnly",
-                    item.category
-                ));
-            }
-        }
-    }
-    if let Some(role) = ItemRoleType::ALL.iter().find(|role| role.id() == id) {
-        if item.category != role.category() {
-            faults.push(format!(
-                "item '{id}' is filed under {:?}; the game uses it as {:?}",
-                item.category,
-                role.category()
-            ));
-        }
-    }
-    // Mining, a jettison and a destroyed hold all pack items into canisters.
     if item.mass_g > CARGO_CANISTER_MAX_MASS_G {
         faults.push(format!(
-            "item '{id}' has a mass_g of {}; an item must fit one {CARGO_CANISTER_MAX_MASS_G} g \
-             canister",
+            "item '{id}' has a mass_g of {}; an item must fit one {CARGO_CANISTER_MAX_MASS_G} g canister",
             item.mass_g
+        ));
+    }
+    if item.target_price_cr == Some(0) {
+        faults.push(format!("item '{id}' has a target_price_cr of 0"));
+    }
+    if item.craft_only && item.target_price_cr.is_some() {
+        faults.push(format!(
+            "item '{id}' is craft_only and has a target_price_cr; a craft-only item has no market price"
         ));
     }
     faults
@@ -735,82 +546,82 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::{
-        ConsumableType, CraftTierType, ItemCategoryType, ItemDesignId, RecipeDesignId,
-        ResearchEffectType, ResearchGenerationType, ResearchNodeDesignId, ResearchStatType,
+        ItemCategoryType, ItemDesignId, RecipeDesignId, ResearchEffectType, ResearchNodeDesignId,
+        ResearchStatType,
     };
-    use nova_ship::prelude::BaseSectionConfig;
 
     use super::*;
 
+    #[test]
+    fn cargo_rejects_unknown_items_and_invalid_draw_bounds() {
+        use nova_gameplay::prelude::{CargoDesign, CargoItemEntry};
+        let table = CargoDesign {
+            id: "test/cargo".into(),
+            items: vec![CargoItemEntry {
+                item: "missing".into(),
+                qty: (2, 0),
+                weight: Some(0),
+            }],
+            credits: Some((8, 2)),
+            rolls: 1,
+        };
+        let faults = cargo_faults(&table, &GameItems::default());
+        for fault in [
+            "unknown item missing",
+            "invalid quantity",
+            "zero weight",
+            "invalid credit",
+        ] {
+            assert!(
+                faults.iter().any(|message| message.contains(fault)),
+                "{faults:?}"
+            );
+        }
+    }
+
     fn item(id: &str, mass_g: u32) -> ItemDesign {
-        let category = ItemRoleType::ALL
-            .iter()
-            .find(|role| role.id() == id)
-            .map_or(ItemCategoryType::Parts, |role| role.category());
+        let category = ItemCategoryType::Parts;
         ItemDesign {
             id: ItemDesignId::from(id),
             name: id.to_string(),
             about: format!("{id} for tests."),
             category,
             mass_g,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 10,
-                bid_cr: 5,
-            },
+            target_price_cr: Some(7),
+            craft_only: false,
         }
     }
 
-    /// `item` at `ask_cr` and `bid_cr` for a lot of one.
-    fn priced(mut item: ItemDesign, ask_cr: u32, bid_cr: u32) -> ItemDesign {
-        item.market = ItemMarketType::Traded {
-            lot: 1,
-            ask_cr,
-            bid_cr,
-        };
+    /// `item` at equilibrium `target_price_cr`.
+    fn priced(mut item: ItemDesign, target_price_cr: u32) -> ItemDesign {
+        item.target_price_cr = Some(target_price_cr);
         item
     }
 
     fn base_items() -> Vec<ItemDesign> {
-        ItemRoleType::ALL
-            .iter()
-            .map(|role| item(role.id(), 1_000))
-            .collect()
+        [
+            "base/HullPlate",
+            "base/PdcRound",
+            "base/RailSlug",
+            "base/Torpedo",
+            "base/StoneOre",
+            "base/IronOre",
+            "base/WaterIce",
+            "base/CarbonOre",
+            "base/Rations",
+            "base/Medkit",
+        ]
+        .into_iter()
+        .map(|id| item(id, 1_000))
+        .collect()
     }
 
-    /// One recipe per [`crafted`](ItemRoleType::crafted) role, from ten
-    /// iron ore so a test that cheapens the ore keeps it above the bid.
-    fn role_recipes() -> &'static [RecipeDesign] {
-        static RECIPES: std::sync::LazyLock<Vec<RecipeDesign>> = std::sync::LazyLock::new(|| {
-            ItemRoleType::ALL
-                .into_iter()
-                .filter(|role| role.crafted())
-                .map(|role| {
-                    recipe(
-                        &format!("base/{}", role.id()),
-                        &[(ItemRoleType::IronOre.id(), 10)],
-                        role.id(),
-                        0,
-                    )
-                })
-                .collect()
-        });
-        &RECIPES
-    }
-
-    /// The pack `id`: the base game's also keeps [`role_recipes`].
     fn pack<'a>(id: &'a str, deps: &'a [String], items: &'a [ItemDesign]) -> ItemPack<'a> {
         ItemPack {
             id,
             dependencies: deps,
             items: items.iter().collect(),
-            recipes: if id == BASE_MOD_ID {
-                role_recipes().iter().collect()
-            } else {
-                Vec::new()
-            },
-            consumables: Vec::new(),
-            research_packs: Vec::new(),
+            recipes: Vec::new(),
             research_nodes: Vec::new(),
             encounters: Vec::new(),
             music_tracks: Vec::new(),
@@ -818,35 +629,25 @@ mod tests {
         }
     }
 
-    /// A T1 recipe that makes one `output` from `inputs`, for `fee_cr` per
-    /// batch at a station.
-    fn recipe(id: &str, inputs: &[(&str, u32)], output: &str, fee_cr: u32) -> RecipeDesign {
+    /// A T1 recipe that makes one `output` from `inputs`.
+    fn recipe(id: &str, inputs: &[(&str, u32)], output: &str) -> RecipeDesign {
         RecipeDesign {
             id: RecipeDesignId::from(id),
             inputs: inputs
                 .iter()
                 .map(|(input, count)| (ItemDesignId::from(*input), *count))
                 .collect(),
-            output: (ItemDesignId::from(output), 1),
-            duration_secs: 10.0,
-            station_fee_cr: fee_cr,
-            tier: CraftTierType::T1,
+            output: RecipeOutput::Item(ItemDesignId::from(output), 1),
+            duration_secs: Some(10.0),
         }
     }
 
-    /// The base game with an `Alloy` that sells for 20 cr at bid and the
-    /// recipe that makes it from two iron ore (10 cr ask): a batch costs
-    /// exactly what it sells for. The 60 cr station fee does not count, as
-    /// the recipe may run free on board.
+    /// The base game with an `Alloy` whose bid is covered by two iron ore at
+    /// ask.
     fn base_with_alloy() -> (Vec<ItemDesign>, RecipeDesign) {
         let mut base = base_items();
-        base.push(priced(item("Alloy", 1_000), 20, 20));
-        let alloy_recipe = recipe(
-            "base/alloy",
-            &[(ItemRoleType::IronOre.id(), 2)],
-            "Alloy",
-            60,
-        );
+        base.push(priced(item("Alloy", 1_000), 14));
+        let alloy_recipe = recipe("base/alloy", &[("base/IronOre", 2)], "Alloy");
         (base, alloy_recipe)
     }
 
@@ -881,16 +682,16 @@ mod tests {
     }
 
     /// A pack may replace an item of a pack it depends on, the base game
-    /// included, with its own mass and prices but a role item's category; a
+    /// included, with its own mass and price; a
     /// pack the item's owner depends on back may not.
     #[test]
     fn a_dependent_pack_may_replace_an_item_and_a_cycle_may_not() {
         let base = base_items();
-        let mut rations = priced(item(ItemRoleType::Rations.id(), 3_000), 20, 15);
+        let rations = priced(item("base/Rations", 3_000), 17);
         let plate = [
-            item(ItemRoleType::HullPlate.id(), 12_000),
-            item(ItemRoleType::Medkit.id(), 4_000),
-            rations.clone(),
+            item("base/HullPlate", 12_000),
+            item("base/Medkit", 4_000),
+            rations,
         ];
         let core = [item("deep-salvage/reactor_core", 80_000)];
         let none: [String; 0] = [];
@@ -902,19 +703,6 @@ mod tests {
             pack("salvage-plus", &on_salvage, &core),
         ])
         .is_empty());
-
-        rations.category = ItemCategoryType::Parts;
-        let refiled = [rations];
-        assert_eq!(
-            catalog_faults(&[
-                pack(BASE_MOD_ID, &none, &base),
-                pack("cheap-rations", &none, &refiled),
-            ]),
-            BTreeMap::from([(
-                "cheap-rations".to_string(),
-                vec!["item 'Rations' is filed under Parts; the game uses it as Food".to_string()],
-            )])
-        );
 
         let on_plus = ["salvage-plus".to_string()];
         let faults = catalog_faults(&[
@@ -929,194 +717,21 @@ mod tests {
         assert!(faults["deep-salvage"][0].ends_with("they depend on each other"));
     }
 
-    /// The base game must define every role item under its category, an id
-    /// may appear once per pack, a mass of zero is refused, and an item must
-    /// fit one canister.
     #[test]
-    fn the_base_game_keeps_every_role_and_no_pack_repeats_or_weightless_items() {
-        let mut base = base_items();
-        base.retain(|item| {
-            ![ItemRoleType::Torpedo, ItemRoleType::Medkit]
-                .iter()
-                .any(|role| role.id() == item.id.as_str())
-        });
-        base[0].category = ItemCategoryType::Food;
-        for item in &mut base {
-            if item.id.as_str() == ItemRoleType::PdcRound.id() {
-                item.mass_g = CARGO_CANISTER_MAX_MASS_G + 1;
-            } else if item.id.as_str() == ItemRoleType::Rations.id() {
-                item.category = ItemCategoryType::Parts;
-            }
-        }
-        base.push(item("Scrap", 0));
-        base.push(item("Scrap", 2_000));
-        let none: [String; 0] = [];
-        let faults = catalog_faults(&[pack(BASE_MOD_ID, &none, &base)]);
+    fn invalid_item_mass_and_duplicate_ids_are_refused() {
+        let base = [
+            item("Oversize", CARGO_CANISTER_MAX_MASS_G + 1),
+            item("Scrap", 0),
+            item("Scrap", 2_000),
+        ];
+        let faults = catalog_faults(&[pack(BASE_MOD_ID, &[], &base)]);
         assert_eq!(
             faults[BASE_MOD_ID],
             [
-                "item 'HullPlate' is filed under Food; the game uses it as Repair",
-                "item 'PdcRound' has a mass_g of 1000001; an item must fit one 1000000 g \
-                 canister",
-                "item 'Rations' is filed under Parts; the game uses it as Food",
+                "item 'Oversize' has a mass_g of 1000001; an item must fit one 1000000 g canister",
                 "item 'Scrap' has a mass_g of 0",
                 "item 'Scrap' is defined more than once",
-                "item 'Torpedo' is not defined",
-                "item 'Medkit' is not defined",
             ]
-        );
-    }
-
-    /// The base game keeps a recipe for each crafted role: refurbishment
-    /// charges those parts, so the player must be able to make them.
-    #[test]
-    fn the_base_game_keeps_a_recipe_for_each_crafted_role() {
-        let base = base_items();
-        let none: [String; 0] = [];
-        let mut base_pack = pack(BASE_MOD_ID, &none, &base);
-        let mut nozzle = role_recipes()
-            .iter()
-            .find(|recipe| recipe.output_item().as_str() == ItemRoleType::Nozzle.id())
-            .unwrap()
-            .clone();
-        base_pack.recipes.retain(|recipe| recipe.id != nozzle.id);
-        nozzle.id = RecipeDesignId::from("addon/nozzle");
-        let dependencies = [BASE_MOD_ID.to_string()];
-        let mut addon = pack("addon", &dependencies, &[]);
-        addon.recipes.push(&nozzle);
-        assert_eq!(
-            catalog_faults(&[base_pack, addon])[BASE_MOD_ID],
-            ["item 'Nozzle' has no base recipe that makes it"]
-        );
-    }
-
-    /// A Research item is craft-only and has a research pack design, and
-    /// both hold the other way: a pack design names only a Research item
-    /// and only a Research item is craft-only. Each break is a fault of the
-    /// pack that makes it.
-    #[test]
-    fn a_research_item_and_its_pack_design_require_each_other() {
-        let research = |id: &str, market| ItemDesign {
-            category: ItemCategoryType::Research,
-            market,
-            ..item(id, 1_000)
-        };
-        let base = base_items();
-        let lab = [
-            research("lab/pack", ItemMarketType::CraftOnly),
-            research("lab/loose", ItemMarketType::CraftOnly),
-            research("lab/priced", item("x", 1).market),
-            ItemDesign {
-                market: ItemMarketType::CraftOnly,
-                ..item("lab/hoard", 1_000)
-            },
-            item("lab/crate", 1_000),
-        ];
-        let designs = ["lab/pack", "lab/priced", "lab/crate"].map(|id| ResearchPackDesign {
-            item: ItemDesignId::from(id),
-            tier: CraftTierType::T1,
-        });
-        let makes_pack = recipe(
-            "lab/pack",
-            &[(ItemRoleType::IronOre.id(), 1)],
-            "lab/pack",
-            5,
-        );
-        let none: [String; 0] = [];
-        let mut mod_pack = pack("lab", &none, &lab);
-        mod_pack.research_packs = designs.iter().collect();
-        mod_pack.recipes = vec![&makes_pack];
-        let faults = catalog_faults(&[pack(BASE_MOD_ID, &none, &base), mod_pack]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["lab"]);
-        assert_eq!(
-            faults["lab"]
-                .iter()
-                .map(String::as_str)
-                .collect::<BTreeSet<_>>(),
-            BTreeSet::from([
-                "item 'lab/priced' is a Research item with a market price; a Research item \
-                 must be CraftOnly",
-                "item 'lab/hoard' is CraftOnly and filed under Parts; only a Research item may \
-                 be CraftOnly",
-                "the research pack 'lab/crate' names an item filed under Parts; a research pack \
-                 must be a Research item",
-                "item 'lab/loose' is a Research item with no research pack",
-                "the research pack 'lab/priced' has no recipe that makes it",
-                "the research pack 'lab/crate' has no recipe that makes it",
-            ])
-        );
-    }
-
-    /// Two packs define one research pack only along a dependency chain,
-    /// as an item, and a pack's tier is the tier of the recipe that makes
-    /// it.
-    #[test]
-    fn a_research_pack_follows_the_item_rule_and_its_recipe_tier() {
-        let mut base = base_items();
-        base.push(ItemDesign {
-            category: ItemCategoryType::Research,
-            market: ItemMarketType::CraftOnly,
-            ..item("lab/pack", 1_000)
-        });
-        let mut makes_pack = recipe(
-            "lab/pack",
-            &[(ItemRoleType::IronOre.id(), 1)],
-            "lab/pack",
-            5,
-        );
-        makes_pack.tier = CraftTierType::T2;
-        let t1 = ResearchPackDesign {
-            item: ItemDesignId::from("lab/pack"),
-            tier: CraftTierType::T1,
-        };
-        let t2 = ResearchPackDesign {
-            tier: CraftTierType::T2,
-            ..t1.clone()
-        };
-        let none: [String; 0] = [];
-        fn with<'a>(
-            id: &'a str,
-            deps: &'a [String],
-            design: &'a ResearchPackDesign,
-        ) -> ItemPack<'a> {
-            let mut pack = pack(id, deps, &[]);
-            pack.research_packs = vec![design];
-            pack
-        }
-        let mut base_pack = pack(BASE_MOD_ID, &none, &base);
-        base_pack.recipes.extend([&makes_pack]);
-        base_pack.research_packs = vec![&t2];
-        assert!(catalog_faults(std::slice::from_ref(&base_pack)).is_empty());
-
-        base_pack.research_packs = vec![&t1];
-        assert_eq!(
-            catalog_faults(std::slice::from_ref(&base_pack)),
-            BTreeMap::from([(
-                BASE_MOD_ID.to_string(),
-                vec![
-                    "the research pack 'lab/pack' is T1, but recipe 'lab/pack' makes it at T2"
-                        .to_string()
-                ],
-            )])
-        );
-
-        base_pack.research_packs = vec![&t2];
-        let on_a = ["a".to_string()];
-        assert!(catalog_faults(&[
-            base_pack.clone(),
-            with("a", &none, &t2),
-            with("b", &on_a, &t2),
-        ])
-        .is_empty());
-        let faults = catalog_faults(&[base_pack, with("a", &none, &t2), with("b", &none, &t2)]);
-        let message = "research pack 'lab/pack' is defined by 'a' and 'b', and neither depends \
-                       on the other";
-        assert_eq!(
-            faults,
-            BTreeMap::from([
-                ("a".to_string(), vec![message.to_string()]),
-                ("b".to_string(), vec![message.to_string()]),
-            ])
         );
     }
 
@@ -1126,7 +741,7 @@ mod tests {
     #[test]
     fn a_pack_that_cheapens_a_recipe_input_is_the_one_refused() {
         let (base_items, alloy_recipe) = base_with_alloy();
-        let cheap = [priced(item(ItemRoleType::IronOre.id(), 1_000), 1, 1)];
+        let cheap = [priced(item("base/IronOre", 1_000), 1)];
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
         base.recipes.extend([&alloy_recipe]);
@@ -1144,7 +759,7 @@ mod tests {
     #[test]
     fn a_mod_recipe_with_an_unknown_input_refuses_its_pack() {
         let (base_items, _) = base_with_alloy();
-        let broken = recipe("odd/core", &[("Unobtainium", 1)], "Alloy", 0);
+        let broken = recipe("odd/core", &[("Unobtainium", 1)], "Alloy");
         let none: [String; 0] = [];
         let mut odd = pack("odd", &none, &[]);
         odd.recipes = vec![&broken];
@@ -1165,13 +780,8 @@ mod tests {
         let (base_items, alloy_recipe) = base_with_alloy();
         let none: [String; 0] = [];
         let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.recipes.extend([&alloy_recipe]);
-        let twin = recipe(
-            "twin/alloy",
-            &[(ItemRoleType::IronOre.id(), 2)],
-            "Alloy",
-            60,
-        );
+        base.recipes = vec![&alloy_recipe];
+        let twin = recipe("twin/alloy", &[("base/IronOre", 2)], "Alloy");
         let mut twin_pack = pack("twin", &none, &[]);
         twin_pack.recipes = vec![&twin];
         let faults = catalog_faults(&[base.clone(), twin_pack]);
@@ -1185,9 +795,91 @@ mod tests {
         assert!(catalog_faults(&[base, replace]).is_empty());
     }
 
+    #[test]
+    fn a_pack_that_removes_a_section_input_price_is_refused() {
+        let mut items = base_items();
+        let spar = item("Spar", 1_000);
+        items.push(spar.clone());
+        let lance = railgun("base/lance");
+        let assembly = RecipeDesign {
+            output: RecipeOutput::Section(lance.base.id.clone()),
+            duration_secs: None,
+            ..recipe("base/assemble_lance", &[("Spar", 2)], "unused")
+        };
+        let mut base = pack(BASE_MOD_ID, &[], &items);
+        base.sections = vec![&lance];
+        base.recipes = vec![&assembly];
+        let deps = [BASE_MOD_ID.to_string()];
+        let unpriced = [ItemDesign {
+            target_price_cr: None,
+            craft_only: false,
+            ..spar
+        }];
+        let faults = catalog_faults(&[base, pack("no-price", &deps, &unpriced)]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["no-price"]);
+        assert!(faults["no-price"].iter().any(|message| message
+            == "section recipe 'base/assemble_lance': input 'Spar' has no resolved target price"));
+    }
+
+    #[test]
+    fn a_section_cannot_strip_for_its_assembly_cost() {
+        let mut items = base_items();
+        items.push(ItemDesign {
+            target_price_cr: Some(1),
+            craft_only: false,
+            ..item("Spar", 1_000)
+        });
+        let mut lance = railgun("base/lance");
+        lance.base.strip_yield = Some(1.0);
+        let assembly = RecipeDesign {
+            output: RecipeOutput::Section(lance.base.id.clone()),
+            duration_secs: None,
+            ..recipe("base/assemble_lance", &[("Spar", 2)], "unused")
+        };
+        let mut base = pack(BASE_MOD_ID, &[], &items);
+        base.sections = vec![&lance];
+        base.recipes = vec![&assembly];
+        let faults = catalog_faults(&[base]);
+        assert!(
+            faults[BASE_MOD_ID]
+                .iter()
+                .any(|message| message.contains("not below")),
+            "{faults:?}"
+        );
+    }
+
+    #[test]
+    fn timed_and_duplicate_section_recipes_fail_catalog_validation() {
+        let items = base_items();
+        let lance = railgun("base/lance");
+        let assembly = RecipeDesign {
+            output: RecipeOutput::Section(lance.base.id.clone()),
+            duration_secs: None,
+            ..recipe("base/assemble_lance", &[("base/IronOre", 2)], "unused")
+        };
+        let timed = RecipeDesign {
+            id: "base/duplicate_lance".into(),
+            duration_secs: Some(1.0),
+            ..assembly.clone()
+        };
+        let mut base = pack(BASE_MOD_ID, &[], &items);
+        base.sections = vec![&lance];
+        base.recipes = vec![&assembly];
+        assert!(catalog_faults(&[base.clone()]).is_empty());
+
+        base.recipes.push(&timed);
+        let faults = catalog_faults(&[base]);
+        assert!(faults[BASE_MOD_ID]
+            .iter()
+            .any(|message| message.contains("cannot specify a duration")));
+        assert!(faults[BASE_MOD_ID]
+            .iter()
+            .any(|message| message.contains("one recipe per output")));
+    }
+
     /// A railgun section `id` at `advancement` that reloads rail slugs from
     /// the hold.
-    fn railgun(id: &str, advancement: f32) -> SectionConfig {
+    fn railgun(id: &str) -> SectionConfig {
         use nova_ship::prelude::{
             AmmoCapacity, BaseSectionConfig, RailgunSectionConfig, ReloadConfig, SectionKind,
             SectionReloadConfig,
@@ -1195,10 +887,10 @@ mod tests {
         SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
-                advancement,
                 ..Default::default()
             },
             kind: SectionKind::Railgun(RailgunSectionConfig {
+                ammo: "base/RailSlug".into(),
                 ammunition: AmmoCapacity::Limited(1),
                 reload: ReloadConfig::Batch(SectionReloadConfig {
                     delay: 4.0,
@@ -1207,137 +899,6 @@ mod tests {
                 ..Default::default()
             }),
         }
-    }
-
-    /// A recipe of rail slugs below the lowest railgun that fires
-    /// them refuses its pack; at that floor it loads. A dependent pack that
-    /// raises the railgun above a base recipe's floor is the one refused.
-    #[test]
-    fn an_ammo_recipe_below_the_weapons_that_fire_it_refuses_the_pack_that_broke_it() {
-        let base_items = base_items();
-        let slugs = |tier| RecipeDesign {
-            tier,
-            ..recipe(
-                "base/rail_slug",
-                &[(ItemRoleType::IronOre.id(), 2)],
-                ItemRoleType::RailSlug.id(),
-                60,
-            )
-        };
-        let (lance, heavy) = (railgun("lance", 0.5), railgun("heavy", 0.6));
-        let low = slugs(CraftTierType::T2);
-        let mut base = pack(BASE_MOD_ID, &[], &base_items);
-        base.recipes.extend([&low]);
-        base.sections = vec![&lance, &heavy];
-        let faults = catalog_faults(&[base.clone()]);
-        assert_eq!(faults.len(), 1, "{faults:?}");
-        assert!(
-            faults[BASE_MOD_ID][0].contains("at T2 (station advancement 0.25), below 0.5"),
-            "{faults:?}"
-        );
-
-        let floor = slugs(CraftTierType::T3);
-        *base.recipes.last_mut().expect("the low recipe") = &floor;
-        assert!(catalog_faults(&[base.clone()]).is_empty());
-
-        let raised = railgun("lance", 0.7);
-        let mut late = pack("late-lance", &[], &[]);
-        late.sections = vec![&raised];
-        let faults = catalog_faults(&[base, late]);
-        assert_eq!(
-            faults.keys().collect::<Vec<_>>(),
-            ["late-lance"],
-            "{faults:?}"
-        );
-    }
-
-    /// A recipe below the tier of an input's recipe refuses the pack that
-    /// set it, and a dependent pack that raises a base input's recipe above
-    /// a base recipe is the one refused.
-    #[test]
-    fn a_recipe_below_an_input_recipe_tier_refuses_the_pack_that_broke_it() {
-        let mut items = base_items();
-        items.extend([item("Plate", 1_000), item("Bolt", 1_000)]);
-        let plate = RecipeDesign {
-            tier: CraftTierType::T2,
-            ..recipe(
-                "base/plate",
-                &[(ItemRoleType::IronOre.id(), 2)],
-                "Plate",
-                10,
-            )
-        };
-        let bolt = RecipeDesign {
-            tier: CraftTierType::T2,
-            ..recipe("base/bolt", &[("Plate", 1)], "Bolt", 10)
-        };
-        let mut base = pack(BASE_MOD_ID, &[], &items);
-        base.recipes.extend([&plate, &bolt]);
-        assert!(catalog_faults(&[base.clone()]).is_empty());
-
-        let low_bolt = recipe("base/bolt", &[("Plate", 1)], "Bolt", 10);
-        let mut cheap = pack("cheap", &[], &[]);
-        cheap.recipes = vec![&low_bolt];
-        let faults = catalog_faults(&[base.clone(), cheap]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap"], "{faults:?}");
-        assert!(
-            faults["cheap"][0].contains("which the T2 recipe 'base/plate' makes"),
-            "{faults:?}"
-        );
-
-        let high_plate = RecipeDesign {
-            tier: CraftTierType::T3,
-            ..plate.clone()
-        };
-        let mut raise = pack("raise", &[], &[]);
-        raise.recipes = vec![&high_plate];
-        let faults = catalog_faults(&[base, raise]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["raise"], "{faults:?}");
-    }
-
-    fn kit(item: &str, health: f32) -> ConsumableDesign {
-        ConsumableDesign {
-            item: ItemDesignId::from(item),
-            effect: ConsumableType::Repair {
-                health,
-                duration_secs: 10.0,
-            },
-        }
-    }
-
-    /// A mod that depends on the base game may replace the base kit by its
-    /// item; a pack that defines one consumable twice, or one that heals
-    /// nothing, is the pack refused.
-    #[test]
-    fn a_mod_consumable_replaces_by_item_and_a_bad_one_refuses_its_pack() {
-        let mut base_items = base_items();
-        base_items.push(item("Kit", 1_000));
-        let base_kit = kit("Kit", 80.0);
-        let none: [String; 0] = [];
-        let mut base = pack(BASE_MOD_ID, &none, &base_items);
-        base.consumables = vec![&base_kit];
-        assert!(catalog_faults(std::slice::from_ref(&base)).is_empty());
-
-        let bigger = kit("Kit", 120.0);
-        let mut replace = pack("bigger", &none, &[]);
-        replace.consumables = vec![&bigger];
-        assert!(catalog_faults(&[base.clone(), replace]).is_empty());
-
-        let mut twice = pack("twice", &none, &[]);
-        twice.consumables = vec![&bigger, &bigger];
-        let faults = catalog_faults(&[base.clone(), twice]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["twice"]);
-        assert!(
-            faults["twice"][0].contains("defined more than once"),
-            "{faults:?}"
-        );
-
-        let empty = kit("Kit", 0.0);
-        let mut broken = pack("broken", &none, &[]);
-        broken.consumables = vec![&empty];
-        let faults = catalog_faults(&[base, broken]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["broken"]);
-        assert!(faults["broken"][0].contains("heals 0"), "{faults:?}");
     }
 
     /// A pack with no encounter loads. A mod replaces a base encounter by
@@ -1396,95 +957,52 @@ mod tests {
     }
 
     /// A research node: `needs` empty makes it the root, which costs nothing.
-    fn node(
-        id: &str,
-        tier: CraftTierType,
-        needs: &[&str],
-        effects: Vec<ResearchEffectType>,
-        threshold: f32,
-    ) -> ResearchNodeDesign {
+    fn node(id: &str, needs: &[&str], effects: Vec<ResearchEffectType>) -> ResearchNodeDesign {
         let root = needs.is_empty();
         ResearchNodeDesign {
             id: ResearchNodeDesignId::from(id),
             name: id.to_string(),
             about: format!("{id} for tests."),
-            tier,
             needs: needs
                 .iter()
                 .map(|need| ResearchNodeDesignId::from(*need))
                 .collect(),
-            units: if root { 0 } else { 1 },
-            unit_secs: if root { 0.0 } else { 1.0 },
-            packs: if root {
-                BTreeMap::new()
+            costs: if root {
+                Vec::new()
             } else {
-                BTreeMap::from([(ItemDesignId::from("lab/pack"), 1)])
+                vec![nova_gameplay::prelude::ResearchCostLine {
+                    item: ItemDesignId::from("lab/pack"),
+                    count: 1,
+                    duration_secs: 1.0,
+                }]
             },
             effects,
             repeats: false,
-            generation: ResearchGenerationType::Always { threshold },
+            repeat_scale: None,
         }
     }
 
-    /// The base game's research: a T1 pack a T1 recipe makes, and a
-    /// root, a T2 and a T3 node.
     struct BaseResearch {
         items: Vec<ItemDesign>,
-        recipe: RecipeDesign,
-        pack: ResearchPackDesign,
         nodes: Vec<ResearchNodeDesign>,
     }
 
     impl BaseResearch {
         fn new() -> Self {
             let mut items = base_items();
-            items.push(ItemDesign {
-                category: ItemCategoryType::Research,
-                market: ItemMarketType::CraftOnly,
-                ..item("lab/pack", 1_000)
-            });
+            items.push(item("lab/pack", 1_000));
             Self {
                 items,
-                recipe: recipe(
-                    "lab/pack",
-                    &[(ItemRoleType::IronOre.id(), 1)],
-                    "lab/pack",
-                    5,
-                ),
-                pack: ResearchPackDesign {
-                    item: ItemDesignId::from("lab/pack"),
-                    tier: CraftTierType::T1,
-                },
                 nodes: vec![
-                    node(
-                        "base/core",
-                        CraftTierType::T1,
-                        &[],
-                        vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
-                        0.0,
-                    ),
-                    node(
-                        "base/t2",
-                        CraftTierType::T2,
-                        &["base/core"],
-                        vec![ResearchEffectType::ResearchTier(CraftTierType::T2)],
-                        0.25,
-                    ),
-                    node(
-                        "base/t3",
-                        CraftTierType::T3,
-                        &["base/t2"],
-                        vec![ResearchEffectType::ResearchTier(CraftTierType::T3)],
-                        0.5,
-                    ),
+                    node("base/core", &[], vec![]),
+                    node("base/t2", &["base/core"], vec![]),
+                    node("base/t3", &["base/t2"], vec![]),
                 ],
             }
         }
 
         fn pack<'a>(&'a self, none: &'a [String]) -> ItemPack<'a> {
             let mut base = pack(BASE_MOD_ID, none, &self.items);
-            base.recipes.extend([&self.recipe]);
-            base.research_packs = vec![&self.pack];
             base.research_nodes = self.nodes.iter().collect();
             base
         }
@@ -1501,10 +1019,20 @@ mod tests {
     }
 
     #[test]
-    fn the_base_research_tree_fixture_is_clean() {
-        let base = BaseResearch::new();
+    fn research_costs_accept_ordinary_items_and_refuse_unknown_ids() {
+        let mut base = BaseResearch::new();
         let none: [String; 0] = [];
         assert_eq!(item_pack_faults(&[base.pack(&none)]), BTreeMap::new());
+
+        base.nodes[1].costs = vec![nova_gameplay::prelude::ResearchCostLine {
+            item: ItemDesignId::from("lab/missing"),
+            count: 1,
+            duration_secs: 1.0,
+        }];
+        assert_eq!(
+            item_pack_faults(&[base.pack(&none)])[BASE_MOD_ID],
+            ["research node 'base/t2' spends unknown item 'lab/missing'"]
+        );
     }
 
     /// Two packs define one research node only along a dependency chain;
@@ -1516,13 +1044,11 @@ mod tests {
         let none: [String; 0] = [];
         let plating = [node(
             "lab/plating",
-            CraftTierType::T1,
             &["base/core"],
             vec![ResearchEffectType::Bonus {
                 stat: ResearchStatType::CraftTime,
                 percent: -5,
             }],
-            0.1,
         )];
         let message = "research node 'lab/plating' is defined by 'a' and 'b', and neither \
                        depends on the other";
@@ -1550,90 +1076,33 @@ mod tests {
             BTreeMap::new()
         );
     }
+}
 
-    /// A mod node of a band needs the band's marker, and its band is never
-    /// below a need's: a T2 node after the T2 marker loads, a T2 node that
-    /// needs only the root refuses the mod, and so does a T1 node that needs
-    /// a T2 one.
-    #[test]
-    fn a_mod_node_needs_its_band_marker_and_is_never_below_a_need() {
-        let base = BaseResearch::new();
-        let none: [String; 0] = [];
-        let bonus = |percent| {
-            vec![ResearchEffectType::Bonus {
-                stat: ResearchStatType::CraftTime,
-                percent,
-            }]
-        };
-        let early = |needs: &[&str]| node("lab/early", CraftTierType::T2, needs, bonus(-5), 0.25);
-        let faults = |nodes: &[ResearchNodeDesign]| {
-            item_pack_faults(&[base.pack(&none), with_nodes("lab", &none, nodes)])
-        };
-        assert_eq!(faults(&[early(&["base/t2"])]), BTreeMap::new());
-        assert_eq!(
-            faults(&[early(&["base/core"])]),
-            BTreeMap::from([(
-                "lab".to_string(),
-                vec![
-                    "research node 'lab/early' is T2 and does not need 'base/t2', which marks \
-                     T2; every other node of a band needs its marker"
-                        .to_string()
-                ],
-            )])
-        );
-        let below = [
-            early(&["base/t2"]),
-            node(
-                "lab/after",
-                CraftTierType::T1,
-                &["lab/early"],
-                bonus(-5),
-                0.25,
-            ),
-        ];
-        assert_eq!(
-            faults(&below),
-            BTreeMap::from([(
-                "lab".to_string(),
-                vec![
-                    "research node 'lab/after' is T1 and its closure marks T2; a node is at \
-                     least the highest band its closure marks"
-                        .to_string(),
-                    "research node 'lab/after' is T1 and needs 'lab/early', which is T2; a \
-                     node is at least the band of each node it needs"
-                        .to_string(),
-                ],
-            )])
-        );
+/// Checks a cargo table against the item catalog visible to its bundle.
+pub fn cargo_faults(
+    table: &nova_gameplay::prelude::CargoDesign,
+    items: &nova_gameplay::prelude::GameItems,
+) -> Vec<String> {
+    let mut faults = Vec::new();
+    if table.id.as_str().is_empty() {
+        faults.push("cargo table has an empty ID".into());
     }
-
-    /// Every section a station may build is opened by a node: a mod that
-    /// adds a section and no node that opens it is the pack refused, and the
-    /// same section opened by its own node loads.
-    #[test]
-    fn a_mod_section_that_no_node_opens_refuses_its_mod() {
-        let base = BaseResearch::new();
-        let none: [String; 0] = [];
-        let plate = SectionConfig {
-            base: BaseSectionConfig {
-                id: "lab_plate".to_string(),
-                ..Default::default()
-            },
-            kind: nova_ship::prelude::SectionKind::Hull(Default::default()),
-        };
-        let mut lab = pack("lab", &none, &[]);
-        lab.sections = vec![&plate];
-        let faults = item_pack_faults(&[base.pack(&none), lab.clone()]);
-        assert_eq!(faults.keys().collect::<Vec<_>>(), ["lab"], "{faults:?}");
-
-        let opens = [node(
-            "lab/plating",
-            CraftTierType::T1,
-            &["base/core"],
-            vec![ResearchEffectType::UnlockSection("lab_plate".to_string())],
-            0.1,
-        )];
-        lab.research_nodes = opens.iter().collect();
-        assert_eq!(item_pack_faults(&[base.pack(&none), lab]), BTreeMap::new());
+    for entry in &table.items {
+        if items.get(&entry.item).is_none() {
+            faults.push(format!("cargo names unknown item {}", entry.item));
+        }
+        if entry.qty.0 > entry.qty.1 || entry.qty.1 == 0 {
+            faults.push(format!(
+                "cargo item {} has invalid quantity bounds {:?}",
+                entry.item, entry.qty
+            ));
+        }
+        if entry.weight == Some(0) {
+            faults.push(format!("cargo item {} has zero weight", entry.item));
+        }
     }
+    if table.credits.is_some_and(|(lo, hi)| lo > hi) {
+        faults.push("cargo has invalid credit bounds".into());
+    }
+    faults
 }

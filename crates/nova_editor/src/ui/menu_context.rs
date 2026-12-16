@@ -8,7 +8,7 @@
 //! its own.
 
 use bevy::{ecs::system::SystemParam, prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
-use nova_modding::prelude::Content;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_ship::prelude::{GameSections, HeldPart};
 use nova_ui::prelude::Tooltip;
 
@@ -164,8 +164,6 @@ pub(crate) struct MenuContext {
     pub(crate) saved: bool,
     /// The open section's parts, when a section is open.
     pub(crate) section: Option<SectionFacts>,
-    /// The mod states its one price table.
-    pub(crate) price_table: bool,
 }
 
 /// What hiding, greying and showing reads from the world, beside the
@@ -221,17 +219,13 @@ impl MenuFacts<'_, '_> {
                 .as_ref()
                 .is_some_and(|project| project.id.is_some()),
             section,
-            price_table: self
-                .project
-                .as_ref()
-                .is_some_and(|project| !project.data.ids_of("price table").is_empty()),
         }
     }
 }
 
 /// The parts of `item`, when it is a section.
-pub(crate) fn section_facts(item: &Content) -> Option<SectionFacts> {
-    let Content::Section(config) = item else {
+pub(crate) fn section_facts(item: &AssetDraft) -> Option<SectionFacts> {
+    let AssetDraft::Section(config) = item else {
         return None;
     };
     let mesh = if !has_mesh(&config.kind) {
@@ -323,7 +317,7 @@ pub(crate) fn verb_state(verb: MenuVerbType, context: &MenuContext) -> VerbState
             Some(Some(held)) if held == shape => Hidden,
             Some(_) => Live,
         },
-        Verb::NewAsset(kind) => new_asset_state(kind, context),
+        Verb::NewAsset(kind) => new_asset_state(kind),
         Verb::CleanUp if context.view == View::Events => Live,
         Verb::CleanUp => Hidden,
         Verb::Tile(verb, kind, in_scenario) => {
@@ -335,11 +329,10 @@ pub(crate) fn verb_state(verb: MenuVerbType, context: &MenuContext) -> VerbState
 
 /// How New Asset > `kind` shows. A row is offered only where choosing it makes
 /// an item that opens, saves and lints; anything else is hidden, never greyed:
-/// a kind the editor does not make ([`KINDS`]), and a second price table.
-fn new_asset_state(kind: &str, context: &MenuContext) -> VerbState {
+/// a kind the editor does not make ([`KINDS`]).
+fn new_asset_state(kind: &str) -> VerbState {
     let made = KINDS.iter().any(|row| row.kind == kind && row.add);
-    let second_table = kind == "price table" && context.price_table;
-    if made && !second_table {
+    if made {
         VerbState::Live
     } else {
         VerbState::Hidden
@@ -378,9 +371,6 @@ fn tile_state(
             _ => VerbState::Greyed("open a scenario to place the ship in".to_string()),
         },
         (Tile::Place, _) => VerbState::Hidden,
-        // A mod states one price table: it has no id to change, and no second
-        // to copy into.
-        (Tile::Rename | Tile::Duplicate, "price table") => VerbState::Hidden,
         // A scenario's design is renamed, copied and deleted as the ship it
         // is, in its scenario: the id is the scenario's and the node's.
         _ if in_scenario => VerbState::Hidden,
@@ -575,7 +565,6 @@ pub(crate) mod tests {
                 mesh: MeshSlotType::Empty,
                 collider: None,
             }),
-            price_table: false,
         }
     }
 

@@ -44,8 +44,9 @@
 //! alone, so every intact ship can be ruined. A seeded layout that fails
 //! is redrawn a fixed number of times, then the request fails with its seed,
 //! civilization, role and the last failed constraint. Nothing substitutes an
-//! authored hull. Every layout wears the derived skin in its role's base
-//! style, [`role_style_id`](crate::role_style_id).
+//! authored hull. Every layout wears the derived skin in the style its
+//! civilization's palette names for its role
+//! ([`ShipPartSnapshot::role_style`]).
 //!
 //! MINING. An industrial request carries mining beams with a chance that
 //! rises from [`MINING_CHANCE`]'s low end at advancement 0 to its high end at
@@ -54,7 +55,9 @@
 //! no eligible mining beam carries none. A drawn count that no attempt can
 //! mount with clear lanes fails the request; nothing mounts fewer. A request
 //! with [`ShipMiningType::Required`] always carries the count, every beam out
-//! of the bow, and fails when no beam is eligible.
+//! of the bow, from the first beam the catalog opens when its advancement
+//! opens none yet ([`ShipPartSnapshot::mining`]), and fails when the catalog
+//! has no beam its role may carry.
 //!
 //! WRECKS. [`generate_wreck`] ruins the intact ship of the same request: it
 //! keeps the role, style, source, advancement, fittings and cell bounds, and
@@ -84,7 +87,7 @@ use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{CivilizationId, Fnv32, SeedStream, ShipRoleType, ShipSizeType};
 use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig,
+    SectionSource, ShipDesign, ShipLook, ShipVoice, SpaceshipSectionConfig,
 };
 use nova_ship::prelude::{
     blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
@@ -98,7 +101,6 @@ use nova_world::prelude::SECTOR_SHIP_CLEARANCE_MAX;
 
 use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
-    role_style_id,
     ship_parts::{is_structural_cube, ShipPart, ShipPartFamilyType, ShipPartSnapshot},
 };
 
@@ -253,9 +255,11 @@ pub enum ShipMiningType {
     /// The ship must carry beams, all of them firing out of the bow, so the
     /// ship cuts the rock its nose points at: one below
     /// [`MINING_PAIR_ADVANCEMENT`], a mirrored pair from it. A station's miner
-    /// asks for this. A request with no eligible mining beam fails with
-    /// [`ShipLayoutConstraintType::NoEligiblePart`], and a layout that cannot
-    /// mount the beams forward fails like any unplaced part.
+    /// asks for this. Below the first beam's advancement it carries that beam
+    /// ([`ShipPartSnapshot::mining`]). A catalog with no beam its role may
+    /// carry fails the request with [`ShipLayoutConstraintType::NoEligiblePart`],
+    /// and a layout that cannot mount the beams forward fails like any
+    /// unplaced part.
     Required,
 }
 
@@ -294,6 +298,9 @@ pub struct ShipLayout {
     /// The design. Every section refers to a snapshot part by prototype id,
     /// and each section id names its planned slot.
     pub design: ShipDesign,
+    /// What its spawn wears: the style its civilization's palette names for
+    /// its role, in that palette.
+    pub look: ShipLook,
     /// How it carries its drive.
     pub drive: ShipDriveLayoutType,
     /// The source the hull preferred.
@@ -333,7 +340,8 @@ pub enum ShipLayoutConstraintType {
         /// The prototype id it names.
         prototype: String,
     },
-    /// A section's part needs more advancement than the request has.
+    /// A section's part needs more advancement than the request has: for a
+    /// mining beam, its [`ShipPartSnapshot::mining_advancement`].
     AboveAdvancement(String),
     /// Two sections fill one cell.
     Overlap {
@@ -560,12 +568,7 @@ pub fn generate_ship(
     for family in ShipPartFamilyType::ALL {
         if family.required_by(request.role)
             && snapshot
-                .eligible(
-                    request.civilization,
-                    request.role,
-                    family,
-                    request.advancement,
-                )
+                .eligible(request.role, family, request.advancement)
                 .is_empty()
         {
             return Err(fail(0, ShipLayoutConstraintType::NoEligiblePart(family)));
@@ -584,12 +587,7 @@ pub fn generate_ship(
     let advancement = request.advancement.clamp(0.0, 1.0);
     let chance = MINING_CHANCE.0 + (MINING_CHANCE.1 - MINING_CHANCE.0) * advancement;
     let eligible = !snapshot
-        .eligible(
-            request.civilization,
-            request.role,
-            ShipPartFamilyType::Mining,
-            request.advancement,
-        )
+        .mining(request.role, request.mining, request.advancement)
         .is_empty();
     if request.mining == ShipMiningType::Required && !eligible {
         return Err(fail(
@@ -1009,26 +1007,15 @@ pub(crate) fn shuffled<T>(mut items: Vec<T>, stream: &mut SeedStream) -> Vec<T> 
     items
 }
 
-/// `parts` in a seeded order drawn by [`ShipPart::draw_weight`] without
-/// replacement: each draw picks one remaining part with chance proportional
-/// to its weight, so a part of weight 0.1 leads a part of weight 1 about one
-/// time in eleven.
-pub(crate) fn weighted<'p>(
+/// Draws parts in seeded uniform order without replacement.
+pub(crate) fn draw_parts<'p>(
     mut parts: Vec<&'p ShipPart>,
     stream: &mut SeedStream,
 ) -> Vec<&'p ShipPart> {
     let mut drawn = Vec::with_capacity(parts.len());
     while !parts.is_empty() {
-        let total: f32 = parts.iter().map(|part| part.draw_weight).sum();
-        let mut mark = stream.unit() * total;
-        let mut pick = parts.len() - 1;
-        for (index, part) in parts.iter().enumerate() {
-            if mark < part.draw_weight {
-                pick = index;
-                break;
-            }
-            mark -= part.draw_weight;
-        }
+        let total = parts.len() as f32;
+        let pick = ((stream.unit() * total) as usize).min(parts.len() - 1);
         drawn.push(parts.remove(pick));
     }
     drawn
@@ -1588,14 +1575,19 @@ impl<'a> Draw<'a> {
     ) -> Vec<&'a ShipPart> {
         let mut stream = self.stream(aspect);
         let coherent = self.request.role != ShipRoleType::Scavenger;
-        let sources: Vec<(&str, Vec<&ShipPart>)> = self
-            .snapshot
-            .eligible(
-                self.request.civilization,
+        // A mining beam follows the request's mining policy; every other
+        // family the request's advancement.
+        let eligible = match family {
+            ShipPartFamilyType::Mining => self.snapshot.mining(
                 self.request.role,
-                family,
+                self.request.mining,
                 self.request.advancement,
-            )
+            ),
+            _ => self
+                .snapshot
+                .eligible(self.request.role, family, self.request.advancement),
+        };
+        let sources: Vec<(&str, Vec<&ShipPart>)> = eligible
             .into_iter()
             .map(|(source, parts)| {
                 (
@@ -1628,7 +1620,7 @@ impl<'a> Draw<'a> {
         sources
             .into_iter()
             .flat_map(|(_, parts)| {
-                let (tier, lower): (Vec<_>, Vec<_>) = weighted(parts, &mut stream)
+                let (tier, lower): (Vec<_>, Vec<_>) = draw_parts(parts, &mut stream)
                     .into_iter()
                     .partition(|part| floor.is_none_or(|floor| part.advancement >= floor));
                 tier.into_iter().chain(lower)
@@ -1890,7 +1882,7 @@ impl<'a> Draw<'a> {
 
         // Role equipment. Each weapon slot tries the hull's source first on a
         // coherent role, then the parts no earlier slot mounted, in the
-        // weighted draw's order.
+        // seeded draw's order.
         let mut mounted: HashSet<&str> = HashSet::new();
         let coherent = request.role != ShipRoleType::Scavenger;
         // A budget mounts one turret alone on the centreline per slot, so
@@ -2011,16 +2003,18 @@ impl<'a> Draw<'a> {
                     // reads an unset cue as a mute hull, and a generated
                     // escort with no `rcs_loop_sound` pushed on its RCS in
                     // silence.
-                    presentation: ShipPresentationConfig {
-                        skin: true,
-                        style: Some(role_style_id(self.request.role).to_string()),
-                        palette: Some(ShipPaletteConfig {
-                            id: self.snapshot.palette(self.request.civilization).clone(),
-                            role: self.request.role.into(),
-                        }),
-                        ..ShipPresentationConfig::base_voice()
-                    },
-                    ..default()
+                    voice: ShipVoice::base_voice(),
+                },
+                look: ShipLook {
+                    style: Some(
+                        self.snapshot
+                            .role_style(self.request.civilization, self.request.role)
+                            .to_string(),
+                    ),
+                    palette: Some(ShipPaletteConfig {
+                        id: self.snapshot.palette(self.request.civilization).clone(),
+                        role: self.request.role.into(),
+                    }),
                 },
                 drive: drive.layout,
                 source: source.to_string(),
@@ -2297,9 +2291,7 @@ impl Draw<'_> {
                 if !place(grid, part, "dock", vec![candidate], mount) {
                     continue;
                 }
-                if port_behind_hull(&grid_sections(grid), true, before..grid.placements.len())
-                    .is_none()
-                {
+                if port_behind_hull(&grid_sections(grid), before..grid.placements.len()).is_none() {
                     for placement in &grid.placements[before..] {
                         let exit = placement.oriented.aims.expect("a docking port aims");
                         let step = STEPS[exit];
@@ -2528,15 +2520,13 @@ fn grid_sections(grid: &Grid<'_>) -> Vec<DesignSection> {
 }
 
 /// The first of the docking ports `ports` (indices into `sections`) the hull
-/// stands past, skin plates included where `skin` says the design wears
-/// them: the port is not the hull's foremost point along its own axis
+/// stands past, including skin plates: the port is not the hull's foremost point along its own axis
 /// ([`PortExtent::front`] below zero). `None` when every port stands proud.
 fn port_behind_hull(
     sections: &[DesignSection],
-    skin: bool,
     ports: impl IntoIterator<Item = usize>,
 ) -> Option<usize> {
-    let corners: Vec<Vec3> = design_envelope(sections, skin, (Vec3::ZERO, Quat::IDENTITY))
+    let corners: Vec<Vec3> = design_envelope(sections, true, (Vec3::ZERO, Quat::IDENTITY))
         .into_iter()
         .flat_map(box_corners)
         .collect();
@@ -2671,7 +2661,7 @@ fn check(
         .enumerate()
         .filter(|(_, part)| part.family == ShipPartFamilyType::Docking)
         .map(|(index, _)| index);
-    if let Some(port) = port_behind_hull(&sections, design.presentation.skin, ports) {
+    if let Some(port) = port_behind_hull(&sections, ports) {
         return Err(Constraint::PortBehindHull(sections[port].id.clone()));
     }
 
@@ -2848,7 +2838,13 @@ fn resolve_and_mate<'a>(
                 });
             }
         };
-        if part.advancement > request.advancement {
+        let ceiling = match part.family {
+            ShipPartFamilyType::Mining => {
+                snapshot.mining_advancement(request.role, request.mining, request.advancement)
+            }
+            _ => request.advancement,
+        };
+        if part.advancement > ceiling {
             return Err(Constraint::AboveAdvancement(section.id.clone()));
         }
         if !part.family.allowed_on(request.role) {
@@ -2978,91 +2974,78 @@ fn prototype_of(section: &SpaceshipSectionConfig) -> Option<&str> {
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) mod fixture {
     use nova_events::prelude::MetersPerSecond;
+    #[cfg(test)]
     use nova_gameplay::prelude::GameResearchTree;
     use nova_ship::prelude::{
         BaseSectionConfig, CargoIntakeSectionConfig, ControllerSectionConfig, DockingSectionConfig,
-        FactionPaletteConfig, HullSectionConfig, LinkPoint, LinkPointSkinType, MiningSectionConfig,
-        MuzzleConfig, SectionCollider, ThrusterSectionConfig, TurretSectionConfig, CELL_FACES,
-        MIN_FACTION_PALETTES,
+        FactionPaletteConfig, HullSectionConfig, LinkPoint, MiningSectionConfig, MuzzleConfig,
+        PaletteRoleStylesConfig, SectionCollider, ThrusterSectionConfig, TurretSectionConfig,
+        CELL_FACES, MIN_FACTION_PALETTES,
     };
 
     use super::*;
     use crate::ship_parts::ShipPartPack;
 
-    /// A research tree over `packs` that keeps the knowledge rule the
-    /// tests were written for: a root opens every section at advancement 0,
-    /// and each section above it has its own drawn node at its advancement.
-    /// A section several packs define gets one node. The tree is not a
-    /// lintable one (no band markers, no costs); the snapshot does not lint it.
-    pub fn research_tree(packs: &[ShipPartPack]) -> GameResearchTree {
-        use std::collections::BTreeSet;
-
-        use nova_gameplay::prelude::{
-            CraftTierType, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-            ResearchNodeDesignId,
-        };
-        let mut seen = BTreeSet::new();
-        let sections: Vec<&SectionConfig> = packs
-            .iter()
-            .flat_map(|pack| &pack.sections)
-            .filter(|section| seen.insert(section.base.id.as_str()))
-            .collect();
-        let node = |id: String, needs: Vec<ResearchNodeDesignId>, effects, generation| {
-            ResearchNodeDesign {
-                id: ResearchNodeDesignId(id.clone()),
-                name: id.clone(),
-                about: id,
-                tier: CraftTierType::T1,
-                needs,
-                units: 0,
-                unit_secs: 0.0,
-                packs: Default::default(),
-                effects,
-                repeats: false,
-                generation,
+    pub(crate) fn section_recipes(packs: &[ShipPartPack]) -> nova_gameplay::prelude::GameRecipes {
+        use nova_gameplay::prelude::{GameRecipes, RecipeDesign, RecipeOutput};
+        GameRecipes::new(packs.iter().flat_map(|pack| &pack.sections).map(|config| {
+            RecipeDesign {
+                id: format!("fixture/assemble_{}", config.base.id)
+                    .as_str()
+                    .into(),
+                inputs: vec![("base/Panel".into(), 1)],
+                output: RecipeOutput::Section(config.base.id.clone()),
+                duration_secs: None,
             }
-        };
-        let root = ResearchNodeDesignId::from("fixture/root");
-        let opens =
-            |section: &SectionConfig| ResearchEffectType::UnlockSection(section.base.id.clone());
-        let mut nodes = vec![node(
-            root.0.clone(),
-            Vec::new(),
-            std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
-                .chain(
-                    sections
-                        .iter()
-                        .filter(|section| section.base.advancement <= 0.0)
-                        .map(|section| opens(section)),
-                )
-                .collect(),
-            ResearchGenerationType::Always { threshold: 0.0 },
-        )];
-        nodes.extend(
-            sections
-                .iter()
-                .filter(|section| section.base.advancement > 0.0)
-                .map(|section| {
-                    node(
-                        format!("fixture/{}", section.base.id),
-                        vec![root.clone()],
-                        vec![opens(section)],
-                        ResearchGenerationType::Drawn {
-                            threshold: section.base.advancement,
-                        },
-                    )
-                }),
-        );
-        GameResearchTree::new(nodes)
+        }))
     }
 
-    /// The fewest palettes a snapshot takes, by id only: a generated hull
-    /// names one, and nothing in a test that names it reads its colours.
+    #[cfg(test)]
+    pub(crate) fn progression(groups: &[&[&str]]) -> GameResearchTree {
+        use nova_gameplay::prelude::{ResearchEffectType, ResearchNodeDesign};
+        GameResearchTree::new(groups.iter().enumerate().map(|(depth, sections)| {
+            ResearchNodeDesign {
+                id: format!("fixture/depth_{depth}").as_str().into(),
+                name: format!("Depth {depth}"),
+                about: "Unlocks fixture parts.".to_owned(),
+                needs: (depth > 0)
+                    .then(|| format!("fixture/depth_{}", depth - 1).as_str().into())
+                    .into_iter()
+                    .collect(),
+                costs: vec![nova_gameplay::prelude::ResearchCostLine {
+                    item: "base/ResearchPack".into(),
+                    count: 1,
+                    duration_secs: 1.0,
+                }],
+                effects: sections
+                    .iter()
+                    .map(|id| {
+                        ResearchEffectType::UnlockRecipe(
+                            format!("fixture/assemble_{id}").as_str().into(),
+                        )
+                    })
+                    .collect(),
+                repeats: false,
+                repeat_scale: None,
+            }
+        }))
+    }
+
+    /// The fewest palettes a snapshot takes, by id and role styles: a
+    /// generated hull names one and wears its role's style, and nothing in a
+    /// test that names it reads its colours. Each palette dresses a role in
+    /// its own style, so a hull that wears another palette's style shows.
     pub(crate) fn palettes() -> Vec<FactionPaletteConfig> {
         (0..MIN_FACTION_PALETTES)
             .map(|index| FactionPaletteConfig {
                 id: format!("palette_{index}").as_str().into(),
-                greeble_density: 1.0,
+                styles: PaletteRoleStylesConfig {
+                    civilian: format!("civilian_{index}"),
+                    industrial: format!("industrial_{index}"),
+                    scavenger: format!("scavenger_{index}"),
+                    armored: format!("armored_{index}"),
+                    station: format!("station_{index}"),
+                },
                 ..Default::default()
             })
             .collect()
@@ -3074,7 +3057,7 @@ pub(crate) mod fixture {
     pub(crate) fn block(
         id: &str,
         health: f32,
-        advancement: f32,
+        _advancement: f32,
         kind: SectionKind,
         size: UVec3,
         faces: &[Vec3],
@@ -3092,7 +3075,6 @@ pub(crate) mod fixture {
                                 id: format!("link_{}", link_points.len()),
                                 position: centre + *face * 0.5,
                                 normal: *face,
-                                skin: LinkPointSkinType::Clad,
                             });
                         }
                     }
@@ -3103,8 +3085,7 @@ pub(crate) mod fixture {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health,
-                advancement,
-                draw_weight: 1.0,
+
                 collider: (size != UVec3::ONE).then_some(SectionCollider::Cuboid { size: extent }),
                 link_points,
                 ..default()
@@ -3135,6 +3116,7 @@ pub(crate) mod fixture {
 
     pub(crate) fn turret(id: &str, fire_rate: f32, advancement: f32) -> SectionConfig {
         let mut turret = TurretSectionConfig {
+            ammo: "base/PdcRound".into(),
             bullet_damage: 10.0,
             ..default()
         };
@@ -3214,8 +3196,8 @@ pub(crate) mod fixture {
                 world_seed: 7,
                 node: [node, 0, 0],
             })
-            .find(|civilization| {
-                let known = snapshot.known(*civilization, 1.0);
+            .find(|_| {
+                let known = snapshot.known(1.0);
                 ids.iter()
                     .all(|id| known.iter().any(|part| part.id() == *id))
             })
@@ -3309,7 +3291,8 @@ pub(crate) mod tests {
         let forward = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let mut reversed = packs();
@@ -3320,7 +3303,8 @@ pub(crate) mod tests {
         let backward = ShipPartSnapshot::build(
             &reversed,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&reversed),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&reversed),
         )
         .expect("the reversed packs build");
 
@@ -3355,7 +3339,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -3449,7 +3434,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -3531,7 +3517,8 @@ pub(crate) mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&[pack(
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&[pack(
                 "base",
                 &[],
                 vec![
@@ -3584,7 +3571,8 @@ pub(crate) mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&[pack(
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&[pack(
                 "base",
                 &[],
                 vec![
@@ -3618,6 +3606,78 @@ pub(crate) mod tests {
         }
     }
 
+    /// The beams `request` mounts, by part id.
+    fn mounted_beams(snapshot: &ShipPartSnapshot, request: ShipLayoutRequest) -> Vec<String> {
+        let layout = generate_ship(snapshot, request).expect("the ship generates");
+        layout
+            .design
+            .sections
+            .iter()
+            .map(|section| prototype_of(section).expect("a prototype"))
+            .filter(|id| {
+                snapshot
+                    .parts()
+                    .iter()
+                    .any(|part| part.id() == *id && part.family == ShipPartFamilyType::Mining)
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// A station's miner at advancement 0 fields the first beam the catalog
+    /// opens (depth 1 of 2, advancement 0.5) and not the later one, while an
+    /// industrial hull that draws its beams at the same advancement carries
+    /// none.
+    #[test]
+    fn a_required_miner_below_the_first_beam_carries_that_beam_and_a_drawn_hull_none() {
+        let snapshot = ShipPartSnapshot::build(
+            &packs(),
+            &crate::ship_layout::fixture::palettes(),
+            &progression(&[&[], &["mining_beam"], &["mod_mining_beam"]]),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
+        )
+        .expect("the packs build");
+        let civilization = knowing(&snapshot, &["mining_beam"]);
+        for seed in 0..8 {
+            let drawn = request_of(civilization, seed, ShipRoleType::Industrial, 0.0);
+            let required = ShipLayoutRequest {
+                mining: ShipMiningType::Required,
+                ..drawn
+            };
+            assert_eq!(
+                mounted_beams(&snapshot, required),
+                ["mining_beam"],
+                "seed {seed}"
+            );
+            assert!(mounted_beams(&snapshot, drawn).is_empty(), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_required_miner_fails_when_the_catalog_has_no_beam() {
+        let mut packs = packs();
+        for pack in &mut packs {
+            pack.sections
+                .retain(|section| !matches!(section.kind, SectionKind::Mining(_)));
+        }
+        let snapshot = ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
+        )
+        .expect("the packs build");
+        let request = ShipLayoutRequest {
+            mining: ShipMiningType::Required,
+            ..request(0, ShipRoleType::Industrial, 1.0)
+        };
+        let failure = generate_ship(&snapshot, request).expect_err("no beam to carry");
+        assert_eq!(
+            failure.constraint,
+            ShipLayoutConstraintType::NoEligiblePart(ShipPartFamilyType::Mining)
+        );
+    }
+
     /// AUTHORED-OR-SILENT reads an unset voice as a mute hull, so a generated
     /// ship - a sector ship, a station worker, a hired escort - must author the
     /// base voice or its RCS pushes make no sound at all.
@@ -3626,7 +3686,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         for role in [
@@ -3638,8 +3699,8 @@ pub(crate) mod tests {
             let layout =
                 generate_ship(&snapshot, request(1, role, 1.0)).expect("the ship generates");
             assert_eq!(
-                layout.design.presentation.rcs_loop_sound,
-                ShipPresentationConfig::base_voice().rcs_loop_sound,
+                layout.design.voice.rcs_loop_sound,
+                ShipVoice::base_voice().rcs_loop_sound,
                 "{role:?} has no RCS loop"
             );
         }
@@ -3650,7 +3711,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let mut reversed = packs();
@@ -3661,7 +3723,8 @@ pub(crate) mod tests {
         let backward = ShipPartSnapshot::build(
             &reversed,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&reversed),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&reversed),
         )
         .expect("the reversed packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -3790,7 +3853,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let request = request(0, ShipRoleType::Civilian, 0.0);
@@ -3823,7 +3887,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let request = request(0, ShipRoleType::Civilian, 0.0);
@@ -3878,7 +3943,8 @@ pub(crate) mod tests {
                 ],
             )],
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&[pack(
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&[pack(
                 "base",
                 &[],
                 vec![
@@ -3920,7 +3986,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -3976,7 +4043,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4029,7 +4097,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4089,11 +4158,7 @@ pub(crate) mod tests {
     #[test]
     fn an_industrial_hull_at_mid_advancement_mounts_a_second_tier_section() {
         let mut packs = packs();
-        let tiered = |mut section: SectionConfig| {
-            section.base.advancement = 0.3;
-            section.base.draw_weight = 0.6;
-            section
-        };
+        let tiered = |section: SectionConfig| section;
         packs[0].sections.push(tiered(intake("wide_intake")));
         packs[0]
             .sections
@@ -4113,7 +4178,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the packs build");
         let civilization = knowing(&snapshot, &variants);
@@ -4139,7 +4205,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &progression(&[&[], &["mod_drive", "wide_drive"]]),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4182,7 +4249,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &progression(&[&[], &["heavy_cube", "plate_cube", "rib_cube", "mod_cube"]]),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4242,7 +4310,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4339,7 +4408,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4369,12 +4439,8 @@ pub(crate) mod tests {
                         .collect();
                     let docks = docks(&parts, &layout.design);
                     for (index, dock) in &docks {
-                        let extent = PortExtent::of_design(
-                            &sections,
-                            layout.design.presentation.skin,
-                            *index,
-                        )
-                        .expect("the hull has boxes");
+                        let extent = PortExtent::of_design(&sections, true, *index)
+                            .expect("the hull has boxes");
                         assert!(
                             extent.front >= -GRID_EPSILON,
                             "{context}: the hull stands {:.2} past {}",
@@ -4435,7 +4501,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the packs build");
         let parts: HashMap<&str, &ShipPart> = snapshot
@@ -4470,7 +4537,8 @@ pub(crate) mod tests {
         let snapshot = ShipPartSnapshot::build(
             &packs(),
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs()),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs()),
         )
         .expect("the packs build");
         let request = ShipLayoutRequest {

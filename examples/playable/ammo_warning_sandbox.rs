@@ -23,7 +23,7 @@
 //! 3. at 0 the notice posts `PDC ROUND DRY`; the ring adds nothing and runs
 //!    down to a dark track that never refills;
 //! 4. restock: `;` opens the shell, `cheats enable`, then
-//!    `give player_spaceship PdcRound 600`. The next drain warns LOW
+//!    `give player_spaceship base/PdcRound 600`. The next drain warns LOW
 //!    again, and the ring flashes again.
 //!
 //! The diagnostics layer (F3) is on at start: the magazine, the hold reserve
@@ -121,22 +121,18 @@ const TURRET_SEAT: Vec3 = Vec3::new(0.0, -0.25, 0.0);
 fn gunboat() -> ShipDesign {
     ShipDesign {
         sections: vec![
-            part("bow", REINFORCED_HULL_SECTION_ID, Vec3::NEG_Z),
+            part("bow", "base/reinforced_hull_section", Vec3::NEG_Z),
             part(
                 "pdc",
-                PDC_KINETIC_TURRET_SECTION_ID,
+                "base/pdc_kinetic_turret_section",
                 Vec3::new(0.0, 1.0, -1.0) + TURRET_SEAT,
             ),
-            part("bridge", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
-            part("shoulder_port", LIGHT_HULL_SECTION_ID, Vec3::NEG_X),
-            part("shoulder_starboard", LIGHT_HULL_SECTION_ID, Vec3::X),
-            part("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z),
+            part("bridge", "base/basic_controller_section", Vec3::ZERO),
+            part("shoulder_port", "base/light_hull_section", Vec3::NEG_X),
+            part("shoulder_starboard", "base/light_hull_section", Vec3::X),
+            part("drive", "base/basic_thruster_section", Vec3::Z),
         ],
-        presentation: ShipPresentationConfig {
-            skin: true,
-            style: Some("industrial".to_string()),
-            ..ShipPresentationConfig::base_voice()
-        },
+        voice: ShipVoice::base_voice(),
         ..default()
     }
 }
@@ -147,8 +143,12 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook {
+                style: Some("base/industrial".to_string()),
+                ..default()
+            },
             design: ShipDesignSource::Inline(gunboat()),
-            inventory: station_void::stock(&[(ItemRoleType::PdcRound.id(), HOLD_ROUNDS)]),
+            inventory: station_void::stock(&[("base/PdcRound", HOLD_ROUNDS)]),
             ..default()
         },
     );
@@ -216,7 +216,7 @@ fn draw_the_reserve(
     {
         panel.line(format!("PDC magazine: {}/{}", ammo.rounds, ammo.capacity));
     }
-    let reserve = hold.count(&ItemDesignId::from(ItemRoleType::PdcRound));
+    let reserve = hold.count(&ItemDesignId::from("base/PdcRound"));
     let warning = ammo_reserve_warning(reserve, MAGAZINE);
     panel.line(format!(
         "Hold: {reserve} PDC rounds, LOW under {MAGAZINE}: {}",
@@ -340,7 +340,7 @@ mod smoke {
         world
             .get::<ShipInventory>(player)
             .expect("ammo_warning_sandbox: the player carries a hold")
-            .count(&ItemDesignId::from(ItemRoleType::PdcRound))
+            .count(&ItemDesignId::from("base/PdcRound"))
     }
 
     fn player_turret(world: &World) -> bool {
@@ -361,7 +361,7 @@ mod smoke {
             .get::<AmmoReserveWarnings>(player)
             .expect("ammo_warning_sandbox: the player root carries the reserve levels");
         assert_eq!(
-            warnings.warning(&ItemDesignId::from(ItemRoleType::PdcRound)),
+            warnings.warning(&ItemDesignId::from("base/PdcRound")),
             None,
             "ammo_warning_sandbox: 600 rounds is over the line"
         );
@@ -414,11 +414,7 @@ mod smoke {
         world
             .get_mut::<ShipInventory>(player)
             .expect("ammo_warning_sandbox: the player carries a hold")
-            .add(
-                &items,
-                &ItemDesignId::from(ItemRoleType::PdcRound),
-                HOLD_ROUNDS,
-            );
+            .add(&items, &ItemDesignId::from("base/PdcRound"), HOLD_ROUNDS);
         info!("ammo_warning_sandbox: restocked {HOLD_ROUNDS} rounds");
     }
 

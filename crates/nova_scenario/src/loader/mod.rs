@@ -32,8 +32,7 @@ pub mod preload;
 pub(crate) mod trackers;
 mod wake;
 
-use bridges::register_bridged_events;
-pub(crate) use bridges::register_interface_opened;
+pub(crate) use bridges::{register_bridged_events, register_interface_opened};
 use camera::register_scripted_camera;
 pub(crate) use camera::{saved_camera_shot, ResumedCameraShot};
 pub use camera::{
@@ -85,18 +84,39 @@ pub mod prelude {
         lifecycle::scenario_bindings, preload::prelude::*, scenario_is_live, thaw_orbit_echo,
         CameraEasing, CameraOffsetFrame, CampaignConfig, CampaignId, ContentIssues,
         CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios, GeneratedWorldConfig,
-        LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend,
-        SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker,
-        ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
+        GlobalEventHandler, GlobalEventHandlers, LoadScenario, NewGameStart,
+        RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
+        SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker, ScenarioConfig,
+        ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
         ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
         ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
-        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, UnloadScenario,
-        VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
+        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, TrainingStart,
+        UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX,
+        ORBIT_LAP_GRACE_SECS,
     };
 }
 
 /// Type alias for Scenario ID
 pub type ScenarioId = String;
+
+/// The mod-wide global `on <Event>` handlers the scenario dispatcher runs in
+/// every scenario, beside the scenario's own handlers.
+///
+/// `nova_assets` publishes it with the compiled `.nova` world and removes it
+/// with that world. Each run builds every entry its
+/// [`SpentGlobalHandlers`] does not list.
+#[derive(Resource, Clone, Debug, Default)]
+pub struct GlobalEventHandlers(pub Vec<GlobalEventHandler>);
+
+/// One dispatched global handler.
+#[derive(Clone, Debug)]
+pub struct GlobalEventHandler {
+    /// Its index in the compiled `.nova` global handler list, the key a
+    /// spent `once` handler is saved under.
+    pub index: usize,
+    /// The handler, lowered with the scenario lowering.
+    pub config: ScenarioEventConfig,
+}
 
 /// Type alias for Campaign ID (the stable key of a [`CampaignConfig`]).
 pub type CampaignId = String;
@@ -131,7 +151,7 @@ pub struct ScenarioPulseSystems;
 /// A campaign owns the ORDERED list of its member scenario ids (see
 /// [`CampaignConfig`]); this registry is the single source of truth the
 /// Scenarios picker reads to render collapsible campaign groups and to launch
-/// any member. Written by the bundle merge from the merged `Content::Campaign`
+/// any member. Written by the bundle merge from the merged `RonAssetType::Campaign`
 /// items, mirroring [`GameScenarios`].
 #[derive(Resource, Clone, Debug, Deref, DerefMut, Default)]
 pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
@@ -145,6 +165,13 @@ pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
 /// first listed scenario.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewGameStart(pub Option<ScenarioId>);
+
+/// The scenario Basic Training starts, declared by the base bundle's manifest
+/// (`training_scenario` in `base.bundle.ron`) and written by the bundle merge.
+/// Honored only from the base bundle, like [`NewGameStart`]. `None` when base
+/// declares nothing; the training menu then offers no Basic Training start.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrainingStart(pub Option<ScenarioId>);
 
 /// Lint findings per registered scenario, written by the bundle merge against
 /// the MERGED registries - the runtime half of the content gate
@@ -187,7 +214,7 @@ pub struct ScenarioStartFailureReport {
 
 /// A campaign: a named, ORDERED sequence of member scenario ids.
 ///
-/// A campaign is a first-class content entity (`Content::Campaign`, in
+/// A campaign is a first-class content entity (`RonAssetType::Campaign`, in
 /// nova_modding) that owns its full membership - the single source of truth for
 /// which scenarios belong to it and in what order. Membership is the explicit
 /// `scenarios` list, so the order is unambiguous (the Vec order) and a chapter
@@ -481,11 +508,13 @@ impl ScenarioConfig {
     ) -> Self {
         let id = id.into();
         debug_assert!(
-            !id.is_empty()
-                && id
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
-            "scenario id {id:?} is not a snake_case slug - are `id` and `name` swapped?"
+            id.split('/').all(|segment| {
+                !segment.is_empty()
+                    && segment.chars().all(|c| {
+                        c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-'
+                    })
+            }),
+            "scenario id {id:?} is not a slug or a namespaced ID"
         );
         Self {
             id,
@@ -827,6 +856,7 @@ impl Plugin for ScenarioLoaderPlugin {
         // Default None until the bundle merge writes the base declaration, so
         // a `Res<NewGameStart>` never panics on ordering.
         app.init_resource::<NewGameStart>();
+        app.init_resource::<TrainingStart>();
         // The runtime content gate's two channels (empty until the merge
         // writes findings / a load refuses).
         app.init_resource::<ContentIssues>();
@@ -839,6 +869,7 @@ impl Plugin for ScenarioLoaderPlugin {
         // Which `once` handlers fired, for the world save; the engine
         // announces each retirement before the despawn.
         app.init_resource::<SpentHandlers>();
+        app.init_resource::<SpentGlobalHandlers>();
         app.add_observer(crate::resume::record_spent_handler);
 
         register_scenario_scoping(app);
@@ -852,9 +883,9 @@ impl Plugin for ScenarioLoaderPlugin {
         app.add_observer(on_next_input);
         app.add_observer(unload_scenario);
 
-        // Events bridged from gameplay events. Observers, so each fires in
-        // the command flush of the system that raised the gameplay event,
-        // with no ordering against it.
+        // Events bridged from gameplay events. Observers fire in the command
+        // flush of the system that raised the gameplay event; the item-use
+        // bridge reads a message, so it is a system after the use.
         register_bridged_events(app);
         // The interface opening is a state transition: a system on it.
         register_interface_opened(app);
@@ -987,7 +1018,7 @@ mod tests {
     /// `new(id, name, ..)` takes two adjacent `String`s, so a swap compiles.
     /// The slug guard is what makes it loud in debug builds.
     #[test]
-    #[should_panic(expected = "are `id` and `name` swapped?")]
+    #[should_panic(expected = "is not a slug or a namespaced ID")]
     fn a_display_name_in_the_id_slot_is_rejected() {
         let _ = ScenarioConfig::new(
             "Sky Test".to_string(),
@@ -1107,6 +1138,7 @@ mod tests {
                             rotation: Quat::IDENTITY,
                         },
                         kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                            design: "base/rock".into(),
                             kind: KIND_ROCK.into(),
                             destroy_sound: None,
                             radius: Meters(50.0),

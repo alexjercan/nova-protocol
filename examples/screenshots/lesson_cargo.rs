@@ -125,7 +125,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
                 )]
                 .into(),
             }),
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "mining_tug")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/mining_tug")),
             inventory: ShipInventoryStock::new([]),
             ..default()
         }),
@@ -140,8 +140,8 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             allegiance: Some(Allegiance::Neutral),
             controller: SpaceshipController::None,
-            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "freighter_derelict")),
-            inventory: ShipInventoryStock::new([(ItemRoleType::HullPlate.into(), DERELICT_PLATES)]),
+            design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/freighter_derelict")),
+            inventory: ShipInventoryStock::new([("base/HullPlate".into(), DERELICT_PLATES)]),
             lootable: true,
             credits: 0,
             ..default()
@@ -355,7 +355,7 @@ mod walk {
         world
             .get::<ShipInventory>(ship)
             .unwrap_or_else(|| panic!("lesson_cargo: {id} has no ShipInventory"))
-            .count(&ItemRoleType::HullPlate.into())
+            .count(&"base/HullPlate".into())
     }
 
     /// Advance once the tug's hold holds `count` hull plates.
@@ -366,7 +366,7 @@ mod walk {
                 .is_some_and(|mut ships| {
                     ships
                         .iter(world)
-                        .any(|inventory| inventory.count(&ItemRoleType::HullPlate.into()) == count)
+                        .any(|inventory| inventory.count(&"base/HullPlate".into()) == count)
                 })
         })
     }
@@ -549,7 +549,7 @@ mod walk {
         info!("lesson_cargo: the intake queues {queued:?}");
         assert_eq!(
             queued,
-            vec![vec![(ItemRoleType::HullPlate.id(), DERELICT_PLATES)]],
+            vec![vec![("base/HullPlate", DERELICT_PLATES)]],
             "the Jettison queued one canister of every plate"
         );
     }
@@ -574,7 +574,7 @@ mod walk {
         assert_eq!(world.resource::<CargoProof>().ejected, 1);
         assert_eq!(
             live,
-            vec![vec![(ItemRoleType::HullPlate.id(), DERELICT_PLATES)]],
+            vec![vec![("base/HullPlate", DERELICT_PLATES)]],
             "the intake dropped one canister of every plate"
         );
     }

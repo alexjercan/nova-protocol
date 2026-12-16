@@ -1,25 +1,26 @@
-//! Contracts for the portal activity pack, read from its real RON files.
+//! Contracts for the portal activity pack, read from its real `.nova` and RON
+//! files.
 //! These check authored structure. Flight and appearance need separate plays.
 
 use std::{collections::BTreeSet, path::PathBuf};
 
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::{GravitySettings, GravityWell};
 use nova_mod_format::BundleManifest;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
 const ACTIVITIES: [&str; 6] = [
-    "ledger_01_drift_run",
-    "ledger_02_rock_garden",
-    "ledger_03_blue_survey",
-    "ledger_04_cold_patrol",
-    "ledger_05_freight_lane",
-    "ledger_06_siege_line",
+    "the_ledger/ledger_01_drift_run",
+    "the_ledger/ledger_02_rock_garden",
+    "the_ledger/ledger_03_blue_survey",
+    "the_ledger/ledger_04_cold_patrol",
+    "the_ledger/ledger_05_freight_lane",
+    "the_ledger/ledger_06_siege_line",
 ];
 
-fn content() -> Vec<Content> {
+fn content() -> Vec<AssetDraft> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../webmods/the-ledger");
     let manifest: BundleManifest =
         ron::de::from_bytes(&std::fs::read(root.join("the-ledger.bundle.ron")).unwrap()).unwrap();
@@ -29,24 +30,55 @@ fn content() -> Vec<Content> {
             "missing resource: {resource}"
         );
     }
-    manifest
+    let (nova, ron): (Vec<_>, Vec<_>) = manifest
         .content
         .iter()
+        .partition(|file| file.ends_with(".nova"));
+    let mut content: Vec<AssetDraft> = ron
+        .iter()
         .flat_map(|file| {
-            ron::de::from_bytes::<Vec<Content>>(&std::fs::read(root.join(file)).unwrap())
+            nova_modding::prelude::parse_content(&std::fs::read(root.join(file)).unwrap())
                 .unwrap_or_else(|error| panic!("{file}: {error}"))
+                .into_iter()
+                .map(AssetDraft::from)
         })
-        .collect()
+        .collect();
+    let presentations = content.clone();
+    for file in nova {
+        let source = std::fs::read_to_string(root.join(file)).unwrap();
+        let parsed = nova_lang::parser::parse_nova(&source)
+            .unwrap_or_else(|error| panic!("{file}: {error:?}"));
+        let mut lifted = nova_assets::lift_nova_file(&parsed);
+        nova_assets::lift_nova_sections(&mut lifted, |id| {
+            presentations.iter().find_map(|item| match item {
+                AssetDraft::SectionPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        });
+        nova_assets::lift_nova_ships(&mut lifted, |id| {
+            presentations.iter().find_map(|item| match item {
+                AssetDraft::ShipPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        });
+        assert!(lifted.kept.is_empty(), "{file}: {:?}", lifted.kept);
+        content.extend(lifted.content);
+    }
+    content
 }
 
-fn activities(content: &[Content]) -> Vec<&ScenarioConfig> {
+fn activities(content: &[AssetDraft]) -> Vec<&ScenarioConfig> {
     ACTIVITIES
         .iter()
         .map(|id| {
             content
                 .iter()
                 .find_map(|item| match item {
-                    Content::Scenario(scenario) if scenario.id == *id => Some(scenario),
+                    AssetDraft::Scenario(scenario) if scenario.id == *id => Some(scenario),
                     _ => None,
                 })
                 .unwrap_or_else(|| panic!("missing activity {id}"))
@@ -87,7 +119,7 @@ fn every_activity_is_replayable_and_continues_only_to_its_neighbor() {
     let campaign = content
         .iter()
         .find_map(|item| match item {
-            Content::Campaign(campaign) => Some(campaign),
+            AssetDraft::Campaign(campaign) => Some(campaign),
             _ => None,
         })
         .unwrap();
@@ -95,7 +127,7 @@ fn every_activity_is_replayable_and_continues_only_to_its_neighbor() {
     assert_eq!(
         content
             .iter()
-            .filter(|c| matches!(c, Content::Scenario(_)))
+            .filter(|c| matches!(c, AssetDraft::Scenario(_)))
             .count(),
         6
     );
@@ -213,7 +245,7 @@ fn every_map_contains_a_dense_reproducible_field_planets_and_moving_traffic() {
                 EventActionConfig::ScatterObjects(field) => {
                     assert!(seeds.insert(field.seed), "distinct seeded fields");
                     assert!(field.asteroid_radius.is_some());
-                    assert!(field.asteroid_kinds.len() >= 3, "mixed materials");
+                    assert!(field.asteroid_designs.len() >= 3, "mixed materials");
                     let ScenarioObjectKind::Asteroid(rock) = &field.template.kind else {
                         panic!("the counted field must actually contain rocks")
                     };
@@ -326,7 +358,7 @@ fn the_racer_course_arms_only_the_next_gate_and_freezes_its_clock_at_finish() {
         })
         .unwrap();
     assert!(
-        matches!(&player.design, ShipDesignSource::Prototype { id, .. } if id.as_str() == "racer")
+        matches!(&player.design, ShipDesignSource::Prototype { id, .. } if id.as_str() == "the_ledger/racer")
     );
     let SpaceshipController::Player(controller) = &player.controller else {
         panic!("player driver")
@@ -572,7 +604,7 @@ fn convoy_victory_requires_two_real_arrivals_and_either_loss_has_a_retry() {
             nova_events::prelude::Meters(43.0)
         ))
     );
-    assert!(lane_cluster.asteroid_kinds.len() >= 3);
+    assert!(lane_cluster.asteroid_designs.len() >= 3);
     for order in ["a_late", "b_late"] {
         assert!(
             actions(scenario).iter().any(|action| {
@@ -639,41 +671,54 @@ fn convoy_victory_requires_two_real_arrivals_and_either_loss_has_a_retry() {
     );
 }
 
+/// The platform spawns, as `(activity index, object id)`. Each carries its
+/// own inline hull since the `.nova` migration.
+const PLATFORMS: [(usize, &str); 6] = [
+    (0, "service_platform"),
+    (1, "grandstand"),
+    (3, "relay_platform_a"),
+    (3, "relay_platform_b"),
+    (4, "dock"),
+    (5, "outpost"),
+];
+
 #[test]
-fn the_platform_stays_within_its_encounter_health_budget() {
+fn every_platform_stays_within_its_encounter_health_budget() {
     let content = content();
-    let ship = content
-        .iter()
-        .find_map(|item| match item {
-            Content::Ship(ship) if ship.id.as_str() == "ledger_platform" => Some(ship),
-            _ => None,
-        })
-        .unwrap();
-    let health: f32 = ship
-        .design
-        .sections
-        .iter()
-        .map(|section| {
-            let SectionSource::Prototype { id, patch } = &section.source else {
-                panic!("catalog part")
-            };
-            patch.health.unwrap_or_else(|| {
-                content
-                    .iter()
-                    .find_map(|item| match item {
-                        Content::Section(config) if config.base.id == *id => {
-                            Some(config.base.health)
-                        }
-                        _ => None,
-                    })
-                    .expect("unpatched platform part resolves in the mod")
+    let activities = activities(&content);
+    for (index, platform) in PLATFORMS {
+        let design = actions(activities[index])
+            .into_iter()
+            .find_map(|a| match a {
+                EventActionConfig::SpawnScenarioObject(object) if object.base.id == platform => {
+                    let ScenarioObjectKind::Spaceship(ship) = &object.kind else {
+                        panic!("{platform} is a ship")
+                    };
+                    let ShipDesignSource::Inline(design) = &ship.design else {
+                        panic!("{platform} carries its own hull")
+                    };
+                    Some(design)
+                }
+                _ => None,
             })
-        })
-        .sum();
-    assert!(
-        health <= 3500.0,
-        "platform health {health} exceeds its encounter budget"
-    );
+            .unwrap_or_else(|| panic!("missing platform {platform}"));
+        let health: f32 = design
+            .sections
+            .iter()
+            .map(|section| {
+                let SectionSource::Prototype { patch, .. } = &section.source else {
+                    panic!("catalog part")
+                };
+                patch
+                    .health
+                    .expect("every platform part patches its health")
+            })
+            .sum();
+        assert!(
+            health <= 3500.0,
+            "{platform} health {health} exceeds its encounter budget"
+        );
+    }
 }
 
 #[test]
@@ -723,15 +768,18 @@ fn modelled_critical_sections_and_campaign_guns_have_a_reaction_margin() {
     let sections: Vec<_> = content
         .iter()
         .filter_map(|item| match item {
-            Content::Section(section) => Some(section),
+            AssetDraft::Section(section) => Some(section),
             _ => None,
         })
         .collect();
     let get = |id: &str| *sections.iter().find(|s| s.base.id == id).unwrap();
     // Fixed content margins, not timing assertions or a proxy for pilot aim.
-    assert_eq!(get("cargoa_engine_port").base.health, 140.0);
-    assert_eq!(get("cargoa_fuselage").base.health, 700.0);
-    for (id, rate, damage) in [("ledger_pdc", 35.0, 4.0), ("ledger_pdc_patrol", 25.0, 2.0)] {
+    assert_eq!(get("the_ledger/cargoa_engine_port").base.health, 140.0);
+    assert_eq!(get("the_ledger/cargoa_fuselage").base.health, 700.0);
+    for (id, rate, damage) in [
+        ("the_ledger/ledger_pdc", 35.0, 4.0),
+        ("the_ledger/ledger_pdc_patrol", 25.0, 2.0),
+    ] {
         let SectionKind::Turret(gun) = &get(id).kind else {
             panic!("{id} is a turret")
         };
@@ -742,16 +790,29 @@ fn modelled_critical_sections_and_campaign_guns_have_a_reaction_margin() {
             "finite magazines remain gameplay"
         );
     }
-    for item in &content {
-        if let Content::Ship(ship) = item {
-            for section in &ship.design.sections {
-                if let SectionSource::Prototype { id, .. } = &section.source {
-                    assert_ne!(
-                        id, "pdc_kinetic_turret_section",
-                        "{} owns its gun balance",
-                        ship.id
-                    );
-                }
+    let catalog = content.iter().filter_map(|item| match item {
+        AssetDraft::Ship(ship) => Some((ship.id.as_str(), &ship.design)),
+        _ => None,
+    });
+    let spawned = activities(&content).into_iter().flat_map(|scenario| {
+        actions(scenario).into_iter().filter_map(|a| match a {
+            EventActionConfig::SpawnScenarioObject(object) => match &object.kind {
+                ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                    design: ShipDesignSource::Inline(design),
+                    ..
+                }) => Some((object.base.id.as_str(), design)),
+                _ => None,
+            },
+            _ => None,
+        })
+    });
+    for (owner, design) in catalog.chain(spawned) {
+        for section in &design.sections {
+            if let SectionSource::Prototype { id, .. } = &section.source {
+                assert_ne!(
+                    id, "base/pdc_kinetic_turret_section",
+                    "{owner} owns its gun balance"
+                );
             }
         }
     }

@@ -1154,7 +1154,7 @@ mod tests {
         app.world_mut()
             .spawn((
                 cargo_canister(
-                    CargoCanister::new(&test_items(), &ItemRoleType::HullPlate.into(), 1),
+                    CargoCanister::new(&test_items(), &ItemDesignId::from("base/HullPlate"), 1),
                     Transform::from_xyz(0.0, 0.0, -Meters(meters).to_engine()),
                     Vec3::ZERO,
                     AssetRef::from("canister.glb#Scene0"),

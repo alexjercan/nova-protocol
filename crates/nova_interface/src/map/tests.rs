@@ -3266,9 +3266,12 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     let station = GeneratedBodyId::new(cell, "cluster_2_0_n1_station", 0);
     let far = GeneratedBodyId::new(SectorCoord::new(-3, 0, 0), "cluster_n3_0_0_station", 0);
     let bring = |poster: &GeneratedBodyId, slot: u32, count: u32, reward: u32| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(poster.clone(), slot, 0),
-        kind: JobType::Procure {
-            item: ItemDesignId::from("IronOre"),
+        kind: JobType::Delivery {
+            item: ItemDesignId::from("base/IronOre"),
             count,
         },
         target: poster.clone(),
@@ -3278,7 +3281,7 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     };
     // The hold carries seven plates: the plate procurement alone is ready.
     let done = JobId::slot(station.clone(), 1, 0);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let plate = ItemDesignId::from("base/HullPlate");
     app.world_mut().spawn((
         SpaceshipRootMarker,
         PlayerSpaceshipMarker,
@@ -3293,7 +3296,10 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
         let mut jobs = app.world_mut().resource_mut::<Jobs>();
         jobs.accept(bring(&station, 0, 4, 146));
         jobs.accept(Job {
-            kind: JobType::Procure {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
+            kind: JobType::Delivery {
                 item: plate,
                 count: 7,
             },
@@ -3312,14 +3318,14 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_o
     settle(app);
     let texts = detail_texts(app.world_mut());
     for want in [
-        "JOB-1  Bring 4 IronOre",
+        "JOB-1  Bring 4 base/IronOre",
         "Assigned",
-        "JOB-2  Bring 7 HullPlate",
+        "JOB-2  Bring 7 base/HullPlate",
         "Done",
     ] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
-    for gone in ["146", "233", "Jobs here", "Bring 9 IronOre", "377"] {
+    for gone in ["146", "233", "Jobs here", "Bring 9 base/IronOre", "377"] {
         assert!(
             !texts.iter().any(|text| text == gone),
             "{gone} stays off the mark: {texts:?}"
@@ -3403,9 +3409,12 @@ fn a_sectors_cell_lists_its_charted_stations_above_its_jobs_and_a_row_selects_th
         Name::new("HIDDEN"),
     ));
     app.world_mut().resource_mut::<Jobs>().accept(Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(depot.clone(), 0, 0),
-        kind: JobType::Procure {
-            item: ItemDesignId::from("IronOre"),
+        kind: JobType::Delivery {
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
         },
         target: depot.clone(),
@@ -3512,6 +3521,9 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     let wreck = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_wreck", 0);
     let job = |slot: u32, kind: JobType| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station.clone(), slot, 0),
         kind,
         target: station.clone(),
@@ -3522,18 +3534,18 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let recover = |slot: u32| {
         job(
             slot,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: wreck.clone(),
                 wreck_name: "Drifting spar".to_string(),
-                item: ItemDesignId::from("HullPlate"),
+                item: ItemDesignId::from("base/HullPlate"),
                 count: 3,
             },
         )
     };
     let bring = job(
         0,
-        JobType::Procure {
-            item: ItemDesignId::from("IronOre"),
+        JobType::Delivery {
+            item: ItemDesignId::from("base/IronOre"),
             count: 4,
         },
     );
@@ -3560,8 +3572,8 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
 
     // The ore and recovery 2's plates aboard: both are ready.
     let items = nova_gameplay::test_support::test_items();
-    hold.add(&items, &ItemDesignId::from("IronOre"), 4);
-    hold.add(&items, &ItemDesignId::from("HullPlate"), 3);
+    hold.add(&items, &ItemDesignId::from("base/IronOre"), 4);
+    hold.add(&items, &ItemDesignId::from("base/HullPlate"), 3);
     jobs.count_wreck_transfer(&recover(2).id, ItemTransferType::Take, 3);
     let ids = |jobs: &Jobs, body: &GeneratedBodyId| ids(jobs, &hold, body);
     assert_eq!(ids(&jobs, &wreck), vec![recover(1).id]);
@@ -3617,11 +3629,14 @@ fn a_job_marked_pick_keeps_the_body_head_and_shows_its_job_in_a_block() {
         0.0,
     );
     let recover = |slot: u32, count: u32| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::slot(station_id.clone(), slot, 0),
-        kind: JobType::Recover {
+        kind: JobType::Salvage {
             wreck: wreck_id.clone(),
             wreck_name: "Drifting spar".to_string(),
-            item: ItemDesignId::from("HullPlate"),
+            item: ItemDesignId::from("base/HullPlate"),
             count,
         },
         target: station_id.clone(),
@@ -3645,7 +3660,7 @@ fn a_job_marked_pick_keeps_the_body_head_and_shows_its_job_in_a_block() {
         ShipInventory::new(
             &nova_gameplay::test_support::test_items(),
             1_000_000,
-            [(ItemDesignId::from("HullPlate"), 5)],
+            [(ItemDesignId::from("base/HullPlate"), 5)],
         ),
     ));
     let wreck = app
@@ -3713,7 +3728,7 @@ fn a_job_marked_pick_keeps_the_body_head_and_shows_its_job_in_a_block() {
         "JOB-1",
         "SALVAGE",
         "Assigned",
-        "Recover 3 HullPlate from Drifting spar",
+        "Recover 3 base/HullPlate from Drifting spar",
         "Distance",
         "Reward",
         "420",

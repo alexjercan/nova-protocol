@@ -71,7 +71,7 @@ const SUBJECT_ID: &str = "damage_subject";
 
 /// The catalog hull the beating is delivered to: the interceptor, the size the
 /// framing was cut for, with a second gun so the turret beat leaves one live.
-const SUBJECT_HULL: &str = "interceptor";
+const SUBJECT_HULL: &str = "base/interceptor";
 
 /// The plating the broadside walks across, bow to waist, named by BUILD-GRID
 /// CELL along the port flank - the coordinate the hull is authored in, where

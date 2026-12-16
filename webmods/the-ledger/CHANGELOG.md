@@ -7,6 +7,9 @@ in `the-ledger.bundle.ron`; the portal keeps every published version.
 
 ### Scenarios
 
+- **(breaking)** Gameplay moves to `.nova` under the `the_ledger/` namespace:
+  `the_ledger/ledger_01_drift_run`, `the_ledger/racer`. The platform and the
+  raider hulls go inline in their spawns. Needs a base game that loads `.nova`.
 - **(breaking)** Drift Run's gate cues name `category: CockpitTick, at: Ui` in
   place of `route` and `volume`. Needs a base game whose `PlaySound` takes a
   sound category.

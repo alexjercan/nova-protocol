@@ -66,10 +66,10 @@ const T2_NAME: &str = "WAYSTATION";
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold: ore for a Panel, a Frame and a Steel.
 const HOLD: [(&str, u32); 4] = [
-    ("IronOre", 12),
-    ("StoneOre", 4),
-    ("WaterIce", 2),
-    ("CarbonOre", 4),
+    ("base/IronOre", 12),
+    ("base/StoneOre", 4),
+    ("base/WaterIce", 2),
+    ("base/CarbonOre", 4),
 ];
 /// The fixture balance.
 const CREDITS: u32 = 400;
@@ -112,17 +112,17 @@ fn tree_plugin(app: &mut App) {
     );
 }
 
-/// The shipped waystation design at advancement 0, so T1, that holds only
-/// the research root.
+/// The shipped waystation design that holds only the research root. It
+/// spawns at advancement 0, so T1.
 fn depot(stations: &GameStationDesigns, tree: &GameResearchTree) -> StationDesign {
     let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
+        .get_design(&"base/block_waystation".into())
         .expect("crafting_tree: the base waystation is in the catalog")
         .design
         .clone();
-    design.advancement = 0.0;
     design.research = vec![tree
-        .root()
+        .starting_nodes()
+        .next()
         .expect("crafting_tree: the merged tree has a root")
         .id
         .clone()];
@@ -142,6 +142,7 @@ fn load_the_void(
         station_void::tender_berth(T1_POSITION),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: station_void::stock(&HOLD),
             credits: CREDITS,
@@ -157,6 +158,9 @@ fn load_the_void(
                 T1_NAME,
                 T1_POSITION,
                 StationDesignSource::Inline(depot(&stations, &tree)),
+                0.0,
+                station_void::waystation_spawn::stock(),
+                station_void::waystation_spawn::CREDITS,
             ),
             station_void::waystation(T2_ID, T2_NAME, T2_POSITION),
             player,
@@ -383,21 +387,15 @@ mod smoke {
         );
         let waystation =
             station_void::station_root(world, T2_ID).expect("crafting_tree: WAYSTATION is up");
-        let tier = |world: &World, station: Entity| {
+        let holds_steel = |station| {
             world
-                .get::<StationAdvancement>(station)
-                .map(|advancement| CraftTierType::at_advancement(advancement.0))
+                .get::<StationResearch>(station)
+                .unwrap()
+                .0
+                .contains(&"base/steel_smelting".into())
         };
-        assert_eq!(
-            tier(world, depot),
-            Some(CraftTierType::T1),
-            "crafting_tree: DEPOT is T1"
-        );
-        assert_eq!(
-            tier(world, waystation),
-            Some(CraftTierType::T2),
-            "crafting_tree: WAYSTATION is T2"
-        );
+        assert!(!holds_steel(depot));
+        assert!(holds_steel(waystation));
         for (id, count) in HOLD {
             assert_eq!(held(world, id), count, "crafting_tree: {id} aboard");
         }
@@ -437,9 +435,9 @@ mod smoke {
         );
         assert_eq!(
             (
-                held(world, "IronOre"),
-                held(world, "StoneOre"),
-                held(world, "WaterIce")
+                held(world, "base/IronOre"),
+                held(world, "base/StoneOre"),
+                held(world, "base/WaterIce")
             ),
             (10, 2, 1),
             "crafting_tree: the ore leaves at Craft"
@@ -465,38 +463,31 @@ mod smoke {
     /// no refined good is left over.
     fn assert_the_parts(world: &mut World) {
         assert_eq!(
-            (held(world, "Panel"), held(world, "Frame")),
+            (held(world, "base/Panel"), held(world, "base/Frame")),
             (1, 1),
             "crafting_tree: the queue made a Panel and a Frame"
         );
-        for id in ["IronPlate", "Water", "Ceramic"] {
+        for id in ["base/IronPlate", "base/Water", "base/Ceramic"] {
             assert_eq!(held(world, id), 0, "crafting_tree: no {id} left over");
         }
-        assert_eq!(held(world, "IronOre"), 6, "crafting_tree: 6 iron ore left");
+        assert_eq!(
+            held(world, "base/IronOre"),
+            6,
+            "crafting_tree: 6 iron ore left"
+        );
         info!(
             "crafting_tree: PASS the queue made a Panel and a Frame, {} cr left",
             credits(world)
         );
     }
 
-    /// At WAYSTATION (T2) Steel is listed with T2 in its hover.
+    /// At WAYSTATION (T2) Steel is listed.
     fn assert_t2_rows(world: &mut World) {
         assert!(
             listed(world, STEEL_RECIPE),
             "crafting_tree: Steel listed at T2"
         );
-        let name = row(STEEL_RECIPE);
-        let steel = world
-            .query::<(&Name, &nova_ui::prelude::TooltipCard)>()
-            .iter(world)
-            .find(|(each, _)| each.as_str() == name)
-            .map(|(_, hover)| hover.blocks[0].tag.clone())
-            .unwrap_or_default();
-        assert_eq!(
-            steel, "T2",
-            "crafting_tree: the Steel row's hover reads its tier"
-        );
-        info!("crafting_tree: PASS at T2 Steel is listed: {steel:?}");
+        info!("crafting_tree: PASS at T2 Steel is listed");
     }
 
     fn assert_t2_steel_make(world: &mut World) {
@@ -534,7 +525,7 @@ mod smoke {
             .expect("crafting_tree: the player carries its design");
         let offered = world
             .resource::<GameSections>()
-            .get_section(LIGHT_HULL_SECTION_ID)
+            .get_section("base/light_hull_section")
             .expect("crafting_tree: the catalogue has the light hull");
         let placed: Vec<RefitPlacedSection<'_>> = design
             .0
@@ -632,7 +623,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: LIGHT_HULL_SECTION_ID.to_string(),
+            prototype: "base/light_hull_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -649,7 +640,7 @@ mod smoke {
             "crafting_tree: one section added"
         );
         assert_eq!(
-            (held(world, "Frame"), held(world, "Panel")),
+            (held(world, "base/Frame"), held(world, "base/Panel")),
             (0, 0),
             "crafting_tree: the add took the crafted parts from the hold"
         );

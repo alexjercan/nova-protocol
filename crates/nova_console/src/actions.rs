@@ -452,13 +452,13 @@ pub fn job(world: &mut World, name: &str, verb: JobVerbType, handle: &str) -> Co
     }
 }
 
-/// A price per lot: `40 cr`, or `40 cr / 10` for a lot of ten.
-fn lot_price(price_cr: Option<u32>, lot: u32) -> String {
-    match (price_cr, lot) {
-        (None, _) => "-".to_string(),
-        (Some(price_cr), 1) => format!("{} cr", cr_digits(price_cr.into())),
-        (Some(price_cr), lot) => format!("{} cr / {lot}", cr_digits(price_cr.into())),
-    }
+/// A price per unit: `40 cr`, or `-` while the market does not deal in the
+/// item.
+fn unit_price(price_cr: Option<u32>) -> String {
+    price_cr.map_or_else(
+        || "-".to_string(),
+        |price_cr| format!("{} cr", cr_digits(price_cr.into())),
+    )
 }
 
 /// `market`: the docked trader's market now, as the Inventory pane deals
@@ -490,8 +490,8 @@ pub fn market(world: &mut World) -> CommandResult {
                     row.item.clone(),
                     row.trader_count.to_string(),
                     row.own_count.to_string(),
-                    lot_price(row.ask_cr, row.lot),
-                    lot_price(row.bid_cr, row.lot),
+                    unit_price(row.ask_cr),
+                    unit_price(row.bid_cr),
                 ]
             })
             .collect(),

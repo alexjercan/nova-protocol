@@ -4,7 +4,7 @@
 //!
 //! Each slot's offer is drawn once, when the slot posts, from the world
 //! seed, the station's id, the slot's posting ([`JobPostings`]), the cluster
-//! types of its cell, the start role's job mix, the board's standing offers
+//! types of its cell, the authored job catalog, the board's standing offers
 //! and the [`JobField`] of wrecks and hostile hulls standing in the station's
 //! cell and the 26 cells around it, less every body a held job or another
 //! unexpired offer names and every body of the live encounter
@@ -13,8 +13,8 @@
 //! offer. The board is put on the station root on the first frame every one
 //! of those 27 cells is live and settled, and again whenever a slot renews:
 //! an offer the player does not hold that was handed in, or that stood
-//! longer than the price table's `jobs.offer_seconds` of play, or
-//! `jobs.escort_offer_seconds` for an Escort, moves to its next posting, the
+//! longer than `JOB_OFFERS.offer_seconds` of play, or
+//! `JOB_OFFERS.escort_offer_seconds` for an Escort, moves to its next posting, the
 //! bodies its old posting could have put in the world are taken out, live or
 //! frozen, and the
 //! slot posts a new offer under a new id ([`post_station_boards`]). A held
@@ -80,19 +80,19 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, unit_sphere_point, Allegiance,
-    CivilizationId, ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable,
+    CivilizationId, ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GameJobDesigns,
     HullIdentity, HullIdentityType, ItemsTransferred, Job, JobAccepted, JobBoard, JobDone,
-    JobDropped, JobField, JobHull, JobHullFit, JobId, JobMixType, JobOfferRule, JobPostings,
-    JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget,
-    PlayerSpaceshipMarker, RailgunSectionMarker, RefurbishedHullMarker, SectionInactiveMarker,
-    SectionMarker, SeedStream, ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType,
-    SlotPosting, SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationPosterCivilization,
+    JobDropped, JobField, JobHull, JobHullFit, JobId, JobOfferRule, JobPostings, JobSpawns,
+    JobType, JobWreck, Jobs, NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker,
+    RailgunSectionMarker, RefurbishedHullMarker, SectionInactiveMarker, SectionMarker, SeedStream,
+    ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType, SlotPosting,
+    SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationPosterCivilization,
     SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
+    JOB_OFFERS,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
-    GameStartRoles, OpenWorldSession, ShipDesign, ShipDesignSource, SpaceshipConfig,
-    SpaceshipController,
+    OpenWorldSession, ShipDesign, ShipDesignSource, ShipLook, SpaceshipConfig, SpaceshipController,
 };
 use nova_ship::prelude::{
     AIBehaviorState, AIPrey, DockedShip, DockingConnection, DockingSectionMarker, FlightCruiseCap,
@@ -193,6 +193,7 @@ pub struct PlayerHull<'w, 's> {
         (
             &'static ChildOf,
             Has<DockingSectionMarker>,
+            Has<nova_ship::prelude::CargoIntakeSectionMarker>,
             Has<TurretSectionMarker>,
             Has<TorpedoSectionMarker>,
             Has<RailgunSectionMarker>,
@@ -229,15 +230,17 @@ impl PlayerHull<'_, '_> {
             return JobHullFit::default();
         };
         let mut fit = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: hold.map_or(0, ShipInventory::capacity_g),
             has_clamp: false,
             has_weapon: false,
         };
-        for (&ChildOf(root), clamp, turret, bay, railgun) in &self.sections {
+        for (&ChildOf(root), clamp, intake, turret, bay, railgun) in &self.sections {
             if root != player {
                 continue;
             }
             fit.has_clamp |= clamp;
+            fit.has_cargo_intake |= intake;
             fit.has_weapon |= turret || bay || railgun;
         }
         fit
@@ -260,7 +263,7 @@ impl PlayerHull<'_, '_> {
 /// carries its hold. A station with no board yet draws its first offers
 /// and posts them, stamped now. On every such frame each slot the player
 /// does not hold whose job was handed in, or whose offer stood past the
-/// table's `jobs.offer_seconds` of play, or `jobs.escort_offer_seconds` for
+/// `JOB_OFFERS.offer_seconds` of play, or `JOB_OFFERS.escort_offer_seconds` for
 /// an Escort, renews: every body its old posting could have named is
 /// taken out of the world, live or frozen ([`retire_job_bodies`]), and the
 /// slot draws its next posting's offer
@@ -291,7 +294,7 @@ impl PlayerHull<'_, '_> {
 /// board of held jobs posts nothing until one renews.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system reading the config, the table, the clock, the session, the jobs, the postings, the stations, the roots, the field and the ledger"
+    reason = "one system reading the config, the clock, the session, the jobs, the postings, the stations, the roots, the field and the ledger"
 )]
 #[expect(
     clippy::type_complexity,
@@ -300,11 +303,13 @@ impl PlayerHull<'_, '_> {
 pub fn post_station_boards(
     mut commands: Commands,
     config: Res<WorldConfig<NovaLayeredWorld>>,
-    items: Res<GameItems>,
-    table: Res<GamePriceTable>,
+    catalogs: (
+        Res<GameItems>,
+        Res<nova_gameplay::prelude::GamePricingConsts>,
+    ),
     clock: Res<WorldClock>,
     session: Option<Res<OpenWorldSession>>,
-    roles: Res<GameStartRoles>,
+    designs: Res<GameJobDesigns>,
     jobs: Res<Jobs>,
     mut postings: ResMut<JobPostings>,
     stations: Query<
@@ -315,6 +320,7 @@ pub fn post_station_boards(
             Has<DerelictShipMarker>,
             Option<&JobBoard>,
             Option<&TraderMarket>,
+            Option<&ShipInventory>,
             Option<&StationPosterCivilization>,
             &GlobalTransform,
         ),
@@ -336,35 +342,14 @@ pub fn post_station_boards(
     if stations.is_empty() {
         return;
     }
+    let (items, pricing) = catalogs;
     let live: BTreeMap<SectorCoord, Entity> = roots
         .iter()
         .map(|(entity, root, _)| (root.0, entity))
         .collect();
     let unsettled: BTreeSet<Entity> = unsettled.iter().map(ChildOf::parent).collect();
-    let mix = session.as_deref().map_or(JobMixType::Trade, |session| {
-        roles
-            .get_role(&session.role)
-            .unwrap_or_else(|| panic!("post_station_boards: no start role '{}'", session.role))
-            .jobs
-    });
     let now = clock.play_seconds;
-    let rule = table.0.jobs;
-    // A visit posting that stood its window or that the player completed or
-    // dropped comes off its board wherever its station is: the window runs
-    // on the play clock, live or not.
-    // Through the bypass: a frame that expires nothing must not mark the
-    // postings changed.
-    let gone = postings
-        .bypass_change_detection()
-        .expire_visit_postings(&jobs, now);
-    if !gone.is_empty() {
-        postings.set_changed();
-    }
-    for id in gone {
-        info!(
-            "nova_world_base: the visit posting '{id}' comes off its board at {now:.1} s of play"
-        );
-    }
+    let rule = JOB_OFFERS;
     // A scenario posting has no window: only the hand-in or the drop takes
     // it off, wherever its station is.
     let gone = postings
@@ -395,7 +380,7 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, derelict, posted, market, origin, at) in ordered {
+    for (entity, id, parent, derelict, posted, market, stock, poster, at) in ordered {
         if derelict {
             continue;
         }
@@ -431,7 +416,7 @@ pub fn post_station_boards(
         }
         let mut renewing: Vec<JobId> = Vec::new();
         let mut standing: Vec<Job> = Vec::new();
-        let mut window_renewed = false;
+        let mut replaced = Vec::new();
         match board {
             None => {
                 renewing.extend((0..JOBS_PER_BOARD).map(|slot| JobId::slot(id.clone(), slot, 0)))
@@ -443,38 +428,20 @@ pub fn post_station_boards(
                         standing.push(posting.offer.clone());
                         continue;
                     }
-                    let (why, expired) = if jobs.is_completed(job_id) {
-                        ("handed in", false)
+                    let why = if jobs.is_completed(job_id) {
+                        "handed in"
                     } else if posting.paid_refresh_requested {
-                        ("paid refresh", false)
+                        "paid refresh"
                     } else if jobs.is_dropped(job_id) {
-                        ("dropped", false)
+                        "dropped"
                     } else {
-                        ("expired", true)
+                        "expired"
                     };
-                    // A renewal the slot's offer window caused takes every
-                    // visit posting the player does not hold off the board;
-                    // a hand-in, a drop or a paid refresh leaves them.
-                    window_renewed |= expired;
-                    let gone = job_id.possible_bodies();
-                    let taken_out = retire_job_bodies(&mut commands, &worn, &mut frozen, &gone);
-                    retired.extend(gone);
+                    retired.extend(job_id.possible_bodies());
+                    replaced.push((slot, job_id.clone(), why));
                     let next = job_id.next_posting();
-                    info!(
-                        "nova_world_base: the station '{id}' renews slot {slot} at {now:.1} s of \
-                         play ({why}): '{job_id}' -> '{next}', {taken_out} body(ies) taken out"
-                    );
                     renewing.push(next);
                 }
-            }
-        }
-        if window_renewed {
-            let retired = postings.retire_visit_postings(id, &jobs, now);
-            if retired > 0 {
-                info!(
-                    "nova_world_base: the station '{id}' retires {retired} visit posting(s) as a \
-                     slot window passes"
-                );
             }
         }
         passes.push(BoardPass {
@@ -485,12 +452,15 @@ pub fn post_station_boards(
             around,
             clusters,
             posted,
-            origin: origin
-                .map(|origin| origin.0)
+            market,
+            stock,
+            origin: poster
+                .map(|poster| poster.0)
                 .or_else(|| market.map(|market| market.civilization)),
             starter,
             renewing,
             standing,
+            replaced,
         });
     }
     for pass in passes {
@@ -501,10 +471,13 @@ pub fn post_station_boards(
             around,
             clusters,
             posted,
+            market,
+            stock,
             origin,
             starter,
             renewing,
             standing,
+            replaced,
         } = pass;
         if !renewing.is_empty() {
             let fitted = starter.then(|| hull.fit());
@@ -513,7 +486,7 @@ pub fn post_station_boards(
             let field = field_bodies.field(entity, &around, &excluded);
             let civilization = poster_civilization(id, origin, "post_station_boards");
             let wreck_hold = |job: &JobId| {
-                let (_, stock) = job_wreck(
+                let (_, _, stock) = job_wreck(
                     config.generator.parts(),
                     &items,
                     &civilization,
@@ -526,23 +499,43 @@ pub fn post_station_boards(
                     .collect()
             };
             // A bounded world posts no job whose bodies would stand outside
-            // it: the slot posts a procurement instead.
+            // it.
             let leg_fits = |job: &Job| {
-                let fits = leg_fits_extent(
+                leg_fits_extent(
                     config.seed,
                     at,
                     config.sector_edge,
                     config.generator.extent(),
                     job,
-                );
-                if !fits {
-                    warn!(
-                        "nova_world_base: no leg of '{}' from '{id}' stands in the extent; the \
-                         slot posts a procurement",
-                        job.id
-                    );
-                }
-                fits
+                )
+            };
+            let raider_sections = |job: &JobId| {
+                let seed = job_body_seed(config.seed, job, b"job_raider_0");
+                let (design, _, _) = job_hull(
+                    config.generator.parts(),
+                    &items,
+                    &civilization,
+                    seed,
+                    ShipRoleType::Scavenger,
+                    escort_raider_size(civilization.advancement),
+                    SectorShipConditionType::Intact,
+                    ShipSpareDriveType::Without,
+                )
+                .unwrap_or_else(|fault| panic!("job '{job}': {fault}"));
+                u32::try_from(design.sections.len()).expect("section count fits u32")
+            };
+            // A refurbished owned station trades nothing and still posts a
+            // board: it quotes the reference price of a trader without a
+            // market.
+            let item_ask_cr = |item: &nova_gameplay::prelude::ItemDesign| {
+                let quote = match market {
+                    Some(market) => {
+                        let quantity = stock.map_or(0, |hold| hold.count(&item.id));
+                        nova_gameplay::prelude::price(&pricing, item, &market.target, quantity)
+                    }
+                    None => nova_gameplay::prelude::PriceQuote::reference(&pricing, item),
+                };
+                quote.expect("board item is traded").price.ask_cr
             };
             let offers = station_job_offers(
                 config.seed,
@@ -550,9 +543,11 @@ pub fn post_station_boards(
                 &clusters.0,
                 civilization.advancement,
                 &items,
-                mix,
+                &designs,
                 &field,
                 &JobSpawns {
+                    raider_sections: &raider_sections,
+                    item_ask_cr: &item_ask_cr,
                     wreck_name: derelict_name(&civilization),
                     wreck_hold: &wreck_hold,
                     raider_name: raider_name(&civilization),
@@ -560,6 +555,7 @@ pub fn post_station_boards(
                 },
                 &standing,
                 fitted,
+                hull.fit(),
             );
             if let Some(fit) = fitted {
                 info!("nova_world_base: the starter board '{id}' draws for the hull {fit:?}");
@@ -576,19 +572,20 @@ pub fn post_station_boards(
                     .collect::<Vec<_>>()
                     .join("; ")
             );
-            postings.post(offers, now);
+            if !offers.is_empty() {
+                for (slot, job_id, why) in replaced {
+                    let gone = job_id.possible_bodies();
+                    let taken_out = retire_job_bodies(&mut commands, &worn, &mut frozen, &gone);
+                    info!("nova_world_base: station '{id}' renews slot {slot} ({why}): '{job_id}', {taken_out} bodies retired");
+                }
+                postings.post(offers, now);
+            }
         }
         let board: Vec<Job> = postings
             .board(id)
-            .expect("the station's board was posted above or before")
+            .unwrap_or_default()
             .iter()
             .map(|slot| slot.offer.clone())
-            .chain(
-                postings
-                    .visit_postings(id)
-                    .iter()
-                    .map(|posting| posting.offer.clone()),
-            )
             .chain(
                 postings
                     .scenario_postings(id)
@@ -596,8 +593,8 @@ pub fn post_station_boards(
                     .map(|posting| posting.offer.clone()),
             )
             .collect();
-        // The board on the root changes only when a slot renewed or a visit
-        // or scenario posting came or went: an unchanged insert would wake
+        // The board on the root changes only when a slot renewed or a
+        // scenario posting came or went: an unchanged insert would wake
         // every reader of the board each frame.
         if posted.is_some_and(|posted| posted.0 == board) {
             continue;
@@ -622,10 +619,13 @@ struct BoardPass<'a> {
     around: Vec<Entity>,
     clusters: &'a SectorClusterTypes,
     posted: Option<&'a JobBoard>,
+    market: Option<&'a TraderMarket>,
+    stock: Option<&'a ShipInventory>,
     origin: Option<CivilizationId>,
     starter: bool,
     renewing: Vec<JobId>,
     standing: Vec<Job>,
+    replaced: Vec<(usize, JobId, &'static str)>,
 }
 
 /// Take the bodies `gone` out of the world, wherever they are: a live one
@@ -772,6 +772,8 @@ pub struct FieldBodies<'w, 's> {
             Without<StationMarker>,
         ),
     >,
+    sections:
+        Query<'w, 's, &'static ChildOf, (With<SectionMarker>, Without<SectionInactiveMarker>)>,
     weapons: Query<
         'w,
         's,
@@ -869,6 +871,11 @@ impl FieldBodies<'_, '_> {
                 .filter(|section| section.parent() == entity)
                 .count();
             field.hostiles.push(JobHull {
+                sections: self
+                    .sections
+                    .iter()
+                    .filter(|section| section.parent() == entity)
+                    .count() as u32,
                 id: id.clone(),
                 name: name.to_string(),
                 leg_m: leg_m(entity),
@@ -967,13 +974,7 @@ pub(crate) fn spawn_job_bodies(
         .filter(|(id, _)| *id != job.posted_by())
         .map(|(_, at)| Meters3::from_engine(at.translation()))
         .collect();
-    let key = |aspect: &[u8]| {
-        Fnv32::new()
-            .write(&config.seed.to_le_bytes())
-            .write(aspect)
-            .write(job.id.to_string().as_bytes())
-            .finish()
-    };
+    let key = |aspect: &[u8]| job_body_seed(config.seed, &job.id, aspect);
     let direction = leg_direction(
         config.seed,
         station_at,
@@ -1009,7 +1010,7 @@ pub(crate) fn spawn_job_bodies(
         .unwrap_or_else(|fault| panic!("spawn_job_bodies: '{id}': {fault}"))
     };
     let raider = |id: &GeneratedBodyId, index: u32, at: Meters3| {
-        let (design, stock) = hull(
+        let (design, look, stock) = hull(
             id,
             format!("job_raider_{index}").as_bytes(),
             ShipRoleType::Scavenger,
@@ -1025,7 +1026,9 @@ pub(crate) fn spawn_job_bodies(
             at,
             Quat::from_rotation_arc(Vec3::NEG_Z, -direction),
             design,
+            look,
             stock,
+            0,
             root,
         )
     };
@@ -1041,7 +1044,7 @@ pub(crate) fn spawn_job_bodies(
             // between that computer and the drive bank: a split keeps the
             // piece with more live flight computers, so without the pair one
             // cut there leaves the hauler with no drive and fails its leg.
-            let (design, stock) = hull(
+            let (design, look, stock) = hull(
                 hauler,
                 b"job_hauler",
                 ShipRoleType::Industrial,
@@ -1061,6 +1064,7 @@ pub(crate) fn spawn_job_bodies(
                     hauler.clone(),
                     spaceship_scenario_object(SpaceshipConfig {
                         design: ShipDesignSource::Inline(design),
+                        look,
                         controller: SpaceshipController::AI(AIControllerConfig {
                             non_combatant: true,
                             ..AIControllerConfig::default()
@@ -1094,7 +1098,7 @@ pub(crate) fn spawn_job_bodies(
             );
         }
         JobType::Distress { caller } | JobType::Supply { caller, .. } => {
-            let (design, stock) = hull(
+            let (design, look, stock) = hull(
                 caller,
                 b"job_caller",
                 ShipRoleType::Civilian,
@@ -1109,6 +1113,7 @@ pub(crate) fn spawn_job_bodies(
                 mark,
                 facing,
                 design,
+                look,
                 stock,
                 0,
                 root,
@@ -1119,14 +1124,16 @@ pub(crate) fn spawn_job_bodies(
                 leg.get()
             );
         }
-        JobType::Recover { wreck, .. } => {
-            let (design, stock) = job_wreck(parts, &items, &civilization, config.seed, &job.id);
+        JobType::Salvage { wreck, .. } => {
+            let (design, look, stock) =
+                job_wreck(parts, &items, &civilization, config.seed, &job.id);
             commands.spawn(caller_bundle(
                 wreck,
                 derelict_name(&civilization),
                 mark,
                 facing,
                 design,
+                look,
                 stock,
                 0,
                 root,
@@ -1137,7 +1144,7 @@ pub(crate) fn spawn_job_bodies(
                 leg.get()
             );
         }
-        JobType::Neutralize { hull, .. } => {
+        JobType::Bounty { hull, .. } => {
             commands.spawn(raider(hull, 0, mark));
             info!(
                 "nova_world_base: '{}' puts the raider '{hull}' in wait {} m out",
@@ -1145,10 +1152,18 @@ pub(crate) fn spawn_job_bodies(
                 leg.get()
             );
         }
-        JobType::Procure { .. } => {
+        JobType::Delivery { .. } => {
             unreachable!("a procurement puts no body in the world")
         }
     }
+}
+
+fn job_body_seed(seed: u32, job: &JobId, aspect: &[u8]) -> u32 {
+    Fnv32::new()
+        .write(&seed.to_le_bytes())
+        .write(aspect)
+        .write(job.to_string().as_bytes())
+        .finish()
 }
 
 /// The wreck the slot job `job` of a world of `seed` names as its own, and
@@ -1166,7 +1181,7 @@ pub(crate) fn job_wreck(
     civilization: &Civilization,
     seed: u32,
     job: &JobId,
-) -> (ShipDesign, ShipInventoryStock) {
+) -> (ShipDesign, ShipLook, ShipInventoryStock) {
     let key = Fnv32::new()
         .write(&seed.to_le_bytes())
         .write(b"job_wreck")
@@ -1184,7 +1199,7 @@ pub(crate) fn derelict_hull(
     items: &GameItems,
     civilization: &Civilization,
     seed: u32,
-) -> Result<(ShipDesign, ShipInventoryStock), String> {
+) -> Result<(ShipDesign, ShipLook, ShipInventoryStock), String> {
     let role = ShipRoleType::Civilian;
     let request = ShipLayoutRequest {
         seed,
@@ -1206,7 +1221,7 @@ pub(crate) fn derelict_hull(
         seed.wrapping_add(1),
     )
     .ok_or_else(|| "the hold cannot fit one unit of its lightest item".to_string())?;
-    Ok((layout.design, stock))
+    Ok((layout.design, layout.look, stock))
 }
 
 /// What a derelict civilian hull of `civilization` is called.
@@ -1231,7 +1246,7 @@ pub(crate) fn job_hull(
     size: ShipSizeType,
     condition: SectorShipConditionType,
     spare_drive: ShipSpareDriveType,
-) -> Result<(ShipDesign, ShipInventoryStock), String> {
+) -> Result<(ShipDesign, ShipLook, ShipInventoryStock), String> {
     let request = ShipLayoutRequest {
         seed,
         civilization: civilization.id,
@@ -1252,7 +1267,7 @@ pub(crate) fn job_hull(
         seed.wrapping_add(1),
     )
     .ok_or_else(|| "the hold cannot fit one unit of its lightest item".to_string())?;
-    Ok((layout.design, stock))
+    Ok((layout.design, layout.look, stock))
 }
 
 /// What a stranded civilian hull of `civilization` is called.
@@ -1265,7 +1280,7 @@ pub(crate) fn caller_name(civilization: &Civilization) -> String {
 /// a derelict, with `credits` aboard.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one spawn: the id, the name, the pose, the hull, its hold, its balance and its root"
+    reason = "one spawn: the id, the name, the pose, the hull, its look, its hold, its balance and its root"
 )]
 pub(crate) fn caller_bundle(
     id: &GeneratedBodyId,
@@ -1273,6 +1288,7 @@ pub(crate) fn caller_bundle(
     position: Meters3,
     rotation: Quat,
     design: ShipDesign,
+    look: ShipLook,
     stock: ShipInventoryStock,
     credits: u32,
     root: Entity,
@@ -1287,6 +1303,7 @@ pub(crate) fn caller_bundle(
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
             design: ShipDesignSource::Inline(design),
+            look,
             controller: SpaceshipController::None,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(Allegiance::Neutral),
@@ -1302,14 +1319,17 @@ pub(crate) fn caller_bundle(
 
 /// A raider of `civilization` lying in wait under the cell `root`: hostile,
 /// idle until a hostile of its own comes inside [`RAIDER_ENGAGE_RANGE`],
-/// tethered by [`RAIDER_LEASH`] to where it waits.
+/// tethered by [`RAIDER_LEASH`] to where it waits. It holds `stock` and
+/// `credits`, which the player can take once it is neutralized.
 pub(crate) fn raider_bundle(
     id: &GeneratedBodyId,
     civilization: &Civilization,
     position: Meters3,
     rotation: Quat,
     design: ShipDesign,
+    look: ShipLook,
     stock: ShipInventoryStock,
+    credits: u32,
     root: Entity,
 ) -> impl Bundle {
     (
@@ -1322,6 +1342,7 @@ pub(crate) fn raider_bundle(
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
             design: ShipDesignSource::Inline(design),
+            look,
             controller: SpaceshipController::AI(AIControllerConfig {
                 leash: Some(RAIDER_LEASH),
                 engage_range: Some(RAIDER_ENGAGE_RANGE),
@@ -1332,7 +1353,7 @@ pub(crate) fn raider_bundle(
             capabilities: ShipCapabilities::default(),
             inventory: stock,
             lootable: false,
-            credits: 0,
+            credits,
         }),
         // A raider lies in wait: the AI state's default is Engage, which
         // would chase its prey from the spawn at any sensor range instead of
@@ -1370,14 +1391,14 @@ fn job_body_identity(
         JobType::Escort { hauler, .. } if hauler == id => {
             (ShipRoleType::Industrial, hauler_name(civilization))
         }
-        JobType::Escort { .. } | JobType::Neutralize { .. } => {
+        JobType::Escort { .. } | JobType::Bounty { .. } => {
             (ShipRoleType::Scavenger, raider_name(civilization))
         }
         JobType::Distress { .. } | JobType::Supply { .. } => {
             (ShipRoleType::Civilian, caller_name(civilization))
         }
-        JobType::Recover { .. } => (ShipRoleType::Civilian, derelict_name(civilization)),
-        JobType::Procure { .. } => unreachable!("a procurement puts no body in the world"),
+        JobType::Salvage { .. } => (ShipRoleType::Civilian, derelict_name(civilization)),
+        JobType::Delivery { .. } => unreachable!("a delivery puts no body in the world"),
     };
     let identity = HullIdentity {
         civilization: civilization.id,
@@ -1455,11 +1476,11 @@ pub(crate) fn caller_stock(kind: &JobType, stock: ShipInventoryStock) -> ShipInv
                 .filter(|(stacked, _)| *stacked != item)
                 .map(|(stacked, count)| (stacked.clone(), count)),
         ),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Escort { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => stock,
+        | JobType::Bounty { .. } => stock,
     }
 }
 
@@ -1818,11 +1839,11 @@ pub(crate) fn drop_on_loss(
             }
             let target = match &job.kind {
                 JobType::Escort { hauler, .. } => Some((hauler, "hauler")),
-                JobType::Recover { wreck, .. } => Some((wreck, "wreck")),
+                JobType::Salvage { wreck, .. } => Some((wreck, "wreck")),
                 JobType::Distress { caller } | JobType::Supply { caller, .. } => {
                     Some((caller, "caller"))
                 }
-                JobType::Procure { .. } | JobType::Neutralize { .. } => None,
+                JobType::Delivery { .. } | JobType::Bounty { .. } => None,
             };
             target
                 .filter(|(body, _)| body.to_string() == subject)
@@ -1861,7 +1882,7 @@ pub fn count_recover_transfers(
         .held()
         .iter()
         .filter(|job| {
-            matches!(&job.kind, JobType::Recover { wreck, item, .. }
+            matches!(&job.kind, JobType::Salvage { wreck, item, .. }
                 if wreck == partner && *item == event.item)
         })
         .map(|job| job.id.clone())
@@ -1905,7 +1926,7 @@ pub(crate) fn announce_ready_item_jobs(
         .held()
         .iter()
         .filter(|job| {
-            matches!(job.kind, JobType::Procure { .. } | JobType::Recover { .. })
+            matches!(job.kind, JobType::Delivery { .. } | JobType::Salvage { .. })
                 && jobs.is_ready(job, Some(hold))
         })
         .map(|job| job.id.clone())
@@ -2123,12 +2144,12 @@ pub(crate) fn neutralize_on_kill(
         .iter()
         .filter(|job| {
             !jobs.is_done(&job.id)
-                && matches!(&job.kind, JobType::Neutralize { hull, .. } if hull.to_string() == subject)
+                && matches!(&job.kind, JobType::Bounty { hull, .. } if hull.to_string() == subject)
         })
         .cloned()
         .collect();
     for job in held {
-        let JobType::Neutralize { hull, .. } = &job.kind else {
+        let JobType::Bounty { hull, .. } = &job.kind else {
             unreachable!()
         };
         if is_taken_out(&event, hull) {
@@ -2238,9 +2259,8 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            Clocks, FreezeOwner, ItemDesignId, ItemRoleType, ItemTransferType, JobReward,
-            OwnedStationMarker, SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOB_LEG_M,
-            NEUTRALIZE_LEG_M,
+            Clocks, FreezeOwner, ItemDesignId, ItemTransferType, JobReward, OwnedStationMarker,
+            SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOB_LEG_M, NEUTRALIZE_LEG_M,
         },
         test_support::test_items,
     };
@@ -2295,6 +2315,9 @@ mod tests {
 
     fn job(slot: u32, kind: JobType) -> Job {
         let mut job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: job_id(slot),
             kind,
             target: poster(),
@@ -2315,7 +2338,7 @@ mod tests {
         let id = job_id(slot);
         job(
             slot,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: spawned(&id, "wreck", 0),
                 wreck_name: "Vell derelict".to_string(),
                 item: item(),
@@ -2330,7 +2353,7 @@ mod tests {
         let id = job_id(slot);
         let mut job = job(
             slot,
-            JobType::Neutralize {
+            JobType::Bounty {
                 hull: spawned(&id, "raider", 0),
                 hull_name: "Vell raider".to_string(),
             },
@@ -2355,7 +2378,7 @@ mod tests {
     fn recover(slot: u32) -> Job {
         job(
             slot,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: wreck_id(),
                 wreck_name: "Vell derelict".to_string(),
                 item: item(),
@@ -2381,7 +2404,7 @@ mod tests {
             slot,
             JobType::Supply {
                 caller: spawned(&id, "caller", 0),
-                item: ItemRoleType::Medkit.into(),
+                item: "base/Medkit".into(),
                 count: 3,
             },
         )
@@ -2390,7 +2413,7 @@ mod tests {
     fn neutralize(slot: u32) -> Job {
         job(
             slot,
-            JobType::Neutralize {
+            JobType::Bounty {
                 hull: hull_id(),
                 hull_name: "Kessel armored".to_string(),
             },
@@ -2400,7 +2423,7 @@ mod tests {
     fn procure(slot: u32) -> Job {
         job(
             slot,
-            JobType::Procure {
+            JobType::Delivery {
                 item: item(),
                 count: 2,
             },
@@ -2431,6 +2454,9 @@ mod tests {
                 for base in &jobs {
                     for leg_m in [JOB_LEG_M.0, JOB_LEG_M.1] {
                         let job = Job {
+                            job_id: None,
+                            item_ask_cr: 0,
+                            target_sections: 0,
                             leg_m,
                             ..base.clone()
                         };
@@ -3243,7 +3269,7 @@ mod tests {
     /// The player's hull under the id `docked_with` names as the docker,
     /// carrying `medkits` medkits.
     fn rescuer(app: &mut App, medkits: u32) -> Entity {
-        let stock = (medkits > 0).then(|| (ItemDesignId::from(ItemRoleType::Medkit), medkits));
+        let stock = (medkits > 0).then(|| (ItemDesignId::from("base/Medkit"), medkits));
         app.world_mut()
             .spawn((
                 EntityId::new("player"),
@@ -3257,7 +3283,7 @@ mod tests {
         app.world()
             .get::<ShipInventory>(hull)
             .expect("the rescuer has a hold")
-            .count(&ItemDesignId::from(ItemRoleType::Medkit))
+            .count(&ItemDesignId::from("base/Medkit"))
     }
 
     /// The caller of a distress call or a supply job.
@@ -3334,7 +3360,7 @@ mod tests {
             vec![(
                 delivery.id.clone(),
                 SupplyRefusalType::ShortItems {
-                    item: ItemRoleType::Medkit.into(),
+                    item: "base/Medkit".into(),
                     need: 3,
                     have: 1
                 }
@@ -3353,7 +3379,7 @@ mod tests {
         app.world_mut()
             .get_mut::<ShipInventory>(player)
             .unwrap()
-            .add(&items, &ItemRoleType::Medkit.into(), 2);
+            .add(&items, &"base/Medkit".into(), 2);
         fire(&mut app, docked_with(caller(&delivery)));
         assert!(
             jobs(&app).is_done(&delivery.id),
@@ -3393,8 +3419,8 @@ mod tests {
 
     #[test]
     fn a_supply_caller_spawns_without_the_item_it_asks_for() {
-        let medkit = ItemDesignId::from(ItemRoleType::Medkit);
-        let rations = ItemDesignId::from(ItemRoleType::Rations);
+        let medkit = ItemDesignId::from("base/Medkit");
+        let rations = ItemDesignId::from("base/Rations");
         let drawn = || ShipInventoryStock::new([(medkit.clone(), 2), (rations.clone(), 5)]);
         let stripped = caller_stock(&supply(0).kind, drawn());
         assert_eq!(stripped.stacks().collect::<Vec<_>>(), vec![(&rations, 5)]);
@@ -3608,7 +3634,7 @@ mod tests {
         ));
         let config = world.resource::<WorldConfig<NovaLayeredWorld>>();
         let civilization = CivilizationField::new(42).civilization([0, 0, 0]);
-        let (_, hold) = job_wreck(
+        let (_, _, hold) = job_wreck(
             config.generator.parts(),
             world.resource::<GameItems>(),
             &civilization,
@@ -3854,8 +3880,8 @@ mod tests {
                 .iter()
                 .filter(|slot| !slot.offer.spawns_target())
                 .filter_map(|slot| match &slot.offer.kind {
-                    JobType::Recover { wreck, .. } => Some(wreck.clone()),
-                    JobType::Neutralize { hull, .. } => Some(hull.clone()),
+                    JobType::Salvage { wreck, .. } => Some(wreck.clone()),
+                    JobType::Bounty { hull, .. } => Some(hull.clone()),
                     _ => None,
                 })
                 .collect()
@@ -3947,6 +3973,7 @@ mod tests {
         assert_eq!(
             field.hostiles,
             vec![JobHull {
+                sections: 5,
                 id: hull_id(),
                 name: "Kessel armored".to_string(),
                 leg_m: 10_300,
@@ -4055,67 +4082,34 @@ mod tests {
     /// and the station [`poster`], which offers jobs, in a settled cube of
     /// cells.
     fn board_app() -> App {
-        use nova_gameplay::prelude::{
-            GameTradeProfiles, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-            StationEconomyRule,
-        };
         use nova_world::prelude::{SectorClusterTypes, SectorRoot};
 
         use crate::test_support::{fixture_loaded, fixture_styles};
 
         let items = test_items();
-        let factor = PriceFactor { ask: 1.0, bid: 1.0 };
         let mut app = App::new();
         app.insert_resource(WorldConfig {
             seed: 42,
             sector_edge: crate::OPEN_WORLD_SECTOR_EDGE,
             active_radius: crate::OPEN_WORLD_ACTIVE_RADIUS,
-            generator: NovaLayeredWorld::from_loaded(
-                &fixture_loaded(),
-                &fixture_styles(),
-                &items,
-                &nova_gameplay::prelude::GameConsumables::default(),
-                &nova_gameplay::prelude::GameRecipes::default(),
-                &crate::test_support::fixture_research(),
-                &GameTradeProfiles::default(),
-                WorldExtentType::Unbounded,
-            )
-            .unwrap(),
+            generator: crate::test_support::fixture_cargo_slots().install(
+                NovaLayeredWorld::from_loaded(
+                    &fixture_loaded(),
+                    &fixture_styles(),
+                    &items,
+                    &crate::test_support::fixture_recipes(),
+                    &crate::test_support::fixture_research(),
+                    &crate::test_support::fixture_cargo(),
+                    &crate::test_support::fixture_rocks(),
+                    WorldExtentType::Unbounded,
+                )
+                .unwrap(),
+            ),
         });
-        app.insert_resource(GamePriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: factor,
-                glut: factor,
-                glut_share: 3.0,
-                unkept: factor,
-            },
-            restock: RestockRule {
-                recovery_seconds: 600.0,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_000.0,
-                escort_offer_seconds: 1_000.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: 3_600.0,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: Vec::new(),
-            roles: Vec::new(),
-        }));
         app.insert_resource(items);
         app.init_resource::<WorldClock>();
-        app.init_resource::<GameStartRoles>();
+        app.insert_resource(crate::test_support::fixture_job_designs());
+        app.init_resource::<nova_gameplay::prelude::GamePricingConsts>();
         app.init_resource::<Jobs>();
         app.init_resource::<JobPostings>();
         app.init_resource::<Encounters>();
@@ -4157,18 +4151,15 @@ mod tests {
                 },
                 role_preference: [1.0; 4],
                 target: BTreeMap::new(),
-                profile: None,
             },
         )
     }
 
-    /// Open a session of the fixture role with the job mix `mix`, started
-    /// at the station `start`.
-    fn open_session(app: &mut App, mix: JobMixType, start: GeneratedBodyId) {
+    /// Open a session of the fixture role at `start`.
+    fn open_session(app: &mut App, start: GeneratedBodyId) {
         use nova_scenario::prelude::StartingStation;
 
-        let mut roles = crate::test_support::fixture_roles();
-        roles.0[0].jobs = mix;
+        let roles = crate::test_support::fixture_roles();
         let role = roles.0[0].id.clone();
         app.insert_resource(roles);
         app.insert_resource(OpenWorldSession {
@@ -4273,7 +4264,7 @@ mod tests {
         let neutralize = own_neutralize(1);
         let procure = job(
             2,
-            JobType::Procure {
+            JobType::Delivery {
                 item: item(),
                 count: 1,
             },
@@ -4339,7 +4330,6 @@ mod tests {
         let mut app = board_app();
         open_session(
             &mut app,
-            JobMixType::Salvage,
             GeneratedBodyId::new(SectorCoord::new(9, 9, 9), "cluster_0_0_0_station", 0),
         );
         set_clock(&mut app, 0.0);
@@ -4373,7 +4363,7 @@ mod tests {
         assert!(
             offers
                 .iter()
-                .any(|job| matches!(job.kind, JobType::Recover { .. })),
+                .any(|job| matches!(job.kind, JobType::Salvage { .. })),
             "an earlier board drew a recovery"
         );
         for offer in &offers {
@@ -4399,7 +4389,7 @@ mod tests {
     #[test]
     fn the_starter_board_renews_and_retires_nothing_while_it_waits_for_the_player_s_ship() {
         let mut app = board_app();
-        open_session(&mut app, JobMixType::Trade, poster());
+        open_session(&mut app, poster());
         let player = stand_player(&mut app);
         set_clock(&mut app, 0.0);
         let held = slot_offers(&app, &poster())[0].clone();
@@ -4436,7 +4426,7 @@ mod tests {
     #[test]
     fn an_owned_station_keeps_its_board_and_renews_it() {
         let mut app = board_app();
-        open_session(&mut app, JobMixType::Trade, poster());
+        open_session(&mut app, poster());
         stand_player(&mut app);
         set_clock(&mut app, 0.0);
         let station = app
@@ -4489,104 +4479,6 @@ mod tests {
         app.update();
     }
 
-    /// A visitor's open job comes off the board at the first renewal its
-    /// station's offer window causes, and stands through a paid refresh of
-    /// another slot; a held one stands through both.
-    #[test]
-    fn an_open_visit_job_leaves_at_the_first_expiry_renewal_and_stands_through_a_paid_refresh() {
-        use nova_gameplay::prelude::{JobSourceType, StationVisitId, VISIT_EXTRA_OFFER_SECONDS};
-
-        let mut app = board_app();
-        let visit_job = |index: u32| Job {
-            id: JobId {
-                poster: poster(),
-                source: JobSourceType::Visit {
-                    visit: StationVisitId {
-                        ship: hull_id(),
-                        ordinal: 0,
-                    },
-                    index,
-                },
-            },
-            kind: JobType::Procure {
-                item: item(),
-                count: 1,
-            },
-            target: poster(),
-            leg_m: 0,
-            threat: 0,
-            reward: JobReward::flat(10),
-        };
-        let (held, open) = (visit_job(0), visit_job(1));
-        let standing = |app: &App, job: &Job| {
-            app.world()
-                .resource::<JobPostings>()
-                .visit_posting(&job.id)
-                .is_some()
-        };
-
-        set_clock(&mut app, 0.0);
-        let board = app
-            .world()
-            .resource::<JobPostings>()
-            .board(&poster())
-            .unwrap()
-            .to_vec();
-        assert_eq!(
-            board.len(),
-            JOBS_PER_BOARD as usize,
-            "the board posts its slots"
-        );
-        {
-            let world = app.world_mut();
-            let mut postings = world.resource_mut::<JobPostings>();
-            postings.post_visit(held.clone(), 900.0);
-            postings.post_visit(open.clone(), 900.0);
-            postings.request_paid_refresh(&board[0].offer.id);
-            world.resource_mut::<Jobs>().accept(held.clone());
-        }
-        set_clock(&mut app, 950.0);
-        assert_eq!(
-            app.world()
-                .resource::<JobPostings>()
-                .board(&poster())
-                .unwrap()[0]
-                .posting,
-            1,
-            "the paid refresh renewed its slot"
-        );
-        assert!(
-            standing(&app, &open),
-            "a paid refresh leaves an open visit job"
-        );
-        assert!(standing(&app, &held));
-
-        set_clock(&mut app, 1_000.0);
-        assert_eq!(
-            app.world()
-                .resource::<JobPostings>()
-                .board(&poster())
-                .unwrap()[1]
-                .posting,
-            1,
-            "the window renewed the other slots"
-        );
-        assert!(
-            !standing(&app, &open),
-            "the first expiry renewal takes the open visit job, inside its own 20 minutes"
-        );
-        assert!(standing(&app, &held), "a held visit job stands");
-        set_clock(&mut app, 900.0 + 2.0 * VISIT_EXTRA_OFFER_SECONDS);
-        assert!(
-            standing(&app, &held),
-            "a held visit job outlives its own deadline"
-        );
-        app.world()
-            .resource::<JobPostings>()
-            .validate(900.0 + 2.0 * VISIT_EXTRA_OFFER_SECONDS)
-            .unwrap();
-    }
-
     /// A scenario's job stands beside the slots on the station's board
     /// through every renewal, with no window of its own, and comes off when
     /// the player hands it in.
@@ -4594,8 +4486,11 @@ mod tests {
     fn a_scenario_job_stands_on_the_board_through_every_renewal_until_handed_in() {
         let mut app = board_app();
         let job = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::scenario(poster(), "walk"),
-            kind: JobType::Procure {
+            kind: JobType::Delivery {
                 item: item(),
                 count: 1,
             },
@@ -4625,8 +4520,14 @@ mod tests {
         set_clock(&mut app, 10.0);
         assert!(on_board(&mut app), "the board carries it beside its slots");
 
-        // Two offer windows pass: every slot renews twice and the job stands.
-        for (now, posting) in [(1_000.0, 1), (2_000.0, 2)] {
+        // Two windows of the longest offer kind pass; every slot renews.
+        let window = f64::from(
+            JOB_OFFERS
+                .offer_seconds
+                .max(JOB_OFFERS.escort_offer_seconds),
+        );
+        for posting in [1, 2] {
+            let now = window * f64::from(posting);
             set_clock(&mut app, now);
             assert_eq!(slot_postings(&app), vec![posting; JOBS_PER_BOARD as usize]);
             assert!(
@@ -4636,13 +4537,14 @@ mod tests {
         }
 
         app.world_mut().resource_mut::<Jobs>().accept(job.clone());
-        set_clock(&mut app, 3_000.0);
+        set_clock(&mut app, 3.0 * window);
         assert!(on_board(&mut app), "a held job stands");
         app.world_mut().resource_mut::<Jobs>().complete(&job.id);
-        set_clock(&mut app, 3_001.0);
+        let hand_in = 3.0 * window + 1.0;
+        set_clock(&mut app, hand_in);
         assert!(!on_board(&mut app), "the hand-in takes it off the board");
         let postings = app.world().resource::<JobPostings>();
         assert!(postings.scenario_postings(&poster()).is_empty());
-        postings.validate(3_001.0).unwrap();
+        postings.validate(hand_in).unwrap();
     }
 }

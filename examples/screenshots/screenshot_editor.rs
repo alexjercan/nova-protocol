@@ -265,16 +265,16 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         // which drops it at the ship's own origin. The first `place` beat
         // after this covers its collider - the editor cannot solve a mate
         // before avian has prepared the collider that aim's ray has to hit.
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
         // Build it: arm a part through the gallery, then click the ship itself
         // through the real picking pipeline. A placed section mates the socket
         // nearest the pointer, so each beat below names the section it grows
         // from and the face it grows out of.
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull ahead of the controller", Vec3::ZERO, Vec3::X)
         .place("hull ahead of that", Vec3::new(1.0, 0.0, 0.0), Vec3::X)
-        .arm("arm the thruster", "basic_thruster_section")
+        .arm("arm the thruster", "base/basic_thruster_section")
         .place("thruster on the tail", Vec3::new(2.0, 0.0, 0.0), Vec3::X);
 
     if capturing() {
@@ -291,7 +291,7 @@ fn editor_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .until(the_skin_is_on())
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        .arm("arm the turret", "pdc_kinetic_turret_section")
+        .arm("arm the turret", "base/pdc_kinetic_turret_section")
         .place("turret on the spine", Vec3::new(1.0, 0.0, 0.0), Vec3::Y)
         .step("the ship was built")
         .on_enter(|world: &mut World| {

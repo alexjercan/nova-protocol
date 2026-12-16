@@ -480,7 +480,6 @@ mod tests {
                     civilization,
                     role_preference: [1.0; 4],
                     target: BTreeMap::new(),
-                    profile: None,
                 },
             ))
             .id()

@@ -1,7 +1,7 @@
 //! What a mod keeps, what a step takes back, and what a package is.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     path::Path,
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
@@ -14,13 +14,12 @@ use bevy::{
 };
 use nova_assets::{
     mod_cache::{self, prelude::read_mod_file},
-    mod_refs::prelude::{prototype_refs, string_leaves},
+    mod_refs::prelude::prototype_refs,
     prelude::*,
 };
 use nova_gameplay::prelude::{AssetRef, GameStates};
 use nova_modding::prelude::{
-    parse_content, serialize_content, serialize_manifest, BundleAsset, InstalledCatalog,
-    NovaModdingPlugin,
+    parse_content, BundleAsset, InstalledCatalog, NovaModdingPlugin, RonAssetType,
 };
 use nova_scenario::prelude::{EventConfig, GameScenarios, GameShipDesigns, ScenarioObjectKind};
 
@@ -31,7 +30,8 @@ use super::{
         VersionBumpType,
     },
     store::{
-        content_file, local_ids, manifest_of, read_project, renamed_copy, write_copy, write_project,
+        file_bytes, local_ids, manifest_of, project_of, read_project, renamed_copy, write_copy,
+        write_project,
     },
     verbs::{
         add_dependency, add_scenario, delete_scenario, duplicate_scenario, lower_open_document,
@@ -51,6 +51,7 @@ use crate::{
     },
     node::{teardown_document, EditContext, NodeId, ScenarioNode, ShipNode},
     problems::ProblemSeverityType,
+    project::ids::{design_id, is_nova_kind, owned_node},
     ui::hub::HubForm,
 };
 
@@ -130,15 +131,15 @@ fn open_id(app: &App) -> String {
     data(app).open.clone().expect("a scenario is open").id
 }
 
-/// The whole mod, as text, by file.
+/// The whole mod, as the text a save writes, by file.
 pub(crate) fn written(data: &ProjectData) -> BTreeMap<String, String> {
     data.files
         .iter()
         .map(|file| {
-            let items: Vec<Content> = file.items.iter().map(|item| (**item).clone()).collect();
+            let bytes = store::file_bytes(data, file).expect("the file writes");
             (
                 file.path.clone(),
-                serialize_content(&items).expect("the items serialize"),
+                String::from_utf8(bytes).expect("a content file is text"),
             )
         })
         .collect()
@@ -172,9 +173,9 @@ fn document_name(app: &App) -> String {
         .clone()
 }
 
-/// Every `Content` kind but a scenario, read from the shipped content, one each.
-pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
-    fn walk(dir: &Path, found: &mut BTreeMap<&'static str, Content>) {
+/// Every `AssetDraft` kind but a scenario, read from the shipped content, one each.
+pub(crate) fn one_of_every_other_kind() -> Vec<AssetDraft> {
+    fn walk(dir: &Path, found: &mut BTreeMap<&'static str, AssetDraft>) {
         for entry in std::fs::read_dir(dir).expect("the base content is here") {
             let path = entry.expect("an entry").path();
             if path.is_dir() {
@@ -182,6 +183,39 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
             } else if path.to_string_lossy().ends_with(".content.ron") {
                 let bytes = std::fs::read(&path).expect("a content file reads");
                 for item in parse_content(&bytes).expect("a shipped file parses") {
+                    let item = AssetDraft::from(item);
+                    // A presentation rides with its `.nova` declaration.
+                    if KINDS.iter().any(|row| row.kind == item.kind()) {
+                        found.entry(item.kind()).or_insert(item);
+                    }
+                }
+            } else if path.to_string_lossy().ends_with(".nova") {
+                let text = std::fs::read_to_string(&path).expect("a .nova file reads");
+                let parsed = nova_lang::prelude::parse_nova(&text).expect("a shipped file parses");
+                let paired = path.with_extension("content.ron");
+                let presentations = std::fs::read(&paired)
+                    .map(|bytes| parse_content(&bytes).expect("a shipped file parses"))
+                    .unwrap_or_default();
+                let mut lifted = nova_assets::lift_nova_file(&parsed);
+                nova_assets::lift_nova_sections(&mut lifted, |id| {
+                    presentations.iter().find_map(|item| match item {
+                        RonAssetType::SectionPresentation(presentation)
+                            if presentation.id == id =>
+                        {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+                nova_assets::lift_nova_ships(&mut lifted, |id| {
+                    presentations.iter().find_map(|item| match item {
+                        RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
+                            Some(&**presentation)
+                        }
+                        _ => None,
+                    })
+                });
+                for item in lifted.content {
                     found.entry(item.kind()).or_insert(item);
                 }
             }
@@ -191,11 +225,95 @@ pub(crate) fn one_of_every_other_kind() -> Vec<Content> {
     walk(Path::new("../../assets/base"), &mut found);
     assert_eq!(
         found.len(),
-        KINDS.len(),
-        "the shipped content holds every kind the table names"
+        KINDS
+            .iter()
+            .filter(|row| !matches!(row.kind, "hull repair" | "consumable"))
+            .count(),
+        "the shipped content holds every lifted kind the table names"
     );
     found.remove("scenario");
     found.into_values().collect()
+}
+
+/// `items` as the files a save writes, a `.nova` file for each `.nova` kind
+/// and its paired RON file for the rest and the presentations, then what a
+/// load reads back from those bytes. The text is both files, `.nova` first.
+pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) {
+    let (nova, ron): (Vec<_>, Vec<_>) = items
+        .iter()
+        .cloned()
+        .map(Arc::new)
+        .partition(|item| is_nova_kind(item.kind()));
+    let data = ProjectData {
+        meta: ModMeta::default(),
+        resources: vec![],
+        new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
+        files: vec![
+            ContentFile {
+                path: "kept.nova".to_string(),
+                items: nova,
+                kept: Arc::default(),
+            },
+            ContentFile {
+                path: "kept.content.ron".to_string(),
+                items: ron,
+                kept: Arc::default(),
+            },
+        ],
+        open: None,
+    };
+    let bytes: HashMap<String, Vec<u8>> = data
+        .files
+        .iter()
+        .map(|file| {
+            let written = file_bytes(&data, file).unwrap_or_else(|fault| panic!("{fault}"));
+            (file.path.clone(), written)
+        })
+        .collect();
+    let text = ["kept.nova", "kept.content.ron"]
+        .map(|path| String::from_utf8(bytes[path].clone()).expect("a content file is text"))
+        .concat();
+    let read = project_of(manifest_of(&data), |path| bytes.get(path).cloned())
+        .unwrap_or_else(|fault| panic!("{fault}\n{text}"));
+    let items = read
+        .files
+        .iter()
+        .flat_map(|file| file.items.iter().map(|item| (**item).clone()))
+        .collect();
+    (text, items)
+}
+
+/// A new item is a `.nova` item in the publish namespace, saved to the mod's
+/// `.nova` file, and the index record names that namespace for the load.
+#[test]
+fn a_new_item_saves_as_nova_in_its_publish_namespace_and_reads_back() {
+    let _disk = disk();
+    let mut app = project_app();
+    new_mod(&mut app, "editor_red-run");
+    crate::asset::verbs::add_asset(app.world_mut(), "item", None);
+    app.update();
+    let id = data(&app)
+        .items()
+        .find(|item| item.kind() == "item")
+        .expect("an item was added")
+        .id()
+        .to_string();
+    assert!(id.starts_with("red_run/"), "{id}");
+    write_project(app.world().resource::<ModProject>()).expect("the mod writes");
+
+    let source = read_mod_file("editor_red-run", "editor_red-run.nova").expect("the .nova file");
+    let source = String::from_utf8(source).expect("a .nova file is text");
+    assert!(source.contains(&format!("item {id} {{")), "{source}");
+    let record = mod_cache::read_index()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|record| record.id == "editor_red-run")
+        .expect("the record");
+    assert_eq!(record.namespace.as_deref(), Some("red_run"));
+    let back = read_project("editor_red-run").expect("the mod reads back");
+    assert_eq!(written(&back.data), written(&data(&app)));
 }
 
 /// Kinds the editor cannot edit ride through a save untouched: a mod holding one
@@ -206,20 +324,37 @@ fn a_project_round_trip_keeps_every_content_kind() {
     let _disk = disk();
     let mut app = project_app();
     new_mod(&mut app, "editor_kept");
-    let kept = one_of_every_other_kind();
-    let bytes = format!(
-        "// written by hand\n{}",
-        serialize_content(&kept).expect("the items serialize")
-    );
+    let (nova, ron): (Vec<_>, Vec<_>) = one_of_every_other_kind()
+        .into_iter()
+        .map(Arc::new)
+        .partition(|item| is_nova_kind(item.kind()));
     {
         let mut project = app.world_mut().resource_mut::<ModProject>();
         project.edit().files.push(ContentFile {
+            path: "packs/kept.nova".to_string(),
+            items: nova,
+            kept: Arc::new(
+                nova_lang::prelude::parse_nova(
+                    "hull_repair * { item = base/RepairKit health = 12 duration = 1s }
+                     on OnItemUsed { filter item(id = base/RepairKit) repair_section(target = most_damaged, health = 40) }",
+                )
+                .expect("the repair rule parses")
+                .decls,
+            ),
+        });
+        project.edit().files.push(ContentFile {
             path: "packs/kept.content.ron".to_string(),
-            items: kept.into_iter().map(Arc::new).collect(),
+            items: ron,
+            kept: Default::default(),
         });
     }
     let before = written(&data(&app));
     write_project(app.world().resource::<ModProject>()).expect("the mod writes");
+    let saved = read_mod_file("editor_kept", "packs/kept.content.ron").expect("the RON file");
+    let bytes = format!(
+        "// written by hand\n{}",
+        String::from_utf8(saved).expect("a RON file is text")
+    );
     mod_cache::install_local(
         "editor_kept",
         "0.1.0",
@@ -234,9 +369,18 @@ fn a_project_round_trip_keeps_every_content_kind() {
     let project = read_project("editor_kept").expect("the mod reads back");
     assert_eq!(written(&project.data), before, "nothing was dropped");
     assert_eq!(
+        project
+            .data
+            .users_of("item", "base/RepairKit")
+            .iter()
+            .filter(|user| user.as_str() == "hull repair *")
+            .count(),
+        1
+    );
+    assert_eq!(
         project.data.kind_counts().len(),
         KINDS.len(),
-        "all twelve kinds are held"
+        "every kind is held"
     );
 
     open(&mut app, project);
@@ -253,86 +397,6 @@ fn a_project_round_trip_keeps_every_content_kind() {
         read_mod_file("editor_kept", "packs/kept.content.ron"),
         Some(bytes.into_bytes()),
         "a save leaves a file nothing touched alone"
-    );
-}
-
-/// `editor_` bundles are a shipped format: one scenario under the mod's own id,
-/// designs bare. One opens as a one-scenario mod and resaves with namespaced
-/// designs, under the same scenario id, so a campaign pointing at it still works.
-#[test]
-fn an_old_editor_bundle_opens_and_resaves() {
-    let _disk = disk();
-    let mut app = project_app();
-    lower_open_document(app.world_mut());
-    let sid = open_id(&app);
-    let text = written(&data(&app))
-        .into_values()
-        .next()
-        .expect("the stock range has a file")
-        .replace(&format!("{sid}."), "")
-        .replace(&sid, "editor_old");
-    let old_ships: Vec<String> = parse_content(text.as_bytes())
-        .expect("the fixture parses")
-        .iter()
-        .filter(|item| item.kind() == "ship")
-        .map(|item| item.id().to_string())
-        .collect();
-    assert!(
-        !old_ships.is_empty() && old_ships.iter().all(|id| !id.contains('.')),
-        "the fixture is the old layout: {old_ships:?}"
-    );
-    let path = content_file("editor_old");
-    let mut old = (*data(&app)).clone();
-    old.files.truncate(1);
-    old.files[0].path.clone_from(&path);
-    let manifest = serialize_manifest(&manifest_of(&old)).expect("the manifest writes");
-    mod_cache::install_local(
-        "editor_old",
-        "0.1.0",
-        "editor_old.bundle.ron",
-        &[
-            ("editor_old.bundle.ron".to_string(), manifest.into_bytes()),
-            (path, text.into_bytes()),
-        ],
-    )
-    .expect("the old save lands");
-
-    let project = read_project("editor_old").expect("an old save opens");
-    assert_eq!(project.data.scenarios().count(), 1);
-    open(&mut app, project);
-    let ships: Vec<String> = app
-        .world_mut()
-        .query_filtered::<&NodeId, With<ShipNode>>()
-        .iter(app.world())
-        .map(|id| id.0.clone())
-        .collect();
-    assert!(
-        old_ships.iter().all(|id| ships.contains(id)),
-        "{old_ships:?} in {ships:?}"
-    );
-
-    edit_name(&mut app, "Resaved");
-    save_project(app.world_mut());
-
-    let saved = read_project("editor_old").expect("the resave reads back");
-    assert_eq!(
-        saved
-            .data
-            .scenario("editor_old")
-            .expect("the id stands")
-            .name,
-        "Resaved"
-    );
-    let designs: Vec<&str> = saved
-        .data
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(Content::id)
-        .collect();
-    assert!(!designs.is_empty());
-    assert!(
-        designs.iter().all(|id| id.starts_with("editor_old.")),
-        "no bare design is left to collide: {designs:?}"
     );
 }
 
@@ -418,7 +482,7 @@ fn a_ship_tile_opens_the_ship_alone_and_back_returns() {
         .ship()
         .expect("the ship stands entered");
     let node = app.world().get::<NodeId>(ship).expect("it has an id");
-    assert_eq!(design, format!("{range}.{}", node.0));
+    assert_eq!(design, design_id(&range, &node.0));
     let others = app
         .world_mut()
         .query_filtered::<Entity, Or<(With<ShipNode>, With<crate::node::ObjectNode>)>>()
@@ -573,9 +637,7 @@ fn a_placed_design_stays_a_reference_to_the_design() {
         "the lifted scenario still names the design"
     );
     assert!(
-        data(&app)
-            .item("ship", &format!("{range}.{}", id))
-            .is_none(),
+        data(&app).item("ship", &design_id(&range, &id)).is_none(),
         "and wrote no copy of it"
     );
 }
@@ -665,7 +727,7 @@ fn a_duplicated_scenario_owns_its_designs() {
     let designs: Vec<&str> = held
         .items()
         .filter(|item| item.kind() == "ship")
-        .map(Content::id)
+        .map(AssetDraft::id)
         .collect();
     assert_eq!(
         designs.len(),
@@ -675,7 +737,7 @@ fn a_duplicated_scenario_owns_its_designs() {
             .len(),
         "no two designs share an id: {designs:?}"
     );
-    assert!(designs.iter().any(|id| id.starts_with(&format!("{copy}."))));
+    assert!(designs.iter().any(|id| owned_node(&copy, id).is_some()));
 }
 
 /// A rename is the display name: the id other content points at stays.
@@ -721,8 +783,11 @@ pub(crate) fn load_bundle(app: &mut App, id: &str, resources: &[&str]) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });
@@ -878,6 +943,8 @@ fn a_package_refuses_a_shipped_id() {
         },
         resources: vec![],
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         files: vec![],
         open: None,
     };
@@ -1079,6 +1146,121 @@ pub(crate) fn merged(enabled: &[&str]) -> App {
     app
 }
 
+#[test]
+fn mixed_item_use_handlers_keep_order_omissions_and_digest_through_the_editor() {
+    use nova_assets::prelude::LoadedSectionPacks;
+    use nova_gameplay::prelude::GameNovaWorld;
+    use nova_lang::{ast::CallArgValue, parser::parse_nova};
+
+    let _disk = disk();
+    let id = "editor_item_use";
+    let manifest = br#"(content: ["mixed.nova"], meta: (name: "Mixed", version: "0.1.0"))"#;
+    let source = r#"
+item item_use/kit { name = "Kit", description = "Repair stock", category = repair, mass_g = 100 }
+item item_use/patch { name = "Patch", description = "Repair stock", category = repair, mass_g = 100 }
+on OnItemUsed once {
+  filter item(id = item_use/kit)
+  narrative_cue(text = "Patched.")
+}
+on OnItemUsed {
+  filter item(id = item_use/kit)
+  repair_section(target = most_damaged, amount = 40)
+}
+on OnItemUsed {
+  filter item(id = item_use/patch)
+  consume_item(item_use/patch, 1)
+  repair_section(target = most_damaged, health = 12, duration = 2s)
+}
+"#;
+    let install = |source: Vec<u8>| {
+        mod_cache::install_editor_project(
+            id,
+            "item_use",
+            "0.1.0",
+            "editor_item_use.bundle.ron",
+            &[
+                ("editor_item_use.bundle.ron".to_owned(), manifest.to_vec()),
+                ("mixed.nova".to_owned(), source),
+            ],
+        )
+        .expect("the mod installs");
+    };
+    let digest = || {
+        let game = merged(&[id]);
+        let quarantine = game.world().resource::<ModQuarantine>();
+        assert!(quarantine.disabled.is_empty(), "{:?}", quarantine.disabled);
+        let nova = game.world().resource::<GameNovaWorld>();
+        let ordered = &nova.global_events[nova.global_events.len() - 3..];
+        assert!(ordered[0].once);
+        assert_eq!(
+            ordered[1].item_use_repair().unwrap().0.as_str(),
+            "item_use/kit"
+        );
+        assert_eq!(
+            ordered[2].item_use_repair().unwrap().0.as_str(),
+            "item_use/patch"
+        );
+        assert_eq!(
+            nova.item_use(&"item_use/kit".into()).unwrap().duration_secs,
+            1.0
+        );
+        game.world().resource::<LoadedSectionPacks>().digest
+    };
+    install(source.as_bytes().to_vec());
+    let before = digest();
+    let held = read_project(id).expect("the mod opens");
+    write_project(&held).expect("the no-op save succeeds");
+    assert_eq!(read_mod_file(id, "mixed.nova").unwrap(), source.as_bytes());
+    assert_eq!(digest(), before);
+    let file = &held.data.files[0];
+    // Force the same writer a changed file uses; an ordinary no-op save skips it.
+    let written = super::store::file_bytes(&held.data, file).expect("the editor writes");
+    let text = std::str::from_utf8(&written).unwrap();
+    assert_eq!(
+        nova_lang::format::format_nova(&parse_nova(source).unwrap()),
+        text
+    );
+    install(written);
+    assert_eq!(digest(), before);
+
+    let mut app = project_app();
+    open(&mut app, read_project(id).unwrap());
+    open_asset(app.world_mut(), "consumable", "item_use/kit");
+    let root = app
+        .world()
+        .resource::<crate::node::EditContext>()
+        .scenario()
+        .unwrap();
+    let mut held = app
+        .world_mut()
+        .get_mut::<crate::asset::ItemUseNode>(root)
+        .expect("the form opens");
+    crate::inspect::edit_item_use(
+        &mut held.0,
+        &[crate::inspect::PathStep::Field("health".into())],
+        |value, _, _| {
+            *value.try_downcast_mut::<f64>().unwrap() = 50.0;
+            Ok(())
+        },
+    )
+    .expect("the form edits the chosen action");
+    crate::history::commit_edit_now(app.world_mut(), "Edit repair amount");
+    lower_open_document(app.world_mut());
+    let held = data(&app);
+    let changed = super::store::file_bytes(&held, &held.files[0]).expect("the edit writes");
+    let expected = parse_nova(&source.replace("amount = 40", "amount = 50")).unwrap();
+    assert_eq!(
+        nova_lang::format::format_nova(&expected),
+        std::str::from_utf8(&changed).unwrap()
+    );
+    let repair = held.item_use("item_use/kit").unwrap();
+    assert_eq!(repair.actions.len(), 1);
+    assert!(!repair.actions[0]
+        .args
+        .iter()
+        .any(|arg| matches!(arg.value, CallArgValue::DurationSecs(_))));
+}
+
 /// The whole point of Package: the zip, extracted, is a mod the production merge
 /// takes as it stands, every scenario and design with it, and nothing refused.
 #[test]
@@ -1128,29 +1310,6 @@ fn a_package_zip_extracted_merges_through_register_bundles() {
     }
 }
 
-/// The stock range as the one-scenario layout saved it, under `editor_old`.
-/// `bare` leaves its designs without the scenario in front, as the old layout
-/// wrote them; otherwise they stand as a resave of that layout left them.
-fn old_layout(app: &mut App, bare: bool) -> ProjectData {
-    lower_open_document(app.world_mut());
-    let sid = open_id(app);
-    let mut text = written(&data(app))
-        .into_values()
-        .next()
-        .expect("the stock range has a file");
-    if bare {
-        text = text.replace(&format!("{sid}."), "");
-    }
-    let items = parse_content(text.replace(&sid, "editor_old").as_bytes()).expect("it parses");
-    let mut old = (*data(app)).clone();
-    old.open = None;
-    old.files = vec![ContentFile {
-        path: content_file("editor_old"),
-        items: items.into_iter().map(Arc::new).collect(),
-    }];
-    old
-}
-
 /// A spawn that stands as authored may name a design no node writes any more:
 /// the design stays while the spawn needs it.
 #[test]
@@ -1160,97 +1319,14 @@ fn a_design_a_kept_spawn_names_outlives_its_node() {
     let sid = open_id(&app);
     let mut held = (*data(&app)).clone();
     let scenario = held.scenario(&sid).expect("it stands").clone();
-    let designs = prototype_refs(&Content::Scenario(scenario.clone()));
+    let designs = prototype_refs(&AssetDraft::Scenario(scenario.clone()));
     assert!(!designs.is_empty(), "the stock range spawns its designs");
 
-    held.absorb(&sid, vec![Content::Scenario(scenario)], false, "unused");
+    held.absorb(&sid, vec![AssetDraft::Scenario(scenario)], "unused");
 
     for design in designs {
         assert!(held.item("ship", &design).is_some(), "{design} stands");
     }
-}
-
-/// How many times `id` stands as a whole string in `item`.
-fn times_named(item: &Content, id: &str) -> usize {
-    string_leaves(item)
-        .iter()
-        .filter(|leaf| *leaf == id)
-        .count()
-}
-
-/// The old layout gave a design and its spawn one id. A copy moves the design:
-/// the spawn and the handlers that name it keep theirs, or a reopened copy
-/// answers to neither and the handlers go.
-#[test]
-fn a_copy_of_an_old_save_keeps_its_spawn_ids_and_its_handlers() {
-    let _disk = disk();
-    let mut app = project_app();
-    let old = old_layout(&mut app, true);
-    let held = Content::Scenario(old.scenario("editor_old").expect("it stands").clone());
-    let ships: Vec<String> = old
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(|item| item.id().to_string())
-        .collect();
-    assert!(!ships.is_empty());
-
-    let copy = renamed_copy(&old, "editor_old", "copied", "Copied").expect("it copies");
-
-    let scenario = copy.scenarios().next().expect("the scenario came").clone();
-    let to = scenario.id.clone();
-    let events = scenario.events.len();
-    let moved = Content::Scenario(scenario);
-    let refs = prototype_refs(&moved);
-    for ship in &ships {
-        let design = format!("{to}.{ship}");
-        assert!(
-            copy.item("ship", &design).is_some(),
-            "{design} is the design"
-        );
-        assert!(refs.contains(&design), "{design} is what the spawn names");
-        let spawned = prototype_refs(&held)
-            .iter()
-            .filter(|id| *id == ship)
-            .count();
-        assert_eq!(
-            times_named(&moved, ship),
-            times_named(&held, ship) - spawned,
-            "every other mention of {ship} stands"
-        );
-    }
-
-    write_copy("editor_copied", &copy, "editor_copied").expect("it writes");
-    open(&mut app, read_project("editor_copied").expect("it reads"));
-    lower_open_document(app.world_mut());
-    let lowered = data(&app);
-    let reopened = lowered.scenario(&to).expect("the copy opens");
-    assert_eq!(reopened.events.len(), events, "no handler was dropped");
-}
-
-/// A resaved old layout still answers to [`is_old_save`], and its designs are
-/// not bare any more: they move once.
-#[test]
-fn a_copy_of_a_resaved_old_layout_moves_its_designs_once() {
-    let mut app = project_app();
-    let old = old_layout(&mut app, false);
-    assert!(old.items().any(|item| item.id().starts_with("editor_old.")));
-
-    let copy = renamed_copy(&old, "editor_old", "copied", "Copied").expect("it copies");
-
-    let to = copy.scenarios().next().expect("it came").id.clone();
-    let designs: Vec<&str> = copy
-        .items()
-        .filter(|item| item.kind() == "ship")
-        .map(Content::id)
-        .collect();
-    assert!(!designs.is_empty());
-    assert!(
-        designs.iter().all(|id| {
-            id.strip_prefix(&format!("{to}."))
-                .is_some_and(|node| !node.contains('.'))
-        }),
-        "{designs:?}"
-    );
 }
 
 /// An unfinished block lowers to nothing, so a step that lowers and rebuilds
@@ -1334,6 +1410,7 @@ fn a_failed_save_keeps_the_old_manifest() {
     let extra = ContentFile {
         path: "blocked.content.ron".to_string(),
         items: vec![],
+        kept: Default::default(),
     };
     Arc::make_mut(&mut project.data).files.push(extra);
     mod_cache::prelude::store_mod_files(
@@ -1470,7 +1547,6 @@ fn hand_written_mods() -> Vec<ModProject> {
             bundle,
             on_disk: Some(Arc::clone(&data)),
             data,
-            migrate: None,
             seed: None,
         }
     })
@@ -1515,7 +1591,6 @@ fn open_scenario(app: &mut App, project: &ModProject, id: &str) {
         id: project.id.clone(),
         namespace: project.namespace.clone(),
         bundle: project.bundle.clone(),
-        migrate: None,
         seed: None,
     };
     project.edit().open = Some(OpenAsset::scenario(id.to_string()));
@@ -1528,7 +1603,7 @@ fn open_scenario(app: &mut App, project: &ModProject, id: &str) {
 fn with_a_layout(project: &ModProject) -> ModProject {
     let mut data = (*project.data).clone();
     for item in data.files.iter_mut().flat_map(|file| &mut file.items) {
-        let Content::Scenario(scenario) = &**item else {
+        let AssetDraft::Scenario(scenario) = &**item else {
             continue;
         };
         let mut scenario = scenario.clone();
@@ -1557,7 +1632,7 @@ fn with_a_layout(project: &ModProject) -> ModProject {
                 actions: spawns,
             },
         );
-        *item = Arc::new(Content::Scenario(scenario));
+        *item = Arc::new(AssetDraft::Scenario(scenario));
     }
     let data = Arc::new(data);
     ModProject {
@@ -1566,7 +1641,6 @@ fn with_a_layout(project: &ModProject) -> ModProject {
         bundle: project.bundle.clone(),
         on_disk: Some(Arc::clone(&data)),
         data,
-        migrate: None,
         seed: None,
     }
 }

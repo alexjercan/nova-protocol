@@ -157,9 +157,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
         SectionAddRefusalType::Blueprint(SectionFitRefusalType::NotResearched) => {
             "NO BLUEPRINT".to_string()
         }
-        SectionAddRefusalType::Blueprint(SectionFitRefusalType::AboveTier { needs, .. }) => {
-            format!("NEEDS {needs} REFIT")
-        }
+
         SectionAddRefusalType::NoDrive => "NO DRIVE".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Occupied) => "TAKEN".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::NoSockets) => "NO SOCKET".to_string(),
@@ -170,6 +168,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
             build_fault_tag(fault).to_string()
         }
         SectionAddRefusalType::NoFreeKey => "NO KEY".to_string(),
+        SectionAddRefusalType::NoRecipe => "No assembly recipe".to_string(),
         SectionAddRefusalType::Payment(refusal) => payment_refusal_tag(refusal),
     }
 }
@@ -239,6 +238,7 @@ impl ResolvedSite<'_> {
     pub(crate) fn plan_add(
         &self,
         items: &GameItems,
+        recipes: &GameRecipes,
         offered: &SectionConfig,
         fit: Result<(Vec3, Quat), SectionAddFaultType>,
         bound: &[(String, SectionClass, Vec<InputSource>)],
@@ -258,6 +258,7 @@ impl ResolvedSite<'_> {
         };
         plan_section_add(
             items,
+            recipes,
             offered,
             fit,
             bound
@@ -311,6 +312,7 @@ pub(crate) struct HullAddOps<'w, 's> {
     commands: Commands<'w, 's>,
     items: Option<Res<'w, GameItems>>,
     sections: Option<Res<'w, GameSections>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     site: StationSite<'w, 's>,
     q_bindings: Query<'w, 's, SectionBindingRow, With<SectionMarker>>,
     q_holds: SiteHolds<'w, 's>,
@@ -325,6 +327,7 @@ impl HullAddOps<'_, '_> {
             commands,
             items,
             sections,
+            recipes,
             site,
             q_bindings,
             q_holds,
@@ -338,6 +341,7 @@ impl HullAddOps<'_, '_> {
         let sections = sections
             .as_deref()
             .ok_or("no section catalogue is loaded")?;
+        let recipes = recipes.as_deref().ok_or("no recipe catalogue is loaded")?;
         let section = resolved
             .design
             .get(&command.section)
@@ -388,7 +392,9 @@ impl HullAddOps<'_, '_> {
                     .map(|(stock, credits, _)| (stock, credits.0))
             });
             let storage = resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok());
-            resolved.plan_add(items, offered, fit, &bound, own, own_cr.0, partner, storage)
+            resolved.plan_add(
+                items, recipes, offered, fit, &bound, own, own_cr.0, partner, storage,
+            )
         };
         let plan = planned.map_err(|why| format!("{} ({why:?})", add_refusal_tag(&why)))?;
         let payment = &plan.payment;
@@ -419,7 +425,13 @@ impl HullAddOps<'_, '_> {
             part: offered.base.id.clone(),
             at: code.clone(),
             point: command.point.clone(),
-            parts: offered.base.build.parts.clone(),
+            parts: recipes
+                .section_recipe(&offered.base.id)
+                .expect("planned add has a recipe")
+                .inputs
+                .iter()
+                .cloned()
+                .collect(),
             price_cr: payment.price_cr,
         });
         commands.trigger(SectionAddRequest {

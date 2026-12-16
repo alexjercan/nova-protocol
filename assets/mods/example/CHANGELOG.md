@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+
+- **(breaking)** Gameplay moves to `example.nova`; `example.content.ron`
+  keeps the section and station presentations and the music track. Every id
+  takes the `example/` namespace: `example/arena`, `example/outpost`.
+- The outpost holds the root research, and its `about` text is gone.
+- `example/surveyor` declares `difficulty = 1`, the stars its New Game row
+  shows. Needs a base game whose `start_role` requires `difficulty`.
+- The `example/survey_core` recipe takes `base/Frame`; base no longer has
+  `base/SalvagedParts`.
+
 ## 1.10.0
 
 - `example_bounds` is now a one-sector world: `extent: Sectors([(x: 0, y: 0,
@@ -9,8 +20,6 @@
 - `example_outpost` drops `services`: every living station now trades,
   stores, rebuilds, refits, crafts and posts jobs. Needs a base game whose
   `Station` design has no `services` field.
-- `example_surveyor` declares `difficulty: One`, the stars its New Game row
-  shows. Needs a base game whose `StartRole` requires `difficulty`.
 
 ## 1.9.0
 

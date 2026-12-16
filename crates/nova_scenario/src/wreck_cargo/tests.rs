@@ -40,6 +40,17 @@ fn wreck_app() -> App {
     app.add_plugins(EntropyPlugin::<WyRand>::default());
     app.init_resource::<CargoCanisterIdAllocator>();
     app.insert_resource(test_items());
+    app.insert_resource(GameRecipes::new([
+        nova_gameplay::test_support::test_section_recipe(
+            "wreck_hull",
+            &[
+                ("base/Panel", 3),
+                ("base/ArmorPlate", 7),
+                ("base/Composite", 4),
+            ],
+        ),
+    ]));
+    app.init_resource::<GameSalvageConsts>();
     app.init_resource::<Drops>();
     app.add_observer(
         |add: On<Add<MinedOreDrop>>,
@@ -56,20 +67,6 @@ fn wreck_app() -> App {
     );
     app.finish();
     app
-}
-
-/// The recipe every test section carries: a 0.3 strip yield, so three panels
-/// return none, seven armor plates two and four composites one.
-fn recipe() -> BuildRecipe {
-    BuildRecipe {
-        credits: 100,
-        parts: [("Panel", 3), ("ArmorPlate", 7), ("Composite", 4)]
-            .into_iter()
-            .map(|(item, count)| (ItemDesignId::from(item), count))
-            .collect(),
-        strip_yield: 0.3,
-        strip_keep: None,
-    }
 }
 
 /// A ship of `sections` unit cubes in a line along +X from its root, at
@@ -97,7 +94,8 @@ fn spawn_ship(
         .id();
     let config = SectionConfig {
         base: BaseSectionConfig {
-            build: recipe(),
+            id: "wreck_hull".into(),
+            strip_yield: Some(0.3),
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -180,9 +178,9 @@ fn drain(app: &mut App, drop: Entity) -> Vec<(CargoCanisterRuntimeId, Stacks, Ve
 fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
     let mut app = wreck_app();
     let hold = [
-        (ItemDesignId::from(ItemRoleType::IronOre), 25),
-        (ItemDesignId::from(ItemRoleType::PdcRound), 300),
-        (ItemDesignId::from(ItemRoleType::HullPlate), 3),
+        (ItemDesignId::from("base/IronOre"), 25),
+        (ItemDesignId::from("base/PdcRound"), 300),
+        (ItemDesignId::from("base/HullPlate"), 3),
     ];
     let (sector, root, sections) = spawn_ship(&mut app, 6, &hold);
     // Each section down to four percent: 24 of a pinned 600 is under the
@@ -212,12 +210,15 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
     // plates and the one 10 kg ore that still fits.
     let expected = vec![
         vec![
-            ("ArmorPlate".to_string(), 12),
-            ("Composite".to_string(), 6),
-            ("HullPlate".to_string(), 3),
-            ("IronOre".to_string(), 1),
+            ("base/ArmorPlate".to_string(), 12),
+            ("base/Composite".to_string(), 6),
+            ("base/HullPlate".to_string(), 3),
+            ("base/IronOre".to_string(), 1),
         ],
-        vec![("IronOre".to_string(), 24), ("PdcRound".to_string(), 300)],
+        vec![
+            ("base/IronOre".to_string(), 24),
+            ("base/PdcRound".to_string(), 300),
+        ],
     ];
     assert_eq!(canisters, &expected);
     let drop = *drop;
@@ -232,6 +233,86 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
     assert_eq!(app.world().resource::<Drops>().0.len(), 1, "no second drop");
 }
 
+/// A global `OnDamage` `destroy_ship` handler runs only in the scenario
+/// dispatcher, which this rig does not have: the engine leaves a ship it
+/// matches whole above the collapse threshold. A global `OnDestroyed`
+/// `spawn_canister(cargo = entity.cargo)` alone decides whether the ship's
+/// hold leaves in a canister once it dies.
+#[test]
+fn the_engine_runs_no_damage_handler_and_destroyed_controls_the_cargo() {
+    use nova_lang::{
+        compile::{compile_world, ModPackage},
+        parser::parse_nova,
+    };
+    for ejects in [false, true] {
+        let mut app = wreck_app();
+        let mut source = String::from(
+            r#"
+on OnDamage once {
+  filter entity(type = ship, id = "raider"), expr(hp_fraction < 0.5)
+  destroy_ship(id = "raider")
+}
+"#,
+        );
+        if ejects {
+            source.push_str(
+                r#"
+on OnDestroyed {
+  filter entity(type = ship)
+  spawn_canister(cargo = entity.cargo)
+}
+"#,
+            );
+        }
+        app.insert_resource(GameNovaWorld(
+            compile_world(&[ModPackage {
+                id: "demo".into(),
+                namespace: "demo".into(),
+                dependencies: vec![],
+                external: Vec::new(),
+                files: vec![parse_nova(&source).unwrap()],
+            }])
+            .unwrap(),
+        ));
+        let (_, root, sections) = spawn_ship(&mut app, 2, &[("base/IronOre".into(), 7)]);
+        app.world_mut()
+            .entity_mut(root)
+            .insert(EntityId("raider".into()));
+        for &section in &sections {
+            hit(&mut app, section, 51.0);
+        }
+        for _ in 0..10 {
+            app.update();
+        }
+        assert!(
+            app.world().get::<StructuralCollapseMarker>(root).is_none(),
+            "the engine collapsed a ship at 49% for an OnDamage handler"
+        );
+        for &section in &sections {
+            hit(&mut app, section, 45.0);
+        }
+        for _ in 0..60 {
+            if app.world().get_entity(root).is_err() {
+                break;
+            }
+            app.update();
+        }
+        assert!(
+            app.world().get_entity(root).is_err(),
+            "the ship below its collapse threshold did not die"
+        );
+        let drops = &app.world().resource::<Drops>().0;
+        assert_eq!(drops.len(), usize::from(ejects));
+        if ejects {
+            assert!(drops[0]
+                .3
+                .iter()
+                .flatten()
+                .any(|(id, qty)| id == "base/IronOre" && *qty == 7));
+        }
+    }
+}
+
 /// A destroyed station drops the player's storage with its stock: the
 /// stored stacks join the hold in the one drop, so a station blown apart
 /// loses the player nothing that a canister can carry.
@@ -239,11 +320,11 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
 fn a_destroyed_station_drops_the_players_storage_with_its_stock() {
     let mut app = wreck_app();
     let items = test_items();
-    let hold = [(ItemDesignId::from(ItemRoleType::IronOre), 5)];
+    let hold = [(ItemDesignId::from("base/IronOre"), 5)];
     let (_, root, sections) = spawn_ship(&mut app, 2, &hold);
     let mut storage = StationStorage::new(10_000_000);
-    storage.add(&items, &ItemDesignId::from(ItemRoleType::HullPlate), 2);
-    storage.add(&items, &ItemDesignId::from(ItemRoleType::IronOre), 3);
+    storage.add(&items, &ItemDesignId::from("base/HullPlate"), 2);
+    storage.add(&items, &ItemDesignId::from("base/IronOre"), 3);
     app.world_mut()
         .entity_mut(root)
         .insert((StationMarker, storage));
@@ -268,13 +349,17 @@ fn a_destroyed_station_drops_the_players_storage_with_its_stock() {
         .iter()
         .flat_map(|(.., canisters)| canisters.iter().flatten())
     {
-        if item == "HullPlate" || item == "IronOre" {
+        if item == "base/HullPlate" || item == "base/IronOre" {
             *root_drop.entry(item.clone()).or_default() += count;
         }
     }
     assert_eq!(
         root_drop,
-        [("HullPlate".to_string(), 2), ("IronOre".to_string(), 8)].into(),
+        [
+            ("base/HullPlate".to_string(), 2),
+            ("base/IronOre".to_string(), 8)
+        ]
+        .into(),
         "the stored plates and ore leave with the stock: {drops:?}"
     );
 }
@@ -308,8 +393,8 @@ fn pool(app: &App, root: Entity) -> BTreeMap<String, u32> {
 /// panel, two armor plates and one composite a section.
 fn parts(count: u32) -> BTreeMap<String, u32> {
     [
-        ("Composite".to_string(), count),
-        ("ArmorPlate".to_string(), 2 * count),
+        ("base/Composite".to_string(), count),
+        ("base/ArmorPlate".to_string(), 2 * count),
     ]
     .into()
 }
@@ -326,7 +411,7 @@ fn add(mut a: BTreeMap<String, u32>, b: &BTreeMap<String, u32>) -> BTreeMap<Stri
 #[test]
 fn a_section_shot_off_drops_no_canister_and_pools_its_parts_share() {
     let mut app = wreck_app();
-    let hold = [(ItemDesignId::from(ItemRoleType::IronOre), 25)];
+    let hold = [(ItemDesignId::from("base/IronOre"), 25)];
     let (_, root, sections) = spawn_ship(&mut app, 4, &hold);
     let held = app.world().get::<ShipInventory>(root).cloned();
 
@@ -361,8 +446,8 @@ fn a_section_shot_off_drops_no_canister_and_pools_its_parts_share() {
 fn a_kill_after_section_losses_leaves_one_drop_of_three_canisters_with_every_item() {
     let mut app = wreck_app();
     let hold = [
-        (ItemDesignId::from(ItemRoleType::IronOre), 400),
-        (ItemDesignId::from(ItemRoleType::PdcRound), 300),
+        (ItemDesignId::from("base/IronOre"), 400),
+        (ItemDesignId::from("base/PdcRound"), 300),
     ];
     let (sector, root, sections) = spawn_ship(&mut app, 6, &hold);
     for section in sections.iter().rev() {
@@ -391,7 +476,11 @@ fn a_kill_after_section_losses_leaves_one_drop_of_three_canisters_with_every_ite
     assert!(at.distance(Vec3::new(102.0, 0.0, 0.0)) < 1e-3, "{at}");
     assert_eq!(canisters.len(), SHIP_DROP_MAX_CANISTERS, "{canisters:?}");
     let expected = add(
-        [("IronOre".to_string(), 400), ("PdcRound".to_string(), 300)].into(),
+        [
+            ("base/IronOre".to_string(), 400),
+            ("base/PdcRound".to_string(), 300),
+        ]
+        .into(),
         &parts(6),
     );
     assert_eq!(dropped(&app), expected, "the hold and every part, once");
@@ -431,8 +520,8 @@ fn neutralized_raider_holding(
 ) -> (App, Entity, Vec<Entity>) {
     let mut app = wreck_app();
     let hold = [
-        (ItemDesignId::from(ItemRoleType::IronOre), ore),
-        (ItemDesignId::from(ItemRoleType::PdcRound), 300),
+        (ItemDesignId::from("base/IronOre"), ore),
+        (ItemDesignId::from("base/PdcRound"), 300),
     ];
     let (_, root, mut sections) = spawn_ship(&mut app, 4, &hold);
     if port {
@@ -481,10 +570,10 @@ fn a_neutralized_ship_with_no_dock_section_pays_out_once_and_its_kill_pays_the_r
     // Sections at x 0..2 from the root at 102: the centre of mass is at 103.
     assert!(at.distance(Vec3::new(103.0, 2.0, 0.0)) < 1e-3, "{at}");
     let expected = vec![vec![
-        ("ArmorPlate".to_string(), 2),
-        ("Composite".to_string(), 1),
-        ("IronOre".to_string(), 25),
-        ("PdcRound".to_string(), 300),
+        ("base/ArmorPlate".to_string(), 2),
+        ("base/Composite".to_string(), 1),
+        ("base/IronOre".to_string(), 25),
+        ("base/PdcRound".to_string(), 300),
     ]];
     assert_eq!(canisters, &expected);
     let drop = *drop;
@@ -520,7 +609,11 @@ fn a_neutralized_ship_with_no_dock_section_pays_out_once_and_its_kill_pays_the_r
     assert_eq!(
         dropped(&app),
         add(
-            [("IronOre".to_string(), 25), ("PdcRound".to_string(), 300),].into(),
+            [
+                ("base/IronOre".to_string(), 25),
+                ("base/PdcRound".to_string(), 300),
+            ]
+            .into(),
             &parts(4)
         ),
         "the hold and all four sections' parts, each once"
@@ -534,8 +627,11 @@ fn a_neutralized_ship_with_no_dock_section_pays_out_once_and_its_kill_pays_the_r
 #[test]
 fn a_neutralized_ship_drops_its_pool_and_keeps_its_hold_while_it_has_a_live_port_or_is_not_an_enemy(
 ) {
-    let held: BTreeMap<String, u32> =
-        [("IronOre".to_string(), 25), ("PdcRound".to_string(), 300)].into();
+    let held: BTreeMap<String, u32> = [
+        ("base/IronOre".to_string(), 25),
+        ("base/PdcRound".to_string(), 300),
+    ]
+    .into();
     let (mut app, root, sections) = neutralized_raider(Allegiance::Enemy, true);
     for _ in 0..10 {
         app.update();
@@ -623,7 +719,8 @@ fn a_wreck_fragment_drops_its_pool_once_with_its_last_section() {
         .id();
     let config = SectionConfig {
         base: BaseSectionConfig {
-            build: recipe(),
+            id: "wreck_hull".into(),
+            strip_yield: Some(0.3),
             ..default()
         },
         kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -692,7 +789,11 @@ fn a_ship_neutralized_as_it_is_killed_outright_drops_once() {
     assert_eq!(
         dropped(&app),
         add(
-            [("IronOre".to_string(), 25), ("PdcRound".to_string(), 300),].into(),
+            [
+                ("base/IronOre".to_string(), 25),
+                ("base/PdcRound".to_string(), 300),
+            ]
+            .into(),
             &parts(4)
         )
     );
@@ -732,7 +833,7 @@ fn kill_all(app: &mut App, root: Entity, sections: &[Entity]) {
 /// either way.
 #[test]
 fn a_ships_neutralize_and_kill_drops_share_three_canisters_and_never_pass_four() {
-    let rounds = ("PdcRound".to_string(), 300);
+    let rounds = ("base/PdcRound".to_string(), 300);
 
     // A live port: the neutralize drop is the pool alone.
     let (mut app, root, sections) = neutralized_raider_holding(Allegiance::Enemy, true, 400);
@@ -750,7 +851,7 @@ fn a_ships_neutralize_and_kill_drops_share_three_canisters_and_never_pass_four()
     kill_all(&mut app, root, &sections);
     assert_eq!(app.world().resource::<Drops>().0.len(), 2);
     assert_eq!(canisters_dropped(&app), SHIP_DROP_MAX_CANISTERS);
-    let held: BTreeMap<String, u32> = [("IronOre".to_string(), 400), rounds.clone()].into();
+    let held: BTreeMap<String, u32> = [("base/IronOre".to_string(), 400), rounds.clone()].into();
     assert_eq!(dropped(&app), add(held.clone(), &parts(4)));
 
     // No port: the surrender takes the 4 t hold in three canisters.

@@ -1,0 +1,234 @@
+// A loose agent-bench sandbox for weapon, carving, shell, cheat and abuse
+// experiments. It is not installed as game content. Run it with:
+//   cargo run --features debug bench play crates/nova_bench/scenarios/arsenal.nova \
+//       --agent pi --seed 7 --ticks 25000 --deadline 1000 --goal "..."
+//
+// The player hull is authored inline here, out of base prototypes, so the bench
+// owns its own fixture: a railgun spine, a Serpent bay to port, a Lance bay to
+// starboard and two point-defense mounts. Quarry is directly ahead, between the
+// player and the inert target barge, so a railgun can cut it without a combat
+// lock. The hostile wakes after one minute. No goal is built in: audit.jsonl,
+// score.json and recorded footage are the evidence.
+scenario bench/arsenal {
+  name = "Bench: Arsenal"
+  description = "A mixed-weapon demolition yard with a carvable rock, inert hulks, a late hostile and full NOVA OS access."
+  role = chapter
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart {
+    spawn_scenario_object(
+      base = {
+        id = "key_light",
+        name = "Key Light",
+        position = (-1600, 1800, -1800),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 12000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "player",
+        name = "Borrowed Authority",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "hull_bow",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_mid",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_aft",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_port",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_starboard",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_port_aft",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "hull_starboard_aft",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "drive_port",
+              position = (-1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "drive_starboard",
+              position = (1, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+            {
+              id = "railgun",
+              position = (0, 0, -3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/railgun_lance_section"),
+            },
+            {
+              id = "bay_port",
+              position = (-1, 0, -1.5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/torpedo_section"),
+            },
+            {
+              id = "bay_starboard",
+              position = (1, 0, -1.5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/lance_torpedo_section"),
+            },
+            {
+              id = "pdc_dorsal",
+              position = (-1, 0.75, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+            {
+              id = "pdc_ventral",
+              position = (1, -0.75, 0),
+              rotation = (0, 0, 1, 0),
+              source = prototype(id = "base/pdc_kinetic_turret_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        look = { style = "base/armoured" },
+        controller = player(
+          input_mapping = {
+            bay_port = [keyboard(key_f)],
+            bay_starboard = [keyboard(key_t)],
+            pdc_dorsal = [keyboard(key_a)],
+            pdc_ventral = [keyboard(key_s)],
+            railgun = [keyboard(key_r)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        inventory = { "base/PdcRound" = 1000, "base/RailSlug" = 10, "base/Torpedo" = 2 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "quarry", name = "Quarry", position = (0, 0, -1250), rotation = (0, 0, 0, 1) },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 28,
+        initial_velocity = (0, 0, 0),
+        texture = "base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "base/sounds/destroy_rock.wav",
+        seed = 20260912,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "target_barge",
+        name = "Target Barge",
+        position = (0, 0, -2600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "ram_target",
+        name = "Ram Target",
+        position = (-1800, 0, -1900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/light_freighter"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "raider",
+        name = "Safety Inspector",
+        position = (2600, 300, -3100),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/patrol_picket"),
+        controller = ai(leash = 9000, engage_delay = 60),
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_mark",
+        name = "Yard Mark",
+        position = (1700, 500, -1800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "DO NOT PRESS",
+        radius = 20,
+        color = srgba(red = 1, green = 0.55, blue = 0.15, alpha = 1),
+        area_radius = 250,
+      ),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "player")
+    outcome(kind = defeat, message = "The borrowed warship failed its safety inspection.")
+  }
+}

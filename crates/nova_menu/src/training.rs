@@ -39,7 +39,7 @@ use bevy::{
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, NovaHudAssets};
 use nova_input::prelude::InputBindings;
-use nova_scenario::prelude::GameScenarios;
+use nova_scenario::prelude::{GameScenarios, TrainingStart};
 use nova_training::prelude::*;
 use nova_ui::{
     screen::{
@@ -549,9 +549,11 @@ pub(crate) fn on_lesson_practice(
     state.set(GameStates::Playing);
 }
 
-/// `Start Basic Training` plays Basic Training through the same New Game
-/// hand-off the Scenarios picker uses. New Game itself opens the world setup
-/// modal, so the offer names its scenario instead of taking the declared start.
+/// `Start Basic Training` plays the base manifest's [`TrainingStart`] through
+/// the same New Game hand-off the Scenarios picker uses. New Game itself opens
+/// the world setup modal, so the offer names its scenario instead of taking
+/// the declared start. [`sync_menu_aside`] hides the offer when base declares
+/// no training start.
 ///
 /// Taking the offer answers it: the prompt does not come back on the next
 /// launch, and Settings > Interface is where a player who wants it back goes.
@@ -561,9 +563,14 @@ pub(crate) fn on_first_pilot_start(
     mut mode: ResMut<GameMode>,
     mut state: ResMut<NextState<GameStates>>,
     mut prompt: ResMut<TrainingPromptSetting>,
+    training: Res<TrainingStart>,
 ) {
+    let Some(start) = &training.0 else {
+        error!("on_first_pilot_start: the base manifest declares no training_scenario");
+        return;
+    };
     *prompt = TrainingPromptSetting::Hidden;
-    pick.0 = Some(TUTORIAL_SCENARIO_ID.to_string());
+    pick.0 = Some(start.clone());
     *mode = GameMode::NewGame;
     state.set(GameStates::Playing);
 }
@@ -917,6 +924,7 @@ pub(crate) fn refresh_training_details(
     catalog: Res<TrainingCatalog>,
     progress: Res<TrainingProgress>,
     selected: Res<SelectedTrainingEntry>,
+    training: Res<TrainingStart>,
     scenarios: Option<Res<GameScenarios>>,
     bindings: Option<Res<InputBindings>>,
     hud_assets: Option<Res<NovaHudAssets>>,
@@ -957,9 +965,11 @@ pub(crate) fn refresh_training_details(
 
     match &selected.0 {
         Some(TrainingEntryType::BasicTraining) => {
-            let scenario = scenarios
-                .as_deref()
-                .and_then(|scenarios| scenarios.get(TUTORIAL_SCENARIO_ID));
+            let scenario = training.0.as_ref().and_then(|start| {
+                scenarios
+                    .as_deref()
+                    .and_then(|scenarios| scenarios.get(start))
+            });
             let thumbnail = scenario
                 .and_then(|scenario| scenario.thumbnail.as_ref())
                 .and_then(|thumb| {
@@ -971,13 +981,19 @@ pub(crate) fn refresh_training_details(
                     )
                 })
                 .map(|(handle, _)| ResolvedMedia::Still(handle));
-            // The base content ships the tutorial, so a catalog without it is
-            // broken content: Start would hand New Game an id it refuses.
-            if scenario.is_none() {
-                error!(
-                    "refresh_training_details: no scenario '{TUTORIAL_SCENARIO_ID}' is \
-                     loaded; Basic Training draws no Start"
-                );
+            // The base manifest names the training start and lint checks it,
+            // so a catalog without it is broken content: Start would hand New
+            // Game an id it refuses.
+            match (&training.0, scenario) {
+                (None, _) => error!(
+                    "refresh_training_details: the base manifest declares no \
+                     training_scenario; Basic Training draws no Start"
+                ),
+                (Some(start), None) => error!(
+                    "refresh_training_details: no scenario '{start}' is loaded; Basic \
+                     Training draws no Start"
+                ),
+                (Some(_), Some(_)) => {}
             }
             let title = scenario.map_or(BASIC_TRAINING_TITLE, |scenario| scenario.name.as_str());
             let body = scenario.map_or("", |scenario| scenario.description.as_str());
@@ -990,9 +1006,9 @@ pub(crate) fn refresh_training_details(
                     body,
                     |_| {},
                     |box_| {
-                        if scenario.is_none() {
+                        let Some(scenario) = scenario else {
                             return;
-                        }
+                        };
                         box_.spawn((
                             Name::new("Training Start Actions"),
                             action_row(JustifyContent::FlexStart),
@@ -1001,7 +1017,7 @@ pub(crate) fn refresh_training_details(
                             Name::new("Training Start Button"),
                             nova_ui::widget::button(ButtonSpec::control(START_LABEL).primary()),
                             LessonPractice {
-                                scenario: TUTORIAL_SCENARIO_ID.to_string(),
+                                scenario: scenario.id.clone(),
                             },
                             observe(on_lesson_practice),
                         ));
@@ -1524,6 +1540,7 @@ fn spawn_lesson_actions(box_: &mut ChildSpawnerCommands, lesson: &Lesson) {
 /// notices back.
 pub(crate) fn sync_menu_aside(
     prompt: Res<TrainingPromptSetting>,
+    training: Res<TrainingStart>,
     field_note: Res<FieldNoteSetting>,
     // The `Without`s are what make the queries provably disjoint: all of them
     // read `Visibility`, and three of them write it.
@@ -1566,7 +1583,7 @@ pub(crate) fn sync_menu_aside(
     // holding it is, and a modal must not leave one card behind.
     set_all(
         &mut offer,
-        if prompt.shown() {
+        if prompt.shown() && training.0.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden

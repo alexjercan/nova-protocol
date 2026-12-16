@@ -38,6 +38,8 @@
 
 #[path = "../screenshots/shared/kit.rs"]
 mod kit;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use std::collections::BTreeMap;
 #[cfg(feature = "debug")]
@@ -70,16 +72,16 @@ const MARKET_AT: Meters3 = Meters3::new(0.0, 0.0, -1_500.0);
 const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, -1_500.0);
 
 /// The catalog hull the trader flies.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The cargo the trader sells, and what the market keeps of it: its demand
 /// takes the whole load.
-const SOLD_ITEM: &str = "Frame";
+const SOLD_ITEM: &str = "base/Frame";
 const CARGO: u32 = 6;
 const MARKET_KEEPS: u32 = 4;
 
 /// The item home keeps and holds none of, and what the market holds of it.
-const KEPT_ITEM: &str = "Rations";
+const KEPT_ITEM: &str = "base/Rations";
 const HOME_KEEPS: u32 = 5;
 const MARKET_STOCK: u32 = 20;
 
@@ -122,38 +124,23 @@ fn range_plugin(app: &mut App) {
     app.add_observer(record_the_trade);
 }
 
-fn setup_range(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
-) {
-    commands.trigger(LoadScenario(keep_range(&game_assets, &ships, &stations)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
+    commands.trigger(LoadScenario(keep_range(&game_assets, &ships)));
 }
 
-/// The waystation design with `stock` in its hold and `credits`.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("station ledger keep: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = ShipInventoryStock::new(
+/// A waystation hold of `stock`.
+fn waystation_stock(stock: &[(&str, u32)]) -> ShipInventoryStock {
+    ShipInventoryStock::new(
         stock
             .iter()
             .map(|(item, count)| (ItemDesignId::from(*item), *count)),
-    );
-    design.credits = credits;
-    design
+    )
 }
 
 /// The void: home, the market and the loaded trader.
-fn keep_range(
-    game_assets: &GameAssets,
-    ships: &GameShipDesigns,
-    stations: &GameStationDesigns,
-) -> ScenarioConfig {
-    let station = |id: &str, name: &str, at: Meters3, design: StationDesign| {
+fn keep_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfig {
+    // The shipped waystation, at its advancement, with `inventory` and `credits`.
+    let station = |id: &str, name: &str, at: Meters3, inventory, credits| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -162,7 +149,12 @@ fn keep_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
-                design: StationDesignSource::Inline(design),
+                look: ShipLook::default(),
+                market: None,
+                design: StationDesignSource::Prototype("base/block_waystation".into()),
+                advancement: waystation::ADVANCEMENT,
+                inventory,
+                credits,
                 allegiance: Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -198,13 +190,15 @@ fn keep_range(
                     HOME_ID,
                     "HOME",
                     HOME_AT,
-                    waystation(stations, &[], HOME_CREDITS),
+                    waystation_stock(&[]),
+                    HOME_CREDITS,
                 ),
                 station(
                     MARKET_ID,
                     "MARKET",
                     MARKET_AT,
-                    waystation(stations, &[(KEPT_ITEM, MARKET_STOCK)], MARKET_CREDITS),
+                    waystation_stock(&[(KEPT_ITEM, MARKET_STOCK)]),
+                    MARKET_CREDITS,
                 ),
                 trader,
             ],
@@ -264,7 +258,6 @@ fn land_the_fixture(world: &mut World) {
                 },
                 role_preference: [1.0, 1.0, 0.0, 0.0],
                 target: BTreeMap::from([(ItemDesignId::from(SOLD_ITEM), MARKET_KEEPS)]),
-                profile: None,
             },
         ))
         .remove::<StationKeptPort>();

@@ -37,10 +37,10 @@ const ITEM_CATEGORIES: [ItemCategoryType; 8] = [
     ItemCategoryType::Material,
     ItemCategoryType::Repair,
     ItemCategoryType::Ammo,
+    ItemCategoryType::Medical,
     ItemCategoryType::Food,
     ItemCategoryType::Parts,
     ItemCategoryType::Contraband,
-    ItemCategoryType::Research,
 ];
 
 // A category listed out of declaration order would draw another category's
@@ -84,7 +84,7 @@ fn category_coverage(category: ItemCategoryType, p: Vec2, px: f32) -> f32 {
                 .max(solid(ingot.abs() - 0.06, px))
                 .max(solid(top, px))
         }
-        ItemCategoryType::Repair => {
+        ItemCategoryType::Repair | ItemCategoryType::Medical => {
             let head = ring(p, Vec2::new(-0.35, -0.35), 0.3, 0.2);
             // The jaw: the head's ring opens toward the top left.
             let jaw = circle(p, Vec2::new(-0.62, -0.62), 0.22);
@@ -158,34 +158,6 @@ fn category_coverage(category: ItemCategoryType, p: Vec2, px: f32) -> f32 {
             (solid(crate_box, px) * 0.35)
                 .max(solid(crate_box.abs() - 0.06, px))
                 .max(solid(strike, px))
-        }
-        ItemCategoryType::Research => {
-            // A flask: a narrow neck over a wide foot, outlined, with the
-            // lower half filled. Two convex parts, since `polygon` takes
-            // only convex outlines.
-            let neck = polygon(
-                p,
-                &[
-                    Vec2::new(-0.2, -0.8),
-                    Vec2::new(0.2, -0.8),
-                    Vec2::new(0.2, -0.2),
-                    Vec2::new(-0.2, -0.2),
-                ],
-            );
-            let body = polygon(
-                p,
-                &[
-                    Vec2::new(-0.2, -0.25),
-                    Vec2::new(0.2, -0.25),
-                    Vec2::new(0.7, 0.75),
-                    Vec2::new(-0.7, 0.75),
-                ],
-            );
-            let flask = neck.min(body);
-            let lip = segment(p, Vec2::new(-0.36, -0.8), Vec2::new(0.36, -0.8), 0.12);
-            (solid(body.max(0.2 - p.y), px) * 0.55)
-                .max(solid(flask.abs() - 0.06, px))
-                .max(solid(lip, px))
         }
     }
 }

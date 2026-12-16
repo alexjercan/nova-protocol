@@ -7,7 +7,7 @@
 //! ([`SlotPosting`], kept per station in the [`JobPostings`] session
 //! resource). The offer is drawn once, when the slot posts, as a function of
 //! the world seed, the station's id, the slot, the posting, the cluster
-//! types of its cell, the start role's [`JobMixType`], the [`JobField`] of
+//! types of its cell, the authored job catalog, the [`JobField`] of
 //! wrecks and hostile hulls standing around it, the targets the poster
 //! spawns where the field has none ([`JobSpawns`]) and the board's other
 //! offers ([`station_job_offers`]); it is kept as drawn until the slot renews,
@@ -75,6 +75,7 @@ use std::{
 use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{GeneratedBodyId, JobDropCauseType, Meters3};
+use nova_lang::ast::JobKind;
 use rand::{RngExt, SeedableRng};
 
 use crate::{
@@ -82,10 +83,10 @@ use crate::{
     hash::Fnv64,
     inventory::prelude::{
         cr_text, market_deals_in, GameItems, ItemCategoryType, ItemDesign, ItemDesignId,
-        ItemRoleType, ItemTransferType, ShipInventory,
+        ItemTransferType, ShipInventory,
     },
+    job_design::prelude::{GameJobDesigns, JobDesign, JobDesignId},
     market::prelude::{JobOfferRule, ShipRoleType},
-    station_visits::prelude::StationVisitId,
 };
 
 /// Glob-import surface: `use nova_gameplay::jobs::prelude::*`.
@@ -98,13 +99,12 @@ pub mod prelude {
         EscortLeg, HailAcceptRefusalType, HailPayPlan, Job, JobAcceptRefusalType, JobAccepted,
         JobBoard, JobDone, JobDropped, JobField, JobHandInPartner, JobHandInPlan,
         JobHandInRefusalType, JobHandedIn, JobHull, JobHullFit, JobHullRefusalType, JobId,
-        JobKindType, JobMixType, JobOfferRefreshPlan, JobOfferRefreshRefusalType, JobPostings,
-        JobReward, JobSourceType, JobSpawns, JobType, JobWreck, Jobs, ScenarioPosting,
-        ShipSizeType, SlotDraw, SlotPosting, StarterBoardMarker, SupplyFramingType,
-        SupplyRefusalType, SupplyRefused, VisitPosting, ESCORT_LEG_M, ESCORT_RAIDERS_MAX,
-        JOBS_PER_BOARD, JOB_LEG_M, JOB_LEG_STEP_M, JOB_OFFER_REFRESH_FEE_CR, JOB_RANGE_CR_PER_KM,
-        JOB_THREAT_CR_PER_WEAPON, NEUTRALIZE_LEG_M, RECOVER_GOODS_CAP_CR, SUPPLY_MASS_CAP_G,
-        VISIT_EXTRAS_MAX, VISIT_EXTRA_OFFER_SECONDS,
+        JobKindType, JobOfferRefreshPlan, JobOfferRefreshRefusalType, JobPostings, JobReward,
+        JobSourceType, JobSpawns, JobType, JobWreck, Jobs, ScenarioPosting, ShipSizeType,
+        SlotPosting, StarterBoardMarker, SupplyFramingType, SupplyRefusalType, SupplyRefused,
+        ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOBS_PER_BOARD, JOB_LEG_M, JOB_LEG_STEP_M,
+        JOB_OFFER_REFRESH_FEE_CR, JOB_RANGE_CR_PER_KM, JOB_THREAT_CR_PER_WEAPON, NEUTRALIZE_LEG_M,
+        RECOVER_GOODS_CAP_CR, SUPPLY_MASS_CAP_G,
     };
 }
 
@@ -113,18 +113,6 @@ pub mod prelude {
 /// Agent decision 2026-10-16 for owner review: three, so the board reads at
 /// a glance and a station never carries the player's whole plan.
 pub const JOBS_PER_BOARD: u32 = 3;
-
-/// The most unaccepted visit postings one station keeps beside its slots. A
-/// docked visitor posts its profile's jobs in list order until the station
-/// holds this many and skips the rest.
-///
-/// Owner decision 2026-11-02.
-pub const VISIT_EXTRAS_MAX: usize = 3;
-
-/// The play seconds an unaccepted visit posting stands: twenty minutes.
-///
-/// Owner decision 2026-11-02.
-pub const VISIT_EXTRA_OFFER_SECONDS: f64 = 1_200.0;
 
 /// The fewest and the most a procurement draws, both included: units of
 /// the item, or lots of [`RAW_PROCURE_LOT`] for raw material.
@@ -273,10 +261,10 @@ impl ShipSizeType {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct JobId {
     /// The generated body that posted the job: a station for a board slot,
-    /// a visit and a scenario posting, the hull that hailed for a
+    /// a scenario posting, the hull that hailed for a
     /// [`JobSourceType::Hail`].
     pub poster: GeneratedBodyId,
-    /// The board slot, the station visit, the scenario key or the hail that
+    /// The board slot, the scenario key or the hail that
     /// posted it.
     pub source: JobSourceType,
 }
@@ -294,14 +282,6 @@ pub enum JobSourceType {
         /// The slot's posting number: zero for the slot's first offer, one
         /// more for each renewal ([`JobPostings::post`]).
         posting: u32,
-    },
-    /// A docked visitor's profile ([`VisitPosting`]). A visit id is never
-    /// reused, so neither is this one.
-    Visit {
-        /// The visit that posted the job.
-        visit: StationVisitId,
-        /// The job's place in the visitor's profile job list.
-        index: u32,
     },
     /// A scenario's `PostJob` action ([`ScenarioPosting`]). One station
     /// carries a key once: a second post under it is refused.
@@ -366,9 +346,7 @@ impl JobId {
     pub fn slot_posting(&self) -> Option<(u32, u32)> {
         match self.source {
             JobSourceType::Slot { slot, posting } => Some((slot, posting)),
-            JobSourceType::Visit { .. }
-            | JobSourceType::Scenario { .. }
-            | JobSourceType::Hail { .. } => None,
+            JobSourceType::Scenario { .. } | JobSourceType::Hail { .. } => None,
         }
     }
 
@@ -377,9 +355,7 @@ impl JobId {
     pub fn post_key(&self) -> Option<&str> {
         match &self.source {
             JobSourceType::Scenario { key } => Some(key),
-            JobSourceType::Slot { .. }
-            | JobSourceType::Visit { .. }
-            | JobSourceType::Hail { .. } => None,
+            JobSourceType::Slot { .. } | JobSourceType::Hail { .. } => None,
         }
     }
 
@@ -442,16 +418,12 @@ impl JobId {
 
 impl fmt::Display for JobId {
     /// `<station id>#<slot>.<posting>` for a slot job,
-    /// `<station id>#<visit id>.<index>` for a visit posting,
     /// `<station id>#<key>` for a scenario posting,
     /// `<hull id>#hail.<serial>` for a hail.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.source {
             JobSourceType::Slot { slot, posting } => {
                 write!(formatter, "{}#{slot}.{posting}", self.poster)
-            }
-            JobSourceType::Visit { visit, index } => {
-                write!(formatter, "{}#{visit}.{index}", self.poster)
             }
             JobSourceType::Scenario { key } => write!(formatter, "{}#{key}", self.poster),
             JobSourceType::Hail { serial } => write!(formatter, "{}#hail.{serial}", self.poster),
@@ -501,30 +473,6 @@ impl SlotPosting {
     }
 }
 
-/// A job a docked visitor posted beside a station's slots, and when.
-///
-/// It never takes a slot. Unaccepted, it stands until
-/// [`VISIT_EXTRA_OFFER_SECONDS`] of play pass or a slot of its station
-/// renews because its window passed ([`JobPostings::retire_visit_postings`]),
-/// whichever comes first. Accepted, it stands while the player holds it.
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct VisitPosting {
-    /// The [`crate::clock::WorldClock`] reading when the visitor posted it.
-    pub posted_at: f64,
-    /// The job, under a [`JobSourceType::Visit`] id.
-    pub offer: Job,
-}
-
-impl VisitPosting {
-    /// The play seconds the unaccepted posting has left at `now`: zero or
-    /// below once it expired.
-    pub fn remaining(&self, now: f64) -> f64 {
-        (self.posted_at - now) + VISIT_EXTRA_OFFER_SECONDS
-    }
-}
-
 /// A job a scenario's `PostJob` action posted beside a station's slots, and
 /// when.
 ///
@@ -543,8 +491,7 @@ pub struct ScenarioPosting {
 
 /// Every station's postings: the posting number, the play-time stamp and
 /// the offer of each of the [`JOBS_PER_BOARD`] slots of every board the
-/// open world has posted, and the [`VisitPosting`]s docked visitors and the
-/// [`ScenarioPosting`]s a scenario added beside them. A session resource
+/// open world has posted, and the [`ScenarioPosting`]s a scenario added beside them. A session resource
 /// like [`Jobs`]: a world save carries it, a Load puts it back, and it is
 /// cleared with the chart.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
@@ -552,7 +499,6 @@ pub struct ScenarioPosting {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct JobPostings {
     boards: BTreeMap<GeneratedBodyId, Vec<SlotPosting>>,
-    visits: BTreeMap<GeneratedBodyId, Vec<VisitPosting>>,
     // Absent from every save written before scenarios could post, and left
     // out of a save that holds none, so those saves read and write as before.
     #[cfg_attr(
@@ -563,16 +509,15 @@ pub struct JobPostings {
 }
 
 impl JobPostings {
-    /// Whether no board has been posted and no visitor or scenario posted a
+    /// Whether no board has been posted and no scenario posted a
     /// job.
     pub fn is_empty(&self) -> bool {
-        self.boards.is_empty() && self.visits.is_empty() && self.scenario.is_empty()
+        self.boards.is_empty() && self.scenario.is_empty()
     }
 
-    /// Forget every board, every visit posting and every scenario posting.
+    /// Forget every board, every scenario posting.
     pub fn clear(&mut self) {
         self.boards.clear();
-        self.visits.clear();
         self.scenario.clear();
     }
 
@@ -634,11 +579,11 @@ impl JobPostings {
     }
 
     /// Whether the station still offers the unheld job `id` at `now` under
-    /// `rule`: its slot or its visit posting stands inside its window, or
+    /// `rule`: its slot stands inside its window, or
     /// its scenario posting stands. Never for a hail: no board carries one.
     pub fn offers(&self, id: &JobId, rule: JobOfferRule, now: f64) -> bool {
         match id.source {
-            JobSourceType::Slot { .. } | JobSourceType::Visit { .. } => self
+            JobSourceType::Slot { .. } => self
                 .remaining(id, rule, now)
                 .is_some_and(|remaining| remaining > 0.0),
             JobSourceType::Scenario { .. } => self.scenario_posting(id).is_some(),
@@ -646,108 +591,15 @@ impl JobPostings {
         }
     }
 
-    /// The visit postings of `station`, in posting order.
-    pub fn visit_postings(&self, station: &GeneratedBodyId) -> &[VisitPosting] {
-        self.visits.get(station).map_or(&[], Vec::as_slice)
-    }
-
-    /// The visit posting `id`, while it stands.
-    pub fn visit_posting(&self, id: &JobId) -> Option<&VisitPosting> {
-        self.visit_postings(&id.poster)
-            .iter()
-            .find(|posting| posting.offer.id == *id)
-    }
-
     /// The play seconds the unheld offer `id` has left at `now` under
-    /// `rule`, while its slot or its visit posting stands. `None` for a
+    /// `rule`, while its slot stands. `None` for a
     /// scenario posting, which has no window ([`JobPostings::offers`]), and
     /// for a hail, whose window its encounter keeps.
     pub fn remaining(&self, id: &JobId, rule: JobOfferRule, now: f64) -> Option<f64> {
         match id.source {
             JobSourceType::Slot { .. } => self.slot(id).map(|slot| slot.remaining(rule, now)),
-            JobSourceType::Visit { .. } => {
-                self.visit_posting(id).map(|posting| posting.remaining(now))
-            }
             JobSourceType::Scenario { .. } | JobSourceType::Hail { .. } => None,
         }
-    }
-
-    /// How many visit postings of `station` the player neither holds,
-    /// completed nor dropped: the ones [`VISIT_EXTRAS_MAX`] counts.
-    pub fn open_visit_postings(&self, station: &GeneratedBodyId, jobs: &Jobs) -> usize {
-        self.visit_postings(station)
-            .iter()
-            .filter(|posting| is_open(jobs, &posting.offer.id))
-            .count()
-    }
-
-    /// Post `offer`, a docked visitor's job, at `now`.
-    ///
-    /// # Panics
-    ///
-    /// When `offer` is no visit job or is posted already: a visit posts its
-    /// jobs once, at its capture.
-    pub fn post_visit(&mut self, offer: Job, now: f64) {
-        assert!(
-            matches!(offer.id.source, JobSourceType::Visit { .. }),
-            "JobPostings posts '{}' as a visit job",
-            offer.id
-        );
-        assert!(
-            self.visit_posting(&offer.id).is_none(),
-            "JobPostings posts the visit job '{}' twice",
-            offer.id
-        );
-        self.visits
-            .entry(offer.id.poster.clone())
-            .or_default()
-            .push(VisitPosting {
-                posted_at: now,
-                offer,
-            });
-    }
-
-    /// Take every visit posting of `station` the player does not hold off
-    /// the board, as a slot of the station renews at `now` because its
-    /// window passed. A posting from `now` stands: the visit that docked
-    /// this frame posted it after the window passed. Gives back how many
-    /// went.
-    pub fn retire_visit_postings(
-        &mut self,
-        station: &GeneratedBodyId,
-        jobs: &Jobs,
-        now: f64,
-    ) -> usize {
-        let Some(postings) = self.visits.get_mut(station) else {
-            return 0;
-        };
-        let before = postings.len();
-        postings.retain(|posting| posting.posted_at >= now || jobs.holds(&posting.offer.id));
-        let retired = before - postings.len();
-        if postings.is_empty() {
-            self.visits.remove(station);
-        }
-        retired
-    }
-
-    /// Take every visit posting off the board that is over at `now`: one
-    /// the player completed or dropped, and one the player does not hold
-    /// whose [`VISIT_EXTRA_OFFER_SECONDS`] passed. A held one stands.
-    /// Gives back the ids that went.
-    pub fn expire_visit_postings(&mut self, jobs: &Jobs, now: f64) -> Vec<JobId> {
-        let mut gone = Vec::new();
-        self.visits.retain(|_, postings| {
-            postings.retain(|posting| {
-                let id = &posting.offer.id;
-                let stands = jobs.holds(id) || (is_open(jobs, id) && posting.remaining(now) > 0.0);
-                if !stands {
-                    gone.push(id.clone());
-                }
-                stands
-            });
-            !postings.is_empty()
-        });
-        gone
     }
 
     /// The slots of `station`'s board, if it has posted.
@@ -898,22 +750,11 @@ impl JobPostings {
             .flatten()
             .flat_map(|slot| slot.offer.item_ids())
             .chain(
-                self.visits
-                    .values()
-                    .flatten()
-                    .flat_map(|posting| posting.offer.item_ids()),
-            )
-            .chain(
                 self.scenario
                     .values()
                     .flatten()
                     .flat_map(|posting| posting.offer.item_ids()),
             )
-    }
-
-    /// Every visit posting, in station order.
-    pub fn each_visit_posting(&self) -> impl Iterator<Item = &VisitPosting> + '_ {
-        self.visits.values().flatten()
     }
 
     /// Refuse a record a Load could not have built: a board with other than
@@ -949,35 +790,6 @@ impl JobPostings {
                 slot.offer.validate()?;
             }
         }
-        for (station, postings) in &self.visits {
-            if postings.is_empty() {
-                return Err(format!("the visit postings of '{station}' are empty"));
-            }
-            for (index, posting) in postings.iter().enumerate() {
-                let id = &posting.offer.id;
-                if id.poster != *station || !matches!(id.source, JobSourceType::Visit { .. }) {
-                    return Err(format!(
-                        "the visit postings of '{station}' hold '{id}', no visit job of it"
-                    ));
-                }
-                if !posting.posted_at.is_finite()
-                    || posting.posted_at < 0.0
-                    || posting.posted_at > clock_seconds
-                {
-                    return Err(format!(
-                        "the visit posting '{id}' is stamped at {} s of play but the clock \
-                         reads {clock_seconds} s",
-                        posting.posted_at
-                    ));
-                }
-                if postings[..index].iter().any(|other| other.offer.id == *id) {
-                    return Err(format!(
-                        "the visit postings of '{station}' hold '{id}' twice"
-                    ));
-                }
-                posting.offer.validate()?;
-            }
-        }
         for (station, postings) in &self.scenario {
             if postings.is_empty() {
                 return Err(format!("the scenario postings of '{station}' are empty"));
@@ -1011,111 +823,63 @@ impl JobPostings {
     }
 }
 
-/// Whether the player neither holds, completed nor dropped the job `id`.
-fn is_open(jobs: &Jobs, id: &JobId) -> bool {
-    !jobs.holds(id) && !jobs.is_completed(id) && !jobs.is_dropped(id)
-}
-
-/// Which kinds a start role's boards lean to. Authored on the start role;
-/// the board draws each slot's kind by the mix's weights ([`JobMixType::weights`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum JobMixType {
-    /// Procurements and supply jobs, no fight: the industrial start.
-    Mining,
-    /// Recoveries off wrecks: the scavenger start.
-    Salvage,
-    /// Supply jobs and procurements with a rare escort: the transport
-    /// start, and a generated scenario that runs with no session.
-    Trade,
-    /// Neutralizes first, then every kind but a supply job: the bounty
-    /// hunter start.
-    Bounty,
-    /// Escorts and neutralizes: the military start.
-    Patrol,
-    /// Neutralizes and recoveries: the pirate start.
-    Raid,
-}
-
-/// The six kinds, for the weighted draw. Public so a board census can name
-/// the kind a slot drew before the starter board draws it again
-/// ([`SlotDraw::kind`]).
+/// The six kinds of runtime jobs that can stand on a board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum JobKindType {
     /// A procurement.
-    Procure,
+    Delivery,
     /// A recovery off a wreck of the field, or off the job's own.
-    Recover,
+    Salvage,
     /// An escort of a hauler.
     Escort,
     /// A distress call.
     Distress,
     /// A neutralize of a hostile hull of the field, or of the job's own
     /// raider.
-    Neutralize,
+    Bounty,
     /// A supply job.
     Supply,
 }
 
 impl JobKindType {
-    /// Every kind, in the order [`JobMixType::weights`] lists them.
+    /// Every board job kind.
     pub const ALL: [Self; 6] = [
-        Self::Procure,
-        Self::Recover,
+        Self::Delivery,
+        Self::Salvage,
         Self::Escort,
         Self::Distress,
-        Self::Neutralize,
+        Self::Bounty,
         Self::Supply,
     ];
 }
 
-/// The kind `pick` lands on among `weights`, in [`JobKindType::ALL`] order:
-/// each kind takes a run of the picks as long as its weight, so a kind of
-/// weight zero takes none. `None` when every weight is zero.
-fn pick_kind(weights: [u32; 6], pick: u32) -> Option<JobKindType> {
-    let total: u32 = weights.iter().sum();
+impl TryFrom<JobKind> for JobKindType {
+    type Error = ();
+
+    fn try_from(kind: JobKind) -> Result<Self, Self::Error> {
+        Ok(match kind {
+            JobKind::Delivery => Self::Delivery,
+            JobKind::Salvage => Self::Salvage,
+            JobKind::Escort => Self::Escort,
+            JobKind::Distress => Self::Distress,
+            JobKind::Bounty => Self::Bounty,
+            JobKind::Supply => Self::Supply,
+            JobKind::OwnStation | JobKind::RaidShips => return Err(()),
+        })
+    }
+}
+
+fn weighted<T>(choices: impl Iterator<Item = (u32, T)> + Clone, pick: u64) -> Option<T> {
+    let total: u64 = choices.clone().map(|(weight, _)| u64::from(weight)).sum();
     let mut at = pick.checked_rem(total)?;
-    for (kind, weight) in JobKindType::ALL.into_iter().zip(weights) {
+    for (weight, choice) in choices {
+        let weight = u64::from(weight);
         if at < weight {
-            return Some(kind);
+            return Some(choice);
         }
         at -= weight;
     }
     unreachable!("the pick is below the weight total")
-}
-
-impl JobMixType {
-    /// Every mix, in declaration order.
-    pub const ALL: [Self; 6] = [
-        Self::Mining,
-        Self::Salvage,
-        Self::Trade,
-        Self::Bounty,
-        Self::Patrol,
-        Self::Raid,
-    ];
-
-    /// The draw weight of each kind, in [`JobKindType`] order: Procure,
-    /// Recover, Escort, Distress, Neutralize, Supply. A kind of weight zero
-    /// is never drawn: an unarmed start's mix holds no fight. Every mix
-    /// keeps a procurement, the one kind any hull with a hold can do.
-    pub const fn weights(self) -> [u32; 6] {
-        match self {
-            JobMixType::Mining => [5, 1, 0, 2, 0, 4],
-            JobMixType::Salvage => [1, 6, 1, 2, 1, 1],
-            JobMixType::Trade => [3, 1, 1, 2, 0, 5],
-            JobMixType::Bounty => [2, 2, 2, 2, 4, 0],
-            JobMixType::Patrol => [2, 0, 4, 1, 3, 2],
-            JobMixType::Raid => [1, 5, 0, 1, 4, 1],
-        }
-    }
-
-    /// Draw a kind off `rng` by this mix's weights.
-    fn draw(self, rng: &mut WyRand) -> JobKindType {
-        let weights = self.weights();
-        let total: u32 = weights.iter().sum();
-        pick_kind(weights, rng.random_range(0..total)).expect("every mix weighs a procurement")
-    }
 }
 
 /// What a job asks the player to do.
@@ -1125,7 +889,7 @@ impl JobMixType {
 pub enum JobType {
     /// Bring `count` of `item` to the posting station. The hand-in takes the
     /// units out of the player's hold; the station consumes them.
-    Procure {
+    Delivery {
         /// The item wanted.
         item: ItemDesignId,
         /// How many units, above zero.
@@ -1140,7 +904,7 @@ pub enum JobType {
     /// sold or jettisoned before it count no more. The wreck stands in the
     /// field when the board posts, or, with none in reach, is the job's own,
     /// which the accept puts in the world ([`Job::spawns_target`]).
-    Recover {
+    Salvage {
         /// The derelict that holds the stack.
         wreck: GeneratedBodyId,
         /// What the wreck is called, for the title.
@@ -1172,10 +936,10 @@ pub enum JobType {
         /// The caller's id.
         caller: GeneratedBodyId,
     },
-    /// Neutralize or destroy the hostile `hull`. The hull stands in the
+    /// Bounty or destroy the hostile `hull`. The hull stands in the
     /// field when the board posts, or, with none in reach, is the job's own
     /// raider, which the accept puts in the world ([`Job::spawns_target`]).
-    Neutralize {
+    Bounty {
         /// The hull's id.
         hull: GeneratedBodyId,
         /// What the hull is called, for the title.
@@ -1203,37 +967,23 @@ impl JobType {
     /// uses its framing verb instead.
     pub const fn label(&self) -> &'static str {
         match self {
-            JobType::Procure { .. } => "Bring",
-            JobType::Recover { .. } => "Recover",
+            JobType::Delivery { .. } => "Bring",
+            JobType::Salvage { .. } => "Recover",
             JobType::Escort { .. } => "Escort",
             JobType::Distress { .. } => "Answer",
-            JobType::Neutralize { .. } => "Neutralize",
+            JobType::Bounty { .. } => "Neutralize",
             JobType::Supply { .. } => "Supply",
         }
     }
 
-    /// The kind's name, which is its variant's: what a scenario event's
-    /// `kind` field carries.
+    /// The kind's name in the UI and in scenario events.
     pub const fn name(&self) -> &'static str {
         match self {
-            JobType::Procure { .. } => "Procure",
-            JobType::Recover { .. } => "Recover",
+            JobType::Delivery { .. } => "Delivery",
+            JobType::Salvage { .. } => "Salvage",
             JobType::Escort { .. } => "Escort",
             JobType::Distress { .. } => "Distress",
-            JobType::Neutralize { .. } => "Neutralize",
-            JobType::Supply { .. } => "Supply",
-        }
-    }
-
-    /// The kind's player-facing name: the Jobs Type cell and the Map job
-    /// tag. It differs from [`JobType::name`], which scenario events key on.
-    pub const fn display_name(&self) -> &'static str {
-        match self {
-            JobType::Procure { .. } => "Delivery",
-            JobType::Recover { .. } => "Salvage",
-            JobType::Escort { .. } => "Escort",
-            JobType::Distress { .. } => "Distress",
-            JobType::Neutralize { .. } => "Bounty",
+            JobType::Bounty { .. } => "Bounty",
             JobType::Supply { .. } => "Supply",
         }
     }
@@ -1241,19 +991,17 @@ impl JobType {
     /// Whether the kind is done at the hand-in by the goods in the hold,
     /// rather than in the world before it.
     pub const fn is_procurement(&self) -> bool {
-        matches!(self, JobType::Procure { .. })
+        matches!(self, JobType::Delivery { .. })
     }
 }
 
 /// How a supply job reads, by the item it asks for: the title, the task and
-/// the verb on the caller's chip. The medkit role item frames a rescue
-/// first, since a medkit files under Repair beside the hull plate; every
-/// other item frames by its category.
+/// the verb on the caller's chip. The authored item category determines the framing.
 ///
 /// Owner decision 2026-11-13.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SupplyFramingType {
-    /// Medkits for an injured crew ([`ItemRoleType::Medkit`]).
+    /// Medkits for an injured crew ([`ItemCategoryType::Medical`]).
     Rescue,
     /// Food for a crew out of it ([`ItemCategoryType::Food`]).
     Resupply,
@@ -1282,18 +1030,15 @@ impl SupplyFramingType {
 
     /// The framing of a supply job that asks for `design`.
     pub fn of(design: &ItemDesign) -> Self {
-        if design.id.as_str() == ItemRoleType::Medkit.id() {
-            return Self::Rescue;
-        }
         match design.category {
+            ItemCategoryType::Medical => Self::Rescue,
             ItemCategoryType::Food => Self::Resupply,
             ItemCategoryType::Ammo => Self::Rearm,
             ItemCategoryType::Repair => Self::Repair,
             ItemCategoryType::Raw
             | ItemCategoryType::Material
             | ItemCategoryType::Parts
-            | ItemCategoryType::Contraband
-            | ItemCategoryType::Research => Self::SupplyRun,
+            | ItemCategoryType::Contraband => Self::SupplyRun,
         }
     }
 
@@ -1337,6 +1082,16 @@ impl SupplyFramingType {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct Job {
+    /// Exact catalog definition, absent for scripted, visiting, and hail jobs.
+    #[cfg_attr(
+        feature = "serde",
+        serde(deserialize_with = "serde::Deserialize::deserialize")
+    )]
+    pub job_id: Option<JobDesignId>,
+    /// Per-unit ask in credits when the board quoted the job's goods.
+    pub item_ask_cr: u32,
+    /// Number of sections on the bounty target at posting.
+    pub target_sections: u32,
     /// Its identity: the poster and what posted it there.
     pub id: JobId,
     /// What it asks.
@@ -1382,7 +1137,7 @@ pub struct JobReward {
 
 impl JobReward {
     /// An authored reward of `cr`: one flat figure, with no goods, range or
-    /// threat term. What a visit profile's job and a scenario's `PostJob`
+    /// threat term. What a scenario's `PostJob`
     /// pay.
     pub const fn flat(cr: u32) -> Self {
         Self {
@@ -1451,8 +1206,8 @@ pub fn job_reward(
     let saturated = |cr: u64| u32::try_from(cr).unwrap_or(u32::MAX);
     let at_ask = |item: &ItemDesignId, count: u32| items.design(item).traded_price().buy_cr(count);
     let (base_cr, goods_cr) = match kind {
-        JobType::Procure { item, count } => (0, at_ask(item, *count).saturating_mul(3) / 2),
-        JobType::Recover { item, count, .. } => (
+        JobType::Delivery { item, count } => (0, at_ask(item, *count).saturating_mul(3) / 2),
+        JobType::Salvage { item, count, .. } => (
             RECOVER_BASE_CR,
             (at_ask(item, *count) / 2).min(u64::from(RECOVER_GOODS_CAP_CR)),
         ),
@@ -1461,7 +1216,7 @@ pub fn job_reward(
         JobType::Supply { item, count, .. } => {
             (SUPPLY_BASE_CR, at_ask(item, *count).saturating_mul(3) / 2)
         }
-        JobType::Neutralize { .. } => (NEUTRALIZE_BASE_CR, 0),
+        JobType::Bounty { .. } => (NEUTRALIZE_BASE_CR, 0),
     };
     JobReward {
         base_cr: scaled(f64::from(base_cr)).saturating_add(fee_cr),
@@ -1472,6 +1227,53 @@ pub fn job_reward(
 }
 
 impl Job {
+    /// Default bindings for formula inputs that have no matching runtime fact.
+    pub fn empty_reward_facts() -> BTreeMap<&'static str, f64> {
+        [
+            "qty",
+            "item_ask_cr",
+            "count",
+            "distance_m",
+            "threat",
+            "target_sections",
+            "cargo_cr",
+            "raiders",
+            "owned_stations",
+            "hulls_taken",
+        ]
+        .into_iter()
+        .map(|name| (name, 0.0))
+        .collect()
+    }
+
+    /// Numeric formula inputs for this job's requested cargo and target.
+    pub fn reward_facts(&self) -> BTreeMap<&'static str, f64> {
+        let qty = match self.kind {
+            JobType::Delivery { count, .. }
+            | JobType::Salvage { count, .. }
+            | JobType::Supply { count, .. } => count,
+            _ => 0,
+        };
+        let (cargo_cr, raiders) = match self.kind {
+            JobType::Escort {
+                cargo_cr, raiders, ..
+            } => (cargo_cr, raiders),
+            _ => (0, 0),
+        };
+        let mut facts = Self::empty_reward_facts();
+        facts.extend([
+            ("qty", f64::from(qty)),
+            ("item_ask_cr", f64::from(self.item_ask_cr)),
+            ("count", 1.0),
+            ("distance_m", f64::from(self.leg_m)),
+            ("threat", f64::from(self.threat)),
+            ("target_sections", f64::from(self.target_sections)),
+            ("cargo_cr", f64::from(cargo_cr)),
+            ("raiders", f64::from(raiders)),
+        ]);
+        facts
+    }
+
     /// The body that posted the job: a station, or the hull that hailed.
     pub fn posted_by(&self) -> &GeneratedBodyId {
         &self.id.poster
@@ -1490,8 +1292,8 @@ impl Job {
                 .map_or_else(|| item.to_string(), |design| design.name.clone())
         };
         match &self.kind {
-            JobType::Procure { item, count } => format!("Bring {count} {}", item_name(item)),
-            JobType::Recover {
+            JobType::Delivery { item, count } => format!("Bring {count} {}", item_name(item)),
+            JobType::Salvage {
                 wreck_name,
                 item,
                 count,
@@ -1501,7 +1303,7 @@ impl Job {
                 format!("Escort a hauler carrying {}", cr_text(*cargo_cr))
             }
             JobType::Distress { .. } => "Answer a distress call".to_string(),
-            JobType::Neutralize { hull_name, .. } => format!("Neutralize {hull_name}"),
+            JobType::Bounty { hull_name, .. } => format!("Neutralize {hull_name}"),
             JobType::Supply { item, count, .. } => {
                 supply_framing(item, items).title(*count, &item_name(item))
             }
@@ -1514,11 +1316,11 @@ impl Job {
     pub fn verb(&self, items: &GameItems) -> &'static str {
         match &self.kind {
             JobType::Supply { item, .. } => supply_framing(item, items).verb(),
-            JobType::Procure { .. }
-            | JobType::Recover { .. }
+            JobType::Delivery { .. }
+            | JobType::Salvage { .. }
             | JobType::Escort { .. }
             | JobType::Distress { .. }
-            | JobType::Neutralize { .. } => self.kind.label(),
+            | JobType::Bounty { .. } => self.kind.label(),
         }
     }
 
@@ -1533,10 +1335,10 @@ impl Job {
                 .map_or_else(|| item.to_string(), |design| design.name.clone())
         };
         match &self.kind {
-            JobType::Procure { item, count } => {
+            JobType::Delivery { item, count } => {
                 format!("Bring {count} {} in your cargo.", item_name(item))
             }
-            JobType::Recover {
+            JobType::Salvage {
                 wreck_name,
                 item,
                 count,
@@ -1550,7 +1352,7 @@ impl Job {
                 "Stay within 1 km of the hauler until it arrives.".to_string()
             }
             JobType::Distress { .. } => "Dock with the stranded caller.".to_string(),
-            JobType::Neutralize { hull_name, .. } => {
+            JobType::Bounty { hull_name, .. } => {
                 format!("Find {hull_name} and neutralize or destroy it.")
             }
             JobType::Supply { item, count, .. } => {
@@ -1562,10 +1364,10 @@ impl Job {
     /// Every item id the job names.
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
         match &self.kind {
-            JobType::Procure { item, .. }
-            | JobType::Recover { item, .. }
+            JobType::Delivery { item, .. }
+            | JobType::Salvage { item, .. }
             | JobType::Supply { item, .. } => Some(item),
-            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Neutralize { .. } => None,
+            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Bounty { .. } => None,
         }
         .into_iter()
     }
@@ -1574,11 +1376,11 @@ impl Job {
     /// procurement: the wreck, the hauler, the caller or the hull.
     pub fn located_body(&self) -> Option<&GeneratedBodyId> {
         match &self.kind {
-            JobType::Procure { .. } => None,
-            JobType::Recover { wreck, .. } => Some(wreck),
+            JobType::Delivery { .. } => None,
+            JobType::Salvage { wreck, .. } => Some(wreck),
             JobType::Escort { hauler, .. } => Some(hauler),
             JobType::Distress { caller } | JobType::Supply { caller, .. } => Some(caller),
-            JobType::Neutralize { hull, .. } => Some(hull),
+            JobType::Bounty { hull, .. } => Some(hull),
         }
     }
 
@@ -1602,9 +1404,9 @@ impl Job {
             return false;
         }
         match &self.kind {
-            JobType::Recover { wreck, .. } => *wreck == self.id.spawned_body("wreck", 0),
-            JobType::Neutralize { hull, .. } => *hull == self.id.spawned_body("raider", 0),
-            JobType::Procure { .. }
+            JobType::Salvage { wreck, .. } => *wreck == self.id.spawned_body("wreck", 0),
+            JobType::Bounty { hull, .. } => *hull == self.id.spawned_body("raider", 0),
+            JobType::Delivery { .. }
             | JobType::Escort { .. }
             | JobType::Distress { .. }
             | JobType::Supply { .. } => false,
@@ -1627,14 +1429,14 @@ impl Job {
                 .chain(self.raider_ids())
                 .collect(),
             JobType::Distress { caller } | JobType::Supply { caller, .. } => vec![caller.clone()],
-            JobType::Recover { wreck: target, .. } | JobType::Neutralize { hull: target, .. } => {
+            JobType::Salvage { wreck: target, .. } | JobType::Bounty { hull: target, .. } => {
                 if self.spawns_target() {
                     vec![target.clone()]
                 } else {
                     Vec::new()
                 }
             }
-            JobType::Procure { .. } => Vec::new(),
+            JobType::Delivery { .. } => Vec::new(),
         }
     }
 
@@ -1650,13 +1452,6 @@ impl Job {
                 return Err(format!(
                     "the job '{}' holds slot {slot}, past the {JOBS_PER_BOARD} a board posts",
                     self.id
-                ));
-            }
-            JobSourceType::Visit { .. } if !self.kind.is_procurement() => {
-                return Err(format!(
-                    "the visit job '{}' is a {}, not a procurement",
-                    self.id,
-                    self.kind.label()
                 ));
             }
             JobSourceType::Scenario { .. } if !self.kind.is_procurement() => {
@@ -1683,7 +1478,6 @@ impl Job {
                 ));
             }
             JobSourceType::Slot { .. }
-            | JobSourceType::Visit { .. }
             | JobSourceType::Scenario { .. }
             | JobSourceType::Hail { .. } => {}
         }
@@ -1706,7 +1500,7 @@ impl Job {
             }
         };
         match &self.kind {
-            JobType::Procure { item, count } | JobType::Recover { item, count, .. } => {
+            JobType::Delivery { item, count } | JobType::Salvage { item, count, .. } => {
                 if *count == 0 {
                     return Err(format!("the job '{}' asks for 0 of '{item}'", self.id));
                 }
@@ -1759,7 +1553,7 @@ impl Job {
                     ));
                 }
             }
-            JobType::Neutralize { .. } => {}
+            JobType::Bounty { .. } => {}
         }
         Ok(())
     }
@@ -1778,8 +1572,8 @@ fn supply_framing(item: &ItemDesignId, items: &GameItems) -> SupplyFramingType {
 pub fn job_title(job: &Job, items: Option<&GameItems>) -> String {
     items.map_or_else(
         || match &job.kind {
-            JobType::Procure { item, count } => format!("Bring {count} {item}"),
-            JobType::Recover {
+            JobType::Delivery { item, count } => format!("Bring {count} {item}"),
+            JobType::Salvage {
                 wreck_name,
                 item,
                 count,
@@ -1787,7 +1581,7 @@ pub fn job_title(job: &Job, items: Option<&GameItems>) -> String {
             } => format!("Recover {count} {item} from {wreck_name}"),
             JobType::Escort { .. }
             | JobType::Distress { .. }
-            | JobType::Neutralize { .. }
+            | JobType::Bounty { .. }
             | JobType::Supply { .. } => job.title(&GameItems::default()),
         },
         |items| job.title(items),
@@ -2122,13 +1916,13 @@ impl Jobs {
             return false;
         }
         match &job.kind {
-            JobType::Procure { .. } | JobType::Recover { .. } => {
+            JobType::Delivery { .. } | JobType::Salvage { .. } => {
                 let (have, need) = self.progress(job, hold);
                 have >= need
             }
             JobType::Escort { .. }
             | JobType::Distress { .. }
-            | JobType::Neutralize { .. }
+            | JobType::Bounty { .. }
             | JobType::Supply { .. } => self.is_done(&job.id),
         }
     }
@@ -2177,7 +1971,7 @@ impl Jobs {
             .job(id)
             .unwrap_or_else(|| panic!("Jobs marks '{id}' done, which is not held"));
         assert!(
-            !matches!(job.kind, JobType::Procure { .. } | JobType::Recover { .. }),
+            !matches!(job.kind, JobType::Delivery { .. } | JobType::Salvage { .. }),
             "Jobs marks the item job '{id}' done: its hold makes it ready"
         );
         assert!(!self.is_done(id), "Jobs marks '{id}' done twice");
@@ -2242,7 +2036,7 @@ impl Jobs {
     pub fn count_wreck_transfer(&mut self, id: &JobId, transfer: ItemTransferType, units: u32) {
         assert!(
             self.job(id)
-                .is_some_and(|job| matches!(job.kind, JobType::Recover { .. })),
+                .is_some_and(|job| matches!(job.kind, JobType::Salvage { .. })),
             "Jobs counts a wreck transfer for '{id}', which is not a held recovery"
         );
         let taken = self.taken.get(id).copied().unwrap_or(0);
@@ -2267,7 +2061,7 @@ impl Jobs {
     /// wreck ([`Jobs::taken`]) that `hold` still carries, at most the
     /// stack. Zero for an offer and for every other kind.
     pub fn recovered(&self, job: &Job, hold: Option<&ShipInventory>) -> u32 {
-        let JobType::Recover { item, count, .. } = &job.kind else {
+        let JobType::Salvage { item, count, .. } = &job.kind else {
             return 0;
         };
         let held = hold.map_or(0, |hold| hold.count(item));
@@ -2283,12 +2077,12 @@ impl Jobs {
     pub fn progress(&self, job: &Job, hold: Option<&ShipInventory>) -> (u32, u32) {
         let done = self.is_done(&job.id);
         match &job.kind {
-            JobType::Procure { item, count } | JobType::Supply { item, count, .. } => {
+            JobType::Delivery { item, count } | JobType::Supply { item, count, .. } => {
                 let have = hold.map_or(0, |hold| hold.count(item)).min(*count);
                 (if done { *count } else { have }, *count)
             }
-            JobType::Recover { count, .. } => (self.recovered(job, hold), *count),
-            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Neutralize { .. } => {
+            JobType::Salvage { count, .. } => (self.recovered(job, hold), *count),
+            JobType::Escort { .. } | JobType::Distress { .. } | JobType::Bounty { .. } => {
                 (u32::from(done), 1)
             }
         }
@@ -2379,7 +2173,7 @@ impl Jobs {
         for (id, taken) in &self.taken {
             let recovery = self
                 .job(id)
-                .is_some_and(|job| matches!(job.kind, JobType::Recover { .. }));
+                .is_some_and(|job| matches!(job.kind, JobType::Salvage { .. }));
             if !recovery {
                 return Err(format!(
                     "the jobs count units taken for '{id}', which is no held recovery"
@@ -2442,6 +2236,8 @@ pub struct JobHull {
     /// Its live weapon sections: turrets, torpedo bays and railguns. The
     /// threat of a neutralize that names it; an unarmed hull counts zero.
     pub weapons: u32,
+    /// Number of live sections on the target.
+    pub sections: u32,
 }
 
 /// What stands around a station when its board posts: the located bodies
@@ -2511,6 +2307,10 @@ pub struct JobSpawns<'a> {
     /// The open world answers false when every draw of the leg would put a
     /// body outside a bounded world's extent.
     pub leg_fits: &'a dyn Fn(&Job) -> bool,
+    /// Section count of the generated bounty target on this slot.
+    pub raider_sections: &'a dyn Fn(&JobId) -> u32,
+    /// Station ask quote per unit of the requested goods.
+    pub item_ask_cr: &'a dyn Fn(&ItemDesign) -> u32,
 }
 
 /// The offers the slots `ids` of one station's board post in the world of
@@ -2539,37 +2339,23 @@ pub struct JobSpawns<'a> {
 /// [`supply_count`] units. An escort, a distress call and a supply job draw
 /// their leg ([`ESCORT_LEG_M`] for an escort, [`JOB_LEG_M`] for the other
 /// two); a recovery and a neutralize of the field read theirs off the body.
-/// Every offer is priced by [`job_reward`] on a drawn fee of one to
-/// [`FEE_STEPS`] times [`FEE_STEP_CR`]. A supply job drawn with an empty
-/// pool posts a procurement instead, and so does an offer whose leg
-/// `spawns` says cannot be laid ([`JobSpawns::leg_fits`]); a wreck or a hull
-/// is named once per board.
+/// Eligible authored definitions are drawn by weight. An unavailable target or
+/// cargo request is skipped, never substituted under the same ID. A starter
+/// board prefers jobs its hull can do and may reduce a delivery without an
+/// authored quantity range to fit its hold. A return value with no offers
+/// means the board could not fill this set of slots.
 ///
-/// Each slot's draws come off its own `WyRand`, seeded from the world seed,
-/// the station id, the slot and its posting, in a fixed number, so the same
-/// inputs draw the same offers in every process, and a renewed slot draws
-/// afresh. A catalog with no item of the wanted categories draws from every
-/// item that is not contraband. A reward past a credit balance saturates.
-///
-/// `fitted` is the hull every one of these offers must fit
-/// ([`plan_job_hull_fit`]), `None` when no hull is asked for: the starter
-/// board passes the player's. A slot whose drawn offer that hull cannot do
-/// draws again: one more number of the slot's own stream picks, by the
-/// mix's weights, among the kinds whose offer on this slot the hull can do.
-/// A procurement the hold cannot take whole is cut to a stack it takes
-/// ([`cut_procurement`]); only that offer may repeat an asked item or leave
-/// the wanted categories. A hull that can do no kind of the mix keeps the
-/// draw.
+/// Every posted offer locks its reward formula to the quoted cargo and target
+/// facts. Hand-in pays that quote. The slot's deterministic random stream is
+/// keyed by the world seed, station, slot and posting number.
 ///
 /// # Panics
 ///
-/// When `ids` is empty, spans stations, repeats a slot or names one past
-/// the board, when the catalog is empty or holds contraband alone: a board
-/// always has an item to ask for; and when `spawns` gives a wreck an empty
-/// hold: every generated hull carries goods.
+/// If `ids` are empty or do not refer to distinct slots of one board, or the
+/// loaded catalog contains an invalid formula.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one pure draw: the seed, the slots, the cell, the poster's advancement, the catalog, the mix, the field, the spawned targets, the standing offers and the fitted hull"
+    reason = "one pure draw: the seed, the slots, the cell, the poster's advancement, the item and job catalogs, the field, the spawned targets, the standing offers and the fitted hull"
 )]
 pub fn station_job_offers(
     seed: u32,
@@ -2577,11 +2363,12 @@ pub fn station_job_offers(
     clusters: &[ClusterType],
     advancement: f32,
     items: &GameItems,
-    mix: JobMixType,
+    designs: &GameJobDesigns,
     field: &JobField,
     spawns: &JobSpawns<'_>,
     standing: &[Job],
     fitted: Option<JobHullFit>,
+    player: JobHullFit,
 ) -> Vec<Job> {
     let station = &ids
         .first()
@@ -2600,13 +2387,23 @@ pub fn station_job_offers(
             "station_job_offers: '{id}' is not a slot of its own on the board of '{station}'"
         );
     }
+    let eligible: Vec<_> = designs
+        .0
+        .values()
+        .filter(|design| {
+            design.weight > 0 && !design.kind.is_milestone() && design.matches_player(player)
+        })
+        .collect();
+    if eligible.is_empty() {
+        return Vec::new();
+    }
     let wanted = wanted_categories(clusters);
     let standing_items: Vec<&ItemDesignId> = standing.iter().flat_map(Job::item_ids).collect();
     let standing_bodies: Vec<&GeneratedBodyId> =
         standing.iter().filter_map(Job::located_body).collect();
     let mut pool: Vec<&ItemDesignId> = items
         .iter()
-        .filter(|design| wanted.contains(&design.category))
+        .filter(|design| wanted.contains(&design.category) && market_deals_in(design, true))
         .map(|design| &design.id)
         .collect();
     if pool.is_empty() {
@@ -2618,23 +2415,12 @@ pub fn station_job_offers(
             .map(|design| &design.id)
             .collect();
     }
-    assert!(
-        !pool.is_empty(),
-        "station_job_offers: '{station}' draws from an empty catalog"
-    );
-    let unasked: Vec<&ItemDesignId> = pool
-        .iter()
-        .copied()
-        .filter(|item| !standing_items.contains(item))
-        .collect();
-    if !unasked.is_empty() {
-        pool = unasked;
-    }
     let mut board = BoardPool {
         items,
         advancement,
         spawns,
         pool,
+        standing_items,
         wrecks: field
             .wrecks
             .iter()
@@ -2653,41 +2439,78 @@ pub fn station_job_offers(
             .iter()
             .filter(|job| job.spawns_target())
             .filter_map(|job| match job.kind {
-                JobType::Recover { .. } => Some((JobKindType::Recover, job.leg_m)),
-                JobType::Neutralize { .. } => Some((JobKindType::Neutralize, job.leg_m)),
-                JobType::Procure { .. }
+                JobType::Salvage { .. } => Some((JobKindType::Salvage, job.leg_m)),
+                JobType::Bounty { .. } => Some((JobKindType::Bounty, job.leg_m)),
+                JobType::Delivery { .. }
                 | JobType::Escort { .. }
                 | JobType::Distress { .. }
                 | JobType::Supply { .. } => None,
             })
             .collect(),
     };
-    ids.iter()
-        .map(|id| {
-            let draw = SlotDraw::of(seed, id, mix, advancement);
-            let drawn = board.posting(id, draw, draw.kind).unwrap_or_else(|| {
-                board
-                    .posting(id, draw, JobKindType::Procure)
-                    .expect("a procurement always posts")
-            });
-            let (posting, taken) = match fitted {
-                Some(fit) if hull_fit(&drawn.0.kind, items, fit).is_err() => {
-                    board.redraw(id, draw, mix, fit).unwrap_or(drawn)
-                }
-                _ => drawn,
-            };
-            let job = posting.job(id.clone(), draw.fee, advancement, items);
-            if job.spawned_bodies().is_empty() || (spawns.leg_fits)(&job) {
-                board.take(taken);
-                return job;
+    let mut offers = Vec::new();
+    for id in ids {
+        let draw = SlotDraw::of(
+            seed,
+            id,
+            advancement,
+            eligible.iter().map(|design| u64::from(design.weight)).sum(),
+        );
+        let mut choices = eligible.clone();
+        let mut pick = draw.selection;
+        let mut redraw = WyRand::from_seed(
+            (u64::from(draw.pick) << 32 | u64::from(draw.leg_pick)).to_le_bytes(),
+        );
+        let mut offer = None;
+        while let Some(index) = weighted(
+            choices
+                .iter()
+                .enumerate()
+                .map(|(index, design)| (design.weight, index)),
+            pick,
+        ) {
+            let design = choices.remove(index);
+            let remaining: u64 = choices.iter().map(|design| u64::from(design.weight)).sum();
+            if remaining > 0 {
+                pick = redraw.random_range(0..remaining);
             }
-            let (posting, taken) = board
-                .posting(id, draw, JobKindType::Procure)
-                .expect("a procurement always posts");
-            board.take(taken);
-            posting.job(id.clone(), draw.fee, advancement, items)
-        })
-        .collect()
+            let kind = JobKindType::try_from(design.kind).expect("milestones were excluded");
+            let Some((mut posting, taken)) = board.posting(id, draw, kind, design) else {
+                continue;
+            };
+            if let Some(fit) = fitted {
+                if design.qty.is_none() {
+                    if let JobType::Delivery { item, count } = &mut posting.kind {
+                        let capacity = fit.hold_capacity_g / items.design(item).mass_g.max(1);
+                        if capacity > 0 {
+                            *count = (*count).min(capacity);
+                        }
+                    }
+                }
+            }
+            let job = posting.authored_job(id.clone(), design, spawns, items);
+            if !job.spawned_bodies().is_empty() && !(spawns.leg_fits)(&job) {
+                continue;
+            }
+            if fitted.is_none_or(|fit| hull_fit(&job.kind, items, fit).is_ok()) {
+                offer = Some((job, taken));
+                break;
+            }
+            if offer.is_none() {
+                offer = Some((job, taken));
+            }
+        }
+        let Some((job, taken)) = offer else {
+            return Vec::new();
+        };
+        board.standing_items.extend(
+            job.item_ids()
+                .filter_map(|item| items.get(item).map(|design| &design.id)),
+        );
+        board.take(taken);
+        offers.push(job);
+    }
+    offers
 }
 
 /// What one board's slots draw from, in slot order: the items no offer of
@@ -2699,6 +2522,7 @@ struct BoardPool<'a> {
     advancement: f32,
     spawns: &'a JobSpawns<'a>,
     pool: Vec<&'a ItemDesignId>,
+    standing_items: Vec<&'a ItemDesignId>,
     wrecks: Vec<&'a JobWreck>,
     hostiles: Vec<&'a JobHull>,
     supplies: Vec<&'a ItemDesign>,
@@ -2717,8 +2541,6 @@ enum TakenType {
     Nothing,
     /// The leg of an own target of this kind, in meters.
     OwnLeg(JobKindType, u32),
-    /// The item at this place of the pool.
-    Item(usize),
     /// The wreck at this place of the field's wrecks.
     Wreck(usize),
     /// The hull at this place of the field's hostiles.
@@ -2734,62 +2556,103 @@ impl<'a> BoardPool<'a> {
         id: &JobId,
         draw: SlotDraw,
         kind: JobKindType,
+        design: &JobDesign,
     ) -> Option<(Posting, TakenType)> {
         let pick = draw.pick as usize;
         Some(match kind {
-            JobKindType::Procure => {
-                let at = pick % self.pool.len();
-                let taken = if self.pool.len() > 1 {
-                    TakenType::Item(at)
+            JobKindType::Delivery => {
+                let matches = |item: &ItemDesignId| design.matches_item(self.items.design(item));
+                let mut pool: Vec<_> = if design.items.is_empty() && design.item_category.is_none()
+                {
+                    self.pool
+                        .iter()
+                        .copied()
+                        .filter(|item| matches(item))
+                        .collect()
                 } else {
-                    TakenType::Nothing
+                    self.items
+                        .iter()
+                        .filter(|item| market_deals_in(item, true) && matches(&item.id))
+                        .map(|item| &item.id)
+                        .collect()
                 };
-                let item = self.pool[at];
-                let count = procure_count(self.items.design(item), draw.count);
-                (procurement(item, count), taken)
-            }
-            JobKindType::Recover if self.wrecks.is_empty() => {
-                let stacks = (self.spawns.wreck_hold)(id);
-                let stacks: Vec<&(ItemDesignId, u32)> =
-                    stacks.iter().filter(|(_, count)| *count > 0).collect();
-                assert!(
-                    !stacks.is_empty(),
-                    "station_job_offers: the own wreck of '{id}' holds nothing"
-                );
-                let (item, count) = stacks[(draw.pick / 7) as usize % stacks.len()].clone();
-                let leg_m = self.own_leg_m(kind, draw, JOB_LEG_M);
-                let posting = Posting {
-                    kind: JobType::Recover {
-                        wreck: id.spawned_body("wreck", 0),
-                        wreck_name: self.spawns.wreck_name.clone(),
-                        item,
-                        count,
-                    },
-                    leg_m,
-                    threat: 0,
-                };
-                (posting, TakenType::OwnLeg(kind, leg_m))
-            }
-            JobKindType::Recover => {
-                let at = pick % self.wrecks.len();
-                let wreck = self.wrecks[at];
-                let stacks: Vec<&(ItemDesignId, u32)> = wreck
-                    .stacks
+                if pool.is_empty() {
+                    return None;
+                }
+                let unasked: Vec<_> = pool
                     .iter()
-                    .filter(|(_, count)| *count > 0)
+                    .copied()
+                    .filter(|item| !self.standing_items.contains(item))
                     .collect();
-                let (item, count) = stacks[(draw.pick / 7) as usize % stacks.len()].clone();
-                let posting = Posting {
-                    kind: JobType::Recover {
-                        wreck: wreck.id.clone(),
-                        wreck_name: wreck.name.clone(),
-                        item,
-                        count,
-                    },
-                    leg_m: wreck.leg_m,
-                    threat: 0,
+                if !unasked.is_empty() {
+                    pool = unasked;
+                }
+                let item = pool[pick % pool.len()];
+                let count = design.quantity(
+                    draw.pick,
+                    procure_count(self.items.design(item), draw.count),
+                );
+                (procurement(item, count), TakenType::Nothing)
+            }
+            JobKindType::Salvage => {
+                let eligible_stack = |(item, count): &(ItemDesignId, u32)| {
+                    *count > 0
+                        && self
+                            .items
+                            .get(item)
+                            .is_some_and(|item| item.is_traded() && design.matches_item(item))
                 };
-                (posting, TakenType::Wreck(at))
+                let wrecks: Vec<_> = self
+                    .wrecks
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, wreck)| wreck.stacks.iter().any(eligible_stack))
+                    .collect();
+                let own_stacks;
+                let (wreck, wreck_name, stacks, leg_m, taken) = if wrecks.is_empty() {
+                    own_stacks = (self.spawns.wreck_hold)(id);
+                    let leg_m = self.own_leg_m(kind, draw, JOB_LEG_M);
+                    (
+                        id.spawned_body("wreck", 0),
+                        self.spawns.wreck_name.clone(),
+                        &own_stacks,
+                        leg_m,
+                        TakenType::OwnLeg(kind, leg_m),
+                    )
+                } else {
+                    let (at, wreck) = wrecks[pick % wrecks.len()];
+                    (
+                        wreck.id.clone(),
+                        wreck.name.clone(),
+                        &wreck.stacks,
+                        wreck.leg_m,
+                        TakenType::Wreck(at),
+                    )
+                };
+                let stacks: Vec<_> = stacks
+                    .iter()
+                    .filter(|stack| eligible_stack(stack))
+                    .filter(|(_, count)| design.qty.is_none_or(|qty| u64::from(*count) >= qty.min))
+                    .collect();
+                if stacks.is_empty() {
+                    return None;
+                }
+                let (item, available) = stacks[(draw.pick / 7) as usize % stacks.len()];
+                let count = design.quantity(draw.pick, *available).min(*available);
+                (
+                    Posting {
+                        target_sections: 0,
+                        kind: JobType::Salvage {
+                            wreck,
+                            wreck_name,
+                            item: item.clone(),
+                            count,
+                        },
+                        leg_m,
+                        threat: 0,
+                    },
+                    taken,
+                )
             }
             JobKindType::Escort => (
                 escort_posting(id, draw, self.advancement),
@@ -2797,15 +2660,29 @@ impl<'a> BoardPool<'a> {
             ),
             JobKindType::Distress => (distress_posting(id, draw), TakenType::Nothing),
             JobKindType::Supply => {
-                if self.supplies.is_empty() {
+                let supplies: Vec<_> = self
+                    .supplies
+                    .iter()
+                    .copied()
+                    .filter(|item| design.matches_item(item))
+                    .collect();
+                if supplies.is_empty() {
                     return None;
                 }
-                (supply_posting(id, draw, &self.supplies), TakenType::Nothing)
+                let mut posting = supply_posting(id, draw, &supplies);
+                if let JobType::Supply { item, count, .. } = &mut posting.kind {
+                    *count = design.quantity(draw.pick, *count);
+                    if self.items.design(item).stack_mass_g(*count) > u64::from(SUPPLY_MASS_CAP_G) {
+                        return None;
+                    }
+                }
+                (posting, TakenType::Nothing)
             }
-            JobKindType::Neutralize if self.hostiles.is_empty() => {
+            JobKindType::Bounty if self.hostiles.is_empty() => {
                 let leg_m = self.own_leg_m(kind, draw, NEUTRALIZE_LEG_M);
                 let posting = Posting {
-                    kind: JobType::Neutralize {
+                    target_sections: 0,
+                    kind: JobType::Bounty {
                         hull: id.spawned_body("raider", 0),
                         hull_name: self.spawns.raider_name.clone(),
                     },
@@ -2814,11 +2691,12 @@ impl<'a> BoardPool<'a> {
                 };
                 (posting, TakenType::OwnLeg(kind, leg_m))
             }
-            JobKindType::Neutralize => {
+            JobKindType::Bounty => {
                 let at = pick % self.hostiles.len();
                 let hull = self.hostiles[at];
                 let posting = Posting {
-                    kind: JobType::Neutralize {
+                    target_sections: hull.sections,
+                    kind: JobType::Bounty {
                         hull: hull.id.clone(),
                         hull_name: hull.name.clone(),
                     },
@@ -2847,52 +2725,11 @@ impl<'a> BoardPool<'a> {
         free[draw.leg_pick as usize % free.len()]
     }
 
-    /// What the slot `id` posts in place of a drawn offer a hull of `fit`
-    /// cannot do: the number `draw` keeps for it picks, by the weights of
-    /// `mix`, among the kinds whose offer on this slot the hull can do. A
-    /// procurement the hold cannot take whole stands in as its cut
-    /// ([`cut_procurement`]). `None` for a hull that can do no kind of the
-    /// mix.
-    fn redraw(
-        &self,
-        id: &JobId,
-        draw: SlotDraw,
-        mix: JobMixType,
-        fit: JobHullFit,
-    ) -> Option<(Posting, TakenType)> {
-        let fits =
-            |posting: &(Posting, TakenType)| hull_fit(&posting.0.kind, self.items, fit).is_ok();
-        let mut weights = mix.weights();
-        let mut postings: [Option<(Posting, TakenType)>; 6] = Default::default();
-        for (at, kind) in JobKindType::ALL.into_iter().enumerate() {
-            if weights[at] == 0 {
-                continue;
-            }
-            let mut posting = self.posting(id, draw, kind).filter(fits);
-            if posting.is_none() && kind == JobKindType::Procure {
-                posting = cut_procurement(draw, &self.pool, self.items, fit);
-            }
-            if posting.is_none() {
-                weights[at] = 0;
-            }
-            postings[at] = posting;
-        }
-        let kind = pick_kind(weights, draw.redraw)?;
-        postings[JobKindType::ALL
-            .iter()
-            .position(|other| *other == kind)
-            .expect("ALL lists every kind")]
-        .take()
-    }
-
     /// Take what a posted offer named out of the pool.
     fn take(&mut self, taken: TakenType) {
         match taken {
             TakenType::Nothing => {}
             TakenType::OwnLeg(kind, leg_m) => self.own_legs.push((kind, leg_m)),
-            TakenType::Item(at) => {
-                self.pool.swap_remove(at);
-            }
             TakenType::Wreck(at) => {
                 self.wrecks.swap_remove(at);
             }
@@ -2907,45 +2744,55 @@ impl<'a> BoardPool<'a> {
 /// facts the reward reads.
 #[derive(Debug, PartialEq, Eq)]
 struct Posting {
+    target_sections: u32,
     kind: JobType,
     leg_m: u32,
     threat: u32,
 }
 
 impl Posting {
-    /// The job the slot `id` posts for this, handed in at its poster and
-    /// priced by [`job_reward`] on the drawn `fee_cr` at the poster's
-    /// `advancement`.
-    fn job(self, id: JobId, fee_cr: u32, advancement: f32, items: &GameItems) -> Job {
-        let reward = job_reward(
-            &self.kind,
-            self.leg_m,
-            self.threat,
-            advancement,
-            fee_cr,
-            items,
-        );
-        Job {
+    fn authored_job(
+        self,
+        id: JobId,
+        design: &JobDesign,
+        spawns: &JobSpawns<'_>,
+        items: &GameItems,
+    ) -> Job {
+        let mut job = Job {
+            job_id: Some(design.id.clone()),
+            target_sections: self.target_sections,
+            item_ask_cr: 0,
             target: id.poster.clone(),
             id,
             kind: self.kind,
             leg_m: self.leg_m,
             threat: self.threat,
-            reward,
+            reward: JobReward::flat(1),
+        };
+        if matches!(job.kind, JobType::Bounty { .. }) && job.spawns_target() {
+            job.target_sections = (spawns.raider_sections)(&job.id);
         }
+        let item_ask_cr = job
+            .item_ids()
+            .next()
+            .map_or(0, |item| (spawns.item_ask_cr)(items.design(item)));
+        job.item_ask_cr = item_ask_cr;
+        let facts = job.reward_facts();
+        job.reward = JobReward::flat(
+            design
+                .reward(&facts)
+                .unwrap_or_else(|error| panic!("job '{}': {error}", design.id)),
+        );
+        job
     }
 }
 
 /// One slot's draws: a fixed number off the slot's own `WyRand`, whatever
 /// the kind decides, so the same slot reads the same numbers every time.
 ///
-/// Public with its kind alone, so a board census can read what a slot drew
-/// before the starter board draws it again ([`station_job_offers`]).
 #[derive(Clone, Copy, Debug)]
-pub struct SlotDraw {
-    /// The kind the mix drew, before the starter board's second draw.
-    pub kind: JobKindType,
-    fee: u32,
+struct SlotDraw {
+    selection: u64,
     pick: u32,
     count: u32,
     cargo_cr: u32,
@@ -2953,20 +2800,17 @@ pub struct SlotDraw {
     /// Picks the leg of an escort, a distress call, a supply job and a
     /// recovery's or a neutralize's own target ([`leg_m`](Self::leg_m)).
     leg_pick: u32,
-    /// Picks the kind a starter board posts in place of one the hull cannot
-    /// do ([`BoardPool::redraw`]).
-    redraw: u32,
 }
 
 impl SlotDraw {
-    /// The draws of the slot job `id` on a world of `seed` under `mix`, at a
+    /// The draws of the slot job `id` on a world of `seed`, at a
     /// station whose civilization has `advancement`. A new draw goes last,
     /// so the draws before it keep their numbers.
     ///
     /// # Panics
     ///
     /// When `id` is not a slot id.
-    pub fn of(seed: u32, id: &JobId, mix: JobMixType, advancement: f32) -> Self {
+    fn of(seed: u32, id: &JobId, advancement: f32, weight: u64) -> Self {
         let (slot, posting) = id.slot_posting().expect("checked by the caller: a slot id");
         let key = Fnv64::new()
             .write(&seed.to_le_bytes())
@@ -2977,14 +2821,16 @@ impl SlotDraw {
             .finish();
         let mut rng = WyRand::from_seed(key.to_le_bytes());
         Self {
-            kind: mix.draw(&mut rng),
-            fee: draw_job_fee(&mut rng),
+            selection: if let Ok(weight) = u32::try_from(weight) {
+                u64::from(rng.random_range(0..weight))
+            } else {
+                rng.random_range(0..weight)
+            },
             pick: rng.random_range(0..u32::MAX),
             count: draw_supply_count(&mut rng),
             cargo_cr: rng.random_range(ESCORT_CARGO_CR.0..=ESCORT_CARGO_CR.1),
             raiders: draw_escort_raiders(advancement, &mut rng),
             leg_pick: rng.random_range(0..u32::MAX),
-            redraw: rng.random_range(0..u32::MAX),
         }
     }
 
@@ -3017,18 +2863,19 @@ fn procure_count(design: &ItemDesign, drawn: u32) -> u32 {
         ItemCategoryType::Raw => drawn.saturating_mul(RAW_PROCURE_LOT),
         ItemCategoryType::Material
         | ItemCategoryType::Food
+        | ItemCategoryType::Medical
         | ItemCategoryType::Ammo
         | ItemCategoryType::Repair
         | ItemCategoryType::Parts
-        | ItemCategoryType::Contraband
-        | ItemCategoryType::Research => drawn,
+        | ItemCategoryType::Contraband => drawn,
     }
 }
 
 /// A procurement of `count` units of `item`: no leg, no threat.
 fn procurement(item: &ItemDesignId, count: u32) -> Posting {
     Posting {
-        kind: JobType::Procure {
+        target_sections: 0,
+        kind: JobType::Delivery {
             item: item.clone(),
             count,
         },
@@ -3043,6 +2890,7 @@ fn procurement(item: &ItemDesignId, count: u32) -> Posting {
 /// its threat ([`escort_raider_weapons`]).
 fn escort_posting(id: &JobId, draw: SlotDraw, advancement: f32) -> Posting {
     Posting {
+        target_sections: 0,
         kind: JobType::Escort {
             hauler: id.spawned_body("hauler", 0),
             cargo_cr: draw.cargo_cr,
@@ -3057,6 +2905,7 @@ fn escort_posting(id: &JobId, draw: SlotDraw, advancement: f32) -> Posting {
 /// drawn leg.
 fn distress_posting(id: &JobId, draw: SlotDraw) -> Posting {
     Posting {
+        target_sections: 0,
         kind: JobType::Distress {
             caller: id.spawned_body("caller", 0),
         },
@@ -3069,35 +2918,37 @@ fn distress_posting(id: &JobId, draw: SlotDraw) -> Posting {
 /// food, ammunition and repair item, and every raw, material or parts item that asks
 /// at most [`SUPPLY_RUN_ASK_MAX_CR`] a unit; each lighter than
 /// [`SUPPLY_MASS_CAP_G`] a unit. Never contraband: a board is drawn without
-/// its station's law. Never a research pack, which no market prices.
+/// its station's law. Never a craft-only item, which has no market price.
 ///
 /// Owner decision 2026-11-13.
 pub(crate) fn supply_pool(items: &GameItems) -> Vec<&ItemDesign> {
     items
         .iter()
         .filter(|design| {
+            if !market_deals_in(design, true) {
+                return false;
+            }
             let wanted = match design.category {
-                ItemCategoryType::Food | ItemCategoryType::Ammo | ItemCategoryType::Repair => true,
+                ItemCategoryType::Food
+                | ItemCategoryType::Ammo
+                | ItemCategoryType::Repair
+                | ItemCategoryType::Medical => true,
                 ItemCategoryType::Raw | ItemCategoryType::Material | ItemCategoryType::Parts => {
                     design.traded_price().buy_cr(1) <= u64::from(SUPPLY_RUN_ASK_MAX_CR)
                 }
-                ItemCategoryType::Contraband | ItemCategoryType::Research => false,
+                ItemCategoryType::Contraband => false,
             };
             wanted && design.mass_g <= SUPPLY_MASS_CAP_G
         })
         .collect()
 }
 
-/// How many units of `design` a supply job asks for on a draw of `drawn`:
-/// `drawn` price lots, so PDC rounds come by the hundred, cut to the most
-/// [`SUPPLY_MASS_CAP_G`] carries, never below one. An item of the pool
-/// ([`supply_pool`]) weighs at most the cap, so the stack never outweighs
-/// it.
+/// How many units of `design` a supply job asks for on a draw of `drawn`,
+/// cut to the most [`SUPPLY_MASS_CAP_G`] carries, never below one. An item of
+/// the pool ([`supply_pool`]) weighs at most the cap, so the stack never
+/// outweighs it.
 fn supply_count(design: &ItemDesign, drawn: u32) -> u32 {
-    drawn
-        .saturating_mul(design.traded_price().lot)
-        .min(SUPPLY_MASS_CAP_G / design.mass_g)
-        .max(1)
+    drawn.min(SUPPLY_MASS_CAP_G / design.mass_g).max(1)
 }
 
 /// The stack a supply job asks for from `pool` ([`supply_pool`], not
@@ -3133,6 +2984,7 @@ pub(crate) fn pick_supply_stack<'a>(
 fn supply_posting(id: &JobId, draw: SlotDraw, pool: &[&ItemDesign]) -> Posting {
     let (design, count) = pick_supply_stack(pool, draw.pick, draw.count);
     Posting {
+        target_sections: 0,
         kind: JobType::Supply {
             caller: id.spawned_body("caller", 0),
             item: design.id.clone(),
@@ -3141,50 +2993,6 @@ fn supply_posting(id: &JobId, draw: SlotDraw, pool: &[&ItemDesign]) -> Posting {
         leg_m: draw.leg_m(JOB_LEG_M),
         threat: 0,
     }
-}
-
-/// The procurement a hull of `fit` can stow when the drawn one outweighs
-/// its hold, from `draw`: an item of `pool` whose least stack the hold
-/// takes, else any catalog item a lawful market deals in, at the drawn count
-/// ([`procure_count`]) or the most under it the hold takes, and its place
-/// in `pool` to take.
-/// `None` when the hold takes the least stack of no item.
-fn cut_procurement(
-    draw: SlotDraw,
-    pool: &[&ItemDesignId],
-    items: &GameItems,
-    fit: JobHullFit,
-) -> Option<(Posting, TakenType)> {
-    let hold = u64::from(fit.hold_capacity_g);
-    let mass_g = |item: &ItemDesignId, drawn: u32| {
-        let design = items.design(item);
-        design.stack_mass_g(procure_count(design, drawn))
-    };
-    let stowed = |item: &ItemDesignId| mass_g(item, PROCURE_COUNT.0) <= hold;
-    let mut stowable: Vec<&ItemDesignId> =
-        pool.iter().copied().filter(|item| stowed(item)).collect();
-    if stowable.is_empty() {
-        stowable = items
-            .iter()
-            .filter(|design| market_deals_in(design, true))
-            .map(|design| &design.id)
-            .filter(|item| stowed(item))
-            .collect();
-    }
-    if stowable.is_empty() {
-        return None;
-    }
-    let item = stowable[draw.pick as usize % stowable.len()];
-    let drawn = (PROCURE_COUNT.0..=draw.count)
-        .rev()
-        .find(|drawn| mass_g(item, *drawn) <= hold)
-        .expect("the stowable items hold their least stack");
-    let count = procure_count(items.design(item), drawn);
-    let taken = match pool.iter().position(|other| *other == item) {
-        Some(at) if pool.len() > 1 => TakenType::Item(at),
-        Some(_) | None => TakenType::Nothing,
-    };
-    Some((procurement(item, count), taken))
 }
 
 /// Why an accept changes nothing, in check order.
@@ -3242,10 +3050,7 @@ pub fn plan_job_accept(
     if expired || jobs.is_dropped(&job.id) {
         return Err(JobAcceptRefusalType::Expired);
     }
-    let located = matches!(
-        job.kind,
-        JobType::Recover { .. } | JobType::Neutralize { .. }
-    );
+    let located = matches!(job.kind, JobType::Salvage { .. } | JobType::Bounty { .. });
     if located && !job.spawns_target() && !target_standing {
         return Err(JobAcceptRefusalType::TargetGone);
     }
@@ -3275,6 +3080,8 @@ pub fn offer_deadline_text(remaining_seconds: f64) -> String {
 /// for the board's gate ([`plan_job_hull_fit`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct JobHullFit {
+    /// A live cargo intake is attached to the player hull.
+    pub has_cargo_intake: bool,
     /// The hold's whole capacity in grams, empty or not: the player can make
     /// room.
     pub hold_capacity_g: u32,
@@ -3341,8 +3148,8 @@ fn hull_fit(kind: &JobType, items: &GameItems, fit: JobHullFit) -> Result<(), Jo
         Ok(())
     };
     match kind {
-        JobType::Procure { item, count } => holds(item, *count)?,
-        JobType::Recover { item, count, .. } | JobType::Supply { item, count, .. } => {
+        JobType::Delivery { item, count } => holds(item, *count)?,
+        JobType::Salvage { item, count, .. } | JobType::Supply { item, count, .. } => {
             holds(item, *count)?;
             if !fit.has_clamp {
                 return Err(JobHullRefusalType::NoClamp);
@@ -3353,7 +3160,7 @@ fn hull_fit(kind: &JobType, items: &GameItems, fit: JobHullFit) -> Result<(), Jo
                 return Err(JobHullRefusalType::NoClamp);
             }
         }
-        JobType::Escort { .. } | JobType::Neutralize { .. } => {
+        JobType::Escort { .. } | JobType::Bounty { .. } => {
             if !fit.has_weapon {
                 return Err(JobHullRefusalType::NoWeapon);
             }
@@ -3508,10 +3315,10 @@ pub fn plan_hail_hand_in(
                 }
             })
         }
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Escort { .. }
-        | JobType::Neutralize { .. } => {
+        | JobType::Bounty { .. } => {
             unreachable!("a hail job is a distress call or a supply job")
         }
     }
@@ -3600,7 +3407,7 @@ pub fn plan_job_hand_in(
         });
     }
     let goods = match &job.kind {
-        JobType::Procure { item, count } => {
+        JobType::Delivery { item, count } => {
             let have = hold.count(item);
             if have < *count {
                 return Err(JobHandInRefusalType::ShortItems {
@@ -3611,7 +3418,7 @@ pub fn plan_job_hand_in(
             }
             Some((item.clone(), *count))
         }
-        JobType::Recover { item, count, .. } => {
+        JobType::Salvage { item, count, .. } => {
             let have = jobs.recovered(job, Some(hold));
             if have < *count {
                 return Err(JobHandInRefusalType::ShortItems {
@@ -3624,7 +3431,7 @@ pub fn plan_job_hand_in(
         }
         JobType::Escort { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. }
+        | JobType::Bounty { .. }
         | JobType::Supply { .. } => {
             if !done {
                 return Err(JobHandInRefusalType::NotDone);
@@ -3743,33 +3550,30 @@ mod tests {
     use nova_events::prelude::SectorCoord;
 
     use super::*;
-    use crate::inventory::prelude::{ItemDesign, ItemMarketType};
+    use crate::inventory::prelude::ItemDesign;
 
-    fn item(id: &str, category: ItemCategoryType, ask_cr: u32) -> ItemDesign {
+    fn item(id: &str, category: ItemCategoryType, target_price_cr: u32) -> ItemDesign {
         ItemDesign {
             id: id.into(),
             name: id.to_lowercase(),
             about: String::new(),
             category,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr,
-                bid_cr: ask_cr * 3 / 4,
-            },
+            target_price_cr: Some(target_price_cr),
+            craft_only: false,
         }
     }
 
     fn catalog() -> GameItems {
         GameItems::new([
-            item("IronOre", ItemCategoryType::Raw, 16),
-            item("StoneOre", ItemCategoryType::Raw, 4),
-            item("WaterIce", ItemCategoryType::Raw, 12),
-            item("Rations", ItemCategoryType::Food, 8),
-            item("Frame", ItemCategoryType::Parts, 60),
-            item("HullPlate", ItemCategoryType::Repair, 40),
-            item("Medkit", ItemCategoryType::Repair, 60),
-            item("PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/IronOre", ItemCategoryType::Raw, 16),
+            item("base/StoneOre", ItemCategoryType::Raw, 4),
+            item("base/WaterIce", ItemCategoryType::Raw, 12),
+            item("base/Rations", ItemCategoryType::Food, 8),
+            item("base/Frame", ItemCategoryType::Parts, 60),
+            item("base/HullPlate", ItemCategoryType::Repair, 40),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
         ])
     }
 
@@ -3788,24 +3592,26 @@ mod tests {
                 JobWreck {
                     id: body("cluster_1_0_0_hull", 2),
                     name: "Vell derelict".to_string(),
-                    stacks: vec![("Frame".into(), 3), ("Rations".into(), 5)],
+                    stacks: vec![("base/Frame".into(), 3), ("base/Rations".into(), 5)],
                     leg_m: 4_200,
                 },
                 JobWreck {
                     id: body("cluster_1_0_0_hull", 4),
                     name: "Harrow derelict".to_string(),
-                    stacks: vec![("HullPlate".into(), 2)],
+                    stacks: vec![("base/HullPlate".into(), 2)],
                     leg_m: 33_000,
                 },
             ],
             hostiles: vec![
                 JobHull {
+                    sections: 0,
                     id: body("cluster_1_0_0_hull", 0),
                     name: "Kessel armored".to_string(),
                     leg_m: 6_500,
                     weapons: 4,
                 },
                 JobHull {
+                    sections: 0,
                     id: body("cluster_1_0_0_hull", 1),
                     name: "Kessel scavenger".to_string(),
                     leg_m: 9_000,
@@ -3818,12 +3624,14 @@ mod tests {
     /// The hold of every own wreck in these tests: two items every test
     /// catalog a board draws over carries.
     fn own_hold(_: &JobId) -> Vec<(ItemDesignId, u32)> {
-        vec![("Medkit".into(), 4), ("PdcRound".into(), 6)]
+        vec![("base/Medkit".into(), 4), ("base/PdcRound".into(), 6)]
     }
 
     /// What a poster of these tests spawns for a job with no field target.
     fn spawns() -> JobSpawns<'static> {
         JobSpawns {
+            raider_sections: &|_| 4,
+            item_ask_cr: &|item| item.traded_price().ask_cr,
             wreck_name: "Vell derelict".to_string(),
             wreck_hold: &own_hold,
             raider_name: "Vell raider".to_string(),
@@ -3849,7 +3657,7 @@ mod tests {
         station: &GeneratedBodyId,
         clusters: &[ClusterType],
         items: &GameItems,
-        mix: JobMixType,
+        mix: [u32; 6],
         field: &JobField,
     ) -> Vec<Job> {
         station_job_offers(
@@ -3858,16 +3666,135 @@ mod tests {
             clusters,
             0.0,
             items,
-            mix,
+            &test_designs(mix),
             field,
             &spawns(),
             &[],
             None,
+            JobHullFit::default(),
         )
     }
 
+    const TEST_WEIGHTS: [[u32; 6]; 6] = [MINING, SALVAGE, TRADE, BOUNTY, PATROL, RAID];
+    const MINING: [u32; 6] = [5, 1, 0, 2, 0, 4];
+    const SALVAGE: [u32; 6] = [1, 6, 1, 2, 1, 1];
+    const TRADE: [u32; 6] = [3, 1, 1, 2, 0, 5];
+    const BOUNTY: [u32; 6] = [2, 2, 2, 2, 4, 0];
+    const PATROL: [u32; 6] = [2, 0, 4, 1, 3, 2];
+    const RAID: [u32; 6] = [1, 5, 0, 1, 4, 1];
+
+    fn test_designs(weights: [u32; 6]) -> GameJobDesigns {
+        use nova_lang::ast::{BinaryOp, Expr};
+        GameJobDesigns(
+            [
+                JobKind::Delivery,
+                JobKind::Salvage,
+                JobKind::Escort,
+                JobKind::Distress,
+                JobKind::Bounty,
+                JobKind::Supply,
+            ]
+            .into_iter()
+            .zip(weights)
+            .enumerate()
+            .map(|(index, (kind, weight))| {
+                let id = JobDesignId(format!("test/job_{index}"));
+                let design = JobDesign {
+                    id: id.clone(),
+                    name: format!("{kind:?}"),
+                    kind,
+                    weight,
+                    player_filter: None,
+                    items: Vec::new(),
+                    item_category: None,
+                    qty: None,
+                    targets: Vec::new(),
+                    reward_cr: Expr::Binary {
+                        lhs: Box::new(Expr::Number(100.0)),
+                        op: BinaryOp::Add,
+                        rhs: Box::new(Expr::Var("distance_m".into())),
+                    },
+                };
+                (id, design)
+            })
+            .collect(),
+        )
+    }
+
+    #[test]
+    fn boards_credit_only_the_selected_eligible_design_and_quote_its_formula() {
+        use nova_lang::ast::{CallArgValue, Expr};
+
+        let mut designs = test_designs([3, 0, 0, 0, 0, 0]);
+        let first = designs.0.values_mut().next().unwrap();
+        first.reward_cr = Expr::Var("qty".into());
+        let always = first.id.clone();
+        let mut armed = first.clone();
+        armed.id = "test/armed_delivery".into();
+        armed.player_filter = Some(CallArgValue::Ident("armed".into()));
+        armed.weight = 9;
+        let armed_id = armed.id.clone();
+        designs.0.insert(armed_id.clone(), armed);
+        let mut milestone = first_milestone();
+        milestone.weight = 0;
+        designs.0.insert(milestone.id.clone(), milestone);
+        let poster = station(1);
+        let draw = |seed, has_weapon| {
+            station_job_offers(
+                seed,
+                &first_ids(&poster),
+                &[],
+                0.0,
+                &catalog(),
+                &designs,
+                &JobField::default(),
+                &spawns(),
+                &[],
+                None,
+                JobHullFit {
+                    has_weapon,
+                    ..Default::default()
+                },
+            )
+        };
+        let mut armed_count = 0;
+        for seed in 0..100 {
+            for job in draw(seed, false) {
+                assert_eq!(job.job_id.as_ref(), Some(&always));
+                let JobType::Delivery { count, .. } = job.kind else {
+                    panic!("expected delivery")
+                };
+                assert_eq!(job.reward.total_cr(), count);
+            }
+            for job in draw(seed, true) {
+                let id = job.job_id.as_ref().unwrap();
+                assert!(id == &always || id == &armed_id);
+                armed_count += usize::from(id == &armed_id);
+            }
+        }
+        assert!(
+            (200..250).contains(&armed_count),
+            "{armed_count} armed deliveries out of 300"
+        );
+    }
+
+    fn first_milestone() -> JobDesign {
+        JobDesign {
+            id: "test/station".into(),
+            name: "Station".into(),
+            kind: JobKind::OwnStation,
+            weight: 0,
+            player_filter: None,
+            items: Vec::new(),
+            item_category: None,
+            qty: None,
+            targets: Vec::new(),
+            reward_cr: nova_lang::ast::Expr::Number(1.0),
+        }
+    }
+
     /// The boards of many seeds for one mix, flattened.
-    fn boards(mix: JobMixType, field: &JobField) -> Vec<Job> {
+    fn boards(mix: [u32; 6], field: &JobField) -> Vec<Job> {
         let items = catalog();
         (0..60)
             .flat_map(|seed| {
@@ -3887,11 +3814,11 @@ mod tests {
         let mut counts = [0; 6];
         for job in jobs {
             let at = match job.kind {
-                JobType::Procure { .. } => 0,
-                JobType::Recover { .. } => 1,
+                JobType::Delivery { .. } => 0,
+                JobType::Salvage { .. } => 1,
                 JobType::Escort { .. } => 2,
                 JobType::Distress { .. } => 3,
-                JobType::Neutralize { .. } => 4,
+                JobType::Bounty { .. } => 4,
                 JobType::Supply { .. } => 5,
             };
             counts[at] += 1;
@@ -3904,21 +3831,21 @@ mod tests {
         let items = catalog();
         let rocks = [ClusterType::AsteroidRich];
         let field = field();
-        let posted = board(10, &station(1), &rocks, &items, JobMixType::Trade, &field);
+        let posted = board(10, &station(1), &rocks, &items, TRADE, &field);
         assert_eq!(posted.len(), JOBS_PER_BOARD as usize);
         assert_eq!(
             posted,
-            board(10, &station(1), &rocks, &items, JobMixType::Trade, &field),
+            board(10, &station(1), &rocks, &items, TRADE, &field),
             "the same seed, station and field post the same board"
         );
         assert_ne!(
             posted,
-            board(11, &station(1), &rocks, &items, JobMixType::Trade, &field),
+            board(11, &station(1), &rocks, &items, TRADE, &field),
             "another seed posts another board"
         );
         assert_ne!(
             posted,
-            board(10, &station(2), &rocks, &items, JobMixType::Trade, &field),
+            board(10, &station(2), &rocks, &items, TRADE, &field),
             "another station posts another board"
         );
         for (slot, job) in posted.iter().enumerate() {
@@ -3928,9 +3855,9 @@ mod tests {
             assert_eq!(&job.target, &station(1));
         }
         let mut seen = Vec::new();
-        for job in boards(JobMixType::Trade, &JobField::default()) {
+        for job in boards(TRADE, &JobField::default()) {
             match &job.kind {
-                JobType::Procure { item, count } => {
+                JobType::Delivery { item, count } => {
                     assert_eq!(
                         items.design(item).category,
                         ItemCategoryType::Raw,
@@ -3940,40 +3867,33 @@ mod tests {
                     assert!(
                         (PROCURE_COUNT.0..=PROCURE_COUNT.1).contains(&(count / RAW_PROCURE_LOT))
                     );
-                    let goods = items.design(item).traded_price().buy_cr(*count) * 3 / 2;
                     assert_eq!((job.leg_m, job.threat), (0, 0));
-                    assert_eq!(u64::from(job.reward.goods_cr), goods);
-                    assert!(
-                        (FEE_STEP_CR..=FEE_STEPS * FEE_STEP_CR).contains(&job.reward.base_cr)
-                            && job.reward.base_cr % FEE_STEP_CR == 0,
-                        "a procurement's base is its fee alone: {job:?}"
-                    );
-                    assert_eq!((job.reward.range_cr, job.reward.threat_cr), (0, 0));
+                    assert_eq!(job.reward, JobReward::flat(100));
                     seen.push(item.clone());
                 }
-                JobType::Recover { .. } => {
+                JobType::Salvage { .. } => {
                     assert!(
                         job.spawns_target(),
                         "an empty field names no wreck: {job:?}"
                     )
                 }
-                JobType::Neutralize { .. } => {
+                JobType::Bounty { .. } => {
                     panic!("the trade mix weighs no neutralize: {job:?}")
                 }
                 JobType::Escort { .. } | JobType::Distress { .. } | JobType::Supply { .. } => {}
             }
         }
-        assert!(seen.contains(&"IronOre".into()) && seen.contains(&"StoneOre".into()));
+        assert!(seen.contains(&"base/IronOre".into()) && seen.contains(&"base/StoneOre".into()));
         let derelicts = board(
             10,
             &station(1),
             &[ClusterType::DerelictField],
             &items,
-            JobMixType::Trade,
+            TRADE,
             &JobField::default(),
         );
         for job in &derelicts {
-            if let JobType::Procure { item, .. } = &job.kind {
+            if let JobType::Delivery { item, .. } = &job.kind {
                 assert!(
                     matches!(
                         items.design(item).category,
@@ -3992,12 +3912,12 @@ mod tests {
     #[test]
     fn each_mix_posts_its_kinds_by_its_weights_and_never_a_kind_of_weight_zero() {
         let items = catalog();
-        for mix in JobMixType::ALL {
+        for mix in TEST_WEIGHTS {
             let posted: Vec<Job> = (0..400)
                 .flat_map(|seed| board(seed, &station(1), &[], &items, mix, &JobField::default()))
                 .collect();
             let counts = kind_counts(&posted);
-            let weights = mix.weights();
+            let weights = mix;
             let total: u32 = weights.iter().sum();
             for (kind, (count, weight)) in
                 JobKindType::ALL.into_iter().zip(counts.iter().zip(weights))
@@ -4015,27 +3935,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(
-            JobMixType::ALL.map(JobMixType::weights),
-            [
-                [5, 1, 0, 2, 0, 4],
-                [1, 6, 1, 2, 1, 1],
-                [3, 1, 1, 2, 0, 5],
-                [2, 2, 2, 2, 4, 0],
-                [2, 0, 4, 1, 3, 2],
-                [1, 5, 0, 1, 4, 1],
-            ],
-            "Mining, Salvage, Trade, Bounty, Patrol, Raid over Procure, Recover, Escort, \
-             Distress, Neutralize, Supply"
-        );
-        assert_eq!(pick_kind([0; 6], 7), None, "no weight, no kind");
-        assert_eq!(
-            (0..12)
-                .map(|pick| pick_kind([0, 2, 0, 0, 1, 0], pick).unwrap())
-                .collect::<BTreeSet<_>>(),
-            BTreeSet::from([JobKindType::Recover, JobKindType::Neutralize]),
-            "a pick lands only on a kind with weight"
-        );
     }
 
     /// A recovery and a neutralize name a body of the field while one is
@@ -4048,7 +3947,7 @@ mod tests {
         let (mut own_wrecks, mut own_raiders) = (0, 0);
         // The salvage mix posts every kind and boards of three recoveries;
         // the bounty mix posts boards of three neutralizes.
-        let boards = [JobMixType::Salvage, JobMixType::Bounty]
+        let boards = [SALVAGE, BOUNTY]
             .into_iter()
             .flat_map(|mix| (0..100).map(move |seed| (mix, seed)));
         for (mix, seed) in boards {
@@ -4059,7 +3958,7 @@ mod tests {
                 own_wrecks += u32::from(job.spawns_target() && job.threat == 0);
                 own_raiders += u32::from(job.spawns_target() && job.threat > 0);
                 match &job.kind {
-                    JobType::Recover {
+                    JobType::Salvage {
                         wreck,
                         wreck_name,
                         item,
@@ -4086,15 +3985,11 @@ mod tests {
                             drawn_leg(job.leg_m, JOB_LEG_M) && job.threat == 0,
                             "an own wreck draws its leg: {job:?}"
                         );
-                        assert_eq!(
-                            u64::from(job.reward.goods_cr),
-                            items.design(item).traded_price().buy_cr(*count) / 2
-                        );
                         assert_eq!(job.located_body(), Some(wreck));
                         assert_eq!(job.spawned_bodies(), vec![wreck.clone()]);
                         assert!(job.id.possible_bodies().contains(wreck));
                     }
-                    JobType::Neutralize { hull, hull_name } if job.spawns_target() => {
+                    JobType::Bounty { hull, hull_name } if job.spawns_target() => {
                         assert_eq!(
                             named
                                 .iter()
@@ -4114,11 +4009,10 @@ mod tests {
                             escort_raider_weapons(0.0),
                             "one raider of the poster's band"
                         );
-                        assert_eq!(job.reward.threat_cr, JOB_THREAT_CR_PER_WEAPON * job.threat);
                         assert_eq!(job.spawned_bodies(), vec![hull.clone()]);
                         assert!(job.id.possible_bodies().contains(hull));
                     }
-                    JobType::Recover {
+                    JobType::Salvage {
                         wreck,
                         wreck_name,
                         item,
@@ -4132,10 +4026,6 @@ mod tests {
                             (source.leg_m, 0),
                             "a recovery's leg is the way to its wreck"
                         );
-                        assert_eq!(
-                            u64::from(job.reward.goods_cr),
-                            items.design(item).traded_price().buy_cr(*count) / 2
-                        );
                         assert!(!named.contains(wreck), "a wreck is named once per board");
                         named.push(wreck.clone());
                         assert!(job.located_body() == Some(wreck));
@@ -4143,7 +4033,7 @@ mod tests {
                         assert_eq!(job.item_ids().count(), 1);
                         assert!(job.title(&items).starts_with("Recover "));
                     }
-                    JobType::Neutralize { hull, hull_name } => {
+                    JobType::Bounty { hull, hull_name } => {
                         let source = field.hostiles.iter().find(|h| h.id == *hull).unwrap();
                         assert_eq!(hull_name, &source.name);
                         assert!(!named.contains(hull), "a hull is named once per board");
@@ -4154,14 +4044,10 @@ mod tests {
                             (source.leg_m, source.weapons),
                             "a neutralize reads its leg and its threat off the hull"
                         );
-                        assert_eq!(
-                            job.reward.threat_cr,
-                            JOB_THREAT_CR_PER_WEAPON * source.weapons
-                        );
                     }
                     JobType::Escort {
                         hauler,
-                        cargo_cr,
+                        cargo_cr: _,
                         raiders,
                     } => {
                         assert_eq!(*raiders, 1, "a poster below 0.25 advancement posts one");
@@ -4179,7 +4065,6 @@ mod tests {
                             drawn_leg(job.leg_m, ESCORT_LEG_M),
                             "an escort draws its leg: {job:?}"
                         );
-                        assert_eq!(job.reward.goods_cr, cargo_cr / 4);
                     }
                     JobType::Distress { caller } => {
                         assert_eq!(job.spawned_bodies(), vec![caller.clone()]);
@@ -4195,25 +4080,19 @@ mod tests {
                     JobType::Supply {
                         caller,
                         item,
-                        count,
+                        count: _,
                     } => {
                         assert_eq!(job.spawned_bodies(), vec![caller.clone()]);
                         assert_eq!(job.located_body(), Some(caller));
                         assert_eq!(job.item_ids().collect::<Vec<_>>(), vec![item]);
-                        let goods = items.design(item).traded_price().buy_cr(*count) * 3 / 2;
-                        assert_eq!(u64::from(job.reward.goods_cr), goods);
                         assert!(
                             drawn_leg(job.leg_m, JOB_LEG_M),
                             "a supply job draws its leg: {job:?}"
                         );
                     }
-                    JobType::Procure { .. } => {}
+                    JobType::Delivery { .. } => {}
                 }
-                assert_eq!(
-                    job.reward.range_cr,
-                    JOB_RANGE_CR_PER_KM * job.leg_m / 1_000,
-                    "at advancement 0 the range pays its plain rate: {job:?}"
-                );
+                assert_eq!(job.reward, JobReward::flat(100 + job.leg_m));
             }
         }
         assert!(
@@ -4225,11 +4104,11 @@ mod tests {
     /// The kind a posted job is.
     fn kind_of(job: &Job) -> JobKindType {
         match job.kind {
-            JobType::Procure { .. } => JobKindType::Procure,
-            JobType::Recover { .. } => JobKindType::Recover,
+            JobType::Delivery { .. } => JobKindType::Delivery,
+            JobType::Salvage { .. } => JobKindType::Salvage,
             JobType::Escort { .. } => JobKindType::Escort,
             JobType::Distress { .. } => JobKindType::Distress,
-            JobType::Neutralize { .. } => JobKindType::Neutralize,
+            JobType::Bounty { .. } => JobKindType::Bounty,
             JobType::Supply { .. } => JobKindType::Supply,
         }
     }
@@ -4242,18 +4121,20 @@ mod tests {
         let items = catalog();
         let poster = station(1);
         let (mut recoveries, mut neutralizes) = (0, 0);
-        for mix in JobMixType::ALL {
+        for mix in TEST_WEIGHTS {
             for seed in 0..200 {
                 let posted = board(seed, &poster, &[], &items, mix, &JobField::default());
-                for (id, job) in first_ids(&poster).iter().zip(&posted) {
-                    let drawn = SlotDraw::of(seed, id, mix, 0.0).kind;
-                    assert_eq!(kind_of(job), drawn, "{mix:?}, seed {seed}: {job:?}");
-                    if !matches!(drawn, JobKindType::Recover | JobKindType::Neutralize) {
+                for job in &posted {
+                    let drawn = kind_of(job);
+                    assert!(test_designs(mix)
+                        .get(job.job_id.as_ref().unwrap())
+                        .is_some());
+                    if !matches!(drawn, JobKindType::Salvage | JobKindType::Bounty) {
                         assert!(!job.spawns_target(), "{job:?}");
                         continue;
                     }
-                    recoveries += u32::from(drawn == JobKindType::Recover);
-                    neutralizes += u32::from(drawn == JobKindType::Neutralize);
+                    recoveries += u32::from(drawn == JobKindType::Salvage);
+                    neutralizes += u32::from(drawn == JobKindType::Bounty);
                     assert!(job.spawns_target(), "{job:?}");
                     assert_eq!(
                         plan_job_accept(job, Some(&poster), &Jobs::default(), false, false),
@@ -4268,18 +4149,19 @@ mod tests {
 
     /// The first board of `station(1)` on `seed` under `mix`, drawn for a
     /// hull of `fit` over an empty field.
-    fn fitted_board(seed: u32, mix: JobMixType, fit: Option<JobHullFit>) -> Vec<Job> {
+    fn fitted_board(seed: u32, mix: [u32; 6], fit: Option<JobHullFit>) -> Vec<Job> {
         station_job_offers(
             seed,
             &first_ids(&station(1)),
             &[],
             0.0,
             &catalog(),
-            mix,
+            &test_designs(mix),
             &JobField::default(),
             &spawns(),
             &[],
             fit,
+            JobHullFit::default(),
         )
     }
 
@@ -4297,11 +4179,12 @@ mod tests {
                 &[],
                 0.0,
                 &items,
-                JobMixType::Bounty,
+                &test_designs(BOUNTY),
                 &JobField::default(),
                 &spawns(),
                 standing,
                 None,
+                JobHullFit::default(),
             )
         };
         let mut pairs = 0;
@@ -4321,7 +4204,8 @@ mod tests {
                         pairs += 1;
                         assert_ne!(job.leg_m, other.leg_m, "seed {seed}: {job:?} {other:?}");
                         assert_ne!(
-                            job.reward.range_cr, other.reward.range_cr,
+                            job.reward.total_cr(),
+                            other.reward.total_cr(),
                             "seed {seed}: {job:?} {other:?}"
                         );
                     }
@@ -4339,11 +4223,12 @@ mod tests {
     fn a_board_drawn_for_an_unarmed_hull_posts_three_jobs_it_can_do() {
         let items = catalog();
         let unarmed = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 100_000_000,
             has_clamp: true,
             has_weapon: false,
         };
-        for mix in JobMixType::ALL {
+        for mix in TEST_WEIGHTS {
             let (mut redrawn, mut kinds) = (0, BTreeSet::new());
             for seed in 0..200 {
                 let drawn = fitted_board(seed, mix, None);
@@ -4358,7 +4243,7 @@ mod tests {
                         "{mix:?}, seed {seed}: {job:?}"
                     );
                     assert!(
-                        mix.weights()[kind_of(job) as usize] > 0,
+                        mix[kind_of(job) as usize] > 0,
                         "{mix:?} posts no {:?}",
                         kind_of(job)
                     );
@@ -4376,15 +4261,14 @@ mod tests {
                     }
                 }
             }
-            let fights = mix.weights()[JobKindType::Escort as usize]
-                + mix.weights()[JobKindType::Neutralize as usize];
+            let fights = mix[JobKindType::Escort as usize] + mix[JobKindType::Bounty as usize];
             assert_eq!(redrawn > 0, fights > 0, "{mix:?} redrew {redrawn} slot(s)");
-            if mix == JobMixType::Bounty {
+            if mix == BOUNTY {
                 assert_eq!(
                     kinds,
                     BTreeSet::from([
-                        JobKindType::Procure,
-                        JobKindType::Recover,
+                        JobKindType::Delivery,
+                        JobKindType::Salvage,
                         JobKindType::Distress
                     ]),
                     "the bounty mix weighs no supply job, and the second draw reaches every \
@@ -4401,15 +4285,16 @@ mod tests {
     fn a_board_drawn_for_a_bare_hull_cuts_its_procurements_to_the_hold() {
         let items = catalog();
         let bare = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 2_000,
             has_clamp: false,
             has_weapon: false,
         };
-        for mix in JobMixType::ALL {
+        for mix in TEST_WEIGHTS {
             for seed in 0..50 {
                 for job in fitted_board(seed, mix, Some(bare)) {
                     assert!(
-                        matches!(job.kind, JobType::Procure { count: 2, .. }),
+                        matches!(job.kind, JobType::Delivery { count: 2, .. }),
                         "{mix:?}, seed {seed}: {job:?}"
                     );
                     assert_eq!(plan_job_hull_fit(&job, &items, bare), Ok(()));
@@ -4432,14 +4317,14 @@ mod tests {
     fn kinds() -> [JobType; 6] {
         let id = JobId::slot(station(1), 0, 0);
         [
-            JobType::Procure {
-                item: "IronOre".into(),
+            JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 5,
             },
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: body("cluster_1_0_0_hull", 2),
                 wreck_name: "Vell derelict".to_string(),
-                item: "Frame".into(),
+                item: "base/Frame".into(),
                 count: 3,
             },
             JobType::Escort {
@@ -4452,10 +4337,10 @@ mod tests {
             },
             JobType::Supply {
                 caller: id.spawned_body("caller", 0),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 3,
             },
-            JobType::Neutralize {
+            JobType::Bounty {
                 hull: body("cluster_1_0_0_hull", 0),
                 hull_name: "Kessel armored".to_string(),
             },
@@ -4465,7 +4350,7 @@ mod tests {
     #[test]
     fn a_job_s_base_is_its_kind_s_base_times_the_advancement_factor_plus_the_fee_once() {
         let items = catalog();
-        // Procure, Recover, Escort, Distress, Supply, Neutralize.
+        // Delivery, Salvage, Escort, Distress, Supply, Bounty.
         let bases = [0, 100, 200, 200, 200, 300];
         for (advancement, factor) in [(0.0, 1.0), (0.15, 1.3), (0.5, 2.0), (1.0, 3.0)] {
             for (kind, base) in kinds().iter().zip(bases) {
@@ -4484,9 +4369,15 @@ mod tests {
     #[test]
     fn a_job_s_goods_term_is_a_share_of_its_goods_at_ask_whatever_the_advancement() {
         let items = catalog();
-        // 5 iron ore at 16; 3 frame spars at 60; 1,001 cr of cargo; 3
-        // medkits at 60.
-        let goods = [5 * 16 * 3 / 2, 3 * 60 / 2, 1_001 / 4, 0, 3 * 60 * 3 / 2, 0];
+        let ask = |id: &str| items.design(&id.into()).traded_price().ask_cr;
+        let goods = [
+            5 * ask("base/IronOre") * 3 / 2,
+            3 * ask("base/Frame") / 2,
+            1_001 / 4,
+            0,
+            3 * ask("base/Medkit") * 3 / 2,
+            0,
+        ];
         for advancement in [0.0, 0.5, 1.0] {
             for (kind, goods) in kinds().iter().zip(goods) {
                 assert_eq!(
@@ -4502,15 +4393,21 @@ mod tests {
     #[test]
     fn a_recovery_s_goods_term_stops_at_its_cap() {
         let items = catalog();
-        let recover = |count| JobType::Recover {
+        let ask = items.design(&"base/Frame".into()).traded_price().ask_cr;
+        let recover = |count| JobType::Salvage {
             wreck: body("cluster_1_0_0_hull", 2),
             wreck_name: "Vell derelict".to_string(),
-            item: "Frame".into(),
+            item: "base/Frame".into(),
             count,
         };
         let goods = |count| job_reward(&recover(count), 0, 0, 0.0, 50, &items).goods_cr;
-        assert_eq!(goods(66), 66 * 60 / 2, "under the cap half the stack");
-        assert_eq!(goods(67), RECOVER_GOODS_CAP_CR);
+        let under = (RECOVER_GOODS_CAP_CR * 2 / ask) - 1;
+        assert_eq!(
+            goods(under),
+            under * ask / 2,
+            "under the cap half the stack"
+        );
+        assert_eq!(goods(under + 2), RECOVER_GOODS_CAP_CR);
         assert_eq!(goods(40_000), RECOVER_GOODS_CAP_CR);
     }
 
@@ -4547,7 +4444,7 @@ mod tests {
     fn a_reward_s_terms_and_its_total_saturate_at_a_credit_balance() {
         // Eight at a thousand million each ask past a credit balance.
         let costly = GameItems::new([item("Relic", ItemCategoryType::Parts, 1_000_000_000)]);
-        let procure = JobType::Procure {
+        let procure = JobType::Delivery {
             item: "Relic".into(),
             count: 8,
         };
@@ -4590,7 +4487,7 @@ mod tests {
         let mut escort_legs = BTreeSet::new();
         for seed in 0..200 {
             let id = JobId::slot(station(1), seed % JOBS_PER_BOARD, seed / JOBS_PER_BOARD);
-            let draw = SlotDraw::of(seed, &id, JobMixType::Trade, 0.6);
+            let draw = SlotDraw::of(seed, &id, 0.6, 12);
             legs.insert(draw.leg_m(JOB_LEG_M));
             escort_legs.insert(draw.leg_m(ESCORT_LEG_M));
             // The slot's own stream: the leg pick is the seventh and last
@@ -4604,8 +4501,7 @@ mod tests {
                 .write(&posting.to_le_bytes())
                 .finish();
             let mut rng = WyRand::from_seed(key.to_le_bytes());
-            assert_eq!(draw.kind, JobMixType::Trade.draw(&mut rng));
-            assert_eq!(draw.fee, rng.random_range(1..=FEE_STEPS) * FEE_STEP_CR);
+            assert_eq!(draw.selection, u64::from(rng.random_range(0u32..12)));
             assert_eq!(draw.pick, rng.random_range(0..u32::MAX));
             assert_eq!(
                 draw.count,
@@ -4639,20 +4535,23 @@ mod tests {
     fn a_supply_job_is_framed_by_the_medkit_role_first_then_by_category() {
         let items = base_items();
         let framing = |id: &str| SupplyFramingType::of(items.design(&id.into()));
-        assert_eq!(framing("Medkit"), SupplyFramingType::Rescue);
+        assert_eq!(framing("base/Medkit"), SupplyFramingType::Rescue);
         assert_eq!(
-            framing("HullPlate"),
+            framing("base/HullPlate"),
             SupplyFramingType::Repair,
             "a hull plate files under Repair beside the medkit but is no rescue"
         );
-        assert_eq!(framing("Rations"), SupplyFramingType::Resupply);
-        for ammo in ["PdcRound", "RailSlug", "Torpedo"] {
+        assert_eq!(framing("base/Rations"), SupplyFramingType::Resupply);
+        for ammo in ["base/PdcRound", "base/RailSlug", "base/Torpedo"] {
             assert_eq!(framing(ammo), SupplyFramingType::Rearm);
         }
-        assert_eq!(framing("IronOre"), SupplyFramingType::SupplyRun);
-        assert_eq!(framing("Panel"), SupplyFramingType::SupplyRun);
+        assert_eq!(framing("base/IronOre"), SupplyFramingType::SupplyRun);
+        assert_eq!(framing("base/Panel"), SupplyFramingType::SupplyRun);
 
         let job = |item: &str, count| Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(station(1), 0, 0),
             kind: JobType::Supply {
                 caller: JobId::slot(station(1), 0, 0).spawned_body("caller", 0),
@@ -4666,7 +4565,7 @@ mod tests {
         };
         for (item, count, title, task, verb) in [
             (
-                "Medkit",
+                "base/Medkit",
                 3,
                 "Rescue a stranded crew with 3 Medkit",
                 "Dock with the stranded caller with 3 Medkit in your cargo for its injured \
@@ -4674,14 +4573,14 @@ mod tests {
                 "Rescue",
             ),
             (
-                "Rations",
+                "base/Rations",
                 6,
                 "Resupply a stranded ship with 6 Rations",
                 "Dock with the stranded caller with 6 Rations in your cargo to feed its crew.",
                 "Resupply",
             ),
             (
-                "PdcRound",
+                "base/PdcRound",
                 400,
                 "Rearm a stranded ship with 400 PDC round",
                 "Dock with the stranded caller with 400 PDC round in your cargo to refill its \
@@ -4689,7 +4588,7 @@ mod tests {
                 "Rearm",
             ),
             (
-                "HullPlate",
+                "base/HullPlate",
                 4,
                 "Repair a stranded ship with 4 Hull plate",
                 "Dock with the stranded caller with 4 Hull plate in your cargo to patch its \
@@ -4697,7 +4596,7 @@ mod tests {
                 "Repair",
             ),
             (
-                "WaterIce",
+                "base/WaterIce",
                 5,
                 "Supply a stranded ship with 5 Water ice",
                 "Dock with the stranded caller with 5 Water ice in your cargo to get it under \
@@ -4712,15 +4611,15 @@ mod tests {
             assert_eq!(job.verb(&items), verb);
         }
         assert_eq!(
-            job("Medkit", 3).verb(&GameItems::default()),
+            job("base/Medkit", 3).verb(&GameItems::default()),
             "Supply",
             "an item the catalog lacks reads as a plain run"
         );
-        assert!(job("Medkit", 0).validate().is_err(), "a zero count");
-        let mut stranger = job("Medkit", 3);
+        assert!(job("base/Medkit", 0).validate().is_err(), "a zero count");
+        let mut stranger = job("base/Medkit", 3);
         stranger.kind = JobType::Supply {
             caller: JobId::slot(station(1), 1, 0).spawned_body("caller", 0),
-            item: "Medkit".into(),
+            item: "base/Medkit".into(),
             count: 3,
         };
         assert!(
@@ -4730,21 +4629,21 @@ mod tests {
     }
 
     #[test]
-    fn a_supply_count_comes_in_lots_and_stays_under_the_mass_cap_for_every_pool_item() {
+    fn a_supply_count_stays_under_the_mass_cap_for_every_pool_item() {
         let items = base_items();
         let pool = supply_pool(&items);
         let ids: Vec<&str> = pool.iter().map(|design| design.id.as_str()).collect();
         for wanted in [
-            "Medkit",
-            "Rations",
-            "PdcRound",
-            "RailSlug",
-            "Torpedo",
-            "HullPlate",
+            "base/Medkit",
+            "base/Rations",
+            "base/PdcRound",
+            "base/RailSlug",
+            "base/Torpedo",
+            "base/HullPlate",
         ] {
             assert!(ids.contains(&wanted), "{wanted} is in the pool: {ids:?}");
         }
-        for unwanted in ["UnmarkedCores", "Frame", "Composite"] {
+        for unwanted in ["base/UnmarkedCores", "base/Frame", "base/Composite"] {
             assert!(
                 !ids.contains(&unwanted),
                 "{unwanted} is contraband or dear salvage: {ids:?}"
@@ -4762,10 +4661,10 @@ mod tests {
             }
         }
         let count = |id: &str, drawn| supply_count(items.design(&id.into()), drawn);
-        assert_eq!(count("PdcRound", 5), 500, "PDC rounds come by the lot");
-        assert_eq!(count("Torpedo", 8), 1, "one torpedo weighs 150 kg");
-        assert_eq!(count("RailSlug", 8), 8);
-        assert_eq!(count("Medkit", 3), 3);
+        assert_eq!(count("base/PdcRound", 5), 5);
+        assert_eq!(count("base/Torpedo", 8), 1, "one torpedo weighs 150 kg");
+        assert_eq!(count("base/RailSlug", 8), 8);
+        assert_eq!(count("base/Medkit", 3), 3);
     }
 
     #[test]
@@ -4774,23 +4673,23 @@ mod tests {
         let pool = supply_pool(&items);
         let id = JobId::slot(station(1), 0, 0);
         let rescue = SlotDraw {
-            kind: JobKindType::Supply,
-            fee: 100,
+            selection: 0,
+
             pick: 0,
             count: 3,
             cargo_cr: 300,
             raiders: 1,
             // The fourth step of a supply job's range: 12 km.
             leg_pick: 3,
-            redraw: 0,
         };
         let posting = supply_posting(&id, rescue, &pool);
         assert_eq!(
             posting,
             Posting {
+                target_sections: 0,
                 kind: JobType::Supply {
                     caller: id.spawned_body("caller", 0),
-                    item: "Medkit".into(),
+                    item: "base/Medkit".into(),
                     count: 3,
                 },
                 leg_m: 12_000,
@@ -4798,22 +4697,33 @@ mod tests {
             },
             "pick 0 draws the first framing, a rescue: three medkits"
         );
+        let medkit_ask = items
+            .design(&ItemDesignId::from("base/Medkit"))
+            .traded_price()
+            .ask_cr;
         assert_eq!(
-            posting.job(id, rescue.fee, 0.0, &items).reward,
+            job_reward(
+                &posting.kind,
+                posting.leg_m,
+                posting.threat,
+                0.0,
+                100,
+                &items
+            ),
             JobReward {
                 base_cr: 200 + 100,
-                goods_cr: 270,
+                goods_cr: 3 * medkit_ask * 3 / 2,
                 range_cr: 360,
                 threat_cr: 0,
             },
-            "the base and the fee once, three medkits at 60 cr plus half, 12 km"
+            "the base and the fee once, three medkits at ask plus half, 12 km"
         );
     }
 
     #[test]
     fn a_supply_dock_takes_the_whole_stack_or_nothing() {
         let items = base_items();
-        let medkit = ItemDesignId::from(ItemRoleType::Medkit);
+        let medkit = ItemDesignId::from("base/Medkit");
         let hold = |stacks: &[(&str, u32)]| {
             ShipInventory::new(
                 &items,
@@ -4821,10 +4731,16 @@ mod tests {
                 stacks.iter().map(|(id, count)| ((*id).into(), *count)),
             )
         };
-        assert_eq!(plan_job_supply(&hold(&[("Medkit", 3)]), &medkit, 3), Ok(()));
-        assert_eq!(plan_job_supply(&hold(&[("Medkit", 5)]), &medkit, 3), Ok(()));
         assert_eq!(
-            plan_job_supply(&hold(&[("Medkit", 1)]), &medkit, 3),
+            plan_job_supply(&hold(&[("base/Medkit", 3)]), &medkit, 3),
+            Ok(())
+        );
+        assert_eq!(
+            plan_job_supply(&hold(&[("base/Medkit", 5)]), &medkit, 3),
+            Ok(())
+        );
+        assert_eq!(
+            plan_job_supply(&hold(&[("base/Medkit", 1)]), &medkit, 3),
             Err(SupplyRefusalType::ShortItems {
                 item: medkit.clone(),
                 need: 3,
@@ -4833,7 +4749,11 @@ mod tests {
             "a short hold delivers nothing"
         );
         assert_eq!(
-            plan_job_supply(&hold(&[("HullPlate", 4), ("Rations", 9)]), &medkit, 3),
+            plan_job_supply(
+                &hold(&[("base/HullPlate", 4), ("base/Rations", 9)]),
+                &medkit,
+                3
+            ),
             Err(SupplyRefusalType::ShortItems {
                 item: medkit,
                 need: 3,
@@ -4872,15 +4792,14 @@ mod tests {
     fn an_escort_s_threat_is_its_raiders_times_the_weapons_of_its_band() {
         let id = JobId::slot(station(1), 0, 0);
         let draw = |raiders| SlotDraw {
-            kind: JobKindType::Escort,
-            fee: 50,
+            selection: 0,
+
             pick: 0,
             count: 2,
             cargo_cr: 1_000,
             raiders,
             // The first step of an escort's range.
             leg_pick: 0,
-            redraw: 0,
         };
         // Each band's budget turrets, then the last band's scavenger slots.
         for (advancement, weapons) in [(0.0, 1), (0.2, 1), (0.25, 2), (0.5, 3), (0.75, 3), (1.0, 4)]
@@ -4908,20 +4827,21 @@ mod tests {
     #[test]
     fn a_job_fallback_never_picks_a_research_pack() {
         let pack = ItemDesign {
-            market: ItemMarketType::CraftOnly,
-            ..item("ResearchPack", ItemCategoryType::Research, 0)
+            target_price_cr: None,
+            craft_only: false,
+            ..item("base/ResearchPack", ItemCategoryType::Material, 0)
         };
         let items = GameItems::new([
             pack,
-            item("Rations", ItemCategoryType::Food, 8),
-            item("Medkit", ItemCategoryType::Repair, 60),
-            item("PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/Rations", ItemCategoryType::Food, 8),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
         ]);
         assert!(supply_pool(&items)
             .iter()
-            .all(|design| design.id.as_str() != "ResearchPack"));
+            .all(|design| design.id.as_str() != "base/ResearchPack"));
         // The two mixes that post procurements and supply jobs.
-        for mix in [JobMixType::Mining, JobMixType::Trade] {
+        for mix in [MINING, TRADE] {
             for seed in 0..50 {
                 let posted = board(
                     seed,
@@ -4935,7 +4855,7 @@ mod tests {
                     posted
                         .iter()
                         .flat_map(Job::item_ids)
-                        .all(|item| item.as_str() != "ResearchPack"),
+                        .all(|item| item.as_str() != "base/ResearchPack"),
                     "a {mix:?} board on seed {seed} asks for a research pack"
                 );
             }
@@ -4943,29 +4863,30 @@ mod tests {
     }
 
     #[test]
-    fn a_small_pool_repeats_an_item_and_an_empty_catalog_is_a_fault() {
-        let medkit = || item("Medkit", ItemCategoryType::Repair, 60);
-        let only_food = GameItems::new([item("Rations", ItemCategoryType::Food, 8), medkit()]);
+    fn a_small_pool_repeats_an_item_and_a_missing_delivery_pool_posts_nothing() {
+        let medkit = || item("base/Medkit", ItemCategoryType::Medical, 60);
+        let only_food = GameItems::new([item("base/Rations", ItemCategoryType::Food, 8), medkit()]);
         let posted = board(
             3,
             &station(1),
             &[ClusterType::PlanetHeavy],
             &only_food,
-            JobMixType::Trade,
+            TRADE,
             &JobField::default(),
         );
         assert_eq!(posted.len(), JOBS_PER_BOARD as usize);
         assert!(posted.iter().all(|job| match &job.kind {
-            JobType::Procure { item, .. } => item.as_str() == "Rations",
+            JobType::Delivery { item, .. } => item.as_str() == "base/Rations",
             _ => true,
         }));
-        let ammo_only = GameItems::new([item("PdcRound", ItemCategoryType::Ammo, 4), medkit()]);
+        let ammo_only =
+            GameItems::new([item("base/PdcRound", ItemCategoryType::Ammo, 4), medkit()]);
         let posted = board(
             3,
             &station(1),
             &[ClusterType::RockOnly],
             &ammo_only,
-            JobMixType::Trade,
+            TRADE,
             &JobField::default(),
         );
         assert_eq!(
@@ -4973,17 +4894,18 @@ mod tests {
             JOBS_PER_BOARD as usize,
             "no wanted item draws from every item"
         );
-        let empty = std::panic::catch_unwind(|| {
-            board(
-                3,
-                &station(1),
-                &[],
-                &GameItems::default(),
-                JobMixType::Trade,
-                &JobField::default(),
-            )
-        });
-        assert!(empty.is_err(), "an empty catalog has nothing to post");
+        let empty = board(
+            3,
+            &station(1),
+            &[],
+            &GameItems::default(),
+            [1, 0, 0, 0, 0, 0],
+            &JobField::default(),
+        );
+        assert!(
+            empty.is_empty(),
+            "an empty item catalog has no delivery to post"
+        );
     }
 
     /// No board asks for contraband: not in a cell with no cluster, not
@@ -4991,16 +4913,19 @@ mod tests {
     /// and never for a supply job, whatever the mix.
     #[test]
     fn a_board_never_procures_or_supplies_contraband() {
-        let contraband = item("UnmarkedCores", ItemCategoryType::Contraband, 300);
+        let contraband = item("base/UnmarkedCores", ItemCategoryType::Contraband, 300);
         let whole = GameItems::new(catalog().iter().cloned().chain([contraband.clone()]));
         // PdcRound and Medkit are not Raw, so a rock-only board falls back.
         let fallback = GameItems::new([
-            item("PdcRound", ItemCategoryType::Ammo, 4),
-            item("Medkit", ItemCategoryType::Repair, 60),
+            item("base/PdcRound", ItemCategoryType::Ammo, 4),
+            item("base/Medkit", ItemCategoryType::Medical, 60),
             contraband,
         ]);
-        let only_contraband =
-            GameItems::new([item("UnmarkedCores", ItemCategoryType::Contraband, 300)]);
+        let only_contraband = GameItems::new([item(
+            "base/UnmarkedCores",
+            ItemCategoryType::Contraband,
+            300,
+        )]);
         assert!(
             supply_pool(&only_contraband).is_empty(),
             "contraband never stands in a supply pool"
@@ -5011,7 +4936,7 @@ mod tests {
             (&whole, &ClusterType::ALL[..]),
             (&fallback, &[ClusterType::RockOnly][..]),
         ] {
-            for mix in [JobMixType::Trade, JobMixType::Patrol] {
+            for mix in [TRADE, PATROL] {
                 for seed in 0..40 {
                     for job in board(
                         seed,
@@ -5021,7 +4946,7 @@ mod tests {
                         mix,
                         &JobField::default(),
                     ) {
-                        if let JobType::Procure { item, .. } | JobType::Supply { item, .. } =
+                        if let JobType::Delivery { item, .. } | JobType::Supply { item, .. } =
                             &job.kind
                         {
                             supplies += usize::from(matches!(job.kind, JobType::Supply { .. }));
@@ -5049,7 +4974,7 @@ mod tests {
                     &poster,
                     &[ClusterType::AsteroidRich],
                     &items,
-                    JobMixType::Trade,
+                    TRADE,
                     &JobField::default(),
                 )
             })
@@ -5061,7 +4986,7 @@ mod tests {
     #[test]
     fn accept_and_hand_in_move_a_procurement_through_held_to_completed_and_refuse_in_order() {
         let (items, poster, job) = a_procurement();
-        let JobType::Procure { item, count } = job.kind.clone() else {
+        let JobType::Delivery { item, count } = job.kind.clone() else {
             unreachable!()
         };
         let reward_cr = job.reward.total_cr();
@@ -5216,7 +5141,7 @@ mod tests {
         let items = catalog();
         let poster = station(1);
         let field = field();
-        let before = board(10, &poster, &[], &items, JobMixType::Raid, &field);
+        let before = board(10, &poster, &[], &items, RAID, &field);
         let mut postings = JobPostings::default();
         postings.post(before.clone(), 0.0);
         let id = before[0].id.clone();
@@ -5245,11 +5170,12 @@ mod tests {
             &[],
             0.0,
             &items,
-            JobMixType::Raid,
+            &test_designs(RAID),
             &field,
             &spawns(),
             &before[1..],
             None,
+            JobHullFit::default(),
         );
         postings.post(drawn, 10.0);
         assert!(
@@ -5264,17 +5190,17 @@ mod tests {
         let poster = station(1);
         let field = field();
         let located: Vec<Job> = (0..100)
-            .flat_map(|seed| board(seed, &poster, &[], &items, JobMixType::Salvage, &field))
+            .flat_map(|seed| board(seed, &poster, &[], &items, SALVAGE, &field))
             .filter(|job| !job.kind.is_procurement())
             .collect();
         let recover = located
             .iter()
-            .find(|job| matches!(job.kind, JobType::Recover { .. }) && !job.spawns_target())
+            .find(|job| matches!(job.kind, JobType::Salvage { .. }) && !job.spawns_target())
             .unwrap()
             .clone();
         let neutralize = located
             .iter()
-            .find(|job| matches!(job.kind, JobType::Neutralize { .. }) && !job.spawns_target())
+            .find(|job| matches!(job.kind, JobType::Bounty { .. }) && !job.spawns_target())
             .unwrap()
             .clone();
         let escort = located
@@ -5300,7 +5226,7 @@ mod tests {
 
         let here = JobHandInPartner {
             id: poster.clone(),
-            credits_cr: 10_000,
+            credits_cr: recover.reward.total_cr().max(escort.reward.total_cr()),
         };
         let empty = ShipInventory::new(&items, 1_000_000, []);
         assert_eq!(
@@ -5311,7 +5237,7 @@ mod tests {
 
         // The stack taken off the wreck and aboard: the recovery is ready,
         // with no mark.
-        let JobType::Recover { item, count, .. } = &recover.kind else {
+        let JobType::Salvage { item, count, .. } = &recover.kind else {
             unreachable!()
         };
         let hold = ShipInventory::new(&items, 1_000_000, [(item.clone(), *count)]);
@@ -5385,6 +5311,9 @@ mod tests {
         elsewhere.target = station(2);
         assert!(elsewhere.validate().unwrap_err().contains("poster"));
         let mut foreign = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(poster.clone(), 1, 0),
             kind: JobType::Escort {
                 hauler: body("other_hauler", 0),
@@ -5418,6 +5347,9 @@ mod tests {
         let (_, poster, procurement) = a_procurement();
         let id = JobId::slot(poster.clone(), 1, 0);
         let escort = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             kind: JobType::Escort {
                 hauler: id.spawned_body("hauler", 0),
                 cargo_cr: 500,
@@ -5477,15 +5409,14 @@ mod tests {
             .contains("no held, undone escort"));
     }
 
-    /// A renewed slot posts under the next posting, a different offer whose
-    /// body ids differ from every earlier posting's, beside the board's
-    /// standing offers, which keep their slots and their bodies.
+    /// A renewed slot has a new posting ID and cannot claim a body used by
+    /// a standing offer. A fresh draw can select the same design and target.
     #[test]
     fn a_renewed_slot_posts_a_new_offer_under_a_new_id_beside_the_standing_offers() {
         let items = catalog();
         let poster = station(1);
         let field = field();
-        let before = board(10, &poster, &[], &items, JobMixType::Raid, &field);
+        let before = board(10, &poster, &[], &items, RAID, &field);
         let mut postings = JobPostings::default();
         postings.post(before.clone(), 0.0);
         let first: Vec<(u32, f64, &Job)> = postings
@@ -5509,19 +5440,16 @@ mod tests {
             &[],
             0.0,
             &items,
-            JobMixType::Raid,
+            &test_designs(RAID),
             &field,
             &spawns(),
             &standing,
             None,
+            JobHullFit::default(),
         );
         assert_eq!(drawn.len(), 1);
         assert_eq!(drawn[0].id, renewed);
-        assert_ne!(
-            (drawn[0].kind.clone(), drawn[0].reward),
-            (before[0].kind.clone(), before[0].reward),
-            "a renewed slot draws afresh"
-        );
+        assert_ne!(drawn[0].id, before[0].id);
         drawn[0].validate().unwrap();
         for job in &standing {
             if let Some(body) = job.located_body() {
@@ -5578,7 +5506,7 @@ mod tests {
         let items = catalog();
         let poster = station(1);
         let field = field();
-        let before = board(10, &poster, &[], &items, JobMixType::Raid, &field);
+        let before = board(10, &poster, &[], &items, RAID, &field);
         let mut postings = JobPostings::default();
         postings.post(before.clone(), 0.0);
         let id = before[0].id.clone();
@@ -5595,11 +5523,12 @@ mod tests {
             &[],
             0.0,
             &items,
-            JobMixType::Raid,
+            &test_designs(RAID),
             &field,
             &spawns(),
             &before[1..],
             None,
+            JobHullFit::default(),
         );
         postings.post(drawn, 10.0);
         assert!(
@@ -5613,10 +5542,7 @@ mod tests {
     fn a_paid_refresh_of_an_unknown_slot_panics() {
         let poster = station(1);
         let mut postings = JobPostings::default();
-        postings.post(
-            board(10, &poster, &[], &catalog(), JobMixType::Raid, &field()),
-            0.0,
-        );
+        postings.post(board(10, &poster, &[], &catalog(), RAID, &field()), 0.0);
         postings.request_paid_refresh(&JobId::slot(poster, JOBS_PER_BOARD, 0));
     }
 
@@ -5625,10 +5551,7 @@ mod tests {
     fn a_paid_refresh_off_its_slot_s_posting_panics() {
         let poster = station(1);
         let mut postings = JobPostings::default();
-        postings.post(
-            board(10, &poster, &[], &catalog(), JobMixType::Raid, &field()),
-            0.0,
-        );
+        postings.post(board(10, &poster, &[], &catalog(), RAID, &field()), 0.0);
         postings.request_paid_refresh(&JobId::slot(poster, 0, 1));
     }
 
@@ -5643,10 +5566,10 @@ mod tests {
         let field = field();
         let (before, k) = (0..200)
             .find_map(|seed| {
-                let posted = board(seed, &poster, &[], &items, JobMixType::Salvage, &field);
+                let posted = board(seed, &poster, &[], &items, SALVAGE, &field);
                 let k = posted
                     .iter()
-                    .position(|job| matches!(job.kind, JobType::Recover { .. }))?;
+                    .position(|job| matches!(job.kind, JobType::Salvage { .. }))?;
                 Some((posted, k))
             })
             .expect("a salvage board posts a recovery");
@@ -5673,11 +5596,12 @@ mod tests {
             &[],
             0.0,
             &items,
-            JobMixType::Salvage,
+            &test_designs(SALVAGE),
             &gone,
             &spawns(),
             &standing,
             None,
+            JobHullFit::default(),
         );
         postings.post(drawn, 30.0);
         for job in &standing {
@@ -5707,11 +5631,12 @@ mod tests {
             &[],
             0.0,
             &items,
-            JobMixType::Salvage,
+            &test_designs(SALVAGE),
             &gone,
             &spawns(),
             &standing,
             None,
+            JobHullFit::default(),
         );
         assert_ne!(drawn[0].located_body(), Some(&wreck));
         postings.post(drawn, 120.0);
@@ -5734,19 +5659,20 @@ mod tests {
         let b = station(2);
         let raider = |job: &Job| job.raider_ids();
         let escort = (0..200)
-            .flat_map(|seed| board(seed, &station(3), &[], &items, JobMixType::Trade, &field()))
+            .flat_map(|seed| board(seed, &station(3), &[], &items, TRADE, &field()))
             .find(|job| matches!(job.kind, JobType::Escort { .. }))
             .expect("a trade board posts an escort");
         let mut field = field();
         for id in raider(&escort) {
             field.hostiles.push(JobHull {
+                sections: 4,
                 name: id.to_string(),
                 id,
                 leg_m: 7_500,
                 weapons: 1,
             });
         }
-        let posted_a = board(4, &a, &[], &items, JobMixType::Salvage, &field);
+        let posted_a = board(4, &a, &[], &items, SALVAGE, &field);
         let mut postings = JobPostings::default();
         postings.post(posted_a.clone(), 0.0);
         let mut jobs = Jobs::default();
@@ -5766,7 +5692,7 @@ mod tests {
         open.wrecks.retain(|wreck| !named.contains(&wreck.id));
         open.hostiles.retain(|hull| !named.contains(&hull.id));
         for seed in 0..60 {
-            for job in board(seed, &b, &[], &items, JobMixType::Salvage, &open) {
+            for job in board(seed, &b, &[], &items, SALVAGE, &open) {
                 if let Some(body) = job.located_body() {
                     assert!(!named.contains(body), "'{}' names '{body}' again", job.id);
                 }
@@ -5776,12 +5702,9 @@ mod tests {
         let none = JobField::default();
         let mut own = 0;
         for seed in 0..20 {
-            for job in board(seed, &b, &[], &items, JobMixType::Raid, &none) {
+            for job in board(seed, &b, &[], &items, RAID, &none) {
                 job.validate().unwrap();
-                if matches!(
-                    job.kind,
-                    JobType::Recover { .. } | JobType::Neutralize { .. }
-                ) {
+                if matches!(job.kind, JobType::Salvage { .. } | JobType::Bounty { .. }) {
                     assert!(
                         job.spawns_target(),
                         "a board with no candidate names its own target: {:?}",
@@ -5856,6 +5779,9 @@ mod tests {
         assert!(slot.is_expired(rule, 200.0));
         let escort_slot = SlotPosting {
             offer: Job {
+                job_id: None,
+                item_ask_cr: 0,
+                target_sections: 0,
                 kind: JobType::Escort {
                     hauler: job.id.spawned_body("hauler", 0),
                     cargo_cr: 600,
@@ -5899,7 +5825,7 @@ mod tests {
     fn postings_validate_refuses_an_offer_off_its_slot_and_a_stamp_ahead_of_the_clock() {
         let items = catalog();
         let poster = station(1);
-        let first = board(10, &poster, &[], &items, JobMixType::Trade, &field());
+        let first = board(10, &poster, &[], &items, TRADE, &field());
         let mut postings = JobPostings::default();
         postings.post(first.clone(), 10.0);
         postings.validate(10.0).unwrap();
@@ -5949,6 +5875,9 @@ mod tests {
         let poster = station(0);
         let id = |slot| JobId::slot(poster.clone(), slot, 0);
         let job = |slot, kind| Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: id(slot),
             kind,
             target: poster.clone(),
@@ -5958,17 +5887,17 @@ mod tests {
         };
         let procure = job(
             0,
-            JobType::Procure {
-                item: "IronOre".into(),
+            JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 4,
             },
         );
         let recover = job(
             1,
-            JobType::Recover {
+            JobType::Salvage {
                 wreck: body("wreck", 0),
                 wreck_name: "Vell derelict".into(),
-                item: "Frame".into(),
+                item: "base/Frame".into(),
                 count: 2,
             },
         );
@@ -5988,7 +5917,7 @@ mod tests {
         );
         let neutralize = job(
             1,
-            JobType::Neutralize {
+            JobType::Bounty {
                 hull: body("hull", 0),
                 hull_name: "Harrow".into(),
             },
@@ -5997,11 +5926,12 @@ mod tests {
             2,
             JobType::Supply {
                 caller: id(2).spawned_body("caller", 0),
-                item: "Medkit".into(),
+                item: "base/Medkit".into(),
                 count: 4,
             },
         );
         let bare = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 3_999,
             has_clamp: false,
             has_weapon: false,
@@ -6035,6 +5965,7 @@ mod tests {
                 &supply,
                 &items,
                 JobHullFit {
+                    has_cargo_intake: false,
                     hold_capacity_g: 4_000,
                     ..bare
                 }
@@ -6051,6 +5982,7 @@ mod tests {
             Err(JobHullRefusalType::NoWeapon)
         );
         let fit = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 4_000,
             has_clamp: true,
             has_weapon: true,
@@ -6064,6 +5996,7 @@ mod tests {
             );
         }
         let armed_only = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 4_000,
             has_clamp: false,
             has_weapon: true,
@@ -6079,6 +6012,7 @@ mod tests {
                 &recover,
                 &items,
                 JobHullFit {
+                    has_cargo_intake: false,
                     hold_capacity_g: 1_999,
                     ..fit
                 }
@@ -6096,9 +6030,12 @@ mod tests {
         let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let id = JobId::slot(poster.clone(), 0, 0);
         let procure = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: id.clone(),
-            kind: JobType::Procure {
-                item: "IronOre".into(),
+            kind: JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 4,
             },
             target: poster.clone(),
@@ -6107,18 +6044,15 @@ mod tests {
             reward: JobReward::flat(100),
         };
         let items = GameItems::new([ItemDesign {
-            id: "IronOre".into(),
+            id: "base/IronOre".into(),
             name: "Iron ore".into(),
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 16,
-                bid_cr: 12,
-            },
+            target_price_cr: Some(14),
+            craft_only: false,
         }]);
-        let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 6)]);
+        let hold = ShipInventory::new(&items, 10_000, [("base/IronOre".into(), 6)]);
         let mut jobs = Jobs::default();
         assert_eq!(
             jobs.progress(&procure, Some(&hold)),
@@ -6127,6 +6061,9 @@ mod tests {
         );
         assert_eq!(jobs.progress(&procure, None), (0, 4));
         let escort = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id,
             kind: JobType::Escort {
                 hauler: GeneratedBodyId::new(
@@ -6154,10 +6091,13 @@ mod tests {
     #[test]
     fn a_procurement_is_ready_while_the_hold_carries_its_stack() {
         let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-        let ore: ItemDesignId = "IronOre".into();
+        let ore: ItemDesignId = "base/IronOre".into();
         let procure = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(poster.clone(), 0, 0),
-            kind: JobType::Procure {
+            kind: JobType::Delivery {
                 item: ore.clone(),
                 count: 4,
             },
@@ -6172,11 +6112,8 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 16,
-                bid_cr: 12,
-            },
+            target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let hold = |count: u32| ShipInventory::new(&items, 10_000, [(ore.clone(), count)]);
         let mut jobs = Jobs::default();
@@ -6208,10 +6145,13 @@ mod tests {
     fn a_recovery_counts_only_the_units_taken_off_its_wreck_and_still_aboard() {
         let poster = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
         let id = JobId::slot(poster.clone(), 0, 0);
-        let plate: ItemDesignId = "HullPlate".into();
+        let plate: ItemDesignId = "base/HullPlate".into();
         let recover = Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: id.clone(),
-            kind: JobType::Recover {
+            kind: JobType::Salvage {
                 wreck: id.spawned_body("wreck", 0),
                 wreck_name: "Vell derelict".into(),
                 item: plate.clone(),
@@ -6228,11 +6168,8 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Repair,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 16,
-                bid_cr: 12,
-            },
+            target_price_cr: Some(14),
+            craft_only: false,
         }]);
         let here = JobHandInPartner {
             id: poster,
@@ -6305,116 +6242,16 @@ mod tests {
         jobs.validate().unwrap();
     }
 
-    /// A visit job: the `index`th job of `ship`'s first visit to `station`,
-    /// a procurement of iron ore.
-    fn visit_job(station: &GeneratedBodyId, ship: &GeneratedBodyId, index: u32) -> Job {
-        Job {
-            id: JobId {
-                poster: station.clone(),
-                source: JobSourceType::Visit {
-                    visit: crate::station_visits::prelude::StationVisitId {
-                        ship: ship.clone(),
-                        ordinal: 0,
-                    },
-                    index,
-                },
-            },
-            kind: JobType::Procure {
-                item: "IronOre".into(),
-                count: 2,
-            },
-            target: station.clone(),
-            leg_m: 0,
-            threat: 0,
-            reward: JobReward::flat(40),
-        }
-    }
-
-    /// A visitor's jobs stand beside the slots under their own ids. An
-    /// accepted one outlives the window renewal and its own deadline; an
-    /// open one goes at the first window renewal of its station after its
-    /// posting or at its own [`VISIT_EXTRA_OFFER_SECONDS`], whichever comes
-    /// first; a completed
-    /// one leaves the board without taking the others with it.
-    #[test]
-    fn an_accepted_visit_job_outlives_renewal_and_deadline_while_an_open_one_does_not() {
-        let station = station(1);
-        let ship = body("cluster_1_0_0_hull", 0);
-        let [held, open, done, late] = [0, 1, 2, 3].map(|index| visit_job(&station, &ship, index));
-        assert_eq!(
-            held.id.to_string(),
-            format!("{station}#{ship}_visit_0.0"),
-            "a visit job is named by its station, its visit and its index"
-        );
-        assert_eq!(held.id.slot_posting(), None, "a visit job holds no slot");
-        held.validate().unwrap();
-
-        let mut postings = JobPostings::default();
-        let mut jobs = Jobs::default();
-        for job in [&held, &open, &done] {
-            postings.post_visit(job.clone(), 100.0);
-        }
-        assert_eq!(postings.open_visit_postings(&station, &jobs), 3);
-        jobs.accept(held.clone());
-        jobs.accept(done.clone());
-        assert_eq!(
-            postings.open_visit_postings(&station, &jobs),
-            1,
-            "a held job is no open posting"
-        );
-        jobs.complete(&done.id);
-        assert_eq!(
-            postings.expire_visit_postings(&jobs, 200.0),
-            vec![done.id.clone()],
-            "a completed job leaves the board and the others stand"
-        );
-
-        // The window renewal takes the open one and keeps the held one.
-        assert_eq!(postings.retire_visit_postings(&station, &jobs, 200.0), 1);
-        assert!(postings.visit_posting(&open.id).is_none());
-        assert!(postings.visit_posting(&held.id).is_some());
-
-        // A later visitor's open job dies at its own deadline; the held one
-        // stands past it.
-        postings.post_visit(late.clone(), 300.0);
-        assert_eq!(
-            postings.retire_visit_postings(&station, &jobs, 300.0),
-            0,
-            "a visitor that docks on the renewal frame keeps its posting"
-        );
-        let deadline = 300.0 + VISIT_EXTRA_OFFER_SECONDS;
-        assert!(postings
-            .expire_visit_postings(&jobs, deadline - 1.0)
-            .is_empty());
-        assert_eq!(
-            postings.remaining(
-                &late.id,
-                JobOfferRule {
-                    offer_seconds: 60.0,
-                    escort_offer_seconds: 60.0,
-                },
-                deadline - 1.0
-            ),
-            Some(1.0)
-        );
-        assert_eq!(
-            postings.expire_visit_postings(&jobs, deadline),
-            vec![late.id.clone()]
-        );
-        assert!(postings.visit_posting(&held.id).is_some());
-        assert!(postings
-            .expire_visit_postings(&jobs, deadline * 10.0)
-            .is_empty());
-        postings.validate(deadline * 10.0).unwrap();
-    }
-
     /// The job a scenario posted on `station` under `key`: a procurement of
     /// iron ore.
     fn scenario_job(station: &GeneratedBodyId, key: &str) -> Job {
         Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::scenario(station.clone(), key),
-            kind: JobType::Procure {
-                item: "IronOre".into(),
+            kind: JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 2,
             },
             target: station.clone(),
@@ -6540,6 +6377,9 @@ mod tests {
     fn hail_distress(serial: u32) -> Job {
         let caller = caller_hull();
         Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::hail(caller.clone(), serial),
             kind: JobType::Distress {
                 caller: caller.clone(),
@@ -6555,13 +6395,14 @@ mod tests {
         let mut job = hail_distress(serial);
         job.kind = JobType::Supply {
             caller: caller_hull(),
-            item: "Rations".into(),
+            item: "base/Rations".into(),
             count: 4,
         };
         job
     }
 
     const FULL_FIT: JobHullFit = JobHullFit {
+        has_cargo_intake: false,
         hold_capacity_g: 1_000_000,
         has_clamp: true,
         has_weapon: true,
@@ -6606,12 +6447,12 @@ mod tests {
         }
 
         let mut procure = hail_distress(2);
-        procure.kind = JobType::Procure {
-            item: "IronOre".into(),
+        procure.kind = JobType::Delivery {
+            item: "base/IronOre".into(),
             count: 2,
         };
         let mut neutralize = hail_distress(3);
-        neutralize.kind = JobType::Neutralize {
+        neutralize.kind = JobType::Bounty {
             hull: caller_hull(),
             hull_name: "Kessel armored".to_string(),
         };
@@ -6622,10 +6463,10 @@ mod tests {
             raiders: 1,
         };
         let mut recover = hail_distress(5);
-        recover.kind = JobType::Recover {
+        recover.kind = JobType::Salvage {
             wreck: caller_hull(),
             wreck_name: "Vell derelict".to_string(),
-            item: "IronOre".into(),
+            item: "base/IronOre".into(),
             count: 2,
         };
         for job in [procure, neutralize, escort, recover] {
@@ -6651,7 +6492,7 @@ mod tests {
         let mut other_supply = hail_supply(8);
         other_supply.kind = JobType::Supply {
             caller: other,
-            item: "Rations".into(),
+            item: "base/Rations".into(),
             count: 4,
         };
         let refusal = other_supply.validate().unwrap_err();
@@ -6675,19 +6516,9 @@ mod tests {
             offer_seconds: 60.0,
             escort_offer_seconds: 60.0,
         };
-        let mut postings = JobPostings::default();
+        let postings = JobPostings::default();
         assert!(!postings.offers(&job.id, rule, 0.0));
         assert_eq!(postings.remaining(&job.id, rule, 0.0), None);
-
-        postings.visits.insert(
-            caller_hull(),
-            vec![VisitPosting {
-                posted_at: 0.0,
-                offer: job,
-            }],
-        );
-        let refusal = postings.validate(0.0).unwrap_err();
-        assert!(refusal.contains("no visit job of it"), "{refusal}");
     }
 
     #[test]
@@ -6719,6 +6550,7 @@ mod tests {
             Err(HailAcceptRefusalType::Hull(JobHullRefusalType::NoClamp))
         );
         let small_hold = JobHullFit {
+            has_cargo_intake: false,
             hold_capacity_g: 3_999,
             ..FULL_FIT
         };
@@ -6820,7 +6652,7 @@ mod tests {
     #[test]
     fn a_hail_job_is_handed_in_only_docked_with_its_caller_with_the_whole_stack_aboard() {
         let items = catalog();
-        let rations = ItemDesignId::from("Rations");
+        let rations = ItemDesignId::from("base/Rations");
         let short = ShipInventory::new(&items, 1_000_000, [(rations.clone(), 3)]);
         let full = ShipInventory::new(&items, 1_000_000, [(rations.clone(), 4)]);
         let caller = caller_hull();

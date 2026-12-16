@@ -40,7 +40,7 @@ use nova_input::prelude::{BindingChip, InputBindings};
 use nova_ship::prelude::{
     claim_parts, claimed_hold, section_mass, CraftStations, DesignSection, HeldPart, RepairJob,
     RepairJobCancelRequest, RepairWorkType, ShipCraftQueue, ShipDesignSections, ShipRepairJobs,
-    ShipRescueCall,
+    ShipRescueCall, ShipSectionCodes,
 };
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
@@ -249,8 +249,12 @@ pub(crate) struct HullSectionJobBar;
 pub(crate) struct RepairCardView {
     code: String,
     family: SectionIconType,
+    /// The plate the section's repair rule takes.
+    plate: ItemDesignId,
     need: u32,
     tally: RecipeTallyType,
+    /// The repair rule's seconds per plate.
+    plate_secs: f32,
     secs: u32,
     from: f32,
     to: f32,
@@ -872,10 +876,13 @@ pub(crate) fn repair_card_need(
     disabled: bool,
     requested: Option<u32>,
     stock: u32,
+    repair_health: f32,
 ) -> u32 {
-    let full = plate_repair_limit(health, disabled, u32::MAX);
+    let full = plate_repair_limit(health, disabled, u32::MAX, repair_health);
     match requested {
-        Some(requested) if requested > 0 && plate_repair_limit(health, disabled, stock) > 0 => {
+        Some(requested)
+            if requested > 0 && plate_repair_limit(health, disabled, stock, repair_health) > 0 =>
+        {
             requested.min(full)
         }
         _ => full,
@@ -1100,11 +1107,12 @@ fn live_head(
 
 /// The head of the lost design section `section`, under `code`, hovering
 /// `card` and pricing its parts at `price`. `rebuild` is whether the
-/// Rebuild block shows its recipe.
+/// Rebuild block shows its recipe; otherwise the head lists the parts of the
+/// section's recipe in `recipes`.
 pub(crate) fn lost_head(
     code: String,
     section: &DesignSection,
-    rebuild: bool,
+    (rebuild, recipes): (bool, &GameRecipes),
     (card, price): (TooltipCard, ItemPriceType),
 ) -> SectionHeadView {
     let collider = section.config.base.collider.unwrap_or_default();
@@ -1120,14 +1128,10 @@ pub(crate) fn lost_head(
         parts: if rebuild {
             Vec::new()
         } else {
-            section
-                .config
-                .base
-                .build
-                .parts
-                .iter()
-                .map(|(item, count)| (item.clone(), *count))
-                .collect()
+            recipes
+                .section_recipe(&section.config.base.id)
+                .map(|recipe| recipe.inputs.clone())
+                .unwrap_or_default()
         },
         card: Some(card),
         price,
@@ -1201,7 +1205,12 @@ pub(crate) fn update_hull_panel(
     // no-section state rather than panic on a query the scene has not
     // caught up to yet.
     let inventory = q_inventory.single().ok();
-    let stock = inventory.map_or(0, |(inventory, jobs, ..)| free_plates(inventory, jobs));
+    let stock = selected
+        .as_ref()
+        .zip(inventory)
+        .map_or(0, |(view, (inventory, jobs, ..))| {
+            free_plates(inventory, jobs, &view.repair_rule.0)
+        });
     // A section under repair shows its job instead of a second Repair form.
     let busy = |view: &HullSectionView| {
         inventory
@@ -1210,20 +1219,35 @@ pub(crate) fn update_hull_panel(
     };
     let selected = inventory.and(selected);
     if runtime.repair_target != runtime.selected {
-        runtime.requested_plates = selected
-            .as_ref()
-            .map(|view| plate_repair_limit(view.health.as_ref(), view.disabled, stock));
+        runtime.requested_plates = selected.as_ref().map(|view| {
+            plate_repair_limit(
+                view.health.as_ref(),
+                view.disabled,
+                stock,
+                view.repair_rule.1,
+            )
+        });
         if runtime.selected.is_none()
             || (inventory.is_some()
                 && selected.as_ref().is_none_or(|view| {
-                    plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0
+                    plate_repair_limit(
+                        view.health.as_ref(),
+                        view.disabled,
+                        u32::MAX,
+                        view.repair_rule.1,
+                    ) > 0
                 }))
         {
             runtime.repair_target = runtime.selected;
         }
     }
     let limit = selected.as_ref().map_or(0, |view| {
-        plate_repair_limit(view.health.as_ref(), view.disabled, stock)
+        plate_repair_limit(
+            view.health.as_ref(),
+            view.disabled,
+            stock,
+            view.repair_rule.1,
+        )
     });
     // The draft follows the amount row: plates arriving at `0 / 0` open it
     // at Max, as a selection does, and a draft past a shrunk limit drops to
@@ -1245,7 +1269,14 @@ pub(crate) fn update_hull_panel(
         .as_ref()
         .filter(|_| !read_only)
         .filter(|view| !busy(view))
-        .is_some_and(|view| plate_repair_limit(view.health.as_ref(), view.disabled, u32::MAX) > 0);
+        .is_some_and(|view| {
+            plate_repair_limit(
+                view.health.as_ref(),
+                view.disabled,
+                u32::MAX,
+                view.repair_rule.1,
+            ) > 0
+        });
     // An UNBOUND weapon is the one that most needs a key, so a section that
     // takes a binding offers Rebind with or without one.
     let rebind = !read_only
@@ -1416,8 +1447,9 @@ pub(crate) fn update_hull_section_views(
     };
     let live_card = items
         .as_deref()
+        .zip(recipes.as_deref())
         .zip(config)
-        .map(|(items, config)| section_card(config, items, &icons));
+        .map(|((items, recipes), config)| section_card(config, items, recipes, &icons));
     // `GameItems` is absent only before content loads, when there is no
     // plate to name and no removal to plan.
     let card = items.as_deref().and(selected.as_ref()).map(|view| {
@@ -1441,11 +1473,12 @@ pub(crate) fn update_hull_section_views(
                 let section = resolved.design.get(lost)?;
                 let code = resolved.codes().get(lost)?.to_string();
                 let items = items.as_deref()?;
+                let recipes = recipes.as_deref()?;
                 Some(lost_head(
                     code,
                     section,
-                    site.gate(StationSiteType::Docked),
-                    (section_card(&section.config, items, &icons), price),
+                    (site.gate(StationSiteType::Docked), recipes),
+                    (section_card(&section.config, items, recipes, &icons), price),
                 ))
             })
         }
@@ -1505,7 +1538,7 @@ pub(crate) fn update_hull_section_views(
             let part = shown.0;
             commands.entity(entity).with_children(|area| match part {
                 RepairPartType::Recipe => {
-                    let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
+                    let plate = items.design(&card.plate);
                     area.spawn(recipe_plan(
                         vec![repair_card_spec(
                             card,
@@ -1517,7 +1550,7 @@ pub(crate) fn update_hull_section_views(
                     ));
                 }
                 RepairPartType::Totals => {
-                    let lead = repair_lead(card.need);
+                    let lead = repair_lead(card.need, card.plate_secs);
                     let totals = match &card.craft {
                         Some(plan) => plan.totals(lead),
                         None if card.covered => Ok(lead),
@@ -1590,21 +1623,26 @@ fn repair_card_view(
     )>,
     (icons, price): (&InterfaceIcons, ItemPriceType),
 ) -> RepairCardView {
-    let stock = holds
-        .p0()
-        .single()
-        .map_or(0, |(inventory, jobs)| free_plates(inventory, jobs));
+    let (plate_id, repair_health, plate_secs) = view.repair_rule.clone();
+    let stock = holds.p0().single().map_or(0, |(inventory, jobs)| {
+        free_plates(inventory, jobs, &plate_id)
+    });
     let planner = holds.p1();
     let health = view.health.as_ref();
-    let need = repair_card_need(health, view.disabled, runtime.requested_plates, stock);
+    let need = repair_card_need(
+        health,
+        view.disabled,
+        runtime.requested_plates,
+        stock,
+        repair_health,
+    );
     let from = view.integrity().unwrap_or(1.0);
-    let to = plan_plate_repair(health, view.disabled, need, u32::MAX)
+    let to = plan_plate_repair(health, view.disabled, need, u32::MAX, repair_health)
         .ok()
         .zip(health)
         .map_or(from, |(repair, health)| {
             (repair.current / health.max).clamp(0.0, 1.0)
         });
-    let plate_id = ItemDesignId::from(ItemRoleType::HullPlate);
     let parts = BTreeMap::from([(plate_id.clone(), need)]);
     // The Catalogue view and a hidden Repair form plan nothing.
     let plan_parts =
@@ -1615,13 +1653,15 @@ fn repair_card_view(
     RepairCardView {
         code: view.code.clone(),
         family: SectionIconType::of(view.kind),
+        plate: plate_id,
         need,
         tally: RecipeTallyType::CountPending {
             have: stock,
             queued,
             craft,
         },
-        secs: (PLATE_REPAIR_SECS * need as f32).round() as u32,
+        plate_secs,
+        secs: (plate_secs * need as f32).round() as u32,
         from,
         to,
         covered: need <= stock,
@@ -1632,14 +1672,14 @@ fn repair_card_view(
 }
 
 /// The Repair work itself in a Repair's totals: `need` plates at
-/// [`PLATE_REPAIR_SECS`] each, paid with the plates alone.
-fn repair_lead(need: u32) -> PlanTotals {
+/// `plate_secs` each, paid with the plates alone.
+fn repair_lead(need: u32, plate_secs: f32) -> PlanTotals {
     let mut lead = PlanTotals::lead(
         format!(
             "Repair, {need} × {}",
-            craft_time_text(f64::from(PLATE_REPAIR_SECS))
+            craft_time_text(f64::from(plate_secs))
         ),
-        f64::from(PLATE_REPAIR_SECS) * f64::from(need),
+        f64::from(plate_secs) * f64::from(need),
         Vec::new(),
     );
     lead.quantity = Some(need);
@@ -1782,7 +1822,7 @@ fn repair_card_spec(
     (items, recipes): (&GameItems, Option<&GameRecipes>),
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
-    let per_plate = craft_time_text(f64::from(PLATE_REPAIR_SECS));
+    let per_plate = craft_time_text(f64::from(card.plate_secs));
     let plate_card = catalog_item_card(plate, items, recipes, icons, &card.price);
     RecipePlanStep {
         needs: vec![recipe_ingredient(plate_card, card.need, card.tally, true)],

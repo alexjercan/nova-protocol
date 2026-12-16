@@ -21,12 +21,16 @@ fn every_template_names_itself_and_says_what_it_starts() {
 #[test]
 fn the_range_template_is_the_stock_range() {
     assert_eq!(
-        ScenarioTemplate::Range.objects().len(),
-        default_world_objects().len()
+        ScenarioTemplate::Range
+            .objects(Some(&crate::scenario::range_test_catalog()))
+            .len(),
+        default_world_objects(Some(&crate::scenario::range_test_catalog())).len()
     );
     assert_eq!(
-        ScenarioTemplate::Range.script().len(),
-        default_script().len()
+        ScenarioTemplate::Range
+            .script(Some(&crate::node::test_rocks()))
+            .len(),
+        default_script(Some(&crate::node::test_rocks())).len()
     );
 }
 
@@ -34,7 +38,7 @@ fn the_range_template_is_the_stock_range() {
 /// worth starting from is that its dressing is two nodes rather than two dozen.
 #[test]
 fn the_arena_scatters_its_dressing_rather_than_authoring_it() {
-    let objects = ScenarioTemplate::Arena.objects();
+    let objects = ScenarioTemplate::Arena.objects(None);
     let rocks = objects
         .iter()
         .filter(|object| matches!(object.kind, ScenarioObjectKind::Asteroid(_)))
@@ -45,7 +49,7 @@ fn the_arena_scatters_its_dressing_rather_than_authoring_it() {
     );
 
     let scatters: usize = ScenarioTemplate::Arena
-        .script()
+        .script(Some(&crate::node::test_rocks()))
         .iter()
         .flat_map(|event| event.actions.iter())
         .filter(|action| matches!(action, EventActionConfig::ScatterObjects(_)))
@@ -68,7 +72,9 @@ fn the_arena_rock_rings_clear_the_planet_well() {
     );
     let planet_center = planet.base.position.to_engine();
     for ring in &ARENA_RINGS {
-        let EventActionConfig::ScatterObjects(scatter) = ring_scatter(ring) else {
+        let EventActionConfig::ScatterObjects(scatter) =
+            ring_scatter(ring, &crate::node::test_rocks())
+        else {
             panic!("each arena ring must scatter rocks");
         };
         let ScatterRegion::Ring {
@@ -108,7 +114,7 @@ fn the_arena_rock_rings_clear_the_planet_well() {
 #[test]
 fn the_arena_lights_itself() {
     let lights = ScenarioTemplate::Arena
-        .objects()
+        .objects(None)
         .iter()
         .filter(|object| matches!(object.kind, ScenarioObjectKind::Light(_)))
         .count();
@@ -119,6 +125,6 @@ fn the_arena_lights_itself() {
 /// a stray light or belt would make it a fourth map instead.
 #[test]
 fn the_empty_template_seeds_nothing() {
-    assert!(ScenarioTemplate::Empty.objects().is_empty());
-    assert!(ScenarioTemplate::Empty.script().is_empty());
+    assert!(ScenarioTemplate::Empty.objects(None).is_empty());
+    assert!(ScenarioTemplate::Empty.script(None).is_empty());
 }

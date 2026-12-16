@@ -33,6 +33,8 @@
 //! cold, the clamp light, the beacon amber and the notice.
 
 #[cfg(feature = "debug")]
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use std::sync::Arc;
 
 #[cfg(feature = "debug")]
@@ -336,7 +338,12 @@ fn station(
             rotation: Quat::from_rotation_y(STATION_TURN),
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance,
             derelict,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -422,19 +429,19 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section(BASIC_CONTROLLER_SECTION_ID)),
+                    source: SectionSource::Inline(section("base/basic_controller_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "port".to_string(),
                     position: Vec3::new(0.0, 0.0, -1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section(DOCKING_PORT_SECTION_ID)),
+                    source: SectionSource::Inline(section("base/docking_port_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "drive".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section(BASIC_THRUSTER_SECTION_ID)),
+                    source: SectionSource::Inline(section("base/basic_thruster_section")),
                 },
             ],
             ..default()

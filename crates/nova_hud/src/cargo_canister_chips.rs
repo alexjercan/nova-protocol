@@ -708,11 +708,8 @@ mod tests {
             about: "A catalog-only item for tests.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 5_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 60,
-                bid_cr: 45,
-            },
+            target_price_cr: Some(52),
+            craft_only: false,
         };
         let catalog = GameItems::new(
             nova_gameplay::test_support::test_items()
@@ -776,7 +773,7 @@ mod tests {
         let canister = |app: &mut App| {
             app.world_mut()
                 .spawn((
-                    CargoCanister::new(&items, &ItemRoleType::HullPlate.into(), 1),
+                    CargoCanister::new(&items, &"base/HullPlate".into(), 1),
                     CargoCanisterRuntimeId(0),
                     GlobalTransform::default(),
                 ))
@@ -881,8 +878,8 @@ mod tests {
     #[test]
     fn a_list_sums_each_item_and_caps_its_rows() {
         let items = nova_gameplay::test_support::test_items();
-        let plate: ItemDesignId = ItemRoleType::HullPlate.into();
-        let ore: ItemDesignId = ItemRoleType::IronOre.into();
+        let plate: ItemDesignId = "base/HullPlate".into();
+        let ore: ItemDesignId = "base/IronOre".into();
         let summed = [
             CargoCanister::new(&items, &plate, 2),
             CargoCanister::new(&items, &plate, 3),

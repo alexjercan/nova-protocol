@@ -494,7 +494,7 @@ mod tests {
             },
             template,
             asteroid_radius: None,
-            asteroid_kinds: vec![],
+            asteroid_designs: vec![],
             min_separation: None,
         });
 
@@ -557,6 +557,7 @@ mod tests {
                 ..default()
             },
             kind: SectionKind::Turret(TurretSectionConfig {
+                ammo: "base/PdcRound".into(),
                 root: joint(
                     "art/yaw.glb#Scene0",
                     vec![joint("art/barrel.glb#Scene0", vec![])],

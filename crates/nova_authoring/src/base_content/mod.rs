@@ -2,30 +2,30 @@
 //!
 //! The base game is a built-in mod. This domain owns its scenarios, the
 //! campaign that groups chapter scenarios, items, recipes, consumables,
-//! research packs, encounters, music tracks, start roles, the
-//! price table, trade profiles,
+//! research nodes, encounters, music tracks, start roles, the
+//! price table, cargo tables,
 //! section prototypes,
 //! semantic craft assemblies, and path-based asset refs. Generic authoring
 //! helpers, lint, and serialization tooling stay outside it.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
-    ResearchPackDesign, TradeProfileDesign,
+    CargoDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
 };
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
-    StationDesignPrototype,
 };
 use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
 use nova_training::prelude::Lesson;
 
 pub(crate) mod assets;
+pub(crate) mod asteroids;
 pub(crate) mod campaigns;
-pub(crate) mod consumables;
+pub(crate) mod cargo;
 pub(crate) mod encounters;
+pub(crate) mod events;
 pub(crate) mod items;
+pub(crate) mod jobs;
 pub(crate) mod lessons;
-pub(crate) mod market;
 pub(crate) mod music;
 pub(crate) mod palettes;
 pub(crate) mod recipes;
@@ -36,25 +36,32 @@ pub(crate) mod ships;
 pub(crate) mod start_roles;
 pub(crate) mod stations;
 pub(crate) mod styles;
-pub(crate) mod trade_profiles;
 
 use assets::BaseContentAssets;
+
+/// The name of the base id `id` without its `base/` namespace.
+///
+/// Base content files and scenario object ids derived from a base id keep
+/// this local name, so the namespace does not reach them. Panics on an id
+/// outside the base namespace: the base builders author every base id.
+pub(crate) fn base_local_name(id: &str) -> &str {
+    id.strip_prefix("base/")
+        .unwrap_or_else(|| panic!("base id '{id}' is outside the base namespace"))
+}
 
 /// Complete built-in content before it is wrapped and serialized as mod items.
 pub(crate) struct BaseContent {
     pub(crate) items: Vec<ItemDesign>,
     pub(crate) recipes: Vec<RecipeDesign>,
-    pub(crate) consumables: Vec<ConsumableDesign>,
-    pub(crate) research_packs: Vec<ResearchPackDesign>,
     pub(crate) research_nodes: Vec<ResearchNodeDesign>,
     pub(crate) encounters: Vec<EncounterDesign>,
     pub(crate) music_tracks: Vec<MusicTrackDesign>,
     pub(crate) sections: Vec<SectionConfig>,
     pub(crate) ships: Vec<ShipDesignPrototype>,
-    pub(crate) stations: Vec<StationDesignPrototype>,
+    /// Station blueprints: an id, a name and a hull each.
+    pub(crate) stations: Vec<ShipDesignPrototype>,
     pub(crate) start_roles: Vec<StartRole>,
-    pub(crate) price_table: PriceTable,
-    pub(crate) trade_profiles: Vec<TradeProfileDesign>,
+    pub(crate) cargo: Vec<CargoDesign>,
     pub(crate) scenarios: Vec<ScenarioConfig>,
     pub(crate) campaigns: Vec<CampaignConfig>,
     pub(crate) styles: Vec<ShipStyleConfig>,
@@ -68,8 +75,6 @@ pub(crate) fn build() -> BaseContent {
     BaseContent {
         items: items::item_catalog(),
         recipes: recipes::recipe_catalog(),
-        consumables: consumables::consumable_catalog(),
-        research_packs: research::research_pack_catalog(),
         research_nodes: research::research_node_catalog(),
         encounters: encounters::encounter_catalog(),
         music_tracks: music::music_catalog(),
@@ -77,8 +82,7 @@ pub(crate) fn build() -> BaseContent {
         ships: ships::ship_catalog(&assets),
         stations: stations::station_catalog(&assets),
         start_roles: start_roles::start_role_catalog(),
-        price_table: market::price_table(),
-        trade_profiles: trade_profiles::trade_profile_catalog(),
+        cargo: cargo::cargo_catalog(),
         scenarios: scenarios::catalog(&assets),
         campaigns: campaigns::campaign_catalog(),
         styles: styles::style_catalog(&assets),

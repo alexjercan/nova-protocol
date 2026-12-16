@@ -85,7 +85,7 @@ struct Cli {
 const WORLD_SEED: u32 = 23;
 
 /// The start role the walk flies.
-const ROLE: &str = "industrial";
+const ROLE: &str = "base/industrial";
 
 /// The loop this producer writes.
 const LOOP_NAME: &str = "news-0160-refit-catalogue";
@@ -240,7 +240,7 @@ fn station(world: &World) -> Entity {
 fn pdc(world: &World) -> &SectionConfig {
     world
         .resource::<GameSections>()
-        .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+        .get_section("base/pdc_kinetic_turret_section")
         .expect("refit catalogue: the catalogue lists the kinetic PDC")
 }
 
@@ -381,8 +381,8 @@ fn assert_the_station(world: &mut World) {
         builds
             .0
             .iter()
-            .any(|id| id == PDC_KINETIC_TURRET_SECTION_ID),
-        "refit catalogue: '{name}' does not build '{PDC_KINETIC_TURRET_SECTION_ID}': {:?}",
+            .any(|id| id == "base/pdc_kinetic_turret_section"),
+        "refit catalogue: '{name}' does not build 'base/pdc_kinetic_turret_section': {:?}",
         builds.0
     );
     let ship = the_ship(world);
@@ -395,9 +395,20 @@ fn assert_the_station(world: &mut World) {
 
 /// Take every stack of a kind the kinetic PDC's recipe asks for out of the
 /// tug's hold, so the station sells the whole recipe.
+fn pdc_recipe(world: &World) -> &RecipeDesign {
+    world
+        .resource::<GameRecipes>()
+        .section_recipe(&pdc(world).base.id)
+        .expect("the PDC has an assembly recipe")
+}
+
 fn clear_the_pdc_parts(world: &mut World) {
     let ship = the_ship(world);
-    let kinds: Vec<ItemDesignId> = pdc(world).base.build.parts.keys().cloned().collect();
+    let kinds: Vec<ItemDesignId> = pdc_recipe(world)
+        .inputs
+        .iter()
+        .map(|(item, _)| item.clone())
+        .collect();
     let mut hold = world
         .get_mut::<ShipInventory>(ship)
         .expect("refit catalogue: every ship carries a hold");
@@ -468,7 +479,7 @@ fn list_the_dorsal_sockets(world: &mut World) {
 
 fn pdc_in_hand() -> Arc<Predicate> {
     when(|world| {
-        world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
+        world.resource::<HeldPart>().id() == Some("base/pdc_kinetic_turret_section")
             && world.resource::<HullRuntime>().view() == HullViewType::Sections
     })
 }
@@ -601,19 +612,20 @@ fn assert_the_roll(world: &mut World) {
         "refit catalogue: the Placing block does not read 90 deg: {:?}",
         texts_under(world, HULL_HELD_PANEL)
     );
-    let recipe = &pdc(world).base.build;
+    let recipe = pdc_recipe(world);
     assert!(
         payment.from_hold.is_empty(),
         "refit catalogue: the start hold pays {:?}, not none of the PDC's parts",
         payment.from_hold
     );
     assert_eq!(
-        payment.bought, recipe.parts,
+        payment.bought,
+        recipe.inputs.iter().cloned().collect(),
         "refit catalogue: the station sells every part the PDC's recipe takes"
     );
     assert_eq!(
         u64::from(payment.price_cr),
-        recipe.value_cr(world.resource::<GameItems>()),
+        section_parts_value_cr(&recipe.inputs, world.resource::<GameItems>()),
         "refit catalogue: the price is the PDC's recipe at ask"
     );
     let ship = the_ship(world);
@@ -830,7 +842,7 @@ fn script() -> AutopilotPlugin<GameStates> {
         .on_enter(release_mouse(MouseButton::Left))
         .until(when(|world| {
             world.resource::<HullRuntime>().catalogue_picked()
-                == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                == Some("base/pdc_kinetic_turret_section")
         }))
         .deadline(BEAT_SECS)
         .add()

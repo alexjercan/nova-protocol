@@ -58,7 +58,7 @@ const BROKEN_DOWNLOAD: &str = "broken-download";
 const GOOD_MOD: &str = "example";
 /// A scenario only [`GOOD_MOD`] registers - the proof its content still merged.
 #[cfg(feature = "debug")]
-const GOOD_MOD_SCENARIO: &str = "example_arena";
+const GOOD_MOD_SCENARIO: &str = "example/arena";
 
 /// What a bundle manifest is not.
 #[cfg(feature = "debug")]

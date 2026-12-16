@@ -542,7 +542,8 @@ fn take_control(world: &mut World, target: Entity, taken: TakenType) {
     world.flush();
 
     let placed = placed_sections(world, target);
-    let bindings = section_start_bindings(placed.iter().map(|(id, kind)| (id.as_str(), kind)));
+    let bindings =
+        section_start_bindings(placed.iter().map(|(id, kind)| (id.as_str(), kind.class())));
     let has_thruster = placed
         .iter()
         .any(|(_, kind)| matches!(kind, SectionKind::Thruster(_)));

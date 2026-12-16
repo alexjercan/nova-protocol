@@ -122,7 +122,7 @@ const PLAYER_NAME: &str = "Tender";
 
 /// The base contraband item, how many the fixture hold carries, and the bid
 /// one unit sells at where no market prices it.
-const CORES: &str = "UnmarkedCores";
+const CORES: &str = "base/UnmarkedCores";
 const HOLD_CORES: u32 = 3;
 const CORES_BID: u32 = 240;
 /// The fixture balance.
@@ -166,6 +166,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>, cli: Res<
         station_void::tender_berth(cli.at.position()),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             inventory: station_void::stock(&[(CORES, HOLD_CORES)]),
             credits: PLAYER_CREDITS,

@@ -21,14 +21,13 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::loading_screen::LoadingScreenPlugin;
 use nova_gameplay::prelude::{
     resumed_lifetime, AssetRef, ClockFreeze, DamageType, FreezeOwner, FrozenRoundFlight,
-    GameConsumables, GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree,
-    GameStates, GameTradeProfiles, PauseStates, PlayerSpaceshipMarker, ProjectileDamage,
-    SavedLifetime, SavedOwner,
+    GameEncounters, GameItems, GameMode, GameNovaWorld, GameRecipes, GameResearchTree, GameStates,
+    PauseStates, PlayerSpaceshipMarker, ProjectileDamage, SavedLifetime, SavedOwner,
 };
 use nova_menu::prelude::NovaMenuPlugin;
 use nova_scenario::prelude::{
     CurrentScenario, GameScenarios, GameShipDesigns, GameStartRoles, InterfaceFeatureType,
-    ScenarioConfig, ScenarioWorldType,
+    ScenarioConfig, ScenarioWorldType, TrainingStart,
 };
 use nova_ship::prelude::{thaw_round, FrozenRound, GameSections, RoundSourceType};
 use nova_world::prelude::{CurrentSector, SectorCoord, SectorRoot, WorldConfig};
@@ -187,6 +186,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     let mut scenarios = GameScenarios::default();
     scenarios.insert("open_world".to_string(), dummy_scenario("open_world"));
     app.insert_resource(scenarios);
+    app.init_resource::<TrainingStart>();
     // The New Game modal's role details name each role's hull from the ship
     // catalog; empty is enough for a rig that never opens it.
     app.init_resource::<GameShipDesigns>();
@@ -202,6 +202,7 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
     // its fields are private to `nova_interface`, so this rig runs the same
     // `Startup` system instead of hand-building the resource.
     app.init_asset::<Image>();
+    app.init_resource::<nova_gameplay::prelude::ItemCategoryIcons>();
     app.add_systems(Startup, nova_interface::prelude::init_interface_icons);
 
     app.add_plugins(LoadingScreenPlugin);
@@ -383,11 +384,10 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
             &packs,
             app.world().resource::<GameStartRoles>(),
             app.world().resource::<GameItems>(),
-            &RegisteredScenarios::from(app.world().resource::<GameScenarios>()),
+            &RegisteredScenarios::of(app.world()),
             app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameTradeProfiles>(),
             app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameConsumables>(),
+            app.world().resource::<GameNovaWorld>().item_use_rules(),
             app.world().resource::<GameEncounters>(),
             app.world().resource::<GameResearchTree>(),
         );
@@ -614,11 +614,10 @@ fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
             &packs,
             app.world().resource::<GameStartRoles>(),
             app.world().resource::<GameItems>(),
-            &RegisteredScenarios::from(app.world().resource::<GameScenarios>()),
+            &RegisteredScenarios::of(app.world()),
             app.world().resource::<GameShipDesigns>(),
-            app.world().resource::<GameTradeProfiles>(),
             app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameConsumables>(),
+            app.world().resource::<GameNovaWorld>().item_use_rules(),
             app.world().resource::<GameEncounters>(),
             app.world().resource::<GameResearchTree>(),
         );

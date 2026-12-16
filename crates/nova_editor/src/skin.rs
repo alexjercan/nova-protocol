@@ -312,7 +312,6 @@ fn signature(root: Entity, placed: &[PlacedPart]) -> u64 {
             point.normal.x.to_bits().hash(&mut hasher);
             point.normal.y.to_bits().hash(&mut hasher);
             point.normal.z.to_bits().hash(&mut hasher);
-            point.skin.hash(&mut hasher);
         }
         if let Some(exit) = part.exit {
             exit.x.to_bits().hash(&mut hasher);

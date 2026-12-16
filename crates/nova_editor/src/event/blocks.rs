@@ -781,12 +781,13 @@ fn place_hat(world: &mut World, trigger: EventConfig, at: Vec2) -> Result<Entity
 /// A fresh action of `kind` under `parent`, holding what its kind must hold.
 fn new_action(world: &mut World, parent: Entity, kind: ActionChoice) -> Entity {
     let ordinal = next_ordinal(world, parent);
+    let stock = kind.stock(world.get_resource::<RockDesigns>());
     let made = spawned(
         world,
         parent,
         "Action",
         format!("{}_{ordinal}", kind.stem()),
-        ActionNode { kind: kind.stock() },
+        ActionNode { kind: stock },
     );
     if kind == ActionChoice::VariableSet {
         let mut commands = world.commands();

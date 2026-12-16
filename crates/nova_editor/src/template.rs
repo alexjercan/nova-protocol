@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::AssetRef;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS;
+use nova_ship::prelude::{GameSections, DEFAULT_SKYBOX_BRIGHTNESS};
 
 use crate::{
     node::{ScenarioNode, ASTEROID_TEXTURE, DESTROY_SOUND},
@@ -81,19 +81,20 @@ impl ScenarioTemplate {
 
     /// The objects the document is seeded with, in the form a SAVE writes -
     /// so a template goes in through the same lift a loaded file does.
-    pub(crate) fn objects(self) -> Vec<ScenarioObjectConfig> {
+    pub(crate) fn objects(self, sections: Option<&GameSections>) -> Vec<ScenarioObjectConfig> {
         match self {
-            Self::Range => default_world_objects(),
+            Self::Range => default_world_objects(sections),
             Self::Arena => arena_objects(),
             Self::Empty => vec![],
         }
     }
 
-    /// The script the document is seeded with.
-    pub(crate) fn script(self) -> Vec<ScenarioEventConfig> {
+    /// The script the document is seeded with. The arena's rings are rock
+    /// the base manifest's `rock_designs` name, so with none it has no rings.
+    pub(crate) fn script(self, rocks: Option<&RockDesigns>) -> Vec<ScenarioEventConfig> {
         match self {
-            Self::Range => default_script(),
-            Self::Arena => arena_script(),
+            Self::Range => default_script(rocks),
+            Self::Arena => rocks.map(arena_script).unwrap_or_default(),
             Self::Empty => vec![],
         }
     }
@@ -176,14 +177,17 @@ fn arena_objects() -> Vec<ScenarioObjectConfig> {
 /// A SCATTER rather than two dozen authored rocks, for the reason the range's
 /// belts are one: a seeded region is one node to re-tune, and two dozen rocks
 /// in the tree is a tree nobody can find a ship in.
-fn arena_script() -> Vec<ScenarioEventConfig> {
+fn arena_script(rocks: &RockDesigns) -> Vec<ScenarioEventConfig> {
     vec![ScenarioEventConfig {
         label: None,
         position: None,
         name: EventConfig::OnStart,
         once: false,
         filters: vec![],
-        actions: ARENA_RINGS.iter().map(ring_scatter).collect(),
+        actions: ARENA_RINGS
+            .iter()
+            .map(|ring| ring_scatter(ring, rocks))
+            .collect(),
     }]
 }
 
@@ -206,7 +210,11 @@ fn arena_planetoid() -> ScenarioObjectConfig {
 }
 
 /// One ring as a seeded scatter action.
-fn ring_scatter(ring: &Ring) -> EventActionConfig {
+fn ring_scatter(ring: &Ring, rocks: &RockDesigns) -> EventActionConfig {
+    let rock = rocks
+        .design(KIND_ROCK)
+        .expect("RockDesigns names every natural kind")
+        .clone();
     EventActionConfig::ScatterObjects(ScatterObjectsConfig {
         id_prefix: ring.id_prefix.to_string(),
         count: ring.count,
@@ -226,6 +234,7 @@ fn ring_scatter(ring: &Ring) -> EventActionConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: rock.clone(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
                 radius: ring.radius.0,
@@ -238,7 +247,7 @@ fn ring_scatter(ring: &Ring) -> EventActionConfig {
         asteroid_radius: Some(ring.radius),
         // One kind, unlike the range's mixed belts: this is a backdrop, and a
         // ring of four materials at four kilometers reads as noise.
-        asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+        asteroid_designs: vec![(rock, KIND_ROCK.into(), 1)],
         min_separation: Some(ring.separation),
     })
 }

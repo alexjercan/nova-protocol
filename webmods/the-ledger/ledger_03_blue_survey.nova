@@ -1,0 +1,473 @@
+scenario the_ledger/ledger_03_blue_survey {
+  name = "Blue Survey"
+  description = "Survey scattered instruments above an ice belt."
+  role = chapter
+  cubemap = "dep://base/textures/cubemap_alt.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/ledger_03_blue_survey.png"
+  watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
+  on OnStart once {
+    spawn_scenario_object(
+      base = { id = "player_spaceship", name = "Racer", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "the_ledger/racer",
+          section_patches = {
+            engine_port = { config = { health = 300 } },
+            engine_starboard = { config = { health = 300 } },
+            fuselage = { config = { health = 800 } },
+          },
+        ),
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    variable_set(key = "stage", expression = term(factor(literal(number(0)))))
+    variable_set(key = "surveyed", expression = term(factor(literal(number(0)))))
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    variable_set(key = "scan_left", expression = term(factor(literal(number(0)))))
+    variable_set(key = "scan_due", expression = term(factor(literal(number(0)))))
+    variable_set(key = "site_a_done", expression = term(factor(literal(number(0)))))
+    variable_set(key = "site_b_done", expression = term(factor(literal(number(0)))))
+    variable_set(key = "site_c_done", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = { id = "key", name = "Sun", position = (-600, 500, 600), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.82, green = 0.94, blue = 1, alpha = 1),
+          shadows = true,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "rim", name = "Rim", position = (300, 400, -800), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.55, green = 0.7, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "fill", name = "Fill", position = (700, -200, 400), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "primary",
+        name = "Primary",
+        position = (5100, -1300, -7600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 2200, planet_type = ice_world, seed = 8302, mass = 40000),
+    )
+    spawn_scenario_object(
+      base = { id = "moon", name = "Moon", position = (-4300, 1800, -9800), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 800, planet_type = temperate, seed = 8303, mass = 10000),
+    )
+    scatter_objects(
+      id_prefix = "port_rocks_",
+      count = 20,
+      seed = 8312,
+      region = box(min = (-3400, -400, -7600), max = (-1900, 550, -500)),
+      template = {
+        base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "starboard_rocks_",
+      count = 20,
+      seed = 8322,
+      region = box(min = (1900, -400, -3600), max = (3400, 550, -500)),
+      template = {
+        base = {
+          id = "starboard_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "lower_rocks_",
+      count = 14,
+      seed = 8332,
+      region = box(min = (-1300, -1250, -5600), max = (1300, -900, -1800)),
+      template = {
+        base = {
+          id = "lower_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [("base/ice", "ice", 7), ("base/rock", "rock", 2), ("base/carbon", "carbon", 1)],
+      min_separation = 300,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_shuttle",
+        name = "Shuttle",
+        position = (900, 450, -700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/racer"),
+        controller = ai(
+          patrol = [(900, 450, -700), (1500, 450, -3200), (900, 450, -4700)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_tug",
+        name = "Tug",
+        position = (-1200, -600, -1900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/ledger_freighter"),
+        controller = ai(
+          patrol = [(-1200, -600, -1900), (-1200, -600, -4500)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "ice_ridge_a",
+        name = "Asteroid",
+        position = (-300, -350, -2900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 50,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "ice",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "ice_ridge_b",
+        name = "Asteroid",
+        position = (1000, 650, -4700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/ice",
+        radius = 50,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "ice",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "instrument_bus",
+        name = "Instrument bus",
+        position = (-850, -100, -5500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/ledger_freighter"),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    objective(
+      id = "survey",
+      text = "Scan all three sites. Stay within 700 m for 6 seconds at each.",
+    )
+    hud_readout(
+      slot = "surveyed",
+      variable = "surveyed",
+      format = integer,
+      label = "SITES",
+      visible = true,
+    )
+    spawn_scenario_object(
+      base = { id = "site_a", name = "SITE A", position = (-850, 200, -1900), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SITE A",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "site_b", name = "SITE B", position = (850, -150, -3500), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SITE B",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "site_c", name = "SITE C", position = (-850, 350, -5300), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SITE C",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    cinematic_title(
+      corner = top_right,
+      location = "BLUE SURVEY",
+      date = "FIELD TRIAL 3 / 6",
+      note = "",
+      seconds = 5,
+    )
+  }
+  on OnEnter {
+    filter entity(id = "site_a", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_a_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_start(key = "site_a", seconds = term(factor(literal(number(6)))))
+    variable_set(key = "scanning", expression = term(factor(literal(number(1)))))
+    variable_set(key = "scan_left", expression = term(factor(literal(number(6)))))
+    variable_set(
+      key = "scan_due",
+      expression = add(factor(name("elapsed")), term(factor(literal(number(6))))),
+    )
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = true,
+    )
+  }
+  on OnExit {
+    filter entity(id = "site_a", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_a_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_cancel(key = "site_a")
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+  }
+  on OnTimerEnd once {
+    filter timer(key = "site_a"),
+           expression(equal(term(factor(name("site_a_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "site_a_done", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "surveyed",
+      expression = add(factor(name("surveyed")), term(factor(literal(number(1))))),
+    )
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+    despawn_scenario_object(id = "site_a")
+  }
+  on OnEnter {
+    filter entity(id = "site_b", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_b_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_start(key = "site_b", seconds = term(factor(literal(number(6)))))
+    variable_set(key = "scanning", expression = term(factor(literal(number(1)))))
+    variable_set(key = "scan_left", expression = term(factor(literal(number(6)))))
+    variable_set(
+      key = "scan_due",
+      expression = add(factor(name("elapsed")), term(factor(literal(number(6))))),
+    )
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = true,
+    )
+  }
+  on OnExit {
+    filter entity(id = "site_b", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_b_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_cancel(key = "site_b")
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+  }
+  on OnTimerEnd once {
+    filter timer(key = "site_b"),
+           expression(equal(term(factor(name("site_b_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "site_b_done", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "surveyed",
+      expression = add(factor(name("surveyed")), term(factor(literal(number(1))))),
+    )
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+    despawn_scenario_object(id = "site_b")
+  }
+  on OnEnter {
+    filter entity(id = "site_c", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_c_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_start(key = "site_c", seconds = term(factor(literal(number(6)))))
+    variable_set(key = "scanning", expression = term(factor(literal(number(1)))))
+    variable_set(key = "scan_left", expression = term(factor(literal(number(6)))))
+    variable_set(
+      key = "scan_due",
+      expression = add(factor(name("elapsed")), term(factor(literal(number(6))))),
+    )
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = true,
+    )
+  }
+  on OnExit {
+    filter entity(id = "site_c", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("site_c_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    timer_cancel(key = "site_c")
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+  }
+  on OnTimerEnd once {
+    filter timer(key = "site_c"),
+           expression(equal(term(factor(name("site_c_done"))), term(factor(literal(number(0)))))),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "site_c_done", expression = term(factor(literal(number(1)))))
+    variable_set(
+      key = "surveyed",
+      expression = add(factor(name("surveyed")), term(factor(literal(number(1))))),
+    )
+    variable_set(key = "scanning", expression = term(factor(literal(number(0)))))
+    hud_readout(
+      slot = "scan",
+      variable = "scan_left",
+      format = time,
+      label = "SCAN",
+      visible = false,
+    )
+    despawn_scenario_object(id = "site_c")
+  }
+  on OnUpdate {
+    filter expression(equal(term(factor(name("scanning"))), term(factor(literal(number(1))))))
+    variable_set(
+      key = "scan_left",
+      expression = subtract(factor(name("scan_due")), term(factor(name("elapsed")))),
+    )
+  }
+  on OnUpdate once {
+    filter expression(greater_than(term(factor(name("surveyed"))), term(factor(literal(number(2))))))
+    objective_complete(id = "survey")
+    variable_set(key = "stage", expression = term(factor(literal(number(99)))))
+    outcome(kind = victory, message = "Survey complete.")
+    next_scenario(scenario_id = "the_ledger/ledger_04_cold_patrol", linger = true)
+  }
+  on OnDefeated once {
+    filter entity(id = "player_spaceship"),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "stage", expression = term(factor(literal(number(98)))))
+    outcome(kind = defeat, message = "Ship disabled.")
+    next_scenario(scenario_id = "the_ledger/ledger_03_blue_survey", linger = true)
+  }
+}

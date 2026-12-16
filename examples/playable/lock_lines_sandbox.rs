@@ -39,6 +39,8 @@
 #[path = "shared/docking_pair.rs"]
 #[expect(dead_code, reason = "the sandbox flies the tender and never the spar")]
 mod docking_pair;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use bevy::prelude::*;
 use diagnostics::{DiagnosticsPanel, DiagnosticsSystems};
@@ -47,7 +49,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 /// The hostile's park, meters: dead ahead, inside a combat lock's reach.
 const RAIDER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -1_500.0);
 /// The hostile's scenario id and name.
-const RAIDER_ID: &str = "raider";
+const RAIDER_ID: &str = "base/raider";
 const RAIDER_NAME: &str = "RAIDER";
 /// The share of max integrity each hostile section keeps.
 const RAIDER_HULL_SHARE: f32 = 0.6;
@@ -120,7 +122,12 @@ fn depot() -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -135,6 +142,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             ..default()
         },
@@ -145,6 +153,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         RAIDER_POSITION,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             allegiance: Some(Allegiance::Enemy),
             ..default()

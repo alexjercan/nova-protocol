@@ -114,6 +114,13 @@ fn main() -> bevy::app::AppExit {
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
@@ -122,14 +129,14 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
             &sections,
             "gatling_stand",
             "Gatling Stand",
-            "pdc_kinetic_turret_section",
+            "base/pdc_kinetic_turret_section",
             GATLING_LANE_X,
         ),
         pdc_stand(
             &sections,
             "twin_stand",
             "Twin Stand",
-            "pdc_twin_kinetic_turret_section",
+            "base/pdc_twin_kinetic_turret_section",
             TWIN_LANE_X,
         ),
         trial_column(
@@ -183,7 +190,7 @@ fn pdc_stand(
     lane_x: Meters,
 ) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("pedestal", REINFORCED_HULL_SECTION_ID, Vec3::ZERO),
+        SectionSpec::new("pedestal", "base/reinforced_hull_section", Vec3::ZERO),
         // A mount is half a cell: it mates half its own size above the face.
         SectionSpec::new("gun", turret, Vec3::new(0.0, 0.75, 0.0)),
     ];
@@ -205,12 +212,12 @@ fn trial_column(
     lane_x: Meters,
 ) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("tank", "tank_hull_section", Vec3::new(0.0, -1.0, 0.0)),
-        SectionSpec::new("personnel", REINFORCED_HULL_SECTION_ID, Vec3::ZERO),
-        SectionSpec::new("cargo", "cargo_hull_section", Vec3::new(0.0, 1.0, 0.0)),
+        SectionSpec::new("tank", "base/tank_hull_section", Vec3::new(0.0, -1.0, 0.0)),
+        SectionSpec::new("personnel", "base/reinforced_hull_section", Vec3::ZERO),
+        SectionSpec::new("cargo", "base/cargo_hull_section", Vec3::new(0.0, 1.0, 0.0)),
         SectionSpec::new(
             "core",
-            BASIC_CONTROLLER_SECTION_ID,
+            "base/basic_controller_section",
             Vec3::new(0.0, 2.0, 0.0),
         ),
     ];
@@ -225,7 +232,7 @@ fn trial_column(
 /// The bay lane's gun: a lone two-cell bay, the gauntlet battery's shape.
 /// `ScriptedTorpedoOrder` is its whole brain.
 fn bay_stand(sections: &GameSections) -> ScenarioObjectConfig {
-    let specs = [SectionSpec::new("bay", "torpedo_section", Vec3::ZERO)];
+    let specs = [SectionSpec::new("bay", "base/torpedo_section", Vec3::ZERO)];
     placed(
         "bay_stand",
         "Bay Stand",
@@ -240,11 +247,15 @@ fn bay_column(sections: &GameSections) -> ScenarioObjectConfig {
     let specs = [
         SectionSpec::new(
             "bay_lower",
-            LIGHT_HULL_SECTION_ID,
+            "base/light_hull_section",
             Vec3::new(0.0, -1.0, 0.0),
         ),
-        SectionSpec::new(BAY_MARK_ID, LIGHT_HULL_SECTION_ID, Vec3::ZERO),
-        SectionSpec::new("bay_upper", LIGHT_HULL_SECTION_ID, Vec3::new(0.0, 1.0, 0.0)),
+        SectionSpec::new(BAY_MARK_ID, "base/light_hull_section", Vec3::ZERO),
+        SectionSpec::new(
+            "bay_upper",
+            "base/light_hull_section",
+            Vec3::new(0.0, 1.0, 0.0),
+        ),
     ];
     placed(
         "bay_column",
@@ -276,7 +287,6 @@ fn toughened(
     mut ship: SpaceshipConfig,
 ) -> ScenarioObjectConfig {
     if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.integrity.collapse_threshold = Some(0.0);
         for section in &mut design.sections {
             let health = SectionConfigPatch {
                 health: Some(TOUGH_SECTION_HEALTH),

@@ -32,7 +32,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: the lost section is rebuilt from its recipe at a generated station` | the section is live at full health; the hold lost exactly the recipe's parts, the player paid exactly the recipe's credits, the station earned them, and `OnRebuilt` fired once |
+//! | 1 | `outcome: the lost section is rebuilt from its recipe at a generated station` | the section is live at full health; the hold lost exactly the recipe's parts, no credits moved, the station earned them, and `OnRebuilt` fired once |
 //! | 2 | `outcome: the retired cell's record holds the station as left` | the cell is not live, the station entity is gone, and the record holds the station under its id with the stock and storage it was left with, at the pose its motion carried it to |
 //! | 3 | `outcome: the thawed station is the station as left` | a new entity wears the same id at the record's pose, with the same stock, storage, balance and live section count |
 //! | 4 | `outcome: the leave save holds the station as left` | the leave save holds the station in its cell with the same stock and storage, and the player with the rebuilt section |
@@ -134,7 +134,7 @@ mod walk {
     /// The start role the walk picks: the scavenger's salvage hauler carries the
     /// mining beam the walk loses and the hold its recipe parts go in.
     const START_ROLE_BUTTON: &str = "Start Role Button: scavenger";
-    const START_ROLE: &str = "scavenger";
+    const START_ROLE: &str = "base/scavenger";
     const PAUSE_EXIT_BUTTON: &str = "Pause Exit Button";
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
@@ -152,7 +152,7 @@ mod walk {
     const LOST_CODE: &str = "MNG-1";
 
     /// The disclosed fixture stack put in the station's storage while docked.
-    const STORED_ITEM: &str = "Panel";
+    const STORED_ITEM: &str = "base/Panel";
     const STORED_COUNT: u32 = 3;
 
     /// How far from the station the player parks before the berth.
@@ -245,7 +245,7 @@ mod walk {
             app.add_systems(Update, hold_the_walk_clock);
             app.add_observer(|event: On<GameEvent>, mut watch: ResMut<RoundTripWatch>| {
                 let name = event.name();
-                if !matches!(name, "onrebuilt" | "oncreditschanged") {
+                if name != "onrebuilt" {
                     return;
                 }
                 let data = event.info().data.clone().unwrap_or_default();
@@ -349,16 +349,15 @@ mod walk {
     }
 
     /// The lost section's recipe, from the player ship's design.
-    fn recipe(world: &World) -> BuildRecipe {
+    fn recipe(world: &World) -> BTreeMap<ItemDesignId, u32> {
         world
-            .get::<ShipDesignSections>(player(world))
-            .expect("station round trip: the player ship has a design")
-            .get(LOST_SECTION)
-            .unwrap_or_else(|| panic!("station round trip: the design has no '{LOST_SECTION}'"))
-            .config
-            .base
-            .build
-            .clone()
+            .resource::<GameRecipes>()
+            .section_recipe(&lost_prototype_id(world))
+            .expect("station round trip: the lost section has an assembly recipe")
+            .inputs
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// The lost section's prototype id, from the player ship's design: what a
@@ -830,7 +829,7 @@ mod walk {
             let mut hold = world
                 .get_mut::<ShipInventory>(player)
                 .expect("station round trip: the player carries a hold");
-            for (item, &count) in &recipe.parts {
+            for (item, &count) in &recipe {
                 hold.add(&items, item, count);
             }
         }
@@ -847,8 +846,8 @@ mod walk {
         );
         info!(
             "station round trip: fixture adds {:?} to the hold; '{LOST_SECTION}' ({code}) is lost, \
-             its recipe {} cr",
-            recipe.parts, recipe.credits
+             with no credit surcharge",
+            recipe
         );
         world.resource_mut::<RoundTripWatch>().code = Some(code);
         world
@@ -865,7 +864,6 @@ mod walk {
             .get::<ShipInventory>(player)
             .expect("the player carries a hold");
         let parts: BTreeMap<String, u32> = recipe
-            .parts
             .keys()
             .map(|item| (item.to_string(), hold.count(item)))
             .collect();
@@ -891,7 +889,7 @@ mod walk {
     fn rebuild_reported() -> Arc<Predicate> {
         when(|world| {
             let watch = world.resource::<RoundTripWatch>();
-            !watch.named("onrebuilt").is_empty() && watch.named("oncreditschanged").len() >= 2
+            !watch.named("onrebuilt").is_empty()
         })
     }
 
@@ -917,7 +915,7 @@ mod walk {
         let hold = world
             .get::<ShipInventory>(player)
             .expect("the player carries a hold");
-        for (item, &count) in &recipe.parts {
+        for (item, &count) in &recipe {
             assert_eq!(
                 hold.count(item),
                 parts_before[&item.to_string()] - count,
@@ -926,36 +924,32 @@ mod walk {
         }
         assert_eq!(
             credits(world, player),
-            player_cr - recipe.credits,
-            "station round trip: the player paid the recipe's credits"
+            player_cr,
+            "station round trip: the player spent no credits"
         );
         assert_eq!(
             credits(world, station),
-            station_cr + recipe.credits,
-            "station round trip: the station earned the recipe's credits"
+            station_cr,
+            "station round trip: the station earned no credits"
         );
         let rebuilt = watch.named("onrebuilt");
         assert_eq!(rebuilt.len(), 1, "station round trip: one OnRebuilt");
         let event = rebuilt[0].clone();
         assert_eq!(event["section"], code.as_str());
-        assert_eq!(event["price_cr"], recipe.credits);
+        assert_eq!(event["price_cr"], 0);
         let parts: BTreeMap<String, u32> = recipe
-            .parts
             .iter()
             .map(|(item, count)| (item.to_string(), *count))
             .collect();
         assert_eq!(event["parts"], serde_json::json!(parts));
-        info!(
-            "station round trip: rebuilt {LOST_SECTION} as {code} for {} cr from {parts:?}",
-            recipe.credits
-        );
+        info!("station round trip: rebuilt {LOST_SECTION} as {code} for 0 cr from {parts:?}");
         nova_probe::probe_marker(
             world,
             "outcome: the lost section is rebuilt from its recipe at a generated station",
             serde_json::json!({
                 "station": station_id(world).to_string(),
                 "code": code,
-                "price_cr": recipe.credits,
+                "price_cr": 0,
                 "parts": parts,
             }),
         );
@@ -1111,11 +1105,10 @@ mod walk {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

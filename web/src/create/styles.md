@@ -11,7 +11,7 @@ its own decoration models the same way a section ships its render mesh - as
 
 This page is the field-by-field style reference. For general RON spelling rules
 such as double parentheses, `Some(...)`, and asset schemes, see
-[RON spelling rules](../reference/#how-ron-content-is-written).
+[RON spelling rules](../reference/#ron-spelling).
 
 ## What a style can and cannot change
 
@@ -301,39 +301,42 @@ files made any way it likes and reference them the same way.
 
 ## Using a style
 
-A ship wears a style by naming it, alongside the `skin` flag that asks for
-cladding in the first place:
+A ship declaration names no style. What spawns the hull names it: the
+spawn's `look` field, a [start role](../start-roles/) or a
+[faction profile](../palettes/) role:
 
-```ron
-Ship((
-    id: "my_raider",
-    name: "My Raider",
-    hull: (
-        skin: true,
-        style: Some("my_raider_look"),
-        sections: [ ... ],
-    ),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "raider", name = "My Raider", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = "my_mod/raider"),
+    look = { style = "my_raider_look" },
+    controller = none,
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 0,
+  ),
+)
 ```
 
-Both fields are per HULL, so a raider hull and a civilian hull wear different
-looks and every scenario spawning them gets the right one. A style id nothing authored leaves the ship
-clad and BARE rather than falling back to another look - a missing mod is
-visible, not silently substituted.
+So one hull can wear a different look in each scenario that spawns it. A
+style id that no loaded content authors fails as `unknown_style`; the game
+never puts another look in its place.
 
 The base game ships seven looks:
 
 | id | what it is |
 |---|---|
-| `industrial` | a working hull: exposed services, cranes and stacks, radiator clusters, safety-yellow hazard bands and ducts as lines |
-| `armoured` | flat plate, applique clusters, strake lines, sensor blisters and masts |
-| `civilian` | a private yacht's: pale satin paint, cobalt stripe and cabin window lines, dishes, fins and fairings |
-| `salvage` | rusted plate: mismatched patch clusters, weld seam, chain and hose lines, a lashed drum, a whip antenna |
-| `scrap` | dark red-brown plate: steel patches, chain and weld seam lines, a whip antenna, applique tiles, magazines and tally marks |
-| `patrol` | slate plate: cobalt stripe and strake lines, a sensor blister, an antenna, red beacons, a registry mark and approach chevrons |
-| `station` | station plate: antennae, beacons, radiator clusters, hatches, markings and window lines |
+| `base/industrial` | a working hull: exposed services, cranes and stacks, radiator clusters, safety-yellow hazard bands and ducts as lines |
+| `base/armoured` | flat plate, applique clusters, strake lines, sensor blisters and masts |
+| `base/civilian` | a private yacht's: pale satin paint, cobalt stripe and cabin window lines, dishes, fins and fairings |
+| `base/salvage` | rusted plate: mismatched patch clusters, weld seam, chain and hose lines, a lashed drum, a whip antenna |
+| `base/scrap` | dark red-brown plate: steel patches, chain and weld seam lines, a whip antenna, applique tiles, magazines and tally marks |
+| `base/patrol` | slate plate: cobalt stripe and strake lines, a sensor blister, an antenna, red beacons, a registry mark and approach chevrons |
+| `base/station` | station plate: antennae, beacons, radiator clusters, hatches, markings and window lines |
 
-`scrap` and `patrol` ship no model of their own. Each lists fixtures of the
+`base/scrap` and `base/patrol` ship no model of their own. Each lists fixtures of the
 other base kits, with the same ids and model paths, under its own palette and
 rules.
 
@@ -397,7 +400,8 @@ The model of a line piece fills its cell along `+Z`, so neighbours butt
 together. A piece is always centred on its plate, so a full-cell piece still
 cannot spill onto a neighbour.
 
-**Reading as unplanned with no randomness.** `salvage` is the worked example.
+**Reading as unplanned with no randomness.** `base/salvage` is the worked
+example.
 Its patches are clusters in three materials, so they gather in regions instead
 of an even speckle; its weld seam, chain and hose are three separate lines; and
 every model is authored off-centre in its own footprint, so a piece repeated is

@@ -96,6 +96,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             ..default()
         }),
@@ -162,7 +163,7 @@ fn take_the_ore(world: &mut World) {
     world.trigger(CargoCanisterTaken {
         entity: section,
         stacks: vec![TakenStack {
-            item: ItemDesignId::from(ItemRoleType::IronOre.id()),
+            item: ItemDesignId::from("base/IronOre"),
             count: PICKUP_COUNT,
             hold_total: PICKUP_HOLD_TOTAL,
         }],

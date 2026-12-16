@@ -52,7 +52,7 @@ pub struct SavedContactCollider {
 }
 
 /// What a [`SavedContactCollider`] path names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SavedContactSiteType {
     /// The collider itself.
     Collider,
@@ -212,13 +212,13 @@ fn resume_contacts(world: &mut World) {
 }
 
 /// The live bodies by id, and the live canisters by runtime id, read once.
-struct LiveBodies {
+pub(super) struct LiveBodies {
     by_id: HashMap<String, Vec<Entity>>,
     canisters: HashMap<CargoCanisterRuntimeId, Vec<Entity>>,
 }
 
 impl LiveBodies {
-    fn read(world: &mut World) -> Self {
+    pub(super) fn read(world: &mut World) -> Self {
         let mut by_id: HashMap<String, Vec<Entity>> = HashMap::new();
         for (entity, id) in world
             .query_filtered::<(Entity, &EntityId), With<RigidBody>>()
@@ -244,7 +244,7 @@ impl LiveBodies {
         }
     }
 
-    fn body(
+    pub(super) fn body(
         &self,
         world: &World,
         saved: &SavedTargetRef,

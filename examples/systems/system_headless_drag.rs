@@ -58,7 +58,10 @@ fn main() {
 
 #[cfg(feature = "debug")]
 fn main() -> bevy::app::AppExit {
-    let mut app = editor_app(false, Some(StartupScenario::Id("tutorial".to_string())));
+    let mut app = editor_app(
+        false,
+        Some(StartupScenario::Id("base/tutorial".to_string())),
+    );
 
     app.world_mut().spawn((
         Window {

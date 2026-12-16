@@ -30,6 +30,10 @@ use crate::{
 
 /// Fixture ids: the tests own their registry; production names no scenario ids.
 pub(crate) const TEST_START_ID: &str = "story_start";
+
+/// The fixture's declared Basic Training start: not the shipped id, so a test
+/// that reaches it read the manifest's start.
+pub(crate) const TEST_TRAINING_ID: &str = "drills/basic";
 pub(crate) const TEST_BACKDROP_ID: &str = "test_backdrop";
 /// The practice range the fixture handbook's lessons hand off to.
 pub(crate) const TEST_RANGE_ID: &str = "test_range";
@@ -63,26 +67,26 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                 difficulty,
                 about: format!("How {id} plays."),
                 hull: format!("{id}_hull").as_str().into(),
+                style: format!("{id}_style"),
                 kit: StartKit {
                     credits: 1_000,
                     stock: ShipInventoryStock::default(),
                 },
-                jobs: JobMixType::Trade,
+                cargo: None,
                 goal: RoleGoal {
                     title: "A goal".to_string(),
                     steps: vec![
                         RoleGoalStep {
-                            kind: RoleGoalType::KillList { hulls: 6 },
-                            reward_cr: 3_000,
+                            job: "base/raider_bounty".into(),
+                            count: 6,
                         },
                         RoleGoalStep {
-                            kind: RoleGoalType::StationsOwned { stations: 1 },
-                            reward_cr: 10_000,
+                            job: "base/first_station".into(),
+                            count: 1,
                         },
                     ],
                 },
                 research_grants: Vec::new(),
-                fitted_section_perks: Vec::new(),
                 lore: String::new(),
             })
             .collect(),
@@ -171,6 +175,7 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // The base bundle's declared New Game start (register_bundles writes
     // this in production).
     app.insert_resource(NewGameStart(Some(TEST_START_ID.to_string())));
+    app.insert_resource(TrainingStart(Some(TEST_TRAINING_ID.to_string())));
     // The handbook's material and a record with some history in it. In
     // production the catalog is merged content (`register_bundles` inserts it
     // too) and the record is the player's, loaded by `TrainingProgressPlugin`;
@@ -192,14 +197,17 @@ pub(crate) fn app_storing_settings_at(root: impl Into<std::path::PathBuf>) -> Ap
     // drawn for the start holds it.
     app.insert_resource(nova_world_base::test_support::fixture_research());
     // The start roles and ship catalog the New Game modal lists and names
-    // hulls from, the trade profiles Create draws the traffic's from, and
+    // hulls from, the cargo tables Create draws traffic stock from, and
     // the recipes Load checks a saved craft job against; the content merge
     // publishes them in production.
     app.insert_resource(dummy_roles());
+    app.insert_resource(nova_world_base::test_support::fixture_job_designs());
     app.init_resource::<GameShipDesigns>();
-    app.init_resource::<nova_gameplay::prelude::GameTradeProfiles>();
-    app.init_resource::<nova_gameplay::prelude::GameRecipes>();
-    app.init_resource::<nova_gameplay::prelude::GameConsumables>();
+    app.insert_resource(nova_world_base::test_support::fixture_cargo());
+    app.insert_resource(nova_world_base::test_support::fixture_cargo_slots());
+    app.insert_resource(nova_world_base::test_support::fixture_rocks());
+    app.insert_resource(nova_world_base::test_support::fixture_recipes());
+    app.insert_resource(nova_gameplay::test_support::test_nova_world());
     app.init_resource::<nova_gameplay::prelude::GameEncounters>();
     app.init_resource::<nova_ship::prelude::GameSections>();
     // Headless: no TimePlugin, so provide the clocks the pause systems and the
@@ -804,6 +812,7 @@ pub(crate) fn downloaded_set(records: &[(&str, &str)]) -> DownloadedMods {
             .iter()
             .map(|(id, version)| DownloadedMod {
                 record: InstalledModRecord {
+                    namespace: None,
                     id: id.to_string(),
                     version: version.to_string(),
                     bundle: format!("{id}.bundle.ron"),

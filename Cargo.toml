@@ -1469,13 +1469,6 @@ name = "system_station_jobs"
 path = "examples/systems/system_station_jobs.rs"
 required-features = ["debug"]
 
-# Station visits: real seeded generated traffic binds a visit to a living
-# station, docks, trades and posts jobs once from its profile, dwells and is
-# released, with the receipt checked against what moved on the capture frame.
-[[example]]
-name = "system_station_visits"
-path = "examples/systems/system_station_visits.rs"
-required-features = ["debug"]
 
 # A bounty hunter's kill-list charter: six completed Neutralize fixture jobs
 # stand the station line, and buying one station through the Stations pane
@@ -2250,6 +2243,7 @@ nova_wfc = { path = "crates/nova_wfc" }
 # `system_world_sectors` range. The game reaches it through `nova_core`, which
 # adds the base world's plugin; the examples name its types directly.
 nova_world = { path = "crates/nova_world" }
+nova_world_base = { path = "crates/nova_world_base", features = ["test-support"] }
 # The clustered world's three environment fields are example-owned noise, built
 # on the same `noise` version `nova_world_base` builds its environment on.
 noise = { version = "0.9" }
@@ -2443,6 +2437,7 @@ members = [
   # bevy + bevy_enhanced_input only, so nova_ship, nova_scenario and all three
   # rebind surfaces can draw from one source without a cycle.
   "crates/nova_input",
+  "crates/nova_lang",
   "crates/nova_menu",
   "crates/nova_mod_format",
   "crates/nova_modding",

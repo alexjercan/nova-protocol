@@ -172,9 +172,8 @@ const LAUNCH_LOOP_FRAMES: u32 = 60;
 /// remaining two measure an empty sky.
 const TOUGH_SECTION_HEALTH: f32 = 20_000.0;
 
-/// The bay's content id. Not in `catalog_ids` - the shipped bay is authored
-/// under its bare kind name.
-const TORPEDO_BAY_SECTION_ID: &str = "torpedo_section";
+/// The shipped bay's content id: it is authored under its bare kind name.
+const TORPEDO_BAY_SECTION_ID: &str = "base/torpedo_section";
 
 /// Where a PDC's centre sits when it is bolted to the top of a one-cell hull
 /// section. BUILD-GRID cells, not meters.
@@ -224,6 +223,13 @@ fn main() -> bevy::app::AppExit {
 
 fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
     if std::env::var_os(BARE_SLUG_ENV).is_some() {
         app.add_observer(strip_wake);
         app.add_observer(strip_slug_light);
@@ -285,15 +291,15 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, sections: Re
 /// firing a second apart do not overlap on screen.
 fn shooter(sections: &GameSections) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("spine", LIGHT_HULL_SECTION_ID, Vec3::ZERO),
+        SectionSpec::new("spine", "base/light_hull_section", Vec3::ZERO),
         SectionSpec::new(
             "controller",
-            BASIC_CONTROLLER_SECTION_ID,
+            "base/basic_controller_section",
             Vec3::new(0.0, 0.0, 1.0),
         ),
         SectionSpec::new(
             "turret",
-            PDC_KINETIC_TURRET_SECTION_ID,
+            "base/pdc_kinetic_turret_section",
             Vec3::new(0.0, TURRET_MOUNT_Y, 0.0),
         ),
         // The bay is 1x1x2: the half-cell shift puts both of its cells on the
@@ -319,14 +325,14 @@ fn target(sections: &GameSections) -> ScenarioObjectConfig {
         .map(|(x, y)| {
             SectionSpec::new(
                 format!("slab_{x}_{y}"),
-                LIGHT_HULL_SECTION_ID,
+                "base/light_hull_section",
                 Vec3::new(x as f32, y as f32, 0.0),
             )
         })
         .collect();
     specs.push(SectionSpec::new(
         "controller",
-        BASIC_CONTROLLER_SECTION_ID,
+        "base/basic_controller_section",
         Vec3::new(0.0, 0.0, 1.0),
     ));
     toughened(
@@ -346,10 +352,14 @@ fn target(sections: &GameSections) -> ScenarioObjectConfig {
 /// the bore: a lance cannot traverse, so anything there is shot through.
 fn lance_platform(sections: &GameSections) -> ScenarioObjectConfig {
     let specs = [
-        SectionSpec::new("lance", RAILGUN_LANCE_SECTION_ID, Vec3::new(0.0, 0.0, -1.0)),
+        SectionSpec::new(
+            "lance",
+            "base/railgun_lance_section",
+            Vec3::new(0.0, 0.0, -1.0),
+        ),
         SectionSpec::new(
             "controller",
-            BASIC_CONTROLLER_SECTION_ID,
+            "base/basic_controller_section",
             Vec3::new(0.0, 0.0, 1.0),
         ),
     ];
@@ -389,8 +399,9 @@ fn lance_platform(sections: &GameSections) -> ScenarioObjectConfig {
 /// collapse switched off.
 ///
 /// Both knobs serve the same end and neither is enough alone: health keeps a
-/// section alive under the warhead, and `collapse_threshold` keeps the ROOT
-/// from folding when the graph notices how much of it is wounded.
+/// section alive under the warhead, and the zero `StructuralCollapseThreshold`
+/// that `custom_plugin` inserts keeps the ROOT from folding when the graph
+/// notices how much of it is wounded.
 fn toughened(
     id: &str,
     name: &str,
@@ -398,7 +409,6 @@ fn toughened(
     mut ship: SpaceshipConfig,
 ) -> ScenarioObjectConfig {
     if let ShipDesignSource::Inline(design) = &mut ship.design {
-        design.integrity.collapse_threshold = Some(0.0);
         for section in &mut design.sections {
             let health = SectionConfigPatch {
                 health: Some(TOUGH_SECTION_HEALTH),

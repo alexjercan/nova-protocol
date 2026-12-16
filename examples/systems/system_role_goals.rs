@@ -1,6 +1,6 @@
 //! system_role_goals: a bounty hunter's charter starts standing, readies
 //! step 1 at three hand-ins, hands it in from the Jobs pane in flight for
-//! 3,000 cr, readies step 2 once a station is bought, hands it in for
+//! 3,200 cr, readies step 2 once a station is bought, hands it in for
 //! 10,000 cr to meet the charter, shows it met in the Jobs pane, and
 //! survives the
 //! leave save and a Load.
@@ -26,9 +26,9 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: the charter opens standing with its steps at zero` | the bounty hunter's `A kill list` has step 1 `Bounties handed in 0 / 3` for 3,000 cr and step 2 `Stations owned 0 / 1` for 10,000 cr, with no step paid |
-//! | 2 | `outcome: three neutralize hand-ins ready goal step 1` | three completed Neutralize jobs on three distinct hulls yield `Bounties handed in 3 / 3`, step 1 current and ready, one `OnGoalStepDone` with step 1, nothing paid |
-//! | 3 | `outcome: the goal step 1 hand-in pays 3,000 cr in flight` | undocked, with step 1's row `JobsGoalStep-0` picked, the Jobs pane's `GoalHandIn` raises the balance by 3,000 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
+//! | 1 | `outcome: the charter opens standing with its steps at zero` | the bounty hunter's `A kill list` has step 1 `Raider bounty 0 / 3` and step 2 `Stations owned 0 / 1`, with no step paid |
+//! | 2 | `outcome: three neutralize hand-ins ready goal step 1` | three completed Neutralize jobs on three distinct hulls yield `Raider bounty 3 / 3`, step 1 current and ready, one `OnGoalStepDone` with step 1, nothing paid |
+//! | 3 | `outcome: the goal step 1 hand-in pays 3,200 cr in flight` | undocked, with step 1's row `JobsGoalStep-0` picked, the Jobs pane's `GoalHandIn` raises the balance by 3,200 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
 //! | 4 | `outcome: buying a station readies goal step 2` | after the buy, step 2 reads `Stations owned 1 / 1`, current and ready, with one more `OnGoalStepDone` with step 2 |
 //! | 5 | `outcome: the goal step 2 hand-in meets the charter` | with step 2's row `JobsGoalStep-1` picked, the Jobs pane's `GoalHandIn` raises the balance by 10,000 cr with cause `GoalReward`; the goal is met at the second stamp, which does not move across two more frames |
 //! | 6 | `outcome: the Jobs Goal shows the charter met` | the Jobs pane's Goal section reads `GOAL-1` and `GOAL-2` each `Paid <ago>`, and no row holds Hand in |
@@ -136,8 +136,8 @@ mod walk {
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
     const JOBS_TAB: &str = "InterfaceTabJobs";
-    /// What each step's hand-in pays on every base role.
-    const STEP_REWARDS_CR: [u32; 2] = [3_000, 10_000];
+    /// What the fixture bounty and station steps pay.
+    const STEP_REWARDS_CR: [u32; 2] = [3_200, 10_000];
     /// The Stations pane's detail panel, which scrolls under the wheel.
     const STATION_PANEL: &str = STATIONS_DETAIL;
     /// The disclosed fixture balance the player holds once the station is
@@ -328,8 +328,11 @@ mod walk {
                 let cell = SectorCoord::new(x, 0, 0);
                 let station = GeneratedBodyId::new(cell, "cluster_station", 0);
                 Job {
+                    job_id: Some("base/raider_bounty".into()),
+                    item_ask_cr: 0,
+                    target_sections: 8,
                     id: JobId::slot(station.clone(), 0, 0),
-                    kind: JobType::Neutralize {
+                    kind: JobType::Bounty {
                         hull: GeneratedBodyId::new(cell, "cluster_hull", index as u32),
                         hull_name: format!("Fixture target {index}"),
                     },
@@ -381,12 +384,12 @@ mod walk {
     fn expected_steps(bounties: u64, stations: u64) -> Vec<(GoalLine, u32)> {
         vec![
             (
-                GoalLine::new("Bounties handed in", bounties, 3),
-                STEP_REWARDS_CR[0],
+                GoalLine::new("Raider bounty", bounties, 3),
+                if bounties >= 3 { STEP_REWARDS_CR[0] } else { 0 },
             ),
             (
                 GoalLine::new("Stations owned", stations, 1),
-                STEP_REWARDS_CR[1],
+                if stations >= 1 { STEP_REWARDS_CR[1] } else { 0 },
             ),
         ]
     }
@@ -528,7 +531,7 @@ mod walk {
         at
     }
 
-    /// Claim 3: step 1's hand-in in flight pays 3,000 cr.
+    /// Claim 3: step 1's hand-in in flight pays 3,200 cr.
     fn assert_step_one_paid(world: &mut World) {
         assert!(
             world.get::<DockedShip>(player(world)).is_none(),
@@ -541,7 +544,7 @@ mod walk {
         );
         nova_probe::probe_marker(
             world,
-            "outcome: the goal step 1 hand-in pays 3,000 cr in flight",
+            "outcome: the goal step 1 hand-in pays 3,200 cr in flight",
             serde_json::json!({ "reward_cr": STEP_REWARDS_CR[0], "cause": "GoalReward", "paid_at": at }),
         );
         info!(
@@ -993,7 +996,7 @@ mod walk {
         assert!(
             completed
                 .iter()
-                .all(|job| matches!(&job.kind, JobType::Neutralize { .. })),
+                .all(|job| matches!(&job.kind, JobType::Bounty { .. })),
             "role goals: every fixture hand-in is Neutralize"
         );
         nova_probe::probe_marker(
@@ -1067,11 +1070,10 @@ mod walk {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )

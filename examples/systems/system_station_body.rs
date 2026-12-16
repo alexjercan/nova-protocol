@@ -32,6 +32,8 @@
 //! ```
 
 #[cfg(feature = "debug")]
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use std::{collections::BTreeSet, sync::Arc};
 
 #[cfg(feature = "debug")]
@@ -153,7 +155,12 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -212,13 +219,13 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
                     id: "controller".to_string(),
                     position: Vec3::ZERO,
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("basic_controller_section")),
+                    source: SectionSource::Inline(section("base/basic_controller_section")),
                 },
                 SpaceshipSectionConfig {
                     id: "hull".to_string(),
                     position: Vec3::new(0.0, 0.0, 1.0),
                     rotation: Quat::IDENTITY,
-                    source: SectionSource::Inline(section("reinforced_hull_section")),
+                    source: SectionSource::Inline(section("base/reinforced_hull_section")),
                 },
             ],
             ..default()
@@ -365,7 +372,7 @@ fn waystation_research(world: &World) -> StationResearch {
     StationResearch(
         world
             .resource::<GameStationDesigns>()
-            .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
+            .get_design(&"base/block_waystation".into())
             .expect("station probe: the catalog holds the waystation")
             .design
             .research

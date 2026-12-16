@@ -153,9 +153,23 @@ pub(crate) struct LoadWorldDetails;
 #[derive(SystemParam)]
 pub(crate) struct CraftCatalogs<'w> {
     recipes: Res<'w, GameRecipes>,
-    consumables: Res<'w, GameConsumables>,
+    nova: Res<'w, GameNovaWorld>,
     encounters: Res<'w, GameEncounters>,
     research: Res<'w, GameResearchTree>,
+}
+
+/// The scenarios and compiled `.nova` world a save's scenario run is checked
+/// against.
+#[derive(SystemParam)]
+pub(crate) struct ScenarioCatalog<'w> {
+    scenarios: Res<'w, GameScenarios>,
+    nova: Option<Res<'w, GameNovaWorld>>,
+}
+
+impl ScenarioCatalog<'_> {
+    fn registered(&self) -> RegisteredScenarios {
+        RegisteredScenarios::new(&self.scenarios, self.nova.as_deref())
+    }
 }
 
 /// The details pane's Load button.
@@ -169,11 +183,10 @@ fn read_listings(
     packs: &LoadedSectionPacks,
     roles: &GameStartRoles,
     items: &GameItems,
-    scenarios: &GameScenarios,
+    scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
     encounters: &GameEncounters,
     research: &GameResearchTree,
     checks: &mut WorldChecks,
@@ -182,9 +195,8 @@ fn read_listings(
     let packs = Arc::new(packs.clone());
     let roles = Arc::new(roles.clone());
     let items = Arc::new(items.clone());
-    let scenarios = Arc::new(RegisteredScenarios::from(scenarios));
+    let scenarios = Arc::new(scenarios.clone());
     let designs = Arc::new(designs.clone());
-    let profiles = Arc::new(profiles.clone());
     let recipes = Arc::new(recipes.clone());
     let consumables = Arc::new(consumables.clone());
     let encounters = Arc::new(encounters.clone());
@@ -199,7 +211,6 @@ fn read_listings(
                 (Arc::clone(&packs), Arc::clone(&roles), Arc::clone(&items));
             let scenarios = Arc::clone(&scenarios);
             let designs = Arc::clone(&designs);
-            let profiles = Arc::clone(&profiles);
             let recipes = Arc::clone(&recipes);
             let consumables = Arc::clone(&consumables);
             let encounters = Arc::clone(&encounters);
@@ -213,7 +224,6 @@ fn read_listings(
                     &items,
                     &scenarios,
                     &designs,
-                    &profiles,
                     &recipes,
                     &consumables,
                     &encounters,
@@ -263,9 +273,8 @@ pub(crate) fn on_load_screen(
     packs: Res<LoadedSectionPacks>,
     roles: Res<GameStartRoles>,
     items: Res<GameItems>,
-    scenarios: Res<GameScenarios>,
+    scenarios: ScenarioCatalog,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
@@ -279,11 +288,10 @@ pub(crate) fn on_load_screen(
             &packs,
             &roles,
             &items,
-            &scenarios,
+            &scenarios.registered(),
             &designs,
-            &profiles,
             &crafting.recipes,
-            &crafting.consumables,
+            crafting.nova.item_use_rules(),
             &crafting.encounters,
             &crafting.research,
             &mut checks,
@@ -356,9 +364,8 @@ pub(crate) fn on_delete_world_confirm(
     packs: Res<LoadedSectionPacks>,
     roles: Res<GameStartRoles>,
     items: Res<GameItems>,
-    scenarios: Res<GameScenarios>,
+    scenarios: ScenarioCatalog,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut step: ResMut<WorldDeleteStep>,
@@ -377,11 +384,10 @@ pub(crate) fn on_delete_world_confirm(
         &packs,
         &roles,
         &items,
-        &scenarios,
+        &scenarios.registered(),
         &designs,
-        &profiles,
         &crafting.recipes,
-        &crafting.consumables,
+        crafting.nova.item_use_rules(),
         &crafting.encounters,
         &crafting.research,
         &mut checks,
@@ -406,18 +412,17 @@ pub(crate) fn open_world_task(
     packs: &LoadedSectionPacks,
     roles: &GameStartRoles,
     items: &GameItems,
-    scenarios: &GameScenarios,
+    scenarios: &RegisteredScenarios,
     designs: &GameShipDesigns,
-    profiles: &GameTradeProfiles,
     recipes: &GameRecipes,
-    consumables: &GameConsumables,
+    consumables: &ItemUseRules,
     encounters: &GameEncounters,
     research: &GameResearchTree,
 ) -> Task<OpenedWorld> {
     let (root, slug) = (root.to_path_buf(), slug.to_string());
     let (packs, roles, items) = (packs.clone(), roles.clone(), items.clone());
-    let scenarios = RegisteredScenarios::from(scenarios);
-    let (designs, profiles, recipes) = (designs.clone(), profiles.clone(), recipes.clone());
+    let scenarios = scenarios.clone();
+    let (designs, recipes) = (designs.clone(), recipes.clone());
     let consumables = consumables.clone();
     let encounters = encounters.clone();
     let research = research.clone();
@@ -430,7 +435,6 @@ pub(crate) fn open_world_task(
             &items,
             &scenarios,
             &designs,
-            &profiles,
             &recipes,
             &consumables,
             &encounters,
@@ -448,9 +452,8 @@ pub(crate) fn on_load_world(
     packs: Res<LoadedSectionPacks>,
     roles: Res<GameStartRoles>,
     items: Res<GameItems>,
-    scenarios: Res<GameScenarios>,
+    scenarios: ScenarioCatalog,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     checks: Res<WorldChecks>,
     selected: Res<SelectedWorldSlug>,
@@ -472,11 +475,10 @@ pub(crate) fn on_load_world(
         &packs,
         &roles,
         &items,
-        &scenarios,
+        &scenarios.registered(),
         &designs,
-        &profiles,
         &crafting.recipes,
-        &crafting.consumables,
+        crafting.nova.item_use_rules(),
         &crafting.encounters,
         &crafting.research,
     );
@@ -604,9 +606,8 @@ pub(crate) struct WorldOpener<'w> {
     packs: Res<'w, LoadedSectionPacks>,
     roles: Res<'w, GameStartRoles>,
     items: Res<'w, GameItems>,
-    scenarios: Res<'w, GameScenarios>,
+    scenarios: ScenarioCatalog<'w>,
     designs: Res<'w, GameShipDesigns>,
-    profiles: Res<'w, GameTradeProfiles>,
     crafting: CraftCatalogs<'w>,
     checks: ResMut<'w, WorldChecks>,
     listings: ResMut<'w, WorldListings>,
@@ -636,11 +637,10 @@ impl WorldOpener<'_> {
             &self.packs,
             &self.roles,
             &self.items,
-            &self.scenarios,
+            &self.scenarios.registered(),
             &self.designs,
-            &self.profiles,
             &self.crafting.recipes,
-            &self.crafting.consumables,
+            self.crafting.nova.item_use_rules(),
             &self.crafting.encounters,
             &self.crafting.research,
             &mut self.checks,
@@ -657,11 +657,10 @@ impl WorldOpener<'_> {
             &self.packs,
             &self.roles,
             &self.items,
-            &self.scenarios,
+            &self.scenarios.registered(),
             &self.designs,
-            &self.profiles,
             &self.crafting.recipes,
-            &self.crafting.consumables,
+            self.crafting.nova.item_use_rules(),
             &self.crafting.encounters,
             &self.crafting.research,
         );
@@ -926,9 +925,8 @@ pub(crate) fn refuse_resumed_world(
     packs: Res<LoadedSectionPacks>,
     roles: Res<GameStartRoles>,
     items: Res<GameItems>,
-    scenarios: Res<GameScenarios>,
+    scenarios: ScenarioCatalog,
     designs: Res<GameShipDesigns>,
-    profiles: Res<GameTradeProfiles>,
     crafting: CraftCatalogs,
     mut checks: ResMut<WorldChecks>,
     mut listings: ResMut<WorldListings>,
@@ -949,11 +947,10 @@ pub(crate) fn refuse_resumed_world(
             &packs,
             &roles,
             &items,
-            &scenarios,
+            &scenarios.registered(),
             &designs,
-            &profiles,
             &crafting.recipes,
-            &crafting.consumables,
+            crafting.nova.item_use_rules(),
             &crafting.encounters,
             &crafting.research,
             &mut checks,

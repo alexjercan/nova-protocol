@@ -120,7 +120,7 @@ fn battery(id: &str, park: Meters3) -> ScenarioObjectConfig {
                 id: BAY_SECTION_ID.to_string(),
                 position: Vec3::ZERO,
                 rotation: Quat::IDENTITY,
-                source: SectionSource::prototype("torpedo_section"),
+                source: SectionSource::prototype("base/torpedo_section"),
             }]),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
@@ -189,6 +189,7 @@ pub(crate) fn menu_gauntlet(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),
@@ -205,10 +206,10 @@ pub(crate) fn menu_gauntlet(
         // key light, so it gets one ice body in twelve: the stand is lit by
         // tracer and torpedo flash, and one thing down there that catches a
         // highlight is what stops the depth layer reading as a grey smear.
-        asteroid_kinds: vec![
-            (KIND_ROCK.into(), 8),
-            (KIND_CARBON.into(), 3),
-            (KIND_ICE.into(), 1),
+        asteroid_designs: vec![
+            ("base/rock".into(), KIND_ROCK.into(), 8),
+            ("base/carbon".into(), KIND_CARBON.into(), 3),
+            ("base/ice".into(), KIND_ICE.into(), 1),
         ],
         min_separation: None,
     });
@@ -250,6 +251,7 @@ pub(crate) fn menu_gauntlet(
             // are the scene's clock - when they run dry the stand falls. Six
             // mounts cover both hemispheres, so a torpedo arriving from
             // either flank meets guns without the ship having to turn.
+            look: ships::look(ships::LINE_WARSHIP_SHIP_ID),
             design: ships::patched_design(
                 ships::LINE_WARSHIP_SHIP_ID,
                 ships::LINE_WARSHIP_PDC_IDS.iter().map(|turret| {

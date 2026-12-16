@@ -11,22 +11,23 @@ bevy = { version = "0.20.1" }
 # The pure serde format types (manifests, catalog declarations, portal wire
 # schema) - engine-free so the portal generator shares them without bevy.
 nova_mod_format = { path = "../nova_mod_format" }
+# The `.nova` modding language AST, parser, and canonical formatter.
+nova_lang = { path = "../nova_lang", features = ["serde"] }
 ron = { version = "0.12" }
-# The `Content` enum derives Serialize/Deserialize (it wraps the section/scenario
-# config trees, whose derives come from the features enabled below).
+# `RonAssetType` derives Serialize/Deserialize (it wraps the asset config
+# trees, whose derives come from the features enabled below).
 serde = { version = "1", features = ["derive"] }
-# nova_scenario carries the ScenarioConfig tree; the `serde` feature turns on its
-# (and nova_gameplay's) Serialize/Deserialize derives, which the loader needs.
+# Scenario presentation, campaigns and music use scenario's serde config types.
 nova_scenario = { path = "../nova_scenario", features = ["serde"] }
 # The AssetRef intra-doc links in lib.rs and the serde intent on the gameplay
 # types the config trees embed. SectionConfig itself lives in nova_ship.
 nova_gameplay = { path = "../nova_gameplay", features = ["serde"] }
 nova_ship = { path = "../nova_ship", features = ["serde"] }
-# `Lesson` (the `Content::Lesson` payload). The lesson format is serde
+# `Lesson` (the `RonAssetType::Lesson` payload). The lesson format is serde
 # unconditionally, so no feature is needed - and nova_training depends on
 # nothing in this crate, which is what keeps the edge acyclic.
 nova_training = { path = "../nova_training" }
-# `UiThemeConfig` (the `Content::UiTheme` payload). The theme format is serde
+# `UiThemeConfig` (the `RonAssetType::UiTheme` payload). The theme format is serde
 # unconditionally, and nova_ui depends on nothing here, so the edge is acyclic -
 # the same shape as nova_training above.
 nova_ui = { path = "../nova_ui" }

@@ -1,0 +1,539 @@
+faction_profile base/maroon {
+  name = "Maroon"
+  roles {
+    armored = {
+      colors = { top = ("#3A1C1B", 0.6, 0.5), wall = ("#130909", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#8E3936", 0.45, 0.1), wall = ("#2F1312", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#682927", 0.9, 0.15), wall = ("#230E0D", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#442827", 0.95, 0.2), wall = ("#170D0D", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#6A3937", 0.7, 0.3), wall = ("#231312", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/rust {
+  name = "Rust"
+  roles {
+    armored = {
+      colors = { top = ("#583222", 0.6, 0.5), wall = ("#1D110B", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#CB734D", 0.45, 0.1), wall = ("#482415", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#9E502E", 0.9, 0.15), wall = ("#351B0F", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#664233", 0.95, 0.2), wall = ("#221611", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#9F6147", 0.7, 0.3), wall = ("#352018", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/ochre {
+  name = "Ochre"
+  roles {
+    armored = {
+      colors = { top = ("#534327", 0.6, 0.5), wall = ("#1C160D", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#C09A59", 0.45, 0.1), wall = ("#44341A", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#947238", 0.9, 0.15), wall = ("#312613", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#615238", 0.95, 0.2), wall = ("#201B13", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#977C4F", 0.7, 0.3), wall = ("#32291A", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/bone {
+  name = "Bone"
+  roles {
+    armored = {
+      colors = { top = ("#5B5544", 0.6, 0.5), wall = ("#1E1C17", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#C3BDA9", 0.45, 0.1), wall = ("#484232", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#9B906F", 0.9, 0.15), wall = ("#343024", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#6E6959", 0.95, 0.2), wall = ("#25231E", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#A39C88", 0.7, 0.3), wall = ("#38352B", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/olive {
+  name = "Olive"
+  roles {
+    armored = {
+      colors = { top = ("#494E2C", 0.6, 0.5), wall = ("#181A0F", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#A7B464", 0.45, 0.1), wall = ("#3A3F1E", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#7E8A42", 0.9, 0.15), wall = ("#2A2E16", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#575D3C", 0.95, 0.2), wall = ("#1D1F14", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#858F57", 0.7, 0.3), wall = ("#2C301D", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/moss {
+  name = "Moss"
+  roles {
+    armored = {
+      colors = { top = ("#2F4C31", 0.6, 0.5), wall = ("#101910", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#6AAF70", 0.45, 0.1), wall = ("#213D23", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#47854C", 0.9, 0.15), wall = ("#182C19", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#3F5A41", 0.95, 0.2), wall = ("#151E16", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#5B8B5F", 0.7, 0.3), wall = ("#1E2E20", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/emerald {
+  name = "Emerald"
+  roles {
+    armored = {
+      colors = { top = ("#27653C", 0.6, 0.5), wall = ("#0D2214", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#6ED590", 0.45, 0.1), wall = ("#18532C", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#35B660", 0.9, 0.15), wall = ("#123D20", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#3B754E", 0.95, 0.2), wall = ("#14271A", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#55B374", 0.7, 0.3), wall = ("#1B3D26", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/teal {
+  name = "Teal"
+  roles {
+    armored = {
+      colors = { top = ("#2A514C", 0.6, 0.5), wall = ("#0E1B19", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#5EBAAE", 0.45, 0.1), wall = ("#1C413C", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#3D8F84", 0.9, 0.15), wall = ("#14302C", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#3A5F5A", 0.95, 0.2), wall = ("#13201E", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#53938A", 0.7, 0.3), wall = ("#1C312E", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/sky {
+  name = "Sky"
+  roles {
+    armored = {
+      colors = { top = ("#2E5C6B", 0.6, 0.5), wall = ("#0F1F24", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#87C3D7", 0.45, 0.1), wall = ("#1D4958", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#409FBF", 0.9, 0.15), wall = ("#153540", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#436E7C", 0.95, 0.2), wall = ("#162529", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#68A3B6", 0.7, 0.3), wall = ("#1F3841", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/steel {
+  name = "Steel Blue"
+  roles {
+    armored = {
+      colors = { top = ("#2F404C", 0.6, 0.5), wall = ("#101519", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#6A92AF", 0.45, 0.1), wall = ("#21313D", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#476B85", 0.9, 0.15), wall = ("#18242C", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#3F4F5A", 0.95, 0.2), wall = ("#151A1E", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#5B778B", 0.7, 0.3), wall = ("#1E282E", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/cobalt {
+  name = "Cobalt"
+  roles {
+    armored = {
+      colors = { top = ("#253056", 0.6, 0.5), wall = ("#0C101D", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#536EC6", 0.45, 0.1), wall = ("#172246", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#334B99", 0.9, 0.15), wall = ("#111933", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#364063", 0.95, 0.2), wall = ("#121521", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#4B5D9B", 0.7, 0.3), wall = ("#191F34", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/indigo {
+  name = "Indigo"
+  roles {
+    armored = {
+      colors = { top = ("#352C4E", 0.6, 0.5), wall = ("#120F1A", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#7864B4", 0.45, 0.1), wall = ("#271E3F", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#54428A", 0.9, 0.15), wall = ("#1C162E", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#443C5D", 0.95, 0.2), wall = ("#17141F", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#65578F", 0.7, 0.3), wall = ("#221D30", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/plum {
+  name = "Plum"
+  roles {
+    armored = {
+      colors = { top = ("#291D39", 0.6, 0.5), wall = ("#0E0A13", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#5E3B89", 0.45, 0.1), wall = ("#1F142E", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#452B64", 0.9, 0.15), wall = ("#170E21", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#342942", 0.95, 0.2), wall = ("#110E16", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#4E3A67", 0.7, 0.3), wall = ("#1A1322", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/crimson {
+  name = "Crimson"
+  roles {
+    armored = {
+      colors = { top = ("#5B2028", 0.6, 0.5), wall = ("#1E0B0D", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#D1475A", 0.45, 0.1), wall = ("#4B131A", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#A32939", 0.9, 0.15), wall = ("#360E13", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#683138", 0.95, 0.2), wall = ("#231013", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#A3434F", 0.7, 0.3), wall = ("#36161A", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}
+
+faction_profile base/slate {
+  name = "Slate"
+  roles {
+    armored = {
+      colors = { top = ("#393D41", 0.6, 0.5), wall = ("#131416", 0.65000004, 0.5) }
+      style = base/armoured
+      blueprints = []
+      cargo = []
+    }
+    civilian = {
+      colors = { top = ("#838C95", 0.45, 0.1), wall = ("#2B2F32", 0.5, 0.1) }
+      style = base/civilian
+      blueprints = []
+      cargo = []
+    }
+    industrial = {
+      colors = { top = ("#5E666E", 0.9, 0.15), wall = ("#1F2225", 0.95, 0.15) }
+      style = base/industrial
+      blueprints = []
+      cargo = []
+    }
+    scavenger = {
+      colors = { top = ("#494D50", 0.95, 0.2), wall = ("#18191B", 1, 0.2) }
+      style = base/salvage
+      blueprints = []
+      cargo = []
+    }
+    station = {
+      colors = { top = ("#6C7379", 0.7, 0.3), wall = ("#242628", 0.75, 0.3) }
+      style = base/station
+      blueprints = []
+      cargo = []
+    }
+  }
+}

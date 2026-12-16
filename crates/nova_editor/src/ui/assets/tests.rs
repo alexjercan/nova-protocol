@@ -47,18 +47,18 @@ fn a_kind_and_a_filter_both_narrow_the_grid() {
 #[test]
 fn a_scenario_ship_shelves_under_its_scenario() {
     let mut owned = entry("ship", "hulk_0");
-    owned.full = "range.hulk_0".to_string();
+    owned.full = "range__hulk_0".to_string();
     owned.scenario = Some("range".to_string());
     let mut range = entry("scenario", "Range");
     range.full = "range".to_string();
-    let entries = vec![range, owned, entry("ship", "red_run__courier")];
+    let entries = vec![range, owned, entry("ship", "red_run/courier")];
 
     let scenario = filtered_entries(&entries, &AssetShelfType::Scenario("range".into()), "");
     let labels: Vec<&str> = scenario.iter().map(|entry| entry.label.as_str()).collect();
     assert_eq!(labels, ["Range", "hulk_0"]);
     let ships = filtered_entries(&entries, &AssetShelfType::Kind("ship"), "");
     let labels: Vec<&str> = ships.iter().map(|entry| entry.label.as_str()).collect();
-    assert_eq!(labels, ["red_run__courier"]);
+    assert_eq!(labels, ["red_run/courier"]);
 }
 
 /// A tile is a name line over a muted kind line. A long name ends in an
@@ -86,14 +86,14 @@ fn a_tile_prints_its_name_over_its_kind() {
 #[test]
 fn a_design_tile_prints_its_node_and_keeps_the_whole_id() {
     let mut design = entry("ship", "hulk_0");
-    design.full = "saved_range.hulk_0".to_string();
+    design.full = "saved_range__hulk_0".to_string();
     let mut entries = vec![design];
 
     name_tiles(&mut entries, "red-run");
 
     assert_eq!(entries[0].name, "hulk_0");
     assert_eq!(entries[0].note, "SHIP");
-    assert_eq!(entries[0].full, "saved_range.hulk_0");
+    assert_eq!(entries[0].full, "saved_range__hulk_0");
 }
 
 /// Two scenarios can hold the same node. Neither tile may read as the other,
@@ -106,10 +106,10 @@ fn tiles_with_one_short_name_print_what_tells_them_apart() {
         design
     };
     let mut entries = vec![
-        tile("red_run__arena.hulk_0"),
-        tile("red_run__arena_copy.hulk_0"),
-        tile("red_run__alpha_long_scenario_id.hulk_0"),
-        tile("red_run__bravo_long_scenario_id.hulk_0"),
+        tile("red_run/arena__hulk_0"),
+        tile("red_run/arena_copy__hulk_0"),
+        tile("red_run/alpha_long_scenario_id__hulk_0"),
+        tile("red_run/bravo_long_scenario_id__hulk_0"),
     ];
 
     name_tiles(&mut entries, "red-run");
@@ -148,7 +148,7 @@ fn names_that_read_alike_once_cut_print_the_end_of_their_id() {
 #[test]
 fn the_filter_finds_a_tile_by_the_id_it_does_not_print() {
     let mut design = entry("ship", "hulk_0");
-    design.full = "saved_range.hulk_0".to_string();
+    design.full = "saved_range__hulk_0".to_string();
 
     assert_eq!(
         filtered_entries(&[design], &AssetShelfType::All, "saved_range").len(),
@@ -217,10 +217,11 @@ fn rename_opens_on_the_tile_and_writes_nothing_yet() {
 /// against the real catalog: a new UI theme derives from `base/phosphor`.
 fn load_base_content(app: &mut App) {
     use nova_modding::prelude::{
-        parse_content, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
+        parse_content, BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry,
+        ModMeta, RonAssetType,
     };
 
-    fn walk(dir: &std::path::Path, found: &mut Vec<Vec<Content>>) {
+    fn walk(dir: &std::path::Path, found: &mut Vec<Vec<RonAssetType>>) {
         let mut paths: Vec<_> = std::fs::read_dir(dir)
             .expect("the base content is here")
             .map(|entry| entry.expect("an entry").path())
@@ -246,8 +247,11 @@ fn load_base_content(app: &mut App) {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content,
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: vec![],
         resource_base: "mods/base".to_string(),
     });
@@ -301,11 +305,9 @@ fn choose(app: &mut App, item: &CascadeItem) {
 /// click on the grid, offers only rows that make something: choosing each
 /// one adds an item of its kind, opens it, and a save writes it. A section
 /// asks its kind, and every kind it offers is made the same way. Nothing is
-/// greyed, so no row refuses: a lesson and a station are not offered, and a
-/// second price table is hidden once the mod states one.
+/// greyed, so no row refuses: a lesson and a station are not offered, and neither is offered.
 #[test]
 fn every_new_asset_row_makes_an_item_that_opens_and_saves() {
-    use bevy::ecs::system::RunSystemOnce;
     use nova_ship::prelude::HeldPart;
 
     use crate::{
@@ -415,21 +417,4 @@ fn every_new_asset_row_makes_an_item_that_opens_and_saves() {
             );
         }
     }
-    let mut app = fresh();
-    choose(
-        &mut app,
-        leaves(&tree)
-            .into_iter()
-            .find(|item| item.name == "Asset Add Price Tables")
-            .expect("a mod with no table is offered one"),
-    );
-    let after = app
-        .world_mut()
-        .run_system_once(|facts: MenuFacts, selected: Res<SelectedNode>| {
-            new_asset_items(&facts.context(&selected))
-        })
-        .expect("the menu facts read");
-    assert!(names(&after)
-        .iter()
-        .all(|name| name != "Asset Add Price Tables"));
 }

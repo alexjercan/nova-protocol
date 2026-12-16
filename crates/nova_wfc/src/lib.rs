@@ -46,9 +46,7 @@ mod tiles;
 mod tests;
 
 use bevy::prelude::*;
-use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipPresentationConfig, SpaceshipSectionConfig,
-};
+use nova_scenario::prelude::{SectionSource, ShipDesign, SpaceshipSectionConfig};
 use nova_ship::prelude::{mirror_rotation, GameSections, GameStyles, SectionFootprint};
 
 use crate::{
@@ -271,12 +269,12 @@ impl TileSet {
         -(self.plan.grid.length as f32) * 0.5
     }
 
-    /// One collapsed ship: structure mirrored into a whole hull, and a flag
-    /// asking the game to clad it.
+    /// One collapsed ship: structure mirrored into a whole hull.
     ///
-    /// The HULL only - who flies it and which side it fights for are the
-    /// caller's decisions, not the generator's.
-    pub fn hull(&self, seed: u64, clad: bool, style: StyleId) -> Result<ShipDesign, String> {
+    /// The HULL only - who flies it, which side it fights for and the look it
+    /// wears are the caller's decisions, not the generator's. The skin is
+    /// derived from the sections at spawn, from the style the spawn names.
+    pub fn hull(&self, seed: u64) -> Result<ShipDesign, String> {
         let collapse = Collapse {
             tiles: &self.tiles,
             families: &self.families,
@@ -321,21 +319,6 @@ impl TileSet {
         // nothing for a catalog id to name - the caller inlines it.
         Ok(ShipDesign {
             sections,
-            // The whole of the skin, from this side. The plates, their shapes
-            // and where they stand are the game's business, derived from the
-            // sections above at spawn - which is what makes a clad hull
-            // evidence rather than a picture of what this crate already
-            // decided.
-            presentation: ShipPresentationConfig {
-                skin: clad,
-                // The look, by id, out of the MERGED content - never a
-                // literal. A clad ship wears whatever style the content
-                // shipped, so nothing here names a greeble, a rule or a cell,
-                // and a mod that overlays the style changes the ship without
-                // changing the generator.
-                style: clad.then_some(style).flatten().map(str::to_string),
-                ..default()
-            },
             ..default()
         })
     }

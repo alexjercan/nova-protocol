@@ -99,7 +99,7 @@ pub(crate) fn spawn_hull_held_block(panel: &mut ChildSpawnerCommands, icons: &In
 /// Show the Placing block in place of the selection while a part is in hand
 /// on the player's own ship, and fill it: the part, its price at the docked
 /// station, and the socket and roll of [`HullRuntime::mount`]. The price is
-/// the aimed placement's when the ghost stands valid, else the part's build
+/// the aimed placement's when the ghost stands valid, else the part's section
 /// recipe, the price the catalogue gives.
 #[expect(
     clippy::too_many_arguments,
@@ -111,6 +111,7 @@ pub(crate) fn update_hull_held_block(
     subject: Res<HullViewSubject>,
     preview: Res<HullPlacementPreview>,
     items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
     sections: Option<Res<GameSections>>,
     icons: Res<InterfaceIcons>,
     site: StationSite,
@@ -164,7 +165,7 @@ pub(crate) fn update_hull_held_block(
         })?;
         Some(plan_place_payment(
             items,
-            &offered.base.build,
+            &recipes.as_deref()?.section_recipe(&offered.base.id)?.inputs,
             (stock, stock_cr),
             (own, own_cr.0),
             resolved.owned,

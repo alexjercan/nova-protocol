@@ -312,14 +312,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 16,
-                bid_cr: 12,
-            },
+            target_price_cr: Some(14),
+            craft_only: false,
         };
         GameItems::new([
-            design("IronOre", "Iron ore"),
+            design("base/IronOre", "Iron ore"),
             design("Ice", "Ice"),
             design("Fuel", "Fuel"),
             design("Copper", "Copper"),
@@ -333,13 +330,13 @@ mod tests {
             &items,
             100_000,
             [
-                ("IronOre".into(), 13),
+                ("base/IronOre".into(), 13),
                 ("Ice".into(), 4),
                 ("Fuel".into(), 5),
             ],
         );
         let keep = BTreeMap::from([
-            (ItemDesignId::from("IronOre"), 10),
+            (ItemDesignId::from("base/IronOre"), 10),
             (ItemDesignId::from("Ice"), 40),
             (ItemDesignId::from("Fuel"), 5),
         ]);
@@ -400,7 +397,7 @@ mod tests {
         let items = items();
         let hold = ShipInventory::new(&items, 100_000, [("Ice".into(), 4)]);
         let keep = BTreeMap::from([
-            (ItemDesignId::from("IronOre"), 10),
+            (ItemDesignId::from("base/IronOre"), 10),
             (ItemDesignId::from("Ice"), 40),
         ]);
         let view = targets_view(home(), &hold, &keep, &items);

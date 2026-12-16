@@ -19,12 +19,12 @@
 
 use avian3d::prelude::{Collider, ColliderAabb, Sensor};
 use bevy::prelude::*;
+use nova_assets::draft::prelude::AssetDraft;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
     subtree_bounding_sphere, subtree_local_collider_aabb, Allegiance, AssetRef, ShipInventoryStock,
 };
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
@@ -217,9 +217,7 @@ pub(crate) struct ShipNode {
     /// flown scenario all read. Empty where nothing named it, and every
     /// surface falls back to the node's minted id.
     pub(crate) name: String,
-    /// Whether the ship wears its derived skin - shown live in the build
-    /// view (see [`crate::skin`]) and carried through to the flown ship, so what
-    /// the builder sees is what they fly.
+    /// Show derived cladding in the editor viewport.
     pub(crate) skin: bool,
     /// The style id the skin wears, or `None` for the first style the
     /// content merge loaded.
@@ -247,8 +245,7 @@ impl Default for ShipNode {
     fn default() -> Self {
         Self {
             name: String::new(),
-            // Off, as the build state's `skin` was: a new ship starts bare.
-            skin: false,
+            skin: true,
             style: None,
             driver: ShipDriver::Player,
             allegiance: None,
@@ -395,7 +392,10 @@ impl ObjectChoice {
     /// A fresh object of this kind: the smallest config that reads as the thing
     /// it is. Every number here is a starting point the builder retunes, not a
     /// tuned value - a placed rock is a rock you can see, not the right rock.
-    pub(crate) fn stock(self) -> ObjectNode {
+    ///
+    /// `None` for an asteroid when `rocks` is `None`: the base manifest names
+    /// the stock rock's design, and a world without it has no stock rock.
+    pub(crate) fn stock(self, rocks: Option<&RockDesigns>) -> Option<ObjectNode> {
         let kind = match self {
             // Inert: the well exists at zero strength, so a placed anchor frames
             // and anchors without pulling the player into something invisible.
@@ -403,17 +403,7 @@ impl ObjectChoice {
                 body_radius: Meters(50.0),
                 mass: None,
             }),
-            ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(AsteroidConfig {
-                radius: Meters(30.0),
-                // Stationary start: a placed rock is a rock you can see, not
-                // one already moving somewhere the builder did not choose.
-                initial_velocity: MetersPerSecond3::ZERO,
-                texture: AssetRef::from(ASTEROID_TEXTURE),
-                kind: KIND_ROCK.into(),
-                destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
-                seed: None,
-                lock_signature: None,
-            }),
+            ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(stock_rock(rocks?)),
             // Small, so a placed planet is a planet you can see, not a
             // backdrop that fills the frame the moment it lands. Every planet
             // is a well now, so the mass is authored here too, scaled to this
@@ -447,10 +437,47 @@ impl ObjectChoice {
                 aim: None,
             }),
         };
-        ObjectNode {
+        Some(ObjectNode {
             name: self.label().to_string(),
             kind,
-        }
+        })
+    }
+}
+
+/// The rock designs the shipped base manifest names, for tests.
+#[cfg(test)]
+pub(crate) fn test_rocks() -> RockDesigns {
+    let pairs = [
+        (KIND_ROCK, "base/rock"),
+        (KIND_METAL, "base/metal"),
+        (KIND_ICE, "base/ice"),
+        (KIND_CARBON, "base/carbon"),
+    ];
+    RockDesigns::checked(pairs, |design| {
+        pairs
+            .iter()
+            .find(|(_, id)| *id == design.as_str())
+            .map(|(kind, _)| *kind)
+    })
+    .expect("each test design names its own kind")
+}
+
+/// A fresh rock of kind `rock`, as the base manifest's [`RockDesigns`] names
+/// it. Stationary: a placed rock is a rock you can see, not one already moving
+/// somewhere the builder did not choose.
+pub(crate) fn stock_rock(rocks: &RockDesigns) -> AsteroidConfig {
+    AsteroidConfig {
+        design: rocks
+            .design(KIND_ROCK)
+            .expect("RockDesigns names every natural kind")
+            .clone(),
+        radius: Meters(30.0),
+        initial_velocity: MetersPerSecond3::ZERO,
+        texture: AssetRef::from(ASTEROID_TEXTURE),
+        kind: KIND_ROCK.into(),
+        destroy_sound: Some(AssetRef::from(DESTROY_SOUND)),
+        seed: None,
+        lock_signature: None,
     }
 }
 
@@ -1009,6 +1036,7 @@ pub(crate) fn ensure_document(world: &mut World) {
 pub(crate) fn found_document(
     commands: &mut Commands,
     sections: Option<&GameSections>,
+    rocks: Option<&RockDesigns>,
     context: &mut EditContext,
     template: ScenarioTemplate,
 ) -> Entity {
@@ -1018,7 +1046,7 @@ pub(crate) fn found_document(
     // and pickets are hulls with sections, and a hull the document held as an
     // opaque object was one a double click could not go inside.
     let seed = lift_objects(
-        template.objects(),
+        template.objects(sections),
         &FileDesigns::default(),
         LiftSource::Seed,
     );
@@ -1032,7 +1060,7 @@ pub(crate) fn found_document(
     // a template that stands a range up is one that WORKS - a briefing, an
     // objective, pickets that wake and a death that offers a retry - rather
     // than a world nothing ever reacts to.
-    lift(commands, scenario, template.script());
+    lift(commands, scenario, template.script(rocks));
     scenario
 }
 
@@ -1086,13 +1114,14 @@ pub(crate) fn insert_object_node(
     )
 }
 
-/// Add a fresh object of `choice` to the world at `transform`, under a minted
-/// id.
+/// Add `stock`, a fresh object of `choice`, to the world at `transform`,
+/// under a minted id.
 pub(crate) fn spawn_object_node(
     commands: &mut Commands,
     ordinals: &mut Query<&mut NextChildOrdinal>,
     scenario: Entity,
     choice: ObjectChoice,
+    stock: ObjectNode,
     transform: Transform,
 ) -> Entity {
     let id = mint_id(ordinals, scenario, choice.stem());
@@ -1100,7 +1129,7 @@ pub(crate) fn spawn_object_node(
     // tree rather than two rows both reading "Asteroid".
     let object = ObjectNode {
         name: minted_name(&id.0),
-        ..choice.stock()
+        ..stock
     };
     insert_object(commands, scenario, id, object, transform)
 }
@@ -1116,7 +1145,8 @@ pub(crate) fn spawn_design_node(
     transform: Transform,
 ) -> Entity {
     let full = design.id.as_str();
-    let stem = full.rsplit("__").next().unwrap_or(full);
+    let local = full.rsplit('/').next().unwrap_or(full);
+    let stem = local.rsplit("__").next().unwrap_or(local);
     let id = mint_id(ordinals, scenario, stem);
     let object = ObjectNode {
         name: design.name.clone(),
@@ -1217,12 +1247,10 @@ fn drawn_designs(
     project: Option<&ModProject>,
 ) -> (GameShipDesigns, GameStationDesigns) {
     let mut ships = ships.cloned().unwrap_or_default();
-    let mut stations = stations.cloned().unwrap_or_default();
+    let stations = stations.cloned().unwrap_or_default();
     for item in project.iter().flat_map(|project| project.data.items()) {
-        match item {
-            Content::Ship(design) => ships.0.insert(0, design.clone()),
-            Content::Station(design) => stations.0.insert(0, design.clone()),
-            _ => {}
+        if let AssetDraft::Ship(design) = item {
+            ships.0.insert(0, design.clone());
         }
     }
     (ships, stations)
@@ -1582,7 +1610,8 @@ mod tests {
         };
         project.edit().files.push(crate::project::ContentFile {
             path: "ships.content.ron".to_string(),
-            items: vec![std::sync::Arc::new(Content::Ship(design))],
+            items: vec![std::sync::Arc::new(AssetDraft::Ship(design))],
+            kept: Default::default(),
         });
 
         let (ships, _) = drawn_designs(None, None, Some(&project));
@@ -1929,6 +1958,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -1962,6 +1992,7 @@ mod tests {
             .spawn(ObjectNode {
                 name: "rock".to_string(),
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     radius: Meters(30.0),
                     initial_velocity: MetersPerSecond3::ZERO,
                     texture: default(),
@@ -2281,6 +2312,7 @@ mod tests {
     #[test]
     fn a_new_document_stands_the_default_world_up_under_its_authored_ids() {
         let mut world = World::new();
+        world.insert_resource(crate::scenario::range_test_catalog());
         world.init_resource::<EditContext>();
         world.init_resource::<SelectedNode>();
 
@@ -2294,10 +2326,11 @@ mod tests {
             .map(|id| id.0.clone())
             .collect();
         standing.sort();
-        let mut authored: Vec<String> = default_world_objects()
-            .iter()
-            .map(|object| object.base.id.clone())
-            .collect();
+        let mut authored: Vec<String> =
+            default_world_objects(Some(&crate::scenario::range_test_catalog()))
+                .iter()
+                .map(|object| object.base.id.clone())
+                .collect();
         authored.sort();
         assert_eq!(standing, authored, "the whole range came up as nodes");
 
@@ -2346,7 +2379,9 @@ mod tests {
         let rock = world
             .spawn((
                 EditorNode,
-                ObjectChoice::Asteroid.stock(),
+                ObjectChoice::Asteroid
+                    .stock(Some(&crate::node::test_rocks()))
+                    .unwrap(),
                 NodeId("asteroid_1".to_string()),
                 Transform::default(),
                 Visibility::Inherited,
@@ -2395,7 +2430,7 @@ mod tests {
                 EditorNode,
                 // The anchor: the one stock kind that reaches for no texture,
                 // so the test needs no asset directory behind it.
-                ObjectChoice::Anchor.stock(),
+                ObjectChoice::Anchor.stock(None).unwrap(),
                 NodeId("anchor_1".to_string()),
                 Transform::default(),
                 Visibility::Inherited,

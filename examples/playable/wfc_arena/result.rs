@@ -685,6 +685,7 @@ fn on_result_action(
     sections: Res<GameSections>,
     items: Res<GameItems>,
     styles: Res<GameStyles>,
+    nova: Res<GameNovaWorld>,
     model: Option<Res<lobby::LobbyModel>>,
     mut roster: ResMut<Roster>,
 ) {
@@ -702,6 +703,7 @@ fn on_result_action(
                 &sections,
                 &items,
                 &styles,
+                &nova,
                 &mut roster,
             )));
             commands.insert_resource(Scoreboard::default());

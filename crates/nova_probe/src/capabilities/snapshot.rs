@@ -11,7 +11,7 @@
 //! ## What is in a snapshot
 //!
 //! A header (`schema`, `scenario`, `frame`, `elapsed`, `t_real`, `t_game`,
-//! `game_state`, `world_seed`, `reason`), then:
+//! `game_state`, `new_game_scenario`, `world_seed`, `reason`), then:
 //!
 //! - `ui` - the screen a GUI player sees, as data: the pause rung, the command
 //!   terminal model while the modal owns the screen (prompt, caret, parse,
@@ -155,8 +155,8 @@ use nova_interface::{
 };
 use nova_scenario::{
     prelude::{
-        AsteroidMarker, CurrentOutcome, CurrentScenario, OpenWorldSession, PlanetMarker,
-        ScenarioWorldType, SpaceshipController,
+        AsteroidMarker, CurrentOutcome, CurrentScenario, NewGameStart, OpenWorldSession,
+        PlanetMarker, ScenarioWorldType, SpaceshipController,
     },
     world::NovaEventWorld,
 };
@@ -514,11 +514,15 @@ pub fn capture_snapshot(world: &mut World, reason: &str) -> serde_json::Value {
     let ui = ui_block(world);
     let mission = mission_block(world);
     let camera = camera_block(world);
+    let new_game_scenario = world
+        .get_resource::<NewGameStart>()
+        .and_then(|start| start.0.as_deref());
 
     serde_json::json!({
         "schema": SNAPSHOT_SCHEMA,
         "reason": reason,
         "scenario": scenario,
+        "new_game_scenario": new_game_scenario,
         "game_state": game_state,
         "world_seed": world_seed,
         "frame": frame,
@@ -1276,14 +1280,11 @@ fn skin_index(world: &World, root: Entity) -> Option<SkinIndex> {
     if structure.is_empty() {
         return None;
     }
-    // The style as the live ship wears it: its palette's greeble habit
-    // applied, so the index reads the pieces the spawn solved.
-    let worn = world
+    let style = world
         .get::<ShipStyle>(root)
         .zip(world.get_resource::<GameStyles>())
         .and_then(|(worn, styles)| worn.resolve(styles))
-        .map(|look| look.worn_style());
-    let style = worn.as_deref();
+        .map(|look| look.style);
     let mut plates = derive_skin(&structure);
     let decor = style.map_or_else(Vec::new, |style| {
         let keep_out = DecorKeepOut::of(
@@ -1728,10 +1729,7 @@ fn ordnance_record(world: &World, entity: Entity) -> (String, serde_json::Value)
 mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use nova_gameplay::{
-        prelude::{DamageType, ItemRoleType},
-        test_support::test_items,
-    };
+    use nova_gameplay::{prelude::DamageType, test_support::test_items};
     use nova_ship::prelude::{unit_cube_link_points, SectionReloadConfig};
 
     use super::*;
@@ -1780,7 +1778,7 @@ mod tests {
                 delay: 4.0,
                 amount: 5,
             },
-            ItemRoleType::PdcRound.into(),
+            "base/PdcRound".into(),
         );
         reload.elapsed = 1.5;
         let section = app
@@ -1970,8 +1968,8 @@ mod tests {
         fn spawn_canisters(app: &mut App, ids: [u64; 2]) {
             let items = test_items();
             for id in ids {
-                let mut canister = CargoCanister::new(&items, &ItemRoleType::IronOre.into(), 2);
-                canister.add(&items, &ItemRoleType::HullPlate.into(), 1);
+                let mut canister = CargoCanister::new(&items, &"base/IronOre".into(), 2);
+                canister.add(&items, &"base/HullPlate".into(), 1);
                 app.world_mut().spawn((
                     canister,
                     CargoCanisterRuntimeId(id),
@@ -1998,8 +1996,8 @@ mod tests {
                 "position": [1.0, 2.0, 3.0],
                 "velocity": [4.0, 5.0, 6.0],
                 "stacks": [
-                    { "item": "HullPlate", "count": 1 },
-                    { "item": "IronOre", "count": 2 },
+                    { "item": "base/HullPlate", "count": 1 },
+                    { "item": "base/IronOre", "count": 2 },
                 ],
             },
             {
@@ -2007,8 +2005,8 @@ mod tests {
                 "position": [1.0, 2.0, 3.0],
                 "velocity": [4.0, 5.0, 6.0],
                 "stacks": [
-                    { "item": "HullPlate", "count": 1 },
-                    { "item": "IronOre", "count": 2 },
+                    { "item": "base/HullPlate", "count": 1 },
+                    { "item": "base/IronOre", "count": 2 },
                 ],
             },
         ]);
@@ -2024,7 +2022,7 @@ mod tests {
         // The spawn refuses a canister without an id, so the id is lost after.
         app.world_mut()
             .spawn((
-                CargoCanister::new(&test_items(), &ItemRoleType::IronOre.into(), 1),
+                CargoCanister::new(&test_items(), &"base/IronOre".into(), 1),
                 CargoCanisterRuntimeId(3),
             ))
             .remove::<CargoCanisterRuntimeId>();
@@ -2037,7 +2035,7 @@ mod tests {
         let mut app = rig();
         for _ in 0..2 {
             app.world_mut().spawn((
-                CargoCanister::new(&test_items(), &ItemRoleType::IronOre.into(), 1),
+                CargoCanister::new(&test_items(), &"base/IronOre".into(), 1),
                 CargoCanisterRuntimeId(7),
                 Transform::IDENTITY,
                 LinearVelocity(Vec3::ZERO),
@@ -2102,10 +2100,7 @@ mod tests {
             ShipInventory::new(
                 &items,
                 100_000,
-                [
-                    (ItemRoleType::IronOre.into(), 3),
-                    (ItemRoleType::HullPlate.into(), 2),
-                ],
+                [("base/IronOre".into(), 3), ("base/HullPlate".into(), 2)],
             ),
             ShipCredits(250),
         ));
@@ -2119,16 +2114,16 @@ mod tests {
                 "free_g": 50_000,
                 "credits": 250,
                 "items": [
-                    { "item": "HullPlate", "count": 2 },
-                    { "item": "IronOre", "count": 3 },
+                    { "item": "base/HullPlate", "count": 2 },
+                    { "item": "base/IronOre", "count": 3 },
                 ],
             }),
         );
 
         let mut entity = app.world_mut().entity_mut(player);
         let mut inventory = entity.get_mut::<ShipInventory>().unwrap();
-        inventory.remove(&ItemRoleType::HullPlate.into(), 2);
-        inventory.add(&items, &ItemRoleType::PdcRound.into(), 5);
+        inventory.remove(&"base/HullPlate".into(), 2);
+        inventory.add(&items, &"base/PdcRound".into(), 5);
         entity.get_mut::<ShipCredits>().unwrap().0 = 330;
         app.update();
 
@@ -2140,8 +2135,8 @@ mod tests {
                 "free_g": 69_000,
                 "credits": 330,
                 "items": [
-                    { "item": "IronOre", "count": 3 },
-                    { "item": "PdcRound", "count": 5 },
+                    { "item": "base/IronOre", "count": 3 },
+                    { "item": "base/PdcRound", "count": 5 },
                 ],
             }),
             "an emptied stack leaves the list and items keep id order",
@@ -2271,6 +2266,16 @@ mod tests {
         assert_eq!(pair["motion_holds"], true);
         assert_eq!(pair["eligible"], false);
         assert_eq!(by_id("spar")["docking"]["pair"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_snapshot_reports_the_declared_new_game_scenario_before_launch() {
+        let mut app = rig();
+        app.insert_resource(State::new(GameStates::MainMenu));
+        app.insert_resource(NewGameStart(Some("fixture/frontier".into())));
+        let menu = capture_snapshot(app.world_mut(), "test");
+        assert_eq!(menu["new_game_scenario"], "fixture/frontier");
+        assert!(menu["scenario"].is_null());
     }
 
     #[test]

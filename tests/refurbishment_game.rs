@@ -2,7 +2,7 @@
 //! The runner stays on the main thread for winit. It refuses to open a window
 //! without an isolated display, configuration, and muted startup audio.
 //!
-//! `NOVA_REFURBISHMENT_CASE=job` claims the wreck of a held Recover job and
+//! `NOVA_REFURBISHMENT_CASE=job` claims the wreck of a held Salvage job and
 //! drives the claimed ship through the Ships pane. `station` claims a staged
 //! combat station, freezes and thaws it, then claims a derelict ship and
 //! assigns it to the claimed station from the Ships pane.
@@ -118,11 +118,11 @@ fn run(_: &[&dyn Fn()]) {
         lock,
         "Refurbishment Proof".into(),
         115,
-        "scavenger".into(),
+        "base/scavenger".into(),
     ));
     app.add_plugins(stage::OpenWorldStartPlugin {
         seed: 115,
-        role: "scavenger".into(),
+        role: "base/scavenger".into(),
     });
     app.add_systems(Startup, resolution);
     app.add_systems(
@@ -192,11 +192,10 @@ fn check_prior_save(world: &World, walk: &Walk, prior: &std::path::Path) {
             world.resource::<LoadedSectionPacks>(),
             world.resource::<GameStartRoles>(),
             world.resource::<GameItems>(),
-            &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+            &RegisteredScenarios::of(world),
             world.resource::<GameShipDesigns>(),
-            world.resource::<GameTradeProfiles>(),
             world.resource::<GameRecipes>(),
-            world.resource::<GameConsumables>(),
+            world.resource::<GameNovaWorld>().item_use_rules(),
             world.resource::<GameEncounters>(),
             world.resource::<GameResearchTree>(),
         )
@@ -239,10 +238,17 @@ fn check_prior_save(world: &World, walk: &Walk, prior: &std::path::Path) {
     let WorldRefusal::Unreadable(reason) = &refusal else {
         panic!("{refusal:?}")
     };
-    assert!(reason.contains("unknown item 'SalvagedParts'"), "{reason}");
+    // A prior save names the first state item the catalog lacks: the
+    // retired `SalvagedParts`, or any id from before the `base/` namespace.
+    // The refusal must name it and the catalog must not hold it.
+    let item = reason
+        .split("unknown item '")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .unwrap_or_else(|| panic!("the refusal names no unknown item: {reason}"));
     assert!(world
         .resource::<GameItems>()
-        .get(&ItemDesignId::from("SalvagedParts"))
+        .get(&ItemDesignId::from(item))
         .is_none());
     info!("PROOF prior save with the current digest: {reason}");
 }
@@ -251,7 +257,7 @@ fn read_checkpoint(
     world: &World,
     path: &std::path::Path,
 ) -> (WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState) {
-    let scenarios = RegisteredScenarios::from(world.resource::<GameScenarios>());
+    let scenarios = RegisteredScenarios::of(world);
     open_world(
         &path.join("saves"),
         "refurbishment-proof",
@@ -260,9 +266,8 @@ fn read_checkpoint(
         world.resource::<GameItems>(),
         &scenarios,
         world.resource::<GameShipDesigns>(),
-        world.resource::<GameTradeProfiles>(),
         world.resource::<GameRecipes>(),
-        world.resource::<GameConsumables>(),
+        world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     )
@@ -394,12 +399,18 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
                 .iter()
                 .map(|(id, count)| items.design(id).traded_price().buy_cr(*count))
                 .sum::<u64>();
+            let recipes = world.resource::<GameRecipes>();
             let design_cr = world
                 .get::<ShipDesignSections>(hull)
                 .unwrap()
                 .0
                 .iter()
-                .map(|s| s.config.base.build.value_cr(&items))
+                .map(|s| {
+                    let recipe = recipes
+                        .section_recipe(&s.config.base.id)
+                        .unwrap_or_else(|| panic!("no recipe for '{}'", s.config.base.id));
+                    section_parts_value_cr(&recipe.inputs, &items)
+                })
                 .sum::<u64>();
             assert_eq!(
                 quote.fit.seconds(),
@@ -407,7 +418,14 @@ fn claim(world: &mut World, walk: &mut Walk, payer: Entity) -> bool {
             );
             if !walk.station || walk.tag == "assign" {
                 assert!(
-                    quote.fit.units() >= REFURBISHMENT_SHIP_MIN_UNITS,
+                    quote.fit.units()
+                        >= world
+                            .resource::<GameNovaWorld>()
+                            .world()
+                            .refurbishment
+                            .as_ref()
+                            .expect("base declares consts refurbishment")
+                            .ship_min_units,
                     "a ship pays the minimum"
                 );
             }
@@ -798,14 +816,14 @@ fn step(world: &mut World) {
                     walk.save_mid = true;
                     10
                 } else {
-                    // Accept a Recover posting as the Jobs pane does. Its
+                    // Accept a Salvage posting as the Jobs pane does. Its
                     // wreck is a field derelict or one the accept spawns.
                     let stations: Vec<GeneratedBodyId> = world.query_filtered::<&GeneratedBodyId, With<StationMarker>>().iter(world).cloned().collect();
                     let postings = world.resource::<JobPostings>();
                     let job = stations.iter().filter_map(|station| postings.board(station)).flatten()
                         .map(|slot| slot.offer.clone())
-                        .find(|job| matches!(job.kind, JobType::Recover { .. }))
-                        .expect("a live board posts a Recover");
+                        .find(|job| matches!(job.kind, JobType::Salvage { .. }))
+                        .expect("a live board posts a Salvage job");
                     world.resource_mut::<Jobs>().accept(job.clone());
                     world.trigger(JobAccepted { job: job.clone() });
                     world.flush();

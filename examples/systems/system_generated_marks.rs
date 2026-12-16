@@ -2,7 +2,7 @@
 //! sector.
 //!
 //! Boots the shipped app (via [`editor_app`]), enables the example mod, and
-//! starts its `example_survey` chapter the way the Scenarios list does. The
+//! starts its `example/survey` chapter the way the Scenarios list does. The
 //! chapter spawns its own player ship at the origin by `SpawnScenarioObject`,
 //! not through `SpawnStartRole`, so no `OpenWorldSession` stands and nothing
 //! docks the player at a starting station: the window streams in around the
@@ -91,7 +91,7 @@ fn main() -> bevy::app::AppExit {
 #[cfg(feature = "debug")]
 const EXAMPLE_MOD: &str = "example";
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "example_survey";
+const SCENARIO: &str = "example/survey";
 /// The chapter's survey sphere, as it authors it: its area id and centre.
 #[cfg(feature = "debug")]
 const SURVEY_AREA_ID: &str = "survey";

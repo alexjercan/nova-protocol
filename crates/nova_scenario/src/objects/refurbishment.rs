@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::*;
+use nova_gameplay::{nova_lang::ast::RefurbishmentConsts, prelude::*};
 use nova_ship::prelude::*;
 
 use super::{
@@ -16,45 +16,28 @@ use super::{
 
 /// Refurbishment's interface to the world transaction.
 pub mod prelude {
-    pub use super::{
-        plan_refurbishment_fit, restore_refurbished_hull, OWNED_SHIP_NAME,
-        REFURBISHMENT_SHIP_BASKET, REFURBISHMENT_SHIP_MIN_UNITS, REFURBISHMENT_STATION_PART,
-    };
+    pub use super::{plan_refurbishment_fit, restore_refurbished_hull, OWNED_SHIP_NAME};
 }
 
-/// The fewest item units a ship's refurbishment takes. A ship whose real
-/// patches and replacements come to fewer is topped up from
-/// [`REFURBISHMENT_SHIP_BASKET`]; a larger repair is charged as it is.
-pub const REFURBISHMENT_SHIP_MIN_UNITS: u32 = 10;
-
-/// The T1 parts that top up a ship's refurbishment, one each in turn. Each
-/// is a crafted role ([`ItemRoleType::crafted`]), so the base game keeps a
-/// recipe for it, and each comes from carried ore on any ship.
-pub const REFURBISHMENT_SHIP_BASKET: [ItemRoleType; 4] = [
-    ItemRoleType::Frame,
-    ItemRoleType::Panel,
-    ItemRoleType::Mechanism,
-    ItemRoleType::Nozzle,
-];
-
-/// The one part an intact station takes to commission. A station that
-/// needs any real work is charged that work alone.
-pub const REFURBISHMENT_STATION_PART: ItemRoleType = ItemRoleType::Frame;
-
-/// Add the commissioning parts to the real repair `parts`: a ship tops up
-/// to [`REFURBISHMENT_SHIP_MIN_UNITS`] from [`REFURBISHMENT_SHIP_BASKET`],
-/// an intact station takes one [`REFURBISHMENT_STATION_PART`].
-fn commission(parts: &mut BTreeMap<ItemDesignId, u32>, station: bool) {
+/// Add the commissioning parts `consts` names to the real repair `parts`:
+/// a ship tops up to `ship_min_units` from `ship_basket`, one each in turn;
+/// an intact station takes one `station_part`. A larger repair, or a
+/// station that needs any real work, is charged that work alone.
+fn commission(
+    parts: &mut BTreeMap<ItemDesignId, u32>,
+    station: bool,
+    consts: &RefurbishmentConsts,
+) {
     if station {
         if parts.is_empty() {
-            parts.insert(REFURBISHMENT_STATION_PART.into(), 1);
+            parts.insert(consts.station_part.as_str().into(), 1);
         }
         return;
     }
     let units: u32 = parts.values().sum();
-    let short = REFURBISHMENT_SHIP_MIN_UNITS.saturating_sub(units) as usize;
-    for role in REFURBISHMENT_SHIP_BASKET.iter().cycle().take(short) {
-        *parts.entry((*role).into()).or_default() += 1;
+    let short = consts.ship_min_units.saturating_sub(units) as usize;
+    for part in consts.ship_basket.iter().cycle().take(short) {
+        *parts.entry(part.as_str().into()).or_default() += 1;
     }
 }
 
@@ -63,16 +46,21 @@ fn commission(parts: &mut BTreeMap<ItemDesignId, u32>, station: bool) {
 /// [`OWNED_STATION_NAME`], as a bought one does.
 pub const OWNED_SHIP_NAME: &str = "Owned ship";
 
-#[derive(Clone, Copy)]
+/// A design section as the live hull holds it: its entity, or `None` where
+/// it is lost, and the patch its damage takes, by the section's
+/// `hull_repair` rule.
+#[derive(Clone)]
 struct Part {
     entity: Option<Entity>,
     plates: u32,
+    plate: Option<ItemDesignId>,
 }
 
-fn price(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>) -> u64 {
+/// The credits `parts` cost at each item's traded price.
+fn price<'a>(items: &GameItems, parts: impl IntoIterator<Item = (&'a ItemDesignId, u32)>) -> u64 {
     parts
-        .iter()
-        .map(|(id, count)| items.design(id).traded_price().buy_cr(*count))
+        .into_iter()
+        .map(|(id, count)| items.design(id).traded_price().buy_cr(count))
         .sum()
 }
 
@@ -80,6 +68,8 @@ fn price(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>) -> u64 {
 /// Missing optional systems are never path material. A missing structural
 /// section can be used only to join a required system to the surviving berth.
 /// The final layout must still pass the ordinary socket and berth checks.
+/// `None` in a world with no `consts refurbishment`, or where a damaged
+/// section has no `hull_repair` rule to patch it.
 pub fn plan_refurbishment_fit(
     world: &World,
     target: Entity,
@@ -91,6 +81,13 @@ pub fn plan_refurbishment_fit(
     }
     let design = root.get::<ShipDesignSections>()?;
     let items = world.get_resource::<GameItems>()?;
+    let recipes = world.get_resource::<GameRecipes>()?;
+    let repairs = world.get_resource::<GameHullRepairs>()?;
+    let consts = world
+        .get_resource::<GameNovaWorld>()?
+        .world()
+        .refurbishment
+        .as_ref()?;
     let children = root.get::<Children>()?;
     let mut live = BTreeMap::new();
     for child in children.iter() {
@@ -103,20 +100,28 @@ pub fn plan_refurbishment_fit(
         if !(health.current > 0.0) || part.contains::<IntegrityDisabledMarker>() {
             return None;
         }
-        let plates = ((health.max - health.current).max(0.0) / HULL_PLATE_HEALTH).ceil() as u32;
+        let section = design.get(id)?;
+        let missing = (health.max - health.current).max(0.0);
+        let (plates, plate) = if missing > 0.0 {
+            let rule = repairs.resolve(&section.config.base.id)?;
+            let plates = (f64::from(missing) / rule.health).ceil() as u32;
+            (plates, Some(ItemDesignId::from(rule.item.as_str())))
+        } else {
+            (0, None)
+        };
         if live
             .insert(
                 id.as_str(),
                 Part {
                     entity: Some(child),
                     plates,
+                    plate,
                 },
             )
             .is_some()
         {
             return None;
         }
-        design.get(id)?;
     }
     let sections = &design.0;
     let berth_id = &world.get::<EntityId>(berth)?.0;
@@ -125,9 +130,10 @@ pub fn plan_refurbishment_fit(
     let existing: Vec<_> = sections
         .iter()
         .map(|section| {
-            live.get(section.id.as_str()).copied().unwrap_or(Part {
+            live.get(section.id.as_str()).cloned().unwrap_or(Part {
                 entity: None,
                 plates: 0,
+                plate: None,
             })
         })
         .collect();
@@ -144,7 +150,6 @@ pub fn plan_refurbishment_fit(
         edges[mate.a.section_index].push(mate.b.section_index);
         edges[mate.b.section_index].push(mate.a.section_index);
     }
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     let station = root.contains::<StationMarker>();
     let kept = if station {
         root.get::<StationPost>()?;
@@ -159,10 +164,24 @@ pub fn plan_refurbishment_fit(
     } else {
         None
     };
-    let part_recipe = |at: usize| &sections[at].config.base.build.parts;
-    let work_cost = |at: usize| match existing[at] {
-        Part { entity: None, .. } => price(items, part_recipe(at)),
-        Part { plates, .. } => items.design(&plate).traded_price().buy_cr(plates),
+    // A section with no assembly recipe cannot be rebuilt, so it is never
+    // path material.
+    let part_recipe = |at: usize| {
+        recipes
+            .section_recipe(&sections[at].config.base.id)
+            .map_or(&[][..], |recipe| &recipe.inputs[..])
+    };
+    let work_cost = |at: usize| match &existing[at] {
+        Part { entity: None, .. } => price(
+            items,
+            part_recipe(at).iter().map(|(id, count)| (id, *count)),
+        ),
+        Part {
+            plates,
+            plate: Some(plate),
+            ..
+        } => items.design(plate).traded_price().buy_cr(*plates),
+        Part { plate: None, .. } => 0,
     };
     // Search from the real berth. Only a replacement hull can bridge a gap.
     let path = |goal: usize, already: &BTreeSet<usize>| -> Option<Vec<usize>> {
@@ -294,24 +313,28 @@ pub fn plan_refurbishment_fit(
         let systems = selected.iter().map(|&at| sections[at].id.clone()).collect();
         for at in selected {
             let id = sections[at].id.clone();
-            match existing[at] {
+            match &existing[at] {
                 Part { entity: None, .. } => {
                     work.insert(id, RefurbishmentSectionType::Replace);
                     for (item, count) in part_recipe(at) {
                         *parts.entry(item.clone()).or_default() += count;
                     }
                 }
-                Part { plates, .. } if plates > 0 => {
-                    work.insert(id, RefurbishmentSectionType::Patch(plates));
+                Part {
+                    plates,
+                    plate: Some(plate),
+                    ..
+                } => {
+                    work.insert(id, RefurbishmentSectionType::Patch(*plates));
                     *parts.entry(plate.clone()).or_default() += plates;
                 }
-                _ => {}
+                Part { plate: None, .. } => {}
             }
         }
         // Rank on the whole debit, commissioning included, so a cheap
         // repair topped up to the minimum is weighed as it will be charged.
-        commission(&mut parts, station);
-        let cost = price(items, &parts);
+        commission(&mut parts, station, consts);
+        let cost = price(items, parts.iter().map(|(id, count)| (id, *count)));
         if best.as_ref().is_none_or(|(old, _, _, _)| cost < *old) {
             best = Some((cost, work, parts, systems));
         }
@@ -438,68 +461,93 @@ pub fn restore_refurbished_hull(
 
 #[cfg(test)]
 mod tests {
+    use nova_lang::ast::SlashId;
+
     use super::*;
 
-    fn fit(parts: &[(ItemRoleType, u32)]) -> RefurbishmentFit {
+    fn fit(parts: &[(&str, u32)]) -> RefurbishmentFit {
         RefurbishmentFit {
             work: BTreeMap::new(),
             systems: BTreeSet::new(),
             parts: parts
                 .iter()
-                .map(|(role, count)| (ItemDesignId::from(*role), *count))
+                .map(|&(id, count)| (ItemDesignId::from(id), count))
                 .collect(),
+        }
+    }
+
+    /// The base game's commissioning parts.
+    fn consts() -> RefurbishmentConsts {
+        RefurbishmentConsts {
+            ship_min_units: 10,
+            ship_basket: ["base/Frame", "base/Panel", "base/Mechanism", "base/Nozzle"]
+                .map(SlashId::new)
+                .to_vec(),
+            station_part: SlashId::new("base/Frame"),
+            span: Default::default(),
         }
     }
 
     #[test]
     fn work_time_grows_with_required_units_not_item_types() {
-        let one = fit(&[(REFURBISHMENT_STATION_PART, 1)]);
-        let small = fit(&[(ItemRoleType::HullPlate, 3)]);
-        let large = fit(&[(ItemRoleType::HullPlate, 12)]);
+        let one = fit(&[("base/Frame", 1)]);
+        let small = fit(&[("base/HullPlate", 3)]);
+        let large = fit(&[("base/HullPlate", 12)]);
         assert_eq!(one.seconds(), 3.0, "a commission part alone");
         assert_eq!(small.seconds(), 9.0);
         assert_eq!(large.seconds(), 36.0, "one item type, four times the units");
     }
 
-    fn commissioned(parts: &[(ItemRoleType, u32)], station: bool) -> Vec<(&'static str, u32)> {
+    fn commissioned(parts: &[(&str, u32)], station: bool) -> Vec<(String, u32)> {
         let mut parts = fit(parts).parts;
-        commission(&mut parts, station);
-        ItemRoleType::ALL
+        commission(&mut parts, station, &consts());
+        parts
             .into_iter()
-            .filter_map(|role| Some((role.id(), *parts.get(&ItemDesignId::from(role))?)))
+            .map(|(id, count)| (id.as_str().to_owned(), count))
             .collect()
+    }
+
+    fn named(parts: &[(&str, u32)]) -> Vec<(String, u32)> {
+        let mut parts: Vec<_> = parts
+            .iter()
+            .map(|&(id, count)| (id.to_owned(), count))
+            .collect();
+        parts.sort();
+        parts
     }
 
     #[test]
     fn a_ship_tops_up_to_ten_units_and_a_station_takes_one_frame_only_when_intact() {
         assert_eq!(
             commissioned(&[], false),
-            [("Frame", 3), ("Panel", 3), ("Mechanism", 2), ("Nozzle", 2)],
+            named(&[
+                ("base/Frame", 3),
+                ("base/Panel", 3),
+                ("base/Mechanism", 2),
+                ("base/Nozzle", 2)
+            ]),
             "an intact ship takes the whole basket"
         );
         assert_eq!(
-            commissioned(
-                &[(ItemRoleType::HullPlate, 2), (ItemRoleType::Panel, 1)],
-                false
-            ),
-            [
-                ("HullPlate", 2),
-                ("Frame", 2),
-                ("Panel", 3),
-                ("Mechanism", 2),
-                ("Nozzle", 1)
-            ],
+            commissioned(&[("base/HullPlate", 2), ("base/Panel", 1)], false),
+            named(&[
+                ("base/HullPlate", 2),
+                ("base/Frame", 2),
+                ("base/Panel", 3),
+                ("base/Mechanism", 2),
+                ("base/Nozzle", 1)
+            ]),
             "a small repair keeps every real part and tops up the rest"
         );
         assert_eq!(
-            commissioned(&[(ItemRoleType::HullPlate, 12)], false),
-            [("HullPlate", 12)],
+            commissioned(&[("base/HullPlate", 12)], false),
+            named(&[("base/HullPlate", 12)]),
             "a large repair is charged as it is"
         );
-        assert_eq!(commissioned(&[], true), [("Frame", 1)]);
+        assert_eq!(commissioned(&[], true), named(&[("base/Frame", 1)]));
         assert_eq!(
-            commissioned(&[(ItemRoleType::Mechanism, 2)], true),
-            [("Mechanism", 2)],
+            commissioned(&[("base/Mechanism", 2)], true),
+            named(&[("base/Mechanism", 2)]),
             "a station is charged its real work alone"
         );
     }

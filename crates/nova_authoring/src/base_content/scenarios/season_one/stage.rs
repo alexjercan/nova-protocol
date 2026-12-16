@@ -69,6 +69,7 @@ pub(crate) fn kaveri() -> ScenarioObjectConfig {
             // Every verb is in the player's hands from the first frame: what
             // the chapter teaches, it teaches by asking for it.
             capabilities: ShipCapabilities::default(),
+            look: ships::look(ships::MINING_TUG_SHIP_ID),
             design: ships::patched_design(
                 ships::MINING_TUG_SHIP_ID,
                 [
@@ -113,6 +114,7 @@ pub(crate) fn gantry() -> ScenarioObjectConfig {
             allegiance: Some(Allegiance::Neutral),
             controller: SpaceshipController::None,
             capabilities: ShipCapabilities::default(),
+            look: ships::look(FREIGHTER_DERELICT_SHIP_ID),
             design: ships::patched_design(
                 FREIGHTER_DERELICT_SHIP_ID,
                 [ships::on_section(
@@ -173,7 +175,8 @@ pub(crate) fn wreckage() -> Vec<ScenarioObjectConfig> {
                 allegiance: Some(Allegiance::Neutral),
                 controller: SpaceshipController::None,
                 capabilities: ShipCapabilities::default(),
-                design: ships::design(DEBRIS_PLATE_SHIP_ID),
+                design: ShipDesignSource::prototype(DEBRIS_PLATE_SHIP_ID),
+                look: ships::look(DEBRIS_PLATE_SHIP_ID),
                 // Hanging where it was thrown, outside every moon's SOI: an
                 // intentional stationary start.
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -329,6 +332,7 @@ fn scatter(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/ice".into(),
                 kind: KIND_ICE.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: radius.0,
@@ -343,10 +347,10 @@ fn scatter(
         asteroid_radius: Some(radius),
         // Mostly water ice, with stone and carbon in it: the mix is what
         // makes the lane read white rather than as another grey belt.
-        asteroid_kinds: vec![
-            (KIND_ICE.into(), 10),
-            (KIND_ROCK.into(), 4),
-            (KIND_CARBON.into(), 2),
+        asteroid_designs: vec![
+            ("base/ice".into(), KIND_ICE.into(), 10),
+            ("base/rock".into(), KIND_ROCK.into(), 4),
+            ("base/carbon".into(), KIND_CARBON.into(), 2),
         ],
         min_separation: Some(min_separation),
     })

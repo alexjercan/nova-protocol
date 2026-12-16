@@ -4,9 +4,40 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_ship::prelude::GameSections;
+use nova_gameplay::prelude::SpaceshipRootMarker;
+use nova_ship::prelude::{GameSections, StructuralCollapseMarker};
 
 use crate::prelude::*;
+
+/// Destroy a scoped ship through the same health path as lethal damage.
+#[derive(Clone, Debug, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct DestroyShipActionConfig {
+    /// The scenario ID of the ship to destroy.
+    #[reflect(@Names::Object)]
+    pub id: String,
+}
+
+impl EventAction<NovaEventWorld> for DestroyShipActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        let id = self.id.clone();
+        world.push_command(move |commands| {
+            commands.queue(move |world: &mut World| {
+                let ships = scoped_entities(world, &id);
+                for ship in ships {
+                    let mut ship = world.entity_mut(ship);
+                    if ship.contains::<SpaceshipRootMarker>() && !ship.contains::<StationMarker>() {
+                        if !ship.contains::<StructuralCollapseMarker>() {
+                            ship.insert(StructuralCollapseMarker::default());
+                        }
+                        return;
+                    }
+                }
+                warn!("DestroyShip: no ship with id '{id}'");
+            });
+        });
+    }
+}
 
 /// Despawn the scenario object whose [`EntityId`] matches `id` (recursive,
 /// so the object's whole child hierarchy goes with it). The complement of
@@ -354,8 +385,26 @@ fn start_role_ship(
             role.id, role.hull
         )
     })?;
-    let design = ShipDesignSource::prototype(role.hull.clone());
+    let design = ShipDesignSource::Inline(prototype.design.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
+    let (inventory, credits) = match &role.cargo {
+        Some(table) => {
+            use bevy_rand::prelude::WyRand;
+            use rand::SeedableRng;
+            let consts = world
+                .get_resource::<nova_gameplay::prelude::GameCargoConsts>()
+                .cloned()
+                .unwrap_or_default();
+            let seed = nova_gameplay::prelude::Fnv64::new()
+                .write(&session.seed.to_le_bytes())
+                .write(b"start_role_cargo")
+                .write(role.id.as_str().as_bytes())
+                .finish();
+            let mut rng = WyRand::seed_from_u64(seed);
+            table.roll(&consts, 0.0, &mut rng)
+        }
+        None => (role.kit.stock.clone(), role.kit.credits),
+    };
     let start = &session.start;
     let facing = (start.position.get() - start.spawn.get()).normalize_or(Vec3::NEG_Z);
     let base = BaseScenarioObjectConfig {
@@ -366,15 +415,16 @@ fn start_role_ship(
     };
     let ship = SpaceshipConfig {
         design,
+        look: ShipLook::styled(role.style.clone()),
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
         }),
         capabilities: default(),
         initial_velocity: MetersPerSecond3::ZERO,
         allegiance: None,
-        inventory: role.kit.stock.clone(),
+        inventory,
         lootable: false,
-        credits: role.kit.credits,
+        credits,
     };
     Ok((base, ship, start.id.clone()))
 }
@@ -622,8 +672,8 @@ pub const MAX_SCATTER_COUNT: u32 = 4096;
 /// deterministic seed so the layout is reproducible across loads. Each copy is a
 /// clone of `template` with `base.id = "{id_prefix}{i}"` and a sampled position;
 /// when `asteroid_radius` is set and the template is an asteroid, its radius is
-/// randomized too, and when `asteroid_kinds` is set its kind is drawn from that
-/// mix. This is the declarative form of a procedural asteroid field.
+/// randomized too, and its design and kind are drawn from `asteroid_designs`.
+/// This is the declarative form of a procedural asteroid field.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ScatterObjectsConfig {
@@ -644,25 +694,26 @@ pub struct ScatterObjectsConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub asteroid_radius: Option<(Meters, Meters)>,
-    /// If set and `template.kind` is an asteroid, draw each rock's KIND from
-    /// this weighted mix instead of taking the template's `kind`.
+    /// If `template.kind` is an asteroid, draw each rock's `.nova` asteroid
+    /// and its KIND from this weighted mix of `(design, kind, weight)`,
+    /// instead of taking the template's. The kind is the shading and equals
+    /// the design's own kind; the lint and the load gate refuse another.
     ///
     /// Weights are relative counts, not percentages, so
-    /// `[("rock", 24), ("carbon", 5), ("metal", 1)]` reads as "mostly rock,
-    /// some carbon, rare metal" and keeps meaning that when a fourth entry is
-    /// added. A field is not one rock: this is what lets a belt have character
-    /// without hand-placing every body. An empty mix, or one whose weights are
-    /// all zero, leaves the template's own `kind` alone.
+    /// `[("base/rock", "rock", 24), ("base/carbon", "carbon", 5)]` reads as
+    /// "mostly rock, some carbon" and keeps meaning that when a third entry
+    /// is added. A field is not one rock: this is what lets a belt have
+    /// character without hand-placing every body.
     ///
     /// Drawn from a stream of [`Self::seed`]'s own, so a field is the same
-    /// field on every load, and so adding kinds to an existing scatter does not
-    /// move a single rock or change a single radius.
+    /// field on every load, and so adding entries to an existing scatter does
+    /// not move a single rock or change a single radius.
     ///
     /// REQUIRED, and empty ONLY for a template that is not an asteroid. A
     /// scattered asteroid field with no mix is a lint error and refuses to
     /// spawn: "what is this field made of" has no house answer, and forty rocks
     /// is the last place to guess one.
-    pub asteroid_kinds: Vec<(AsteroidKindId, u32)>,
+    pub asteroid_designs: Vec<(AsteroidDesignId, AsteroidKindId, u32)>,
     /// An ABSOLUTE minimum centre-to-centre distance between a copy of this
     /// scatter and EVERY body already scattered this scenario - this action's
     /// earlier copies and every earlier scatter's.
@@ -795,10 +846,10 @@ impl EventAction<NovaEventWorld> for ScatterObjectsConfig {
         // then refuses to render - a field of invisible colliders.
         if matches!(self.template.kind, ScenarioObjectKind::Asteroid(_)) {
             let drawn: Vec<&AsteroidKindId> = self
-                .asteroid_kinds
+                .asteroid_designs
                 .iter()
-                .filter(|(_, weight)| *weight > 0)
-                .map(|(kind, _)| kind)
+                .filter(|(_, _, weight)| *weight > 0)
+                .map(|(_, kind, _)| kind)
                 .collect();
             let unknown: Vec<&AsteroidKindId> = drawn
                 .iter()
@@ -808,8 +859,8 @@ impl EventAction<NovaEventWorld> for ScatterObjectsConfig {
             if drawn.is_empty() || !unknown.is_empty() {
                 error!(
                     "ScatterObjects: '{}' scatters asteroids with no usable kind mix ({} drawable, \
-                     unknown ids {unknown:?}); nothing spawned. Author `asteroid_kinds` with at \
-                     least one of {:?} at a nonzero weight.",
+                     unknown kinds {unknown:?}); nothing spawned. Author `asteroid_designs` with \
+                     at least one entry of a kind in {:?} at a nonzero weight.",
                     self.id_prefix,
                     drawn.len() - unknown.len(),
                     ASTEROID_KINDS
@@ -818,6 +869,11 @@ impl EventAction<NovaEventWorld> for ScatterObjectsConfig {
             }
         }
 
+        let mix: Vec<((&AsteroidDesignId, &AsteroidKindId), u32)> = self
+            .asteroid_designs
+            .iter()
+            .map(|(design, kind, weight)| ((design, kind), *weight))
+            .collect();
         // Seeded with what earlier scatters placed, so abutting sibling fields
         // (a belt's knots) cannot drop rocks into each other.
         let mut placed: Vec<ScatterPlacement> = world.scatter_placements().to_vec();
@@ -848,7 +904,8 @@ impl EventAction<NovaEventWorld> for ScatterObjectsConfig {
                 asteroid.seed = asteroid.seed.or(Some(silhouette_seed));
                 // The mix is the field's answer, so it REPLACES whatever the
                 // template said. The guard above proved it has weight.
-                if let Some(kind) = asteroid_kind_from_mix(&self.asteroid_kinds, kind_draw) {
+                if let Some(&(design, kind)) = mix_pick(&mix, kind_draw) {
+                    asteroid.design = design.clone();
                     asteroid.kind = kind.clone();
                 }
                 if let Some(radius) = radius_draw {
@@ -1197,7 +1254,7 @@ mod tests {
         let items = world.resource::<GameItems>().clone();
         world.get_mut::<ShipInventory>(ship).unwrap().add(
             &items,
-            &ItemDesignId::from(ItemRoleType::IronOre),
+            &ItemDesignId::from("base/IronOre"),
             3,
         );
         world.entity_mut(ship).insert(ShipCredits(555));
@@ -1328,6 +1385,7 @@ mod tests {
             asteroid_scenario_object(
                 &mut entity_commands,
                 AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(10.0),
@@ -1556,7 +1614,7 @@ mod tests {
                 }),
             },
             asteroid_radius: None,
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: Some(floor),
         };
 
@@ -1600,6 +1658,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1610,7 +1669,7 @@ mod tests {
                 }),
             },
             asteroid_radius: Some((Meters(10.0), Meters(60.0))),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: separation,
         };
 
@@ -1684,7 +1743,7 @@ mod tests {
                     }),
                 },
                 asteroid_radius: None,
-                asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+                asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
                 min_separation,
             };
             let mut rng = rand::rngs::StdRng::seed_from_u64(config.seed);
@@ -1764,7 +1823,7 @@ mod tests {
                 }),
             },
             asteroid_radius: None,
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: Some(separation),
         };
 
@@ -1834,6 +1893,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1844,7 +1904,7 @@ mod tests {
                 }),
             },
             asteroid_radius: Some((Meters(10.0), Meters(30.0))),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         };
 
@@ -1915,6 +1975,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1925,7 +1986,7 @@ mod tests {
                 }),
             },
             asteroid_radius: Some((Meters(10.0), Meters(30.0))),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         };
 
@@ -1988,6 +2049,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -1998,7 +2060,7 @@ mod tests {
                 }),
             },
             asteroid_radius: None,
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         };
 
@@ -2062,6 +2124,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/carbon".into(),
                     kind: KIND_CARBON.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -2072,7 +2135,10 @@ mod tests {
                 }),
             },
             asteroid_radius: None,
-            asteroid_kinds: mix,
+            asteroid_designs: mix
+                .into_iter()
+                .map(|(kind, weight)| (AsteroidDesignId(format!("base/{kind}")), kind, weight))
+                .collect(),
             min_separation: None,
         };
 
@@ -2159,6 +2225,7 @@ mod tests {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/granit".into(),
                 kind: "granit".into(),
                 destroy_sound: None,
                 radius: Meters(20.0),
@@ -2197,6 +2264,7 @@ mod tests {
                     ..default()
                 }),
                 ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     radius: Meters(20.0),
                     initial_velocity: bad,
                     texture: AssetRef::default(),
@@ -2260,6 +2328,7 @@ mod tests {
                     rotation: Quat::IDENTITY,
                 },
                 kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                    design: "base/rock".into(),
                     kind: KIND_ROCK.into(),
                     destroy_sound: None,
                     radius: Meters(20.0),
@@ -2270,7 +2339,7 @@ mod tests {
                 }),
             },
             asteroid_radius: Some((Meters(10.0), Meters(30.0))),
-            asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+            asteroid_designs: vec![("base/rock".into(), KIND_ROCK.into(), 1)],
             min_separation: None,
         };
 

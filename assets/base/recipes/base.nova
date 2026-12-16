@@ -1,0 +1,567 @@
+recipe base/iron_plate {
+  inputs {
+    base/IronOre = 2
+  }
+  outputs {
+    item base/IronPlate = 1
+  }
+  duration = 6s
+}
+
+recipe base/graphite {
+  inputs {
+    base/CarbonOre = 2
+  }
+  outputs {
+    item base/Graphite = 1
+  }
+  duration = 6s
+}
+
+recipe base/water {
+  inputs {
+    base/WaterIce = 1
+  }
+  outputs {
+    item base/Water = 1
+  }
+  duration = 4s
+}
+
+recipe base/ceramic {
+  inputs {
+    base/StoneOre = 2
+    base/Water = 1
+  }
+  outputs {
+    item base/Ceramic = 1
+  }
+  duration = 8s
+}
+
+recipe base/silicon {
+  inputs {
+    base/StoneOre = 2
+    base/Graphite = 1
+  }
+  outputs {
+    item base/Silicon = 1
+  }
+  duration = 8s
+}
+
+recipe base/steel {
+  inputs {
+    base/IronPlate = 2
+    base/Graphite = 1
+  }
+  outputs {
+    item base/Steel = 1
+  }
+  duration = 12s
+}
+
+recipe base/carbon_fibre {
+  inputs {
+    base/Graphite = 3
+  }
+  outputs {
+    item base/CarbonFibre = 1
+  }
+  duration = 16s
+}
+
+recipe base/frame {
+  inputs {
+    base/IronPlate = 2
+  }
+  outputs {
+    item base/Frame = 1
+  }
+  duration = 8s
+}
+
+recipe base/panel {
+  inputs {
+    base/IronPlate = 1
+    base/Ceramic = 1
+  }
+  outputs {
+    item base/Panel = 1
+  }
+  duration = 8s
+}
+
+recipe base/mechanism {
+  inputs {
+    base/IronPlate = 2
+    base/Graphite = 1
+  }
+  outputs {
+    item base/Mechanism = 1
+  }
+  duration = 10s
+}
+
+recipe base/circuit {
+  inputs {
+    base/Silicon = 1
+    base/IronPlate = 1
+  }
+  outputs {
+    item base/Circuit = 1
+  }
+  duration = 10s
+}
+
+recipe base/nozzle {
+  inputs {
+    base/Ceramic = 2
+    base/Graphite = 1
+  }
+  outputs {
+    item base/Nozzle = 1
+  }
+  duration = 10s
+}
+
+recipe base/capacitor {
+  inputs {
+    base/Graphite = 2
+    base/Ceramic = 1
+  }
+  outputs {
+    item base/Capacitor = 1
+  }
+  duration = 10s
+}
+
+recipe base/armor_plate {
+  inputs {
+    base/Steel = 1
+    base/Ceramic = 1
+  }
+  outputs {
+    item base/ArmorPlate = 1
+  }
+  duration = 15s
+}
+
+recipe base/composite {
+  inputs {
+    base/CarbonFibre = 2
+    base/Steel = 1
+  }
+  outputs {
+    item base/Composite = 1
+  }
+  duration = 20s
+}
+
+recipe base/hull_plate {
+  inputs {
+    base/IronPlate = 1
+  }
+  outputs {
+    item base/HullPlate = 1
+  }
+  duration = 4s
+}
+
+recipe base/pdc_round {
+  inputs {
+    base/IronPlate = 1
+    base/Graphite = 1
+  }
+  outputs {
+    item base/PdcRound = 40
+  }
+  duration = 8s
+}
+
+recipe base/repair_kit {
+  inputs {
+    base/HullPlate = 2
+    base/Panel = 1
+  }
+  outputs {
+    item base/RepairKit = 1
+  }
+  duration = 12s
+}
+
+recipe base/medkit {
+  inputs {
+    base/Water = 2
+    base/Graphite = 1
+  }
+  outputs {
+    item base/Medkit = 1
+  }
+  duration = 8s
+}
+
+recipe base/torpedo {
+  inputs {
+    base/Steel = 2
+    base/Nozzle = 1
+    base/Circuit = 1
+    base/Mechanism = 1
+  }
+  outputs {
+    item base/Torpedo = 1
+  }
+  duration = 30s
+}
+
+recipe base/rail_slug {
+  inputs {
+    base/Steel = 1
+  }
+  outputs {
+    item base/RailSlug = 2
+  }
+  duration = 10s
+}
+
+recipe base/research_pack {
+  inputs {
+    base/IronPlate = 1
+    base/Ceramic = 1
+    base/Silicon = 1
+  }
+  outputs {
+    item base/ResearchPack = 1
+  }
+  duration = 12s
+}
+
+recipe base/advanced_research_pack {
+  inputs {
+    base/Steel = 1
+    base/Circuit = 1
+    base/Panel = 1
+  }
+  outputs {
+    item base/AdvancedResearchPack = 1
+  }
+  duration = 20s
+}
+
+recipe base/expert_research_pack {
+  inputs {
+    base/Composite = 1
+    base/Circuit = 1
+    base/Capacitor = 1
+  }
+  outputs {
+    item base/ExpertResearchPack = 1
+  }
+  duration = 30s
+}
+
+recipe base/assemble_reinforced_hull_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/reinforced_hull_section = 1
+  }
+}
+
+recipe base/assemble_light_hull_section {
+  inputs {
+    base/Frame = 1
+    base/Panel = 1
+  }
+  outputs {
+    section base/light_hull_section = 1
+  }
+}
+
+recipe base/assemble_cargo_hull_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/cargo_hull_section = 1
+  }
+}
+
+recipe base/assemble_tank_hull_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/tank_hull_section = 1
+  }
+}
+
+recipe base/assemble_truss_hull_section {
+  inputs {
+    base/Frame = 2
+  }
+  outputs {
+    section base/truss_hull_section = 1
+  }
+}
+
+recipe base/assemble_solar_panel_section {
+  inputs {
+    base/Circuit = 2
+    base/Composite = 1
+    base/Frame = 1
+  }
+  outputs {
+    section base/solar_panel_section = 1
+  }
+}
+
+recipe base/assemble_capital_bulkhead_section {
+  inputs {
+    base/ArmorPlate = 2
+    base/Frame = 2
+    base/Panel = 3
+  }
+  outputs {
+    section base/capital_bulkhead_section = 1
+  }
+}
+
+recipe base/assemble_basic_thruster_section {
+  inputs {
+    base/Frame = 1
+    base/Nozzle = 1
+    base/Panel = 1
+  }
+  outputs {
+    section base/basic_thruster_section = 1
+  }
+}
+
+recipe base/assemble_vector_thruster_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 2
+    base/Nozzle = 4
+    base/Panel = 2
+  }
+  outputs {
+    section base/vector_thruster_section = 1
+  }
+}
+
+recipe base/assemble_capital_thruster_section {
+  inputs {
+    base/Composite = 2
+    base/Frame = 6
+    base/Nozzle = 10
+    base/Panel = 4
+  }
+  outputs {
+    section base/capital_thruster_section = 1
+  }
+}
+
+recipe base/assemble_basic_controller_section {
+  inputs {
+    base/Circuit = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/basic_controller_section = 1
+  }
+}
+
+recipe base/assemble_armoured_controller_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Circuit = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/armoured_controller_section = 1
+  }
+}
+
+recipe base/assemble_pdc_kinetic_turret_section {
+  inputs {
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/pdc_kinetic_turret_section = 1
+  }
+}
+
+recipe base/assemble_pdc_pierce_turret_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/pdc_pierce_turret_section = 1
+  }
+}
+
+recipe base/assemble_pdc_twin_kinetic_turret_section {
+  inputs {
+    base/Frame = 1
+    base/Mechanism = 3
+    base/Panel = 1
+  }
+  outputs {
+    section base/pdc_twin_kinetic_turret_section = 1
+  }
+}
+
+recipe base/assemble_pdc_twin_pierce_turret_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Mechanism = 3
+    base/Panel = 1
+  }
+  outputs {
+    section base/pdc_twin_pierce_turret_section = 1
+  }
+}
+
+recipe base/assemble_torpedo_section {
+  inputs {
+    base/Circuit = 1
+    base/Frame = 2
+    base/Mechanism = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/torpedo_section = 1
+  }
+}
+
+recipe base/assemble_lance_torpedo_section {
+  inputs {
+    base/Circuit = 1
+    base/Frame = 2
+    base/Mechanism = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/lance_torpedo_section = 1
+  }
+}
+
+recipe base/assemble_dart_torpedo_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Circuit = 1
+    base/Frame = 2
+    base/Mechanism = 1
+    base/Panel = 2
+  }
+  outputs {
+    section base/dart_torpedo_section = 1
+  }
+}
+
+recipe base/assemble_railgun_lance_section {
+  inputs {
+    base/Capacitor = 3
+    base/Composite = 1
+    base/Frame = 2
+    base/Panel = 2
+  }
+  outputs {
+    section base/railgun_lance_section = 1
+  }
+}
+
+recipe base/assemble_heavy_railgun_section {
+  inputs {
+    base/Capacitor = 3
+    base/Composite = 2
+    base/Frame = 2
+    base/Panel = 2
+  }
+  outputs {
+    section base/heavy_railgun_section = 1
+  }
+}
+
+recipe base/assemble_docking_port_section {
+  inputs {
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/docking_port_section = 1
+  }
+}
+
+recipe base/assemble_wide_docking_port_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 1
+  }
+  outputs {
+    section base/wide_docking_port_section = 1
+  }
+}
+
+recipe base/assemble_cargo_intake_section {
+  inputs {
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 2
+  }
+  outputs {
+    section base/cargo_intake_section = 1
+  }
+}
+
+recipe base/assemble_wide_intake_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Frame = 1
+    base/Mechanism = 2
+    base/Panel = 2
+  }
+  outputs {
+    section base/wide_intake_section = 1
+  }
+}
+
+recipe base/assemble_mining_beam_section {
+  inputs {
+    base/Capacitor = 1
+    base/Mechanism = 1
+    base/Panel = 1
+  }
+  outputs {
+    section base/mining_beam_section = 1
+  }
+}
+
+recipe base/assemble_long_mining_beam_section {
+  inputs {
+    base/ArmorPlate = 1
+    base/Capacitor = 1
+    base/Mechanism = 1
+    base/Panel = 1
+  }
+  outputs {
+    section base/long_mining_beam_section = 1
+  }
+}

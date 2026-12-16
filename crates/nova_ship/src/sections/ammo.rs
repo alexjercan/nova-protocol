@@ -40,7 +40,7 @@ use nova_gameplay::{
     },
 };
 
-use super::{railgun_section::piloted_rail_scale, turret_section::TurretSectionConfig};
+use super::{railgun_section::piloted_rail_scale, turret_section::TurretSectionConfigHelper};
 
 /// `SectionAmmo`, `SectionReload`, `SectionReloadConfig`, the reload event and
 /// sound, and the station PDC reserve.
@@ -443,6 +443,7 @@ pub fn tick_section_reload(
             &mut SectionAmmo,
             &mut SectionReload,
             Has<RailgunSectionMarker>,
+            Has<TurretSectionConfigHelper>,
         ),
         Without<SectionInactiveMarker>,
     >,
@@ -454,22 +455,19 @@ pub fn tick_section_reload(
     tree: Option<Res<GameResearchTree>>,
 ) {
     let dt = time.delta_secs();
-    let pdc_round = ItemDesignId::from(TurretSectionConfig::RELOAD_ITEM);
     let piloted_reload = piloted_rail_scale(
         research.as_deref(),
         tree.as_deref(),
         ResearchStatType::RailReload,
     );
-    for (section, name, parent, mut ammo, mut reload, railgun) in &mut q {
+    for (section, name, parent, mut ammo, mut reload, railgun, turret) in &mut q {
         if ammo.rounds >= ammo.capacity {
             reload.elapsed = 0.0;
             reload.interrupted = false;
             continue;
         }
         let parent = parent.map(ChildOf::parent);
-        if let Some(station) =
-            parent.filter(|parent| reload.item == pdc_round && q_stations.contains(*parent))
-        {
+        if let Some(station) = parent.filter(|parent| turret && q_stations.contains(*parent)) {
             let mut reserve = q_station_reserve.get_mut(station).unwrap_or_else(|_| {
                 panic!("station {station} has a PDC turret but no StationPdcReserve")
             });
@@ -549,7 +547,7 @@ pub struct SectionReloadSound(#[reflect(ignore)] pub Option<AssetRef<AudioSource
 
 #[cfg(test)]
 mod tests {
-    use nova_gameplay::{prelude::ItemRoleType, test_support::test_items};
+    use nova_gameplay::test_support::test_items;
 
     use super::*;
 
@@ -585,7 +583,7 @@ mod tests {
     fn reload_cfg(delay: f32, amount: u32) -> SectionReload {
         SectionReload::from_config(
             SectionReloadConfig { delay, amount },
-            ItemRoleType::PdcRound.into(),
+            "base/PdcRound".into(),
         )
     }
 
@@ -609,7 +607,7 @@ mod tests {
         if rounds == 0 {
             return ShipInventory::new(&items, 1_000_000, []);
         }
-        ShipInventory::new(&items, 1_000_000, [(ItemRoleType::PdcRound.into(), rounds)])
+        ShipInventory::new(&items, 1_000_000, [("base/PdcRound".into(), rounds)])
     }
 
     #[test]
@@ -624,12 +622,12 @@ mod tests {
         assert!((reload.progress() - 2.0 / 3.0).abs() < 1e-6);
         advance(&mut reload, &mut ammo, &mut inventory, 1.0);
         assert_eq!(ammo.rounds, 200);
-        assert_eq!(inventory.count(&ItemRoleType::PdcRound.into()), 800);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 800);
         assert_eq!(reload.progress(), 0.0);
         advance(&mut reload, &mut ammo, &mut inventory, 6.0);
         assert_eq!(ammo.rounds, 500, "the final batch clamps to capacity");
         assert_eq!(
-            inventory.count(&ItemRoleType::PdcRound.into()),
+            inventory.count(&"base/PdcRound".into()),
             500,
             "the clamped batch takes only the 100 rounds it loads"
         );
@@ -656,7 +654,7 @@ mod tests {
         assert_eq!(reload.progress(), 0.0);
 
         // Stock that arrives later starts a fresh delay, not an owed batch.
-        inventory.add(&test_items(), &ItemRoleType::PdcRound.into(), 10);
+        inventory.add(&test_items(), &"base/PdcRound".into(), 10);
         advance(&mut reload, &mut ammo, &mut inventory, 1.0);
         assert_eq!(ammo.rounds, 150);
         advance(&mut reload, &mut ammo, &mut inventory, 2.0);
@@ -673,12 +671,12 @@ mod tests {
                 delay: 1.0,
                 amount: 1,
             },
-            ItemRoleType::Torpedo.into(),
+            "base/Torpedo".into(),
         );
         let mut inventory = reserve(1000);
         advance(&mut reload, &mut ammo, &mut inventory, 5.0);
         assert_eq!(ammo.rounds, 0, "PDC rounds do not load a torpedo bay");
-        assert_eq!(inventory.count(&ItemRoleType::PdcRound.into()), 1000);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 1000);
     }
 
     #[test]
@@ -729,7 +727,7 @@ mod tests {
         assert!(!reload.is_reloading(&ammo, 10));
         advance(&mut reload, &mut ammo, &mut inventory, 100.0);
         assert_eq!(ammo.rounds, 4);
-        assert_eq!(inventory.count(&ItemRoleType::PdcRound.into()), 10);
+        assert_eq!(inventory.count(&"base/PdcRound".into()), 10);
         assert_eq!(reload.progress(), 0.0);
     }
 
@@ -818,7 +816,7 @@ mod tests {
                 .world()
                 .get::<ShipInventory>(ship)
                 .unwrap()
-                .count(&ItemRoleType::PdcRound.into());
+                .count(&"base/PdcRound".into());
             (loaded, held)
         };
 
@@ -934,8 +932,8 @@ mod tests {
     fn a_station_pdc_reloads_from_its_reserve_and_never_from_its_hold() {
         let mut app = reload_app();
         let items = test_items();
-        let pdc_round = ItemDesignId::from(ItemRoleType::PdcRound);
-        let torpedo = ItemDesignId::from(ItemRoleType::Torpedo);
+        let pdc_round = ItemDesignId::from("base/PdcRound");
+        let torpedo = ItemDesignId::from("base/Torpedo");
         let station = app
             .world_mut()
             .spawn((
@@ -955,7 +953,12 @@ mod tests {
         ammo.rounds = 0;
         let turret = app
             .world_mut()
-            .spawn((ammo, reload_cfg(1.0, 200), ChildOf(station)))
+            .spawn((
+                ammo,
+                reload_cfg(1.0, 200),
+                ChildOf(station),
+                TurretSectionConfigHelper(Default::default()),
+            ))
             .id();
         let mut ammo = SectionAmmo::new(2);
         ammo.rounds = 0;

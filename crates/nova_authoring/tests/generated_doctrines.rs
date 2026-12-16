@@ -76,6 +76,7 @@ fn snapshot() -> ShipPartSnapshot {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"))
 }
@@ -256,7 +257,7 @@ fn every_civilization_builds_every_role_and_its_wrecks_within_the_section_budget
     let cells = sweep("doctrine sweep", &snapshot, |parts, civilization| {
         let mut cells: BTreeMap<(String, u32), Cell> = BTreeMap::new();
         for advancement in ADVANCEMENTS {
-            for role in snapshot.eligible_roles(civilization, advancement) {
+            for role in snapshot.eligible_roles(advancement) {
                 let cell = cells
                     .entry((format!("{role:?}"), (advancement * 100.0).round() as u32))
                     .or_default();
@@ -313,7 +314,7 @@ fn every_civilization_builds_its_escort_raiders_in_every_band() {
             for advancement in *advancements {
                 // A civilization with no open weapon posts no raider.
                 if !snapshot
-                    .eligible_roles(civilization, advancement)
+                    .eligible_roles(advancement)
                     .contains(&ShipRoleType::Scavenger)
                 {
                     continue;

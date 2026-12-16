@@ -102,7 +102,8 @@ pub(crate) fn menu_weave(
                 arrival_standoff: Some(Meters(100.0)),
                 ..Default::default()
             }),
-            design: ships::design(ships::MINING_TUG_SHIP_ID),
+            design: ShipDesignSource::prototype(ships::MINING_TUG_SHIP_ID),
+            look: ships::look(ships::MINING_TUG_SHIP_ID),
             lootable: false,
             inventory: ShipInventoryStock::new([]),
             credits: 2_000,
@@ -134,6 +135,7 @@ pub(crate) fn menu_weave(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 kind: KIND_ROCK.into(),
                 destroy_sound: Some(AssetRef::from("self://sounds/destroy_rock.wav")),
                 radius: Meters(10.0),
@@ -151,11 +153,11 @@ pub(crate) fn menu_weave(
         // threads THROUGH it, and the camera is close enough to read a
         // surface. Metal at one part in twenty puts one or two nickel-iron
         // bodies in a 40-rock band - findable, never common.
-        asteroid_kinds: vec![
-            (KIND_ROCK.into(), 12),
-            (KIND_CARBON.into(), 4),
-            (KIND_ICE.into(), 3),
-            (KIND_METAL.into(), 1),
+        asteroid_designs: vec![
+            ("base/rock".into(), KIND_ROCK.into(), 12),
+            ("base/carbon".into(), KIND_CARBON.into(), 4),
+            ("base/ice".into(), KIND_ICE.into(), 3),
+            ("base/metal".into(), KIND_METAL.into(), 1),
         ],
         min_separation: Some(Meters(450.0)),
     });

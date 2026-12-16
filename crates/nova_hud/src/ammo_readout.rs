@@ -1183,9 +1183,9 @@ mod tests {
                     &items,
                     10_000_000,
                     [
-                        (ItemRoleType::PdcRound.into(), 1000),
-                        (ItemRoleType::RailSlug.into(), 10),
-                        (ItemRoleType::Torpedo.into(), 10),
+                        ("base/PdcRound".into(), 1000),
+                        ("base/RailSlug".into(), 10),
+                        ("base/Torpedo".into(), 10),
                     ],
                 ),
             ))
@@ -1816,7 +1816,7 @@ mod tests {
             .rounds = 0;
         world
             .entity_mut(turret)
-            .insert(reload_at(ItemRoleType::PdcRound.into(), 3.0, 200, 0.5));
+            .insert(reload_at("base/PdcRound".into(), 3.0, 200, 0.5));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
 
@@ -1833,7 +1833,7 @@ mod tests {
         world.entity_mut(player).insert(ShipInventory::new(
             &items,
             10_000_000,
-            [(ItemRoleType::PdcRound.into(), 50)],
+            [("base/PdcRound".into(), 50)],
         ));
         world.run_system_once(drive_ammo_readouts).unwrap();
         assert_eq!(
@@ -1867,7 +1867,7 @@ mod tests {
             .rounds = 1;
         world
             .entity_mut(torpedo)
-            .insert(reload_at(ItemRoleType::Torpedo.into(), 10.0, 1, 0.5));
+            .insert(reload_at("base/Torpedo".into(), 10.0, 1, 0.5));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
 
@@ -1947,7 +1947,7 @@ mod tests {
             .rounds = 1;
         world
             .entity_mut(torpedo)
-            .insert(reload_at(ItemRoleType::Torpedo.into(), 4.0, 1, 0.5));
+            .insert(reload_at("base/Torpedo".into(), 4.0, 1, 0.5));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
         let reloading = lit_pip_color(&mut world, torpedo).expect("a lit pip");
@@ -1975,7 +1975,7 @@ mod tests {
         let turret = spawn_turret(&mut world, player, Some(SectionAmmo::new(8)));
         world
             .entity_mut(turret)
-            .insert(reload_at(ItemRoleType::PdcRound.into(), 2.0, 8, 0.0));
+            .insert(reload_at("base/PdcRound".into(), 2.0, 8, 0.0));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
 
@@ -2038,7 +2038,7 @@ mod tests {
             .rounds = 0;
         world
             .entity_mut(lance)
-            .insert(reload_at(ItemRoleType::RailSlug.into(), 12.0, 1, 0.25));
+            .insert(reload_at("base/RailSlug".into(), 12.0, 1, 0.25));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
 
@@ -2050,7 +2050,7 @@ mod tests {
 
         world
             .entity_mut(lance)
-            .insert(reload_at(ItemRoleType::RailSlug.into(), 12.0, 1, 0.75));
+            .insert(reload_at("base/RailSlug".into(), 12.0, 1, 0.75));
         world.run_system_once(drive_ammo_readouts).unwrap();
         assert_eq!(
             fill_percent(&mut world, lance),
@@ -2107,7 +2107,7 @@ mod tests {
             .rounds = 0;
         world
             .entity_mut(turret)
-            .insert(reload_at(ItemRoleType::PdcRound.into(), 3.0, 200, 0.5));
+            .insert(reload_at("base/PdcRound".into(), 3.0, 200, 0.5));
         world.run_system_once(sync_ammo_readouts).unwrap();
         world.run_system_once(drive_ammo_readouts).unwrap();
 
@@ -2289,12 +2289,9 @@ mod tests {
         hold_gauge(&mut app, turret, FRAMES, false, "normal flight, low");
         set_rounds(&mut app, 0);
         hold_gauge(&mut app, turret, FRAMES, false, "normal flight, empty");
-        app.world_mut().entity_mut(turret).insert(reload_at(
-            ItemRoleType::PdcRound.into(),
-            3.0,
-            4,
-            0.5,
-        ));
+        app.world_mut()
+            .entity_mut(turret)
+            .insert(reload_at("base/PdcRound".into(), 3.0, 4, 0.5));
         hold_gauge(&mut app, turret, FRAMES, false, "normal flight, reloading");
         app.world_mut().entity_mut(turret).remove::<SectionReload>();
         set_rounds(&mut app, 2);
@@ -2353,12 +2350,9 @@ mod tests {
             Update,
             nova_ship::sections::ammo_warning::track_player_ammo_reserve.before(NovaHudSystems),
         );
-        app.world_mut().entity_mut(turret).insert(reload_at(
-            ItemRoleType::PdcRound.into(),
-            3.0,
-            8,
-            0.0,
-        ));
+        app.world_mut()
+            .entity_mut(turret)
+            .insert(reload_at("base/PdcRound".into(), 3.0, 8, 0.0));
         set_reserve(&mut app, player, 1000);
         app.update();
         (app, player, turret)
@@ -2367,7 +2361,7 @@ mod tests {
     fn set_reserve(app: &mut App, player: Entity, rounds: u32) {
         let items = test_items();
         // An empty hold has no stack at all: a zero stack is refused.
-        let stacks = (rounds > 0).then(|| (ItemRoleType::PdcRound.into(), rounds));
+        let stacks = (rounds > 0).then(|| ("base/PdcRound".into(), rounds));
         app.world_mut()
             .entity_mut(player)
             .insert(ShipInventory::new(&items, 10_000_000, stacks));

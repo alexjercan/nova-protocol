@@ -22,22 +22,21 @@ use nova_gameplay::prelude::{
     nova_blast, resumed_lifetime, station_job_offers, AssetRef, CargoCanister,
     CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationId, CivilizationRelations,
     ClockFreeze, ClusterType, DamageLevel, DamageMarks, DamageType, Encounters, FreezeOwner,
-    FrozenRoundFlight, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, GoalLine, GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker,
-    ImpactSparkPlugin, ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign,
-    ItemDesignId, ItemMarketType, ItemRoleType, Job, JobField, JobId, JobMixType, JobPostings,
-    JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput, PresentationClock,
-    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RelationType, RoundRake,
-    RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef,
-    SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker, StationResearch,
-    StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
+    FrozenRoundFlight, GameEncounters, GameItems, GameRecipes, GameResearchTree, GoalLine,
+    GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin, ImpactSparks,
+    IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemUseRules, Job,
+    JobField, JobId, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput,
+    PresentationClock, ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker,
+    RelationType, RoundRake, RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef,
+    SavedTargetRef, SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationResearch, StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker,
     TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
-    save_music, spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker,
-    AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
+    save_music, spaceship_scenario_object, AsteroidDesignId, AsteroidKind, AsteroidKindId,
+    AsteroidMarker, AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
     GameShipDesigns, GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic,
     SpaceshipConfig, StartingStation, StationAdvancement, StationKeptPort, StationMarker,
     StationStorage,
@@ -130,12 +129,14 @@ fn items() -> GameItems {
 
 /// The hold of a recovery's own wreck in these tests: two hull plates.
 fn own_wreck_hold(_: &JobId) -> Vec<(ItemDesignId, u32)> {
-    vec![(ItemRoleType::HullPlate.id().into(), 2)]
+    vec![("base/HullPlate".into(), 2)]
 }
 
 /// What a poster of these tests spawns for a job with no field target.
 fn job_spawns() -> JobSpawns<'static> {
     JobSpawns {
+        raider_sections: &|_| 4,
+        item_ask_cr: &|item| item.traded_price().ask_cr,
         wreck_name: "Vell derelict".to_string(),
         wreck_hold: &own_wreck_hold,
         raider_name: "Vell raider".to_string(),
@@ -151,7 +152,10 @@ fn any_leg(_: &Job) -> bool {
 /// The scenario registry every opened world is checked against: the
 /// fixture's session scenario alone.
 fn scenarios() -> RegisteredScenarios {
-    RegisteredScenarios(BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]))
+    RegisteredScenarios {
+        ids: BTreeSet::from([FIXTURE_SCENARIO_ID.to_string()]),
+        global_once: BTreeSet::new(),
+    }
 }
 
 /// The design catalog every opened world's RCS check resolves a `Prototype`
@@ -161,55 +165,21 @@ fn designs() -> GameShipDesigns {
     GameShipDesigns::default()
 }
 
-/// The trade profile catalog every opened world is checked against: one
-/// profile a script would give, [`FIXTURE_PROFILE`].
-fn profiles() -> GameTradeProfiles {
-    let id = FIXTURE_PROFILE.into();
-    GameTradeProfiles(
-        [(
-            FIXTURE_PROFILE.into(),
-            TradeProfileDesign {
-                id,
-                generated: Vec::new(),
-                trades: Vec::new(),
-                jobs: Vec::new(),
-            },
-        )]
-        .into(),
-    )
-}
-
-/// The one profile [`profiles`] holds.
-const FIXTURE_PROFILE: &str = "fixture_profile";
-
 /// The recipe catalog every opened world is checked against:
 /// [`FIXTURE_RECIPE`], a T1 recipe of 8 s a batch, and
 /// [`FIXTURE_STATION_RECIPE`], a T2 recipe of 10 s a batch with no fee at a
 /// station of advancement 0.25 or more. Both make a hull plate from an iron
 /// ore.
 fn recipes() -> GameRecipes {
-    let recipe =
-        |id: &str, duration_secs, station_fee_cr, tier| nova_gameplay::prelude::RecipeDesign {
-            id: id.into(),
-            inputs: vec![(ItemRoleType::IronOre.into(), 1)],
-            output: (ItemRoleType::HullPlate.into(), 1),
-            duration_secs,
-            station_fee_cr,
-            tier,
-        };
+    let recipe = |id: &str, duration_secs| nova_gameplay::prelude::RecipeDesign {
+        id: id.into(),
+        inputs: vec![("base/IronOre".into(), 1)],
+        output: nova_gameplay::prelude::RecipeOutput::Item("base/HullPlate".into(), 1),
+        duration_secs: Some(duration_secs),
+    };
     GameRecipes::new([
-        recipe(
-            FIXTURE_RECIPE,
-            8.0,
-            2,
-            nova_gameplay::prelude::CraftTierType::T1,
-        ),
-        recipe(
-            FIXTURE_STATION_RECIPE,
-            10.0,
-            0,
-            nova_gameplay::prelude::CraftTierType::T2,
-        ),
+        recipe(FIXTURE_RECIPE, 8.0),
+        recipe(FIXTURE_STATION_RECIPE, 10.0),
     ])
 }
 
@@ -261,7 +231,7 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
             done: 0,
             elapsed_secs: 0.0,
             feeds: Default::default(),
-            held: [(ItemRoleType::IronOre.into(), queued.max(1))].into(),
+            held: [("base/IronOre".into(), queued.max(1))].into(),
             job: None,
         }],
         next_id: 1,
@@ -354,6 +324,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         ship_legs: Vec::new(),
         dock_forecasts: Vec::new(),
         contacts: super::SavedContacts::default(),
+        collider_queries: Default::default(),
         rng: <WyRand as rand::SeedableRng>::from_seed(7u64.to_ne_bytes()),
         scenario: saved_scenario(),
         chart: Chart::default(),
@@ -374,7 +345,262 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         cheats: RunCheats::default(),
         music: SavedMusic::default(),
         interface: SavedInterface::default(),
+        hull_section_codes: Vec::new(),
     }
+}
+
+#[test]
+fn a_world_requires_exact_section_code_rows_and_refuses_bad_checkpoints_without_rewrite() {
+    use nova_scenario::prelude::{
+        SectionSource, ShipDesign, ShipDesignSource, SpaceshipSectionConfig,
+    };
+    use nova_ship::prelude::{HullSectionConfig, SectionConfig, SectionKind};
+
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Codes").unwrap();
+    drop(lock);
+    let open = || {
+        open_world(
+            root.path(),
+            "codes",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+        .map(|_| ())
+    };
+    let check = || {
+        super::check_world(
+            root.path(),
+            "codes",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+    };
+    let row = |id: &str, codes: &[(&str, u32)]| super::SavedHullSectionCodes {
+        hull: SavedBodyRef(EntityId(id.to_string())),
+        sections: codes
+            .iter()
+            .map(|(section, index)| (section.to_string(), *index))
+            .collect(),
+    };
+    let mut snapshot = state(1, 0);
+    let design = ShipDesign {
+        sections: ["bow", "stern"]
+            .map(|id| SpaceshipSectionConfig {
+                id: id.to_string(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::Inline(SectionConfig {
+                    base: default(),
+                    kind: SectionKind::Hull(HullSectionConfig::default()),
+                }),
+            })
+            .into(),
+        ..default()
+    };
+    let mut world = World::new();
+    let hull = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig {
+                design: ShipDesignSource::Inline(design),
+                ..default()
+            }),
+            ShipInventory::default(),
+            DamageMarks::default(),
+            RcsBudget::default(),
+        ))
+        .id();
+    snapshot.player = with_ship(snapshot.player, freeze_ship(&world, hull).unwrap());
+    let state_path = folder.path.join("state.1.ron");
+    let header_path = folder.path.join(super::HEADER_FILE);
+    let head = header("Codes", 1);
+    let good = || row("player", &[("bow", 2), ("stern", 4)]);
+    snapshot.hull_section_codes = vec![good()];
+    write_world(&folder, &head, &snapshot).unwrap();
+    assert_eq!((open(), check()), (Ok(()), Ok(())));
+
+    let refused = |why: &str| {
+        let before = std::fs::read(&state_path).unwrap();
+        let header_before = std::fs::read(&header_path).unwrap();
+        let results = [check(), open()];
+        for result in results {
+            assert!(
+                matches!(result, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains(why)),
+                "{why}: {result:?}"
+            );
+        }
+        assert_eq!(std::fs::read(&state_path).unwrap(), before);
+        assert_eq!(std::fs::read(&header_path).unwrap(), header_before);
+    };
+    for (rows, why) in [
+        (vec![good(), good()], "repeated hull row"),
+        (vec![row("ghost", &[])], "not a saved ship or station"),
+        (
+            vec![row("player", &[("bow", 2), ("bow", 4)])],
+            "unknown or repeated section 'bow'",
+        ),
+        (
+            vec![row("player", &[("bow", 2), ("removed", 4)])],
+            "unknown or repeated section 'removed'",
+        ),
+        (
+            vec![row("player", &[("bow", 2)])],
+            "section 'stern' has no held code",
+        ),
+        (
+            vec![row("player", &[("bow", 0), ("stern", 4)])],
+            "code 'HULL-0'",
+        ),
+        (
+            vec![row("player", &[("bow", 2), ("stern", 2)])],
+            "code 'HULL-2'",
+        ),
+    ] {
+        snapshot.hull_section_codes = rows;
+        write_world(&folder, &head, &snapshot).unwrap();
+        refused(why);
+    }
+    snapshot.hull_section_codes.clear();
+    write_world(&folder, &head, &snapshot).unwrap();
+    let text = std::fs::read_to_string(&state_path).unwrap();
+    assert_eq!(text.matches(",hull_section_codes:[]").count(), 1);
+    std::fs::write(&state_path, text.replace(",hull_section_codes:[]", "")).unwrap();
+    refused(&format!(
+        "does not match the {WORLD_SAVE_VERSION} layout of this build"
+    ));
+}
+
+#[test]
+fn a_world_requires_well_formed_prior_collider_queries_without_rewrite() {
+    use nova_gameplay::prelude::{
+        PriorColliderQuery, PriorColliderScale, SavedPathStep, SavedTargetRef,
+    };
+
+    use super::{
+        collider_queries::{ColliderKey, SavedColliderQuery},
+        contacts::SavedContactSiteType,
+    };
+
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Queries").unwrap();
+    drop(lock);
+    macro_rules! inspect_save {
+        ($method:path) => {
+            $method(
+                root.path(),
+                "queries",
+                &catalog(7),
+                &roles(),
+                &items(),
+                &scenarios(),
+                &designs(),
+                &recipes(),
+                &ItemUseRules::default(),
+                &GameEncounters::default(),
+                &fixture_research(),
+            )
+        };
+    }
+    let inspect = |open| {
+        if open {
+            inspect_save!(open_world).map(|_| ())
+        } else {
+            inspect_save!(super::check_world)
+        }
+    };
+    let head = header("Queries", 1);
+    let path = folder.path.join("state.1.ron");
+    let main = folder.path.join(super::HEADER_FILE);
+    let refused = |why: &str| {
+        let before = (std::fs::read(&path).unwrap(), std::fs::read(&main).unwrap());
+        for open in [false, true] {
+            let result = inspect(open);
+            assert!(
+                matches!(result, Err(WorldRefusal::Unreadable(ref problem)) if problem.contains(why)),
+                "{why}: {result:?}"
+            );
+        }
+        assert_eq!(
+            (std::fs::read(&path).unwrap(), std::fs::read(&main).unwrap()),
+            before
+        );
+    };
+    let mut snapshot = state(1, 0);
+    let good = SavedColliderQuery {
+        key: ColliderKey {
+            body: SavedTargetRef::Body(SavedBodyRef(EntityId("player".into()))),
+            path: vec![SavedPathStep::Id(EntityId("bow".into()))],
+            site: SavedContactSiteType::Collider,
+        },
+        state: PriorColliderQuery {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: PriorColliderScale::Placed,
+            proxy_min: -Vec3::ONE,
+            proxy_max: Vec3::ONE,
+        },
+    };
+    snapshot.collider_queries.rows = vec![good.clone()];
+    write_world(&folder, &head, &snapshot).unwrap();
+    assert_eq!(inspect(false), Ok(()));
+    assert_eq!(inspect(true), Ok(()));
+    for (break_row, why) in [
+        (
+            (|row: &mut SavedColliderQuery| row.key.body = SavedTargetRef::Transient(999))
+                as fn(&mut SavedColliderQuery),
+            "is not saved",
+        ),
+        (|row| row.key.path.clear(), "invalid child path"),
+        (
+            |row| row.state.rotation = Quat::from_xyzw(0., 0., 0., 0.),
+            "invalid pose",
+        ),
+        (|row| row.state.position.x = f32::NAN, "invalid pose"),
+        (
+            |row| row.state.proxy_max = -Vec3::splat(2.0),
+            "invalid proxy bounds",
+        ),
+        (
+            |row| row.state.scale = PriorColliderScale::Exact(Vec3::ZERO),
+            "invalid exact scale",
+        ),
+    ] {
+        let mut row = good.clone();
+        break_row(&mut row);
+        snapshot.collider_queries.rows = vec![row];
+        write_world(&folder, &head, &snapshot).unwrap();
+        refused(why);
+    }
+    snapshot.collider_queries.rows = vec![good.clone(), good];
+    write_world(&folder, &head, &snapshot).unwrap();
+    refused("duplicate key");
+    snapshot.collider_queries.rows.clear();
+    snapshot.collider_queries.live_sectors = vec![SectorCoord::new(1, 0, 0)];
+    write_world(&folder, &head, &snapshot).unwrap();
+    refused("duplicate or unsaved live sector");
+    snapshot.collider_queries.live_sectors.clear();
+    write_world(&folder, &head, &snapshot).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let field = ",collider_queries:(live_sectors:[],rows:[])";
+    assert_eq!(text.matches(field).count(), 1);
+    std::fs::write(&path, text.replace(field, "")).unwrap();
+    refused(&format!(
+        "does not match the {WORLD_SAVE_VERSION} layout of this build"
+    ));
 }
 
 /// The names of the files in `dir`, sorted.
@@ -443,9 +669,8 @@ fn a_world_another_game_holds_open_is_refused() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -461,9 +686,8 @@ fn a_world_another_game_holds_open_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research()
     )
@@ -569,9 +793,8 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -586,8 +809,8 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
                 &roles(),
                 &items(),
                 &scenarios(),
-                &designs(), &profiles(), &recipes(),
-                &GameConsumables::default(), &GameEncounters::default()
+                &designs(), &recipes(),
+                &ItemUseRules::default(), &GameEncounters::default()
             , &fixture_research()),
             Err(WorldRefusal::Format { found: refused }) if refused == found
         ));
@@ -605,9 +828,8 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -669,9 +891,8 @@ fn a_written_world_opens_as_it_was_saved() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -718,9 +939,8 @@ fn a_state_of_another_release_than_its_header_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     ) else {
@@ -731,6 +951,91 @@ fn a_state_of_another_release_than_its_header_is_refused() {
         "state.1.ron is format v0.17.0 generation 1; world.ron names format v0.19.0 generation 1"
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+}
+
+/// A saved run lists a spent global handler only by the index of a `once`
+/// handler in the loaded `.nova` global handlers. An index that is not one,
+/// or a state written before the run kept the list, is refused as
+/// unreadable and left on disk; a listed `once` index opens.
+#[test]
+fn a_saved_spent_global_handler_must_be_a_loaded_once_handler() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Spent").unwrap();
+    let mut written = state(1, 750);
+    written.scenario.spent_global_handlers = vec![1];
+    write_world(&folder, &header("Spent", 1), &written).unwrap();
+    drop(lock);
+    let open = |scenarios: &RegisteredScenarios| {
+        open_world(
+            root.path(),
+            "spent",
+            &catalog(7),
+            &roles(),
+            &items(),
+            scenarios,
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+    };
+    let path = folder.path.join("state.1.ron");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let header_text = std::fs::read_to_string(folder.path.join("world.ron")).unwrap();
+
+    let not_once = RegisteredScenarios {
+        global_once: BTreeSet::from([0]),
+        ..scenarios()
+    };
+    let Err(WorldRefusal::Unreadable(reason)) = open(&not_once) else {
+        panic!("a save spending a handler that is not a loaded once handler opened");
+    };
+    assert_eq!(
+        reason,
+        "state.1.ron: spent global handler 1 is not a `once` handler in the loaded `.nova` global handlers"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    assert_eq!(
+        std::fs::read_to_string(folder.path.join("world.ron")).unwrap(),
+        header_text
+    );
+
+    // Handler 1 of three identical collapses is the second `once` one.
+    let collapse = |once: &str| {
+        format!(
+            "on OnDamage {once} {{\n  filter entity(type = ship, id = \"raider\"), \
+             expr(hp_fraction < 0.5)\n  destroy_ship(id = \"raider\")\n}}\n"
+        )
+    };
+    let source = [collapse(""), collapse("once"), collapse("once")].concat();
+    let nova = nova_gameplay::prelude::GameNovaWorld(
+        nova_lang::compile::compile_world(&[nova_lang::compile::ModPackage {
+            id: "demo".into(),
+            namespace: "demo".into(),
+            dependencies: vec![],
+            external: Vec::new(),
+            files: vec![nova_lang::parser::parse_nova(&source).unwrap()],
+        }])
+        .unwrap(),
+    );
+    let once = RegisteredScenarios {
+        ids: scenarios().ids,
+        ..RegisteredScenarios::new(
+            &nova_scenario::prelude::GameScenarios::default(),
+            Some(&nova),
+        )
+    };
+    assert_eq!(once.global_once, BTreeSet::from([1, 2]));
+    let (_, lock, _, saved) = open(&once).expect("a listed once index opens");
+    drop(lock);
+    assert_eq!(saved.scenario.spent_global_handlers, vec![1]);
+
+    let older = text.replacen("spent_global_handlers:[1],", "", 1);
+    assert_ne!(older, text, "the state names its spent global handlers");
+    std::fs::write(&path, &older).unwrap();
+    assert!(matches!(open(&once), Err(WorldRefusal::Unreadable(_))));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), older);
 }
 
 /// A fleet escort saves in the player's record and opens as it was frozen:
@@ -783,9 +1088,8 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -804,6 +1108,36 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         ron::to_string(&saved).unwrap()
     );
 
+    let path = folder.path.join("state.1.ron");
+    let current = std::fs::read_to_string(&path).unwrap();
+    let header_bytes = std::fs::read(folder.path.join("world.ron")).unwrap();
+    for (field, old_field) in [("look:", "old_look:"), ("voice:", "presentation:")] {
+        let old_layout = current.replacen(field, old_field, 1);
+        assert_ne!(old_layout, current, "the current save writes {field}");
+        std::fs::write(&path, &old_layout).unwrap();
+        let Err(WorldRefusal::Unreadable(reason)) = open_world(
+            root.path(),
+            "fleet",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        ) else {
+            panic!("a record without {field} opened")
+        };
+        assert!(reason.contains(field.trim_end_matches(':')), "{reason}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), old_layout);
+        assert_eq!(
+            std::fs::read(folder.path.join("world.ron")).unwrap(),
+            header_bytes
+        );
+    }
+
     let mut doubled = state(2, 750);
     let mut twin = saved.player.fleet[0].clone();
     twin.id = EntityId("c_0_0_0_cluster_station_0_escort_2".to_string());
@@ -817,9 +1151,8 @@ fn a_saved_fleet_opens_as_it_was_frozen_and_a_doubled_slot_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -850,9 +1183,8 @@ fn a_failed_write_leaves_the_last_good_save() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -884,9 +1216,8 @@ fn opening_a_world_removes_the_files_its_header_does_not_name() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1114,9 +1445,8 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1319,9 +1649,8 @@ fn saved_autopilot(root: &Path, digest: u64) -> String {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1532,9 +1861,8 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -1638,9 +1966,8 @@ fn a_save_on_the_frame_a_docking_ship_is_despawned_writes_and_keeps_no_forecast(
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1803,9 +2130,8 @@ fn saved_strip(root: &Path, digest: u64) -> String {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -1847,8 +2173,8 @@ fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
         dock(player, player_port, tender, tender_port),
         [frame_at, frame_at],
     );
-    let iron = ItemDesignId::from(ItemRoleType::IronOre);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let iron = ItemDesignId::from("base/IronOre");
+    let plate = ItemDesignId::from("base/HullPlate");
     let job = |partner, section| HullStripJob {
         partner,
         step: Some(HullStripStep {
@@ -1920,6 +2246,7 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     let root = tempfile::tempdir().unwrap();
     let (mut world, player) = armed_session(root.path());
     run_until_idle(&mut world);
+    world.insert_resource(recipes());
     world.init_resource::<JointGraph>();
     let player_port = spawn_port(&mut world, player, "player_port");
     let (tender, tender_port) = spawn_tender(&mut world);
@@ -1939,8 +2266,8 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         },
         [frame_at, frame_at],
     );
-    let iron = ItemDesignId::from(ItemRoleType::IronOre);
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    let iron = ItemDesignId::from("base/IronOre");
+    let plate = ItemDesignId::from("base/HullPlate");
     world
         .entity_mut(player)
         .insert(ShipInventory::new(&items(), 100_000, []));
@@ -2001,11 +2328,17 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender crafts the T2 recipe by advancement, under the same tree
-    // that the save used for the player's held research.
+    // The tender is a living station with access to the saved recipe. The
+    // tree keeps the fixture start the loaded player holds: the craft tick
+    // reads the player's craft speed from every held node.
+    let start = fixture_research();
+    let spine = nova_gameplay::test_support::test_spine_tree();
+    world.insert_resource(nova_gameplay::prelude::GameResearchTree::new(
+        start.iter().chain(spine.iter()).cloned(),
+    ));
     world.entity_mut(tender).insert((
         StationMarker,
-        rooted(),
+        nova_gameplay::test_support::test_spine_research(1),
         StationAdvancement(0.25),
         StationKeptPort("port".to_string()),
         ShipCredits(0),
@@ -2146,9 +2479,8 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -2237,9 +2569,8 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2308,9 +2639,12 @@ fn a_save_header_s_chart_marks_stations_and_one_job_mark_per_cell_and_no_wreck()
     let mut jobs = Jobs::default();
     for (index, target) in [&near, &near, &far].into_iter().enumerate() {
         jobs.accept(Job {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
             id: JobId::slot(target.clone(), 0, index as u32),
-            kind: JobType::Procure {
-                item: "IronOre".into(),
+            kind: JobType::Delivery {
+                item: "base/IronOre".into(),
                 count: 2,
             },
             target: target.clone(),
@@ -2381,9 +2715,8 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2423,9 +2756,8 @@ fn a_saved_clock_resumes_at_the_play_time_it_was_written_with() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2488,9 +2820,8 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -2531,9 +2862,8 @@ fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     );
@@ -2709,7 +3039,7 @@ fn a_save_mid_war_resumes_every_relation_clears_time_and_ceasefire_gate() {
 
 /// A ship's pending station visit is written with the world and comes back
 /// on a Load under the same id. A visit at a station the save lacks, a visit
-/// bound after the saved clock, a visit under a profile the catalog lacks,
+/// bound after the saved clock,
 /// a visit job its visit never posted, and a state without the visit table (a save of an earlier build under the
 /// same format) are saves the Load refuses.
 #[test]
@@ -2722,7 +3052,7 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
     let station = GeneratedBodyId::new(coord, "cluster_3_0_0_station", 0);
     let mut station_visits = StationVisits::default();
     let id = station_visits
-        .bind(ship.clone(), station.clone(), FIXTURE_PROFILE.into(), 100.0)
+        .bind(ship.clone(), station.clone(), 100.0)
         .unwrap();
     // Held bodies: a pending visit binds the ids, not the bodies' state.
     let ledger = |bodies: &[FrozenBodyType]| -> FrozenSectors {
@@ -2771,9 +3101,8 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -2821,65 +3150,6 @@ fn a_pending_station_visit_resumes_and_a_bad_station_clock_or_layout_is_refused(
     assert!(
         matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("bound at")),
         "a visit bound after the saved clock: {refused:?}"
-    );
-
-    let mut lost_profile = StationVisits::default();
-    let lost = lost_profile
-        .bind(ship.clone(), station.clone(), "lost_profile".into(), 100.0)
-        .unwrap();
-    write_world(
-        &folder,
-        &header("Session", 4),
-        &WorldSaveState {
-            station_visits: lost_profile,
-            ..saved(4, &[held_ship.clone(), held_station.clone()], 200.0)
-        },
-    )
-    .unwrap();
-    assert_eq!(
-        open(),
-        Err(WorldRefusal::Unreadable(format!(
-            "state.4.ron: the station visit '{lost}' runs the trade profile 'lost_profile', \
-             which the catalog lacks"
-        ))),
-        "a visit under a profile the catalog lacks"
-    );
-
-    let unposted = nova_gameplay::prelude::Job {
-        id: nova_gameplay::prelude::JobId {
-            poster: station.clone(),
-            source: nova_gameplay::prelude::JobSourceType::Visit {
-                visit: id.clone(),
-                index: 0,
-            },
-        },
-        kind: nova_gameplay::prelude::JobType::Procure {
-            item: "IronOre".into(),
-            count: 2,
-        },
-        target: station.clone(),
-        leg_m: 0,
-        threat: 0,
-        reward: nova_gameplay::prelude::JobReward::flat(40),
-    };
-    let mut postings = nova_gameplay::prelude::JobPostings::default();
-    postings.post_visit(unposted.clone(), 150.0);
-    write_world(
-        &folder,
-        &header("Session", 5),
-        &WorldSaveState {
-            postings,
-            ..saved(5, &[held_ship.clone(), held_station.clone()], 200.0)
-        },
-    )
-    .unwrap();
-    assert_eq!(
-        open(),
-        Err(WorldRefusal::Unreadable(format!(
-            "state.5.ron: the visit job '{}' names the visit '{id}', which never posted it",
-            unposted.id
-        ))),
-        "a visit job of a visit still approaching would post twice at its capture"
     );
 
     let empty = WorldSaveState {
@@ -2990,9 +3260,8 @@ fn a_pending_hail_offer_and_its_live_encounter_resume_and_a_bad_record_is_refuse
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             designs_,
             &fixture_research(),
         )
@@ -3090,7 +3359,7 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
         id: "fixture/ambush".into(),
         weight: 1,
         player: EncounterPlayerType::Armed,
-        kind: EncounterType::Ambush,
+        kind: EncounterType::Ambush(nova_gameplay::prelude::EncounterSpawnOverrides::default()),
     }]);
     world.insert_resource(designs_.clone());
     let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
@@ -3153,9 +3422,8 @@ fn a_save_in_a_fight_keeps_the_raider_that_stands_and_not_the_one_destroyed() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &designs_,
         &fixture_research(),
     )
@@ -3199,22 +3467,23 @@ fn a_job_s_own_wreck_and_raider_ride_the_save_and_load_with_their_jobs() {
                 &[],
                 0.5,
                 &items(),
-                JobMixType::Raid,
+                &crate::test_support::fixture_job_designs(),
                 &JobField::default(),
                 &job_spawns(),
                 &[],
                 None,
+                nova_gameplay::prelude::JobHullFit::default(),
             )
         })
         .collect();
     let recover = offers
         .iter()
-        .find(|job| matches!(job.kind, JobType::Recover { .. }))
+        .find(|job| matches!(job.kind, JobType::Salvage { .. }))
         .expect("the raid mix posts a recovery")
         .clone();
     let neutralize = offers
         .iter()
-        .find(|job| matches!(job.kind, JobType::Neutralize { .. }))
+        .find(|job| matches!(job.kind, JobType::Bounty { .. }))
         .expect("the raid mix posts a neutralize")
         .clone();
     let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
@@ -3249,9 +3518,8 @@ fn a_job_s_own_wreck_and_raider_ride_the_save_and_load_with_their_jobs() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3340,9 +3608,8 @@ fn a_held_hail_job_with_no_live_encounter_fails_the_save_and_is_refused_on_open(
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3392,9 +3659,8 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3472,18 +3738,19 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
             &[],
             0.0,
             &items(),
-            JobMixType::Trade,
+            &crate::test_support::fixture_job_designs(),
             &JobField::default(),
             &job_spawns(),
             standing,
             None,
+            nova_gameplay::prelude::JobHullFit::default(),
         )
     };
     let offers = draw(0, &[0, 1, 2], &[]);
     // A procurement: it is held with no body or leg of its own in the world.
     let held_slot = offers
         .iter()
-        .position(|job| matches!(job.kind, JobType::Procure { .. }))
+        .position(|job| matches!(job.kind, JobType::Delivery { .. }))
         .expect("the trade mix posts a procurement on this board");
     let held = offers[held_slot].clone();
     world.insert_resource(WorldClock {
@@ -3513,9 +3780,8 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3561,9 +3827,8 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3589,7 +3854,10 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
     state.postings = JobPostings::default();
     state.postings.post(
         std::iter::once(Job {
-            kind: JobType::Procure {
+            job_id: None,
+            item_ask_cr: 0,
+            target_sections: 0,
+            kind: JobType::Delivery {
                 item: ItemDesignId::from("Unobtainium"),
                 count: 2,
             },
@@ -3625,8 +3893,11 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
 
     let poster = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
     let job = |key: &str, item: &str| Job {
+        job_id: None,
+        item_ask_cr: 0,
+        target_sections: 0,
         id: JobId::scenario(poster.clone(), key),
-        kind: JobType::Procure {
+        kind: JobType::Delivery {
             item: ItemDesignId::from(item),
             count: 2,
         },
@@ -3635,7 +3906,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
         threat: 0,
         reward: nova_gameplay::prelude::JobReward::flat(40),
     };
-    let (open, held) = (job("open", "IronOre"), job("held", "IronOre"));
+    let (open, held) = (job("open", "base/IronOre"), job("held", "base/IronOre"));
     world.insert_resource(WorldClock {
         play_seconds: 200.0,
     });
@@ -3666,9 +3937,8 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -3698,7 +3968,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
         "a record with no scenario posting writes the fields it always wrote: {written}"
     );
     assert_eq!(
-        ron::from_str::<JobPostings>("(boards:{},visits:{})").unwrap(),
+        ron::from_str::<JobPostings>("(boards:{})").unwrap(),
         none,
         "a record written before scenarios could post reads"
     );
@@ -3739,11 +4009,12 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
             &[],
             0.0,
             &items(),
-            JobMixType::Trade,
+            &crate::test_support::fixture_job_designs(),
             &JobField::default(),
             &job_spawns(),
             standing,
             None,
+            nova_gameplay::prelude::JobHullFit::default(),
         )
     };
     let offers = draw(0, &[0, 1, 2], &[]);
@@ -3777,9 +4048,8 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3812,9 +4082,8 @@ fn saved_jobs(root: &Path, digest: u64) -> Jobs {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -3844,14 +4113,15 @@ fn a_recovery_s_taken_count_is_saved_and_a_load_restores_it_exactly() {
                 &[],
                 0.5,
                 &items(),
-                JobMixType::Raid,
+                &crate::test_support::fixture_job_designs(),
                 &JobField::default(),
                 &job_spawns(),
                 &[],
                 None,
+                nova_gameplay::prelude::JobHullFit::default(),
             )
         })
-        .find(|job| matches!(job.kind, JobType::Recover { .. }))
+        .find(|job| matches!(job.kind, JobType::Salvage { .. }))
         .expect("the raid mix posts a recovery");
     let cell = world.spawn(SectorRoot(SectorCoord::ORIGIN)).id();
     let wreck = recover.spawned_bodies()[0].clone();
@@ -3971,9 +4241,8 @@ fn a_world_that_disarms_and_rearms_never_overwrites_its_save() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -4166,9 +4435,8 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4267,9 +4535,8 @@ fn load_in(mut app: App, root: &Path, digest: u64, roles: &GameStartRoles) -> Wo
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4453,9 +4720,8 @@ fn a_load_saves_nothing_until_its_transients_are_back() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4543,9 +4809,8 @@ fn a_save_waits_out_a_live_blast_and_a_dying_torpedo_part() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4623,9 +4888,8 @@ fn a_damage_spark_does_not_fail_the_save() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -4734,9 +4998,8 @@ fn saved_transients(root: &Path, digest: u64) -> String {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -5556,9 +5819,8 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -5592,9 +5854,8 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -5629,9 +5890,8 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -5657,9 +5917,8 @@ fn a_world_with_a_duplicate_id_is_refused_on_open() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -5683,11 +5942,7 @@ fn canister_ledger(cells: &[(SectorCoord, &[u64])]) -> FrozenSectors {
                     let canister = world
                         .spawn((
                             cargo_canister(
-                                CargoCanister::new(
-                                    &items,
-                                    &ItemDesignId::from(ItemRoleType::IronOre),
-                                    1,
-                                ),
+                                CargoCanister::new(&items, &ItemDesignId::from("base/IronOre"), 1),
                                 Transform::IDENTITY,
                                 Vec3::ZERO,
                                 AssetRef::from("canister.glb#Scene0"),
@@ -5745,9 +6000,8 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -5772,9 +6026,8 @@ fn a_world_with_a_duplicate_or_unminted_canister_is_refused_on_open() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -5840,11 +6093,8 @@ fn items_with_lost_core() -> GameItems {
         about: "Lost core for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        market: ItemMarketType::Traded {
-            lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
-        },
+        target_price_cr: Some(52),
+        craft_only: false,
     });
     GameItems::new(designs)
 }
@@ -6011,6 +6261,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
                 AsteroidSeed(1),
                 AsteroidRadius(1.0),
                 AsteroidKind(AsteroidKindId::from("rock")),
+                AsteroidDesignId::from("base/rock"),
                 AsteroidTexture(AssetRef::from("asteroid.png".to_string())),
                 DestroySound(None),
                 LockSignature(1.0),
@@ -6051,7 +6302,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
     let mined_rock = rock(&mut world, &|node| {
         node.insert(
             ron::from_str::<MinedOre>(&format!(
-                "(item: {}, corners: 1, at: (0.0, 0.0, 0.0), normal: (1.0, 0.0, 0.0))",
+                "(stock: {{{}: 1}}, at: (0.0, 0.0, 0.0), normal: (1.0, 0.0, 0.0))",
                 ron::to_string(item).unwrap()
             ))
             .unwrap(),
@@ -6161,9 +6412,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -6179,9 +6429,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -6222,9 +6471,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             ),
@@ -6240,9 +6488,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6283,9 +6530,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         ),
@@ -6300,9 +6546,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -6318,9 +6563,8 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         &extended,
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -6477,15 +6721,14 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
         .map(|_| ())
     };
-    let iron = ItemDesignId::from(ItemRoleType::IronOre);
+    let iron = ItemDesignId::from("base/IronOre");
 
     let kept = books(iron.clone(), 40.0);
     write_world(
@@ -6502,9 +6745,8 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -6649,9 +6891,8 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6660,7 +6901,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     let research = PlayerResearch::new(&fixture_research(), &[]);
     let kept = WorldSaveState {
         sectors: cell(),
-        ledgers: books(ItemDesignId::from(ItemRoleType::IronOre)),
+        ledgers: books(ItemDesignId::from("base/IronOre")),
         research: research.clone(),
         ..state(1, 750)
     };
@@ -6694,7 +6935,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
     let (folder, lock) = create_world(root.path(), "Stock").unwrap();
     drop(lock);
     let east = SectorCoord::new(1, 0, 0);
-    let iron = ron::to_string(&ItemDesignId::from(ItemRoleType::IronOre)).unwrap();
+    let iron = ron::to_string(&ItemDesignId::from("base/IronOre")).unwrap();
     // Read from RON, as a load reads them: the constructors refuse both.
     let player_with_hold = |capacity_g: u32| {
         let mut world = World::new();
@@ -6790,9 +7031,8 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6820,9 +7060,8 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6879,7 +7118,6 @@ fn a_load_refuses_a_living_station_with_no_market_or_an_unpriceable_one() {
         },
         role_preference,
         target: BTreeMap::new(),
-        profile: None,
     };
     let open = || {
         open_world(
@@ -6890,9 +7128,8 @@ fn a_load_refuses_a_living_station_with_no_market_or_an_unpriceable_one() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -6955,9 +7192,8 @@ fn a_world_whose_clock_is_not_finite_or_negative_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -6997,9 +7233,8 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7026,9 +7261,8 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7062,7 +7296,6 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
                     },
                     role_preference,
                     target: BTreeMap::new(),
-                    profile: None,
                 },
             ))
             .id();
@@ -7089,9 +7322,8 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7117,9 +7349,8 @@ fn a_world_whose_trader_has_no_role_preference_is_refused_on_open() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7198,9 +7429,8 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7226,9 +7456,8 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7277,6 +7506,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                     ghost,
                     "HULL-9".to_string(),
                     1,
+                    ("base/HullPlate".into(), 20.0, 4.0),
                 ),
             ]));
         }
@@ -7319,7 +7549,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1
     ));
     let short =
-        queue_fault("craft step 0 holds 0 and is owed 0 of 'IronOre' but its batches take 2");
+        queue_fault("craft step 0 holds 0 and is owed 0 of 'base/IronOre' but its batches take 2");
     let cases = [
         (
             player_with(true, None, None),
@@ -7349,7 +7579,7 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 None,
                 queue_with(&|step| {
                     step.queued = nova_gameplay::prelude::CRAFT_BATCHES_MAX + 1;
-                    step.held = [(ItemRoleType::IronOre.into(), step.queued)].into();
+                    step.held = [("base/IronOre".into(), step.queued)].into();
                 }),
             ),
             over_max.as_str(),
@@ -7374,9 +7604,8 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7392,7 +7621,8 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
     // turned into a paid station step.
     let mut nodes: Vec<_> = fixture_research().iter().cloned().collect();
     let spine = fixture_research()
-        .root()
+        .starting_nodes()
+        .next()
         .cloned()
         .expect("the fixture tree has a root");
     nodes.push(nova_gameplay::prelude::ResearchNodeDesign {
@@ -7419,9 +7649,8 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &gated
         )
@@ -7456,6 +7685,7 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
                 ghost,
                 "HULL-9".to_string(),
                 1,
+                ("base/HullPlate".into(), 20.0, 4.0),
             )]),
         ))
         .id();
@@ -7488,9 +7718,8 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7510,19 +7739,19 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
 /// or past its duration, refuses the load, naming the ship and the item.
 #[test]
 fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
-    use nova_gameplay::prelude::{ConsumableDesign, ConsumableType};
+    use nova_gameplay::prelude::RepairOnUse;
     use nova_ship::prelude::ShipConsumableEffect;
 
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Effects").unwrap();
     drop(lock);
-    let consumables = GameConsumables::new([ConsumableDesign {
-        item: "RepairKit".into(),
-        effect: ConsumableType::Repair {
+    let consumables = ItemUseRules::from([(
+        nova_lang::ast::SlashId::new("base/RepairKit"),
+        RepairOnUse {
             health: 80.0,
             duration_secs: 10.0,
         },
-    }]);
+    )]);
     let player_with = |item: &str, elapsed_secs: f32| {
         let mut world = World::new();
         let ship = world
@@ -7544,13 +7773,13 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
     };
     let cases = [
         (
-            player_with("Medkit", 1.0),
-            "the player ship 'player' runs a consumable effect of 'Medkit', which no consumable \
+            player_with("base/Medkit", 1.0),
+            "the player ship 'player' runs a consumable effect of 'base/Medkit', which no consumable \
              takes",
         ),
         (
-            player_with("RepairKit", 10.0),
-            "the player ship 'player' runs a consumable effect of 'RepairKit' at 10 s of 10 s, \
+            player_with("base/RepairKit", 10.0),
+            "the player ship 'player' runs a consumable effect of 'base/RepairKit' at 10 s of 10 s, \
              which no session wrote",
         ),
     ];
@@ -7569,7 +7798,6 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
                 &consumables,
                 &GameEncounters::default(),
@@ -7582,6 +7810,32 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
             "case at generation {generation}"
         );
     }
+    let saved_state = WorldSaveState {
+        player: player_with("base/RepairKit", 4.0),
+        ..state(3, 750)
+    };
+    write_world(&folder, &header("Effects", 3), &saved_state).unwrap();
+    let (_, _, _, read_back) = open_world(
+        root.path(),
+        "effects",
+        &catalog(7),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &recipes(),
+        &consumables,
+        &GameEncounters::default(),
+        &fixture_research(),
+    )
+    .expect("a running repair on the same loaded rule opens");
+    assert_eq!(
+        flown(&read_back.player).ship.consumable_effect(),
+        Some(&ShipConsumableEffect {
+            item: "base/RepairKit".into(),
+            elapsed_secs: 4.0,
+        })
+    );
 }
 
 /// Every frozen ship's RCS magazine is a reading a session wrote: finite,
@@ -7651,9 +7905,8 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
                 &items(),
                 &scenarios(),
                 &designs(),
-                &profiles(),
                 &recipes(),
-                &GameConsumables::default(),
+                &ItemUseRules::default(),
                 &GameEncounters::default(),
                 &fixture_research()
             )
@@ -7678,9 +7931,8 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7733,9 +7985,8 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research()
         )
@@ -7760,9 +8011,8 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -7897,9 +8147,8 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8229,9 +8478,8 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         ),
@@ -8264,9 +8512,8 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     );
@@ -8412,9 +8659,8 @@ fn saved_fleet_orders(root: &Path, digest: u64) -> String {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8512,9 +8758,8 @@ fn a_fleet_escort_s_undrained_order_report_loads_queued() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8669,9 +8914,8 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -8750,9 +8994,8 @@ fn a_player_docked_to_a_fleet_escort_loads_docked_through_real_physics() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8939,9 +9182,8 @@ fn a_save_mid_sequence_writes_with_the_sequence_on_its_step() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -8972,9 +9214,8 @@ fn saved_music(root: &Path, digest: u64) -> String {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9196,9 +9437,8 @@ fn saved_controls(root: &Path, digest: u64) -> SavedControls {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9235,7 +9475,7 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
         ),
         HudNoticeLine {
             line: HudNoticeLineType::Pickup(HudPickup {
-                item: ItemRoleType::IronOre.into(),
+                item: "base/IronOre".into(),
                 amount: 4,
                 hold_total: 16,
             }),
@@ -9386,7 +9626,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
             descending: true,
         })
     };
-    let plate: ItemDesignId = ItemRoleType::HullPlate.id().into();
+    let plate: ItemDesignId = "base/HullPlate".into();
     SavedInterfaceState {
         pane: SavedPaneType::Jobs,
         hull: SavedHullPane {
@@ -9548,7 +9788,7 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
     let mut record = interface_record(gone, MET);
     record.inventory.selected = Some(SavedInventoryPickType::Item(
         SavedInventorySideType::Station(lost.clone()),
-        ItemRoleType::HullPlate.id().into(),
+        "base/HullPlate".into(),
     ));
     record.ships.station = Some(lost.clone());
     record.stations.picked = Some(SavedStationPickType::Owned(lost.clone()));
@@ -9571,9 +9811,8 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &fixture_research(),
     )
@@ -9684,9 +9923,8 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &fixture_research(),
         )
@@ -9720,23 +9958,24 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
 /// a set that lacks the root or a node a held one needs.
 #[test]
 fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused() {
-    use nova_gameplay::prelude::{
-        CraftTierType, ResearchEffectType, ResearchGenerationType, ResearchNodeDesignId,
-    };
+    use nova_gameplay::prelude::{ResearchEffectType, ResearchNodeDesignId};
     let base_nodes = nova_gameplay::test_support::test_research_tree(&[]);
     let mut modded_nodes = base_nodes.clone();
     modded_nodes.push(nova_gameplay::prelude::ResearchNodeDesign {
         id: ResearchNodeDesignId::from("lab/plating"),
         name: "Plating".to_string(),
         about: "Plating for tests.".to_string(),
-        tier: CraftTierType::T1,
         needs: vec![ResearchNodeDesignId::from("base/t1_core")],
-        units: 1,
-        unit_secs: 1.0,
-        packs: BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
-        effects: vec![ResearchEffectType::UnlockSection("hull".to_string())],
+        costs: vec![nova_gameplay::prelude::ResearchCostLine {
+            item: ItemDesignId::from("base/ResearchPack"),
+            count: 1,
+            duration_secs: 1.0,
+        }],
+        effects: vec![ResearchEffectType::UnlockRecipe(
+            format!("assemble_{}", "hull").as_str().into(),
+        )],
         repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.1 },
+        repeat_scale: None,
     });
     let modded = GameResearchTree::new(modded_nodes);
     let base = GameResearchTree::new(base_nodes);
@@ -9808,9 +10047,8 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             research,
         )
@@ -9831,9 +10069,8 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         &items(),
         &scenarios(),
         &designs(),
-        &profiles(),
         &recipes(),
-        &GameConsumables::default(),
+        &ItemUseRules::default(),
         &GameEncounters::default(),
         &modded,
     )
@@ -9864,9 +10101,8 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
             &items(),
             &scenarios(),
             &designs(),
-            &profiles(),
             &recipes(),
-            &GameConsumables::default(),
+            &ItemUseRules::default(),
             &GameEncounters::default(),
             &base,
         )
@@ -9917,14 +10153,31 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         repeats: true,
         ..nodes[1].clone()
     });
-    let tree = GameResearchTree::new(nodes);
+    let pack = ItemDesignId::from("base/ResearchPack");
+    let tree = GameResearchTree::new(nodes.into_iter().map(|mut node| {
+        if node.id == id("lab/speed") {
+            node.costs = vec![nova_gameplay::prelude::ResearchCostLine {
+                item: pack.clone(),
+                count: 6,
+                duration_secs: 1.0,
+            }];
+            node.repeat_scale = Some(nova_gameplay::nova_lang::ast::Expr::Binary {
+                lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(1.0)),
+                op: nova_gameplay::nova_lang::ast::BinaryOp::Add,
+                rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Var("level".into())),
+            });
+        }
+        node
+    }));
     let mut research = PlayerResearch::new(&tree, &[]);
     research.done.insert(id("base/t2"));
     research.done.insert(id("lab/speed"));
     research.levels.insert(id("lab/speed"), 2);
-    research.units.insert(id("lab/speed"), 3);
+    research
+        .progress
+        .insert(id("lab/speed"), [(pack.clone(), 3)].into());
     research.queue = vec![id("base/t3"), id("lab/speed")];
-    research.banked_seconds = 0.5;
+    research.head_banked.insert(pack.clone(), 0.5);
     research.settled_at = 100.0;
     let good = || WorldSaveState {
         research: research.clone(),
@@ -9959,9 +10212,12 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     );
     refused(
         &|state| {
-            state.research.units.insert(id("base/t2"), 0);
+            state
+                .research
+                .progress
+                .insert(id("base/t2"), [(pack.clone(), 0)].into());
         },
-        "keeps units of 'base/t2', which it holds",
+        "keeps progress of 'base/t2', which it holds",
     );
     refused(
         &|state| {
@@ -9985,13 +10241,17 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         &|state| {
             state.research.levels.insert(id("lab/speed"), u32::MAX);
         },
-        "keeps 4294967295 levels of 'lab/speed'; its level's units do not fit",
+        "keeps 4294967295 levels of 'lab/speed'; its level's costs do not fit",
     );
     refused(
         &|state| {
-            state.research.units.insert(id("lab/speed"), 16);
+            // level() == 3 -> 6 * (1 + 3) = 24
+            state
+                .research
+                .progress
+                .insert(id("lab/speed"), [(pack.clone(), 24)].into());
         },
-        "keeps 16 units of 'lab/speed', whose next level takes 16",
+        "keeps completed progress for 'lab/speed', which is not yet finished",
     );
     refused(
         &|state| state.research.queue.push(id("lab/speed")),
@@ -9999,10 +10259,15 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     );
     refused(
         &|state| {
-            state.research.units.clear();
-            state.research.levels.insert(id("lab/speed"), 858_993_458);
+            state.research.progress.clear();
+            // Extra level `u32::MAX / 6 - 1` fits (`6 * (u32::MAX / 6)`),
+            // while the queued next level (`u32::MAX / 6`) overflows `u32`.
+            state
+                .research
+                .levels
+                .insert(id("lab/speed"), u32::MAX / 6 - 1);
         },
-        "queues the research node 'lab/speed', whose next level's units do not fit",
+        "queues the research node 'lab/speed', whose next level's costs do not fit",
     );
     refused(
         &|state| state.research.settled_at = 100.25,
@@ -10087,7 +10352,6 @@ fn station_market() -> TraderMarket {
         },
         role_preference: [1.0; 4],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 
@@ -10096,9 +10360,90 @@ fn station_market() -> TraderMarket {
 fn rooted() -> StationResearch {
     StationResearch(
         fixture_research()
-            .root()
+            .starting_nodes()
+            .next()
             .map(|root| root.id.clone())
             .into_iter()
             .collect(),
     )
+}
+
+#[path = "../../../nova_assets/tests/support/nova.rs"]
+mod nova_fixture;
+
+/// The section packs and digest the production merge publishes over the base
+/// and frontier `.nova` fixture after `edit` rewrites one of its files.
+fn nova_catalog(edit: Option<(&str, &str, &str)>) -> LoadedSectionPacks {
+    let tmp = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    nova_fixture::write_base_and_frontier(tmp.path());
+    if let Some((rel, from, to)) = edit {
+        let text = std::fs::read_to_string(tmp.path().join(rel)).unwrap();
+        assert!(text.contains(from), "{rel} has no `{from}`");
+        nova_fixture::write_asset(tmp.path(), rel, &text.replacen(from, to, 1));
+    }
+    let app = nova_fixture::load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    app.world().resource::<LoadedSectionPacks>().clone()
+}
+
+/// A world saved on a `.nova` catalog opens after a description edit, and is
+/// refused, its files untouched, after a gameplay edit.
+#[test]
+fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_edit() {
+    let saved_on = nova_catalog(None);
+    let redescribed = nova_catalog(Some((
+        "base/items.nova",
+        "Unrefined ferric asteroid rock.",
+        "Raw iron rock.",
+    )));
+    let repriced = nova_catalog(Some((
+        "base/items.nova",
+        "target_price_cr = 18",
+        "target_price_cr = 19",
+    )));
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Nova").unwrap();
+    let header = WorldSaveHeader {
+        catalog: saved_on.digest.0,
+        ..header("Nova", 1)
+    };
+    write_world(&folder, &header, &state(1, 750)).unwrap();
+    drop(lock);
+    let open = |loaded: &LoadedSectionPacks| {
+        open_world(
+            root.path(),
+            "nova",
+            loaded,
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &ItemUseRules::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+        .map(|(_, _, header, _)| header)
+    };
+    let bytes = || -> Vec<(String, Vec<u8>)> {
+        files(&folder.path)
+            .into_iter()
+            .map(|name| {
+                let bytes = std::fs::read(folder.path.join(&name)).unwrap();
+                (name, bytes)
+            })
+            .collect()
+    };
+
+    assert_eq!(redescribed.digest, saved_on.digest);
+    assert_eq!(open(&redescribed).unwrap(), header);
+    let before = bytes();
+    let refusal = WorldRefusal::Catalog {
+        saved: saved_on.digest.0,
+        loaded: repriced.digest.0,
+        saved_mods: header.mods.clone(),
+    };
+    assert_eq!(open(&repriced).unwrap_err(), refusal);
+    let listed = list_worlds(root.path(), &repriced, &roles()).unwrap();
+    assert_eq!(listed[0].header.as_ref().unwrap_err(), &refusal);
+    assert_eq!(bytes(), before, "a refused load does not rewrite the world");
 }

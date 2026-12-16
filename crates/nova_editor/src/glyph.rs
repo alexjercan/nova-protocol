@@ -82,6 +82,9 @@ pub(crate) fn kind_mark(kind: Option<&SectionKind>) -> (&'static str, &'static s
     }
 }
 
+/// BLACK CIRCLE - a rock.
+const ASTEROID_MARK: (&str, &str) = ("\u{25cf}", "ASTEROID");
+
 /// The mark a world object wears, and its kind.
 ///
 /// Distinct from every section mark, and from every other object's - a mark
@@ -93,8 +96,7 @@ pub(crate) fn object_mark(object: &ObjectNode) -> (&'static str, &'static str) {
     match &object.kind {
         // BULLSEYE - a well with a centre and no body.
         ScenarioObjectKind::Anchor(_) => ("\u{25ce}", "ANCHOR"),
-        // BLACK CIRCLE - a rock.
-        ScenarioObjectKind::Asteroid(_) => ("\u{25cf}", "ASTEROID"),
+        ScenarioObjectKind::Asteroid(_) => ASTEROID_MARK,
         // A HULL, and the tree says so. Told apart by who is at the controls,
         // exactly as a ship node is.
         ScenarioObjectKind::Spaceship(config) => spaceship_mark(&config.controller),
@@ -146,15 +148,13 @@ pub(crate) fn asset_mark(kind: &str) -> &'static str {
         // BULLSEYE - where a career starts.
         "start role" => "\u{25ce}",
         // BLACK UP-POINTING TRIANGLE - a figure on a ledger.
-        "price table" => "\u{25b2}",
         // POSITION INDICATOR - a trade route's mark.
-        "trade profile" => "\u{2316}",
+        "cargo" => "\u{2316}",
         // GEAR - a machine that makes things.
         "recipe" => "\u{2699}",
         // BLACK MEDIUM SMALL SQUARE - a cartridge used whole.
         "consumable" => "\u{25fe}",
         // WHITE UP-POINTING TRIANGLE WITH DOT - a flask with a drop in it.
-        "research pack" => "\u{25ec}",
         // DOTTED CIRCLE - a contact on the scope that nobody has named yet.
         "encounter" => "\u{25cc}",
         // BEAMED EIGHTH NOTES - a song, apart from a one-shot sound.
@@ -176,7 +176,11 @@ pub(crate) fn asset_mark(kind: &str) -> &'static str {
 /// The same glyph the created node will wear in the tree, which is how the menu
 /// teaches the tree's alphabet without a legend.
 pub(crate) fn choice_mark(choice: ObjectChoice) -> &'static str {
-    object_mark(&choice.stock()).0
+    // A stock rock needs the base rock designs, and its mark does not.
+    match choice.stock(None) {
+        Some(stock) => object_mark(&stock).0,
+        None => ASTEROID_MARK.0,
+    }
 }
 
 /// The chip that opens a picker on a row naming something the document holds.

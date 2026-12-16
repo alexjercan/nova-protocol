@@ -5,7 +5,7 @@ Everything a scenario can place in the world. An object is spawned by
 [`ScatterObjects`](../actions/#scatterobjects)): a shared `base` block plus a
 `kind` that picks one of the SEVEN kinds below. Every object gets the base's
 id, name and pose, is scenario-scoped (teardown removes it), and carries a
-type name the `type_name` filters match:
+type name the `type` filters match:
 
 | kind | type name | body | what it is |
 |---|---|---|---|
@@ -40,20 +40,44 @@ responds to one.
 | `body_radius` | number | required | the well's published body radius, meters |
 | `mass` | `Option` number | `None` | well STRENGTH: the gravitational parameter mu, same dial as a [planet](#planet)'s `mass`. NOT an SI mass and not a length - it carries a length cubed over a time squared, so it stays an engine number while the radius beside it is metric. What comes out of the pair IS metric: `soi = 20 * sqrt(mass)` meters of reach. `None` = a zero-strength well: it frames and anchors but never pulls |
 
-```ron
-SpawnScenarioObject((
-    base: (id: "patrol_anchor", name: "Patrol Anchor", position: (0.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Anchor((
-        body_radius: 800.0,
-        mass: Some(30000.0),
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = {
+    id = "patrol_anchor",
+    name = "Patrol Anchor",
+    position = (0, 0, 0),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = anchor(body_radius = 800, mass = 30000),
+)
 ```
 
 An anchor is indestructible (there is nothing to hit) and static; it never
 fires destruction events.
 
 ## Asteroid
+
+In `.nova`, `spawn_asteroid` names both a placed object (`id`) and an
+asteroid blueprint (`asteroid`). An `OnAsteroidMined` filter for
+`asteroid(id = mod/blueprint)` matches the blueprint, not the placed name.
+
+A `.nova` asteroid declares only its `kind`. Its `texture` and
+`destroy_sound` come from a RON `AsteroidPresentation` with the same id:
+
+```ron
+AsteroidPresentation((
+    id: "my_mod/iron_rock",
+    texture: "dep://base/textures/asteroid.png",
+    destroy_sound: Some("dep://base/sounds/destroy_rock.wav"),
+)),
+```
+
+It resolves in dependency order like a
+[section presentation](../sections/#nova-sections), and the same faults with
+`asteroid` in the code refuse the mod at lint and at load:
+`missing_asteroid_presentation`, `orphan_asteroid_presentation`,
+`duplicate_asteroid_presentation`, `foreign_asteroid_presentation` and
+`asteroid_presentation_collision`.
 
 A noise-generated destructible rock. `radius` drives the mesh, collider
 and radar signature together. Every asteroid can be carved and
@@ -64,25 +88,33 @@ always FEELS one it is near. A body that must last the whole scenario is a
 
 | field | type | default | meaning |
 |---|---|---|---|
+| `design` | string | required | the `.nova` asteroid this rock is, such as `"base/rock"`. Its global `OnAsteroidMined` handlers pay a cut (see [asteroid drops](../cargo/#asteroid-drops)) and match `filter asteroid(id = ..)`. A design that no `.nova` file declares is a `content lint` error and refuses the start |
 | `radius` | number | required | nominal radius in meters, and the rock's DURABILITY - see below. The true mesh extent reaches up to 6x this (matters for [`min_separation`](../actions/#scatterobjects)) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a rock with no velocity inside a well's reach falls in like anything else |
 | `texture` | asset ref | required | `dep://base/textures/asteroid.png` selects the stock look. Other keys keep their authored image; `"plain"` always samples the image. |
-| `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). There is no default and no fallback |
-| `destroy_sound` | `Option` asset ref | `None` | played on destruction (`Some("dep://base/sounds/destroy_rock.wav")`); omitted = silent |
+| `kind` | string | required | the rock's KIND: `"rock"`, `"metal"`, `"ice"`, `"carbon"` or `"plain"`. It decides how the rock LOOKS - see [below](#what-a-rock-is-made-of). It must be the kind its `design` declares. There is no default and no fallback |
+| `destroy_sound` | `Option` asset ref | `None` | played on destruction (`"dep://base/sounds/destroy_rock.wav"`); omitted = silent |
 | `lock_signature` | `Option` number | `None` | radar signature override, meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = 100 m plus half the rock's TRUE geometric radius (the meshed extent, not the nominal `radius` above), so a pebble is a close-range contact and a belt body a landmark. Lock range is thirty times the signature. Separately, and whatever the signature says, EVERY asteroid blocks radar: nothing behind it can be locked or detected while it is on the line - see [line of sight](#radar-line-of-sight) |
 | `seed` | `Option` number | `None` | silhouette seed. `Some` pins the generated shape (and the derived geometric extent) across runs; `None` derives one from the object's own `id`, so a rock differs from its neighbours but keeps its shape on every load. [`ScatterObjects`](../actions/#scatterobjects) fills it deterministically from its own seed |
 
-```ron
-SpawnScenarioObject((
-    base: (id: "boulder", name: "Boulder", position: (2500.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Asteroid((
-        radius: 200.0,
-        initial_velocity: (0.0, 0.0, 0.0),
-        texture: "dep://base/textures/asteroid.png",
-        kind: "rock",
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "boulder", name = "Boulder", position = (2500, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = asteroid(
+    design = "base/rock",
+    radius = 200,
+    initial_velocity = (0, 0, 0),
+    texture = "dep://base/textures/asteroid.png",
+    kind = "rock",
+  ),
+)
 ```
+
+The base game declares `base/rock`, `base/metal`, `base/ice` and
+`base/carbon`, each paying one ore of its kind per cut corner, and the barren
+`base/plain`. The first four are the base manifest's `rock_designs`: the rocks
+the open world generates and the editor places (see
+[Base content](../base-content/)).
 
 ### What a rock is made of
 
@@ -111,11 +143,12 @@ does not get to be a shrug.
 
 **Migrating an older file:** the field was called `material:` in 0.13.x - rename
 it to `kind:`, and nothing else about it changed. A file written for 0.12.0 or
-earlier has no such line at all and needs one on every `Asteroid((..))`;
+earlier has no such line at all and needs one on every `asteroid(..)`;
 `kind: "rock"` is what those files were drawn as, so it is the mechanical
 migration, and picking a kind per rock is the point of the field. A field
-scattered by [`ScatterObjects`](../actions/#scatterobjects) states its kinds
-once, in `asteroid_kinds`, and the scatter writes them into every copy.
+scattered by [`ScatterObjects`](../actions/#scatterobjects) states its designs
+and kinds once, in `asteroid_designs`, and the scatter writes them into every
+copy.
 
 A normal asteroid has no health pool. Hits remove signed geometry and severed
 pieces become debris. When no viable connected solid remains, destruction fires
@@ -137,10 +170,10 @@ than the nominal figure - the noise silhouette reaches several times the
 authored radius, and that swell is the solid the guns have to chew.
 
 Author the size you want the fight to take. The shipped tutorial targets are
-`radius: 2.5` and `3.0` for exactly this reason: small size, not hidden health,
+`radius = 2.5` and `3` for exactly this reason: small size, not hidden health,
 is what keeps a target brief now that there is no `health` field to turn down.
 
-<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.content.ron (:409, :424). -->
+<!-- Numbers verified against crates/nova_gameplay/src/integrity/carve.rs (DAMAGE_PER_UNIT_VOLUME 8.0 per cubic world unit :83, mark_radius :264-277) and crates/nova_authoring/src/base_content/sections/turret.rs (KINETIC_PDC_BULLET_DAMAGE 4.0, GATLING_FIRE_RATE 100.0). Tutorial radii from assets/mods/example/example.nova (:229, :244). -->
 
 ## Planet
 
@@ -166,19 +199,14 @@ is required, and a blank one is a `content lint` error and refuses the load.
 | `seed` | number | required | which world of that type: the biome in every band, the cap latitude, the palette tint and the terrain itself. Required on purpose - a landmark cannot be a body the engine picked for you |
 | `mass` | number | required | well STRENGTH, exactly as on an [anchor](#anchor): `mass = (soi / 20)^2` for an `soi` in meters. REQUIRED: every planet is a static gravity well, at any radius - there is no size threshold and no default to fall back to |
 | `relief` | `Option` number | `None` | how far the highest ground stands above the mean radius, in meters. `None` = the type's own (2% of the radius on a hazy greenhouse, 6% on a volcanic world). Must be positive and smaller than the radius |
-| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `Temperate`, the lava level on `Volcanic`, and the terrain floor on other types. `Some(0.0)` drains the sea or removes the floor. `None` keeps the type's own treatment |
+| `sea_level` | `Option` number | `None` | height of the flat surface as a fraction from 0 to 1. A positive value sets the water level on `Temperate`, the lava level on `Volcanic`, and the terrain floor on other types. `0` drains the sea or removes the floor. `None` keeps the type's own treatment |
 | `lock_signature` | `Option` number | `None` | radar signature override in meters, finite and above zero (any other value is a `content lint` error and refuses the load); `None` = ten times the outer surface radius (`radius * (1 + relief)`), which makes any world a landmark from anywhere a scanner reaches. A planet also blocks radar over its whole sphere - the largest piece of cover you can place - see [line of sight](#radar-line-of-sight) |
 
-```ron
-SpawnScenarioObject((
-    base: (id: "planetoid", name: "Planetoid", position: (2500.0, 0.0, 0.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Planet((
-        planet_type: DustWorld,
-        radius: 950.0,
-        seed: 7,
-        mass: 27000.0,
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "planetoid", name = "Planetoid", position = (2500, 0, 0), rotation = (0, 0, 0, 1) },
+  kind = planet(radius = 950, planet_type = dust_world, seed = 7, mass = 27000),
+)
 ```
 
 ### Sizing a planet
@@ -222,21 +250,19 @@ id or authored inline.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | design source | required | `Prototype(id: "interceptor")` names a [ship design](../ships/) by id, with this spawn's own `section_patches` over it; `Inline((..))` carries a one-off design (below) |
+| `design` | design source | required | `prototype(id = "base/interceptor")` names a [ship design](../ships/) by id, with this spawn's own `section_patches` over it; `inline(..)` carries a one-off design (below) |
 | `controller` | controller | required | who flies it (below) |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second, `(x, y, z)`. `(0.0, 0.0, 0.0)` is an authored stationary start, not immunity to gravity - a ship with no velocity inside a well's reach falls in like anything else |
-| `allegiance` | `Option` side | `None` | side override, strict RON `Some(Neutral)`. Omitted = the controller default: Player ships fight for the player, AI ships are hostile |
+| `allegiance` | `Option` side | `None` | side override, such as `neutral`. Omitted = the controller default: Player ships fight for the player, AI ships are hostile |
 | `capabilities` | capability set | all on | what this spawn is PERMITTED to do (below). Omit it for a ship that can do everything |
 | `inventory` | stock | required | what the ship carries at spawn (below) |
 | `lootable` | bool | required | `true` lets a ship docked to this one Take from its inventory although it was never neutralized: a derelict. `false` allows Take only once it is neutralized. Give is always allowed |
 | `credits` | whole number | required | the credits the ship holds at spawn. A docked player Buys from and Sells to any ship that is neither neutralized nor lootable, paid from these real credits. Base content gives a live ship `2000` and a derelict `0` |
 
-`design: Inline((..))` carries the same fields a [ship design](../ships/) does
-- `sections`, `integrity`, `presentation`. Author one for a genuine one-off (a
-scripted battery that is a single torpedo tube); anything a second scenario
-would spawn belongs in the ship catalog. An inline design takes no
-`section_patches`: it is already this spawn's own, so anything a patch would
-say it can simply say.
+`design = inline(..)` carries the section list and required `voice` for a
+[one-off hull](../ships/#one-off-designs). It takes no `section_patches`.
+The optional `look` goes on the spawn, not the design. Omit it for a bare
+hull, or set `look = { style = "base/armoured" }` next to `design`.
 
 ### Capabilities
 
@@ -255,15 +281,15 @@ permissions.
 | `point_defense_enabled` | `true` | the turrets engaging incoming ordnance on their own |
 | `dock_enabled` | `true` | DOCK: clamping the hull to the ship it has locked, port to port |
 
-```ron
+```nova
 // A cadet trainer: guns on the mount, nothing else handed over yet.
-capabilities: (
-    stop_enabled: false,
-    goto_enabled: false,
-    orbit_enabled: false,
-    lock_enabled: false,
-    rcs_enabled: false,
-),
+capabilities = {
+  stop_enabled = false,
+  goto_enabled = false,
+  orbit_enabled = false,
+  lock_enabled = false,
+  rcs_enabled = false,
+},
 ```
 
 Runtime mirror: the
@@ -274,7 +300,7 @@ spawn only; it has no runtime action yet.
 ### Inventory
 
 What the ship carries at spawn: a map from item id to stack count, with
-quoted keys (`inventory: {"HullPlate": 8}`; a bare key fails to load). The
+quoted keys (`inventory: {"base/HullPlate": 8}`; a bare key fails to load). The
 field is required; write `inventory: {}` for no cargo. A count of `0` or
 the same item listed twice fails lint and load. An item id no loaded mod
 defines fails lint, then load. The design sets the cargo: 100 kg per
@@ -295,31 +321,22 @@ saved: stock and credits return to their authored values when the scenario loads
 
 The table below is the base catalog; a mod adds its own items under its own
 ids, and any ship's stock, a canister or a trade may carry them the same way.
-The base game must define all fourteen ids below, each in its category:
-`HullPlate` feeds a repair, the ammunition a weapon's reload, the ores mining
-yield, generated ships draw `Rations` and `Frame`, a supply job that asks
-for `Medkit` reads as a rescue, and refurbishment charges the four parts.
-Each of the four parts also keeps a recipe, and its price is derived from
-that recipe. A dependent mod may
-replace one with its own mass and prices, never another category; a mod item
-of its own is generic authored stock. See [Content files](../mod-files/#content-files).
+The base content references these items in repair rules, weapon ammo fields,
+[asteroid cargo tables](../cargo/), recipes, or stock tables. A dependent mod
+may replace the definitions. See [Content files](../mod-files/#content-files).
 
 | Item | Mass | Category | Lot | Ask | Bid |
 | --- | --- | --- | --- | --- | --- |
-| `HullPlate` | 10 kg | Repair | 1 | 40 | 30 |
-| `PdcRound` | 0.2 kg | Ammo | 100 | 10 | 7 |
-| `RailSlug` | 20 kg | Ammo | 1 | 40 | 30 |
-| `Torpedo` | 150 kg | Ammo | 1 | 400 | 300 |
-| `StoneOre` | 10 kg | Raw | 1 | 4 | 3 |
-| `IronOre` | 10 kg | Raw | 1 | 16 | 12 |
-| `WaterIce` | 10 kg | Raw | 1 | 12 | 9 |
-| `CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
-| `Rations` | 2 kg | Food | 1 | 8 | 6 |
-| `Medkit` | 2 kg | Repair | 1 | 60 | 45 |
-| `Frame` | 30 kg | Parts | 1 | 100 | 75 |
-| `Panel` | 30 kg | Parts | 1 | 84 | 63 |
-| `Mechanism` | 40 kg | Parts | 1 | 124 | 93 |
-| `Nozzle` | 50 kg | Parts | 1 | 95 | 71 |
+| `base/HullPlate` | 10 kg | Repair | 1 | 40 | 30 |
+| `base/PdcRound` | 0.2 kg | Ammo | 100 | 10 | 7 |
+| `base/RailSlug` | 20 kg | Ammo | 1 | 40 | 30 |
+| `base/Torpedo` | 150 kg | Ammo | 1 | 400 | 300 |
+| `base/StoneOre` | 10 kg | Raw | 1 | 4 | 3 |
+| `base/IronOre` | 10 kg | Raw | 1 | 16 | 12 |
+| `base/WaterIce` | 10 kg | Raw | 1 | 12 | 9 |
+| `base/CarbonOre` | 10 kg | Raw | 1 | 8 | 6 |
+| `base/Rations` | 2 kg | Food | 1 | 8 | 6 |
+| `base/Medkit` | 2 kg | Medical | 1 | 60 | 45 |
 
 Ask and Bid are credits for one lot of items, the same on every ship. A
 trade of a count that is not a whole lot pays its share, rounded up for a
@@ -338,23 +355,23 @@ see [Recipes](../mod-files/#recipes) for the format.
 
 | Item | Mass | Category | Ask | Bid | Made by |
 | --- | --- | --- | --- | --- | --- |
-| `IronPlate` | 16 kg | Material | 40 | 30 | 2 `IronOre`, T1 |
-| `Graphite` | 16 kg | Material | 20 | 15 | 2 `CarbonOre`, T1 |
-| `Water` | 10 kg | Material | 15 | 11 | 1 `WaterIce`, T1 |
-| `Ceramic` | 20 kg | Material | 28 | 21 | 2 `StoneOre`, 1 `Water`, T1 |
-| `Silicon` | 12 kg | Material | 35 | 26 | 2 `StoneOre`, 1 `Graphite`, T1 |
-| `Steel` | 40 kg | Material | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T2 |
-| `CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `Graphite`, T3 |
-| `Frame` | 30 kg | Parts | 100 | 75 | 2 `IronPlate`, T1 |
-| `Panel` | 30 kg | Parts | 84 | 63 | 1 `IronPlate`, 1 `Ceramic`, T1 |
-| `Mechanism` | 40 kg | Parts | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T1 |
-| `Circuit` | 10 kg | Parts | 94 | 70 | 1 `Silicon`, 1 `IronPlate`, T1 |
-| `Nozzle` | 50 kg | Parts | 95 | 71 | 2 `Ceramic`, 1 `Graphite`, T1 |
-| `Capacitor` | 40 kg | Parts | 84 | 63 | 2 `Graphite`, 1 `Ceramic`, T1 |
-| `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, T2 |
-| `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, T3 |
+| `base/IronPlate` | 16 kg | Material | 40 | 30 | 2 `base/IronOre`, T1 |
+| `base/Graphite` | 16 kg | Material | 20 | 15 | 2 `base/CarbonOre`, T1 |
+| `base/Water` | 10 kg | Material | 15 | 11 | 1 `base/WaterIce`, T1 |
+| `base/Ceramic` | 20 kg | Material | 28 | 21 | 2 `base/StoneOre`, 1 `base/Water`, T1 |
+| `base/Silicon` | 12 kg | Material | 35 | 26 | 2 `base/StoneOre`, 1 `base/Graphite`, T1 |
+| `base/Steel` | 40 kg | Material | 124 | 93 | 2 `base/IronPlate`, 1 `base/Graphite`, T2 |
+| `base/CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `base/Graphite`, T3 |
+| `base/Frame` | 30 kg | Parts | 100 | 75 | 2 `base/IronPlate`, T1 |
+| `base/Panel` | 30 kg | Parts | 84 | 63 | 1 `base/IronPlate`, 1 `base/Ceramic`, T1 |
+| `base/Mechanism` | 40 kg | Parts | 124 | 93 | 2 `base/IronPlate`, 1 `base/Graphite`, T1 |
+| `base/Circuit` | 10 kg | Parts | 94 | 70 | 1 `base/Silicon`, 1 `base/IronPlate`, T1 |
+| `base/Nozzle` | 50 kg | Parts | 95 | 71 | 2 `base/Ceramic`, 1 `base/Graphite`, T1 |
+| `base/Capacitor` | 40 kg | Parts | 84 | 63 | 2 `base/Graphite`, 1 `base/Ceramic`, T1 |
+| `base/ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `base/Steel`, 1 `base/Ceramic`, T2 |
+| `base/Composite` | 60 kg | Parts | 342 | 256 | 2 `base/CarbonFibre`, 1 `base/Steel`, T3 |
 
-A generated station stocks the `Material` and `Parts` items whose recipe tier
+A generated station stocks the `Material` and `Parts` items whose recipe
 its advancement reaches, see [Craft](../stations/#craft).
 
 Base ships one [consumable](../mod-files/#consumables) item. It is not a
@@ -362,7 +379,7 @@ role id: a mod may replace it, or replace its consumable. It has a lot of 1.
 
 | Item | Mass | Category | Ask | Bid | Use |
 | --- | --- | --- | --- | --- | --- |
-| `RepairKit` | 20 kg | Repair | 120 | 90 | `Repair`, the Inventory **Use** button |
+| `base/RepairKit` | 20 kg | Repair | 120 | 90 | `Repair`, the Inventory **Use** button |
 
 Base ships one `Contraband` item. It is not a role id either: a mod may add
 its own `Contraband` items, and a lawful market refuses every one the same
@@ -370,7 +387,7 @@ way.
 
 | Item | Mass | Category | Ask | Bid |
 | --- | --- | --- | --- | --- |
-| `UnmarkedCores` | 10 kg | Contraband | 300 | 240 |
+| `base/UnmarkedCores` | 10 kg | Contraband | 300 | 240 |
 
 The market of a living generated station of a lawful civilization does not
 buy or sell a `Contraband` item; the station still docks the ship that
@@ -379,19 +396,17 @@ any other item. No station stocks one and no job board asks for one. The
 `base/salvage_broker` profile sells them, and an intact generated scavenger
 carries one unit in half of them.
 
-`PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
-round's damage type, not the item. `Torpedo` feeds every torpedo bay type,
+`base/PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
+round's damage type, not the item. `base/Torpedo` feeds every torpedo bay type,
 Serpent, Lance and Dart alike - the bay decides the flight.
 
-```ron
+```nova
 // The open world's derelict: nobody aboard, free to loot.
-controller: None,
-allegiance: Some(Neutral),
-inventory: {
-    "HullPlate": 8,
-},
-lootable: true,
-credits: 0,
+controller = none,
+allegiance = neutral,
+inventory = { "base/HullPlate" = 8 },
+lootable = true,
+credits = 0,
 ```
 
 <!-- Fields: crates/nova_scenario/src/objects/spaceship.rs (`SpaceshipConfig::inventory`,
@@ -424,80 +439,67 @@ is a lint error, and so is a patch that argues with the section's kind.
 
 An abbreviated player ship:
 
-```ron
-SpawnScenarioObject((
-    base: (
-        id: "player_spaceship",
-        name: "Player Ship",
-        position: (0.0, 0.0, 0.0),
-        rotation: (0.0, 0.0, 0.0, 1.0),
+```nova
+spawn_scenario_object(
+  base = {
+    id = "player_spaceship",
+    name = "Player Ship",
+    position = (0, 0, 0),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = spaceship(
+    // The shipped interceptor, by id, with this spawn's own flight
+    // computer hardened; every other interceptor is untouched.
+    design = prototype(
+      id = "base/interceptor",
+      section_patches = { bridge = { config = { health = 500 } } },
     ),
-    kind: Spaceship((
-        controller: Player((
-            input_mapping: {
-                "pdc_port": [Mouse(Left)],
-            },
-        )),
-        initial_velocity: (0.0, 0.0, 0.0),
-        // The shipped interceptor, by id, with this spawn's own flight
-        // computer hardened; every other interceptor is untouched.
-        design: Prototype(
-            id: "interceptor",
-            section_patches: {
-                "bridge": (config: (health: Some(500.0))),
-            },
-        ),
-        inventory: {},
-        lootable: false,
-        credits: 2000,
-    )),
-)),
+    controller = player(input_mapping = { pdc_port = [mouse(left)] }),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 ```
 
 A one-off design, authored inline:
 
-```ron
-kind: Spaceship((
-    controller: None,
-    initial_velocity: (0.0, 0.0, 0.0),
-    design: Inline((
-        sections: [
-            (
-                id: "bay",
-                position: (0.0, 0.0, 0.0),
-                rotation: (0.0, 0.0, 0.0, 1.0),
-                source: Prototype(id: "torpedo_section"),
-            ),
-        ],
-    )),
-    inventory: {},
-    lootable: false,
-    credits: 2000,
-)),
+```nova
+kind = spaceship(
+  design = inline(
+    sections = [
+      {
+        id = "bay",
+        position = (0, 0, 0),
+        rotation = (0, 0, 0, 1),
+        source = prototype(id = "base/torpedo_section"),
+      },
+    ],
+    voice = { warn_hull_fraction = 0.0 },
+  ),
+  controller = none,
+  initial_velocity = (0, 0, 0),
+  inventory = {},
+  lootable = false,
+  credits = 2000,
+),
 ```
 
 An abbreviated AI ship:
 
-```ron
-SpawnScenarioObject((
-    base: (
-        id: "raider_1",
-        name: "Picket",
-        position: (0.0, 0.0, -3000.0),
-        rotation: (0.0, 0.0, 0.0, 1.0),
-    ),
-    kind: Spaceship((
-        controller: AI((
-            patrol: [(0.0, 0.0, -3000.0), (800.0, 0.0, -2200.0)],
-            engage_delay: Some(8.0),
-        )),
-        initial_velocity: (0.0, 0.0, 0.0),
-        design: Prototype(id: "patrol_picket"),
-        inventory: {},
-        lootable: false,
-        credits: 2000,
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "raider_1", name = "Picket", position = (0, 0, -3000), rotation = (0, 0, 0, 1) },
+  kind = spaceship(
+    design = prototype(id = "base/patrol_picket"),
+    controller = ai(patrol = [(0, 0, -3000), (800, 0, -2200)], engage_delay = 8),
+    initial_velocity = (0, 0, 0),
+    inventory = {},
+    lootable = false,
+    credits = 2000,
+  ),
+)
 ```
 
 A ship id nothing authored spawns an empty root and logs an error rather than
@@ -508,16 +510,19 @@ crashing, so a missing dependency is visible instead of fatal.
 | variant | meaning |
 |---|---|
 | `None` | nobody drives; the ship station-keeps |
-| `Player((..))` | human-driven |
+| `player(..)` | human-driven |
 | `AI((..))` | bot-driven |
 
-`Player((..))` fields:
+`player(..)` fields:
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `input_mapping` | map | `{}` | per-SECTION bindings, keyed by section id: `{ "turret_port": [ Mouse(Left) ] }`. Values are `Keyboard(<KeyCode>)` / `Mouse(<MouseButton>)` / `Gamepad(<GamepadButton>)` - modifier-free buttons only. Every `Mining` section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship |
+| `input_mapping` | map | `{}` | per-SECTION bindings, keyed by section id: `{ "turret_port": [ mouse(left) ] }`. Values are `keyboard(<key_code>)` / `mouse(<mouse_button>)` / `gamepad(<gamepad_button>)` - modifier-free buttons only. Every `Mining` section on the ship needs its own non-empty entry, and no two of them may share a button: lint and load refuse the ship |
 
-`Player((..))` is STRICT: a key that is not in that table is a load error
+A `.nova` `spawn_ship` with `controller = player` assigns the standard
+weapon and mining bindings to the blueprint's sections.
+
+`player(..)` is STRICT: a key that is not in that table is a load error
 naming the key, not a key quietly dropped.
 
 `AI((..))` fields:
@@ -526,18 +531,18 @@ naming the key, not a key quietly dropped.
 |---|---|---|---|
 | `patrol` | list of 3-tuples | `[]` | waypoint loop in world METERS while nothing hostile is detected; empty = station-keep. The autopilot routes every GOTO/GotoPos leg this ship flies - patrol legs and helm orders alike - around a solid body, ship, station or wreck blocking it; the clearance is the body's geometric radius (a hull's live envelope) plus this ship's own live hull radius plus `avoid_margin`, so routes need not measure every rock. Nav beacons are never obstacles, so a route can be its own beacons; nor are the leg's target, hulls docked to it, this ship's leader or its escorts |
 | `patrol_stops` | list of numbers | `[]` | seconds this ship station-keeps at each `patrol` waypoint on arrival, before flying the next leg, in waypoint order; `[]` = no stops. A list of another length than `patrol`, or a stop that is negative or not finite, is a lint error and a spawn panic |
-| `orbit` | `Option` well target | `None` | gravity well to orbit passively: `Some(Authored("planetoid"))` names a well this scenario spawned (a dangling id is a lint Error), `Some(NearestToShip)` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the orbit engages, else the nearest, and picks again when the ship comes back from a fight. With no match the ship drifts and tries again until one loads. Precedence: orbit > patrol > idle |
-| `sensor_range` | `Option` number | `None` | scanner-reach override in meters: how far this ship can hear anything at all, instead of the default 20,000 m. It is a CEILING over the [signature model](../../wiki/targeting-radar/#lock-ranges), not a replacement for it - a target is seen inside `min(this, its own signature x 30)` - so authoring it wide does not make a quiet target loud. `Some(0.0)` is a ship that sees nothing (a decoy, a derelict that must never react), and so is any hull whose last flight computer is dead, whatever is authored here. Not `engage_range`: this decides whether the ship CAN see something, that one decides whether it leaves its routine for it |
+| `orbit` | `Option` well target | `None` | gravity well to orbit passively: `authored("planetoid")` names a well this scenario spawned (a dangling id is a lint Error), `nearest_to_ship` takes, among loaded wells with a stable ring, the one whose gravity owns the ship when the orbit engages, else the nearest, and picks again when the ship comes back from a fight. With no match the ship drifts and tries again until one loads. Precedence: orbit > patrol > idle |
+| `sensor_range` | `Option` number | `None` | scanner-reach override in meters: how far this ship can hear anything at all, instead of the default 20,000 m. It is a CEILING over the [signature model](../../wiki/targeting-radar/#lock-ranges), not a replacement for it - a target is seen inside `min(this, its own signature x 30)` - so authoring it wide does not make a quiet target loud. `0` is a ship that sees nothing (a decoy, a derelict that must never react), and so is any hull whose last flight computer is dead, whatever is authored here. Not `engage_range`: this decides whether the ship CAN see something, that one decides whether it leaves its routine for it |
 | `engage_range` | `Option` number | `None` | hostile-detection override in meters: a passive ship leaves its routine for a hostile inside this range instead of the default 4,000 m. Wide = a long-watch emplacement that wakes for targets nothing else detects; short = a ship that ignores a nearby brawl. Range is the CEILING, not the guarantee: detection is line-of-sight gated, so a wide emplacement parked behind a planetoid never wakes - see [line of sight](#radar-line-of-sight) |
-| `standoff_clearance` | `Option` number | `None` | combat standoff override in meters: the clear space this ship wants between its own hull and its target's while it fights, instead of the default 1,000 m. A FACE distance - the engine adds both ships' live hull radii to it - so the same number means the same thing whether the fight is two skiffs or two carriers. Author what a player should SEE between the two skins. `Some(0.0)` is legal and closes until the hulls meet: a boarder, a rammer. Not where the guns open, which is the weapon's own reach, and not `arrival_standoff`, which is navigation |
+| `standoff_clearance` | `Option` number | `None` | combat standoff override in meters: the clear space this ship wants between its own hull and its target's while it fights, instead of the default 1,000 m. A FACE distance - the engine adds both ships' live hull radii to it - so the same number means the same thing whether the fight is two skiffs or two carriers. Author what a player should SEE between the two skins. `0` is legal and closes until the hulls meet: a boarder, a rammer. Not where the guns open, which is the weapon's own reach, and not `arrival_standoff`, which is navigation |
 | `pd_range` | `Option` number | `None` | point-defense override in meters: the guns hold fire until an inbound hostile torpedo is inside this range instead of the default 1,500 m. Short = staged close-in intercepts; past the turret's ~1,800 m reach it just wastes the opening shots |
 | `waypoint_slack` | `Option` number | `None` | patrol arrival slack override in meters on top of where the leg comes to rest (hull + arrival standoff); the default is 250 m. Small = the ship turns onto the next leg closer to each waypoint. The gate is measured from the same point the leg parks, so the slack has only the arrival's own terminal drift left to cover - author small, not zero |
-| `avoid_margin` | `Option` number | `None` | avoidance margin override in meters, applied to every GOTO/GotoPos leg this ship's autopilot flies (patrol, helm orders, player GOTO): the daylight this ship wants between its own hull and a sized body's or another hull's, instead of the default 200 m. A FACE distance - the engine adds this ship's live hull radius - so the same number is the same visible gap for a skiff and for a carrier. `Some(0.0)` is legal and passes on the hull's own skin: a miner who knows the belt |
-| `arrival_standoff` | `Option` number | `None` | the navigation margin in meters between this ship's own hull and a GOTO goal's surface, instead of the engine's default 500 m. `Some(0.0)` is legal and parks the hull's face on the mark. Pair a small margin with a small `waypoint_slack` so a nav ship visibly REACHES its marks (the patrol turns at `hull + margin + slack`) |
+| `avoid_margin` | `Option` number | `None` | avoidance margin override in meters, applied to every GOTO/GotoPos leg this ship's autopilot flies (patrol, helm orders, player GOTO): the daylight this ship wants between its own hull and a sized body's or another hull's, instead of the default 200 m. A FACE distance - the engine adds this ship's live hull radius - so the same number is the same visible gap for a skiff and for a carrier. `0` is legal and passes on the hull's own skin: a miner who knows the belt |
+| `arrival_standoff` | `Option` number | `None` | the navigation margin in meters between this ship's own hull and a GOTO goal's surface, instead of the engine's default 500 m. `0` is legal and parks the hull's face on the mark. Pair a small margin with a small `waypoint_slack` so a nav ship visibly REACHES its marks (the patrol turns at `hull + margin + slack`) |
 | `leash` | `Option` number | `None` | territorial tether radius in meters; combat breaks off beyond it; `None` = chases freely |
 | `engage_delay` | `Option` number | `None` | arrival grace in seconds: flies its passive routine and refuses to engage until it elapses; being SHOT ends the grace instantly and permanently. The telegraphed-arrival tool |
 | `non_combatant` | bool | `false` | this ARMED ship flies itself but never fights: it patrols, orbits, avoids and station-keeps as any AI ship does, and never acquires a target or pulls a trigger |
-| `order_interruption` | `Option` policy | `None` | when a scenario [helm order](../actions/#helm-orders) may be broken off to fight: `Some(OnHostileContact)` while a hostile is acquired, `Some(OnDamage)` while it is being shot. Omitted = never - the order runs to its end |
+| `order_interruption` | `Option` policy | `None` | when a scenario [helm order](../actions/#helm-orders) may be broken off to fight: `on_hostile_contact` while a hostile is acquired, `on_damage` while it is being shot. Omitted = never - the order runs to its end |
 
 An UNARMED AI ship (no turret or torpedo section) is automatically a
 NON-COMBATANT: it flies its routine and never acquires, chases or shoots -
@@ -578,18 +583,18 @@ Each entry places one section in continuous ship-root space:
 | `id` | string | required | scenario-local section id; keys `input_mapping` (shipped hulls name their specials, such as `"pdc_forward_port"`) |
 | `position` | 3-tuple | required | continuous offset from the ship root, in BUILD CELLS (one cell is 10 m) - the one authored position that is not metric |
 | `rotation` | 4-tuple | required | rotation relative to the root; structural link points rotate with the section |
-| `source` | source | required | `Prototype(id: "<id>")` - a [catalog id](../base-content/#section-prototypes), the compact reusable form, with an optional `patch` over it - or `Inline((..))` with a full section config ([Ship sections for mods](../sections/)) |
+| `source` | source | required | `prototype(id = "<id>")` - a [catalog id](../base-content/#section-prototypes), the compact reusable form, with an optional `patch` over it - or `inline(..)` with a full section config ([Ship sections for mods](../sections/)) |
 
 A `Prototype` reference may carry a `patch`: a typed, curated delta over the
 section it resolves to. An omitted field INHERITS the prototype's value,
-`Some(value)` replaces it, and for a nullable field `Some(None)` clears it. An
+`value` replaces it, and for a nullable field `none` clears it. An
 `Inline` source takes no patch - it is the config, so anything a patch would
 say it simply says.
 
 | field | type | default | meaning |
 |---|---|---|---|
 | `health` | `Option` number | inherit | the section's starting integrity (current and max) |
-| `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `Turret((..))`, `Torpedo((..))`, `Railgun((..))`, `Thruster((..))`, `Controller((..))`, `Hull(())`. A kind that argues with the prototype is a lint error |
+| `kind` | `Option` kind patch | inherit | the kind-specific delta, tagged with the section's own kind: `turret(..)`, `torpedo(..)`, `railgun(..)`, `thruster(..)`, `controller(..)`, `hull()`. A kind that argues with the prototype is a lint error |
 
 What each kind patch reaches:
 
@@ -614,20 +619,24 @@ the part reaches every ship that did not tune the field. A gun with more than
 one barrel shows a group of rows per muzzle id, which is what `muzzles` is
 keyed by. An edit no patch can say falls back to an `Inline` copy.
 
-```ron
+```nova
 // A catalog mount that carries one dry magazine on this build.
-(id: "turret_port", position: (1.2, 0.7, 0.5), rotation: (0.0, 0.0, 0.0, 1.0),
- source: Prototype(
-     id: "pdc_kinetic_turret_section",
-     patch: (
-         health: Some(90.0),
-         kind: Some(Turret((
-             ammunition: Some(Limited(200)),
-             reload: Some(Disabled),
-             muzzles: { "main": (fire_rate: Some(80.0)) },
-         ))),
-     ),
- )),
+{
+  id = "turret_port",
+  position = (1.2, 0.7, 0.5),
+  rotation = (0, 0, 0, 1),
+  source = prototype(
+    id = "base/pdc_kinetic_turret_section",
+    patch = {
+      health = 90,
+      kind = turret(
+        ammunition = limited(200),
+        reload = disabled,
+        muzzles = { main = { fire_rate = 80 } },
+      ),
+    },
+  ),
+},
 ```
 
 Ship structure is linted from authoritative link-point mates. A multi-section
@@ -646,26 +655,36 @@ it lives, point defense.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `design` | source | required | `Prototype("<id>")` names a [station design](../stations/) by id; an id no loaded content declares fails at lint and at load. `Inline((..))` carries the station's `design` fields whole, linted as a `Station` item |
+| `design` | source | required | `prototype("<id>")` names a [station design](../stations/) by id; an id no loaded content declares fails at lint and at load. `inline(..)` carries the station's `design` fields whole, linted as a `Station` item |
+| `advancement` | number | required | the station's advancement, in [0, 1]. Its tier and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](../stations/#craft)). A generated station takes its civilization's advancement |
+| `inventory` | stock | required | what the hull's own cargo opens with, in the [stock format](#inventory). It must fit the hull's cargo (100 kg per hull section) and list only priced items |
+| `credits` | whole number | required | the credits the station trades with at spawn |
 | `allegiance` | side | required | which side the station is on: `Player`, `Enemy` or `Neutral`. Player and Enemy stations fire on hostile sides; a Neutral station fires only back at a side that hit it |
 | `derelict` | bool | required | `true` spawns a dead station: its systems inactive, its cargo open to Take |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second. It must define the station's post (see [How a station behaves](../stations/#how-a-station-behaves)): in a planet's or anchor's well the circular orbit speed on the tangent, `station_orbit_velocity`, within 5 percent; out of every well `(0.0, 0.0, 0.0)`. Anything else fails at lint and at load. The well must be up when the station spawns, in the same event or an earlier one: the lint checks the whole script and does not order triggers, so a station spawned before its planet passes the lint and fails at load |
 
-The cargo opens with the design's `stock` and the design's `credits`; the
-storage opens empty. A station takes no `controller`, `capabilities`,
-`inventory`, `lootable` or `credits` of its own: those are the design's, or
-fixed by what a station is.
+The cargo opens with the spawn's `inventory` and `credits`; the storage opens
+empty. A station takes no `controller`, `capabilities` or `lootable`: those
+are fixed by what a station is.
 
-```ron
-SpawnScenarioObject((
-    base: (id: "waystation", name: "WAYSTATION", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Station((
-        design: Prototype("block_waystation"),
-        allegiance: Neutral,
-        derelict: false,
-        initial_velocity: (0.0, 0.0, 0.0),
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = {
+    id = "waystation",
+    name = "WAYSTATION",
+    position = (0, 0, -1500),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = station(
+    design = prototype("base/block_waystation"),
+    advancement = 0.25,
+    inventory = { "base/HullPlate" = 8, "base/Rations" = 20 },
+    credits = 5000,
+    allegiance = neutral,
+    derelict = false,
+    initial_velocity = (0, 0, 0),
+  ),
+)
 ```
 
 ## Beacon
@@ -677,20 +696,20 @@ live distance, edge-clamped direction cue).
 |---|---|---|---|
 | `label` | string | required | HUD chip text ("BEACON 1") |
 | `radius` | number | required | visual orb radius, meters |
-| `color` | color | required | orb + emissive tint, tagged: `Srgba((red: 0.3, green: 0.9, blue: 1.0, alpha: 1.0))` |
+| `color` | color | required | orb + emissive tint, tagged: `srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1)` |
 | `area_radius` | `Option` number | `None` | when set, the beacon IS its own trigger area of this radius in meters - [`OnEnter`](../events/#onenter)/`OnExit` fire under the beacon's id, no `CreateScenarioArea` needed. Entering it moves no cargo |
 | `lock_signature` | `Option` number | `None` | radar signature override in meters; the default 400 m gives a lock range of about 12 km - author bigger for longer GOTO legs |
 
-```ron
-SpawnScenarioObject((
-    base: (id: "beacon_1", name: "BEACON 1", position: (0.0, 0.0, -3500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Beacon((
-        label: "BEACON 1",
-        radius: 20.0,
-        color: Srgba((red: 0.3, green: 0.9, blue: 1.0, alpha: 1.0)),
-        area_radius: Some(700.0),
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "beacon_1", name = "BEACON 1", position = (0, 0, -3500), rotation = (0, 0, 0, 1) },
+  kind = beacon(
+    label = "BEACON 1",
+    radius = 20,
+    color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+    area_radius = 700,
+  ),
+)
 ```
 
 ## Light
@@ -706,7 +725,7 @@ workhorse.
 | field | type | default | meaning |
 |---|---|---|---|
 | `illuminance` | number | required | lux (the shipped key lights run ~11000) |
-| `color` | color | required | tagged `Srgba((..))` |
+| `color` | color | required | tagged `srgba(..)` |
 | `shadows` | bool | required | shadow casting; convention: exactly ONE caster per scene |
 | `aim` | `Option` 3-tuple | `None` | point the light AT this world position in meters, ignoring `base.rotation` (hand-authoring an aim quaternion is impractical); `None` uses the rotation |
 
@@ -718,25 +737,27 @@ glow.
 | `intensity` | number | required | lumens; needs tuning by eye against your scene scale (~2.5M for a yard lamp 2 km out) |
 | `range` | number | required | contribution cutoff distance, meters (the shipped lamps run 4,000) |
 | `radius` | number | required | source radius in meters (softens the terminator; the shipped lamps run 120) |
-| `color` | color | required | tagged `Srgba((..))` |
+| `color` | color | required | tagged `srgba(..)` |
 | `shadows` | bool | required | shadow casting |
 
-```ron
-SpawnScenarioObject((
-    base: (id: "key", name: "Key Light", position: (-600.0, 500.0, 600.0), rotation: (0.0, 0.0, 0.0, 1.0)),
-    kind: Light(Directional(
-        illuminance: 11000.0,
-        color: Srgba((red: 1.0, green: 0.96, blue: 0.9, alpha: 1.0)),
-        shadows: true,
-        aim: Some((0.0, 0.0, 0.0)),
-    )),
-)),
+```nova
+spawn_scenario_object(
+  base = { id = "key", name = "Key Light", position = (-600, 500, 600), rotation = (0, 0, 0, 1) },
+  kind = light(
+    directional(
+      illuminance = 11000,
+      color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+      shadows = true,
+      aim = (0, 0, 0),
+    ),
+  ),
+)
 ```
 
 The shipped scenes all use the same three-point rig - an 11000 lux warm key
 (the only shadow caster), a 16000 lux cold rim from behind, and a 2600 lux cool
 fill from the shadow side. Copy the full light blocks from
-`assets/mods/example/example.content.ron`.
+`assets/mods/example/example.nova`.
 
 ## Radar line of sight
 

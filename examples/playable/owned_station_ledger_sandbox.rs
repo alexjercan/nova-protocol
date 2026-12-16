@@ -80,15 +80,15 @@ const TRADER_AT: Meters3 = Meters3::new(0.0, 0.0, 400.0);
 const PLAYER_AT: Meters3 = Meters3::new(600.0, 0.0, 0.0);
 
 /// The catalog hull the trader flies.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item HOME trades: it holds [`HOME_STOCK`] and keeps [`HOME_KEEPS`].
-const TRADE_ITEM: &str = "Frame";
+const TRADE_ITEM: &str = "base/Frame";
 const HOME_STOCK: u32 = 10;
 const HOME_KEEPS: u32 = 4;
 const MARKET_KEEPS: u32 = 4;
 /// The item HOME keeps and holds none of; MARKET sells it.
-const KEPT_ITEM: &str = "Rations";
+const KEPT_ITEM: &str = "base/Rations";
 const KEPT_COUNT: u32 = 5;
 const MARKET_RATIONS: u32 = 20;
 
@@ -132,30 +132,29 @@ fn sandbox_plugin(app: &mut App) {
     );
 }
 
-/// The waystation design with `stock` and `credits`.
+/// The shipped waystation with `stock` and `credits`.
 fn waystation(
-    stations: &GameStationDesigns,
     id: &str,
     name: &str,
     at: Meters3,
     stock: &[(&str, u32)],
     credits: u32,
 ) -> ScenarioObjectConfig {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("owned_station_ledger_sandbox: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = station_void::stock(stock);
-    design.credits = credits;
-    station_void::station(id, name, at, StationDesignSource::Inline(design))
+    station_void::station(
+        id,
+        name,
+        at,
+        StationDesignSource::Prototype("base/block_waystation".into()),
+        station_void::waystation_spawn::ADVANCEMENT,
+        station_void::stock(stock),
+        credits,
+    )
 }
 
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
 ) {
     let trader = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -177,6 +176,7 @@ fn load_the_void(
         PLAYER_AT,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             credits: PLAYER_CREDITS,
             ..default()
@@ -186,16 +186,8 @@ fn load_the_void(
         "owned_station_ledger_sandbox",
         "Owned Station Ledger Sandbox",
         vec![
+            waystation(HOME_ID, "HOME", HOME_AT, &[(TRADE_ITEM, HOME_STOCK)], 0),
             waystation(
-                &stations,
-                HOME_ID,
-                "HOME",
-                HOME_AT,
-                &[(TRADE_ITEM, HOME_STOCK)],
-                0,
-            ),
-            waystation(
-                &stations,
                 MARKET_ID,
                 "MARKET",
                 MARKET_AT,
@@ -261,7 +253,6 @@ fn land_the_fixture(world: &mut World) {
                 },
                 role_preference: [1.0, 1.0, 0.0, 0.0],
                 target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), MARKET_KEEPS)]),
-                profile: None,
             },
         ))
         .remove::<StationKeptPort>();

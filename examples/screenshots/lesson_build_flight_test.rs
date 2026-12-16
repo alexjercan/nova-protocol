@@ -206,7 +206,7 @@ fn flight_test_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
         .until(the_editor_is_inside_a_ship())
         .deadline(STEP_DEADLINE_SECS)
         .add()
-        .arm("arm the controller", "basic_controller_section")
+        .arm("arm the controller", "base/basic_controller_section")
         .found("found the ship")
         // ALONG +Z, and it has to be. A thruster's line of thrust is its own
         // section forward, a part placed on face F ends up thrusting along -F,
@@ -215,10 +215,10 @@ fn flight_test_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
         // out along +X carries an engine that pushes along -X, which the main
         // drive never commands: the first cut of this producer built exactly
         // that and photographed a ship at a dead stop with the throttle open.
-        .arm("arm the hull", "reinforced_hull_section")
+        .arm("arm the hull", "base/reinforced_hull_section")
         .place("hull behind the controller", Vec3::ZERO, Vec3::Z)
         .place("hull behind that", Vec3::new(0.0, 0.0, 1.0), Vec3::Z)
-        .arm("arm the thruster", "basic_thruster_section")
+        .arm("arm the thruster", "base/basic_thruster_section")
         .place("thruster on the tail", Vec3::new(0.0, 0.0, 2.0), Vec3::Z)
         .step("the frame carries its parts")
         .on_enter(|world: &mut World| {

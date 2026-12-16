@@ -5,23 +5,26 @@
 //! places are, what they are FILLED with out of shipped content, and how far
 //! apart it stands them. It takes no list from a caller.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
+use bevy_rand::prelude::WyRand;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPacks};
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
-    GameConsumables, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles, ShipRoleType,
+    CargoDesignId, Fnv32, GameCargoTables, GameItems, GameRecipes, GameResearchTree, ItemDesignId,
+    ShipInventoryStock, ShipRoleType,
 };
-use nova_ship::prelude::GameStyles;
+use nova_scenario::prelude::{RockDesigns, ShipDesign};
+use nova_ship::prelude::{GameStyles, SectionKind};
 use nova_world::prelude::*;
+use rand::{RngExt, SeedableRng};
 
 use crate::{
+    civilizations::Civilization,
     clusters::{plan_sector, validate_cluster_geometry},
     environment::EnvironmentFields,
-    role_style_id,
-    sector_ships::draw_trade_profile,
     ship_parts::{station_carries, ShipPartFault, ShipPartPack, ShipPartSnapshot},
-    station_layout::{StationArchetypeType, STATION_FAMILIES},
+    station_layout::STATION_FAMILIES,
 };
 
 /// Extra room this generator keeps between every pair of clearance spheres
@@ -51,10 +54,10 @@ const SECTOR_EDGE_MAX: Meters = Meters(128_000.0);
 /// lattice node or the cell, in a fixed order, so a cell is the same cell in
 /// any visit order.
 ///
-/// No content list from a caller. The rocks and worlds it draws from are the
-/// shipped content the policy names - every natural asteroid kind and every
-/// `PlanetType` - so there is no list a caller could leave empty or fill with
-/// an id the game does not ship. The ship parts it pins are the snapshot of
+/// No content list from a caller. It draws every natural asteroid kind and
+/// every `PlanetType`, so there is no list a caller could leave empty. Each
+/// drawn rock kind is the `.nova` asteroid the base manifest's
+/// [`RockDesigns`] names for it. The ship parts it pins are the snapshot of
 /// the loaded catalog it was built from, with that catalog's digest; every
 /// ship and station it plans is laid out from them. Generated stock reads
 /// masses from the pinned item catalog.
@@ -66,22 +69,26 @@ pub struct NovaLayeredWorld {
     parts: Arc<ShipPartSnapshot>,
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
-    consumables: Arc<GameConsumables>,
-    /// The recipes whose tiers set which materials and parts a generated
-    /// station stocks.
-    recipes: Arc<GameRecipes>,
-    profiles: Arc<GameTradeProfiles>,
+    cargo: Arc<GameCargoTables>,
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+    pub(crate) fixture_cargo: Option<crate::test_support::FixtureCargo>,
+    rocks: RockDesigns,
     extent: WorldExtentType,
 }
 
-/// Equal when both pin one catalog and one ship-part snapshot and fill one
-/// extent. Compares two digests, never the parts, so the arming check stays
+/// Equal when both pin one catalog, one ship-part snapshot and one set of
+/// rock designs, and fill one extent. Compares two digests, never the parts, so the arming check stays
 /// cheap every frame. The catalog digest also covers the items. The extent
 /// takes part, so a Retry on another extent re-arms the world.
 impl PartialEq for NovaLayeredWorld {
     fn eq(&self, other: &Self) -> bool {
+        #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+        if self.fixture_cargo != other.fixture_cargo {
+            return false;
+        }
         self.catalog == other.catalog
             && self.parts.content_hash() == other.parts.content_hash()
+            && self.rocks == other.rocks
             && self.extent == other.extent
     }
 }
@@ -98,10 +105,10 @@ impl NovaLayeredWorld {
     /// # Errors
     ///
     /// Every fault [`ShipPartSnapshot::build`] finds in the loaded sections,
-    /// [`ShipPartFault::MissingRoleStyle`] for each role whose
-    /// [`role_style_id`] `styles` does not hold,
-    /// [`ShipPartFault::MissingStationStyle`] for each station archetype
-    /// whose [`StationArchetypeType::style_id`] it does not hold, and
+    /// [`ShipPartFault::MissingRoleStyle`] for each palette role style
+    /// `styles` does not hold,
+    /// [`ShipPartFault::MissingPaletteStationStyle`] for each palette
+    /// station style it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
     /// carries with no part the universal research opens
     /// (`GameResearchTree::universal`), and
@@ -111,10 +118,10 @@ impl NovaLayeredWorld {
         loaded: &LoadedSectionPacks,
         styles: &GameStyles,
         items: &GameItems,
-        consumables: &GameConsumables,
         recipes: &GameRecipes,
         research: &GameResearchTree,
-        profiles: &GameTradeProfiles,
+        cargo: &GameCargoTables,
+        rocks: &RockDesigns,
         extent: WorldExtentType,
     ) -> Result<Self, Vec<ShipPartFault>> {
         let packs: Vec<ShipPartPack> = loaded
@@ -126,24 +133,35 @@ impl NovaLayeredWorld {
                 sections: pack.sections.clone(),
             })
             .collect();
-        let mut faults: Vec<ShipPartFault> = ShipRoleType::ALL
-            .into_iter()
-            .filter(|role| styles.get_style(role_style_id(*role)).is_none())
-            .map(|role| ShipPartFault::MissingRoleStyle {
+        let mut faults: Vec<ShipPartFault> = styles
+            .palettes
+            .iter()
+            .flat_map(|palette| {
+                ShipRoleType::ALL
+                    .into_iter()
+                    .map(move |role| (palette, role, palette.styles.get(role)))
+            })
+            .filter(|(_, _, style)| styles.get_style(style).is_none())
+            .map(|(palette, role, style)| ShipPartFault::MissingRoleStyle {
+                palette: palette.id.clone(),
                 role,
-                style: role_style_id(role),
+                style: style.to_string(),
             })
             .collect();
         faults.extend(
-            StationArchetypeType::ALL
-                .into_iter()
-                .filter(|archetype| styles.get_style(archetype.style_id()).is_none())
-                .map(|archetype| ShipPartFault::MissingStationStyle {
-                    archetype,
-                    style: archetype.style_id(),
-                }),
+            styles
+                .palettes
+                .iter()
+                .map(|palette| (palette, &palette.styles.station))
+                .filter(|(_, style)| styles.get_style(style).is_none())
+                .map(
+                    |(palette, style)| ShipPartFault::MissingPaletteStationStyle {
+                        palette: palette.id.clone(),
+                        style: style.clone(),
+                    },
+                ),
         );
-        match ShipPartSnapshot::build(&packs, &styles.palettes, research) {
+        match ShipPartSnapshot::build(&packs, &styles.palettes, research, recipes) {
             Ok(parts) => {
                 faults.extend(
                     STATION_FAMILIES
@@ -156,9 +174,13 @@ impl NovaLayeredWorld {
                         parts: Arc::new(parts),
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
-                        consumables: Arc::new(consumables.clone()),
-                        recipes: Arc::new(recipes.clone()),
-                        profiles: Arc::new(profiles.clone()),
+                        cargo: Arc::new(cargo.clone()),
+                        #[cfg(all(
+                            not(target_arch = "wasm32"),
+                            any(test, feature = "test-support")
+                        ))]
+                        fixture_cargo: None,
+                        rocks: rocks.clone(),
                         extent,
                     })
                 } else {
@@ -187,16 +209,21 @@ impl NovaLayeredWorld {
         &self.items
     }
 
-    /// The consumables this world was armed with: generated stations stock
-    /// their items.
-    pub fn consumables(&self) -> &GameConsumables {
-        &self.consumables
+    pub(crate) fn cargo_tables(&self) -> &GameCargoTables {
+        &self.cargo
     }
 
-    /// The recipes this world was armed with: a generated station stocks the
-    /// materials and parts whose recipe tier it reaches.
-    pub fn recipes(&self) -> &GameRecipes {
-        &self.recipes
+    pub(crate) fn cargo(&self) -> CargoInput<'_> {
+        CargoInput {
+            tables: &self.cargo,
+            #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+            fixture: self.fixture_cargo.as_ref(),
+        }
+    }
+
+    /// The rock designs this world was armed with.
+    pub fn rocks(&self) -> &RockDesigns {
+        &self.rocks
     }
 
     /// The cells this world fills.
@@ -232,8 +259,7 @@ impl SectorGenerator for NovaLayeredWorld {
         validate_cluster_geometry(geometry)
     }
 
-    /// Every intact ship of the manifest carries the trade profile
-    /// [`draw_trade_profile`] gives it, on its market. A cell outside the
+    /// A cell outside the
     /// extent holds nothing. A cell inside plans as it would in the unbounded
     /// world: no draw reads the extent.
     fn generate(&self, input: SectorGenerationInput) -> Result<SectorManifest, SectorFault> {
@@ -247,28 +273,51 @@ impl SectorGenerator for NovaLayeredWorld {
                 stations: Vec::new(),
             });
         }
-        let mut manifest = plan_sector(
+        plan_sector(
             &EnvironmentFields::new(input.seed),
             &self.parts,
             &self.items,
-            &self.consumables,
-            &self.recipes,
+            self.cargo(),
             input,
         )?
-        .manifest()?;
-        for ship in &mut manifest.ships {
-            if let Some(market) = &mut ship.market {
-                market.profile =
-                    draw_trade_profile(input.seed, &ship.id, ship.role, &self.profiles);
-            }
-        }
-        Ok(manifest)
+        .manifest(&self.rocks)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generated_cargo_requires_a_profile_and_does_not_infer_tables_for_empty_roles() {
+        let world = crate::tests::fixture_world();
+        let civilization = crate::CivilizationField::new(7).civilization([0, 0, 0]);
+        let mut tables = world.cargo_tables().clone();
+        let palette = world.parts().palette(civilization.id).to_string();
+        let role = CargoRole::Ship(ShipRoleType::Civilian);
+        let mut rng = WyRand::seed_from_u64(7);
+        let missing = CargoInput {
+            tables: &tables,
+            fixture: None,
+        }
+        .select(world.parts(), &civilization, role, &mut rng)
+        .unwrap_err();
+        assert_eq!(
+            missing,
+            format!("palette '{palette}' has no authored cargo profile")
+        );
+        tables.factions.insert(palette, BTreeMap::new());
+        let empty = CargoInput {
+            tables: &tables,
+            fixture: None,
+        }
+        .select(world.parts(), &civilization, role, &mut rng)
+        .unwrap();
+        assert!(
+            empty.is_none(),
+            "a named table is not an implicit role pool"
+        );
+    }
 
     fn layered(sector_edge: Meters) -> WorldConfig<NovaLayeredWorld> {
         WorldConfig {
@@ -322,4 +371,114 @@ mod tests {
             }),
         );
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct CargoInput<'a> {
+    pub(crate) tables: &'a GameCargoTables,
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+    pub(crate) fixture: Option<&'a crate::test_support::FixtureCargo>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CargoRole {
+    Ship(ShipRoleType),
+    Station,
+}
+
+impl CargoRole {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Ship(role) => role.label(),
+            Self::Station => "station",
+        }
+    }
+}
+
+impl<'a> CargoInput<'a> {
+    fn select(
+        self,
+        parts: &ShipPartSnapshot,
+        civilization: &Civilization,
+        role: CargoRole,
+        rng: &mut WyRand,
+    ) -> Result<Option<&'a CargoDesignId>, String> {
+        #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
+        if let Some(fixture) = self.fixture {
+            return Ok(Some(fixture.table(role, civilization)));
+        }
+        let palette = parts.palette(civilization.id);
+        let profile = self
+            .tables
+            .factions
+            .get(palette.as_str())
+            .ok_or_else(|| format!("palette '{palette}' has no authored cargo profile"))?;
+        Ok(profile
+            .get(role.label())
+            .filter(|ids| !ids.is_empty())
+            .map(|ids| &ids[rng.random_range(0..ids.len())]))
+    }
+}
+
+/// The starter stock, credits and independent scarcity targets of a generated hull.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "cargo depends on the selected hull, faction, role and catalogs"
+)]
+pub(crate) fn generated_cargo(
+    cargo: CargoInput<'_>,
+    parts: &ShipPartSnapshot,
+    items: &GameItems,
+    civilization: &Civilization,
+    role: CargoRole,
+    id: &str,
+    hull: &ShipDesign,
+    carrier: bool,
+) -> Result<(ShipInventoryStock, u32, BTreeMap<ItemDesignId, u32>), SectorFault> {
+    let mut rng = WyRand::seed_from_u64(u64::from(
+        Fnv32::new()
+            .write(&civilization.id.world_seed.to_le_bytes())
+            .write(b"spawn_cargo")
+            .write(id.as_bytes())
+            .finish(),
+    ));
+    let refuse = |value| SectorFault::Generation {
+        id: id.into(),
+        field: "cargo",
+        value,
+    };
+    let Some(table_id) = cargo
+        .select(parts, civilization, role, &mut rng)
+        .map_err(refuse)?
+    else {
+        return Ok(Default::default());
+    };
+    let tables = cargo.tables;
+    let table = tables
+        .get(table_id)
+        .ok_or_else(|| refuse(format!("unknown table '{table_id}' for {}", role.label())))?;
+    let targets = table.station_targets(&tables.constants, civilization.advancement);
+    if carrier {
+        // Mine and trade crews carry station resources, not free starter stock.
+        return Ok((ShipInventoryStock::default(), 0, targets));
+    }
+    let (stock, credits) = table.roll(&tables.constants, civilization.advancement, &mut rng);
+    let hulls = hull
+        .sections
+        .iter()
+        .filter(|section| {
+            parts.parts().iter().any(|part| {
+                part.id() == section.source.prototype_id()
+                    && matches!(part.config.kind, SectionKind::Hull(_))
+            })
+        })
+        .count() as u64;
+    let mass = stock.mass_g(items);
+    let capacity = hulls * tables.constants.0.hull_section_cargo_g;
+    if mass > capacity {
+        return Err(refuse(format!(
+            "table '{table_id}': {mass} g exceeds {capacity} g capacity"
+        )));
+    }
+    Ok((stock, credits, targets))
 }

@@ -603,7 +603,7 @@ mod tests {
         };
 
         let mut by_item = EventHandler::<NovaEventWorld>::from(EventConfig::OnTraded);
-        by_item.add_filter(condition("event.item == \"StoneOre\""));
+        by_item.add_filter(condition("event.item == \"base/StoneOre\""));
         by_item.add_action(count("ore_sales"));
         by_item.add_action(set_action(
             "last_price",
@@ -616,16 +616,16 @@ mod tests {
         by_price.add_action(count("big_sales"));
         app.world_mut().spawn(by_price);
 
-        trade(&mut app, "IronOre", 40);
+        trade(&mut app, "base/IronOre", 40);
         assert_eq!(number(&app, "ore_sales"), Some(0.0), "another item");
         assert_eq!(number(&app, "big_sales"), Some(0.0), "a small price");
 
-        trade(&mut app, "StoneOre", 40);
+        trade(&mut app, "base/StoneOre", 40);
         assert_eq!(number(&app, "ore_sales"), Some(1.0));
         assert_eq!(number(&app, "last_price"), Some(40.0));
         assert_eq!(number(&app, "big_sales"), Some(0.0));
 
-        trade(&mut app, "IronOre", 250);
+        trade(&mut app, "base/IronOre", 250);
         assert_eq!(number(&app, "ore_sales"), Some(1.0));
         assert_eq!(number(&app, "big_sales"), Some(1.0));
     }
@@ -726,5 +726,45 @@ mod tests {
             key: "strike".to_string(),
         };
         assert!(!filter.filter(&world, &GameEventInfo::default()));
+    }
+
+    /// `event.<field> == "<text>"`, the filter a `.nova` global handler's
+    /// `asteroid(id = ...)` lowers to.
+    fn field_equals(field: &str, text: &str) -> ExpressionFilterConfig {
+        let term = |factor| VariableExpressionNode::new_term(VariableTermNode::new_factor(factor));
+        ExpressionFilterConfig(VariableConditionNode::new_equals(
+            term(VariableFactorNode::new_event_field(field)),
+            term(VariableFactorNode::new_literal(VariableLiteral::String(
+                text.to_string(),
+            ))),
+        ))
+    }
+
+    /// A `.nova` rock's pulse has no ore to name, so its `OnMined` carries no
+    /// `item`: a filter on `event.item` fails closed on it and still passes a
+    /// RON rock's pulse. The `asteroid` key is the other way round.
+    #[test]
+    fn an_on_mined_item_filter_fails_closed_on_a_nova_pulse() {
+        let world = NovaEventWorld::default();
+        let pulse = |item: Option<&str>, asteroid: Option<&str>| {
+            GameEventInfo::from_data(MinedEventInfo {
+                id: "rock".to_string(),
+                other_id: "player".to_string(),
+                other_type_name: SPACESHIP_TYPE_NAME.to_string(),
+                item: item.map(str::to_string),
+                count: 3,
+                asteroid: asteroid.map(str::to_string),
+            })
+        };
+        let ron = pulse(Some("base/StoneOre"), None);
+        let nova = pulse(None, Some("demo/rock"));
+
+        let item = field_equals(ITEM_FIELD_NAME, "base/StoneOre");
+        assert!(item.filter(&world, &ron));
+        assert!(!item.filter(&world, &nova));
+        let asteroid = field_equals("asteroid", "demo/rock");
+        assert!(asteroid.filter(&world, &nova));
+        assert!(!asteroid.filter(&world, &ron));
+        assert!(!field_equals("asteroid", "demo/other").filter(&world, &nova));
     }
 }

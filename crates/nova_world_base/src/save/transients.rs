@@ -36,9 +36,9 @@ use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     resumed_lifetime, walk_collider_path, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks,
     DetachedPieceMarker, FreezeOwner, FrozenRake, HealthZeroedBy, ImpactSparkMarker, NovaBlast,
-    RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef, SavedColliderRef,
-    SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef,
-    SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
+    PriorColliderQueries, RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef,
+    SavedColliderRef, SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef,
+    SavedTargetRef, SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
     TurretBulletProjectileMarker, UnsettledBody,
 };
 use nova_scenario::prelude::{
@@ -61,12 +61,14 @@ use nova_world::prelude::{
 use serde::{Deserialize, Serialize};
 
 use super::{
+    collider_queries::{resolve_collider_queries, SavedColliderQueries},
     combat::{apply_combat, resolve_combat, SavedShipCombat},
     contacts::{apply_contacts, SavedContacts},
     controls::{apply_controls, resolve_controls, SavedControls},
     dock_forecasts::{apply_dock_forecasts, resolve_dock_forecasts, SavedDockForecast},
     fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
     interface::{resolve_interface, ResumedInterface, SavedInterface},
+    section_codes::{resolve_section_codes, SavedHullSectionCodes},
     ship_legs::{apply_ship_legs, resolve_ship_legs, SavedShipLeg},
     ship_orders::{apply_ship_orders, resolve_ship_orders, SavedShipOrder},
     shown::settle_shown_bodies,
@@ -186,7 +188,7 @@ impl FrozenTransient {
 /// the cues ran would otherwise sound on the frame the hold drops.
 /// [`settle_applied_resume`] ends the apply frame in `Last`.
 #[derive(Resource, Debug)]
-pub(crate) struct WorldResumeApplied(SavedCameraHandbackType);
+pub(crate) struct WorldResumeApplied(SavedCameraHandbackType, PriorColliderQueries);
 
 /// An entity that hides the world from the player, such as the loading
 /// screen. A Load keeps its hold while one stands, so no frame the player
@@ -197,13 +199,13 @@ pub struct WorldResumeCoverMarker;
 /// The applied Load waits for its first uncovered frame
 /// ([`release_uncovered_resume`]).
 #[derive(Resource, Debug)]
-pub(crate) struct WorldResumeUncovering;
+pub(crate) struct WorldResumeUncovering(PriorColliderQueries);
 
 /// End the apply frame ([`WorldResumeApplied`]): check the restored camera
 /// handback and date the restored bodies to the last easing. The hold stays
 /// for [`release_uncovered_resume`].
 pub(crate) fn settle_applied_resume(world: &mut World) {
-    let WorldResumeApplied(handback) = world
+    let WorldResumeApplied(handback, queries) = world
         .remove_resource::<WorldResumeApplied>()
         .expect("release only an applied Load");
     if let SavedCameraHandbackType::Active { from, elapsed } = handback {
@@ -228,7 +230,7 @@ pub(crate) fn settle_applied_resume(world: &mut World) {
         }
     }
     settle_shown_bodies(world);
-    world.insert_resource(WorldResumeUncovering);
+    world.insert_resource(WorldResumeUncovering(queries));
 }
 
 /// Drop the applied Load's hold at the end of the first frame no
@@ -244,8 +246,11 @@ pub(crate) fn release_uncovered_resume(world: &mut World) {
     {
         return;
     }
-    world.remove_resource::<WorldResumeUncovering>();
+    let WorldResumeUncovering(queries) = world
+        .remove_resource::<WorldResumeUncovering>()
+        .expect("only an applied Load waits for uncovering");
     end_resume(world);
+    world.insert_resource(queries);
 }
 
 /// How far a Load is: the live sectors of the window it waits for, both
@@ -285,6 +290,7 @@ pub(crate) struct ResumedTransients {
     /// avian's contact state, held for the first physics step once the
     /// transients are back.
     contacts: SavedContacts,
+    collider_queries: SavedColliderQueries,
     /// The shared seeded random stream the save kept.
     pub(super) rng: WyRand,
     /// The saved music, put back on the frame the clocks are released, so
@@ -296,6 +302,7 @@ pub(crate) struct ResumedTransients {
     music_clips: Vec<Handle<bevy::audio::AudioSource>>,
     /// The interface record, its Map pick resolved on the release frame.
     pub(super) interface: SavedInterface,
+    hull_section_codes: Vec<SavedHullSectionCodes>,
     /// The expected handback on the resumed controller when play is released.
     handback: SavedCameraHandbackType,
     /// `Time<Real>` elapsed when the Load began.
@@ -310,14 +317,19 @@ pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
     controls: SavedControls,
-    (fleet_orders, (ship_orders, ship_legs), combat, (dock_forecasts, contacts)): (
+    (fleet_orders, (ship_orders, ship_legs), combat, (dock_forecasts, contacts, collider_queries)): (
         Vec<SavedFleetOrder>,
         (Vec<SavedShipOrder>, Vec<SavedShipLeg>),
         Vec<SavedShipCombat>,
-        (Vec<SavedDockForecast>, SavedContacts),
+        (Vec<SavedDockForecast>, SavedContacts, SavedColliderQueries),
     ),
     rng: WyRand,
-    (music, interface, handback): (SavedMusic, SavedInterface, SavedCameraHandbackType),
+    (music, interface, handback, hull_section_codes): (
+        SavedMusic,
+        SavedInterface,
+        SavedCameraHandbackType,
+        Vec<SavedHullSectionCodes>,
+    ),
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
     let music_clips = music
@@ -334,10 +346,12 @@ pub(crate) fn hold_resumed_transients(
         ship_legs,
         dock_forecasts,
         contacts,
+        collider_queries,
         rng,
         music,
         music_clips,
         interface,
+        hull_section_codes,
         handback,
         started,
     });
@@ -625,6 +639,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
             let interface = resumed.interface.clone();
+            let hull_section_codes = resumed.hull_section_codes.clone();
             let handback = resumed.handback;
             let (controls, (orders, ship_orders, legs), (combat, forecasts), rng) = (
                 resumed.controls.clone(),
@@ -640,7 +655,10 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                 resolve_all(world),
                 both(
                     resolve_controls(world, &controls),
-                    resolve_interface(world, &interface),
+                    both(
+                        resolve_interface(world, &interface),
+                        resolve_section_codes(world, &hull_section_codes),
+                    ),
                 ),
                 both(
                     resolve_saved_fleet_orders(world, &orders),
@@ -656,20 +674,29 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             ) {
                 (
                     Ok(refs),
-                    Ok((controls, interface)),
+                    Ok((controls, (interface, hull_section_codes))),
                     Ok((orders, (ship_orders, legs))),
                     Ok((combat, forecasts)),
                 ) => {
                     // Taken first: the transients' spawn takes the resource.
-                    let (music, contacts) = {
+                    let (music, contacts, collider_queries) = {
                         let mut resumed = world.resource_mut::<ResumedTransients>();
                         (
                             std::mem::take(&mut resumed.music),
                             std::mem::take(&mut resumed.contacts),
+                            std::mem::take(&mut resumed.collider_queries),
                         )
                     };
                     let spawned = match spawn_resumed(world, refs) {
                         Ok(spawned) => spawned,
+                        Err(reason) => {
+                            refuse(world, slug, reason);
+                            return;
+                        }
+                    };
+                    let queries = match resolve_collider_queries(world, collider_queries, &spawned)
+                    {
+                        Ok(queries) => queries,
                         Err(reason) => {
                             refuse(world, slug, reason);
                             return;
@@ -694,9 +721,12 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     // is live and the player and its fleet are spawned.
                     resolve_thawed_ship_refs(world, true);
                     restore_music(world, music);
+                    for (hull, codes) in hull_section_codes {
+                        world.entity_mut(hull).insert(codes);
+                    }
                     world.insert_resource(ResumedInterface(interface));
                     publish_resumed_hull_radii(world);
-                    world.insert_resource(WorldResumeApplied(handback));
+                    world.insert_resource(WorldResumeApplied(handback, queries));
                     world.remove_resource::<WorldResumeProgress>();
                     return;
                 }

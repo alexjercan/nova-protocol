@@ -43,6 +43,8 @@
 
 #[path = "../screenshots/shared/kit.rs"]
 mod kit;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use std::collections::{BTreeMap, HashMap};
 #[cfg(feature = "debug")]
@@ -80,11 +82,11 @@ const TRADER_AT: Meters3 = Meters3::new(-400.0, 0.0, 0.0);
 
 /// The catalog hull the trader flies: unarmed, with a port-side collar and
 /// a cargo intake.
-const TRADER_HULL: &str = "light_freighter";
+const TRADER_HULL: &str = "base/light_freighter";
 
 /// The item the trade moves, the trader's load of it and what the market
 /// keeps: its demand (three times what it keeps) takes the whole load.
-const TRADE_ITEM: &str = "Frame";
+const TRADE_ITEM: &str = "base/Frame";
 const CARGO: u32 = 6;
 const MARKET_KEEPS: u32 = 4;
 
@@ -139,38 +141,23 @@ fn range_plugin(app: &mut App) {
     app.add_observer(record_the_trade);
 }
 
-fn setup_range(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
-) {
-    commands.trigger(LoadScenario(trade_range(&game_assets, &ships, &stations)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
+    commands.trigger(LoadScenario(trade_range(&game_assets, &ships)));
 }
 
-/// The waystation design with `stock` in its hold and the range's balance.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)]) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("station trade trip: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = ShipInventoryStock::new(
+/// A waystation hold of `stock`.
+fn waystation_stock(stock: &[(&str, u32)]) -> ShipInventoryStock {
+    ShipInventoryStock::new(
         stock
             .iter()
             .map(|(item, count)| (ItemDesignId::from(*item), *count)),
-    );
-    design.credits = STATION_CREDITS;
-    design
+    )
 }
 
 /// The void: the home station, the market and the trader.
-fn trade_range(
-    game_assets: &GameAssets,
-    ships: &GameShipDesigns,
-    stations: &GameStationDesigns,
-) -> ScenarioConfig {
-    let station = |id: &str, name: &str, at: Meters3, design: StationDesign| {
+fn trade_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfig {
+    // The shipped waystation, at its advancement, with `inventory` and `credits`.
+    let station = |id: &str, name: &str, at: Meters3, inventory, credits| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -179,7 +166,12 @@ fn trade_range(
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Station(StationConfig {
-                design: StationDesignSource::Inline(design),
+                look: ShipLook::default(),
+                market: None,
+                design: StationDesignSource::Prototype("base/block_waystation".into()),
+                advancement: waystation::ADVANCEMENT,
+                inventory,
+                credits,
                 allegiance: Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -212,8 +204,20 @@ fn trade_range(
             filters: vec![],
             actions: [
                 vec![
-                    station(HOME_ID, "HOME", HOME_AT, waystation(stations, &[])),
-                    station(MARKET_ID, "MARKET", MARKET_AT, waystation(stations, &[])),
+                    station(
+                        HOME_ID,
+                        "HOME",
+                        HOME_AT,
+                        waystation_stock(&[]),
+                        STATION_CREDITS,
+                    ),
+                    station(
+                        MARKET_ID,
+                        "MARKET",
+                        MARKET_AT,
+                        waystation_stock(&[]),
+                        STATION_CREDITS,
+                    ),
                     trader,
                 ],
                 ThreePointRig::around("trade", MARKET_AT, 1.0).actions(),
@@ -324,7 +328,6 @@ fn keeps(keeps: u32) -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), keeps)]),
-        profile: None,
     }
 }
 

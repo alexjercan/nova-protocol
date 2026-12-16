@@ -21,7 +21,7 @@
 //! restores the cladding on the same subjects):
 //! ```text
 //! cargo run --example block_bench --features debug
-//! cargo run --example block_bench --features debug -- --style salvage
+//! cargo run --example block_bench --features debug -- --style base/salvage
 //! cargo run --example block_bench --features debug -- --bare
 //! ```
 //!
@@ -114,6 +114,11 @@ fn main() -> bevy::app::AppExit {
 fn bench_plugin(app: &mut App, roster: Roster, requested: StyleRequest) {
     app.insert_resource(roster);
     app.insert_resource(requested);
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, roster: Res<Roster>, mut skins: Query<&mut ShipSkin>| {
+            skins.get_mut(add.entity).expect("skin was added").0 = roster.clad;
+        },
+    );
     // Enabled only for a hand-run: a capture composes its own frame.
     app.insert_resource(IdleOrbit::new(!capturing()));
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_roster);
@@ -305,7 +310,7 @@ fn roster_subjects() -> Vec<Subject> {
                 // The drive bolts by its forward end and exhausts +Z, so
                 // unrotated on the aft face its lane points into open space.
                 Fitting {
-                    prototype: "basic_thruster_section",
+                    prototype: "base/basic_thruster_section",
                     cell: IVec3::new(2, 0, 3),
                     rotation: Quat::IDENTITY,
                     offset: Vec3::ZERO,
@@ -321,7 +326,7 @@ fn roster_subjects() -> Vec<Subject> {
                 // A mount bolts down by -Y and traverses out of +Y: on the
                 // boom's roof as authored, a gun standing on thin structure.
                 Fitting {
-                    prototype: "pdc_kinetic_turret_section",
+                    prototype: "base/pdc_kinetic_turret_section",
                     cell: IVec3::new(1, 1, 3),
                     rotation: Quat::IDENTITY,
                     offset: Vec3::NEG_Y * PDC_SEAT,
@@ -350,7 +355,7 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
             id: format!("hull_{index}"),
             position: cell.as_vec3() - centre,
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype("reinforced_hull_section"),
+            source: SectionSource::prototype("base/reinforced_hull_section"),
         });
     }
     for (index, fitting) in subject.fittings.iter().enumerate() {
@@ -366,15 +371,15 @@ fn subject_ship(subject: &Subject, roster: Roster, style: StyleId) -> SpaceshipC
         allegiance: None,
         // Scenery: these are subjects, not craft. Nothing flies them.
         controller: SpaceshipController::None,
+        look: ShipLook {
+            style: roster.clad.then_some(style).flatten().map(str::to_string),
+            ..default()
+        },
         design: ShipDesignSource::Inline(ShipDesign {
             sections, // The whole of the skin is the game's business, derived from the
             // sections above at spawn - which is what makes the clad frame
             // evidence rather than a picture of what this file decided.
-            presentation: ShipPresentationConfig {
-                skin: roster.clad,
-                style: roster.clad.then_some(style).flatten().map(str::to_string),
-                ..ShipPresentationConfig::base_voice()
-            },
+            voice: ShipVoice::base_voice(),
             ..default()
         }),
         ..default()
@@ -456,7 +461,7 @@ fn refuse_blocked(subject: &Subject, sections: &GameSections) {
             .get_section(id)
             .unwrap_or_else(|| panic!("block_bench: no section prototype '{id}'"))
     };
-    let hull = config_of("reinforced_hull_section");
+    let hull = config_of("base/reinforced_hull_section");
     let mut placed: Vec<PlacedPart> = subject
         .cells
         .iter()
@@ -507,7 +512,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &GameTradeProfiles::default(),
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<&str> = issues
         .iter()

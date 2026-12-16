@@ -12,15 +12,16 @@
 //! Cargo feature unification carries it here.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
-    ResearchPackDesign, TradeProfileDesign,
+    CargoDesign, EncounterDesign, ItemDesign, RecipeDesign, ResearchNodeDesign,
 };
-use nova_modding::prelude::Content;
+use nova_modding::prelude::RonAssetType;
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, ShipDesignSource,
-    SpaceshipConfig, SpaceshipSectionConfig, StartRole, StationDesignPrototype,
+    ShipPresentation, SpaceshipConfig, SpaceshipSectionConfig, StartRole,
 };
-use nova_ship::prelude::{FactionPaletteConfig, SectionConfig, ShipStyleConfig};
+use nova_ship::prelude::{
+    FactionPaletteConfig, SectionConfig, SectionPresentation, ShipStyleConfig,
+};
 use nova_training::prelude::Lesson;
 use nova_ui::theme::UiThemeConfig;
 
@@ -31,24 +32,23 @@ use crate::base_content;
 /// parity test asserts.
 pub mod prelude {
     pub use super::{
-        build_campaign_content, build_campaigns, build_consumable_content, build_consumables,
-        build_encounter_content, build_encounters, build_item_content, build_items,
-        build_lesson_content, build_lessons, build_palette_content, build_palettes,
-        build_price_table, build_price_table_content, build_recipe_content, build_recipes,
-        build_research_content, build_research_nodes, build_research_packs,
-        build_scenario_contents, build_scenarios, build_section_catalog, build_section_content,
-        build_ship_content, build_ships, build_start_role_content, build_start_roles,
-        build_station_content, build_stations, build_style_content, build_styles,
-        build_trade_profile_content, build_trade_profiles, content_files, serialize_content,
-        spawned_ship_sections,
+        build_asteroid_content, build_asteroid_nova, build_asteroid_ore_tables,
+        build_campaign_content, build_campaigns, build_cargo, build_cargo_nova,
+        build_encounter_nova, build_encounters, build_event_nova, build_item_nova, build_items,
+        build_jobs, build_lesson_content, build_lessons, build_palette_nova, build_palettes,
+        build_recipe_nova, build_recipes, build_repair_nova, build_research_nodes,
+        build_research_nova, build_scenario_nova, build_scenarios, build_section_catalog,
+        build_section_content, build_section_nova, build_ship_content, build_ship_nova,
+        build_ships, build_start_role_nova, build_start_roles, build_station_content,
+        build_station_nova, build_stations, build_style_content, build_styles, content_files,
+        serialize_content, spawned_ship_sections,
     };
 }
 
-/// The section-prototype catalog built from PATH-based mesh refs - the source
-/// the content parity test wraps as `Content::Section` items and serializes
-/// into `assets/base/sections/base.content.ron` (production loads that file
-/// via the base bundle and routes its items into `GameSections` via
-/// `register_bundles`).
+/// The section-prototype catalog built from PATH-based mesh refs. Generation
+/// splits it into `assets/base/sections/base.nova` (gameplay) and
+/// `assets/base/sections/base.content.ron` (presentation); the load composes
+/// them back into `GameSections`.
 pub fn build_section_catalog() -> Vec<SectionConfig> {
     base_content::build().sections
 }
@@ -67,16 +67,16 @@ pub fn build_campaigns() -> Vec<CampaignConfig> {
     base_content::build().campaigns
 }
 
-/// The campaign catalog wrapped as one `Vec<Content>` of `Content::Campaign`
+/// The campaign catalog wrapped as one `Vec<RonAssetType>` of `RonAssetType::Campaign`
 /// items - the shape the committed `assets/base/campaigns/base.content.ron`
 /// file carries.
 ///
 /// ONE file for every campaign, like the styles: a campaign is a short list of
 /// scenario ids, and the set is read as a whole.
-pub fn build_campaign_content() -> Vec<Content> {
+pub fn build_campaign_content() -> Vec<RonAssetType> {
     build_campaigns()
         .into_iter()
-        .map(Content::Campaign)
+        .map(RonAssetType::Campaign)
         .collect()
 }
 
@@ -85,13 +85,31 @@ pub fn build_items() -> Vec<ItemDesign> {
     base_content::build().items
 }
 
-/// The item catalog wrapped as one `Vec<Content>` of `Content::Item` items -
-/// the shape the committed `assets/base/items/base.content.ron` file carries.
+/// The item catalog as the `.nova` source of the committed
+/// `assets/base/items/base.nova` file.
 ///
-/// ONE file for every item, like the styles: an item is a few numbers, and a
-/// price or a mass is read against the others.
-pub fn build_item_content() -> Vec<Content> {
-    build_items().into_iter().map(Content::Item).collect()
+/// ONE file for every item: an item is a few numbers, and a price or a mass
+/// is read against the others.
+pub fn build_item_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_items()
+            .iter()
+            .map(|item| nova_lang::ast::Decl::Item(nova_assets::nova_item_decl(item)))
+            .collect(),
+    })
+}
+
+/// The base game's global event handlers as the `.nova` source of the
+/// committed `assets/base/events/base.nova` file.
+pub fn build_event_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: base_content::events::global_handlers()
+            .into_iter()
+            .map(nova_lang::ast::Decl::GlobalEvent)
+            .collect(),
+    })
 }
 
 /// The base game's skin styles, in a stable order - the look a ship's derived
@@ -112,30 +130,73 @@ pub fn build_ships() -> Vec<ShipDesignPrototype> {
     base_content::build().ships
 }
 
-/// The section catalog wrapped as one `Vec<Content>` of `Content::Section`
-/// items - the shape the committed `assets/base/sections/base.content.ron` file
-/// carries. The parity test serializes this.
-pub fn build_section_content() -> Vec<Content> {
+/// Each catalog section split into its `.nova` gameplay and its RON
+/// presentation.
+///
+/// # Panics
+/// A builder section `.nova` cannot state: the builders must author only what
+/// a `.nova` section declares.
+fn split_section_catalog() -> Vec<(nova_lang::ast::SectionDecl, SectionPresentation)> {
     build_section_catalog()
-        .into_iter()
-        .map(|section| Content::Section(Box::new(section)))
+        .iter()
+        .map(|section| {
+            nova_assets::split_section(section).unwrap_or_else(|fault| {
+                panic!(
+                    "base section {} has no .nova form: {fault}",
+                    section.base.id
+                )
+            })
+        })
         .collect()
 }
 
-/// The style catalog wrapped as one `Vec<Content>` of `Content::Style` items -
+/// The section catalog's gameplay as the `.nova` source of the committed
+/// `assets/base/sections/base.nova` file.
+pub fn build_section_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: split_section_catalog()
+            .into_iter()
+            .map(|(decl, _)| nova_lang::ast::Decl::Section(decl))
+            .collect(),
+    })
+}
+
+/// The section catalog's presentations as one `Vec<RonAssetType>` - the shape the
+/// committed `assets/base/sections/base.content.ron` file carries.
+pub fn build_section_content() -> Vec<RonAssetType> {
+    split_section_catalog()
+        .into_iter()
+        .map(|(_, presentation)| RonAssetType::SectionPresentation(Box::new(presentation)))
+        .collect()
+}
+
+/// The style catalog wrapped as one `Vec<RonAssetType>` of `RonAssetType::Style` items -
 /// the shape the committed `assets/base/styles/base.content.ron` file carries.
 ///
 /// ONE file for every style rather than one file each, like the sections: a
 /// style is small, the set is short, and a look is read against the others.
-pub fn build_style_content() -> Vec<Content> {
-    build_styles().into_iter().map(Content::Style).collect()
+pub fn build_style_content() -> Vec<RonAssetType> {
+    build_styles()
+        .into_iter()
+        .map(RonAssetType::Style)
+        .collect()
 }
 
-/// The palette catalog wrapped as one `Vec<Content>` of `Content::Palette`
-/// items - the shape the committed `assets/base/palettes/base.content.ron`
-/// file carries. One file for every palette, like the styles.
-pub fn build_palette_content() -> Vec<Content> {
-    build_palettes().into_iter().map(Content::Palette).collect()
+/// The palette catalog as the `faction_profile` source of the committed
+/// `assets/base/palettes/base.nova` file. One file for every palette.
+pub fn build_palette_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_palettes()
+            .iter()
+            .map(|palette| {
+                nova_lang::ast::Decl::FactionProfile(nova_assets::nova_faction_profile_decl(
+                    palette,
+                ))
+            })
+            .collect(),
+    })
 }
 
 /// The section list one authored spawn flies: its inline design's, or that of
@@ -153,25 +214,73 @@ pub fn spawned_ship_sections(ship: &SpaceshipConfig) -> Vec<SpaceshipSectionConf
     }
 }
 
-/// The ship catalog wrapped as one `Vec<Content>` of `Content::Ship` items -
-/// the shape the committed `assets/base/ships/base.content.ron` file carries.
+/// Each hull split into its `.nova` blueprint and its RON voice.
 ///
-/// ONE file for every ship, like the sections and the styles: the set is short
-/// and a hull is read against the others it shares parts with.
-pub fn build_ship_content() -> Vec<Content> {
-    build_ships().into_iter().map(Content::Ship).collect()
+/// # Panics
+/// A builder hull `.nova` cannot state: the builders must place catalog
+/// sections only.
+fn split_hulls(
+    hulls: Vec<ShipDesignPrototype>,
+) -> Vec<(nova_lang::ast::HullBlueprintDecl, ShipPresentation)> {
+    hulls
+        .into_iter()
+        .map(|hull| {
+            nova_assets::split_hull(hull.id.as_str(), &hull.name, &hull.design)
+                .unwrap_or_else(|fault| panic!("base hull {} has no .nova form: {fault}", hull.id))
+        })
+        .collect()
 }
 
-/// The base game's station designs, in the order the file carries them.
-pub fn build_stations() -> Vec<StationDesignPrototype> {
+/// The `.nova` source of hull blueprints, each declared by `decl`.
+fn hull_nova(
+    hulls: Vec<ShipDesignPrototype>,
+    decl: fn(nova_lang::ast::HullBlueprintDecl) -> nova_lang::ast::Decl,
+) -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: split_hulls(hulls)
+            .into_iter()
+            .map(|(blueprint, _)| decl(blueprint))
+            .collect(),
+    })
+}
+
+/// The voices of hull blueprints as `RonAssetType::ShipPresentation` items.
+fn hull_content(hulls: Vec<ShipDesignPrototype>) -> Vec<RonAssetType> {
+    split_hulls(hulls)
+        .into_iter()
+        .map(|(_, presentation)| RonAssetType::ShipPresentation(Box::new(presentation)))
+        .collect()
+}
+
+/// The ship catalog as the `.nova` source of the committed
+/// `assets/base/ships/base.nova` file.
+pub fn build_ship_nova() -> String {
+    hull_nova(build_ships(), nova_lang::ast::Decl::Ship)
+}
+
+/// The ship voices - the shape the committed `assets/base/ships/base.content.ron`
+/// file carries.
+pub fn build_ship_content() -> Vec<RonAssetType> {
+    hull_content(build_ships())
+}
+
+/// The base game's station blueprints (an id, a name and a hull each), in the
+/// order the file carries them.
+pub fn build_stations() -> Vec<ShipDesignPrototype> {
     base_content::build().stations
 }
 
-/// The station catalog wrapped as one `Vec<Content>` of `Content::Station`
-/// items - the shape the committed `assets/base/stations/base.content.ron`
-/// file carries.
-pub fn build_station_content() -> Vec<Content> {
-    build_stations().into_iter().map(Content::Station).collect()
+/// The station catalog as the `.nova` source of the committed
+/// `assets/base/stations/base.nova` file.
+pub fn build_station_nova() -> String {
+    hull_nova(build_stations(), nova_lang::ast::Decl::Station)
+}
+
+/// The station voices - the shape the committed
+/// `assets/base/stations/base.content.ron` file carries.
+pub fn build_station_content() -> Vec<RonAssetType> {
+    hull_content(build_stations())
 }
 
 /// The base game's start roles, in the order the file carries them.
@@ -179,25 +288,42 @@ pub fn build_start_roles() -> Vec<StartRole> {
     base_content::build().start_roles
 }
 
-/// The start role catalog wrapped as one `Vec<Content>` of
-/// `Content::StartRole` items - the shape the committed
-/// `assets/base/roles/base.content.ron` file carries.
-pub fn build_start_role_content() -> Vec<Content> {
-    build_start_roles()
-        .into_iter()
-        .map(Content::StartRole)
-        .collect()
+/// Build the authored catalog used by station boards and charters.
+pub fn build_jobs() -> nova_gameplay::prelude::GameJobDesigns {
+    nova_gameplay::prelude::GameJobDesigns(
+        base_content::jobs::job_catalog()
+            .into_iter()
+            .map(|job| (job.id.clone(), job))
+            .collect(),
+    )
 }
 
-/// The base game's price table.
-pub fn build_price_table() -> PriceTable {
-    base_content::build().price_table
+/// The start roles as the `.nova` source of the committed
+/// `assets/base/roles/base.nova` file, each role's kit inline.
+pub fn build_start_role_nova() -> String {
+    nova_file(build_start_roles().iter().map(|role| {
+        nova_lang::ast::Decl::StartRole(
+            nova_assets::nova_start_role_decl(role).expect("a base start role lifts to .nova"),
+        )
+    }))
 }
 
-/// The price table wrapped as the one `Content::PriceTable` item the committed
-/// `assets/base/market/base.content.ron` file carries.
-pub fn build_price_table_content() -> Vec<Content> {
-    vec![Content::PriceTable(build_price_table())]
+/// The station offers and charter milestones as the `.nova` source of the
+/// committed `assets/base/jobs/base.nova` file.
+pub fn build_job_nova() -> String {
+    nova_file(
+        base_content::jobs::job_catalog()
+            .iter()
+            .map(|job| nova_lang::ast::Decl::Job(nova_assets::nova_job_decl(job))),
+    )
+}
+
+/// The `.nova` source of `decls`, with no `mod` header: the bundle names it.
+fn nova_file(decls: impl Iterator<Item = nova_lang::ast::Decl>) -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: decls.collect(),
+    })
 }
 
 /// The base game's recipes, in the order the file carries them.
@@ -205,30 +331,16 @@ pub fn build_recipes() -> Vec<RecipeDesign> {
     base_content::build().recipes
 }
 
-/// The recipe catalog wrapped as one `Vec<Content>` of `Content::Recipe`
-/// items - the shape the committed `assets/base/recipes/base.content.ron`
-/// file carries.
-pub fn build_recipe_content() -> Vec<Content> {
-    build_recipes().into_iter().map(Content::Recipe).collect()
-}
-
-/// The base game's consumables.
-pub fn build_consumables() -> Vec<ConsumableDesign> {
-    base_content::build().consumables
-}
-
-/// The consumable catalog wrapped as `Content::Consumable` items - the shape
-/// the committed `assets/base/consumables/base.content.ron` file carries.
-pub fn build_consumable_content() -> Vec<Content> {
-    build_consumables()
-        .into_iter()
-        .map(Content::Consumable)
-        .collect()
-}
-
-/// The base game's research packs.
-pub fn build_research_packs() -> Vec<ResearchPackDesign> {
-    base_content::build().research_packs
+/// The recipe catalog as the `.nova` source of the committed
+/// `assets/base/recipes/base.nova` file.
+pub fn build_recipe_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_recipes()
+            .iter()
+            .map(|recipe| nova_lang::ast::Decl::Recipe(nova_assets::nova_recipe_decl(recipe)))
+            .collect(),
+    })
 }
 
 /// The base game's research tree, in row order.
@@ -236,19 +348,16 @@ pub fn build_research_nodes() -> Vec<ResearchNodeDesign> {
     base_content::build().research_nodes
 }
 
-/// The research packs wrapped as `Content::ResearchPack` items, then the
-/// research tree as `Content::ResearchNode` items - the shape the committed
-/// `assets/base/research/base.content.ron` file carries.
-pub fn build_research_content() -> Vec<Content> {
-    build_research_packs()
-        .into_iter()
-        .map(Content::ResearchPack)
-        .chain(
-            build_research_nodes()
-                .into_iter()
-                .map(Content::ResearchNode),
-        )
-        .collect()
+/// The research tree as the `.nova` source of the committed
+/// `assets/base/research/base.nova` file.
+pub fn build_research_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_research_nodes()
+            .iter()
+            .map(|node| nova_lang::ast::Decl::Research(nova_assets::nova_research_decl(node)))
+            .collect(),
+    })
 }
 
 /// The base game's encounters, in the order the file carries them.
@@ -256,13 +365,12 @@ pub fn build_encounters() -> Vec<EncounterDesign> {
     base_content::build().encounters
 }
 
-/// The encounter catalog wrapped as `Content::Encounter` items - the shape
-/// the committed `assets/base/encounters/base.content.ron` file carries.
-pub fn build_encounter_content() -> Vec<Content> {
-    build_encounters()
-        .into_iter()
-        .map(Content::Encounter)
-        .collect()
+/// The encounter catalog as the `.nova` source of the committed
+/// `assets/base/encounters/base.nova` file.
+pub fn build_encounter_nova() -> String {
+    nova_file(build_encounters().iter().map(|encounter| {
+        nova_lang::ast::Decl::Encounter(nova_assets::nova_encounter_decl(encounter))
+    }))
 }
 
 /// The base game's music tracks, in the order the file carries them.
@@ -270,28 +378,112 @@ pub fn build_music_tracks() -> Vec<MusicTrackDesign> {
     base_content::build().music_tracks
 }
 
-/// The music catalog wrapped as `Content::MusicTrack` items - the shape the
+/// The music catalog wrapped as `RonAssetType::MusicTrack` items - the shape the
 /// committed `assets/base/music/base.content.ron` file carries.
-pub fn build_music_track_content() -> Vec<Content> {
+pub fn build_music_track_content() -> Vec<RonAssetType> {
     build_music_tracks()
         .into_iter()
-        .map(Content::MusicTrack)
+        .map(RonAssetType::MusicTrack)
         .collect()
 }
 
-/// The base game's trade profiles, in the order the file carries them.
-pub fn build_trade_profiles() -> Vec<TradeProfileDesign> {
-    base_content::build().trade_profiles
+/// The base game's cargo tables, in the order the file carries them.
+pub fn build_cargo() -> Vec<CargoDesign> {
+    base_content::build().cargo
 }
 
-/// The trade profile catalog wrapped as one `Vec<Content>` of
-/// `Content::TradeProfile` items - the shape the committed
-/// `assets/base/trade_profiles/base.content.ron` file carries.
-pub fn build_trade_profile_content() -> Vec<Content> {
-    build_trade_profiles()
+/// The base rock designs `base.bundle.ron` names, for a rig that arms the
+/// open world from these builders rather than through the merge.
+pub fn build_rock_designs() -> nova_scenario::prelude::RockDesigns {
+    base_content::asteroids::rock_designs()
+}
+
+/// The ship and station cargo tables as the `.nova` source of the committed
+/// `assets/base/cargo/base.nova` file.
+pub fn build_cargo_nova() -> String {
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: build_cargo()
+            .iter()
+            .map(|cargo| nova_lang::ast::Decl::Cargo(nova_assets::nova_cargo_decl(cargo)))
+            .collect(),
+    })
+}
+
+/// The base asteroids, their one-ore tables and the engine handlers that
+/// pay a cut from them, as the `.nova` source of the committed
+/// `assets/base/asteroids/base.nova` file.
+pub fn build_asteroid_nova() -> String {
+    use nova_lang::ast::Decl;
+    let asteroids = base_content::asteroids::asteroid_decls()
         .into_iter()
-        .map(Content::TradeProfile)
+        .map(Decl::Asteroid);
+    let tables = build_asteroid_ore_tables()
+        .into_iter()
+        .map(|table| Decl::Cargo(nova_assets::nova_cargo_decl(&table)));
+    let handlers = base_content::asteroids::mined_handlers()
+        .into_iter()
+        .map(Decl::GlobalEvent);
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: asteroids.chain(tables).chain(handlers).collect(),
+    })
+}
+
+/// The asteroid ore tables the base `OnAsteroidMined` handlers roll, part
+/// of `assets/base/asteroids/base.nova`.
+pub fn build_asteroid_ore_tables() -> Vec<CargoDesign> {
+    base_content::asteroids::ore_tables()
+}
+
+/// The look of each base asteroid wrapped as `RonAssetType::AsteroidPresentation`
+/// items - the shape the committed `assets/base/asteroids/base.content.ron`
+/// file carries.
+pub fn build_asteroid_content() -> Vec<RonAssetType> {
+    base_content::asteroids::presentations()
+        .into_iter()
+        .map(RonAssetType::AsteroidPresentation)
         .collect()
+}
+
+/// The Hull pane repair rule, the consumables and the refurbishment
+/// commissioning parts as the `.nova` source of the committed
+/// `assets/base/repairs/base.nova` file: every way the base game mends a
+/// section or a hull.
+pub fn build_repair_nova() -> String {
+    use nova_lang::ast::{
+        ConstsDecl, Decl, EventHandler, HullRepairDecl, IdPattern, RefurbishmentConsts, SlashId,
+    };
+    let hull = Decl::HullRepair(HullRepairDecl {
+        target: IdPattern::Any,
+        item: SlashId::new(base_content::items::HULL_PLATE),
+        health: 45.0,
+        duration_secs: 4.0,
+        span: Default::default(),
+    });
+    // A ship's refurbishment tops up to ten units of T1 parts, one each in
+    // turn; each comes from carried ore on any ship.
+    let refurbishment_basket = {
+        use base_content::items::{FRAME, MECHANISM, NOZZLE, PANEL};
+        [FRAME, PANEL, MECHANISM, NOZZLE]
+    };
+    nova_lang::format::format_nova(&nova_lang::ast::NovaFile {
+        mod_header: None,
+        decls: vec![
+            hull,
+            Decl::GlobalEvent(EventHandler::repair_item_use(
+                SlashId::new(base_content::items::REPAIR_KIT),
+                80.0,
+                10.0,
+            )),
+            Decl::Consts(ConstsDecl::Refurbishment(RefurbishmentConsts {
+                ship_min_units: 10,
+                ship_basket: refurbishment_basket.map(SlashId::new).to_vec(),
+                station_part: SlashId::new(base_content::items::FRAME),
+                span: Default::default(),
+            })),
+        ],
+    })
 }
 
 /// The base game's training lessons, in the order the file carries them.
@@ -299,15 +491,18 @@ pub fn build_lessons() -> Vec<Lesson> {
     base_content::build().lessons
 }
 
-/// The lesson catalog wrapped as one `Vec<Content>` of `Content::Lesson`
+/// The lesson catalog wrapped as one `Vec<RonAssetType>` of `RonAssetType::Lesson`
 /// items - the shape the committed `assets/base/training/base.content.ron`
 /// file carries.
 ///
 /// ONE file for the whole handbook: a lesson is read against its neighbours -
 /// what the category holds, where `order` puts it - and a file per lesson
 /// would hide the running order the screen actually draws.
-pub fn build_lesson_content() -> Vec<Content> {
-    build_lessons().into_iter().map(Content::Lesson).collect()
+pub fn build_lesson_content() -> Vec<RonAssetType> {
+    build_lessons()
+        .into_iter()
+        .map(RonAssetType::Lesson)
+        .collect()
 }
 
 /// The base mod's UI themes, in the order the file carries them - the default
@@ -316,28 +511,36 @@ pub fn build_ui_themes() -> Vec<UiThemeConfig> {
     nova_ui::theme::base::base_ui_themes()
 }
 
-/// The UI themes wrapped as one `Vec<Content>` of `Content::UiTheme` items -
+/// The UI themes wrapped as one `Vec<RonAssetType>` of `RonAssetType::UiTheme` items -
 /// the shape the committed `assets/base/ui_themes/base.content.ron` file
 /// carries.
 ///
 /// ONE file for both looks: a theme is read against the other looks it shares a
 /// role table with, and the file IS the worked example a mod copies to author
 /// its own.
-pub fn build_ui_theme_content() -> Vec<Content> {
+pub fn build_ui_theme_content() -> Vec<RonAssetType> {
     build_ui_themes()
         .into_iter()
-        .map(|theme| Content::UiTheme(Box::new(theme)))
+        .map(|theme| RonAssetType::UiTheme(Box::new(theme)))
         .collect()
 }
 
-/// The built-in scenarios, each wrapped as its own single-item
-/// `Vec<Content>` (`[Content::Scenario(..)]`) keyed by scenario id - the
-/// shape each committed `assets/scenarios/<id>.content.ron` file carries. The
-/// parity test serializes each.
-pub fn build_scenario_contents() -> Vec<(String, Vec<Content>)> {
+/// The built-in scenarios, each as the `.nova` source of its committed
+/// `assets/base/scenarios/<local>.nova` file, keyed by scenario id.
+///
+/// # Panics
+/// A scenario holds a value with no `.nova` form.
+pub fn build_scenario_nova() -> Vec<(String, String)> {
     build_scenarios()
-        .into_iter()
-        .map(|scenario| (scenario.id.clone(), vec![Content::Scenario(scenario)]))
+        .iter()
+        .map(|scenario| {
+            let decl =
+                nova_assets::nova_scenario_decl(scenario).unwrap_or_else(|error| panic!("{error}"));
+            (
+                scenario.id.clone(),
+                nova_file(std::iter::once(nova_lang::ast::Decl::Scenario(decl))),
+            )
+        })
         .collect()
 }
 
@@ -348,7 +551,7 @@ pub fn build_scenario_contents() -> Vec<(String, Vec<Content>)> {
 /// would produce two dialects of one format. This wrapper is the offline
 /// tool's: a failed serialize of code-built content is a bug in the builders,
 /// not a condition the CLI recovers from.
-pub fn serialize_content(content: &[Content]) -> String {
+pub fn serialize_content(content: &[RonAssetType]) -> String {
     nova_modding::serialize_content(content).expect("serialize content Vec")
 }
 
@@ -359,26 +562,15 @@ pub fn serialize_content(content: &[Content]) -> String {
 /// what it contains.
 pub fn content_files() -> Vec<(String, String)> {
     let mut files = vec![
-        (
-            "base/items/base.content.ron".to_string(),
-            serialize_content(&build_item_content()),
-        ),
-        (
-            "base/recipes/base.content.ron".to_string(),
-            serialize_content(&build_recipe_content()),
-        ),
-        (
-            "base/consumables/base.content.ron".to_string(),
-            serialize_content(&build_consumable_content()),
-        ),
-        (
-            "base/research/base.content.ron".to_string(),
-            serialize_content(&build_research_content()),
-        ),
-        (
-            "base/encounters/base.content.ron".to_string(),
-            serialize_content(&build_encounter_content()),
-        ),
+        ("base/items/base.nova".to_string(), build_item_nova()),
+        ("base/events/base.nova".to_string(), build_event_nova()),
+        ("base/sections/base.nova".to_string(), build_section_nova()),
+        ("base/recipes/base.nova".to_string(), build_recipe_nova()),
+        ("base/research/base.nova".to_string(), build_research_nova()),
+        ("base/repairs/base.nova".to_string(), build_repair_nova()),
+        ("base/ships/base.nova".to_string(), build_ship_nova()),
+        ("base/stations/base.nova".to_string(), build_station_nova()),
+        ("base/palettes/base.nova".to_string(), build_palette_nova()),
         (
             "base/music/base.content.ron".to_string(),
             serialize_content(&build_music_track_content()),
@@ -392,10 +584,6 @@ pub fn content_files() -> Vec<(String, String)> {
             serialize_content(&build_style_content()),
         ),
         (
-            "base/palettes/base.content.ron".to_string(),
-            serialize_content(&build_palette_content()),
-        ),
-        (
             "base/ships/base.content.ron".to_string(),
             serialize_content(&build_ship_content()),
         ),
@@ -403,17 +591,20 @@ pub fn content_files() -> Vec<(String, String)> {
             "base/stations/base.content.ron".to_string(),
             serialize_content(&build_station_content()),
         ),
+        ("base/jobs/base.nova".to_string(), build_job_nova()),
+        ("base/roles/base.nova".to_string(), build_start_role_nova()),
         (
-            "base/roles/base.content.ron".to_string(),
-            serialize_content(&build_start_role_content()),
+            "base/encounters/base.nova".to_string(),
+            build_encounter_nova(),
+        ),
+        ("base/cargo/base.nova".to_string(), build_cargo_nova()),
+        (
+            "base/asteroids/base.nova".to_string(),
+            build_asteroid_nova(),
         ),
         (
-            "base/market/base.content.ron".to_string(),
-            serialize_content(&build_price_table_content()),
-        ),
-        (
-            "base/trade_profiles/base.content.ron".to_string(),
-            serialize_content(&build_trade_profile_content()),
+            "base/asteroids/base.content.ron".to_string(),
+            serialize_content(&build_asteroid_content()),
         ),
         (
             "base/training/base.content.ron".to_string(),
@@ -424,10 +615,15 @@ pub fn content_files() -> Vec<(String, String)> {
             serialize_content(&build_ui_theme_content()),
         ),
     ];
-    files.extend(build_scenario_contents().into_iter().map(|(id, content)| {
+    files.extend(build_scenario_nova().into_iter().map(|(id, nova)| {
+        // `base/tutorial` is `scenarios/tutorial.nova`, the path
+        // `base.bundle.ron` lists.
         (
-            format!("base/scenarios/{id}.content.ron"),
-            serialize_content(&content),
+            format!(
+                "base/scenarios/{}.nova",
+                crate::base_content::base_local_name(&id)
+            ),
+            nova,
         )
     }));
     // After the scenarios: a campaign is a list of ids that must already exist,

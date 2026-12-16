@@ -27,6 +27,7 @@ use crate::{
     objects::{
         ship_design::prelude::{
             resolve_ship_design, GameShipDesigns, ResolvedShipDesign, ShipDesign, ShipDesignSource,
+            ShipLook,
         },
         station::{
             assign_station_post, on_station_neutralized_turn_derelict, prelude::GameStationDesigns,
@@ -487,6 +488,13 @@ pub struct SpaceshipConfig {
     /// The design: a catalog one by id (with this spawn's patches), or one
     /// authored inline.
     pub design: ShipDesignSource,
+    /// What this spawn wears. Absent is the undressed hull, a valid look; a
+    /// named style the catalog does not hold is refused at lint and load.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "ShipLook::is_bare")
+    )]
+    pub look: ShipLook,
     /// Who drives the ship: nobody, a player, or an AI bot.
     pub controller: SpaceshipController,
     /// Explicit initial motion in meters per second. Zero means an intentional
@@ -559,6 +567,10 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
         EntityTypeName::new(SPACESHIP_TYPE_NAME),
         config.controller,
         SpaceshipDesign(config.design),
+        ShipStyle {
+            style: config.look.style,
+            palette: config.look.palette,
+        },
         config.capabilities,
         config.inventory,
         SpaceshipSpawnPolicy {
@@ -592,6 +604,7 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct FrozenShip {
     design: ShipDesignSource,
+    look: ShipLook,
     controller: SpaceshipController,
     capabilities: ShipCapabilities,
     /// Absent on a ship spawned with no side, which thaws with none.
@@ -862,6 +875,12 @@ impl FrozenShip {
         &self.design
     }
 
+    /// The look the ship froze wearing.
+    #[must_use]
+    pub fn look(&self) -> &ShipLook {
+        &self.look
+    }
+
     /// The repair jobs the ship froze with, as the save checks their
     /// sections against the design and the surviving sections.
     #[must_use]
@@ -1041,8 +1060,16 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
     if let SpaceshipController::Player(config) = &mut controller {
         config.input_mapping = live_input_mapping(world, ship, &config.input_mapping);
     }
+    let look = root
+        .get::<ShipStyle>()
+        .map(|worn| ShipLook {
+            style: worn.style.clone(),
+            palette: worn.palette.clone(),
+        })
+        .unwrap_or_else(|| required("ShipStyle"));
     Ok(FrozenShip {
         design: design.0.clone(),
+        look,
         controller,
         capabilities: root
             .get::<ShipCapabilities>()
@@ -1253,6 +1280,7 @@ fn remember_lost_section_binding(
 pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     let FrozenShip {
         design,
+        look,
         controller,
         capabilities,
         allegiance,
@@ -1310,6 +1338,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
             design,
+            look,
             controller,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance,
@@ -1922,42 +1951,37 @@ fn remove_design_section(
     });
 }
 
-/// The components a ship root takes from its resolved design: its collapse
-/// share, skin, style, sounds and hull warning. The section spawn and a
-/// station hull buy insert them in the batch that spawns the sections.
+/// The components a ship root takes from its resolved design: its skin, sounds
+/// and hull warning. The section spawn inserts them in the batch that spawns
+/// the sections. The look ([`ShipStyle`]) is the spawn's, inserted with the
+/// root.
 pub(crate) fn hull_components(design: &ResolvedShipDesign) -> impl Bundle {
-    let collapse_threshold = match design.integrity.collapse_threshold {
-        Some(fraction) => StructuralCollapseThreshold::new(fraction),
-        None => StructuralCollapseThreshold::default(),
-    };
-    let presentation = &design.presentation;
+    let voice = &design.voice;
     (
-        collapse_threshold,
-        ShipSkin(presentation.skin),
-        ShipStyle {
-            style: presentation.style.clone(),
-            palette: presentation.palette.clone(),
-        },
-        ShipCollapseSound(presentation.collapse_sound.clone()),
+        ShipSkin(true),
+        ShipCollapseSound(voice.collapse_sound.clone()),
         ShipFeedbackSounds {
-            lock_on: presentation.lock_on_sound.clone(),
-            lock_off: presentation.lock_off_sound.clone(),
-            radar_deny: presentation.radar_deny_sound.clone(),
-            radar_retarget: presentation.radar_retarget_sound.clone(),
-            safety_on: presentation.safety_on_sound.clone(),
-            warn_lock: presentation.warn_lock_sound.clone(),
-            ammo_dry: presentation.ammo_dry_sound.clone(),
-            warn_hull: presentation.warn_hull_sound.clone(),
-            kill_confirm: presentation.kill_confirm_sound.clone(),
-            torpedo_closing: presentation.torpedo_closing_sound.clone(),
-            rcs_loop: presentation.rcs_loop_sound.clone(),
+            lock_on: voice.lock_on_sound.clone(),
+            lock_off: voice.lock_off_sound.clone(),
+            radar_deny: voice.radar_deny_sound.clone(),
+            radar_retarget: voice.radar_retarget_sound.clone(),
+            safety_on: voice.safety_on_sound.clone(),
+            warn_lock: voice.warn_lock_sound.clone(),
+            ammo_dry: voice.ammo_dry_sound.clone(),
+            warn_hull: voice.warn_hull_sound.clone(),
+            kill_confirm: voice.kill_confirm_sound.clone(),
+            torpedo_closing: voice.torpedo_closing_sound.clone(),
+            rcs_loop: voice.rcs_loop_sound.clone(),
         },
-        ShipHullWarning(presentation.warn_hull_fraction.clamp(0.0, 1.0)),
+        ShipHullWarning(voice.warn_hull_fraction.clamp(0.0, 1.0)),
     )
 }
 
 fn insert_spaceship_sections(
     add: On<Add<SpaceshipRootMarker>>,
+    hull_repairs: Option<Res<nova_gameplay::prelude::GameHullRepairs>>,
+    recipes: Option<Res<nova_gameplay::prelude::GameRecipes>>,
+    cargo_consts: Option<Res<nova_gameplay::prelude::GameCargoConsts>>,
     mut commands: Commands,
     game_sections: Res<GameSections>,
     game_designs: Res<GameShipDesigns>,
@@ -2014,14 +2038,21 @@ fn insert_spaceship_sections(
     // bundle because a Prototype design is not known until the catalog is
     // read; they land in the same command flush as the sections below, which
     // is the batch the skin derivation and the integrity graph both key off.
+    let per_hull_g = cargo_consts.as_deref().map_or(
+        crate::objects::ship_design::prelude::HULL_SECTION_CARGO_G,
+        |consts| consts.0.hull_section_cargo_g.min(u64::from(u32::MAX)) as u32,
+    );
     commands.entity(entity).insert((
         hull_components(&design),
         ShipInventory::new(
             &items,
-            design.cargo_capacity_g(),
+            design.cargo_capacity_g_with(per_hull_g),
             stock.stacks().map(|(item, count)| (item.clone(), count)),
         ),
     ));
+    commands
+        .entity(entity)
+        .try_insert_if_new(StructuralCollapseThreshold::default());
     commands.entity(entity).remove::<ShipInventoryStock>();
 
     // Order against the controller marker below does not matter: the
@@ -2087,6 +2118,26 @@ fn insert_spaceship_sections(
         }
     });
     let section_count = design_sections.len();
+    let repair_rules: BTreeMap<_, _> = thawing
+        .as_ref()
+        .into_iter()
+        .flat_map(|state| &state.repairs)
+        .filter(|job| matches!(job.work, SavedRepairWorkType::Plates { .. }))
+        .filter_map(|job| {
+            design_sections
+                .iter()
+                .find(|section| section.id == job.section)
+        })
+        .map(|section| {
+            (
+                section.id.clone(),
+                nova_ship::prelude::resolve_repair_rule(
+                    &section.config.base.id,
+                    hull_repairs.as_deref(),
+                ),
+            )
+        })
+        .collect();
     // A thawed rebuild job takes its section's parts from the design, which
     // the root takes next.
     let rebuild_parts: BTreeMap<String, BTreeMap<ItemDesignId, u32>> = thawing
@@ -2099,7 +2150,12 @@ fn insert_spaceship_sections(
                 .iter()
                 .find(|section| section.id == job.section)
         })
-        .map(|section| (section.id.clone(), section.config.base.build.parts.clone()))
+        .filter_map(|section| {
+            let recipe = recipes
+                .as_deref()?
+                .section_recipe(&section.config.base.id)?;
+            Some((section.id.clone(), recipe.inputs.iter().cloned().collect()))
+        })
         .collect();
     // A thaw keeps the magazine's fill and its last push; the capacity is
     // always fresh, off THIS spawn's resolved section count, not the one the
@@ -2203,6 +2259,7 @@ fn insert_spaceship_sections(
                         job.restore(
                             |id| thawed_sections.get(id).copied(),
                             |id| rebuild_parts.get(id).cloned(),
+                            |id| repair_rules[id].clone(),
                         )
                     })
                     .collect(),
@@ -2356,9 +2413,7 @@ mod tests {
     use nova_gameplay::test_support::test_items;
 
     use super::*;
-    use crate::objects::ship_design::prelude::{
-        ShipDesign, ShipDesignPrototype, ShipIntegrityConfig,
-    };
+    use crate::objects::ship_design::prelude::{ShipDesign, ShipDesignPrototype};
 
     /// A save keeps the key of a section the ship has lost, so its rebuild
     /// binds the way it was; a live section's binding wins over the saved
@@ -2884,8 +2939,8 @@ mod tests {
 
         let ship = spawn(&mut world);
         let mut pool = ShipSalvage::default();
-        pool.add(&ItemDesignId::from("Frame"), 3);
-        pool.add(&ItemDesignId::from("Nozzle"), 1);
+        pool.add(&ItemDesignId::from("base/Frame"), 3);
+        pool.add(&ItemDesignId::from("base/Nozzle"), 1);
         pool.record_drop(2);
         world
             .entity_mut(ship)
@@ -2920,10 +2975,24 @@ mod tests {
     fn a_running_plate_job_rescue_call_and_craft_queue_resume_after_a_save_and_load() {
         use std::time::Duration;
 
+        const HULL_PLATE_HEALTH: f32 = 20.0;
+        const PLATE_REPAIR_SECS: f32 = 4.0;
+
         use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
+        app.insert_resource(GameHullRepairs(BTreeMap::from([(
+            IdPattern::Any,
+            HullRepairDecl {
+                target: IdPattern::Any,
+                item: SlashId::new("base/HullPlate"),
+                health: f64::from(HULL_PLATE_HEALTH),
+                duration_secs: f64::from(PLATE_REPAIR_SECS),
+                span: default(),
+            },
+        )])));
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
             PLATE_REPAIR_SECS,
         )));
@@ -2942,17 +3011,12 @@ mod tests {
             ),
         );
         let items = test_items();
-        let rounds = ItemDesignId::from(ItemRoleType::PdcRound);
+        let rounds = ItemDesignId::from("base/PdcRound");
         let recipe = RecipeDesign {
             id: RecipeDesignId::from("test/pdc_round"),
-            inputs: vec![
-                (ItemRoleType::IronOre.into(), 1),
-                (ItemRoleType::StoneOre.into(), 1),
-            ],
-            output: (rounds.clone(), 100),
-            duration_secs: 3.0 * PLATE_REPAIR_SECS,
-            station_fee_cr: 2,
-            tier: CraftTierType::T1,
+            inputs: vec![("base/IronOre".into(), 1), ("base/StoneOre".into(), 1)],
+            output: nova_gameplay::prelude::RecipeOutput::Item(rounds.clone(), 100),
+            duration_secs: Some(3.0 * PLATE_REPAIR_SECS),
         };
         let world = app.world_mut();
         world.insert_resource(GameRecipes::new([recipe.clone()]));
@@ -3001,15 +3065,24 @@ mod tests {
                 })
                 .unwrap_or_else(|| panic!("section {id} is live"))
         };
-        let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+        let plate = ItemDesignId::from("base/HullPlate");
         let bow = section(world, ship, "bow");
         world.get_mut::<Health>(bow).unwrap().current = 50.0;
         world
             .entity_mut(ship)
             .insert(ShipInventory::new(&items, 1_000_000, [(plate.clone(), 1)]));
-        let mut job = RepairJob::plates("bow".to_string(), bow, "HULL-1".to_string(), 2);
+        let mut job = RepairJob::plates(
+            "bow".to_string(),
+            bow,
+            "HULL-1".to_string(),
+            2,
+            ("base/HullPlate".into(), 20.0, 4.0),
+        );
         job.work = RepairWorkType::Plates {
             entity: bow,
+            item: plate.clone(),
+            health: HULL_PLATE_HEALTH,
+            duration_secs: PLATE_REPAIR_SECS,
             queued: 2,
             spent: 1,
             elapsed_secs: 1.0,
@@ -3035,19 +3108,15 @@ mod tests {
                 mode: CraftModeType::Ship,
                 queued: 2,
                 done: 1,
-                elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,
+                elapsed_secs: recipe.batch_secs() - PLATE_REPAIR_SECS,
                 feeds: Default::default(),
-                held: [
-                    (ItemRoleType::IronOre.into(), 1),
-                    (ItemRoleType::StoneOre.into(), 1),
-                ]
-                .into(),
+                held: [("base/IronOre".into(), 1), ("base/StoneOre".into(), 1)].into(),
                 job: None,
             }],
             next_id: 5,
         };
         let effect = ShipConsumableEffect {
-            item: ItemDesignId::from("RepairKit"),
+            item: ItemDesignId::from("base/RepairKit"),
             elapsed_secs: 3.5,
         };
         world.entity_mut(ship).insert((
@@ -3076,6 +3145,9 @@ mod tests {
             jobs.0[0].work,
             RepairWorkType::Plates {
                 entity: bow,
+                item: plate.clone(),
+                health: HULL_PLATE_HEALTH,
+                duration_secs: PLATE_REPAIR_SECS,
                 queued: 2,
                 spent: 1,
                 elapsed_secs: 1.0,
@@ -3551,6 +3623,57 @@ mod tests {
         assert_eq!(again, written, "a second freeze writes the same record");
     }
 
+    #[test]
+    fn a_frozen_ship_keeps_its_spawn_look_and_design_voice_through_ron_and_thaw() {
+        let mut world = World::new();
+        world.init_resource::<GameSections>();
+        world.init_resource::<GameShipDesigns>();
+        world.insert_resource(test_items());
+        world.add_observer(insert_spaceship_sections);
+        let look = ShipLook {
+            style: Some("base/industrial".to_string()),
+            palette: Some(ShipPaletteConfig {
+                id: "base/rust".into(),
+                role: PaletteRoleType::Industrial,
+            }),
+        };
+        let ship = world
+            .spawn((
+                Transform::default(),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: ShipDesignSource::Inline(ShipDesign {
+                        voice: crate::prelude::ShipVoice {
+                            lock_on_sound: Some(AssetRef::from("base/sounds/lock_on.wav")),
+                            warn_hull_fraction: 0.55,
+                            ..default()
+                        },
+                        ..default()
+                    }),
+                    look: look.clone(),
+                    ..default()
+                }),
+            ))
+            .id();
+        world.flush();
+        let saved = ron::to_string(&freeze_ship(&world, ship).unwrap()).unwrap();
+        let restored: FrozenShip = ron::from_str(&saved).unwrap();
+        assert_eq!(restored.look(), &look);
+        world.despawn(ship);
+        let mut commands = world.commands();
+        let mut entity = commands.spawn(Transform::default());
+        thaw_ship(&mut entity, restored);
+        let thawed = entity.id();
+        world.flush();
+        let worn = world.get::<ShipStyle>(thawed).unwrap();
+        assert_eq!(worn.style, look.style);
+        assert_eq!(worn.palette, look.palette);
+        assert_eq!(world.get::<ShipHullWarning>(thawed).unwrap().0, 0.55);
+        assert_eq!(
+            ron::to_string(&freeze_ship(&world, thawed).unwrap()).unwrap(),
+            saved
+        );
+    }
+
     /// A thruster the player gave its own key in the Hull pane keeps that
     /// key through a save and load; a thruster with no own key loads with no
     /// binding, so it fires on the Main Drive.
@@ -3777,91 +3900,86 @@ mod tests {
         assert!(world.entity(none).get::<AIEngageGrace>().is_none());
     }
 
-    /// The collapse threshold reaches the ship root: authored as given,
-    /// unauthored as the engine default, out of range clamped.
+    /// A ship uses the engine default collapse threshold unless the spawner
+    /// inserted one first (such as a station), and sizes its hold from
+    /// [`GameCargoConsts::hull_section_cargo_g`].
     #[test]
-    fn the_collapse_threshold_is_authored_per_ship() {
+    fn ship_spawn_applies_default_collapse_threshold_and_cargo_consts() {
         let mut world = World::new();
         world.init_resource::<GameSections>();
         world.init_resource::<GameShipDesigns>();
         world.insert_resource(test_items());
+        world.insert_resource(nova_gameplay::prelude::GameCargoConsts(
+            nova_lang::ast::CargoConsts {
+                hull_section_cargo_g: 150_000,
+                ..default()
+            },
+        ));
         world.add_observer(insert_spaceship_sections);
-        let spawn = |world: &mut World, collapse_threshold| {
-            let entity = world
-                .spawn((
-                    Transform::default(),
-                    spaceship_scenario_object(SpaceshipConfig {
-                        design: ShipDesignSource::Inline(ShipDesign {
-                            integrity: ShipIntegrityConfig { collapse_threshold },
+
+        let hull_design = || {
+            ShipDesignSource::Inline(ShipDesign {
+                sections: vec![SpaceshipSectionConfig {
+                    id: "hull".to_string(),
+                    position: Vec3::ZERO,
+                    rotation: Quat::IDENTITY,
+                    source: SectionSource::Inline(SectionConfig {
+                        base: BaseSectionConfig {
+                            id: "hull".to_string(),
+                            health: 100.0,
                             ..default()
-                        }),
-                        ..default()
+                        },
+                        kind: SectionKind::Hull(HullSectionConfig::default()),
                     }),
-                ))
-                .id();
-            world.flush();
-            world
-                .entity(entity)
-                .get::<StructuralCollapseThreshold>()
-                .copied()
+                }],
+                ..default()
+            })
         };
 
+        let ship = world
+            .spawn((
+                Transform::default(),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: hull_design(),
+                    ..default()
+                }),
+            ))
+            .id();
+        let custom = world
+            .spawn((
+                Transform::default(),
+                StructuralCollapseThreshold::new(0.5),
+                spaceship_scenario_object(SpaceshipConfig {
+                    design: hull_design(),
+                    ..default()
+                }),
+            ))
+            .id();
+        world.flush();
+
         assert_eq!(
-            spawn(&mut world, None),
-            Some(StructuralCollapseThreshold(
+            world.entity(ship).get::<StructuralCollapseThreshold>(),
+            Some(&StructuralCollapseThreshold(
                 DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD
-            )),
-            "an unauthored ship collapses at the engine default"
+            ))
         );
         assert_eq!(
-            spawn(&mut world, Some(0.1)),
-            Some(StructuralCollapseThreshold(0.1)),
-            "a capital authored to be taken apart further keeps its number"
+            world.entity(custom).get::<StructuralCollapseThreshold>(),
+            Some(&StructuralCollapseThreshold(0.5))
         );
-        // A threshold below zero is unreachable even at zero health, which
-        // would restore the 0-HP ghost; the clamp is what makes it safe to
-        // author.
         assert_eq!(
-            spawn(&mut world, Some(-1.0)),
-            Some(StructuralCollapseThreshold(0.0))
+            world
+                .entity(ship)
+                .get::<ShipInventory>()
+                .unwrap()
+                .capacity_g(),
+            150_000
         );
     }
 
-    /// The documented strict-RON syntax parses, omitted defaults to None, and
-    /// an unauthored design does not serialize the field at all.
-    #[cfg(feature = "serde")]
-    #[test]
-    fn collapse_threshold_ron_parses_defaults_and_stays_unserialized() {
-        let authored: SpaceshipConfig = ron::from_str(
-            r#"(controller: None, design: Inline((integrity: (collapse_threshold: Some(0.1)))), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))"#,
-        )
-        .expect("the documented syntax parses");
-        let ShipDesignSource::Inline(design) = &authored.design else {
-            panic!("an inline design");
-        };
-        assert_eq!(design.integrity.collapse_threshold, Some(0.1));
-
-        let omitted: SpaceshipConfig = ron::from_str(
-            r#"(controller: None, design: Inline(()), inventory: {}, lootable: false, credits: 0, initial_velocity: (0.0, 0.0, 0.0))"#,
-        )
-        .expect("omitted field parses");
-        let ShipDesignSource::Inline(design) = &omitted.design else {
-            panic!("an inline design");
-        };
-        assert_eq!(design.integrity.collapse_threshold, None);
-
-        let written = ron::to_string(&omitted).expect("a config serializes");
-        assert!(
-            !written.contains("collapse_threshold"),
-            "an unauthored design must not gain the field on a round trip: {written}"
-        );
-    }
-
-    /// A ship referenced by id spawns the CATALOG design - its sections, its
-    /// skin, its collapse threshold - and the spawn's own patch lands on the
-    /// named section over the design's own. This is the whole point of the
-    /// split: eleven scenarios name one corvette and each still gets to harden
-    /// its own.
+    /// A ship referenced by id spawns the CATALOG design's sections, wears the
+    /// spawn's own look, and the spawn's patch lands on the named section over
+    /// the design's own.
     #[cfg(feature = "serde")]
     #[test]
     fn a_ship_referenced_by_id_spawns_the_catalog_design_with_spawn_patches() {
@@ -3884,9 +4002,6 @@ mod tests {
                         kind: SectionKind::Hull(HullSectionConfig::default()),
                     }),
                 }],
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.25),
-                },
                 ..default()
             },
         }]));
@@ -3912,6 +4027,7 @@ mod tests {
                         .into_iter()
                         .collect(),
                     },
+                    look: ShipLook::styled("industrial"),
                     ..default()
                 }),
             ))
@@ -3919,9 +4035,12 @@ mod tests {
         world.flush();
 
         assert_eq!(
-            world.entity(entity).get::<StructuralCollapseThreshold>(),
-            Some(&StructuralCollapseThreshold(0.25)),
-            "the catalog design's threshold reaches the spawned root"
+            world
+                .entity(entity)
+                .get::<ShipStyle>()
+                .and_then(|s| s.style.as_deref()),
+            Some("industrial"),
+            "the spawn's look reaches the spawned root"
         );
         let children = world.entity(entity).get::<Children>().expect("sections");
         assert_eq!(
@@ -4275,7 +4394,7 @@ mod tests {
                         ..default()
                     }),
                     inventory: ShipInventoryStock::new([(
-                        ItemDesignId::from(ItemRoleType::HullPlate),
+                        ItemDesignId::from("base/HullPlate"),
                         plates,
                     )]),
                     ..default()
@@ -4370,10 +4489,7 @@ mod tests {
         let inventory = world.entity(ship).get::<ShipInventory>().unwrap();
         assert_eq!(inventory.capacity_g(), 200_000);
         assert_eq!(inventory.used_g(&test_items()), 120_000);
-        assert_eq!(
-            inventory.count(&ItemDesignId::from(ItemRoleType::HullPlate)),
-            12
-        );
+        assert_eq!(inventory.count(&ItemDesignId::from("base/HullPlate")), 12);
         assert!(world.entity(ship).get::<ShipInventoryStock>().is_none());
     }
 

@@ -40,7 +40,7 @@ const PLAYER_ID: &str = "player_spaceship";
 const DAMAGED_SECTION: &str = "hold";
 
 /// The base repair kit item.
-const KIT: &str = "RepairKit";
+const KIT: &str = "base/RepairKit";
 
 /// The fixture hold: three repair kits.
 const HOLD_KITS: u32 = 3;
@@ -129,10 +129,10 @@ fn player_ship() -> SpaceshipConfig {
         controller: SpaceshipController::Player(PlayerControllerConfig::default()),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![
-                section("controller", BASIC_CONTROLLER_SECTION_ID, Vec3::ZERO),
-                section(DAMAGED_SECTION, REINFORCED_HULL_SECTION_ID, Vec3::NEG_Y),
-                section("port", DOCKING_PORT_SECTION_ID, Vec3::NEG_Z),
-                section("drive", BASIC_THRUSTER_SECTION_ID, Vec3::Z),
+                section("controller", "base/basic_controller_section", Vec3::ZERO),
+                section(DAMAGED_SECTION, "base/reinforced_hull_section", Vec3::NEG_Y),
+                section("port", "base/docking_port_section", Vec3::NEG_Z),
+                section("drive", "base/basic_thruster_section", Vec3::Z),
             ],
             ..default()
         }),
@@ -183,7 +183,7 @@ fn stage_the_damage(world: &mut World) {
 /// The panel: the held kits, the running effect and each section.
 fn draw_the_consumables(
     mut panel: ResMut<DiagnosticsPanel>,
-    consumables: Res<GameConsumables>,
+    consumables: Res<GameNovaWorld>,
     q_player: Query<
         (&ShipInventory, Option<&ShipConsumableEffect>, &Children),
         With<PlayerSpaceshipMarker>,
@@ -198,7 +198,11 @@ fn draw_the_consumables(
         Some(effect) => format!(
             "Running: {} {:.1} s",
             effect.item,
-            effect.remaining_secs(&consumables)
+            effect.remaining_secs(
+                consumables
+                    .item_use(&effect.item)
+                    .expect("the compiled item use")
+            )
         ),
         None => "Running: none".to_string(),
     });

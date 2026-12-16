@@ -11,16 +11,21 @@ pub(crate) mod prelude {
     pub(crate) use super::{AssetIndex, AssetSort};
 }
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_assets::{
+    draft::prelude::AssetDraft,
+    lift_nova_file, lift_nova_sections, lift_nova_ships,
     mod_cache::prelude::MODS_SOURCE,
     mod_refs::prelude::{rewrite_refs, DepRef, RefScope, SELF_SCHEME},
     prelude::{enabled_bundles, DownloadedMods, EnabledMods, OptionalBundles},
 };
 use nova_modding::prelude::{
-    BundleAsset, Content, ContentAsset, InstalledCatalog, ModMeta, BASE_MOD_ID,
+    BundleAsset, ContentAsset, InstalledCatalog, ModMeta, NovaFileAsset, RonAssetType, BASE_MOD_ID,
 };
 use nova_scenario::prelude::ScenarioConfig;
 
@@ -87,6 +92,7 @@ pub(crate) struct AssetIndex<'w> {
     catalogs: Option<Res<'w, Assets<InstalledCatalog>>>,
     bundles: Option<Res<'w, Assets<BundleAsset>>>,
     contents: Option<Res<'w, Assets<ContentAsset>>>,
+    nova_files: Option<Res<'w, Assets<NovaFileAsset>>>,
     project: Option<Res<'w, ModProject>>,
 }
 
@@ -96,8 +102,22 @@ pub(crate) struct VisiblePack<'a> {
     pub(crate) id: &'a str,
     /// What it declares.
     pub(crate) dependencies: &'a [String],
-    /// Its content, in load order.
-    pub(crate) items: Vec<&'a Content>,
+    /// Its content, in load order: RON as loaded, then what its `.nova`
+    /// files lift to.
+    pub(crate) items: Vec<Cow<'a, AssetDraft>>,
+    /// The `.nova` asteroids it declares, which lift to no content item.
+    pub(crate) asteroids: Vec<&'a nova_lang::ast::AsteroidDecl>,
+    /// Patterns of its authored hull repair declarations, in file order.
+    pub(crate) hull_repairs: Vec<&'a nova_lang::ast::HullRepairDecl>,
+    /// Repair forms that stayed in the bundle's AST.
+    pub(crate) item_uses: Vec<(&'a str, &'a nova_lang::ast::EventHandler)>,
+}
+
+impl VisiblePack<'_> {
+    /// Its content, borrowed, for a rule that reads `&AssetDraft`.
+    pub(crate) fn contents(&self) -> Vec<&AssetDraft> {
+        self.items.iter().map(|item| &**item).collect()
+    }
 }
 
 impl AssetIndex<'_> {
@@ -158,9 +178,9 @@ impl AssetIndex<'_> {
     /// which is a scenario that comes up with no sky. Resolving here keeps ONE
     /// spelling in the document and lets Play show what a save would.
     pub(crate) fn resolved(&self, scenario: ScenarioConfig) -> ScenarioConfig {
-        let content = Content::Scenario(scenario);
+        let content = AssetDraft::Scenario(scenario);
         match self.scoped(|scope| rewrite_refs(&content, scope)) {
-            Content::Scenario(resolved) => resolved,
+            AssetDraft::Scenario(resolved) => resolved,
             _ => unreachable!("a rewrite keeps the content's kind"),
         }
     }
@@ -264,7 +284,7 @@ impl AssetIndex<'_> {
         for (id, bundle) in self.bundles() {
             let ships_it = self
                 .items_of(bundle)
-                .any(|item| matches!(item, Content::Section(_)) && item.id() == part);
+                .any(|item| matches!(&*item, AssetDraft::Section(_)) && item.id() == part);
             if !ships_it {
                 continue;
             }
@@ -321,18 +341,87 @@ impl AssetIndex<'_> {
                 id,
                 dependencies: &bundle.meta.dependencies,
                 items: self.items_of(bundle).collect(),
+                asteroids: self
+                    .declarations_of(bundle)
+                    .filter_map(|decl| match decl {
+                        nova_lang::ast::Decl::Asteroid(asteroid) => Some(asteroid),
+                        _ => None,
+                    })
+                    .collect(),
+                item_uses: self
+                    .declarations_of(bundle)
+                    .filter_map(crate::project::item_use_decl)
+                    .collect(),
+                hull_repairs: self
+                    .declarations_of(bundle)
+                    .filter_map(|decl| match decl {
+                        nova_lang::ast::Decl::HullRepair(rule) => Some(rule),
+                        _ => None,
+                    })
+                    .collect(),
             })
             .collect()
     }
 
-    /// Every item of `bundle`, in file order.
-    fn items_of<'a>(&'a self, bundle: &'a BundleAsset) -> impl Iterator<Item = &'a Content> {
-        let contents = self.contents.as_deref();
+    /// Every `.nova` declaration in `bundle`, in file order.
+    fn declarations_of<'a>(
+        &'a self,
+        bundle: &'a BundleAsset,
+    ) -> impl Iterator<Item = &'a nova_lang::ast::Decl> {
+        let nova_files = self.nova_files.as_deref();
         bundle
-            .content
+            .nova_files
             .iter()
-            .filter_map(move |handle| contents?.get(handle))
-            .flat_map(|content| content.0.iter())
+            .filter_map(move |handle| nova_files?.get(handle))
+            .flat_map(|file| &file.0.decls)
+    }
+
+    /// Every item of `bundle`: its RON content in file order, then what its
+    /// `.nova` files lift to, as the editor holds a mod's own. A `.nova`
+    /// section or ship lifts with the presentation of its id the bundle's RON
+    /// holds, as the load composes it.
+    fn items_of<'a>(
+        &'a self,
+        bundle: &'a BundleAsset,
+    ) -> impl Iterator<Item = Cow<'a, AssetDraft>> {
+        let contents = self.contents.as_deref();
+        let nova_files = self.nova_files.as_deref();
+        let ron = move || {
+            bundle
+                .content
+                .iter()
+                .filter_map(move |handle| contents?.get(handle))
+                .flat_map(|content| content.0.iter())
+        };
+        let presentation = move |id: &str| {
+            ron().find_map(|item| match item {
+                RonAssetType::SectionPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        };
+        let voice = move |id: &str| {
+            ron().find_map(|item| match item {
+                RonAssetType::ShipPresentation(presentation) if presentation.id == id => {
+                    Some(&**presentation)
+                }
+                _ => None,
+            })
+        };
+        let nova = bundle
+            .nova_files
+            .iter()
+            .filter_map(move |handle| nova_files?.get(handle))
+            .flat_map(move |file| {
+                let mut lifted = lift_nova_file(&file.0);
+                lift_nova_sections(&mut lifted, presentation);
+                lift_nova_ships(&mut lifted, voice);
+                lifted.content.into_iter().map(Cow::Owned)
+            });
+        ron()
+            .map(|item| Cow::Owned(AssetDraft::from(item.clone())))
+            .chain(nova)
     }
 
     /// Whether the index knows anything at all. A rig with no bundles loaded

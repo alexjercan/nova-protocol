@@ -1,8 +1,8 @@
 //! What a saved document IS: a mod bundle, in the same format a hand-written
 //! mod is authored in.
 //!
-//! A document lowers to a `Vec<Content>`: one `Content::Ship` per design in the
-//! document, then one `Content::Scenario` whose spaceships reference those
+//! A document lowers to a `Vec<AssetDraft>`: one `AssetDraft::Ship` per design in the
+//! document, then one `AssetDraft::Scenario` whose spaceships reference those
 //! designs by id. Nothing is written twice - edit a design and every instance
 //! of it changes, and "export my ship" is the file you already saved. The
 //! [`crate::project::ModProject`] holds these items for each of its scenarios.
@@ -27,15 +27,14 @@
 use std::collections::BTreeMap;
 
 use bevy::{prelude::*, ui_widgets::Activate};
-use nova_gameplay::prelude::Allegiance;
+use nova_assets::draft::prelude::AssetDraft;
+use nova_gameplay::prelude::{Allegiance, GameItems, GameResearchTree};
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, EventConfig, ScenarioConfig, ScenarioEventConfig,
-    ScenarioObjectConfig, ScenarioObjectKind, SectionId, ShipDesign, ShipDesignId,
+    ScenarioObjectConfig, ScenarioObjectKind, SectionId, SectionSource, ShipDesign, ShipDesignId,
     ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController,
-    SpaceshipSectionConfig, StationConfig, StationDesignId, StationDesignPrototype,
-    StationDesignSource,
+    SpaceshipSectionConfig, SpaceshipSectionConfigPatch, StationConfig, StationDesignSource,
 };
 use nova_ship::prelude::{GameSections, TargetingSettings};
 
@@ -48,8 +47,8 @@ use crate::{
         ids::{design_id, node_of_design},
         verbs::{accept, save_or_ask},
     },
-    scenario::{ship_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip, Range},
-    station::is_stock_station,
+    scenario::{prototype_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip, Range},
+    station::StationStock,
     ui::files::PathPurposeType,
 };
 
@@ -73,38 +72,36 @@ pub(crate) fn saved_range<'a>(id: &'a str, file: FileFacts<'a>) -> Range<'a> {
 /// Designs first because that is the order they are read in - a scenario
 /// referencing a prototype is easier to follow under the prototype than over
 /// it - and in id order, because the output is a file. A ship marked as a
-/// station writes its `stations` design, built by
-/// [`StationCatalogs::designs`], in place of a ship prototype: the range
-/// spawns it by that id.
+/// station writes no design: the range spawns its design inline.
 pub(crate) fn document_content(
     settings: &ScenarioNode,
     id: &str,
     file: FileFacts,
     world: Vec<ScenarioObjectConfig>,
     fleet: &LoweredFleet,
-    stations: Vec<StationDesignPrototype>,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
-) -> Vec<Content> {
-    let mut items: Vec<Content> = fleet
+    stock: StationStock<'_>,
+) -> Vec<AssetDraft> {
+    let mut items: Vec<AssetDraft> = fleet
         .designs()
         .filter(|ship| !ship.station)
         .map(|ship| {
-            Content::Ship(ShipDesignPrototype {
+            AssetDraft::Ship(ShipDesignPrototype {
                 id: design_id(id, &ship.id).as_str().into(),
                 name: ship.id.clone(),
-                design: ship_design(ship),
+                design: prototype_design(ship),
             })
         })
         .collect();
-    items.extend(stations.into_iter().map(Content::Station));
-    items.push(Content::Scenario(crate::scenario::range_scenario(
+    items.push(AssetDraft::Scenario(crate::scenario::range_scenario(
         settings,
         saved_range(id, file),
         world,
         fleet,
         script,
         targeting,
+        stock,
     )));
     items
 }
@@ -129,7 +126,6 @@ pub(crate) struct LiftedShip {
     /// also what the editor shows the moment it is flipped to AI.
     pub(crate) pilot: AIControllerConfig,
     pub(crate) pose: Transform,
-    pub(crate) skin: bool,
     pub(crate) style: Option<String>,
     pub(crate) sections: Vec<SpaceshipSectionConfig>,
     /// The keys each section fires on, by section id. Sorted, because the
@@ -169,7 +165,6 @@ impl LiftedShip {
                 .filter(|(_, binds)| !binds.is_empty())
                 .map(|(section, binds)| (section, binds.clone()))
                 .collect(),
-            skin: self.skin,
             style: self.style.clone(),
             position: self.pose.translation,
             rotation: self.pose.rotation,
@@ -185,49 +180,32 @@ pub(crate) enum LiftSource<'a> {
     Seed,
     /// The scenario `scenario` of a mod on disk. A spawn lifts only if its node
     /// writes it back; the rest stand as authored.
-    File {
-        scenario: &'a str,
-        /// The one-scenario layout, whose designs stand bare until this save
-        /// moves them. Their spelling is the editor's, whatever the id says.
-        old_save: bool,
-    },
+    File { scenario: &'a str },
 }
 
 /// Read the scenario `id` of a mod back into a document.
 ///
 /// `None` when the items hold no such scenario. Every item is offered because a
-/// scenario may spawn a design any file of the mod carries. `old_save` is
-/// [`LiftSource::File`]'s.
+/// scenario may spawn a design any file of the mod carries.
 pub(crate) fn lift_scenario<'a>(
-    items: impl Iterator<Item = &'a Content>,
+    items: impl Iterator<Item = &'a AssetDraft>,
     id: &str,
-    old_save: bool,
 ) -> Option<LiftedDocument> {
-    let items: Vec<&Content> = items.collect();
+    let items: Vec<&AssetDraft> = items.collect();
     let designs = FileDesigns {
         ships: items
             .iter()
             .filter_map(|item| match item {
-                Content::Ship(ship) => Some((&ship.id, ship)),
-                _ => None,
-            })
-            .collect(),
-        stations: items
-            .iter()
-            .filter_map(|item| match item {
-                Content::Station(station) => Some((&station.id, station)),
+                AssetDraft::Ship(ship) => Some((&ship.id, ship)),
                 _ => None,
             })
             .collect(),
     };
     let scenario = items.iter().find_map(|item| match item {
-        Content::Scenario(scenario) if scenario.id == id => Some(scenario),
+        AssetDraft::Scenario(scenario) if scenario.id == id => Some(scenario),
         _ => None,
     })?;
-    let source = LiftSource::File {
-        scenario: id,
-        old_save,
-    };
+    let source = LiftSource::File { scenario: id };
     let mut lifted = lift_objects(spawned_in_layout(scenario).cloned(), &designs, source);
     lifted.script = scenario
         .events
@@ -261,19 +239,17 @@ pub(crate) fn lift_scenario<'a>(
 pub(crate) struct FileDesigns<'a> {
     /// Its ship prototypes.
     pub(crate) ships: BTreeMap<&'a ShipDesignId, &'a ShipDesignPrototype>,
-    /// Its station designs.
-    pub(crate) stations: BTreeMap<&'a StationDesignId, &'a StationDesignPrototype>,
 }
 
 /// Split authored spawns into the two things a document is made of.
 ///
 /// A HULL becomes a ship node - its sections are nodes of their own and a
-/// double click goes inside it. A station of a design the same file carries
-/// is a hull too, and lifts as a ship node marked as a station. Everything
-/// else is an object, placed and lowered verbatim.
+/// double click goes inside it. A station that holds its design inline is a
+/// hull too, and lifts as a ship node marked as a station. Everything else is
+/// an object, placed and lowered verbatim.
 ///
 /// A hull stays an object when it names a design nothing here carries - a ship
-/// prototype, or a station from the shipped catalog: the editor would have to
+/// prototype, or any catalog station design: the editor would have to
 /// invent the sections it cannot read, and a design it cannot show is not one it
 /// should offer to edit.
 ///
@@ -354,11 +330,11 @@ fn lift_ship(
 ) -> Option<LiftedShip> {
     let scenario = match source {
         LiftSource::Seed => "",
-        LiftSource::File { scenario, .. } => scenario,
+        LiftSource::File { scenario } => scenario,
     };
     let ship = match &object.kind {
         ScenarioObjectKind::Spaceship(spawn) => lift_spaceship(object, spawn, designs, scenario),
-        ScenarioObjectKind::Station(spawn) => lift_station(object, spawn, designs, scenario),
+        ScenarioObjectKind::Station(spawn) => lift_station(object, spawn),
         _ => None,
     }?;
     writes_back(&ship, object, designs, source).then_some(ship)
@@ -376,33 +352,48 @@ fn writes_back(
     designs: &FileDesigns,
     source: LiftSource,
 ) -> bool {
-    let LiftSource::File { scenario, old_save } = source else {
+    let LiftSource::File { scenario } = source else {
         return true;
     };
     let lowered = ship.lowered();
-    let mut written = spawn_of(&lowered, HullForm::Prototype { scenario });
+    let (no_sections, no_items, no_research) = (
+        GameSections::default(),
+        GameItems::default(),
+        GameResearchTree::default(),
+    );
+    let no_catalogs = StationStock {
+        sections: &no_sections,
+        items: &no_items,
+        research: &no_research,
+    };
+    let mut written = spawn_of(&lowered, HullForm::Prototype { scenario }, no_catalogs);
     written.base.position = object.base.position;
-    let mut held = object.clone();
-    let spelled = design_id(scenario, &ship.id);
-    match &mut held.kind {
-        ScenarioObjectKind::Spaceship(SpaceshipConfig {
-            design: ShipDesignSource::Prototype { id, .. },
-            ..
-        }) if old_save => *id = spelled.as_str().into(),
-        ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(id),
-            ..
-        }) if old_save => *id = spelled.as_str().into(),
+    // A station spawn's stock follows the catalogs, as its design's research
+    // does, and the lift has none: the held stock is what a save writes.
+    if let (ScenarioObjectKind::Station(written), ScenarioObjectKind::Station(held)) =
+        (&mut written.kind, &object.kind)
+    {
+        written.inventory = held.inventory.clone();
+        // An inline design's research follows the catalogs too, and its
+        // sounds are the editor's.
+        if let (StationDesignSource::Inline(written), StationDesignSource::Inline(held)) =
+            (&mut written.design, &held.design)
+        {
+            written.research = held.research.clone();
+            written.hull.voice = held.hull.voice.clone();
+        }
+    }
+    if matches!(
+        &object.kind,
         ScenarioObjectKind::Spaceship(SpaceshipConfig {
             design: ShipDesignSource::Inline(_),
             ..
-        }) => return old_save,
-        _ => {}
-    }
-    if format!("{held:?}") != format!("{written:?}") {
+        })
+    ) || format!("{object:?}") != format!("{written:?}")
+    {
         return false;
     }
-    old_save || design_writes_back(&lowered, object, designs)
+    design_writes_back(&lowered, object, designs)
 }
 
 /// Whether the design `object` names is the one [`document_content`] writes for
@@ -418,18 +409,17 @@ fn design_writes_back(
             ..
         }) => designs.ships.get(id).is_some_and(|held| {
             let written = ShipDesign {
-                presentation: held.design.presentation.clone(),
-                ..ship_design(ship)
+                voice: held.design.voice.clone(),
+                ..prototype_design(ship)
             };
             held.name == ship.id && format!("{:?}", held.design) == format!("{written:?}")
         }),
+        // The spawn holds the design, and the spawn compared alike.
         ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(id),
+            market: None,
+            design: StationDesignSource::Inline(_),
             ..
-        }) => designs
-            .stations
-            .get(id)
-            .is_some_and(|held| is_stock_station(held, ship)),
+        }) => true,
         _ => false,
     }
 }
@@ -441,14 +431,15 @@ fn lift_spaceship(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let (id, design) = match &spawn.design {
-        // A design of this mod's own, under the id it was written with.
-        ShipDesignSource::Prototype { id, .. } => (
+    let (id, sections) = match &spawn.design {
+        ShipDesignSource::Prototype {
+            id,
+            section_patches,
+        } => (
             node_of_design(scenario, id.as_str()).to_string(),
-            &designs.ships.get(id)?.design,
+            patched_sections(&designs.ships.get(id)?.design, section_patches)?,
         ),
-        // A design authored in place - every seeded ship of the stock range.
-        ShipDesignSource::Inline(design) => (object.base.id.clone(), design),
+        ShipDesignSource::Inline(design) => (object.base.id.clone(), design.sections.clone()),
     };
     let (driver, pilot, binds) = match &spawn.controller {
         SpaceshipController::Player(config) => (
@@ -477,44 +468,58 @@ fn lift_spaceship(
         pilot,
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        skin: design.presentation.skin,
-        style: design.presentation.style.clone(),
-        sections: design.sections.clone(),
+        style: spawn.look.style.clone(),
+        sections,
         binds,
         station: false,
     })
 }
 
-/// The ship node a station spawn stands for, when its design is a catalog
-/// design the same file carries: the hull lifts like a ship's, the node takes the design's id
-/// (which a save writes as the node id), and the station's life is its
-/// driver - AI for a living station, none for a dead one.
-fn lift_station(
-    object: &ScenarioObjectConfig,
-    station: &StationConfig,
-    designs: &FileDesigns,
-    scenario: &str,
-) -> Option<LiftedShip> {
-    let StationDesignSource::Prototype(id) = &station.design else {
-        return None;
+/// The sections of `design` with the spawn's `patches` folded into them, as
+/// the node holds a tuned section. `None` when a patch moves a section or
+/// tunes one that is not a prototype reference: the node has no place for it.
+fn patched_sections(
+    design: &ShipDesign,
+    patches: &BTreeMap<SectionId, SpaceshipSectionConfigPatch>,
+) -> Option<Vec<SpaceshipSectionConfig>> {
+    let mut sections = design.sections.clone();
+    for (id, spawn) in patches {
+        let section = sections.iter_mut().find(|section| &section.id == id)?;
+        let SectionSource::Prototype { patch, .. } = &mut section.source else {
+            return None;
+        };
+        if spawn.position.is_some() || spawn.rotation.is_some() || !patch.is_empty() {
+            return None;
+        }
+        *patch = spawn.config.clone();
+    }
+    Some(sections)
+}
+
+/// The ship node a station spawn stands for, when the spawn holds its design
+/// inline: the hull lifts like a ship's, the node takes the spawn's id, and the
+/// station's life is its driver - AI for a living station, none for a dead one.
+fn lift_station(object: &ScenarioObjectConfig, station: &StationConfig) -> Option<LiftedShip> {
+    let (id, hull) = match &station.design {
+        // A catalog design lives in another pack, so the spawn stays an object.
+        StationDesignSource::Prototype(_) => return None,
+        StationDesignSource::Inline(design) => (object.base.id.clone(), &design.hull),
     };
-    let design = designs.stations.get(id)?;
     let driver = if station.derelict {
         ShipDriver::Adrift
     } else {
         ShipDriver::Ai
     };
     Some(LiftedShip {
-        id: node_of_design(scenario, design.id.as_str()).to_string(),
+        id,
         name: object.base.name.clone(),
         driver,
         allegiance: Some(station.allegiance),
         pilot: AIControllerConfig::default(),
         pose: Transform::from_translation(object.base.position.to_engine())
             .with_rotation(object.base.rotation),
-        skin: design.design.hull.presentation.skin,
-        style: design.design.hull.presentation.style.clone(),
-        sections: design.design.hull.sections.clone(),
+        style: station.look.style.clone(),
+        sections: hull.sections.clone(),
         binds: BTreeMap::new(),
         station: true,
     })
@@ -536,7 +541,7 @@ pub(crate) fn insert_lifted_ship(
         NodeId(ship.id.clone()),
         ShipNode {
             name: ship.name.clone(),
-            skin: ship.skin,
+            skin: true,
             style: ship.style.clone(),
             driver: ship.driver,
             allegiance: ship.allegiance,

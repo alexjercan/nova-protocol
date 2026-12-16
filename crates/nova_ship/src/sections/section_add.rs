@@ -22,8 +22,9 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    plan_place_payment, GameItems, RecipePayment, RecipePaymentRefusalType, SectionClass,
-    SectionFitRefusalType, SectionFitting, ShipInventory, StationPartner, StationStorage,
+    plan_place_payment, GameItems, GameRecipes, RecipePayment, RecipePaymentRefusalType,
+    SectionClass, SectionFitRefusalType, SectionFitting, ShipInventory, StationPartner,
+    StationStorage,
 };
 use nova_input::prelude::InputSource;
 
@@ -443,6 +444,8 @@ pub enum SectionAddRefusalType {
     /// The part is a mining emitter and every mining key is held, see
     /// [`added_section_binds`].
     NoFreeKey,
+    /// The part has no assembly recipe.
+    NoRecipe,
     /// The part's recipe cannot be paid, see [`plan_place_payment`].
     Payment(RecipePaymentRefusalType),
 }
@@ -477,6 +480,7 @@ pub struct SectionAddPlan {
 )]
 pub fn plan_section_add<'a>(
     items: &GameItems,
+    recipes: &GameRecipes,
     offered: &SectionConfig,
     fit: Result<(Vec3, Quat), SectionAddFaultType>,
     bound: impl IntoIterator<Item = (&'a str, SectionClass, &'a [InputSource])>,
@@ -498,9 +502,12 @@ pub fn plan_section_add<'a>(
     }
     let (position, rotation) = fit.map_err(SectionAddRefusalType::Fit)?;
     let bindings = added_section_binds(offered.kind.class(), bound)?;
+    let recipe = recipes
+        .section_recipe(&offered.base.id)
+        .ok_or(SectionAddRefusalType::NoRecipe)?;
     let payment = plan_place_payment(
         items,
-        &offered.base.build,
+        &recipe.inputs,
         (partner.stock, partner.credits_cr),
         (own, own_cr),
         owned,
@@ -517,7 +524,6 @@ pub fn plan_section_add<'a>(
 
 #[cfg(test)]
 mod tests {
-    use nova_gameplay::prelude::CraftTierType;
 
     use super::*;
     use crate::input::bindings::MINING_KEYS;
@@ -946,18 +952,18 @@ mod tests {
     #[test]
     fn an_add_buys_exactly_the_missing_parts_or_refuses_when_short() {
         use nova_gameplay::{
-            prelude::{BuildRecipe, ItemDesignId},
+            prelude::{ItemDesignId, RecipeDesign, RecipeOutput},
             test_support::test_items,
         };
 
         let items = test_items();
-        let mut gun = hull();
-        gun.base.build = BuildRecipe {
-            credits: 100,
-            parts: [("Panel".into(), 2), ("Composite".into(), 1)].into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
+        let gun = hull();
+        let recipes = GameRecipes::new([RecipeDesign {
+            id: "assembly".into(),
+            inputs: vec![("base/Panel".into(), 2), ("base/Composite".into(), 1)],
+            output: RecipeOutput::Section(gun.base.id.clone()),
+            duration_secs: None,
+        }]);
         let hold = |stacks: &[(&str, u32)]| {
             ShipInventory::new(
                 &items,
@@ -967,22 +973,25 @@ mod tests {
                     .map(|&(item, count)| (ItemDesignId::from(item), count)),
             )
         };
-        let own = hold(&[("Panel", 1)]);
-        let stock = hold(&[("Panel", 5), ("Composite", 5)]);
-        let bare = hold(&[("Panel", 5)]);
+        let own = hold(&[("base/Panel", 1)]);
+        let stock = hold(&[("base/Panel", 5), ("base/Composite", 5)]);
+        let bare = hold(&[("base/Panel", 5)]);
         let built = vec![gun.base.id.clone()];
         let fitting = SectionFitting {
-            blueprints: vec![(gun.base.id.clone(), CraftTierType::T1)],
-            tier: CraftTierType::T1,
+            blueprints: vec![gun.base.id.clone()],
         };
         let price = u32::try_from(
-            100 + items.design(&"Panel".into()).traded_price().buy_cr(1)
-                + items.design(&"Composite".into()).traded_price().buy_cr(1),
+            items.design(&"base/Panel".into()).traded_price().buy_cr(1)
+                + items
+                    .design(&"base/Composite".into())
+                    .traded_price()
+                    .buy_cr(1),
         )
         .expect("the test recipe's price fits");
         let plan = |stock: &ShipInventory, own_cr: u32| {
             plan_section_add(
                 &items,
+                &recipes,
                 &gun,
                 Ok((Vec3::Y, Quat::IDENTITY)),
                 [],
@@ -1003,10 +1012,10 @@ mod tests {
         let payment = plan(&stock, price)
             .expect("the ship pays the exact price")
             .payment;
-        assert_eq!(payment.from_hold, [("Panel".into(), 1)].into());
+        assert_eq!(payment.from_hold, [("base/Panel".into(), 1)].into());
         assert_eq!(
             payment.bought,
-            [("Panel".into(), 1), ("Composite".into(), 1)].into()
+            [("base/Panel".into(), 1), ("base/Composite".into(), 1)].into()
         );
         assert_eq!(payment.price_cr, price);
 
@@ -1023,7 +1032,7 @@ mod tests {
             plan(&bare, price),
             Err(SectionAddRefusalType::Payment(
                 RecipePaymentRefusalType::MissingParts {
-                    item: "Composite".into(),
+                    item: "base/Composite".into(),
                     short: 1,
                 }
             ))
@@ -1039,14 +1048,15 @@ mod tests {
 
         let items = test_items();
         let gun = hull();
-        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
+        let stocked =
+            ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("base/Panel"), 50)]);
         let built = vec![gun.base.id.clone()];
         let fitting = SectionFitting {
-            blueprints: vec![("drive".to_string(), CraftTierType::T1)],
-            tier: CraftTierType::T1,
+            blueprints: vec!["drive".to_string()],
         };
         let refused = plan_section_add(
             &items,
+            &GameRecipes::default(),
             &gun,
             Err(SectionAddFaultType::Occupied),
             [],
@@ -1087,15 +1097,16 @@ mod tests {
             Vec3::ONE,
             unit_cube_link_points(),
         );
-        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
+        let stocked =
+            ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("base/Panel"), 50)]);
         let builds = vec![drive.base.id.clone()];
         let fitting = SectionFitting {
-            blueprints: vec![(drive.base.id.clone(), CraftTierType::T1)],
-            tier: CraftTierType::T1,
+            blueprints: vec![drive.base.id.clone()],
         };
         let plan = |station_hull| {
             plan_section_add(
                 &items,
+                &GameRecipes::default(),
                 &drive,
                 Err(SectionAddFaultType::Occupied),
                 [],

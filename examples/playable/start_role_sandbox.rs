@@ -4,9 +4,10 @@
 //! start role, as the Create World modal does after the role page, but
 //! without a save folder: nothing this run does is saved. The role comes from
 //! `NOVA_SANDBOX_ROLE=<start role id>`, as in `job_board_sandbox` and
-//! `encounter_sandbox`, else `industrial`; an id no loaded mod authors stops
-//! the run and names the known ones. The base roles are `industrial`,
-//! `scavenger`, `transport`, `bounty_hunter`, `military` and `pirate`.
+//! `encounter_sandbox`, else `base/industrial`; an id no loaded mod authors
+//! stops the run and names the known ones. The base roles are
+//! `base/industrial`, `base/scavenger`, `base/transport`,
+//! `base/bounty_hunter`, `base/military` and `base/pirate`.
 //!
 //! `--start-km <km>` (or `NOVA_START_KM`) jumps the player that far out
 //! along +X once the spawn's window is in, to fly where the advancement curve
@@ -33,7 +34,7 @@
 //!    canister: the box in front of the door is the pickup area.
 //!
 //! ```text
-//! env NOVA_SANDBOX_ROLE=pirate nix develop --command cargo run --example start_role_sandbox --features debug
+//! env NOVA_SANDBOX_ROLE=base/pirate nix develop --command cargo run --example start_role_sandbox --features debug
 //! ```
 //!
 //! The diagnostics panel (`F3`) shows the role, the hull, the live balance
@@ -52,7 +53,7 @@
 //! waits for the start to dock it at its starting station, lets go of the
 //! dock, jettisons one unit of the kit's last item as the Inventory pane's
 //! Jettison applies its plan, waits for the panel to log it, and shoots
-//! `start-role-<role>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
+//! `start-role-<name>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
 //! still docked, also prices a kinetic PDC against the station's stock as the
 //! Catalogue does, adds one at a free socket through the Hull pane's add
 //! command, and checks that the kit's frame and a panel left the hold and
@@ -108,7 +109,7 @@ struct Cli {
 /// `system_start_roles` use.
 const SANDBOX_SEED: u32 = 10;
 /// The start role the player spawns as when `NOVA_SANDBOX_ROLE` is unset.
-const SANDBOX_ROLE: &str = "industrial";
+const SANDBOX_ROLE: &str = "base/industrial";
 
 /// The start role this run plays: `NOVA_SANDBOX_ROLE`, else [`SANDBOX_ROLE`].
 fn sandbox_role() -> String {
@@ -125,7 +126,11 @@ fn main() -> bevy::app::AppExit {
         })
     });
     open_world_stage::isolate_the_profile(env!("CARGO_CRATE_NAME"));
-    let shot = format!("start-role-{role}.png");
+    // The capture keeps the role's local name: a `/` would name a directory.
+    let shot = format!(
+        "start-role-{}.png",
+        role.rsplit('/').next().unwrap_or(&role)
+    );
 
     let mut app = nova_protocol::prelude::editor_app(true, None);
     app.add_plugins(OpenWorldStartPlugin {
@@ -247,6 +252,7 @@ fn draw_the_start(
     sandbox: Res<Sandbox>,
     roles: Res<GameStartRoles>,
     items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
     q_player: Query<
         (
             &Position,
@@ -282,8 +288,8 @@ fn draw_the_start(
     if sandbox.phase != SandboxPhaseType::Ready {
         panel.line(format!("setup: {:?}", sandbox.phase));
     }
-    if let (Ok((position, id, design, credits, hold, children)), Some(items)) =
-        (q_player.single(), items.as_deref())
+    if let (Ok((position, id, design, credits, hold, children)), Some(items), Some(recipes)) =
+        (q_player.single(), items.as_deref(), recipes.as_deref())
     {
         let live: Vec<(String, f32)> = children
             .iter()
@@ -292,7 +298,11 @@ fn draw_the_start(
             .collect();
         let price = hull_price_cr(
             items,
-            design.0.iter().map(|section| &section.config.base.build),
+            recipes,
+            design
+                .0
+                .iter()
+                .map(|section| section.config.base.id.as_str()),
         );
         panel.line(format!(
             "{} cr   hold {:.0}/{:.0} kg",
@@ -572,16 +582,16 @@ mod smoke {
     const UNDOCK_SECS: f32 = 120.0;
     /// The role whose walk buys a kinetic PDC at the start: its 1000 cr are
     /// the least of the six roles.
-    const REFIT_ROLE: &str = "military";
+    const REFIT_ROLE: &str = "base/military";
     /// The kinetic PDC's add price at the start: 100 cr of work and two
     /// 124 cr mechanisms bought from the station at ask; the frame and the
     /// panel come from the start kit.
     const KINETIC_PDC_PRICE_CR: u32 = 348;
     /// The parts the add takes from the hold: every start kit carries a
     /// frame and two panels.
-    const KINETIC_PDC_FROM_HOLD: [(&str, u32); 2] = [("Frame", 1), ("Panel", 1)];
+    const KINETIC_PDC_FROM_HOLD: [(&str, u32); 2] = [("base/Frame", 1), ("base/Panel", 1)];
     /// The parts the add buys from the station: what the kit lacks.
-    const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("Mechanism", 2)];
+    const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("base/Mechanism", 2)];
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
     /// The node that opens the Serpent and Lance bays.
@@ -708,7 +718,7 @@ mod smoke {
         }
         let data = event.info().data.clone().unwrap_or_default();
         info!("start role sandbox: onadded {data}");
-        if data["part"].as_str() == Some(TORPEDO_SECTION_ID) {
+        if data["part"].as_str() == Some("base/torpedo_section") {
             bays.added = Some(data);
         } else {
             log.added = Some(data);
@@ -729,7 +739,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .filter(|section| section.config.base.id == PDC_KINETIC_TURRET_SECTION_ID)
+            .filter(|section| section.config.base.id == "base/pdc_kinetic_turret_section")
             .count()
     }
 
@@ -812,7 +822,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: PDC_KINETIC_TURRET_SECTION_ID.to_string(),
+            prototype: "base/pdc_kinetic_turret_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -830,7 +840,7 @@ mod smoke {
         let station = the_start_station(world);
         let offered = world
             .resource::<GameSections>()
-            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .get_section("base/pdc_kinetic_turret_section")
             .expect("start role sandbox: the catalogue has the kinetic PDC")
             .clone();
         let stock = world
@@ -855,7 +865,11 @@ mod smoke {
             .collect();
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            &offered.base.build,
+            &world
+                .resource::<GameRecipes>()
+                .section_recipe(&offered.base.id)
+                .unwrap()
+                .inputs,
             &stock,
             station_cr,
             &own,
@@ -955,7 +969,7 @@ mod smoke {
             .expect("start role sandbox: the add reported");
         assert_eq!(
             added["part"].as_str(),
-            Some(PDC_KINETIC_TURRET_SECTION_ID),
+            Some("base/pdc_kinetic_turret_section"),
             "start role sandbox: the added part: {added}"
         );
         assert_eq!(
@@ -1035,7 +1049,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .filter(|section| section.config.base.id == TORPEDO_SECTION_ID)
+            .filter(|section| section.config.base.id == "base/torpedo_section")
             .count()
     }
 
@@ -1043,7 +1057,7 @@ mod smoke {
     fn serpent_bay(world: &World) -> SectionConfig {
         world
             .resource::<GameSections>()
-            .get_section(TORPEDO_SECTION_ID)
+            .get_section("base/torpedo_section")
             .expect("start role sandbox: the catalogue has the Serpent bay")
             .clone()
     }
@@ -1080,20 +1094,14 @@ mod smoke {
             .get::<ShipCredits>(player)
             .expect("start role sandbox: the player carries a balance")
             .0;
-        let tier = CraftTierType::at_advancement(
-            world
-                .get::<StationAdvancement>(station)
-                .expect("start role sandbox: the start station carries its advancement")
-                .0,
-        );
         let fitting = SectionFitting::at(
             world.resource::<GameResearchTree>(),
+            world.resource::<GameRecipes>(),
             world.resource::<PlayerResearch>(),
-            tier,
-            false,
         );
         plan_section_add(
             world.resource::<GameItems>(),
+            world.resource::<GameRecipes>(),
             &offered,
             Ok(pose),
             std::iter::empty(),
@@ -1128,7 +1136,6 @@ mod smoke {
             .expect("start role sandbox: the start station carries its research")
             .0
             .clone();
-        let tier = CraftTierType::at_advancement(advancement);
         let builds = world
             .get::<StationBuilds>(station)
             .expect("start role sandbox: the start station carries its builds")
@@ -1136,14 +1143,14 @@ mod smoke {
             .clone();
         info!(
             "start role sandbox: the start station {id:?} stands at advancement {advancement:.3}, \
-             tier {tier:?}, holds {research:?} and builds {builds:?}"
+             holds {research:?} and builds {builds:?}"
         );
         assert!(
             !research.contains(&node),
             "start role sandbox: the start station holds {TORPEDO_BAYS_NODE}"
         );
         assert!(
-            !builds.iter().any(|built| built == TORPEDO_SECTION_ID),
+            !builds.iter().any(|built| built == "base/torpedo_section"),
             "start role sandbox: the start station builds the Serpent bay"
         );
         assert!(
@@ -1160,7 +1167,7 @@ mod smoke {
             .expect("start role sandbox: the player carries its design")
             .0
             .iter()
-            .find(|section| section.config.base.id == TORPEDO_SECTION_ID)
+            .find(|section| section.config.base.id == "base/torpedo_section")
             .map(|section| section.id.clone())
             .expect("start role sandbox: the design has the bay");
         let live = world
@@ -1171,11 +1178,17 @@ mod smoke {
             .any(|child| world.get::<EntityId>(*child).is_some_and(|id| id.0 == bay));
         assert!(live, "start role sandbox: the fitted bay '{bay}' is live");
         let offered = serpent_bay(world);
+        let inputs = world
+            .resource::<GameRecipes>()
+            .section_recipe(&offered.base.id)
+            .unwrap()
+            .inputs
+            .clone();
         world.resource_scope(|world, items: Mut<GameItems>| {
             let mut hold = world
                 .get_mut::<ShipInventory>(player)
                 .expect("start role sandbox: the player carries a hold");
-            for (item, count) in &offered.base.build.parts {
+            for (item, count) in &inputs {
                 hold.add(&items, item, *count);
             }
         });
@@ -1197,7 +1210,7 @@ mod smoke {
             .0;
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            &offered.base.build,
+            &inputs,
             &stock,
             station_cr,
             &own,
@@ -1207,7 +1220,8 @@ mod smoke {
             panic!("start role sandbox: the bay's recipe cannot be paid: {refusal:?}")
         });
         assert_eq!(
-            payment.from_hold, offered.base.build.parts,
+            payment.from_hold,
+            inputs.iter().cloned().collect(),
             "start role sandbox: the hold pays every part of the bay"
         );
         let sockets = free_sockets(world, player, &offered);
@@ -1235,12 +1249,9 @@ mod smoke {
         let mut log = world.resource_mut::<BayLog>();
         log.bays = bays;
         log.player_cr = player_cr;
-        log.held = offered
-            .base
-            .build
-            .parts
-            .keys()
-            .map(|item| (item.clone(), own.count(item)))
+        log.held = inputs
+            .iter()
+            .map(|(item, _)| (item.clone(), own.count(item)))
             .collect();
         log.sockets = sockets.into_iter().map(|(socket, _)| socket).collect();
     }
@@ -1258,7 +1269,7 @@ mod smoke {
         world.write_message(SectionAddCommand {
             section,
             point,
-            prototype: TORPEDO_SECTION_ID.to_string(),
+            prototype: "base/torpedo_section".to_string(),
             mount: MountPose::default(),
         });
     }
@@ -1366,7 +1377,7 @@ mod smoke {
             .is_some_and(|mut builds| {
                 builds
                     .iter(world)
-                    .any(|builds| builds.0.iter().any(|built| built == TORPEDO_SECTION_ID))
+                    .any(|builds| builds.0.iter().any(|built| built == "base/torpedo_section"))
             })
     }
 
@@ -1380,46 +1391,8 @@ mod smoke {
         if log.added.is_some() || (asked > 0 && frame < asked_at + ADD_FRAMES) {
             return;
         }
-        let station = the_start_station(world);
-        let tier = CraftTierType::at_advancement(
-            world
-                .get::<StationAdvancement>(station)
-                .expect("start role sandbox: the start station carries its advancement")
-                .0,
-        );
         let player = the_player(world).expect("start role sandbox: one player ship");
         let offered = serpent_bay(world);
-        if tier < CraftTierType::T2 {
-            if asked == 0 {
-                let (_, pose) = free_sockets(world, player, &offered)
-                    .first()
-                    .cloned()
-                    .expect("start role sandbox: the Serpent bay still fits");
-                let gate = bay_gate(world, pose);
-                assert!(
-                    matches!(
-                        gate,
-                        Err(SectionAddRefusalType::Blueprint(
-                            SectionFitRefusalType::AboveTier {
-                                needs: CraftTierType::T2,
-                                fits: CraftTierType::T1,
-                            }
-                        ))
-                    ),
-                    "start role sandbox: a T1 station refuses the T2 bay: {gate:?}"
-                );
-                ask_bay_at(world, 0, frame);
-            } else {
-                assert_the_refusals(world);
-                // A walk fixture, not a game rule: no play raises a public
-                // station's advancement.
-                world
-                    .entity_mut(station)
-                    .insert(StationAdvancement(CraftTierType::T2.floor()));
-                world.resource_mut::<BayLog>().asked = 0;
-            }
-            return;
-        }
         if asked == 0 {
             let (_, pose) = free_sockets(world, player, &offered)
                 .first()
@@ -1442,7 +1415,7 @@ mod smoke {
         world.resource::<BayLog>().added.is_some()
     }
 
-    /// The bay add took its parts from the hold, paid its work, and put one
+    /// The bay add took its parts from the hold and put one
     /// more Serpent bay in the design at a socket the gate refused before.
     fn assert_the_bay_add(world: &mut World) {
         let player = the_player(world).expect("start role sandbox: one player ship");
@@ -1463,18 +1436,22 @@ mod smoke {
             .0;
         assert_eq!(
             added["price_cr"].as_u64(),
-            Some(u64::from(offered.base.build.credits)),
-            "start role sandbox: the bay's price is its work: {added}"
+            Some(0),
+            "start role sandbox: the bay uses held parts: {added}"
         );
         assert_eq!(
-            player_cr,
-            log.player_cr - offered.base.build.credits,
-            "start role sandbox: the player paid the bay's work"
+            player_cr, log.player_cr,
+            "start role sandbox: the player spent no credits"
         );
         let hold = world
             .get::<ShipInventory>(player)
             .expect("start role sandbox: the player carries a hold");
-        for (item, count) in &offered.base.build.parts {
+        for (item, count) in &world
+            .resource::<GameRecipes>()
+            .section_recipe(&offered.base.id)
+            .unwrap()
+            .inputs
+        {
             assert_eq!(
                 hold.count(item) + count,
                 log.held[item],
@@ -1484,8 +1461,8 @@ mod smoke {
         let (section, point) = &log.sockets[log.asked - 1];
         info!(
             "start role sandbox: PASS with the player's Torpedo bays the start station placed a \
-             Serpent bay as {} at {section} {point}, a socket refused without it, for {} cr",
-            added["section"], offered.base.build.credits
+             Serpent bay as {} at {section} {point}, a socket refused without it, for 0 cr",
+            added["section"]
         );
     }
 

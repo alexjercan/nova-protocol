@@ -57,13 +57,14 @@ pub mod prelude {
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
-        exports_dir, install_local, list_mod_files, mod_file_modified, mod_file_path,
-        read_mod_file, remove_mod, remove_mod_files, replace_local, store_mod_files,
+        exports_dir, install_editor_project, install_local, list_mod_files, mod_file_modified,
+        mod_file_path, read_mod_file, remove_mod, remove_mod_files, replace_editor_project,
+        replace_local, store_mod_files,
     };
     pub use super::{
-        is_safe_id, is_safe_rel_path, read_index, register_mods_source, remove_index_record,
-        upsert_index_record, write_index, IndexRead, InstalledModRecord, EDITOR_ID_PREFIX,
-        MODS_SOURCE, MOD_CACHE_ROOT_ENV,
+        is_safe_id, is_safe_rel_path, package_namespace, read_index, register_mods_source,
+        remove_index_record, upsert_index_record, write_index, IndexRead, InstalledModRecord,
+        EDITOR_ID_PREFIX, MODS_SOURCE, MOD_CACHE_ROOT_ENV,
     };
 }
 
@@ -119,6 +120,29 @@ pub struct InstalledModRecord {
     /// The bundle manifest path relative to the mod's cache directory
     /// (e.g. `my_mod.bundle.ron`).
     pub bundle: String,
+    /// The `.nova` id namespace of an editor project, written by the editor
+    /// only. `None` for a portal install, whose namespace derives from its id
+    /// ([`package_namespace`]). Never read from the mod's own files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+}
+
+/// The `.nova` id namespace of a shipped or portal mod: its id, with each
+/// `-` (a portal id may hold one, a `.nova` id may not) spelled `_`.
+pub fn package_namespace(id: &str) -> String {
+    id.replace('-', "_")
+}
+
+impl InstalledModRecord {
+    /// The `.nova` namespace this install owns. Only an editor project
+    /// ([`EDITOR_ID_PREFIX`], an id the portal refuses to install) may name
+    /// one; any other record owns its id's [`package_namespace`].
+    pub fn owned_namespace(&self) -> String {
+        match &self.namespace {
+            Some(namespace) if self.id.starts_with(EDITOR_ID_PREFIX) => namespace.clone(),
+            _ => package_namespace(&self.id),
+        }
+    }
 }
 
 /// What a read of the downloaded-mods index found.
@@ -323,7 +347,22 @@ pub fn install_local(
 ) -> std::io::Result<()> {
     validate_file_op(id, files.iter().map(|(p, _)| p.as_str())).map_err(invalid_input)?;
     validate_file_op(id, [bundle]).map_err(invalid_input)?;
-    backend::install_local(id, version, bundle, files)
+    backend::install_local(id, None, version, bundle, files)
+}
+
+/// [`install_local`] for an editor project, whose record names the `.nova`
+/// namespace it authors under.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn install_editor_project(
+    id: &str,
+    namespace: &str,
+    version: &str,
+    bundle: &str,
+    files: &[(String, Vec<u8>)],
+) -> std::io::Result<()> {
+    validate_file_op(id, files.iter().map(|(p, _)| p.as_str())).map_err(invalid_input)?;
+    validate_file_op(id, [bundle]).map_err(invalid_input)?;
+    backend::install_local(id, Some(namespace), version, bundle, files)
 }
 
 /// Put `files` in the place of everything `id` holds, leaving the old mod as it
@@ -337,7 +376,22 @@ pub fn replace_local(
 ) -> std::io::Result<()> {
     validate_file_op(id, files.iter().map(|(p, _)| p.as_str())).map_err(invalid_input)?;
     validate_file_op(id, [bundle]).map_err(invalid_input)?;
-    backend::replace_local(id, version, bundle, files)
+    backend::replace_local(id, None, version, bundle, files)
+}
+
+/// [`replace_local`] for an editor project, whose record names the `.nova`
+/// namespace it authors under.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn replace_editor_project(
+    id: &str,
+    namespace: &str,
+    version: &str,
+    bundle: &str,
+    files: &[(String, Vec<u8>)],
+) -> std::io::Result<()> {
+    validate_file_op(id, files.iter().map(|(p, _)| p.as_str())).map_err(invalid_input)?;
+    validate_file_op(id, [bundle]).map_err(invalid_input)?;
+    backend::replace_local(id, Some(namespace), version, bundle, files)
 }
 
 /// Remove EVERY cached file of `id` (the whole `<data_root>/mods/<id>` tree,
@@ -659,6 +713,7 @@ mod backend {
     /// and local tooling; the network installer composes the same primitives.
     pub fn install_local(
         id: &str,
+        namespace: Option<&str>,
         version: &str,
         bundle: &str,
         files: &[(String, Vec<u8>)],
@@ -666,6 +721,7 @@ mod backend {
         install_local_at(
             &data_root().ok_or(no_data_dir())?,
             id,
+            namespace,
             version,
             bundle,
             files,
@@ -675,6 +731,7 @@ mod backend {
     /// [`replace_local_at`] under the data root.
     pub fn replace_local(
         id: &str,
+        namespace: Option<&str>,
         version: &str,
         bundle: &str,
         files: &[(String, Vec<u8>)],
@@ -682,6 +739,7 @@ mod backend {
         replace_local_at(
             &data_root().ok_or(no_data_dir())?,
             id,
+            namespace,
             version,
             bundle,
             files,
@@ -838,6 +896,7 @@ mod backend {
     pub fn install_local_at(
         root: &Path,
         id: &str,
+        namespace: Option<&str>,
         version: &str,
         bundle: &str,
         files: &[(String, Vec<u8>)],
@@ -849,7 +908,7 @@ mod backend {
         // its record must not leave files behind either.
         let mut records = records_to_write(root)?;
         store_mod_files_at(root, id, files)?;
-        upsert(&mut records, id, version, bundle);
+        upsert(&mut records, id, namespace, version, bundle);
         write_index_at(root, &records)
     }
 
@@ -873,11 +932,18 @@ mod backend {
     }
 
     /// Put `id`'s record in `records`, in place of one it already has.
-    fn upsert(records: &mut Vec<InstalledModRecord>, id: &str, version: &str, bundle: &str) {
+    fn upsert(
+        records: &mut Vec<InstalledModRecord>,
+        id: &str,
+        namespace: Option<&str>,
+        version: &str,
+        bundle: &str,
+    ) {
         let record = InstalledModRecord {
             id: id.to_string(),
             version: version.to_string(),
             bundle: bundle.to_string(),
+            namespace: namespace.map(str::to_owned),
         };
         match records.iter_mut().find(|r| r.id == id) {
             Some(existing) => *existing = record,
@@ -902,6 +968,7 @@ mod backend {
     pub fn replace_local_at(
         root: &Path,
         id: &str,
+        namespace: Option<&str>,
         version: &str,
         bundle: &str,
         files: &[(String, Vec<u8>)],
@@ -940,7 +1007,7 @@ mod backend {
             put_back();
             let _ = clear_dir(&stage);
         })?;
-        upsert(&mut records, id, version, bundle);
+        upsert(&mut records, id, namespace, version, bundle);
         write_index_at(root, &records).inspect_err(|_| put_back())?;
         // The swap has landed: a directory left here costs disk and nothing else.
         let _ = clear_dir(&old);
@@ -1318,9 +1385,26 @@ mod tests {
     fn record(id: &str, version: &str) -> InstalledModRecord {
         InstalledModRecord {
             id: id.to_string(),
+            namespace: None,
             version: version.to_string(),
             bundle: format!("{id}.bundle.ron"),
         }
+    }
+
+    /// The index is one file the portal writes too, so a namespace is
+    /// honored only on the id prefix the portal refuses to install.
+    #[test]
+    fn only_an_editor_record_owns_the_namespace_it_names() {
+        let named = |id: &str| InstalledModRecord {
+            namespace: Some("base".to_string()),
+            ..record(id, "1.0.0")
+        };
+        assert_eq!(named("editor_red-run").owned_namespace(), "base");
+        assert_eq!(named("red-run").owned_namespace(), "red_run");
+        assert_eq!(
+            record("editor_red-run", "1.0.0").owned_namespace(),
+            "editor_red_run"
+        );
     }
 
     #[test]
@@ -1425,10 +1509,19 @@ mod tests {
     fn install_local_stores_files_and_upserts_the_record() {
         let root = tempfile::tempdir().unwrap();
         let files = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", "1.0.0", "pack.bundle.ron", &files).unwrap();
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "1.0.0",
+            "pack.bundle.ron",
+            &files,
+        )
+        .unwrap();
         assert_eq!(
             read_index_at(root.path()),
             IndexRead::Loaded(vec![InstalledModRecord {
+                namespace: None,
                 id: "pack".to_string(),
                 version: "1.0.0".to_string(),
                 bundle: "pack.bundle.ron".to_string(),
@@ -1438,7 +1531,15 @@ mod tests {
 
         // Re-installing the same id REPLACES its record (an update), never
         // duplicates it.
-        install_local_at(root.path(), "pack", "2.0.0", "pack.bundle.ron", &files).unwrap();
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "2.0.0",
+            "pack.bundle.ron",
+            &files,
+        )
+        .unwrap();
         let records = read_index_at(root.path()).records_or_default();
         assert_eq!(records.len(), 1, "same id upserts, not appends");
         assert_eq!(records[0].version, "2.0.0", "the newer version wins");
@@ -1467,14 +1568,22 @@ mod tests {
     fn a_replace_that_cannot_land_leaves_the_mod_and_its_record() {
         let root = tempfile::tempdir().unwrap();
         let held = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", "1.0.0", "pack.bundle.ron", &held).unwrap();
+        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
         let broken = vec![
             ("pack.bundle.ron".to_string(), b"v2".to_vec()),
             ("a".to_string(), b"file".to_vec()),
             ("a/b".to_string(), b"under a file".to_vec()),
         ];
 
-        replace_local_at(root.path(), "pack", "2.0.0", "pack.bundle.ron", &broken).unwrap_err();
+        replace_local_at(
+            root.path(),
+            "pack",
+            None,
+            "2.0.0",
+            "pack.bundle.ron",
+            &broken,
+        )
+        .unwrap_err();
 
         assert_eq!(
             read_mod_file_at(root.path(), "pack", "pack.bundle.ron"),
@@ -1499,10 +1608,10 @@ mod tests {
             ("pack.bundle.ron".to_string(), b"v1".to_vec()),
             ("gone.glb".to_string(), b"old".to_vec()),
         ];
-        install_local_at(root.path(), "pack", "1.0.0", "pack.bundle.ron", &held).unwrap();
+        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
         let new = vec![("pack.bundle.ron".to_string(), b"v2".to_vec())];
 
-        replace_local_at(root.path(), "pack", "2.0.0", "pack.bundle.ron", &new).unwrap();
+        replace_local_at(root.path(), "pack", None, "2.0.0", "pack.bundle.ron", &new).unwrap();
 
         assert_eq!(read_mod_file_at(root.path(), "pack", "gone.glb"), None);
         assert_eq!(
@@ -1517,7 +1626,7 @@ mod tests {
     fn a_replace_after_a_kill_mid_swap_brings_the_old_mod_back_first() {
         let root = tempfile::tempdir().unwrap();
         let held = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", "1.0.0", "pack.bundle.ron", &held).unwrap();
+        install_local_at(root.path(), "pack", None, "1.0.0", "pack.bundle.ron", &held).unwrap();
         let mods = root.path().join("mods");
         std::fs::rename(mods.join("pack"), mods.join(".pack.old")).unwrap();
         let broken = vec![
@@ -1525,7 +1634,15 @@ mod tests {
             ("a/b".to_string(), b"under a file".to_vec()),
         ];
 
-        replace_local_at(root.path(), "pack", "2.0.0", "pack.bundle.ron", &broken).unwrap_err();
+        replace_local_at(
+            root.path(),
+            "pack",
+            None,
+            "2.0.0",
+            "pack.bundle.ron",
+            &broken,
+        )
+        .unwrap_err();
 
         assert_eq!(
             read_mod_file_at(root.path(), "pack", "pack.bundle.ron"),
@@ -1544,16 +1661,39 @@ mod tests {
     fn a_torn_index_survives_the_next_install() {
         let root = tempfile::tempdir().unwrap();
         let files = vec![("pack.bundle.ron".to_string(), b"v1".to_vec())];
-        install_local_at(root.path(), "pack", "1.0.0", "pack.bundle.ron", &files).unwrap();
-        install_local_at(root.path(), "other", "1.0.0", "other.bundle.ron", &files).unwrap();
+        install_local_at(
+            root.path(),
+            "pack",
+            None,
+            "1.0.0",
+            "pack.bundle.ron",
+            &files,
+        )
+        .unwrap();
+        install_local_at(
+            root.path(),
+            "other",
+            None,
+            "1.0.0",
+            "other.bundle.ron",
+            &files,
+        )
+        .unwrap();
 
         // What a kill mid-serialize used to leave behind.
         let index = root.path().join("installed.mods.ron");
         let torn = &std::fs::read(&index).unwrap()[..20];
         std::fs::write(&index, torn).unwrap();
 
-        let refused =
-            install_local_at(root.path(), "third", "1.0.0", "third.bundle.ron", &files).is_err();
+        let refused = install_local_at(
+            root.path(),
+            "third",
+            None,
+            "1.0.0",
+            "third.bundle.ron",
+            &files,
+        )
+        .is_err();
         assert!(refused, "an install onto a corrupt index must fail loudly");
         assert_eq!(
             std::fs::read(index.with_extension("ron.bad")).unwrap(),

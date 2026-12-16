@@ -4,7 +4,7 @@
 //! cell is off the window and catches up the moment the cell thaws:
 //! [`restock_thawed_traders`] reads the [`ThawedAfter`] stamp the thaw put
 //! on the body and moves every targeted item of its [`TraderMarket`] toward
-//! the target by the table's [`RestockRule`]
+//! the target by [`RESTOCK`]
 //! (`nova_gameplay::market::restocked_count`). A trader thaws through the
 //! section spawn, which puts its hold on the root once, so the restock keys
 //! on the hold landing. A neutralized or derelict hull keeps its
@@ -14,7 +14,7 @@
 //! station the player owns restocks only through its workers and its
 //! ledger (`station_ledger`), so the restock skips it too. A living
 //! station's stock of an item it keeps none of drifts out at the rate
-//! [`StationEconomyRule::unkept_target`] gives
+//! [`UNKEPT_TARGET`] gives
 //! (`nova_gameplay::market::unkept_drift_count`), so the ore a trade run
 //! sold there sells on and the market buys again.
 //!
@@ -29,12 +29,10 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
-#[cfg(doc)]
-use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
     restocked_count, restocked_credits, unkept_drift_count, DerelictShipMarker, GameItems,
-    GamePriceTable, ItemDesignId, NeutralizedMarker, OwnedStationMarker, ShipCredits,
-    ShipInventory, StationAdvancement, StationAssignment, StationMarker, TraderMarket,
+    ItemDesignId, NeutralizedMarker, OwnedStationMarker, ShipCredits, ShipInventory,
+    StationAdvancement, StationAssignment, StationMarker, TraderMarket, RESTOCK, UNKEPT_TARGET,
 };
 use nova_world::prelude::ThawedAfter;
 
@@ -51,7 +49,6 @@ use crate::station_layout::station_start_credits;
 /// stock of each item its target keeps none of drifts out toward none.
 pub(crate) fn restock_thawed_traders(
     items: Res<GameItems>,
-    table: Res<GamePriceTable>,
     mut traders: Query<
         (
             Entity,
@@ -75,7 +72,7 @@ pub(crate) fn restock_thawed_traders(
         let label = name.map_or_else(|| format!("{entity:?}"), |name| name.to_string());
         for (item, target) in &market.target {
             let held = hold.count(item);
-            let wanted = restocked_count(held, *target, elapsed, table.0.restock);
+            let wanted = restocked_count(held, *target, elapsed, RESTOCK);
             if wanted > held {
                 let fits = items.design(item).mass_g.max(1);
                 let room = hold.free_g(&items) / fits;
@@ -103,12 +100,7 @@ pub(crate) fn restock_thawed_traders(
             .map(|(item, held)| (item.clone(), held))
             .collect();
         for (item, held) in unkept {
-            let left = unkept_drift_count(
-                held,
-                table.0.stations.unkept_target,
-                elapsed,
-                table.0.restock,
-            );
+            let left = unkept_drift_count(held, UNKEPT_TARGET, elapsed, RESTOCK);
             if left < held {
                 hold.remove(&item, held - left);
                 info!(
@@ -120,8 +112,7 @@ pub(crate) fn restock_thawed_traders(
 }
 
 /// Move the balance of a living generated station that just thawed up
-/// toward its start balance by the play time it stood frozen, by the table's
-/// [`RestockRule`](nova_gameplay::prelude::RestockRule). The root's balance
+/// toward its start balance by the play time it stood frozen, by [`RESTOCK`]. The root's balance
 /// lands once, with the thaw, so the refill keys on it. A balance at or over
 /// the start is left alone. A neutralized or derelict station pays nobody,
 /// and a station the player owns hands its balance to its owner at no
@@ -133,7 +124,6 @@ pub(crate) fn restock_thawed_traders(
 /// the credits its design authors, which its advancement does not give: it
 /// carries no [`GeneratedBodyId`] and keeps the balance it has.
 pub(crate) fn refill_thawed_station_credits(
-    table: Res<GamePriceTable>,
     mut stations: Query<
         (
             Entity,
@@ -154,7 +144,7 @@ pub(crate) fn refill_thawed_station_credits(
 ) {
     for (entity, name, thawed, advancement, mut credits) in &mut stations {
         let start = station_start_credits(advancement.0);
-        let refilled = restocked_credits(credits.0, start, thawed.play_seconds, table.0.restock);
+        let refilled = restocked_credits(credits.0, start, thawed.play_seconds, RESTOCK);
         if refilled != credits.0 {
             let label = name.map_or_else(|| format!("{entity:?}"), |name| name.to_string());
             info!(
@@ -173,52 +163,17 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{
-        CivilizationId, ClusterType, DerelictShipMarker, ItemDesignId, ItemRoleType, JobOfferRule,
-        NeutralizedMarker, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-        StationEconomyRule,
+        CivilizationId, ClusterType, DerelictShipMarker, ItemDesignId, NeutralizedMarker,
     };
 
     use super::*;
 
-    const RECOVERY_SECONDS: f32 = 1_000.0;
+    const RECOVERY_SECONDS: f32 = RESTOCK.recovery_seconds;
 
-    /// A world with the test catalog and a table whose stock recovers in
-    /// [`RECOVERY_SECONDS`].
+    /// A world with the test item catalog.
     fn world() -> World {
-        let factor = PriceFactor { ask: 1.0, bid: 1.0 };
         let mut world = World::new();
         world.insert_resource(nova_gameplay::test_support::test_items());
-        world.insert_resource(GamePriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: factor,
-                glut: factor,
-                glut_share: 3.0,
-                unkept: factor,
-            },
-            restock: RestockRule {
-                recovery_seconds: RECOVERY_SECONDS,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_200.0,
-                escort_offer_seconds: 3_600.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: 3_600.0,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: Vec::new(),
-            roles: Vec::new(),
-        }));
         world
     }
 
@@ -238,7 +193,6 @@ mod tests {
                     },
                     role_preference: [1.0, 1.0, 0.0, 0.0],
                     target: BTreeMap::from([(ore.clone(), 10)]),
-                    profile: None,
                 },
                 ShipInventory::new(&items, 1_000_000, []),
             ))
@@ -247,7 +201,7 @@ mod tests {
 
     #[test]
     fn a_neutralized_or_derelict_trader_keeps_its_looted_hold_across_a_thaw() {
-        let ore = ItemDesignId::from(ItemRoleType::IronOre);
+        let ore = ItemDesignId::from("base/IronOre");
         let mut world = world();
         let intact = looted_trader(&mut world, &ore);
         let neutralized = looted_trader(&mut world, &ore);
@@ -278,14 +232,9 @@ mod tests {
     /// cargo.
     #[test]
     fn a_thaw_restocks_no_owned_station_and_drifts_a_living_stations_unkept_stock_out() {
-        let ore = ItemDesignId::from(ItemRoleType::IronOre);
-        let stone = ItemDesignId::from(ItemRoleType::StoneOre);
+        let ore = ItemDesignId::from("base/IronOre");
+        let stone = ItemDesignId::from("base/StoneOre");
         let mut world = world();
-        world
-            .resource_mut::<GamePriceTable>()
-            .0
-            .stations
-            .unkept_target = 50;
         let items = world.resource::<GameItems>().clone();
         let stocked = |world: &mut World, station: bool| {
             let trader = looted_trader(world, &ore);

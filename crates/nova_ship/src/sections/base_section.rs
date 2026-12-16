@@ -21,8 +21,7 @@ use nova_gameplay::{
     asset_ref::AssetRef,
     markers::prelude::*,
     prelude::{
-        destructible_body, BuildRecipe, ConnectedTo, ExplodableEntity, ImpactSurface, ItemRoleType,
-        SectionClass,
+        destructible_body, ConnectedTo, ExplodableEntity, ImpactSurface, ItemDesignId, SectionClass,
     },
 };
 
@@ -362,6 +361,7 @@ pub struct SectionRenderOf(pub Entity);
 /// [`DestroySound`]) by [`base_section`] / [`preview_section`].
 #[derive(Component, Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct BaseSectionConfig {
     /// Stable content id used to look the section up in [`GameSections`].
     pub id: String,
@@ -376,23 +376,19 @@ pub struct BaseSectionConfig {
     /// merge refuse a value that is not finite and positive, or a collider
     /// whose mass at it is not (`lint_section_config`).
     pub density: f32,
-    /// What a station charges to build this section: credits and part items,
-    /// and what a strip returns. Required in RON; content lint refuses a
-    /// recipe that names an unknown or non-Parts item, a zero count, zero
-    /// credits, a `strip_yield` outside `(0, 1]` or a strip worth as much as
-    /// the build (`lint_section_recipe`). Content lint and the load gate
-    /// refuse a `strip_keep` that is not one of its parts
-    /// (`lint_section_config`).
-    pub build: BuildRecipe,
-    /// The lowest civilization advancement, in `[0, 1]`, that builds this
-    /// section as a generated-ship part. Required in RON; content lint and
-    /// the open world's part snapshot refuse a value outside the range.
-    pub advancement: f32,
-    /// How often a generator draws this section against the other known
-    /// parts of its family: 1.0 is the common weight, 0.1 is rare. Required
-    /// in RON; finite and positive, or content lint and the part snapshot
-    /// refuse it.
-    pub draw_weight: f32,
+    /// Fraction of assembly inputs returned by a strip before health and rounding.
+    /// `None` uses the world's default strip yield.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub strip_yield: Option<f32>,
+    /// Assembly input that yields at least one unit before health and rounding.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub strip_keep: Option<ItemDesignId>,
     /// The sound this section's destruction plays. Unlike the hit voice this
     /// stays per-target: a section failing is one event with one sound, and
     /// nothing about what killed it changes how the structure lets go.
@@ -464,9 +460,9 @@ impl Default for BaseSectionConfig {
             description: String::default(),
             health: 0.0,
             density: 1.0,
-            build: BuildRecipe::default(),
-            advancement: 0.0,
-            draw_weight: 0.0,
+            strip_yield: None,
+            strip_keep: None,
+
             destroy_sound: None,
             collider: None,
             link_points: Vec::new(),
@@ -560,35 +556,29 @@ impl SectionKind {
         }
     }
 
-    /// The item this section's magazine reloads from its ship's hold, the
-    /// weapon config's `RELOAD_ITEM`: `None` for a section that is not a
-    /// weapon, an [`AmmoCapacity::Unlimited`] weapon or a
-    /// [`ReloadConfig::Disabled`] one, none of which draws on the hold.
-    pub fn reload_item(&self) -> Option<ItemRoleType> {
-        let (ammunition, reload, item) = match self {
-            SectionKind::Turret(turret) => (
-                turret.ammunition,
-                turret.reload,
-                TurretSectionConfig::RELOAD_ITEM,
-            ),
-            SectionKind::Torpedo(torpedo) => (
-                torpedo.ammunition,
-                torpedo.reload,
-                TorpedoSectionConfig::RELOAD_ITEM,
-            ),
-            SectionKind::Railgun(railgun) => (
-                railgun.ammunition,
-                railgun.reload,
-                RailgunSectionConfig::RELOAD_ITEM,
-            ),
-            SectionKind::Hull(_)
-            | SectionKind::Thruster(_)
-            | SectionKind::Controller(_)
-            | SectionKind::Docking(_)
-            | SectionKind::CargoIntake(_)
-            | SectionKind::Mining(_) => return None,
+    /// The ammo item authored by a weapon, even if its reload is disabled.
+    pub fn reload_item(&self) -> Option<&ItemDesignId> {
+        match self {
+            Self::Turret(config) => Some(&config.ammo),
+            Self::Torpedo(config) => Some(&config.ammo),
+            Self::Railgun(config) => Some(&config.ammo),
+            _ => None,
+        }
+    }
+
+    /// The ammo item drawn from stock by a finite magazine with a reload batch.
+    pub fn stock_ammo(&self) -> Option<&ItemDesignId> {
+        let (ammo, reload) = match self {
+            Self::Turret(config) => (config.ammunition, config.reload),
+            Self::Torpedo(config) => (config.ammunition, config.reload),
+            Self::Railgun(config) => (config.ammunition, config.reload),
+            _ => return None,
         };
-        (ammunition.rounds().is_some() && reload.batch().is_some()).then_some(item)
+        if ammo.rounds().is_some() && reload.batch().is_some() {
+            self.reload_item()
+        } else {
+            None
+        }
     }
 }
 
@@ -714,6 +704,21 @@ pub fn section_body(section: &mut EntityCommands, config: &SectionConfig, inacti
 pub struct GameSections(pub Vec<SectionConfig>);
 
 impl GameSections {
+    /// Visible prototypes of the requested kind, in catalog order.
+    pub fn by_class(&self, class: SectionClass) -> impl Iterator<Item = &SectionConfig> {
+        self.iter()
+            .filter(move |section| !section.base.hide_in_editor && section.kind.class() == class)
+    }
+
+    /// Visible structural blocks with a unit footprint and sockets on all six faces.
+    pub fn unit_hull_blocks(&self) -> impl Iterator<Item = &SectionConfig> {
+        self.by_class(SectionClass::Hull).filter(|section| {
+            matches!(section.base.collider.unwrap_or_default(), SectionCollider::Cuboid { size } if size == Vec3::ONE)
+                && [Vec3::X, Vec3::Y, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Y, Vec3::NEG_Z].into_iter()
+                    .all(|normal| section.base.link_points.iter().any(|point| point.normal == normal))
+        })
+    }
+
     /// The section whose [`BaseSectionConfig::id`] matches `id`, if loaded.
     pub fn get_section(&self, id: &str) -> Option<&SectionConfig> {
         self.iter().find(|section| section.base.id == id)
@@ -810,16 +815,19 @@ mod tests {
         };
         let armed = [
             SectionKind::Turret(TurretSectionConfig {
+                ammo: "base/PdcRound".into(),
                 ammunition: AmmoCapacity::Limited(12),
                 reload: reload(),
                 ..default()
             }),
             SectionKind::Torpedo(TorpedoSectionConfig {
+                ammo: "base/Torpedo".into(),
                 ammunition: AmmoCapacity::Limited(4),
                 reload: reload(),
                 ..default()
             }),
             SectionKind::Railgun(RailgunSectionConfig {
+                ammo: "base/RailSlug".into(),
                 ammunition: AmmoCapacity::Limited(1),
                 reload: reload(),
                 ..default()
@@ -1036,27 +1044,15 @@ mod tests {
         );
     }
 
-    /// A section is rebuilt from its recipe and weighed by its density, so a
-    /// config that omits either is refused where it is read rather than
-    /// spawning a part nothing can rebuild or a mass nobody authored.
     #[cfg(feature = "serde")]
     #[test]
-    fn a_section_config_without_a_build_recipe_or_density_is_refused_at_load() {
-        let bare = r#"(id: "s", name: "s", description: "", health: 100.0, density: 1.0)"#;
-        let err = ron::from_str::<BaseSectionConfig>(bare).expect_err("no build recipe");
-        assert!(err.to_string().contains("build"), "{err}");
-
-        let weightless = r#"(id: "s", name: "s", description: "", health: 100.0,
-            build: (credits: 80, parts: {"Panel": 2}, strip_yield: 0.5),
-            advancement: 0.0, draw_weight: 1.0)"#;
+    fn a_section_config_requires_density_but_not_salvage_overrides() {
+        let weightless = r#"(id: "s", name: "s", description: "", health: 100.0 )"#;
         let err = ron::from_str::<BaseSectionConfig>(weightless).expect_err("no density");
         assert!(err.to_string().contains("density"), "{err}");
-
-        let built = r#"(id: "s", name: "s", description: "", health: 100.0, density: 1.5,
-            build: (credits: 80, parts: {"Panel": 2}, strip_yield: 0.5),
-            advancement: 0.0, draw_weight: 1.0)"#;
-        let config = ron::from_str::<BaseSectionConfig>(built).expect("recipe present");
-        assert_eq!(config.build.credits, 80);
+        let bare = r#"(id: "s", name: "s", description: "", health: 100.0, density: 1.5 )"#;
+        let config = ron::from_str::<BaseSectionConfig>(bare).unwrap();
+        assert_eq!((config.strip_yield, config.strip_keep), (None, None));
         assert_eq!(config.density, 1.5);
     }
 
@@ -1070,9 +1066,9 @@ mod tests {
             description: String::new(),
             health: 100.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: BuildRecipe::default(),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: None,
             collider: Some(SectionCollider::Cuboid {
                 size: Vec3::new(0.8, 0.8, 0.8),
@@ -1111,9 +1107,9 @@ mod tests {
             description: String::new(),
             health: 100.0,
             density: 1.0,
-            advancement: 0.0,
-            draw_weight: 1.0,
-            build: BuildRecipe::default(),
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: None,
             collider: None,
             link_points: Vec::new(),

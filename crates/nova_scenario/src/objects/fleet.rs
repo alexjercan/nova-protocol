@@ -6,8 +6,8 @@
 //! the player's escort, under its name, with [`PlayerFleetMarker`] and an
 //! [`AIFollow`] order on the player. It keeps its [`StationAssignment`] and
 //! its [`HullIdentity`], and carries its [`HireContract`], whose shifts
-//! `nova_world_base` runs. A Load thaws a hired escort with no identity:
-//! the fleet record keeps none, so it reads its name. An
+//! `nova_world_base` runs. The fleet record keeps the identity, so a Load
+//! thaws the escort as the hull it was. An
 //! escort the player owns ([`OwnedShipMarker`]) is a hull it left by a
 //! Switch or a worker of a station it bought. The player keeps control of
 //! the hull it controls: it takes another one only by a Switch
@@ -62,6 +62,9 @@ pub struct FleetEscort {
     pub ship: FrozenShip,
     /// The hire of a hired escort, or `None` for one the player owns.
     pub contract: Option<HireContract>,
+    /// The [`HullIdentity`] it carried, or `None` for a hull the player
+    /// renamed or bought, which reads its own name.
+    pub identity: Option<HullIdentity>,
 }
 
 /// Registers the join and the release.
@@ -121,6 +124,7 @@ pub fn freeze_fleet(world: &mut World) -> Result<Vec<FleetEscort>, (String, Unse
                 .map_or(Vec3::ZERO, |angular| angular.0),
         );
         let contract = body.get::<HireContract>().copied();
+        let identity = body.get::<HullIdentity>().copied();
         let ship =
             freeze_ship(world, escort).map_err(|reason| (format!("escort '{}'", id.0), reason))?;
         fleet.push(FleetEscort {
@@ -131,6 +135,7 @@ pub fn freeze_fleet(world: &mut World) -> Result<Vec<FleetEscort>, (String, Unse
             side,
             ship,
             contract,
+            identity,
         });
     }
     fleet.sort_by(|a, b| a.id.0.cmp(&b.id.0));
@@ -148,6 +153,7 @@ pub fn thaw_fleet_escort(commands: &mut Commands, escort: FleetEscort, leader: E
         side,
         ship,
         contract,
+        identity,
     } = escort;
     let mut entity = commands.spawn((
         ScenarioScopedMarker,
@@ -171,6 +177,9 @@ pub fn thaw_fleet_escort(commands: &mut Commands, escort: FleetEscort, leader: E
         AIFollow { leader, side },
     ));
     join_terms(&mut entity, contract);
+    if let Some(identity) = identity {
+        entity.insert(identity);
+    }
 }
 
 /// A hired escort carries its `contract`; one with none is the player's

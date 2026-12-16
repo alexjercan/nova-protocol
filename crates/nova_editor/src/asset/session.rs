@@ -10,8 +10,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use bevy::prelude::*;
-use nova_assets::mod_refs::prelude::rewrite_refs;
-use nova_modding::prelude::Content;
+use nova_assets::{draft::prelude::AssetDraft, mod_refs::prelude::rewrite_refs};
 use nova_ship::prelude::{GameSections, SectionConfig};
 
 use crate::{
@@ -66,9 +65,9 @@ fn resolved_sections(index: AssetIndex, project: Res<ModProject>) -> Vec<Section
         project
             .data
             .items()
-            .filter(|item| matches!(item, Content::Section(_)))
+            .filter(|item| matches!(item, AssetDraft::Section(_)))
             .filter_map(|item| match rewrite_refs(item, scope) {
-                Content::Section(config) => Some(*config),
+                AssetDraft::Section(config) => Some(*config),
                 _ => None,
             })
             .collect()

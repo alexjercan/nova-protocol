@@ -11,14 +11,16 @@
 use std::collections::HashSet;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_assets::mod_refs::prelude::{resource_ref_violations, SELF_SCHEME};
-use nova_gameplay::prelude::{GameItems, GameResearchTree, GameTradeProfiles};
-use nova_modding::prelude::Content;
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{resource_ref_violations, SELF_SCHEME},
+};
+use nova_gameplay::prelude::{GameItems, GameResearchTree};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{GameSections, GameStyles, TargetingSettings};
 
 use crate::{
-    asset::{lower_bench, AssetNode, AssetPartType, SocketNode},
+    asset::{lower_bench, AssetNode, AssetPartType, ItemUseNode, SocketNode},
     asset_index::AssetIndex,
     event::ScriptNodes,
     history::EditHistory,
@@ -29,7 +31,7 @@ use crate::{
     project::{package::asset_findings, ModProject, ProjectData},
     scenario::{
         linted_range, lower_fleet, lower_ship, range_scenario, ship_design, world_objects,
-        world_script, world_settings, HullForm, EDITOR_WORLD,
+        world_script, world_settings, EDITOR_WORLD,
     },
     station::{short_fault, StationCatalogs},
 };
@@ -180,14 +182,16 @@ pub(crate) struct ProblemSources<'w, 's> {
     catalogs: StationCatalogs<'w>,
     targeting: Option<Res<'w, TargetingSettings>>,
     sections: Option<Res<'w, GameSections>>,
+    rocks: Option<Res<'w, RockDesigns>>,
     ships: Option<Res<'w, GameShipDesigns>>,
     stations: Option<Res<'w, GameStationDesigns>>,
     research: Option<Res<'w, GameResearchTree>>,
     scenarios: Option<Res<'w, GameScenarios>>,
     items: Option<Res<'w, GameItems>>,
     styles: Option<Res<'w, GameStyles>>,
-    profiles: Option<Res<'w, GameTradeProfiles>>,
+    nova: Option<Res<'w, nova_gameplay::prelude::GameNovaWorld>>,
     bench: Query<'w, 's, &'static AssetNode>,
+    item_uses: Query<'w, 's, &'static ItemUseNode>,
     q_sockets: Query<'w, 's, (&'static NodeId, &'static Transform, &'static SocketNode)>,
     q_parts: Query<'w, 's, (Entity, &'static AssetPartType)>,
 }
@@ -196,10 +200,14 @@ impl ProblemSources<'_, '_> {
     /// What the project holds, with the bench's item as it stands right now.
     fn live_data(&self, project: &ModProject) -> Option<(ProjectData, Entity)> {
         let root = self.context.scenario()?;
-        let node = self.bench.get(root).ok()?;
         let open = project.data.open_bench()?;
         let mut data = project.data.as_ref().clone();
-        data.replace_item(&open.id, lower_bench(node, self.q_sockets.iter()));
+        if let Ok(held) = self.item_uses.get(root) {
+            data.replace_item_use(&open.id, held.0.clone());
+        } else {
+            let node = self.bench.get(root).ok()?;
+            data.replace_item(&open.id, lower_bench(node, self.q_sockets.iter()));
+        }
         Some((data, root))
     }
 
@@ -291,7 +299,6 @@ impl ProblemSources<'_, '_> {
         let sections = self.sections.as_deref().unwrap_or(&no_sections);
         let known_sections = KnownSections::from_configs(&sections.0);
         let no_items = GameItems::default();
-        let no_styles = GameStyles::default();
         let issues: Vec<LintIssue> = self
             .q_ships
             .iter()
@@ -306,7 +313,6 @@ impl ProblemSources<'_, '_> {
                     &design,
                     &known_sections,
                     self.items.as_deref().unwrap_or(&no_items),
-                    self.styles.as_deref().unwrap_or(&no_styles),
                     LINT_SOURCE,
                 )
             })
@@ -351,14 +357,17 @@ impl ProblemSources<'_, '_> {
             .as_deref()
             .and_then(|project| project.data.scenario(project.data.open_scenario()?))
             .map_or(&*EDITOR_WORLD, |held| &held.world);
-        let scenario = self.assets.resolved(range_scenario(
-            &world_settings(&self.context, &self.q_settings),
-            linted_range(world),
-            world_objects(&self.context, &self.q_objects),
-            &fleet,
-            world_script(&self.context, &self.script),
-            &targeting,
-        ));
+        let scenario = self.assets.resolved(self.catalogs.with_stock(|stock| {
+            range_scenario(
+                &world_settings(&self.context, &self.q_settings),
+                linted_range(world),
+                world_objects(&self.context, &self.q_objects, self.sections.as_deref()),
+                &fleet,
+                world_script(&self.context, &self.script, self.rocks.as_deref()),
+                &targeting,
+                stock,
+            )
+        }));
         let ids: Vec<(String, Entity)> = self
             .q_named
             .iter()
@@ -402,7 +411,7 @@ impl ProblemSources<'_, '_> {
         // lint has to see those designs or it reports every station as unknown.
         let designs: Vec<StationDesignPrototype> = self
             .catalogs
-            .designs(&fleet, HullForm::Inline)
+            .designs(&fleet)
             .into_iter()
             .map(|(design, _)| design)
             .collect();
@@ -423,7 +432,6 @@ impl ProblemSources<'_, '_> {
         known_scenarios.insert(scenario.id.clone());
         let no_items = GameItems::default();
         let no_styles = GameStyles::default();
-        let no_profiles = GameTradeProfiles::default();
         let issues = lint_scenario(
             &scenario,
             &known_sections,
@@ -432,7 +440,11 @@ impl ProblemSources<'_, '_> {
             &known_scenarios,
             self.items.as_deref().unwrap_or(&no_items),
             self.styles.as_deref().unwrap_or(&no_styles),
-            self.profiles.as_deref().unwrap_or(&no_profiles),
+            &self
+                .nova
+                .as_deref()
+                .map(|nova| KnownAsteroidDesigns::from_world(&nova.0))
+                .unwrap_or_default(),
         );
 
         // Each prototype once, however many hulls carry it.
@@ -473,7 +485,7 @@ impl ProblemSources<'_, '_> {
         };
         let mut data = project.data.as_ref().clone();
         if let Some(open) = project.data.open_scenario() {
-            data.replace_item(open, Content::Scenario(live.clone()));
+            data.replace_item(open, AssetDraft::Scenario(live.clone()));
         }
         let own = project.id.as_deref().unwrap_or(&project.namespace);
         let mut found = asset_findings(own, &data, &self.assets);
@@ -539,7 +551,7 @@ mod tests {
     use std::sync::Arc;
 
     use bevy::{ecs::system::RunSystemOnce, prelude::*};
-    use nova_modding::prelude::parse_content;
+    use nova_lang::prelude::parse_nova;
 
     use super::{named_node, Problem, ProblemSeverityType, ProblemSources, Problems};
     use crate::{
@@ -552,36 +564,40 @@ mod tests {
     };
 
     /// The scenario id the job fixture writes.
-    const JOBS: &str = "jobs";
+    const JOBS: &str = "jobs/run";
 
     /// Open a hand-written scenario that hears a hand-in, posts a job and
     /// spawns the start role, on the world `world_line` states.
     fn open_a_job_scenario(app: &mut App, world_line: &str) {
-        let content = format!(
-            r#"[
-    Scenario((
-        id: "{JOBS}",
-        name: "Jobs",
-        description: "A bonus on a hand-in.",
-        cubemap: "base/textures/cubemap.png",
-        thumbnail: None,
-        {world_line}
-        events: [
-            (name: OnStart, once: true, actions: [SpawnStartRole(())]),
-            (name: OnResume, once: true, actions: [SpawnStartRole(())]),
-            (name: OnJobHandedIn, once: false, actions: [GrantCredits((ship: "$other_id", amount: 50))]),
-            (
-                name: OnDocked,
-                once: true,
-                actions: [
-                    PostJob((station: "$id", key: "ore_run", item: "IronOre", count: 4, reward_cr: 250)),
-                ],
-            ),
-        ],
-    )),
-]"#
+        let source = format!(
+            r#"scenario {JOBS} {{
+  name = "Jobs"
+  description = "A bonus on a hand-in."
+  cubemap = "base/textures/cubemap.png"
+  {world_line}
+  on OnStart once {{
+    spawn_start_role(())
+  }}
+  on OnResume once {{
+    spawn_start_role(())
+  }}
+  on OnJobHandedIn {{
+    grant_credits(ship = "$other_id", amount = 50)
+  }}
+  on OnDocked once {{
+    post_job(station = "$id", key = "ore_run", item = "base/IronOre", count = 4, reward_cr = 250)
+  }}
+}}
+"#
         );
-        let items = parse_content(content.as_bytes()).expect("the scenario parses");
+        let parsed = parse_nova(&source).expect("the scenario parses");
+        let lifted = nova_assets::lift_nova_file(&parsed);
+        assert!(
+            lifted.kept.is_empty(),
+            "the scenario lifts: {:?}",
+            lifted.kept
+        );
+        let items = lifted.content;
         let held = app.world().resource::<ModProject>();
         let mut project = ModProject {
             data: Arc::clone(&held.data),
@@ -589,13 +605,13 @@ mod tests {
             id: None,
             namespace: held.namespace.clone(),
             bundle: held.bundle.clone(),
-            migrate: None,
             seed: None,
         };
         let data = project.edit();
         data.files.push(ContentFile {
-            path: "jobs.content.ron".to_string(),
+            path: "jobs.nova".to_string(),
             items: items.into_iter().map(Arc::new).collect(),
+            kept: Default::default(),
         });
         data.open = Some(OpenAsset::scenario(JOBS));
         open(app, project);
@@ -622,7 +638,7 @@ mod tests {
         let mut app = project_app();
         open_a_job_scenario(
             &mut app,
-            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+            "world = generated(seed = none, bounds = none, extent = unbounded)",
         );
 
         assert_eq!(world_findings(&mut app), Vec::<Problem>::new());
@@ -633,10 +649,7 @@ mod tests {
     #[test]
     fn a_void_file_that_uses_the_job_blocks_shows_each_as_an_error() {
         let mut app = project_app();
-        open_a_job_scenario(
-            &mut app,
-            "world: Void((interface: [Map, Hull, Inventory])),",
-        );
+        open_a_job_scenario(&mut app, "world = void(interface = [map, hull, inventory])");
 
         let found = world_findings(&mut app);
 
@@ -658,7 +671,7 @@ mod tests {
         let mut app = project_app();
         open_a_job_scenario(
             &mut app,
-            "world: Generated((seed: None, bounds: None, extent: Unbounded)),",
+            "world = generated(seed = none, bounds = none, extent = unbounded)",
         );
         let root = app
             .world()

@@ -19,12 +19,16 @@ use nova_ship::prelude::{
     GreebleRotateType, GreebleRules, ShipStyleConfig, StyleFixtureConfig, StylePalette,
     SurfaceFinish,
 };
-use nova_world_base::prelude::{
-    ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, PATROL_STYLE_ID, SALVAGE_STYLE_ID,
-    SCRAP_STYLE_ID, STATION_STYLE_ID,
-};
 
 use super::assets::BaseContentAssets;
+
+pub(super) const INDUSTRIAL_STYLE_ID: &str = "base/industrial";
+pub(super) const ARMOURED_STYLE_ID: &str = "base/armoured";
+pub(super) const CIVILIAN_STYLE_ID: &str = "base/civilian";
+pub(super) const SALVAGE_STYLE_ID: &str = "base/salvage";
+pub(super) const SCRAP_STYLE_ID: &str = "base/scrap";
+pub(super) const PATROL_STYLE_ID: &str = "base/patrol";
+pub(super) const STATION_STYLE_ID: &str = "base/station";
 
 /// Every built-in style, in stable generated-content order.
 ///
@@ -1237,7 +1241,11 @@ mod tests {
             (station_style(), 6),
         ] {
             assert_eq!(style.fixtures.len(), size, "{} kit size", style.id);
-            let prefix = format!("{}_", style.id);
+            let (_, local) = style
+                .id
+                .split_once('/')
+                .expect("a base style id is namespaced");
+            let prefix = format!("{local}_");
             for fixture in &style.fixtures {
                 assert!(
                     fixture.id.starts_with(&prefix),

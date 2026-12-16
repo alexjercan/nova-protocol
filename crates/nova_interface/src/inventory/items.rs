@@ -105,11 +105,11 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
     ItemCategoryType::Raw,
     ItemCategoryType::Material,
     ItemCategoryType::Repair,
+    ItemCategoryType::Medical,
     ItemCategoryType::Parts,
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
     ItemCategoryType::Contraband,
-    ItemCategoryType::Research,
 ];
 
 /// The hold summary's category table: one row per category of
@@ -132,11 +132,11 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
         ItemCategoryType::Food => "Food",
         ItemCategoryType::Ammo => "Ammo",
         ItemCategoryType::Repair => "Repair",
+        ItemCategoryType::Medical => "Medical",
         ItemCategoryType::Raw => "Raw",
         ItemCategoryType::Material => "Material",
         ItemCategoryType::Parts => "Parts",
         ItemCategoryType::Contraband => "Contraband",
-        ItemCategoryType::Research => "Research",
     }
 }
 
@@ -772,7 +772,7 @@ pub(crate) fn update_inventory_view(
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
-        Option<Res<GameConsumables>>,
+        Option<Res<GameNovaWorld>>,
         Option<Res<GameRecipes>>,
     ),
     q_style: Query<&ShipStyle>,
@@ -993,9 +993,9 @@ pub(crate) fn update_inventory_view(
         let refused = source == InventorySideType::Partner
             && ships
                 .pair()
-                .and_then(|pair| ships.trader_market(pair))
+                .and_then(|pair| ships.affiliated_market(pair))
                 .zip(relations.as_deref().zip(clock.as_deref()))
-                .is_some_and(|((_, market, _), (relations, clock))| {
+                .is_some_and(|(market, (relations, clock))| {
                     let seeded = CivilizationField::new(market.civilization.world_seed)
                         .civilization(market.civilization.node)
                         .relation;
@@ -1144,7 +1144,7 @@ fn detail_view(
     row: &RowView,
     place: String,
     runtime: &InventoryRuntime,
-    consumables: Option<&GameConsumables>,
+    consumables: Option<&GameNovaWorld>,
 ) -> ItemDetailView {
     let mut presentation = row.card.clone();
     presentation.item.place = place;
@@ -1490,7 +1490,7 @@ pub(crate) fn catalog_item_card(
 ) -> TooltipCard {
     let batches = recipes
         .into_iter()
-        .flat_map(GameRecipes::iter)
+        .flat_map(GameRecipes::item_recipes)
         .filter(|recipe| recipe.output_item() == &design.id)
         .map(|recipe| authored_recipe(recipe, items, icons))
         .collect();
@@ -1784,33 +1784,28 @@ fn weight_sheet(quantity: u32, grams_each: u64, grams: u64) -> TooltipSheet {
 }
 
 /// The Total cost or income hover: the quantity, the unit price as the
-/// Price fact reads it, and the formula the trade pays by, with the round
-/// of a lot share.
+/// Price fact reads it, and the formula the trade pays by. A scarcity
+/// market prices each further unit at the stock the units before it leave,
+/// so its total is no product of one unit price.
 fn price_sheet(
     title: &str,
     quantity: u32,
-    (lot_cr, lot): (u32, u32),
+    (unit_cr, scarce): (u32, bool),
     total_cr: u64,
-    (trade, unit): (ItemTradeType, Option<TooltipRow>),
+    unit: Option<TooltipRow>,
 ) -> TooltipSheet {
     let count = cr_digits(quantity.into());
-    let price = format!("{} cr", cr_digits(lot_cr.into()));
-    let (per, formula) = if lot == 1 {
-        ("Price per unit".to_string(), format!("{count} × {price}"))
+    let price = format!("{} cr", cr_digits(unit_cr.into()));
+    let per = "Price per unit";
+    let formula = if scarce && quantity > 1 {
+        format!("{count} units at their stock prices")
     } else {
-        let rounded = match trade {
-            ItemTradeType::Buy => "rounded up",
-            ItemTradeType::Sell => "rounded down",
-        };
-        (
-            format!("Price per {}", cr_digits(lot.into())),
-            format!("{count} / {} × {price}, {rounded}", cr_digits(lot.into())),
-        )
+        format!("{count} × {price}")
     };
     let unit = unit.map_or_else(
-        || TooltipRow::new(&per, &price),
+        || TooltipRow::new(per, &price),
         |row| TooltipRow {
-            label: per.clone(),
+            label: per.to_string(),
             ..row
         },
     );
@@ -1877,23 +1872,21 @@ pub(crate) fn sync_inventory_draft(
             DraftFigureType::Weight => {
                 weight_sheet(draft.quantity, u64::from(design.mass_g), grams)
             }
-            DraftFigureType::Price => match (check.lot_price, check.price_cr, draft.action.trade())
-            {
-                (Some(lot_price), Some(total_cr), Some(trade)) => price_sheet(
-                    match trade {
-                        ItemTradeType::Sell => "Total income",
-                        ItemTradeType::Buy => "Total cost",
-                    },
-                    draft.quantity,
-                    lot_price,
-                    total_cr,
-                    (
-                        trade,
+            DraftFigureType::Price => {
+                match (check.unit_price, check.price_cr, draft.action.trade()) {
+                    (Some(unit_price), Some(total_cr), Some(trade)) => price_sheet(
+                        match trade {
+                            ItemTradeType::Sell => "Total income",
+                            ItemTradeType::Buy => "Total cost",
+                        },
+                        draft.quantity,
+                        unit_price,
+                        total_cr,
                         unit_price_row("", design, &ships.item_price(pair, &draft.item, trade)),
                     ),
-                ),
-                _ => TooltipSheet::default(),
-            },
+                    _ => TooltipSheet::default(),
+                }
+            }
         };
         sheet.set_if_neq(wanted);
     }

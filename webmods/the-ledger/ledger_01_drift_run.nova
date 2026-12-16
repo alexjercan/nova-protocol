@@ -1,0 +1,483 @@
+scenario the_ledger/ledger_01_drift_run {
+  name = "Drift Run"
+  description = "A timed Racer slalom through a broken asteroid belt."
+  role = chapter
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  thumbnail = "self://thumbnails/ledger_01_drift_run.png"
+  watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
+  on OnStart once {
+    spawn_scenario_object(
+      base = { id = "player_spaceship", name = "Racer", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "the_ledger/racer",
+          section_patches = {
+            engine_port = { config = { health = 300 } },
+            engine_starboard = { config = { health = 300 } },
+            fuselage = { config = { health = 800 } },
+          },
+        ),
+        controller = player(),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    variable_set(key = "stage", expression = term(factor(literal(number(0)))))
+    variable_set(key = "gate", expression = term(factor(literal(number(0)))))
+    variable_set(key = "racing", expression = term(factor(literal(number(0)))))
+    variable_set(key = "started_at", expression = term(factor(literal(number(0)))))
+    variable_set(key = "lap_time", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = { id = "key", name = "Sun", position = (-600, 500, 600), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.92, blue = 0.72, alpha = 1),
+          shadows = true,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "rim", name = "Rim", position = (300, 400, -800), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.64, green = 0.8, blue = 1, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "fill", name = "Fill", position = (700, -200, 400), rotation = (0, 0, 0, 1) },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+          aim = (0, 0, -2500),
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "primary",
+        name = "Primary",
+        position = (5100, -1300, -7600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 2200, planet_type = dust_world, seed = 8100, mass = 40000),
+    )
+    spawn_scenario_object(
+      base = { id = "moon", name = "Moon", position = (-4300, 1800, -9800), rotation = (0, 0, 0, 1) },
+      kind = planet(radius = 800, planet_type = barren_rock, seed = 8101, mass = 10000),
+    )
+    scatter_objects(
+      id_prefix = "port_rocks_",
+      count = 20,
+      seed = 8110,
+      region = box(min = (-2850, -400, -8400), max = (-1350, 550, -500)),
+      template = {
+        base = { id = "port_rocks_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "starboard_rocks_",
+      count = 20,
+      seed = 8120,
+      region = box(min = (1350, -400, -3700), max = (2850, 550, -500)),
+      template = {
+        base = {
+          id = "starboard_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 43),
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
+      min_separation = 300,
+    )
+    scatter_objects(
+      id_prefix = "lower_rocks_",
+      count = 14,
+      seed = 8130,
+      region = box(min = (-1300, -1250, -5600), max = (1300, -900, -1800)),
+      template = {
+        base = {
+          id = "lower_rocks_",
+          name = "Asteroid",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "dep://base/textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "dep://base/sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [("base/rock", "rock", 6), ("base/metal", "metal", 2), ("base/carbon", "carbon", 2)],
+      min_separation = 300,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_shuttle",
+        name = "Shuttle",
+        position = (900, 450, -700),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/racer"),
+        controller = ai(
+          patrol = [(900, 450, -700), (1500, 450, -3200), (900, 450, -4700)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "traffic_tug",
+        name = "Tug",
+        position = (-1200, -600, -1900),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(id = "the_ledger/ledger_freighter"),
+        controller = ai(
+          patrol = [(-1200, -600, -1900), (-1200, -600, -4500)],
+          engage_delay = 10,
+          standoff_clearance = 1250,
+          waypoint_slack = 80,
+          avoid_margin = 200,
+          arrival_standoff = 100,
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slalom_spur_a",
+        name = "Asteroid",
+        position = (-700, 300, -3000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 38,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slalom_spur_b",
+        name = "Asteroid",
+        position = (800, -300, -4650),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 35,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "slalom_spur_c",
+        name = "Asteroid",
+        position = (-750, -100, -6450),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 38,
+        initial_velocity = (0, 0, 0),
+        texture = "dep://base/textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "dep://base/sounds/destroy_rock.wav",
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "service_platform",
+        name = "Service platform",
+        position = (-2100, -850, -1500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "core",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section", patch = { health = 600 }),
+            },
+            {
+              id = "spine_zp1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zp2",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "spine_zm2",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xp2",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "arm_xm2",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_yp",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "cap_ym",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section", patch = { health = 240 }),
+            },
+            {
+              id = "turret_zp",
+              position = (0, 0.75, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+            {
+              id = "turret_zm",
+              position = (0, 0.75, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "the_ledger/ledger_pdc_patrol", patch = { health = 100 }),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    objective(
+      id = "course",
+      text = "Fly directly through the gates in order. The clock starts at START.",
+    )
+    spawn_scenario_object(
+      base = { id = "start", name = "START", position = (0, 0, -1000), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "START",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+    hud_readout(
+      slot = "lap",
+      variable = "lap_time",
+      format = time,
+      label = "TIME",
+      visible = true,
+    )
+    cinematic_title(
+      corner = top_right,
+      location = "DRIFT RUN",
+      date = "FIELD TRIAL 1 / 6",
+      note = "",
+      seconds = 5,
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "start", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(0))))))
+    despawn_scenario_object(id = "start")
+    play_sound(sound = "dep://base/sounds/radar_retarget.wav", category = cockpit_tick, at = ui)
+    variable_set(key = "started_at", expression = term(factor(name("elapsed"))))
+    variable_set(key = "racing", expression = term(factor(literal(number(1)))))
+    variable_set(key = "gate", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = { id = "gate_1", name = "GATE 1", position = (400, 120, -2600), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "GATE 1",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "gate_1", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(1))))))
+    despawn_scenario_object(id = "gate_1")
+    play_sound(sound = "dep://base/sounds/radar_retarget.wav", category = cockpit_tick, at = ui)
+    variable_set(key = "gate", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = { id = "gate_2", name = "GATE 2", position = (-500, 300, -4200), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "GATE 2",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "gate_2", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(2))))))
+    despawn_scenario_object(id = "gate_2")
+    play_sound(sound = "dep://base/sounds/radar_retarget.wav", category = cockpit_tick, at = ui)
+    variable_set(key = "gate", expression = term(factor(literal(number(3)))))
+    spawn_scenario_object(
+      base = { id = "gate_3", name = "GATE 3", position = (600, -100, -5800), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "GATE 3",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "gate_3", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(3))))))
+    despawn_scenario_object(id = "gate_3")
+    play_sound(sound = "dep://base/sounds/radar_retarget.wav", category = cockpit_tick, at = ui)
+    variable_set(key = "gate", expression = term(factor(literal(number(4)))))
+    spawn_scenario_object(
+      base = { id = "gate_4", name = "GATE 4", position = (-550, 400, -7400), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "GATE 4",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "gate_4", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(4))))))
+    despawn_scenario_object(id = "gate_4")
+    play_sound(sound = "dep://base/sounds/radar_retarget.wav", category = cockpit_tick, at = ui)
+    variable_set(key = "gate", expression = term(factor(literal(number(5)))))
+    spawn_scenario_object(
+      base = { id = "finish", name = "FINISH", position = (0, 0, -9000), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "FINISH",
+        radius = 20,
+        color = srgba(red = 0.25, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 50,
+      ),
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "finish", other_id = "player_spaceship"),
+           expression(equal(term(factor(name("gate"))), term(factor(literal(number(5))))))
+    despawn_scenario_object(id = "finish")
+    variable_set(
+      key = "lap_time",
+      expression = subtract(factor(name("elapsed")), term(factor(name("started_at")))),
+    )
+    variable_set(key = "racing", expression = term(factor(literal(number(0)))))
+    objective_complete(id = "course")
+    variable_set(key = "stage", expression = term(factor(literal(number(99)))))
+    outcome(kind = victory, message = "Course complete.")
+    next_scenario(scenario_id = "the_ledger/ledger_02_rock_garden", linger = true)
+  }
+  on OnUpdate {
+    filter expression(equal(term(factor(name("racing"))), term(factor(literal(number(1))))))
+    variable_set(
+      key = "lap_time",
+      expression = subtract(factor(name("elapsed")), term(factor(name("started_at")))),
+    )
+  }
+  on OnDefeated once {
+    filter entity(id = "player_spaceship"),
+           expression(less_than(term(factor(name("stage"))), term(factor(literal(number(98))))))
+    variable_set(key = "stage", expression = term(factor(literal(number(98)))))
+    outcome(kind = defeat, message = "Ship disabled.")
+    next_scenario(scenario_id = "the_ledger/ledger_01_drift_run", linger = true)
+  }
+}

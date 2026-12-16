@@ -1,7 +1,7 @@
 //! NEUTRAL-UNTIL-PROVOKED ships and the CLOCK-PACED opening, driven end to end
 //! on a synthetic scenario defined inline in this file. Content is authored
 //! here as a RON string with generic ids (`spaceship_2`, `area_1`), parsed
-//! through the real [`Content`](nova_modding::prelude::Content) vocabulary and
+//! through the real [`ScenarioConfig`](nova_scenario::prelude::ScenarioConfig) shape and
 //! registered as real handlers, so no installed mod owns this coverage.
 //!
 //! The ENGINE contract a stealth-shaped scenario leans on:
@@ -29,7 +29,6 @@ use nova_events::prelude::{
     OnCombatLockStartEvent, OnEnterEvent, OnEnterEventInfo, OnUpdateEvent, OnUpdateEventInfo,
 };
 use nova_gameplay::prelude::{Allegiance, GameObjectives};
-use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
 
 /// The fixture: two Neutral patrols the player is meant to slip past, a watch
@@ -38,8 +37,7 @@ use nova_scenario::prelude::*;
 ///
 /// `spotted` is the shared one-shot every wake stamps; `speed_warned` runs
 /// 0 (quiet) -> 1 (warned) -> 2 (armed) -> 3 (counting down).
-const SCENARIO_RON: &str = r#"[
-    Scenario((
+const SCENARIO_RON: &str = r#"(
         id: "scenario_1",
         name: "Scenario One",
         description: "Synthetic provocation fixture.",
@@ -62,7 +60,7 @@ const SCENARIO_RON: &str = r#"[
                         kind: Spaceship((
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: Player(()),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -74,7 +72,7 @@ const SCENARIO_RON: &str = r#"[
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: AI((patrol: [(600.0, 0.0, -800.0), (1000.0, 100.0, -1400.0)])),
                             allegiance: Some(Neutral),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -86,7 +84,7 @@ const SCENARIO_RON: &str = r#"[
                             initial_velocity: (0.0, 0.0, 0.0),
                             controller: AI((patrol: [(-600.0, 0.0, -1600.0), (-200.0, 100.0, -2200.0)])),
                             allegiance: Some(Neutral),
-                            design: Inline((sections: [])),
+                            design: Inline((sections: [], voice: (warn_hull_fraction: 0.3))),
                             inventory: {},
                             lootable: false,
                             credits: 0,
@@ -210,8 +208,7 @@ const SCENARIO_RON: &str = r#"[
                 ],
             ),
         ],
-    )),
-]"#;
+)"#;
 
 /// The two neutral patrols the walks wake.
 const PATROLS: [&str; 2] = ["spaceship_2", "spaceship_3"];
@@ -219,11 +216,7 @@ const PATROLS: [&str; 2] = ["spaceship_2", "spaceship_3"];
 // --- content plumbing -------------------------------------------------------
 
 fn scenario_from(ron_str: &str) -> ScenarioConfig {
-    let items: Vec<Content> = ron::de::from_str(ron_str).expect("content RON parses");
-    items
-        .into_iter()
-        .find_map(Content::into_scenario)
-        .expect("content contains a Scenario")
+    ron::de::from_str(ron_str).expect("scenario RON parses")
 }
 
 fn on_start(scenario: &ScenarioConfig) -> &ScenarioEventConfig {

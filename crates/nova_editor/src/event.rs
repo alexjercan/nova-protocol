@@ -684,8 +684,9 @@ pub(crate) type ActionChoice = ActionTag;
 /// the default belongs here rather than in the engine: it is authoring policy,
 /// not vocabulary.
 pub(crate) trait ActionChoiceExt {
-    /// A fresh action of this kind.
-    fn stock(self) -> ActionKind;
+    /// A fresh action of this kind. A spawn or scatter starts from the stock
+    /// rock `rocks` names, or from a beacon when there is none.
+    fn stock(self, rocks: Option<&RockDesigns>) -> ActionKind;
 }
 
 impl ActionChoiceExt for ActionChoice {
@@ -694,7 +695,7 @@ impl ActionChoiceExt for ActionChoice {
     /// Every id field is EMPTY. A stock action that arrived naming
     /// `player_spaceship` would look authored, and a builder who never opened
     /// its panel would ship a handler pointed at a ship they never chose.
-    fn stock(self) -> ActionKind {
+    fn stock(self, rocks: Option<&RockDesigns>) -> ActionKind {
         let action = match self {
             ActionChoice::Objective => {
                 EventActionConfig::Objective(ObjectiveActionConfig::new("", "A new objective"))
@@ -751,7 +752,7 @@ impl ActionChoiceExt for ActionChoice {
                 })
             }
             ActionChoice::SpawnScenarioObject => {
-                EventActionConfig::SpawnScenarioObject(stock_object())
+                EventActionConfig::SpawnScenarioObject(stock_object(rocks))
             }
             ActionChoice::SpawnStartRole => EventActionConfig::SpawnStartRole(StartRoleSpawnConfig),
             ActionChoice::ScatterObjects => {
@@ -763,11 +764,17 @@ impl ActionChoiceExt for ActionChoice {
                         min: Meters3(Vec3::splat(-1000.0)),
                         max: Meters3(Vec3::splat(1000.0)),
                     },
-                    template: stock_object(),
+                    template: stock_object(rocks),
                     asteroid_radius: None,
-                    asteroid_kinds: vec![(KIND_ROCK.into(), 1)],
+                    asteroid_designs: rocks
+                        .map(|rocks| crate::node::stock_rock(rocks))
+                        .map(|rock| vec![(rock.design, rock.kind, 1)])
+                        .unwrap_or_default(),
                     min_separation: None,
                 })
+            }
+            ActionChoice::DestroyShip => {
+                EventActionConfig::DestroyShip(DestroyShipActionConfig { id: String::new() })
             }
             ActionChoice::DespawnScenarioObject => {
                 EventActionConfig::DespawnScenarioObject(DespawnScenarioObjectActionConfig {
@@ -889,12 +896,6 @@ impl ActionChoiceExt for ActionChoice {
             ActionChoice::ClearShipOrder => {
                 EventActionConfig::ClearShipOrder(ClearShipOrderActionConfig {
                     ship: String::new(),
-                })
-            }
-            ActionChoice::SetTradeProfile => {
-                EventActionConfig::SetTradeProfile(SetTradeProfileActionConfig {
-                    ship: String::new(),
-                    profile: None,
                 })
             }
             ActionChoice::GrantCredits => {
@@ -1031,8 +1032,17 @@ impl ActionChoiceExt for ActionChoice {
 }
 
 /// The object a fresh spawn or scatter starts from: a small unnamed rock, so
-/// the action reads as placed rather than as configured.
-fn stock_object() -> ScenarioObjectConfig {
+/// the action reads as placed rather than as configured. A beacon when there
+/// is no stock rock: the base manifest names the rock's design.
+fn stock_object(rocks: Option<&RockDesigns>) -> ScenarioObjectConfig {
+    let choice = if rocks.is_some() {
+        crate::node::ObjectChoice::Asteroid
+    } else {
+        crate::node::ObjectChoice::Beacon
+    };
+    let stock = choice
+        .stock(rocks)
+        .expect("a rock with designs and a beacon always stock");
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: String::new(),
@@ -1040,15 +1050,7 @@ fn stock_object() -> ScenarioObjectConfig {
             position: Meters3::ZERO,
             rotation: Quat::IDENTITY,
         },
-        kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
-            radius: Meters(30.0),
-            initial_velocity: MetersPerSecond3::ZERO,
-            texture: AssetRef::from(crate::node::ASTEROID_TEXTURE),
-            kind: KIND_ROCK.into(),
-            destroy_sound: Some(AssetRef::from(crate::node::DESTROY_SOUND)),
-            seed: None,
-            lock_signature: None,
-        }),
+        kind: stock.kind,
     }
 }
 
@@ -2043,13 +2045,14 @@ fn expression_children(world: &World, node: Entity) -> Vec<Entity> {
 /// variable set's expression was the value it wrote, so neither means anything
 /// to the kind arriving - and the kind arriving brings the children it needs.
 fn retype_action(world: &mut World, node: Entity, choice: ActionChoice) {
+    let rocks = world.get_resource::<RockDesigns>().cloned();
     let Some(mut action) = world.get_mut::<ActionNode>(node) else {
         return;
     };
     if action_choice(&action.kind) == choice {
         return;
     }
-    action.kind = choice.stock();
+    action.kind = choice.stock(rocks.as_ref());
     rename(world, node, "Action", choice.stem());
     drop_children(world, node, 0);
     // A variable set arrives WRITING something, for the reason an expression
@@ -2155,7 +2158,7 @@ mod name_coverage {
         for choice in ActionChoice::ALL {
             // Sequence, Cinematic and VariableSet start life as HEADS whose
             // innards are nodes beside them; none of the three names an object.
-            let ActionKind::Leaf(action) = choice.stock() else {
+            let ActionKind::Leaf(action) = choice.stock(Some(&crate::node::test_rocks())) else {
                 continue;
             };
             let Some(payload) = action.payload() else {
@@ -2196,7 +2199,7 @@ mod name_coverage {
                 &HashSet::new(),
                 &GameItems::default(),
                 &GameStyles::default(),
-                &nova_gameplay::prelude::GameTradeProfiles::default(),
+                &KnownAsteroidDesigns::default(),
             );
             let dangling = issues
                 .iter()

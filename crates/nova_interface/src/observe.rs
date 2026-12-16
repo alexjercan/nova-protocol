@@ -1246,11 +1246,11 @@ pub struct ProductionNeedView {
     pub have: Option<u32>,
 }
 
-/// The Research pane: the tree's tier heads and node chips, the Queue
+/// The Research pane: the tree's band heads and node chips, the Queue
 /// overlay, then the detail panel. Only a node the tree draws appears.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ResearchPaneView {
-    /// The tier heads, left to right.
+    /// The complexity band heads, left to right.
     pub tiers: Vec<ResearchTierView>,
     /// Every node chip on the tree, in tree order.
     pub nodes: Vec<ResearchNodeView>,
@@ -1262,11 +1262,11 @@ pub struct ResearchPaneView {
     pub picked: Option<ResearchNodeDetailView>,
 }
 
-/// One tier head over its columns.
+/// One complexity band head over its columns.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ResearchTierView {
-    /// The tier: `T1`.
-    pub tier: &'static str,
+    /// The band: `Complexity 1`.
+    pub tier: String,
     /// Its nodes done of its nodes: `1 / 5`.
     pub done: String,
 }
@@ -1295,8 +1295,8 @@ pub struct ResearchNodeView {
     /// The chip.
     #[serde(flatten)]
     pub chip: ResearchChipView,
-    /// The tier head it stands under.
-    pub tier: &'static str,
+    /// The band head it stands under: `Complexity 1`.
+    pub tier: String,
     /// The nodes whose needs links the tree draws into this one, by name.
     pub needs: Vec<String>,
 }

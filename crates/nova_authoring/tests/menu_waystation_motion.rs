@@ -11,7 +11,7 @@ use nova_scenario::prelude::*;
 fn cargo_rocks_start_in_collision_clear_tangent_orbits_about_the_menu_planet() {
     let scenario = build_scenarios()
         .into_iter()
-        .find(|scenario| scenario.id == "menu_waystation")
+        .find(|scenario| scenario.id == "base/menu_waystation")
         .expect("the menu waystation is built");
     let actions: Vec<_> = scenario
         .events

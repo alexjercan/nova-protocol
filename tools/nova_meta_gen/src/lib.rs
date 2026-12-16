@@ -105,7 +105,7 @@ pub fn build_app(assets_dir: &str) -> App {
     // of DefaultPlugins.
     app.add_plugins(GltfPlugin::default());
 
-    // The three custom RON loaders: `content.ron`, `bundle.ron`, `catalog.ron`.
+    // The mod loaders: `.nova` content and RON content, bundles, and catalogs.
     app.add_plugins(NovaModdingPlugin);
 
     // `finish()` runs GltfPlugin's loader registration; `cleanup()` keeps the

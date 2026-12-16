@@ -193,25 +193,34 @@ pub fn compare(expected: &Value, actual: &Value) -> Verdict {
 }
 
 /// Why a New Game replay is not the recorded world, or `None` when both
-/// ends are the requested seed's open world with a player ship. Each side is
-/// a (world seed, last view) pair: the recorded seed is the final score's,
-/// the replayed one the last line's `diagnostics`.
+/// ends are the requested seed's declared New Game scenario (`selected`, the
+/// replayed line's `diagnostics`) with a player ship. Each side is a (world
+/// seed, last view) pair: the recorded seed is the final score's, the
+/// replayed one the last line's `diagnostics`.
 fn new_game_identity(
     world_seed: u32,
+    selected: Option<&str>,
     recorded: (Option<u64>, Option<&Value>),
     replayed: (Option<u64>, Option<&Value>),
 ) -> Option<String> {
     let entered = |(seed, view): (Option<u64>, Option<&Value>)| {
         seed == Some(u64::from(world_seed))
-            && view.is_some_and(|view| view["scenario"] == "open_world" && !view["me"].is_null())
+            && view.is_some_and(|view| {
+                selected.is_some_and(|id| view["scenario"].as_str() == Some(id))
+                    && !view["me"].is_null()
+            })
     };
     if entered(recorded) && entered(replayed) {
         return None;
     }
     let label = |seed: Option<u64>| seed.map_or("missing".into(), |seed| seed.to_string());
+    let scenario = |view: Option<&Value>| view.map_or(Value::Null, |view| view["scenario"].clone());
     Some(format!(
-        "requested world seed {world_seed}, recorded {}, replayed {}",
+        "expected the declared New Game scenario {} with a player and world seed {world_seed}; recorded scenario {} seed {}, replayed scenario {} seed {}",
+        selected.unwrap_or("<missing>"),
+        scenario(recorded.1),
         label(recorded.0),
+        scenario(replayed.1),
         label(replayed.0)
     ))
 }
@@ -252,6 +261,7 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
     };
     let mut game = GameProcess::spawn(&config)?;
     let held = std::collections::BTreeSet::new();
+    let mut selected = None;
     let driven = (|| -> Result<(Option<Value>, Option<u64>), String> {
         let mut last = None;
         let mut seed = None;
@@ -268,6 +278,9 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
             let timeout = if first { BOOT_TIMEOUT } else { STEP_TIMEOUT };
             first = false;
             let answer = game.read_answer(timeout)?;
+            selected = answer.snapshot["diagnostics"]["new_game_scenario"]
+                .as_str()
+                .map(str::to_owned);
             let tick = line["tick"].as_u64().unwrap_or(0);
             seed = answer.snapshot["diagnostics"]["world_seed"].as_u64();
             let mut observation = condense(&answer.snapshot, &held, &[]);
@@ -314,6 +327,7 @@ pub fn replay(options: &ReplayOptions) -> Result<ExitCode, String> {
         PlayTarget::Scenario(_) => None,
         PlayTarget::NewGame { world_seed } => new_game_identity(
             *world_seed,
+            selected.as_deref(),
             (recording.world_seed, recording.last.as_ref()),
             (replayed_seed, last.as_ref()),
         ),
@@ -358,7 +372,7 @@ mod tests {
     #[test]
     fn a_recording_keeps_the_scenario_the_wire_and_the_last_view() {
         let text = [
-            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"tutorial"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
+            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"base/tutorial"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
             r#"{"t":0.1,"event":"channel_out","line":{"tick":1}}"#,
             r#"{"t":0.2,"event":"channel_in","tick":1,"observation":{"tick":1,"me":null}}"#,
             r#"{"t":0.3,"event":"agent_text","text":"hi"}"#,
@@ -370,7 +384,7 @@ mod tests {
         let recording = recording(&text).unwrap();
         assert_eq!(
             recording.target,
-            PlayTarget::Scenario(ScenarioTarget::Id("tutorial".into()))
+            PlayTarget::Scenario(ScenarioTarget::Id("base/tutorial".into()))
         );
         assert_eq!(recording.seed, Some(7));
         assert_eq!(recording.lines.len(), 3);
@@ -415,20 +429,27 @@ mod tests {
 
     #[test]
     fn replay_refuses_a_different_new_game_seed_even_if_the_ship_matches() {
-        let view = json!({"tick": 31, "scenario": "open_world",
+        let view = json!({"tick": 31, "scenario": "fixture/frontier",
             "me": {"position_m": [0, 0, 0], "health": {"current": 100}}, "contacts": [], "outcome": null});
+        let both = |selected, recorded, replayed| {
+            new_game_identity(
+                42,
+                selected,
+                (recorded, Some(&view)),
+                (replayed, Some(&view)),
+            )
+        };
+        assert_eq!(both(Some("fixture/frontier"), Some(42), Some(42)), None);
         assert_eq!(
-            new_game_identity(42, (Some(42), Some(&view)), (Some(42), Some(&view))),
-            None
+            both(Some("fixture/frontier"), Some(42), Some(43)).unwrap(),
+            "expected the declared New Game scenario fixture/frontier with a player and world seed 42; recorded scenario \"fixture/frontier\" seed 42, replayed scenario \"fixture/frontier\" seed 43"
         );
         assert_eq!(
-            new_game_identity(42, (Some(42), Some(&view)), (Some(43), Some(&view))).unwrap(),
-            "requested world seed 42, recorded 42, replayed 43"
+            both(Some("fixture/frontier"), None, Some(42)).unwrap(),
+            "expected the declared New Game scenario fixture/frontier with a player and world seed 42; recorded scenario \"fixture/frontier\" seed missing, replayed scenario \"fixture/frontier\" seed 42"
         );
-        assert_eq!(
-            new_game_identity(42, (None, Some(&view)), (Some(42), Some(&view))).unwrap(),
-            "requested world seed 42, recorded missing, replayed 42"
-        );
+        assert!(both(Some("fixture/other"), Some(42), Some(42)).is_some());
+        assert!(both(None, Some(42), Some(42)).is_some());
     }
 
     #[test]

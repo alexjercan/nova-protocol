@@ -35,6 +35,7 @@ leaves for asset refs - never LOADED (engine-free, no bevy).
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -422,6 +423,56 @@ def ron_parse(text):
     return _RonParser(text).parse()
 
 
+def nova_strings(text):
+    """Extract decoded .nova string literals, skipping line and block comments."""
+    strings = []
+    escapes = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\"}
+    # Consume namespace wildcards as tokens: `mod/*` does not open a comment.
+    ident = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:/(?:\*|[A-Za-z_][A-Za-z0-9_]*))?")
+    i = 0
+    while i < len(text):
+        if token := ident.match(text, i):
+            i = token.end()
+        elif text.startswith("//", i):
+            end = text.find("\n", i + 2)
+            i = len(text) if end == -1 else end + 1
+        elif text.startswith("/*", i):
+            i += 2
+            depth = 1
+            while depth and i < len(text):
+                if text.startswith("/*", i):
+                    depth += 1
+                    i += 2
+                elif text.startswith("*/", i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            if depth:
+                raise GenError("unterminated block comment")
+        elif text[i] == '"':
+            i += 1
+            chars = []
+            while i < len(text) and text[i] != '"':
+                ch = text[i]
+                if ch == "\n":
+                    raise GenError("unterminated string literal")
+                if ch == "\\":
+                    i += 1
+                    if i == len(text) or text[i] not in escapes:
+                        raise GenError("invalid string escape")
+                    ch = escapes[text[i]]
+                chars.append(ch)
+                i += 1
+            if i == len(text):
+                raise GenError("unterminated string literal")
+            strings.append("".join(chars))
+            i += 1
+        else:
+            i += 1
+    return strings
+
+
 # ---------------------------------------------------------------------------
 # Ref walking (mirrors nova_assets::mod_refs's collect_self_refs / collect_dep_refs /
 # collect_bare_refs over a parsed value tree - String leaves only).
@@ -602,7 +653,7 @@ def build_entry(mod_dir, mod_id):
         except OSError as e:
             raise GenError(f"mod '{mod_id}': cannot read content '{content}': {e}")
         try:
-            value = ron_parse(content_text)
+            value = nova_strings(content_text) if content.endswith(".nova") else ron_parse(content_text)
         except GenError as e:
             raise GenError(f"mod '{mod_id}': content '{content}' does not parse: {e}")
 

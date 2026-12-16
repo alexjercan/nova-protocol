@@ -47,7 +47,7 @@ struct Cli;
 /// Scenario id of the player ship.
 const PLAYER_ID: &str = "canister_chip_player";
 /// The start role the player flies.
-const PLAYER_ROLE: &str = "industrial";
+const PLAYER_ROLE: &str = "base/industrial";
 
 /// One canister: where it stands off the intake door, which item kind it
 /// holds (an index into the sandbox's kinds) and how many.
@@ -162,6 +162,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig) {
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        look: ShipLook::styled(role.style.clone()),
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),

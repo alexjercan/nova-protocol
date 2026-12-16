@@ -103,7 +103,7 @@ streaming sectors past the edge. Lint: the radius is at most
 edge, Error); a handler spawning its own `bounds` object doubles the id
 (Error); a `bounds` no `OnExit` handler or `Sequence` gate filters on is a
 sensor with no outcome (Warn). A `Void` scenario cannot carry `bounds`
-structurally. The example mod's `example_bounds` is the shipped instance, and
+structurally. The example mod's `example/bounds` is the shipped instance, and
 `system_world_bounds` the asserted range.
 
 `extent` is required, with no default: `Unbounded` or `Sectors([cells])`
@@ -139,7 +139,7 @@ Lint for `extent`:
   area outside is a Warn. The base `new_game_scenario` must be `Unbounded`
   (Error).
 
-The example mod's `example_bounds` is the one-sector reference, on cell
+The example mod's `example/bounds` is the one-sector reference, on cell
 (0, 0, 0), and `one_sector_world` its playable example.
 
 Some vocabulary only a generated world can serve: a `Void` has no station
@@ -185,7 +185,14 @@ to another scenario.
   story, readouts, timers rebased from their REMAINING seconds), mirrors the
   objectives into `GameObjectives`, restores the story feed and its comms
   display checkpoint together, seeds `SpentHandlers` and `GeneratedMarks`,
-  and fires `OnResume` instead of `OnStart`. A resumed id that does not match
+  and fires `OnResume` instead of `OnStart`. Global `.nova` `once` handlers
+  spend per run in `SpentGlobalHandlers`, by index in the compiled global
+  handler list: only the dispatcher runs one, and it records a retired one.
+  A global `OnDamage` `destroy_ship` is dispatched too; the compiler requires
+  its target to be the filtered ship. `spent_global_handlers` saves the set, a resume
+  seeds it before building the global handlers, and a fresh run and teardown
+  empty it. Load refuses an index that is not a `once` global handler in the
+  loaded `.nova` world (`WorldRefusal::Unreadable`). A resumed id that does not match
   the loading scenario is dropped with an error log and `OnStart` fires. A
   save naming a scenario that is not in `GameScenarios` is refused at Load
   (`WorldRefusal::Scenario`). A save on any frame keeps every `Sequence` and
@@ -221,7 +228,7 @@ lifetime to run out, is what closes that.
 
 A section's glTF is resolved by the render observer that builds its mesh child,
 so the FIRST ship wearing a hull paid for that hull's art. A hull no `OnStart`
-event spawns is therefore cold when its beat arrives: both of `menu_duel`'s
+event spawns is therefore cold when its beat arrives: both of `base/menu_duel`'s
 corvettes appeared in placeholder art and dressed themselves a moment later.
 
 `preload::scenario_render_meshes` walks the loaded config for `SpawnScenarioObject`
@@ -367,7 +374,7 @@ Three consequences, each with its owner:
   The world save lists the map (`SavedScenario::marks`) and a resumed load
   puts it back before the first cell streams in.
 
-`system_generated_marks` is the proof: the example mod's `example_survey`
+`system_generated_marks` is the proof: the example mod's `example/survey`
 chapter marks a rock through `$other_id`, a one-cell jump retires its sector,
 and the thawed body wears the same id and the same chip with the `once`
 handler still at one firing.
@@ -719,8 +726,8 @@ scanned with the authored ones. A gate waiting on `OnUpdate` that was not a
 reason to wake would stall its chain forever.
 
 The Ledger's field trials show both patterns. In
-`webmods/the-ledger/ledger_05_freight_lane.content.ron`, the victory gate reads
-`arrived` and `stage`. In `ledger_03_blue_survey.content.ron`, an active scan
+`webmods/the-ledger/ledger_05_freight_lane.nova`, the victory gate reads
+`arrived` and `stage`. In `ledger_03_blue_survey.nova`, an active scan
 writes `scan_left` for its HUD countdown. That write keeps the pulse awake
 until the scan ends or the player leaves its area. Neither pattern needs
 an authored wake list.
@@ -731,7 +738,7 @@ The engine holds three facts for content - `once`, keyed timers, and a
 `Sequence` cursor - and everything past those is one numeric variable plus
 `Expression` filters. Two variable idioms recur; both are worked end to end in
 the [Gauntlet worked example](#the-gauntlet-worked-example) below. Excerpts
-here are verbatim from `webmods/gauntlet/gauntlet.content.ron`.
+here are verbatim from `webmods/gauntlet/gauntlet.nova`.
 
 `once` and `Sequence` are what a variable is NOT for. A flag whose only reader
 is its own filter - seeded in `OnStart`, read by one gate, written by that
@@ -752,49 +759,34 @@ does nothing.
 Gauntlet's variable is `gate` (the index of the gate to thread next, `1..=7`).
 `OnStart` seeds it:
 
-```ron
-VariableSet((
-    key: "gate",
-    expression: Term(Factor(Literal(Number(1.0)))),
-)),
+```text
+variable_set(key = "gate", expression = term(factor(literal(number(1)))))
 ```
 
-Each gate's `OnEnter` handler carries two filters - an `Entity` filter that
-matches the area/body, and an `Expression` filter that pins the counter - so
+Each gate's `OnEnter` handler carries two filters - an `entity` filter that
+matches the area/body, and an `expression` filter that pins the counter - so
 only the in-order entry fires:
 
-```ron
-(
-    name: OnEnter,
-    filters: [
-        Entity((
-            id: Some("gauntlet_gate_1"),
-            other_id: Some("player_spaceship"),
-        )),
-        Expression((Equal(
-            Term(Factor(Name("gate"))),
-            Term(Factor(Literal(Number(1.0)))),
-        ))),
-    ],
-    actions: [
-        ObjectiveComplete((id: "gate_1")),
-        VariableSet((
-            key: "gate",
-            expression: Term(Factor(Literal(Number(2.0)))),
-        )),
-        // ... re-point the objective marker at gate 2 ...
-    ],
-),
+```text
+on OnEnter {
+  filter entity(id = "gauntlet_gate_1", other_id = "player_spaceship"),
+         expression(equal(term(factor(name("gate"))), term(factor(literal(number(1))))))
+  objective_complete(id = "gate_1")
+  variable_set(key = "gate", expression = term(factor(literal(number(2)))))
+  objective_marker_detach(target_id = "gauntlet_gate_1")
+  objective_marker_attach(target_id = "gauntlet_gate_2", label = "GATE 2")
+  ...
+}
 ```
 
-Because gate 2's handler filters `Equal(gate, 2.0)`, flying through gate 3
+Because gate 2's handler filters `gate == 2`, flying through gate 3
 early - or back through gate 1 again - matches no live handler and is inert. The
 `scenario_gate_course` rig's
 `gates_advance_only_in_order_and_only_for_the_named_ship` test pins exactly
 this on a synthetic course: an out-of-order entry does not advance `gate`.
 
 Use it whenever stages must be visited in sequence (a gate run, a guided tour, a
-tutorial's step chain). The base `tutorial` range uses the same idiom with a
+tutorial's step chain). The base `base/tutorial` range uses the same idiom with a
 `beat` counter; see [Built-in scenarios](#built-in-scenarios).
 
 ### The act-gating pattern
@@ -804,49 +796,34 @@ a wreck normally means Defeat, but a wreck that drifts into a rock AFTER the win
 must not overwrite the earned Victory. The fix is to guard the Defeat handler on
 the same counter, past a terminal value the winning handler sets.
 
-The FINISH handler bumps `gate` one past the last real gate (to `8.0`, the
-terminal done-state) as it declares Victory:
+The FINISH handler bumps `gate` one past the last real gate (to `8`, the
+terminal done-state). No gate handler matches `8`, and the Victory handlers
+are keyed on it:
 
-```ron
-// Terminal: bump past the last gate so no OnEnter re-fires
-// AND the player-death Defeat handler (gated gate < 8) can
-// never flip an earned Victory to Defeat.
-VariableSet((
-    key: "gate",
-    expression: Term(Factor(Literal(Number(8.0)))),
-)),
-Outcome((
-    outcome: Victory,
-    message: Some("You ran the gauntlet clean. ..."),
-)),
+```text
+on OnEnter {
+  filter entity(id = "gauntlet_finish", other_id = "player_spaceship"),
+         expression(equal(term(factor(name("gate"))), term(factor(literal(number(7))))))
+  objective_complete(id = "finish")
+  ...
+  variable_set(key = "gate", expression = term(factor(literal(number(8)))))
+  objective(id = "course_done", text = "Course complete - check your time.")
+}
 ```
 
 The `OnDestroyed` Defeat handler is then guarded `gate < 8`, so a death blast
 after the course is finished declares nothing:
 
-```ron
-(
-    name: OnDestroyed,
-    filters: [
-        Entity((
-            id: Some("player_spaceship"),
-        )),
-        Expression((LessThan(
-            Term(Factor(Name("gate"))),
-            Term(Factor(Literal(Number(8.0)))),
-        ))),
-    ],
-    actions: [
-        Outcome((
-            outcome: Defeat,
-            message: Some("You wore your hull down to nothing ..."),
-        )),
-        NextScenario((
-            scenario_id: "gauntlet_run",
-            linger: true,
-        )),
-    ],
-),
+```text
+on OnDestroyed {
+  filter entity(id = "player_spaceship"),
+         expression(less_than(term(factor(name("gate"))), term(factor(literal(number(8))))))
+  outcome(
+    kind = defeat,
+    message = "You wore your hull down to nothing on the belt. Line it up and run it again.",
+  )
+  next_scenario(scenario_id = "gauntlet/run", linger = true)
+}
 ```
 
 The rig's `a_wreck_after_the_finish_declares_nothing` test seeds `gate` to
@@ -862,15 +839,15 @@ value the winning handler sets, and guard every outcome handler against it.
 `webmods/gauntlet` is the reference implementation for both patterns. Trace it
 end to end:
 
-- The content file `webmods/gauntlet/gauntlet.content.ron` - one NEW scenario,
-  no base overrides; the gate-counter and act-gating idioms above live here with
-  header comments explaining the two geometric invariants.
+- The content file `webmods/gauntlet/gauntlet.nova` - one NEW scenario,
+  `gauntlet/run`, with no base overrides; the gate-counter and act-gating
+  idioms above live here.
 - The time-trial wiring: `OnStart` fires one `HudReadout` on `scenario_elapsed`
   (`Time` format) for a live `mm:ss.s` clock, and seeds a `crash` counter that
   hazard-zone `OnEnter` handlers bump on each graze. Crossing FINISH bumps `gate`
-  to its terminal `8.0`, then TWO `crash`-gated `Outcome(Victory)` handlers fire
-  in the same pulse (exactly one matches): `crash == 0` earns the CLEAN RUN
-  banner, `crash > 0` the plain finish. The final time is shown by the frozen
+  to its terminal `8`, then TWO `crash`-gated `outcome(kind = victory)` handlers
+  keyed on `gate == 8` fire in the same pulse (exactly one matches):
+  `crash == 0` earns the CLEAN RUN banner, `crash > 0` the plain finish. The final time is shown by the frozen
   readout behind the banner (the clock stops on the outcome pause), so the banner
   text only has to vary the clean-run line - no message interpolation needed.
 - The test rig `crates/nova_assets/tests/scenario_gate_course.rs` - authors a
@@ -1084,10 +1061,11 @@ New Game start (the player's warship and lights on a
 `pacing.rs` holds the cue and outro spacing. Basic Training is the beat-chain reference: one `beat` counter gates
 every handler, and count milestones run on `OnUpdate` handlers keyed on the
 counter (handler order within one event is not load-bearing). The builders are
-an OFFLINE inventory, not the runtime path: `content -- gen` serializes them to
-the committed `assets/base/scenarios/*.content.ron`, the bundle manifest lists
-them, and `crates/nova_assets/src/merge.rs` merges the parsed RON into
-`GameScenarios` like any mod's. `content_ron_parity` pins builders == RON.
+an OFFLINE inventory, not the runtime path: `content -- gen` writes them to
+the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
+and `crates/nova_assets/src/merge/nova.rs` (`project`, `scenario`) lowers the
+compiled `.nova` into `GameScenarios` like any mod's. `content_ron_parity`
+pins builders == committed files.
 
 The orbit tracker derives lifecycle edges from live autopilot state. Once the
 ship first reaches `Hold` it also sums signed radial-angle changes around the
@@ -1126,6 +1104,11 @@ pane reports pushed under the interface pause arrive on the first fixed tick
 after it closes. `OnMined` has no queue: `pulse_mining_beams` (`mining.rs`)
 fires it per pulse that flips at least one corner, with the rock as `id` and
 the miner as `other_id`, because the pulse is already a scenario-crate system.
+A rock with RON ore names it as `item`. A rock that an engine `.nova`
+`OnAsteroidMined` handler claims (`GameNovaWorld::asteroid_mined_tables`) pays
+no ore per corner, so its event has no `item` and names the claimed key as
+`asteroid`: the design id, else the scenario id. A dispatched handler never
+claims a rock, so it cannot change a yield.
 
 The job events cross by OBSERVER, not by queue, because their owners already
 raise a gameplay event at each step: the Jobs pane (`nova_interface`) raises
@@ -1135,10 +1118,10 @@ open world (`nova_world_base`) raises `JobDone` and `JobDropped` with cause
 `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` from the `Job` each carries,
 through one payload builder, so neither owner names a scenario event and the
 four payloads cannot drift. The payload's `kind` is `JobType::name`, one of
-`Procure`, `Recover`, `Escort`, `Distress`, `Neutralize` or `Supply`; a new
+`Delivery`, `Salvage`, `Escort`, `Distress`, `Bounty` or `Supply`; a new
 job kind reaches scenarios through that name with no bridge change. The
-Jobs pane and the Map show `JobType::display_name` instead, so the key
-stays fixed when a player-facing name changes. Only a
+Jobs pane and the Map show the same name, so a renamed kind also renames
+the `kind` a scenario filter must match. Only a
 board slot posts a `Supply`: `PostJob` and a visit post procurements. Each fires in the command flush of the system
 that moved the job. A Load restores `Jobs` in place and raises none of the
 gameplay events, so it fires none of these.
@@ -1181,6 +1164,15 @@ one event per message on the frame the cell changed. The tracker posts no
 message on the frame a `WorldConfig` is armed, so the cell a New Game, a Load
 or a Retry starts in fires nothing.
 
+`OnItemUsed` crosses by message. `use_consumables` (`nova_ship`) writes one
+`ConsumableUsed` per use request, and `fire_item_used` (`loader/bridges.rs`)
+reads them after `ConsumableSystems`. Only a `Started` use, which took the item
+and started its effect, fires the event; a refusal fires none. A ship root
+with no `EntityId` or `EntityTypeName` still uses the item and fires nothing.
+Every ship spawned from a scenario object has both, so only a code-built rig
+lacks them. An engine `.nova` `OnItemUsed` handler makes the item usable
+(`CompiledWorld::usable_items`); a dispatched one only runs after the use.
+
 `OnInterfaceOpened` is fired by `fire_interface_opened` (`loader/bridges.rs`)
 on the `PauseStates` transition from `Unpaused` to `Interface`, so a return to
 the interface from the command modal and a Load fire nothing. The open world
@@ -1197,7 +1189,8 @@ completes its held `take_a_job` objective there.
   `OnDestroyed` from `objects/asteroid_carve.rs` when its field is exhausted,
   the hold events from `track_ship_inventory_reports` in `trackers.rs`,
   `OnMined` from `mining.rs`, the job events and `OnRelationChanged` from the
-  observers in `loader/bridges.rs`, and `OnSectorEntered` from `nova_world`'s
+  observers in `loader/bridges.rs`, `OnItemUsed` from `fire_item_used` there,
+  and `OnSectorEntered` from `nova_world`'s
   `fire_sector_entered`). An event only a generated world can raise also gets a
   row in `GENERATED_WORLD_ONLY`. A new occurrence below `nova_scenario` pushes a
   `ShipInventoryReport` variant; it does not get a second queue.

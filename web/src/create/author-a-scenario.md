@@ -1,6 +1,6 @@
 # Create your first scenario
 
-This tutorial builds a small shooting-range scenario in RON. You will start
+This tutorial builds a small shooting-range scenario in `.nova`. You will start
 with the working Example Mod, follow one objective from start to victory, make
 it your own, and run it in the game. No code changes are required.
 
@@ -43,43 +43,43 @@ The two files you will use are:
 ```text
 assets/mods/example/
 |- example.bundle.ron    # lists the mod's content and resources
-`- example.content.ron   # sections and scenarios
+|- example.nova          # sections, items, scenarios: the gameplay
+`- example.content.ron   # the art and sound the .nova sections need
 ```
 
-Open `example.content.ron` and find `id: "example_arena"`. That `Scenario`
-item is the shooting range used below.
+Open `example.nova` and find `scenario example/arena`. That declaration is
+the shooting range used below.
 
 ## 2. Understand the scenario file
 
-A content file is a list. Each scenario is one `Scenario((...))` item:
+A `.nova` file holds declarations. Each scenario is one `scenario` block:
 
-```ron
-[
-    Scenario((
-        id: "example_arena",
-        name: "Example Arena",
-        description: "Destroy two drifting rocks under a mod-shipped skybox.",
-        cubemap: "self://textures/nebula.png",
-        events: [
-            // The mission handlers go here.
-        ],
-    )),
-]
+```nova
+scenario example/arena {
+  name = "Example Arena"
+  description = "Destroy two drifting rocks under a mod-shipped skybox."
+  cubemap = "self://textures/nebula.png"
+  world = void(interface = [map, hull, inventory])
+  // The mission handlers go here, as `on` blocks.
+}
 ```
 
 For this tutorial, each field has one job:
 
-- `id` is the stable name used by the game and other scenarios.
+- `example/arena` is the id: the mod namespace, then the stable name used by
+  the game and other scenarios.
 - `name` and `description` appear in the Scenarios menu.
 - `cubemap` sets the background image.
-- `events` contains the mission logic.
+- `world` says the scene is only what the handlers spawn, and which interface
+  tabs it shows.
+- The `on` blocks hold the mission logic.
 
 The complete field table, including thumbnails and menu backdrops, is in
 [Scenario files](../scenarios/).
 
 ## 3. Plan one short story
 
-Keep a first scenario small. Write three beats before you write RON:
+Keep a first scenario small. Write three beats before you write `.nova`:
 
 1. Setup: Range Control welcomes the player.
 2. Goal: Destroy two derelict rocks.
@@ -109,30 +109,19 @@ A handler has three parts:
 - Every filter must pass.
 - The actions then run in order.
 
-A handler can also say `once: true`, which retires it the first time its
+A handler can also say `once`, which retires it the first time its
 filters pass - see [`once`](../scenarios/#once-a-beat-that-happens-one-time).
 
 This handler reacts only when the first target is destroyed:
 
-```ron
-(
-    name: OnDestroyed,
-    once: true,
-    filters: [
-        Entity((
-            id: Some("example_target_1"),
-        )),
-    ],
-    actions: [
-        VariableSet((
-            key: "destroyed",
-            expression: Add(
-                Factor(Name("destroyed")),
-                Term(Factor(Literal(Number(1.0)))),
-            ),
-        )),
-    ],
-),
+```nova
+on OnDestroyed once {
+  filter entity(id = "example_target_1")
+  variable_set(
+    key = "destroyed",
+    expression = add(factor(name("destroyed")), term(factor(literal(number(1))))),
+  )
+}
 ```
 
 Read it as: "When an object is destroyed, continue only if it is
@@ -150,25 +139,19 @@ for every available construct.
 scene and initialize the mission. Near the end of its action list, it sets the
 counter and adds a HUD objective:
 
-```ron
-VariableSet((
-    key: "destroyed",
-    expression: Term(Factor(Literal(Number(0.0)))),
-)),
-VariableSet((
-    key: "arena_done",
-    expression: Term(Factor(Literal(Number(0.0)))),
-)),
-Objective((
-    id: "clear_range",
-    message: "Destroy the two derelict rocks. Aim with the mouse, [Left Mouse] fires.",
-)),
+```nova
+variable_set(key = "destroyed", expression = term(factor(literal(number(0)))))
+variable_set(key = "arena_done", expression = term(factor(literal(number(0)))))
+objective(
+  id = "clear_range",
+  text = "Destroy the two derelict rocks. Aim with the mouse, [Left Mouse] fires.",
+)
 ```
 
 This introduces two useful actions:
 
-- `VariableSet` stores mission state.
-- `Objective` adds a goal to the HUD.
+- `variable_set` stores mission state.
+- `objective` adds a goal to the HUD.
 
 Variables must be initialized before a filter reads them. The full expression
 grammar is in [Variables and expressions](../expressions/).
@@ -178,33 +161,16 @@ grammar is in [Variables and expressions](../expressions/).
 The victory handler checks the counter every frame. It runs only after both
 rocks are gone and only once:
 
-```ron
-(
-    name: OnUpdate,
-    once: true,
-    filters: [
-        Expression((GreaterThan(
-            Term(Factor(Name("destroyed"))),
-            Term(Factor(Literal(Number(1.0)))),
-        ))),
-    ],
-    actions: [
-        VariableSet((
-            key: "arena_done",
-            expression: Term(Factor(Literal(Number(1.0)))),
-        )),
-        ObjectiveComplete((
-            id: "clear_range",
-        )),
-        Outcome((
-            outcome: Victory,
-            message: Some("Range cleared. Nice shooting."),
-        )),
-    ],
-),
+```nova
+on OnUpdate once {
+  filter expression(greater_than(term(factor(name("destroyed"))), term(factor(literal(number(1))))))
+  variable_set(key = "arena_done", expression = term(factor(literal(number(1)))))
+  objective_complete(id = "clear_range")
+  outcome(kind = victory, message = "Range cleared. Nice shooting.")
+}
 ```
 
-`destroyed > 1` means two or more targets are gone. `once: true` is what
+`destroyed > 1` means two or more targets are gone. `once` is what
 stops this repeating `OnUpdate` event from showing victory again: the handler
 retires the moment the count gate passes. `arena_done` stays a variable
 because the TIMED beats below read it - they must not nag a player who has
@@ -215,23 +181,23 @@ This is enough for a complete first scenario.
 
 ## 7. Make it yours
 
-Edit the existing `example_arena` before adding new mechanics:
+Edit the existing `example/arena` before adding new mechanics:
 
 1. Change the scenario `name` and `description`.
-2. Change the `NarrativeCue` speaker and text in `OnStart`.
-3. Change the `Objective` message.
+2. Change the `narrative_cue` speaker and text in `OnStart`.
+3. Change the `objective` text.
 4. Change the two asteroid names, positions, or radii. A rock's radius is its
    durability and it is cubic, so raise it in small steps - see [sizing a rock
    you want shot](../objects/#sizing-a-rock-you-want-shot).
-5. Change the `Outcome` message.
+5. Change the `outcome` message.
 
 For example:
 
-```ron
-NarrativeCue((
-    speaker: "Harbor Master",
-    text: "Two wrecks block the lane. Clear them before the convoy arrives.",
-)),
+```nova
+narrative_cue(
+  speaker = "Harbor Master",
+  text = "Two wrecks block the lane. Clear them before the convoy arrives.",
+)
 ```
 
 Keep the setup, goal, and payoff connected. If you add a third required
@@ -265,7 +231,7 @@ nix develop --command cargo run --features dev
 6. Select your renamed scenario and press **Play**.
 7. Destroy both targets. Confirm that the objective completes and the Victory
    screen appears.
-8. Stop the game, edit the RON, and repeat the two commands.
+8. Stop the game, edit `example.nova`, and repeat the two commands.
 
 <div class="figure">
     <div class="figure__placeholder">
@@ -279,15 +245,14 @@ nix develop --command cargo run --features dev
 When the scenario works, give it its own folder and id with
 [Mod files](../mod-files/), then follow [Publish a mod](../publish-a-mod/) to
 make it installable by other players. It appears in the Scenarios menu on its
-own, because it is a [`Chapter`](../scenarios/#roles); a backdrop or a practice
+own, because it is a [`chapter`](../scenarios/#roles); a backdrop or a practice
 range is left out.
 
 ## 9. Common mistakes
 
-- RON is strict. A misspelled field stops the file from loading.
-- Keep double parentheses around action and object variants, such as
-  `Objective((...))`.
-- Write optional values as `Some(value)`, not as a bare value.
+- `.nova` is strict. A misspelled call, argument or field stops the file from
+  loading.
+- Write an optional value as the bare value, or leave it out.
 - Initialize a variable before a filter reads it.
 - Spawn an object before an action targets its id.
 - Give every visible scene lights. Copy the light setup from the Example Mod.

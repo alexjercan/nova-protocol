@@ -91,6 +91,8 @@ pub mod prelude {
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TorpedoSectionConfig {
+    /// Authored item drawn from cargo when this weapon reloads.
+    pub ammo: ItemDesignId,
     /// The render mesh of the torpedo bay, defaults to a cuboid of size 1x1x1.
     #[reflect(ignore)]
     #[cfg_attr(
@@ -304,15 +306,10 @@ pub struct TorpedoSectionConfig {
     pub reload: ReloadConfig,
 }
 
-impl TorpedoSectionConfig {
-    /// The item a reloading bay draws from its ship's hold. Every bay type
-    /// loads the same torpedo: the bay, not the item, decides its flight.
-    pub const RELOAD_ITEM: ItemRoleType = ItemRoleType::Torpedo;
-}
-
 impl Default for TorpedoSectionConfig {
     fn default() -> Self {
         Self {
+            ammo: "".into(),
             render_mesh: None,
             render_mesh_transform: None,
             projectile_render_mesh: None,

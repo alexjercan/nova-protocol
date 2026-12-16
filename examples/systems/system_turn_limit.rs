@@ -87,6 +87,13 @@ fn main() -> bevy::app::AppExit {
 
 fn range_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
     app.add_systems(
         FixedUpdate,
         drive_turn_demand.before(ControllerSectionSystems::SyncRotationInput),
@@ -184,15 +191,15 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
             .clone()
     };
     let cells = [
-        ("hull_-4", -4, "reinforced_hull_section"),
-        ("hull_-3", -3, "reinforced_hull_section"),
-        ("hull_-2", -2, "reinforced_hull_section"),
-        ("hull_-1", -1, "reinforced_hull_section"),
-        ("hull_0", 0, "reinforced_hull_section"),
-        ("hull_1", 1, "reinforced_hull_section"),
-        ("hull_2", 2, "reinforced_hull_section"),
-        ("controller", 3, "basic_controller_section"),
-        ("thruster", 4, "basic_thruster_section"),
+        ("hull_-4", -4, "base/reinforced_hull_section"),
+        ("hull_-3", -3, "base/reinforced_hull_section"),
+        ("hull_-2", -2, "base/reinforced_hull_section"),
+        ("hull_-1", -1, "base/reinforced_hull_section"),
+        ("hull_0", 0, "base/reinforced_hull_section"),
+        ("hull_1", 1, "base/reinforced_hull_section"),
+        ("hull_2", 2, "base/reinforced_hull_section"),
+        ("controller", 3, "base/basic_controller_section"),
+        ("thruster", 4, "base/basic_thruster_section"),
     ];
     let hull = cells
         .into_iter()
@@ -216,18 +223,13 @@ fn hull_action(sections: &GameSections, id: &str, name: &str, y: Meters) -> Even
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             allegiance: None,
+            look: ShipLook {
+                style: Some("base/industrial".to_string()),
+                ..default()
+            },
             design: ShipDesignSource::Inline(ShipDesign {
-                sections: hull, // The shortened hull must SURVIVE losing two of nine cells:
-                // this range is about what a damaged hull flies like, not
-                // about when one comes apart.
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(0.0),
-                },
-                presentation: ShipPresentationConfig {
-                    skin: true,
-                    style: Some("industrial".to_string()),
-                    ..ShipPresentationConfig::base_voice()
-                },
+                sections: hull,
+                voice: ShipVoice::base_voice(),
             }),
             ..default()
         }),

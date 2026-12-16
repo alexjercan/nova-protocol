@@ -55,7 +55,7 @@ use open_world_stage::OpenWorldStartPlugin;
 
 /// The world seed and the start role.
 const SANDBOX_SEED: u32 = 5;
-const SANDBOX_ROLE: &str = "bounty_hunter";
+const SANDBOX_ROLE: &str = "base/bounty_hunter";
 /// How far east of the starting station the ship jumps: four cells, past
 /// the two-cell window.
 const JUMP_DISTANCE: Meters = Meters(128_000.0);

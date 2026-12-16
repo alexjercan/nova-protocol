@@ -6,8 +6,8 @@
 //! 300px inspector row, where reflection would draw one row per node and a
 //! two-term comparison would fill the panel. So the grammar gets a surface
 //! syntax: `picket_warden_awake == false`, `scenario.elapsed > 90`,
-//! `entity("player_spaceship").speed * 2`, `entity("player").items("IronOre")`,
-//! `event.kind == "Recover"`.
+//! `entity("player_spaceship").speed * 2`, `entity("player").items("example/ore")`,
+//! `event.kind == "Salvage"`.
 //!
 //! ROUND-TRIP IS THE CONTRACT, in both directions. Parsing a rendering gives
 //! back the same tree, and rendering a parse gives back the same text; the

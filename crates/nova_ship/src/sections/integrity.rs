@@ -6,7 +6,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use avian3d::prelude::{mass_properties::MassPropertySystems, *};
 use bevy::prelude::*;
-use nova_events::{prelude::EntityId, units::prelude::*};
+use nova_events::{
+    prelude::{CommandsGameEventExt, EntityId, SPACESHIP_TYPE_NAME},
+    units::prelude::*,
+    OnHullDamageEvent, OnHullDamageEventInfo,
+};
 use nova_gameplay::prelude::*;
 
 use super::link_points::prelude::*;
@@ -27,10 +31,12 @@ pub mod prelude {
 
 /// The structural-collapse fraction a ship gets when nothing is authored.
 ///
-/// Five percent of the built hull is the final wreckage floor. Physical
-/// severing handles major hull loss without executing a still-capable half ship;
-/// this threshold only prevents a tiny command shard from lingering forever.
-pub const DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD: f32 = 0.05;
+/// Ten percent of the built hull is the final wreckage floor, the v5 modding
+/// API default (a blueprint authors no integrity; a scenario that wants
+/// another break point reacts to `on OnDamage` with `hp_fraction`). Physical
+/// severing handles major hull loss without executing a still-capable half
+/// ship; this threshold only prevents a small command shard from lingering.
+pub const DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD: f32 = 0.10;
 
 /// The separation speed a severed fragment gets when its own size does not ask
 /// for a faster one, before momentum balancing.
@@ -389,6 +395,8 @@ impl Plugin for ShipIntegrityPlugin {
         app.register_type::<StructuralCollapseMarker>();
         app.register_type::<ShipWreckFragmentMarker>();
         app.init_resource::<PendingSeverRoots>();
+        app.init_resource::<PendingNovaHullDamage>();
+        app.add_observer(note_nova_hull_damage);
         app.init_resource::<PendingSeverMotion>();
         app.register_type::<PendingSeverRoots>();
         app.register_type::<PendingSeverMotion>();
@@ -1023,6 +1031,23 @@ pub(crate) fn build_ship_integrity_graph(
     }
 }
 
+#[derive(Resource, Default)]
+struct PendingNovaHullDamage(BTreeSet<Entity>);
+
+fn note_nova_hull_damage(
+    hit: On<HealthApplyDamage>,
+    nova: Option<Res<GameNovaWorld>>,
+    roots: Query<(), (With<SpaceshipRootMarker>, Without<StationMarker>)>,
+    mut pending: ResMut<PendingNovaHullDamage>,
+) {
+    if nova.is_some() && hit.amount > 0.0 && roots.contains(hit.entity) {
+        pending.0.insert(hit.entity);
+    }
+}
+
+#[derive(Component)]
+struct AggregateHullHp(f32);
+
 /// Keep each ship's aggregate health equal to the sum of its living section children over a
 /// PINNED maximum, so the health HUD tracks real damage, and destroy a ship that has fallen
 /// below its [`StructuralCollapseThreshold`].
@@ -1063,12 +1088,29 @@ fn aggregate_ship_health(
             Has<HealthZeroMarker>,
             Has<StructuralCollapseMarker>,
             Option<&StructuralCollapseThreshold>,
+            Option<&EntityId>,
+            Option<&AggregateHullHp>,
+            Has<StationMarker>,
         ),
         (With<IntegrityRoot>, With<SpaceshipRootMarker>),
     >,
     q_section_health: Query<&Health, (With<SectionMarker>, Without<IntegrityRoot>)>,
+    nova: Option<Res<GameNovaWorld>>,
+    pending: Option<ResMut<PendingNovaHullDamage>>,
 ) {
-    for (root, root_health, children, already_zero, already_collapsing, threshold) in &q_root {
+    let damaged = pending.map(|mut pending| std::mem::take(&mut pending.0));
+    for (
+        root,
+        root_health,
+        children,
+        already_zero,
+        already_collapsing,
+        threshold,
+        id,
+        previous,
+        station,
+    ) in &q_root
+    {
         let mut current = 0.0;
         let mut living_max = 0.0;
         let mut standing = 0usize;
@@ -1107,6 +1149,24 @@ fn aggregate_ship_health(
         // The `pinned_max > 0` guard means "this root has HAD sections", and it
         // reads the PREVIOUS frame's write on purpose - a mid-spawn root whose
         // sections have not landed yet is not executed at birth.
+        let damage_pulse = !station
+            && !already_zero
+            && !already_collapsing
+            && max > 0.0
+            && damaged
+                .as_ref()
+                .is_some_and(|damaged| damaged.contains(&root))
+            && previous.is_some_and(|hp| current < hp.0);
+        if let Some(id) = id.filter(|_| damage_pulse) {
+            commands.fire::<OnHullDamageEvent>(OnHullDamageEventInfo {
+                id: id.0.clone(),
+                type_name: SPACESHIP_TYPE_NAME.to_owned(),
+                hp_fraction: current / max,
+            });
+        }
+        if nova.is_some() && previous.is_none_or(|hp| hp.0 != current) {
+            commands.entity(root).try_insert(AggregateHullHp(current));
+        }
         let fraction = threshold.copied().unwrap_or_default().0;
         if pinned_max > 0.0 && current <= max * fraction {
             if standing == 0 {
@@ -1376,22 +1436,35 @@ mod tests {
         assert!(!disabled(&app, sections[0]));
     }
 
-    /// A root with no threshold component collapses at the engine default, so
-    /// a ship spawned outside the scenario layer is not immortal.
+    /// A root with no threshold component collapses at the engine default of
+    /// ten percent, so a ship spawned outside the scenario layer is not
+    /// immortal: 80 hp of a pinned 1000 is under it.
     #[test]
-    fn a_ship_with_no_authored_threshold_collapses_at_the_default() {
+    fn a_ship_with_no_authored_threshold_collapses_below_ten_percent() {
         let mut app = aggregate_app();
-        let (root, sections) = spawn_ship(&mut app, None, &[(40.0, 40.0), (960.0, 960.0)]);
+        let (root, sections) = spawn_ship(&mut app, None, &[(80.0, 80.0), (920.0, 920.0)]);
         app.update();
 
         app.world_mut().entity_mut(sections[1]).despawn();
         app.update();
 
-        assert_eq!(
-            DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD, 0.05,
-            "the default leaves only the final five percent to collapse"
-        );
-        assert!(collapsing(&app, root));
+        assert_eq!(DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD, 0.10);
+        assert!(collapsing(&app, root), "80 of 1000 is under ten percent");
+    }
+
+    /// ...and with no threshold component, 120 hp of a pinned 1000 keeps
+    /// fighting.
+    #[test]
+    fn a_ship_with_no_authored_threshold_survives_above_ten_percent() {
+        let mut app = aggregate_app();
+        let (root, sections) = spawn_ship(&mut app, None, &[(120.0, 120.0), (880.0, 880.0)]);
+        app.update();
+
+        app.world_mut().entity_mut(sections[1]).despawn();
+        app.update();
+
+        assert!(!collapsing(&app, root), "120 of 1000 is above ten percent");
+        assert!(!disabled(&app, sections[0]));
     }
 
     /// Threshold 0 is the old structural-death backstop, unchanged: a ship
@@ -2731,7 +2804,6 @@ mod physics_tests {
                 id: "out".to_string(),
                 position: Vec3::X,
                 normal: Vec3::X,
-                skin: LinkPointSkinType::Clad,
             }],
         );
         let right = spawn_section_with_points(
@@ -2742,7 +2814,6 @@ mod physics_tests {
                 id: "in".to_string(),
                 position: Vec3::NEG_X,
                 normal: Vec3::NEG_X,
-                skin: LinkPointSkinType::Clad,
             }],
         );
 
@@ -3487,9 +3558,10 @@ mod ghost_ship_tests {
         );
     }
 
-    /// Structural collapse end to end: a ship down to a twentieth of the hull
-    /// it was built with dies with that last section still ALIVE, through the same
-    /// disable -> destroy chain (one OnDestroyed, no second death path).
+    /// Structural collapse end to end: a ship down to a fifteenth of the hull
+    /// it was built with, under the default tenth, dies with that last section
+    /// still ALIVE, through the same disable -> destroy chain (one
+    /// OnDestroyed, no second death path).
     ///
     /// The section still alive at the collapse is DESTROYED - it bursts its
     /// debris like any other - rather than being despawned in silence with the
@@ -3497,9 +3569,9 @@ mod ghost_ship_tests {
     #[test]
     fn a_ship_below_its_collapse_threshold_dies_with_a_section_still_alive() {
         let mut app = ghost_app();
-        let (root, sections) = spawn_ship(&mut app, 20);
+        let (root, sections) = spawn_ship(&mut app, 15);
 
-        for section in &sections[..18] {
+        for section in &sections[..13] {
             hit(&mut app, *section, 100.0);
             for _ in 0..5 {
                 app.update();
@@ -3507,21 +3579,21 @@ mod ghost_ship_tests {
         }
         assert!(
             app.world().entities().contains(root),
-            "a tenth of a hull still flies"
+            "two fifteenths of a hull still fly"
         );
 
-        hit(&mut app, sections[18], 100.0);
+        hit(&mut app, sections[13], 100.0);
 
         assert!(
             root_dead(&mut app, root, 10),
-            "five percent of a hull is wreckage, not a ship"
+            "a fifteenth of a hull is wreckage, not a ship"
         );
         assert!(
-            !app.world().entities().contains(sections[19]),
+            !app.world().entities().contains(sections[14]),
             "the last living section goes with the hull it hung from"
         );
         assert!(
-            was_destroyed(&app, sections[19]),
+            was_destroyed(&app, sections[14]),
             "it is DESTROYED on the way out, not quietly despawned - that is \
              what makes it burst"
         );

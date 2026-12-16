@@ -72,13 +72,12 @@ use std::{
 use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
-    market_deals_in, CivilizationId, CraftStationAt, Fnv32, GameConsumables, GameItems,
-    GameRecipes, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, SeedStream,
-    ShipInventoryStock, StationAdvancement, StationResearch,
+    market_deals_in, CivilizationId, CraftStationAt, Fnv32, GameItems, GameRecipes,
+    ItemCategoryType, ItemDesign, ItemDesignId, SeedStream, ShipInventoryStock, StationResearch,
 };
 use nova_scenario::prelude::{
-    SectionSource, ShipDesign, ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
-    StationDesign, HULL_SECTION_CARGO_G, STATION_COLLAPSE_THRESHOLD,
+    SectionSource, ShipDesign, ShipLook, ShipVoice, SpaceshipSectionConfig, StationDesign,
+    HULL_SECTION_CARGO_G,
 };
 use nova_ship::prelude::{
     blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
@@ -89,9 +88,8 @@ use nova_ship::prelude::{
 
 use crate::{
     civilizations::Civilization,
-    ship_layout::{placed_part, shuffled, signed, tier_floor, weighted, Grid, STEPS},
+    ship_layout::{draw_parts, placed_part, shuffled, signed, tier_floor, Grid, STEPS},
     ship_parts::{is_structural_cube, ShipPart, ShipPartFamilyType, ShipPartSnapshot},
-    ARMOURED_STYLE_ID, INDUSTRIAL_STYLE_ID, STATION_STYLE_ID,
 };
 
 /// The families every generated station carries: structure, flight
@@ -174,21 +172,7 @@ const fn visitor(radius: f32, front: f32, back: f32, reach: f32) -> PortExtent {
 /// composite to nothing, and a station that lists a part must sell it.
 const STOCK_SHARE: (f32, f32) = (0.04, 0.08);
 
-/// The goods a station stocks, by weight. Ammunition for the weapons of the
-/// ships it serves, plates to patch them, medkits, food and frames to
-/// trade and to bring to the supply jobs its board posts. An ammunition item is stocked only
-/// when a weapon its civilization knows reloads from it.
-const GOODS: [(ItemRoleType, f32); 7] = [
-    (ItemRoleType::PdcRound, 2.0),
-    (ItemRoleType::RailSlug, 2.0),
-    (ItemRoleType::Torpedo, 2.0),
-    (ItemRoleType::HullPlate, 3.0),
-    (ItemRoleType::Medkit, 2.0),
-    (ItemRoleType::Rations, 3.0),
-    (ItemRoleType::Frame, 2.0),
-];
-
-/// The goods weight of each usable item ([`GameConsumables`]): a station
+/// The goods weight of each usable item : a station
 /// sells every consumable a ship uses in flight, the base repair kit and mod
 /// consumables alike, unless its market does not deal in one.
 const CONSUMABLE_GOODS_WEIGHT: f32 = 1.0;
@@ -196,15 +180,9 @@ const CONSUMABLE_GOODS_WEIGHT: f32 = 1.0;
 /// The PDC rounds a newly generated station that stocks them opens with at
 /// least. One start-band escort can spend a 2-PDC hull's whole 2,000-round
 /// load (magazines and hold), so this refills a dry hull at one dock and
-/// keeps as much again for the next buyer. The opening stock is the
-/// trader's restock target (`sector_ships::trader_market`), so a thaw
-/// brings a bought-out station back to it. Raises only the PDC stack; the
-/// hold check still refuses a station whose stock outweighs its hull.
+/// keeps as much again for the next buyer. The hold check still refuses a
+/// station whose stock outweighs its hull.
 const PDC_OPENING_ROUNDS: u32 = 4_000;
-
-/// The grams a station stores for the ships that dock with it, at
-/// advancement 0 and at advancement 1.
-const STORAGE_CAP_G: (f32, f32) = (1_000_000.0, 4_000_000.0);
 
 /// The credits a station trades with at spawn, at advancement 0 and at
 /// advancement 1.
@@ -231,15 +209,6 @@ impl StationArchetypeType {
             Self::Ring => "ring",
             Self::Spire => "spire",
             Self::Yard => "yard",
-        }
-    }
-
-    /// The style a station of this archetype wears.
-    pub fn style_id(self) -> &'static str {
-        match self {
-            Self::Ring => STATION_STYLE_ID,
-            Self::Spire => ARMOURED_STYLE_ID,
-            Self::Yard => INDUSTRIAL_STYLE_ID,
         }
     }
 }
@@ -270,6 +239,9 @@ pub struct StationLayoutRequest {
 pub struct StationLayout {
     /// The hull. Every section refers to a snapshot part by prototype id.
     pub design: ShipDesign,
+    /// What its spawn wears: its civilization's station style, in that
+    /// civilization's palette.
+    pub look: ShipLook,
     /// The shape it was built in.
     pub archetype: StationArchetypeType,
     /// The clearance radius: the distance from the design origin to the
@@ -278,9 +250,6 @@ pub struct StationLayout {
     pub clearance: Meters,
     /// The docking ports it carries.
     pub ports: usize,
-    /// The section id of the port it keeps for the player: no berth at any
-    /// other port blocks its DOCK corridor.
-    pub kept_port: String,
     /// The turrets it carries.
     pub turrets: usize,
     /// The attempt that built it, from 0.
@@ -336,8 +305,6 @@ pub enum StationLayoutConstraintType {
     /// Something stands in, or asks for cladding across, a section's exit
     /// lane.
     BlockedExit(String),
-    /// The kept port names no docking port of the layout.
-    UnknownKeptPort(String),
     /// A hull of [`station_visitor`]'s extent docked at the `berth` port
     /// stands in the DOCK corridor the same hull flies into `port`: the two
     /// cannot hold a ship each at once.
@@ -401,9 +368,6 @@ impl fmt::Display for StationLayoutConstraintType {
             Self::InvalidSockets => write!(f, "the socket graph is invalid or ambiguous"),
             Self::BlockedExit(id) => {
                 write!(f, "section '{id}' cannot fire or dock down a clear lane")
-            }
-            Self::UnknownKeptPort(id) => {
-                write!(f, "the kept port '{id}' is no docking port of the station")
             }
             Self::BlockedPort { port, berth } => write!(
                 f,
@@ -624,10 +588,7 @@ pub fn generate_station(
         constraint,
     };
     for family in STATION_FAMILIES {
-        if parts
-            .station_parts(request.civilization, family, request.advancement)
-            .is_empty()
-        {
+        if parts.station_parts(family, request.advancement).is_empty() {
             return Err(fail(0, StationLayoutConstraintType::NoEligiblePart(family)));
         }
     }
@@ -649,10 +610,25 @@ pub fn generate_station(
     ))
 }
 
-/// The station design `civilization` keeps, built on `layout`: the
+/// A generated station: the design it is built from and what its spawn
+/// carries. Each spawn copies `advancement`, `inventory` and `credits` into its
+/// `StationConfig`.
+#[derive(Clone, Debug)]
+pub struct GeneratedStation {
+    /// The pure blueprint: hull and research.
+    pub design: StationDesign,
+    /// The civilization's advancement, clamped to `0..=1`.
+    pub advancement: f32,
+    /// The opening stock.
+    pub inventory: ShipInventoryStock,
+    /// The credits it trades with at spawn, rising with advancement.
+    pub credits: u32,
+}
+
+/// The station `civilization` keeps, built on `layout`: the
 /// research set its civilization generates at its advancement
 /// ([`ShipPartSnapshot::generated_research`]), its advancement
-/// as the station's, storage and credits that rise with advancement, and an
+/// as the station's, credits that rise with advancement, and an
 /// opening stock that fills a share of the hold, half goods and half the
 /// parts every section the set opens is built from. The parts hold at least
 /// the largest count any one of those recipes asks of each item, so every
@@ -668,7 +644,7 @@ pub fn generate_station(
 /// is left out, and a rebuild there spends the hold's. An extinct
 /// civilization's dead station keeps the same stock and credits as loot.
 ///
-/// PURE: the same layout and civilization give the same design.
+/// PURE: the same layout and civilization give the same station.
 ///
 /// # Errors
 ///
@@ -685,11 +661,11 @@ pub fn generate_station(
 pub fn generated_station(
     parts: &ShipPartSnapshot,
     items: &GameItems,
-    consumables: &GameConsumables,
+    item_uses: &nova_gameplay::prelude::ItemUseRules,
     recipes: &GameRecipes,
     layout: &StationLayout,
     civilization: &Civilization,
-) -> Result<StationDesign, StationLayoutConstraintType> {
+) -> Result<GeneratedStation, StationLayoutConstraintType> {
     let advancement = civilization.advancement.clamp(0.0, 1.0);
     let by_id: HashMap<&str, &ShipPart> =
         parts.parts().iter().map(|part| (part.id(), part)).collect();
@@ -704,46 +680,61 @@ pub fn generated_station(
     let hold = hulls * u64::from(HULL_SECTION_CARGO_G);
     let budget = (hold as f64 * f64::from(lerp(STOCK_SHARE, advancement)) / 2.0) as u64;
 
-    let research = StationResearch(parts.generated_research(civilization.id, advancement));
-    let craft_site = CraftStationAt::new(
-        parts.research(),
-        &research,
-        StationAdvancement(advancement),
-        false,
-        None,
-    );
-    let known = parts.known(civilization.id, advancement);
-    let reloads: BTreeSet<ItemRoleType> = known
+    let research = StationResearch(parts.generated_research(advancement));
+    let craft_site = CraftStationAt::new(parts.research(), &research, false, None);
+    let known = parts.known(advancement);
+    let mut reloads: BTreeMap<&ItemDesignId, bool> = BTreeMap::new();
+    for part in &known {
+        if let Some(item) = part.config.kind.stock_ammo() {
+            let turret = matches!(part.config.kind, SectionKind::Turret(_));
+            *reloads.entry(item).or_default() |= turret;
+        }
+    }
+    let recipe_parts: BTreeSet<_> = recipes
+        .section_recipes()
+        .flat_map(|(_, recipe)| recipe.inputs.iter().map(|(item, _)| item))
+        .chain(recipes.item_recipes().map(|recipe| recipe.output_item()))
+        .collect();
+    let mut goods: Vec<(&ItemDesign, bool, bool, f32)> = items
         .iter()
-        .filter_map(|part| part.config.kind.reload_item())
+        .filter_map(|item| {
+            let weight = match item.category {
+                ItemCategoryType::Repair | ItemCategoryType::Food => 3.0,
+                ItemCategoryType::Medical => 2.0,
+                ItemCategoryType::Parts if !recipe_parts.contains(&item.id) => 2.0,
+                _ => return None,
+            };
+            (market_deals_in(item, civilization.lawful)
+                && !item_uses.contains_key(item.id.as_str()))
+            .then_some((item, false, false, weight))
+        })
         .collect();
-    // The role goods, then every usable item (mod consumables too) at
-    // [`CONSUMABLE_GOODS_WEIGHT`], each where the market deals in it.
-    let goods: Vec<(&ItemDesign, Option<ItemRoleType>, f32)> = GOODS
-        .into_iter()
-        .filter(|(role, _)| role.category() != ItemCategoryType::Ammo || reloads.contains(role))
-        .map(|(role, weight)| (items.role(role), Some(role), weight))
-        .chain(consumables.iter().map(|consumable| {
-            (
-                items.design(&consumable.item),
-                None,
-                CONSUMABLE_GOODS_WEIGHT,
-            )
-        }))
-        .filter(|(design, role, _)| role.is_some() || market_deals_in(design, civilization.lawful))
-        .collect();
+    goods.extend(
+        reloads
+            .into_iter()
+            .map(|(item, turret)| (items.design(item), true, turret, 2.0)),
+    );
+    goods.extend(item_uses.keys().filter_map(|item| {
+        let design = items.design(&item.as_str().into());
+        market_deals_in(design, civilization.lawful).then_some((
+            design,
+            false,
+            false,
+            CONSUMABLE_GOODS_WEIGHT,
+        ))
+    }));
     let mut stock: BTreeMap<ItemDesignId, u32> = BTreeMap::new();
-    let total: f32 = goods.iter().map(|(_, _, weight)| weight).sum();
-    for (design, role, weight) in goods {
+    let total: f32 = goods.iter().map(|(_, _, _, weight)| weight).sum();
+    for (design, ammo, turret, weight) in goods {
         let portion = (budget as f64 * f64::from(weight / total)) as u64;
         let mut units = u32::try_from(portion / u64::from(design.mass_g))
             .expect("a station hold's units fit a u32");
         // A heavy round whose share rounds to nothing is still stocked, so
         // every weapon the civilization fields can rearm here.
-        if role.is_some_and(|role| role.category() == ItemCategoryType::Ammo) {
+        if ammo {
             units = units.max(1);
         }
-        if role == Some(ItemRoleType::PdcRound) {
+        if turret {
             units = units.max(PDC_OPENING_ROUNDS);
         }
         if units > 0 {
@@ -757,7 +748,10 @@ pub fn generated_station(
     let mut kit: BTreeMap<&ItemDesignId, u32> = BTreeMap::new();
     let mut floor: BTreeMap<&ItemDesignId, u32> = BTreeMap::new();
     for part in &known {
-        for (item, count) in &part.config.base.build.parts {
+        let Some(recipe) = recipes.section_recipe(part.id()) else {
+            continue;
+        };
+        for (item, count) in &recipe.inputs {
             if !market_deals_in(items.design(item), civilization.lawful) {
                 continue;
             }
@@ -768,7 +762,7 @@ pub fn generated_station(
     }
     // The materials and parts the station can make: one unit weighs into
     // the kit's share and one is the floor.
-    for recipe in recipes.iter() {
+    for recipe in recipes.item_recipes() {
         let item = recipe.output_item();
         let design = items.design(item);
         let made = matches!(
@@ -805,15 +799,25 @@ pub fn generated_station(
             hold_g: hold,
         });
     }
-    Ok(StationDesign {
-        hull: layout.design.clone(),
-        research: research.0.into_iter().collect(),
+    Ok(GeneratedStation {
+        design: station_design(parts, layout, advancement),
         advancement,
-        storage_cap_g: lerp(STORAGE_CAP_G, advancement).round() as u32,
-        stock,
+        inventory: stock,
         credits: station_start_credits(advancement),
-        kept_port: layout.kept_port.clone(),
     })
+}
+
+/// The station design `layout` builds: its hull and the research its
+/// civilization holds at `advancement`.
+pub(crate) fn station_design(
+    parts: &ShipPartSnapshot,
+    layout: &StationLayout,
+    advancement: f32,
+) -> StationDesign {
+    StationDesign {
+        hull: layout.design.clone(),
+        research: parts.generated_research(advancement).into_iter().collect(),
+    }
 }
 
 /// The credits a generated station of `advancement` trades with at spawn,
@@ -999,7 +1003,7 @@ impl<'a> StationDraw<'a> {
         let mut stream = self.stream(aspect);
         let sources: Vec<Vec<&ShipPart>> = self
             .parts
-            .station_parts(self.request.civilization, family, self.request.advancement)
+            .station_parts(family, self.request.advancement)
             .into_values()
             .map(|parts| {
                 parts
@@ -1014,7 +1018,7 @@ impl<'a> StationDraw<'a> {
         shuffled(sources, &mut stream)
             .into_iter()
             .flat_map(|parts| {
-                let (tier, lower): (Vec<_>, Vec<_>) = weighted(parts, &mut stream)
+                let (tier, lower): (Vec<_>, Vec<_>) = draw_parts(parts, &mut stream)
                     .into_iter()
                     .partition(|part| part.advancement >= floor);
                 tier.into_iter().chain(lower)
@@ -1306,7 +1310,6 @@ impl<'a> StationDraw<'a> {
             };
             placed.push(port);
         }
-        let kept_port = "dock_kept".to_string();
 
         // The turrets, up and down in turn, then out of a side.
         let turrets = station_turrets(advancement);
@@ -1352,23 +1355,22 @@ impl<'a> StationDraw<'a> {
             })
             .collect();
         Ok(StationLayout {
-            kept_port,
             design: ShipDesign {
                 sections,
-                integrity: ShipIntegrityConfig {
-                    collapse_threshold: Some(STATION_COLLAPSE_THRESHOLD),
-                },
                 // The base voice, as a generated ship wears it: an unset cue
                 // reads as a mute hull.
-                presentation: ShipPresentationConfig {
-                    skin: true,
-                    style: Some(self.request.archetype.style_id().to_string()),
-                    palette: Some(ShipPaletteConfig {
-                        id: self.parts.palette(self.request.civilization).clone(),
-                        role: PaletteRoleType::Station,
-                    }),
-                    ..ShipPresentationConfig::base_voice()
-                },
+                voice: ShipVoice::base_voice(),
+            },
+            look: ShipLook {
+                style: Some(
+                    self.parts
+                        .station_style(self.request.civilization)
+                        .to_string(),
+                ),
+                palette: Some(ShipPaletteConfig {
+                    id: self.parts.palette(self.request.civilization).clone(),
+                    role: PaletteRoleType::Station,
+                }),
             },
             archetype: self.request.archetype,
             clearance: Meters::from_engine(reach),
@@ -1583,11 +1585,7 @@ impl<'a> StationDraw<'a> {
             ShipPartFamilyType::Weapon,
         ]
         .into_iter()
-        .flat_map(|family| {
-            self.parts
-                .station_parts(self.request.civilization, family, advancement)
-                .into_values()
-        })
+        .flat_map(|family| self.parts.station_parts(family, advancement).into_values())
         .flatten()
         .map(|part| (part.id(), part))
         .collect();
@@ -1709,9 +1707,6 @@ impl<'a> StationDraw<'a> {
                     .map(|port| (section.id.as_str(), port))
             })
             .collect();
-        if !ports.iter().any(|(id, _)| *id == layout.kept_port) {
-            return Err(Constraint::UnknownKeptPort(layout.kept_port.clone()));
-        }
         let visitor = station_visitor(advancement);
         let poses: Vec<DesignPort> = ports.iter().map(|(_, port)| *port).collect();
         if let Some((port, berth)) = first_blocked_pair(&poses, &visitor) {
@@ -1735,8 +1730,7 @@ impl<'a> StationDraw<'a> {
                 config: part.config.clone(),
             })
             .collect();
-        if let Some(index) = first_port_into_own_hull(&sections, design.presentation.skin, &visitor)
-        {
+        if let Some(index) = first_port_into_own_hull(&sections, &visitor) {
             return Err(Constraint::PortIntoOwnHull(sections[index].id.clone()));
         }
 
@@ -1766,13 +1760,9 @@ fn first_blocked_pair(ports: &[DesignPort], visitor: &PortExtent) -> Option<(usi
 
 /// The design index of the first docking port of `sections` whose DOCK
 /// corridor, for a hull of `visitor`'s extent, meets the design itself: a
-/// section, or a skin plate where `skin` says the design wears one.
-fn first_port_into_own_hull(
-    sections: &[DesignSection],
-    skin: bool,
-    visitor: &PortExtent,
-) -> Option<usize> {
-    let envelope = design_envelope(sections, skin, (Vec3::ZERO, Quat::IDENTITY));
+/// section or skin plate.
+fn first_port_into_own_hull(sections: &[DesignSection], visitor: &PortExtent) -> Option<usize> {
+    let envelope = design_envelope(sections, true, (Vec3::ZERO, Quat::IDENTITY));
     DesignPort::all(sections)
         .into_iter()
         .find(|port| port.meets_own_hull(visitor, &envelope))
@@ -2145,9 +2135,7 @@ fn yard_frame(advancement: f32, jitter: [f32; 3], scale: f32) -> Frame {
 
 #[cfg(test)]
 mod tests {
-    use nova_ship::prelude::{
-        BaseSectionConfig, HullSectionConfig, LinkPoint, LinkPointSkinType, SectionConfig,
-    };
+    use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, LinkPoint, SectionConfig};
 
     use super::*;
     use crate::{ship_layout::fixture, ship_parts::ShipPartPack};
@@ -2157,7 +2145,7 @@ mod tests {
     fn frame_part(
         id: &str,
         health: f32,
-        advancement: f32,
+        _advancement: f32,
         faces: &[Vec3],
         collider: Vec3,
     ) -> SectionConfig {
@@ -2165,8 +2153,7 @@ mod tests {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health,
-                advancement,
-                draw_weight: 1.0,
+
                 collider: Some(SectionCollider::Cuboid { size: collider }),
                 link_points: faces
                     .iter()
@@ -2175,7 +2162,6 @@ mod tests {
                         id: format!("link_{index}"),
                         position: *face * 0.5,
                         normal: *face,
-                        skin: LinkPointSkinType::Bare,
                     })
                     .collect(),
                 ..default()
@@ -2203,9 +2189,14 @@ mod tests {
                 ),
             ],
         });
-        let tree = crate::ship_layout::fixture::research_tree(&packs);
-        ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes(), &tree)
-            .expect("the station fixture builds")
+        let tree = nova_gameplay::prelude::GameResearchTree::default();
+        ShipPartSnapshot::build(
+            &packs,
+            &crate::ship_layout::fixture::palettes(),
+            &tree,
+            &crate::ship_layout::fixture::section_recipes(&packs),
+        )
+        .expect("the station fixture builds")
     }
 
     fn request(
@@ -2240,8 +2231,8 @@ mod tests {
 
     const ADVANCEMENTS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
 
-    /// A generated ship and its wreck wear their role's style in their
-    /// civilization's palette, at the role's finish, and a station wears its
+    /// A generated ship and its wreck wear the style their civilization's
+    /// palette names for their role, in that palette at the role's finish, and a station wears its
     /// archetype's style in the same palette at the station finish. Two
     /// neighbouring civilizations dress the same request in different
     /// palettes.
@@ -2250,12 +2241,8 @@ mod tests {
         use nova_gameplay::prelude::{ShipRoleType, ShipSizeType};
         use nova_ship::prelude::{PaletteRoleType, ShipPaletteConfig};
 
-        use crate::{
-            role_style_id,
-            ship_layout::{
-                generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType,
-                ShipSpareDriveType,
-            },
+        use crate::ship_layout::{
+            generate_ship, generate_wreck, ShipLayoutRequest, ShipMiningType, ShipSpareDriveType,
         };
 
         let parts = snapshot();
@@ -2268,8 +2255,14 @@ mod tests {
             parts.palette(civilizations[1]),
             "neighbours share a palette"
         );
+        let palettes = crate::ship_layout::fixture::palettes();
         for civilization in civilizations {
             let palette = parts.palette(civilization).clone();
+            let styles = &palettes
+                .iter()
+                .find(|config| config.id == palette)
+                .expect("the snapshot deals a fixture palette")
+                .styles;
             for role in ShipRoleType::ALL {
                 let request = ShipLayoutRequest {
                     seed: 1,
@@ -2283,15 +2276,14 @@ mod tests {
                 let intact = generate_ship(&parts, request).expect("the ship generates");
                 let wreck = generate_wreck(&parts, request).expect("the wreck generates");
                 for (condition, layout) in [("intact", intact), ("wrecked", wreck)] {
-                    let presentation = &layout.design.presentation;
-                    assert!(presentation.skin, "{role:?} {condition} stands bare");
+                    let look = &layout.look;
                     assert_eq!(
-                        presentation.style.as_deref(),
-                        Some(role_style_id(role)),
+                        look.style.as_deref(),
+                        Some(styles.get(role)),
                         "{role:?} {condition} wears the wrong style"
                     );
                     assert_eq!(
-                        presentation.palette,
+                        look.palette,
                         Some(ShipPaletteConfig {
                             id: palette.clone(),
                             role: role.into(),
@@ -2303,10 +2295,10 @@ mod tests {
             let archetype = StationArchetypeType::ALL[0];
             let station = generate_station(&parts, request_of(civilization, 3, archetype, 0.5))
                 .expect("the station generates");
-            let presentation = &station.design.presentation;
-            assert_eq!(presentation.style.as_deref(), Some(archetype.style_id()));
+            let look = &station.look;
+            assert_eq!(look.style.as_deref(), Some(styles.station.as_str()));
             assert_eq!(
-                presentation.palette,
+                look.palette,
                 Some(ShipPaletteConfig {
                     id: palette,
                     role: PaletteRoleType::Station,
@@ -2341,7 +2333,8 @@ mod tests {
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the panel fixture builds");
         assert!(parts
@@ -2380,48 +2373,42 @@ mod tests {
     /// drive's part is not.
     #[test]
     fn a_station_stocks_the_recipe_parts_of_every_section_its_civilization_builds() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign, ItemMarketType};
+        use nova_gameplay::{
+            prelude::{ItemCategoryType, ItemDesign},
+            test_support::test_section_recipe,
+        };
 
         use crate::civilizations::CivilizationStatusType;
 
-        let mut packs = fixture::packs();
-        let recipe = |parts: &[(&str, u32)]| BuildRecipe {
-            credits: 10,
-            parts: parts
-                .iter()
-                .map(|&(item, count)| (ItemDesignId::from(item), count))
-                .collect(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
-        for section in &mut packs[0].sections {
-            section.base.build = match section.base.id.as_str() {
-                "cube" | "heavy_cube" => recipe(&[("Panel", 2)]),
-                "small_drive" => recipe(&[("Nozzle", 1)]),
-                "wide_drive" => recipe(&[("WideBell", 4)]),
-                _ => recipe(&[("Frame", 1)]),
-            };
-        }
+        let packs = fixture::packs();
+        let recipes =
+            GameRecipes::new(packs.iter().flat_map(|pack| &pack.sections).map(|section| {
+                let id = section.base.id.as_str();
+                test_section_recipe(
+                    id,
+                    match id {
+                        "cube" | "heavy_cube" => &[("base/Panel", 2)],
+                        "small_drive" => &[("base/Nozzle", 1)],
+                        "wide_drive" => &[("WideBell", 4)],
+                        _ => &[("base/Frame", 1)],
+                    },
+                )
+            }));
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &fixture::progression(&[&[], &["wide_drive"]]),
+            &recipes,
         )
         .expect("the recipe fixture builds");
         // The fixture turret is unlimited, so no known weapon reloads and the
         // station stocks no ammunition.
-        let goods = [
-            ItemRoleType::HullPlate,
-            ItemRoleType::Medkit,
-            ItemRoleType::Rations,
-            ItemRoleType::Frame,
-        ];
+        let goods = TRADE_GOODS;
         let items = GameItems::new(
             goods
-                .iter()
-                .map(|role| (role.id(), ItemCategoryType::Raw))
+                .into_iter()
                 .chain(
-                    ["Panel", "Nozzle", "WideBell"]
+                    ["base/Panel", "base/Nozzle", "WideBell"]
                         .into_iter()
                         .map(|id| (id, ItemCategoryType::Parts)),
                 )
@@ -2431,60 +2418,43 @@ mod tests {
                     about: String::new(),
                     category,
                     mass_g: 1_000,
-                    market: ItemMarketType::Traded {
-                        lot: 1,
-                        ask_cr: 10,
-                        bid_cr: 5,
-                    },
+                    target_price_cr: Some(7),
+                    craft_only: false,
                 }),
         );
         // A civilization that knows the small drive but not the wide one.
-        let civilization = (0..256)
-            .map(|node| CivilizationId {
-                world_seed: 7,
-                node: [node, 0, 0],
-            })
-            .find(|civilization| {
-                let known: Vec<&str> = parts
-                    .known(*civilization, 1.0)
-                    .into_iter()
-                    .map(|part| part.id())
-                    .collect();
-                known.contains(&"small_drive") && !known.contains(&"wide_drive")
-            })
-            .expect("a civilization knows the small drive alone");
+        let civilization = request(1, StationArchetypeType::Ring, 0.0).civilization;
+        let known: Vec<_> = parts.known(0.0).into_iter().map(|part| part.id()).collect();
+        assert!(known.contains(&"small_drive") && !known.contains(&"wide_drive"));
         let living = Civilization {
             id: civilization,
             centroid: nova_events::prelude::Meters3::new(0.0, 0.0, 0.0),
             status: CivilizationStatusType::Living,
-            advancement: 1.0,
+            advancement: 0.0,
             role_preference: [1.0; 4],
             relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
-        let request = request_of(civilization, 1, StationArchetypeType::Ring, 1.0);
+        let request = request_of(civilization, 1, StationArchetypeType::Ring, 0.0);
         let layout = generate_station(&parts, request).expect("the station generates");
         let station = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
-            &GameRecipes::default(),
+            &Default::default(),
+            &recipes,
             &layout,
             &living,
         )
         .expect("the stock fits the hold");
         let stocked: BTreeSet<&str> = station
-            .stock
+            .inventory
             .stacks()
             .map(|(item, _)| item.as_str())
             .collect();
-        for role in goods {
-            assert!(
-                stocked.contains(role.id()),
-                "{role:?} is stocked: {stocked:?}"
-            );
+        for (role, _) in goods {
+            assert!(stocked.contains(role), "{role:?} is stocked: {stocked:?}");
         }
-        assert!(stocked.contains("Nozzle"), "{stocked:?}");
+        assert!(stocked.contains("base/Nozzle"), "{stocked:?}");
         assert!(!stocked.contains("WideBell"), "{stocked:?}");
     }
 
@@ -2494,50 +2464,45 @@ mod tests {
     /// drive needs, so every part it lists can be built once from its stock.
     #[test]
     fn a_station_stocks_one_recipe_of_every_part_whatever_its_share_rounds_to() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign, ItemMarketType};
+        use nova_gameplay::{
+            prelude::{ItemCategoryType, ItemDesign},
+            test_support::test_section_recipe,
+        };
 
         use crate::civilizations::CivilizationStatusType;
 
-        let mut packs = fixture::packs();
-        let recipe = |parts: &[(&str, u32)]| BuildRecipe {
-            credits: 10,
-            parts: parts
-                .iter()
-                .map(|&(item, count)| (ItemDesignId::from(item), count))
-                .collect(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
-        for section in &mut packs[0].sections {
-            section.base.build = match section.base.id.as_str() {
-                "cube" | "heavy_cube" => recipe(&[("Panel", 2)]),
-                "small_drive" | "wide_drive" => recipe(&[("Nozzle", 3)]),
-                _ => recipe(&[("Frame", 1)]),
-            };
-        }
+        let packs = fixture::packs();
+        let recipes =
+            GameRecipes::new(packs.iter().flat_map(|pack| &pack.sections).map(|section| {
+                let id = section.base.id.as_str();
+                test_section_recipe(
+                    id,
+                    match id {
+                        "cube" | "heavy_cube" => &[("base/Panel", 2)],
+                        "small_drive" | "wide_drive" => &[("base/Nozzle", 3)],
+                        _ => &[("base/Frame", 1)],
+                    },
+                )
+            }));
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &recipes,
         )
         .expect("the recipe fixture builds");
-        let goods = [
-            ItemRoleType::HullPlate,
-            ItemRoleType::Medkit,
-            ItemRoleType::Rations,
-            ItemRoleType::Frame,
-        ];
+        let goods = TRADE_GOODS;
         // Three bells are 1.5 t of a 1.505 t kit; the parts budget is 2 kg
         // per hull cell at advancement 0, so under 250 hull cells the bell's
         // share rounds to nothing, and from 16 cells up the floor and the
         // goods fit the hold.
         let items = GameItems::new(
             goods
-                .iter()
-                .map(|role| (role.id(), ItemCategoryType::Raw, 1_000))
+                .into_iter()
+                .map(|(id, category)| (id, category, 1_000))
                 .chain([
-                    ("Panel", ItemCategoryType::Parts, 1_000),
-                    ("Nozzle", ItemCategoryType::Parts, 500_000),
+                    ("base/Panel", ItemCategoryType::Parts, 1_000),
+                    ("base/Nozzle", ItemCategoryType::Parts, 500_000),
                 ])
                 .map(|(id, category, mass_g)| ItemDesign {
                     id: id.into(),
@@ -2545,11 +2510,8 @@ mod tests {
                     about: String::new(),
                     category,
                     mass_g,
-                    market: ItemMarketType::Traded {
-                        lot: 1,
-                        ask_cr: 10,
-                        bid_cr: 5,
-                    },
+                    target_price_cr: Some(7),
+                    craft_only: false,
                 }),
         );
         let request = request(1, StationArchetypeType::Ring, 0.0);
@@ -2588,25 +2550,25 @@ mod tests {
         let station = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
-            &GameRecipes::default(),
+            &Default::default(),
+            &recipes,
             &layout,
             &living,
         )
         .expect("the stock fits the hold");
 
         let stock: BTreeMap<&str, u32> = station
-            .stock
+            .inventory
             .stacks()
             .map(|(item, count)| (item.as_str(), count))
             .collect();
         assert_eq!(
-            stock.get("Nozzle"),
+            stock.get("base/Nozzle"),
             Some(&3),
             "the share rounds to nothing, the floor is one drive: {stock:?}"
         );
-        for part in parts.known(request.civilization, 0.0) {
-            for (item, count) in &part.config.base.build.parts {
+        for part in parts.known(0.0) {
+            for (item, count) in &recipes.section_recipe(part.id()).unwrap().inputs {
                 assert!(
                     stock
                         .get(item.as_str())
@@ -2617,9 +2579,9 @@ mod tests {
             }
         }
         assert!(
-            station.stock.mass_g(&items) <= hulls * u64::from(HULL_SECTION_CARGO_G),
+            station.inventory.mass_g(&items) <= hulls * u64::from(HULL_SECTION_CARGO_G),
             "{} g in a {hulls}-hull hold",
-            station.stock.mass_g(&items)
+            station.inventory.mass_g(&items)
         );
     }
 
@@ -2628,53 +2590,40 @@ mod tests {
     /// lawful stocks the contraband part too.
     #[test]
     fn a_lawful_station_stocks_no_contraband_recipe_part() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemDesign, ItemMarketType};
+        use nova_gameplay::{prelude::ItemDesign, test_support::test_section_recipe};
 
         use crate::civilizations::CivilizationStatusType;
 
-        let mut packs = fixture::packs();
-        for section in &mut packs[0].sections {
-            section.base.build = BuildRecipe {
-                credits: 10,
-                parts: [("Panel", 2), ("UnmarkedCores", 1)]
-                    .into_iter()
-                    .map(|(item, count)| (ItemDesignId::from(item), count))
-                    .collect(),
-                strip_yield: 0.5,
-                strip_keep: None,
-            };
-        }
+        let packs = fixture::packs();
+        let recipes = GameRecipes::new(packs[0].sections.iter().map(|section| {
+            test_section_recipe(
+                &section.base.id,
+                &[("base/Panel", 2), ("base/UnmarkedCores", 1)],
+            )
+        }));
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the recipe fixture builds");
         let items = GameItems::new(
-            [
-                ItemRoleType::HullPlate,
-                ItemRoleType::Medkit,
-                ItemRoleType::Rations,
-                ItemRoleType::Frame,
-            ]
-            .iter()
-            .map(|role| (role.id(), ItemCategoryType::Raw))
-            .chain([
-                ("Panel", ItemCategoryType::Parts),
-                ("UnmarkedCores", ItemCategoryType::Contraband),
-            ])
-            .map(|(id, category)| ItemDesign {
-                id: id.into(),
-                name: id.to_string(),
-                about: String::new(),
-                category,
-                mass_g: 1_000,
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
-                },
-            }),
+            TRADE_GOODS
+                .into_iter()
+                .chain([
+                    ("base/Panel", ItemCategoryType::Parts),
+                    ("base/UnmarkedCores", ItemCategoryType::Contraband),
+                ])
+                .map(|(id, category)| ItemDesign {
+                    id: id.into(),
+                    name: id.to_string(),
+                    about: String::new(),
+                    category,
+                    mass_g: 1_000,
+                    target_price_cr: Some(7),
+                    craft_only: false,
+                }),
         );
         let request = request(1, StationArchetypeType::Ring, 1.0);
         let layout = generate_station(&parts, request).expect("the station generates");
@@ -2691,20 +2640,20 @@ mod tests {
             let station = generated_station(
                 &parts,
                 &items,
-                &GameConsumables::default(),
-                &GameRecipes::default(),
+                &Default::default(),
+                &recipes,
                 &layout,
                 &civilization,
             )
             .expect("the stock fits the hold");
             let count = |item: &str| {
                 station
-                    .stock
+                    .inventory
                     .stacks()
                     .find(|(stocked, _)| stocked.as_str() == item)
                     .map_or(0, |(_, count)| count)
             };
-            (count("Panel") > 0, count("UnmarkedCores") > 0)
+            (count("base/Panel") > 0, count("base/UnmarkedCores") > 0)
         };
 
         assert_eq!(stocked(true), (true, false));
@@ -2714,9 +2663,26 @@ mod tests {
     /// A known weapon's ammunition is stocked at one unit even where its share
     /// rounds to nothing, so a round heavier than the whole hold fails the
     /// station with the stock and the hold it overfills.
+    const TRADE_GOODS: [(&str, ItemCategoryType); 4] = [
+        ("base/HullPlate", ItemCategoryType::Repair),
+        ("base/Medkit", ItemCategoryType::Medical),
+        ("base/Rations", ItemCategoryType::Food),
+        ("base/Frame", ItemCategoryType::Parts),
+    ];
+
+    const GOODS: [(&str, ItemCategoryType); 7] = [
+        ("base/PdcRound", ItemCategoryType::Ammo),
+        ("base/RailSlug", ItemCategoryType::Ammo),
+        ("base/Torpedo", ItemCategoryType::Ammo),
+        ("base/HullPlate", ItemCategoryType::Repair),
+        ("base/Medkit", ItemCategoryType::Medical),
+        ("base/Rations", ItemCategoryType::Food),
+        ("base/Frame", ItemCategoryType::Parts),
+    ];
+
     #[test]
     fn a_station_whose_ammunition_outweighs_its_hold_fails_with_stock_over_hold() {
-        use nova_gameplay::prelude::{ItemDesign, ItemMarketType};
+        use nova_gameplay::prelude::ItemDesign;
         use nova_ship::prelude::{AmmoCapacity, ReloadConfig, SectionReloadConfig};
 
         use crate::civilizations::CivilizationStatusType;
@@ -2734,24 +2700,22 @@ mod tests {
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the reloading fixture builds");
-        let items = GameItems::new(GOODS.map(|(role, _)| ItemDesign {
-            id: role.id().into(),
-            name: role.id().to_string(),
+        let items = GameItems::new(GOODS.map(|(role, category)| ItemDesign {
+            id: role.into(),
+            name: role.to_string(),
             about: String::new(),
-            category: role.category(),
-            mass_g: if role == ItemRoleType::PdcRound {
+            category,
+            mass_g: if role == "base/PdcRound" {
                 u32::MAX
             } else {
                 1_000
             },
-            market: ItemMarketType::Traded {
-                lot: 1,
-                ask_cr: 10,
-                bid_cr: 5,
-            },
+            target_price_cr: Some(7),
+            craft_only: false,
         }));
         let request = request(1, StationArchetypeType::Ring, 0.0);
         let living = Civilization {
@@ -2768,7 +2732,7 @@ mod tests {
         let failure = generated_station(
             &parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             &GameRecipes::default(),
             &layout,
             &living,
@@ -2790,10 +2754,8 @@ mod tests {
     /// share passes the floor on its own. A buyer who empties its PDC stack
     /// finds the floor again after a thaw of one full recovery.
     #[test]
-    fn a_station_that_stocks_pdc_rounds_opens_with_the_floor_and_restocks_to_it() {
-        use nova_gameplay::prelude::{
-            restocked_count, ClusterType, ItemDesign, ItemMarketType, RestockRule,
-        };
+    fn a_station_that_stocks_pdc_rounds_opens_with_the_floor() {
+        use nova_gameplay::prelude::ItemDesign;
         use nova_ship::prelude::{AmmoCapacity, ReloadConfig, SectionReloadConfig};
 
         use crate::civilizations::CivilizationStatusType;
@@ -2811,25 +2773,23 @@ mod tests {
         let parts = ShipPartSnapshot::build(
             &packs,
             &crate::ship_layout::fixture::palettes(),
-            &crate::ship_layout::fixture::research_tree(&packs),
+            &nova_gameplay::prelude::GameResearchTree::default(),
+            &crate::ship_layout::fixture::section_recipes(&packs),
         )
         .expect("the reloading fixture builds");
         let items = |round_g: u32| {
-            GameItems::new(GOODS.map(|(role, _)| ItemDesign {
-                id: role.id().into(),
-                name: role.id().to_string(),
+            GameItems::new(GOODS.map(|(role, category)| ItemDesign {
+                id: role.into(),
+                name: role.to_string(),
                 about: String::new(),
-                category: role.category(),
-                mass_g: if role == ItemRoleType::PdcRound {
+                category,
+                mass_g: if role == "base/PdcRound" {
                     round_g
                 } else {
                     1_000
                 },
-                market: ItemMarketType::Traded {
-                    lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
-                },
+                target_price_cr: Some(7),
+                craft_only: false,
             }))
         };
         let request = request(1, StationArchetypeType::Ring, 1.0);
@@ -2848,45 +2808,24 @@ mod tests {
             let station = generated_station(
                 &parts,
                 &items,
-                &GameConsumables::default(),
+                &Default::default(),
                 &GameRecipes::default(),
                 &layout,
                 &living,
             )
             .expect("the stock fits");
             let stacks: BTreeMap<String, u32> = station
-                .stock
+                .inventory
                 .stacks()
                 .map(|(item, count)| (item.to_string(), count))
                 .collect();
-            (stacks, station.stock.mass_g(&items))
+            (stacks, station.inventory.mass_g(&items))
         };
-        let round = ItemRoleType::PdcRound.id();
+        let round = "base/PdcRound";
 
         let (heavy, heavy_g) = stock(1_000);
         let (light, _) = stock(1);
         assert_eq!(heavy[round], PDC_OPENING_ROUNDS, "{heavy:?}");
-        let station = generated_station(
-            &parts,
-            &items(1_000),
-            &GameConsumables::default(),
-            &GameRecipes::default(),
-            &layout,
-            &living,
-        )
-        .expect("the stock fits");
-        let market =
-            crate::sector_ships::trader_market(ClusterType::RockOnly, &living, &station.stock);
-        let rule = RestockRule {
-            recovery_seconds: 100.0,
-        };
-        let target = market.target[&ItemDesignId::from(round)];
-        assert!(target >= PDC_OPENING_ROUNDS, "target {target}");
-        assert!(
-            restocked_count(0, target, f64::from(rule.recovery_seconds), rule)
-                >= PDC_OPENING_ROUNDS,
-            "a bought-out station restocks to the floor"
-        );
         assert!(light[round] > PDC_OPENING_ROUNDS, "{light:?}");
         let others = |stacks: &BTreeMap<String, u32>| {
             let mut stacks = stacks.clone();
@@ -2904,29 +2843,22 @@ mod tests {
         advancement: f32,
         extra: &[(&str, ItemCategoryType)],
         recipes: &GameRecipes,
-    ) -> StationDesign {
-        use nova_gameplay::prelude::{ItemDesign, ItemMarketType};
+    ) -> GeneratedStation {
+        use nova_gameplay::prelude::ItemDesign;
 
         use crate::civilizations::CivilizationStatusType;
 
-        let items = GameItems::new(
-            GOODS
-                .map(|(role, _)| (role.id(), role.category()))
-                .into_iter()
-                .chain(extra.iter().copied())
-                .map(|(id, category)| ItemDesign {
-                    id: id.into(),
-                    name: id.to_string(),
-                    about: String::new(),
-                    category,
-                    mass_g: 1_000,
-                    market: ItemMarketType::Traded {
-                        lot: 1,
-                        ask_cr: 10,
-                        bid_cr: 5,
-                    },
-                }),
-        );
+        let items = GameItems::new(GOODS.into_iter().chain(extra.iter().copied()).map(
+            |(id, category)| ItemDesign {
+                id: id.into(),
+                name: id.to_string(),
+                about: String::new(),
+                category,
+                mass_g: 1_000,
+                target_price_cr: Some(7),
+                craft_only: false,
+            },
+        ));
         let request = request(1, StationArchetypeType::Ring, advancement);
         let living = Civilization {
             id: request.civilization,
@@ -2941,7 +2873,7 @@ mod tests {
         generated_station(
             parts,
             &items,
-            &GameConsumables::default(),
+            &Default::default(),
             recipes,
             &layout,
             &living,
@@ -2954,50 +2886,51 @@ mod tests {
     /// advancement 0.25, stocks steel too. A material no recipe makes is not
     /// stocked.
     #[test]
-    fn a_station_stocks_the_materials_of_its_tier() {
-        use nova_gameplay::prelude::{CraftTierType, RecipeDesign};
+    fn a_station_stocks_materials_with_unlocked_recipes() {
+        use nova_gameplay::prelude::RecipeDesign;
 
-        let recipe = |id: &str, output: &str, tier| RecipeDesign {
+        let recipe = |id: &str, output: &str| RecipeDesign {
             id: id.into(),
-            inputs: vec![("IronOre".into(), 2)],
-            output: (output.into(), 1),
-            duration_secs: 6.0,
-            station_fee_cr: 2,
-            tier,
+            inputs: vec![("base/IronOre".into(), 2)],
+            output: nova_gameplay::prelude::RecipeOutput::Item(output.into(), 1),
+            duration_secs: Some(6.0),
         };
         let recipes = GameRecipes::new([
-            recipe("base/iron_plate", "IronPlate", CraftTierType::T1),
-            recipe("base/steel", "Steel", CraftTierType::T2),
+            recipe("base/iron_plate", "base/IronPlate"),
+            recipe("base/steel", "base/Steel"),
         ]);
         let extra = [
-            ("IronOre", ItemCategoryType::Raw),
-            ("IronPlate", ItemCategoryType::Material),
-            ("Steel", ItemCategoryType::Material),
-            ("Graphite", ItemCategoryType::Material),
+            ("base/IronOre", ItemCategoryType::Raw),
+            ("base/IronPlate", ItemCategoryType::Material),
+            ("base/Steel", ItemCategoryType::Material),
+            ("base/Graphite", ItemCategoryType::Material),
         ];
         let parts = snapshot();
         let stocked = |advancement: f32| {
             tier_station(&parts, advancement, &extra, &recipes)
-                .stock
+                .inventory
                 .stacks()
                 .map(|(item, count)| (item.to_string(), count))
                 .collect::<BTreeMap<String, u32>>()
         };
-        let t1 = stocked(CraftTierType::T2.floor() - 0.01);
+        let t1 = stocked(0.25 - 0.01);
         assert!(
-            t1.get("IronPlate").is_some_and(|count| *count >= 1),
+            t1.get("base/IronPlate").is_some_and(|count| *count >= 1),
             "{t1:?}"
         );
-        assert!(!t1.contains_key("Steel"), "{t1:?}");
-        let t2 = stocked(CraftTierType::T2.floor());
+        assert!(t1.contains_key("base/Steel"), "{t1:?}");
+        let t2 = stocked(0.25);
         assert!(
-            t2.get("IronPlate").is_some_and(|count| *count >= 1),
+            t2.get("base/IronPlate").is_some_and(|count| *count >= 1),
             "{t2:?}"
         );
-        assert!(t2.get("Steel").is_some_and(|count| *count >= 1), "{t2:?}");
+        assert!(
+            t2.get("base/Steel").is_some_and(|count| *count >= 1),
+            "{t2:?}"
+        );
         for stock in [&t1, &t2] {
-            assert!(!stock.contains_key("Graphite"), "{stock:?}");
-            assert!(!stock.contains_key("IronOre"), "{stock:?}");
+            assert!(!stock.contains_key("base/Graphite"), "{stock:?}");
+            assert!(!stock.contains_key("base/IronOre"), "{stock:?}");
         }
     }
 
@@ -3137,8 +3070,7 @@ mod tests {
 
     /// Every port of a station holds a ship at once: the largest hull its
     /// band sends ([`station_visitor`]), docked at any port, stands clear of
-    /// every other port's DOCK corridor. A layout whose kept port names no
-    /// port is refused.
+    /// every other port's DOCK corridor.
     #[test]
     fn every_port_of_a_station_holds_a_ship_at_once() {
         let parts = snapshot();
@@ -3164,10 +3096,6 @@ mod tests {
                                 .map(|port| (section.id.clone(), port))
                         })
                         .collect();
-                    assert!(
-                        ports.iter().any(|(id, _)| *id == station.kept_port),
-                        "{context}: the kept port is a port"
-                    );
                     let visitor = station_visitor(advancement);
                     for (id, port) in &ports {
                         for (other, berth) in &ports {
@@ -3183,15 +3111,6 @@ mod tests {
                         attempt: 0,
                     };
                     assert_eq!(draw.check(&station), Ok(()), "{context}");
-                    let mut unknown = station.clone();
-                    unknown.kept_port = "no_such_port".to_string();
-                    assert_eq!(
-                        draw.check(&unknown),
-                        Err(StationLayoutConstraintType::UnknownKeptPort(
-                            "no_such_port".to_string()
-                        )),
-                        "{context}"
-                    );
                 }
             }
         }
@@ -3256,7 +3175,7 @@ mod tests {
         }
         let visitor = station_visitor(0.0);
         assert_eq!(
-            first_port_into_own_hull(&sections, true, &visitor),
+            first_port_into_own_hull(&sections, &visitor),
             None,
             "a port one cell proud of a flat face clears its corridor"
         );
@@ -3266,7 +3185,7 @@ mod tests {
             Vec3::new(4.0, 0.0, -1.0),
         ));
         assert_eq!(
-            first_port_into_own_hull(&sections, true, &visitor),
+            first_port_into_own_hull(&sections, &visitor),
             Some(0),
             "a block standing proud beside the port stands in its corridor"
         );

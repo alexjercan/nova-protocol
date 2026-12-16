@@ -187,6 +187,7 @@ fn planet_stage(game_assets: &GameAssets) -> ScenarioConfig {
                 rotation: Quat::IDENTITY,
             },
             kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
                 radius: TODAY_RADIUS,
                 texture: game_assets.asteroid_texture.clone().into(),
                 kind: KIND_ROCK.into(),

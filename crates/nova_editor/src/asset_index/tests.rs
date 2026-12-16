@@ -14,8 +14,11 @@ fn installed(id: &str, resources: &[&str]) -> World {
     let mut bundles = Assets::<BundleAsset>::default();
     let bundle = bundles.add(BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     });
@@ -71,14 +74,18 @@ fn a_picked_model_takes_the_scene_label_a_mesh_ref_needs() {
 fn download(world: &mut World, id: &str, resources: &[&str]) {
     let asset = BundleAsset {
         content: vec![],
+        nova_files: vec![],
         meta: ModMeta::default(),
         new_game_scenario: None,
+        training_scenario: None,
+        rock_designs: None,
         resources: resources.iter().map(|file| (*file).to_string()).collect(),
         resource_base: format!("mods/{id}"),
     };
     let bundle = world.resource_mut::<Assets<BundleAsset>>().add(asset);
     world.insert_resource(DownloadedMods(vec![DownloadedMod {
         record: InstalledModRecord {
+            namespace: None,
             id: id.to_string(),
             version: "1.0.0".to_string(),
             bundle: format!("{id}.bundle.ron"),

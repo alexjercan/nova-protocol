@@ -9,8 +9,7 @@
 //! - The list holds only the recipes that run where the ship is
 //!   ([`runs_here`]): every recipe the player may run on board, docked or
 //!   not, and any other only while the ship is docked at a living station
-//!   that crafts the recipe: one of its tier or above, or one whose research
-//!   opens it. A row is dense: the output's icon and name, then `xN`, the output units
+//!   whose research permits the recipe. A row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover is the output's card
 //!   ([`item_card`]) and the original batch. A filter
 //!   matches the output's category. Rows sort by name. No row is picked at first. A
@@ -49,8 +48,8 @@
 //! Craft writes a [`CraftStartCommand`]; [`apply_craft_start_commands`]
 //! plans the batches once by [`plan_craft`], refuses with nothing moved when
 //! that plan's outputs do not fit the hold with the live queue, takes every
-//! input of that plan from the stocks and the market, pays the fees and the
-//! buys to the docked station and pushes the chain onto the
+//! input of that plan from the stocks and the market, pays the buys to the
+//! docked station and pushes the chain onto the
 //! [`ShipCraftQueue`]. The queue runs in `nova_ship` on
 //! the game clock, which the interface holds, so a step moves only while
 //! the player flies. The ship's own stock is the hold less what running
@@ -92,7 +91,7 @@ use crate::{
         CraftCardView, CraftListView, CraftRowView, CraftStepView, FactView, PlanStepView, VerbView,
     },
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
-    price::{lot_price, unit_price_row, ItemPriceType},
+    price::{unit_price, unit_price_row, ItemPriceType},
 };
 
 /// Glob-import surface: `use nova_interface::craft::prelude::*`.
@@ -143,8 +142,8 @@ pub fn craft_cancel_name(id: u32) -> String {
     format!("CraftCancel-{id}")
 }
 
-/// The Craft list: one column, sorted by what a row makes. The recipe, its
-/// tier and its cost are in each row's hover.
+/// The Craft list: one column, sorted by what a row makes. The recipe and
+/// its cost are in each row's hover.
 const RECIPE_COLUMNS: &[TableColumn] =
     &[TableColumn::new("Craft", ColumnWidthType::Share(1.0)).sortable()];
 
@@ -407,7 +406,7 @@ pub(crate) struct CraftSite {
     /// The player ship.
     pub(crate) ship: Entity,
     /// The docked partner: the station or ship whose market sells and whose
-    /// balance takes the fees and the buys.
+    /// balance takes the buys.
     partner: Option<Entity>,
     /// Each own stock, in [`CraftStocks::stocks`] order.
     sources: Vec<CraftSourceType>,
@@ -436,7 +435,7 @@ impl CraftSite {
         }
     }
 
-    /// The player owns the docked station, which takes no fee
+    /// The player owns the docked station
     /// ([`CraftStationAt::owned`](nova_gameplay::prelude::CraftStationAt::owned)).
     fn owned(&self) -> bool {
         self.stocks.station.as_ref().is_some_and(|at| at.owned)
@@ -703,7 +702,7 @@ fn shown_recipes<'a>(
     filter: Option<ItemCategoryType>,
 ) -> Vec<&'a RecipeDesign> {
     let mut shown: Vec<&RecipeDesign> = recipes
-        .iter()
+        .item_recipes()
         .filter(|recipe| {
             runs_here(recipe, site)
                 && filter
@@ -751,27 +750,6 @@ pub(crate) fn recipe_credit(
     })
 }
 
-/// The hover of a step's fee: the station's fee per batch times the
-/// batches.
-fn fee_sheet(per_batch: u64, batches: u32) -> TooltipSheet {
-    let per = format!("{} cr", cr_digits(per_batch));
-    TooltipSheet {
-        title: "Craft fee".to_string(),
-        about: "The station's fee to run this recipe here.".to_string(),
-        rows: vec![
-            TooltipRow::new("Fee per batch", &per),
-            TooltipRow::new("Batches", cr_digits(batches.into())),
-        ],
-        total: Some(TooltipRow::new(
-            format!("{} × {per}", cr_digits(batches.into())),
-            format!(
-                "{} cr",
-                cr_digits(per_batch.saturating_mul(u64::from(batches)))
-            ),
-        )),
-    }
-}
-
 /// The hover of a purchase's credits: the units, the unit price as the
 /// Price fact reads it and the credits the buy pays.
 pub(crate) fn purchase_sheet(
@@ -783,13 +761,8 @@ pub(crate) fn purchase_sheet(
     let units = cr_digits(count.into());
     let mut rows = vec![TooltipRow::new("Quantity", &units)];
     rows.extend(unit_price_row("Price", design, price));
-    let formula = match lot_price(design, price) {
-        Some((cr, 1)) => format!("{units} × {} cr", cr_digits(cr.into())),
-        Some((cr, lot)) => format!(
-            "{units} / {} × {} cr, rounded up",
-            cr_digits(lot.into()),
-            cr_digits(cr.into())
-        ),
+    let formula = match unit_price(design, price) {
+        Some(cr) => format!("{units} × {} cr", cr_digits(cr.into())),
         None => "Total".to_string(),
     };
     TooltipSheet {
@@ -869,7 +842,7 @@ fn sorted_rows(rows: Vec<RecipeRow>, sort: TableSort) -> Vec<RecipeRow> {
         .collect()
 }
 
-/// One original batch, independent of supply, location, fees and research.
+/// One original batch, independent of supply, location and research.
 pub(crate) fn authored_recipe(
     recipe: &RecipeDesign,
     items: &GameItems,
@@ -893,7 +866,7 @@ pub(crate) fn authored_recipe(
             .iter()
             .map(|input| line(&input.id, input.count))
             .collect(),
-        duration_text(recipe.duration_secs),
+        duration_text(recipe.batch_secs()),
         line(&step.out_id, step.out.2),
     )
 }
@@ -1101,8 +1074,6 @@ pub(crate) fn craft_fits(
 /// without planning. Each bound is one [`plan_craft`] or [`hold_after_g`]
 /// enforces:
 /// - [`CRAFT_BATCHES_MAX`], and 0 where the recipe runs in no mode.
-/// - The fee of the asked step: a plan pays at least its batches times it,
-///   and [`plan_craft`] refuses fees past the balance.
 /// - Each input: a plan uses no more of it than [`obtainable`] gives.
 /// - Room: the asked step's whole output lands, as no step of its chain
 ///   feeds it, and the plan frees at most the mass of the hold stock it
@@ -1120,14 +1091,10 @@ fn craft_ceiling(
 ) -> u32 {
     let stocks = &site.stocks;
     let station = stocks.station.as_ref();
-    let Some(mode) = recipe.mode_at(&stocks.ship, station) else {
+    if recipe.mode_at(&stocks.ship, station).is_none() {
         return 0;
-    };
-    let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
-    let fee = recipe.fee_in(mode, site.owned());
-    if fee > 0 {
-        ceiling = ceiling.min(u64::from(stocks.own_cr) / u64::from(fee));
     }
+    let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
     let (mut known, mut open) = (BTreeMap::new(), BTreeSet::new());
     for (item, count) in &recipe.inputs {
         if *count == 0 || count.checked_mul(CRAFT_BATCHES_MAX).is_none() {
@@ -1189,7 +1156,7 @@ fn obtainable(
         .get(item)
         .map_or(0, |offer| u64::from(offer.stock));
     let mut units = held.saturating_add(market);
-    for maker in recipes.iter().filter(|recipe| {
+    for maker in recipes.item_recipes().filter(|recipe| {
         recipe.output_item() == item
             && recipe
                 .mode_at(&stocks.ship, stocks.station.as_ref())
@@ -1260,7 +1227,7 @@ pub(crate) fn queue_output_units(
 /// docked ships can supply a craft, but not a Place. Output the craft queue
 /// still owes the hold only keeps that Craft from queueing the same part
 /// twice; it never counts as held. Craft checks the balance against its own
-/// fees and buys, and Place against its price; nothing checks the two
+/// buys, and Place against its price; nothing checks the two
 /// together.
 #[derive(Clone, Debug)]
 pub(crate) struct PartsBuild<'r> {
@@ -1353,7 +1320,7 @@ pub(crate) enum PartsPlanView {
 /// A plan the player can queue now, as its rows and its totals show it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LivePlan {
-    /// One row per step, in run order, each with its fees.
+    /// One row per step, in run order.
     pub(crate) steps: Vec<RecipePlanStep>,
     /// One row per market purchase.
     pub(crate) purchases: Vec<RecipePlanStep>,
@@ -1383,7 +1350,7 @@ pub(crate) struct PlanTotals {
     lead: Option<(String, f64)>,
     /// Every step, in run order.
     steps: Vec<StepTime>,
-    /// Each payment: a purchase or a step's fee.
+    /// Each payment: a purchase.
     payments: Vec<PlanPayment>,
     /// What the plan charges at Craft.
     pub(crate) cost_cr: u64,
@@ -1392,7 +1359,7 @@ pub(crate) struct PlanTotals {
 impl PlanTotals {
     /// The totals of `plan` at `site`.
     fn of(plan: &CraftPlan, recipes: &GameRecipes, items: &GameItems, site: &CraftSite) -> Self {
-        let mut payments: Vec<PlanPayment> = plan
+        let payments: Vec<PlanPayment> = plan
             .takes
             .iter()
             .filter(|take| take.bought > 0)
@@ -1416,11 +1383,6 @@ impl PlanTotals {
                     recipe.output_count().saturating_mul(step.batches),
                     output.name
                 );
-                let fee =
-                    u64::from(recipe.fee_in(step.mode, site.owned())) * u64::from(step.batches);
-                if fee > 0 {
-                    payments.push(PlanPayment::fee(format!("Fee, {label}"), fee));
-                }
                 StepTime {
                     label,
                     ammo: output.category == ItemCategoryType::Ammo,
@@ -1518,7 +1480,7 @@ impl PlanTotals {
     }
 
     /// The Total cost hover: each purchase with its unit price as the Price
-    /// fact reads it, each fee, and the sum.
+    /// fact reads it, and the sum.
     pub(crate) fn cost_sheet(&self) -> TooltipSheet {
         let mut rows: Vec<TooltipRow> = self.quantity.iter().map(quantity_row).collect();
         for payment in &self.payments {
@@ -1531,7 +1493,7 @@ impl PlanTotals {
         TooltipSheet {
             title: "Total cost".to_string(),
             about: if self.payments.is_empty() {
-                "No purchases or fees.".to_string()
+                "No purchases.".to_string()
             } else {
                 String::new()
             },
@@ -1642,14 +1604,7 @@ impl LivePlan {
             let mut chain = chain_step(recipe, items, step.batches, site.speed);
             chain.held = Some(step.held.clone());
             chain.bought.clone_from(&step.bought);
-            let mut row = plan_step(&chain, &cards);
-            let per_batch = u64::from(recipe.fee_in(step.mode, site.owned()));
-            row.credit = recipe_credit(
-                per_batch * u64::from(step.batches),
-                fee_sheet(per_batch, step.batches),
-                icons,
-            );
-            row
+            plan_step(&chain, &cards)
         });
         Self {
             steps: steps.collect(),
@@ -1807,9 +1762,8 @@ impl PartsBuild<'_> {
 /// planning inputs are the same: the site's identity and sources, each
 /// own stock (the hold less what repairs hold back, Storage, an owned
 /// station's hold, own docked ships), the market's prices and stocks, the
-/// station's recipes, tier and ownership (fees), both balances, the hold's
-/// load and capacity, and each queue step's recipe and unmade output past
-/// what it owes the steps it feeds. A step's elapsed time is left out: no
+/// craft speed, both balances, the hold's load and capacity, and each queue
+/// step's recipe and unmade output past what it owes the steps it feeds. A step's elapsed time is left out: no
 /// plan reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PartsPlanKey {
@@ -2950,8 +2904,8 @@ fn start_craft(
 }
 
 /// Apply each [`CraftStartCommand`]: plan it again against the live stocks,
-/// take every input out of its stock and the market, pay the fees and the
-/// buys to the docked partner, and push the chain onto the player ship's
+/// take every input out of its stock and the market, pay the buys to the
+/// docked partner, and push the chain onto the player ship's
 /// [`ShipCraftQueue`]; or refuse it with the deny cue. Both Craft buttons
 /// are disabled on the same checks, so a refusal here means the stocks
 /// changed between the draw and the press.
@@ -2968,7 +2922,7 @@ fn start_craft(
 ///
 /// A buy moves its items out of the partner's hold and is reported on the
 /// player ship as a [`ShipInventoryReport::Traded`] Buy, as the Items
-/// view's Buy is; the fee is a [`CreditChangeCauseType::Craft`] change.
+/// view's Buy is.
 pub(crate) fn apply_craft_start_commands(
     mut starts: MessageReader<CraftStartCommand>,
     mut ops: CraftStartOps,
@@ -3141,9 +3095,15 @@ pub(crate) fn section_parts_build<'r>(
         Some((stock, credits))
     })?;
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
+    let inputs = recipes
+        .section_recipe(&offered.base.id)?
+        .inputs
+        .iter()
+        .cloned()
+        .collect();
     Some(parts_build(
         recipes,
-        &offered.base.build.parts,
+        &inputs,
         (
             own,
             stock,
@@ -3157,8 +3117,8 @@ pub(crate) fn section_parts_build<'r>(
 }
 
 /// Take what `plan` takes out of the own stocks of `site` and buy the rest
-/// from its partner, and move the fees and the buys from the player ship's
-/// balance to the partner's.
+/// from its partner, and move the buys from the player ship's balance to the
+/// partner's.
 pub(crate) fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, plan: &CraftPlan) {
     let partner = site.partner;
     for take in &plan.takes {
@@ -3199,16 +3159,6 @@ pub(crate) fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, pl
         let earned =
             credits.0 + u32::try_from(price_cr).expect("plan_craft caps buys at the balance");
         reports.change_credits(&mut credits, earned, CreditChangeCauseType::Trade);
-    }
-    if plan.fee_cr > 0 {
-        let partner = partner.expect("a fee is paid at the docked station");
-        let fee = u32::try_from(plan.fee_cr).expect("plan_craft caps fees at the balance");
-        let (mut credits, mut reports) = ships.credits_mut(site.ship);
-        let paid = credits.0 - fee;
-        reports.change_credits(&mut credits, paid, CreditChangeCauseType::Craft);
-        let (mut credits, mut reports) = ships.credits_mut(partner);
-        let earned = credits.0 + fee;
-        reports.change_credits(&mut credits, earned, CreditChangeCauseType::Craft);
     }
 }
 

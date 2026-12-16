@@ -36,7 +36,7 @@
 //! #           `probe: script complete, exiting`
 //! ```
 //!
-//! With `NOVA_CAPTURE=1` it also shoots `scenarios-picker-<id>.png` per selection
+//! With `NOVA_CAPTURE=1` it also shoots `scenarios-picker-<name>.png` per selection
 //! (staged under `NOVA_CAPTURE_DIR`), so the campaign indentation and the held
 //! split can be EYEBALLED and not just measured.
 
@@ -93,7 +93,7 @@ fn main() -> bevy::app::AppExit {
                 // The base game lists ONE scenario, and the split this rig
                 // measures is only testable across selections - so the second
                 // row is authored here rather than waited for. The example mod
-                // ships `example_arena`, the same row
+                // ships `example/arena`, the same row
                 // `screenshot_scenario_picker` enables it for, and its
                 // description and thumbnail differ from the training range's,
                 // which is exactly the input the pane split must be immune to.
@@ -384,7 +384,7 @@ fn scenarios_autopilot(world: &mut World, _elapsed: f32, _frame: u32) {
             info!("scenarios pane widths: list={list:.1} details={details:.1} after {last}");
             state.pending_measure = None;
             let id = last.trim_start_matches("Scenario Row: ").to_string();
-            let shot = format!("scenarios-picker-{id}.png");
+            let shot = format!("scenarios-picker-{}.png", local_name(&id));
             shoot(world, &shot);
             state.pending_shot = capturing().then_some(shot);
             state.measured.push((last, list, details));
@@ -775,4 +775,9 @@ fn report(world: &mut World, state: &ScenariosAutopilot) {
             );
         }
     }
+}
+
+/// The id without its namespace, so a shot keeps one flat file name.
+fn local_name(id: &str) -> &str {
+    id.rsplit('/').next().unwrap_or(id)
 }

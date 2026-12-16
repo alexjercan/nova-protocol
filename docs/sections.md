@@ -12,27 +12,23 @@ how sections connect and handles damage, disabling, and cascading destruction.
 
 A section is a `SectionConfig { base: BaseSectionConfig, kind: SectionKind }`.
 `BaseSectionConfig` is shared by all kinds: `id`, `name`, `description`,
-`health`, a required `density`, a required `build` recipe, optional `destroy_sound`, optional
+`health`, a required `density`, optional salvage overrides, optional `destroy_sound`, optional
 `collider`, structural `link_points`, `hide_in_editor`, and `damage_effects` -
 the authored list of looks this section wears as it is damaged (see [Damage is
 two readings](#damage-is-two-readings)).
 
-`build` is a `BuildRecipe` (`nova_gameplay::inventory`): `credits` for the
-work, `parts` as a count per `Parts` item id, `strip_yield` in `(0, 1]` and an
-optional `strip_keep`, one item of `parts`. `build` has no serde default, so a
-section without one fails to load. `strip_keep` defaults to `None`, which means
-no minimum: the recipe may give nothing back, and damage may round any part to
-zero. `lint_section_config` refuses a `strip_keep` outside `parts`; content
-lint and the load gate both run it. The load gate also runs that one rule
-(`lint_strip_keep`) on every inline section of a catalog ship or station.
-`lint_section_recipe` (`nova_scenario/src/lint/ship.rs`) refuses an unknown or
-non-Parts item, a zero count, zero credits, a yield outside `(0, 1]`, and a
-recipe whose yielded parts at bid are worth as much as the recipe at ask. The
-merge lint runs it on every catalog section; the authoring walk and
-`check_design_sections` run it on bundle and inline sections. Base rows live
-in `crates/nova_authoring/src/base_content/sections/recipes.rs`.
+`GameRecipes` owns assembly inputs. A `RecipeDesign` with a `Section` output
+names the prototype, takes positive counts of priced parts, and has no
+`duration_secs`. A section without a recipe has no station build or recipe
+salvage. Base rows live in `crates/nova_authoring/src/base_content/sections/recipes.rs`.
 
-A destroyed section drops no canister. Its `BuildRecipe::strip_parts`,
+A section can override the world's `default_strip_yield` with `strip_yield` in
+`(0, 1]`. An optional `strip_keep` sets a one-unit minimum for one assembly
+input before the health share is applied. Lint and load reject an unknown
+kept item, a kept item outside the assembly inputs, a kept item on a section
+without assembly, or a full strip worth at least the input cost.
+
+A destroyed section drops no canister. Its `section_strip_parts_at` at full health,
 `floor(strip_yield * count)` of each part and at least one unit of the
 `strip_keep` part, go into the `ShipSalvage` pool
 (`nova_gameplay::inventory`) of the body it hangs off. `SpaceshipRootMarker`
@@ -69,22 +65,20 @@ The section spawn of an authored ship inserts `ShipDesignSections`
 patched config, live or not. A lost section is a design section with no live
 child of that id.
 
-Section codes (`PDC-1`) are the Hull pane's: it holds one per design section
-id on the ship root (`ShipSectionCodes`, `nova_interface`), live or lost. A
-code holds while its section is lost, after a rebuild and after another
+The Hull pane assigns section codes (`PDC-1`). `ShipSectionCodes` in
+`nova_ship` holds one per design section id on the hull root, live or lost.
+A code holds while its section is lost, after a rebuild and after another
 section leaves the design. A section with no code takes the lowest free index
-of its class. The codes are not saved: a loaded or thawed ship codes its
-design in id order (`ShipDesignSections::class_index`), and a root with no
-design codes its live sections. A job row shows its section's current code.
-The code a repair job or an SOS call stored stays, and its events and report
-show it.
+of its class. A save keeps existing maps by hull and section id, including
+on an inactive hull. Load restores them before the Hull pane labels child
+sections. A fresh hull with no held map still codes its design in id order;
+a root with no design codes its live sections. Ordinary sector retirement
+and thaw still discard held maps.
 
-Known limitation: after a Load or a thaw codes a ship again in id order, a
-code stored before it can name another section's badge. This affects
-`OnRepaired` (`nova_ship`), and the SOS `Rebuilt` report and `OnRebuilt`
-(`nova_world_base`). These crates cannot read
-`ShipSectionCodes` in `nova_interface`, and the codes are not saved. The jobs
-and the SOS chain act by section id, so only the label is wrong.
+A job row shows its section's current code. Repair jobs and SOS calls keep
+the label they recorded for events and reports. After a sector thaw and
+recode, that recorded label can name a different badge. Jobs and SOS still
+act by section id.
 
 `remember_lost_section_binding` copies a lost section's live input binding
 into the root's `input_mapping` before it despawns, so a rebind the player made
@@ -267,38 +261,31 @@ it as a completed dock. See [Save and Load continuity](save-continuity.md).
 
 ### Craft queue
 
-A recipe is content (`Content::Recipe`, `RecipeDesign` in
+A `.nova` recipe projects to a `RecipeDesign` (in
 `nova_gameplay/src/crafting.rs`), merged into `GameRecipes` by id and linted
 against the merged item catalog by `item_pack_faults`
 (`nova_assets/src/items.rs`), which refuses the pack that owns a broken
 recipe, the pack that last priced an item until a recipe pays, and the pack
 of a second recipe for an output another recipe makes
-(`recipe_output_faults`). Every recipe carries a `CraftTierType` (`T1` to
-`T3`, floors 0, 0.25 and 0.5) and a `station_fee_cr`; no recipe is
-station-only. `recipe_tier_faults` refuses a recipe below
-the tier of an input's recipe, `recipe_floor_fault` an ammo recipe
-below the lowest section that fires it, and `research_tree_faults` a
-research node whose threshold is below the floor of a recipe it opens or the
-advancement of a section it opens. The two-sided
-rules refuse the pack that last set either definition. The Craft list (`nova_interface/src/craft.rs`)
-lists only the recipes that run where the ship is (`runs_here`). It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
+(`recipe_output_faults`). Research unlocks both item and section recipes.
+A recipe with no unlocker is available at the start; otherwise any one
+completed unlocker makes it available. The Craft list
+(`nova_interface/src/craft.rs`) lists only recipes that can run where the
+ship is. It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
 against the live stocks (the cargo less what repair jobs hold back, the
 docked station's Storage, the cargo of a docked station the player owns, own
 ships docked with it, then the docked market at its quote), takes every
-input out at Craft, pays the fees and the buys to the docked partner, and
+input out at Craft, pays for bought inputs to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is
 (`RecipeDesign::mode_at`: `Ship` mode first, docked too, for a recipe in
 `ship_recipes`, the ones no node opens and the ones a node the player
-holds opens, at any tier; else `Station` mode where `RecipeDesign::runs_at` passes, the
-docked station's tier, from its `StationAdvancement`, at least the
-recipe's, or a node of its own opening the recipe, read through
+holds opens; else `Station` mode where `RecipeDesign::runs_at` passes,
+using the docked station's own research read through
 `CraftStationAt::new` with no grant. The player's `PlayerResearch` adds no
 recipe here, even at a station the player owns: only owned-station
-Production (`make_fault` and the Production rows) passes it as the grant. A
-recipe in `Station` mode pays its `station_fee_cr` (`RecipeDesign::fee_in`),
-none at a station the player owns. Each step keeps its `CraftModeType`; a
+Production (`make_fault` and the Production rows) passes it as the grant. Each step keeps its `CraftModeType`; a
 `Ship` step whose recipe leaves `ship_recipes` waits, and Load refuses one,
 while a `Station` step of a recipe the player now holds still waits for a
 station), one step per recipe in the chain, child steps
@@ -321,7 +308,7 @@ while the ship has no dock at a living station that crafts its recipe
 dock, so a waiting step resumes. The step the player asked for writes one
 `CraftJobEnded`; `CraftJobCancelRequest` names a top step, removes it and
 every step that feeds it, keeps finished batches and refunds the items they
-hold, not the fees. The queue is saved as is on
+hold. The queue is saved as is on
 the ship's frozen state; a save is refused when its queue fails
 `ShipCraftQueue::faults` (`check_saved_jobs`). Every hull runs its queue,
 ship or station: its craft site (`CraftStations::site`) is the station it is
@@ -605,7 +592,7 @@ cannot hold; the other two tag the button. A held strip reads `Cargo full`
 on the Total row, with the section's need and the room free now as its
 hover.
 The plan sums each live section's `StripTarget::parts`
-(`BuildRecipe::strip_parts_at`: `floor(count * strip_yield * health share)`
+(`section_strip_parts_at`: `floor(count * strip_yield * health share)`
 per part, and `floor(max(count * strip_yield, 1) * health share)` for the
 `strip_keep` part) and its `strip_duration_secs`: `STRIP_SECS_PER_PART` (1 s) per
 recipe part, at least `STRIP_MIN_SECS` (3 s). A small cargo space is no refusal:
@@ -678,17 +665,18 @@ prior removals stay.
 
 Refurbish restores the minimum working fit, not a factory hull. A ship
 needs a controller and enough thrust. A station needs a controller and
-serviceable berths. Missing required sections use their build parts;
-needed patches use plates. A ship is charged at least
-`REFURBISHMENT_SHIP_MIN_UNITS` (10) item units: when its real patches and
-replacements come to fewer, the plan adds one part at a time from
-`REFURBISHMENT_SHIP_BASKET` (Frame, Panel, Mechanism, Nozzle, then
-again) until it reaches 10. An intact ship pays 3 Frame, 3 Panel, 2
-Mechanism and 2 Nozzle. A larger repair is charged as it is. An intact
-station takes one Frame (`REFURBISHMENT_STATION_PART`) to commission; a
-station with real work pays that work alone. Every added part is a T1
-part a ship crafts from ore, and lint refuses a base catalog without a
-recipe for it. The plan ranks candidate fits by the reference price of
+serviceable berths. Missing required sections use the inputs of their
+section recipe; needed patches use plates. The `.nova` `consts
+refurbishment` declaration in `assets/base/repairs/base.nova` names the
+commissioning parts; a world without one offers no refurbishment. A ship
+is charged at least `ship_min_units` (10) item units: when its real
+patches and replacements come to fewer, the plan adds one part at a time
+from `ship_basket` (Frame, Panel, Mechanism, Nozzle, then again) until it
+reaches 10. An intact ship pays 3 Frame, 3 Panel, 2 Mechanism and 2
+Nozzle. A larger repair is charged as it is. An intact station takes one
+`station_part` (Frame) to commission; a station with real work pays that
+work alone. Lint and load refuse a commissioning part that is not an item
+a recipe makes. The plan ranks candidate fits by the reference price of
 this whole debit. Unneeded damage, missing weapons, cargo, credits, and
 salvage history stay. The hull keeps its id and ports and drops its
 faction identity.
@@ -855,21 +843,11 @@ The refit site (`StationSite`, `nova_interface/src/hull/rebuild.rs`) is the
 living station the controlled root is docked at, or the root itself while
 it is an owned, living station. Place, the Catalogue rows, the Q pick and
 a section's part preparation share one gate, `SectionFitting`
-(`nova_gameplay`): the player's exact blueprints,
-`GameResearchTree::sections` over `PlayerResearch::held` (start role grants
-included), each with its section tier (`GameResearchTree::section_tier`: the
-opening node's `tier`, the higher of the two for `UnlockSectionWith`; Dart is
-T3 although its authored `advancement` is T2), and the site's fitting tier:
-`PlayerResearch::tier` (the highest `ResearchTier` marker held) alone at an
-owned site, else the station's native tier alone
-(`CraftTierType::at_advancement`). `plan_section_add` refuses
-`Blueprint(NotResearched)` (`NO BLUEPRINT`) or `Blueprint(AboveTier)`
-(`NEEDS T2 REFIT`) after the Refit check and before `NoDrive`. A Catalogue
-row of an above-tier blueprint is Unavailable: it arms no Place and queues no
-part preparation. `StationSite` caches the fitting per system, keyed on the
-site, its native tier, its ownership and the change ticks of the tree and
-`PlayerResearch`. A Refit site with no `StationAdvancement`, tree or
-`PlayerResearch` panics. Rebuild still reads the station's `StationBuilds`.
+(`nova_gameplay`): a section has a blueprint only if it has an assembly
+recipe and the player holds any required unlocker. `plan_section_add`
+refuses `Blueprint(NotResearched)` (`NO BLUEPRINT`) after the Refit check.
+`StationSite` caches the fitting against the research tree, player research,
+and recipe catalogs. Rebuild still reads the station's `StationBuilds`.
 At another hull's site the parts come from the hull's cargo first and the
 rest are bought from the station; the price goes to the station. A station
 at its own site pays from its own books: parts from its cargo, the recipe's
@@ -1031,9 +1009,9 @@ runtime counts a civilization's stations.
 | `Hull`       | Passive structure/armor. Just a `render_mesh`. |
 | `Thruster`   | Forward thrust (`magnitude`); drives the exhaust visual. |
 | `Controller` | Attitude controller (`steering_lag`, `max_torque`); lag derives the internal PD gains, torque feeds the hull's attitude envelope (see below). Attitude hardware only - what a ship is PERMITTED to do is `ShipCapabilities` on its root. A ship needs one to be steerable; several SHARE one attitude loop. |
-| `Turret`     | Aims and fires bullets. An authored joint tree (hinges + muzzles, each joint with its own `offset`/`axis`/`speed`/limits/`render_mesh`), section-wide `muzzle_speed` + authored `bullet_damage` + `bullet_kind`, per-muzzle `fire_rate`, optional `ammunition: Limited(n)` drawing `PdcRound` on reload. |
-| `Torpedo`    | Torpedo bay. Fires guided torpedoes of an authored `torpedo_type` (name, tint, `max_speed`, `weave_angle`, `weave_rate`) that detonate an Explosive area blast (`blast_radius`, `blast_damage`), optional `ammunition: Limited(n)` drawing `Torpedo` on reload. The TYPE is the run-in - how fast and how evasively; everything else on the config is the tube. |
-| `Railgun`    | Spinal lance. No traverse: the HULL aims it down `muzzle_offset`. Tapping the trigger commits, the bolt walks the bore for `charge_seconds`, and the shot leaves whether or not the nose is still on the target. The slug deals `slug_damage` to every layer it rakes; `slug_power` and not a layer count bounds it, optional `rake_radius` spends that budget on a wider corridor instead of unused depth, `slug_speed` x `slug_lifetime` is the reach, and `recoil_impulse` lands at the muzzle point so an off-axis mount yaws the ship. Usually `ammunition: Limited(1)` with a long `reload` drawing `RailSlug`. |
+| `Turret`     | Aims and fires bullets. An authored joint tree (hinges + muzzles, each joint with its own `offset`/`axis`/`speed`/limits/`render_mesh`), section-wide `muzzle_speed` + authored `bullet_damage` + `bullet_kind`, per-muzzle `fire_rate`, optional `ammunition: Limited(n)` drawing the authored `ammo` item on reload. |
+| `Torpedo`    | Torpedo bay. Fires guided torpedoes of an authored `torpedo_type` (name, tint, `max_speed`, `weave_angle`, `weave_rate`) that detonate an Explosive area blast (`blast_radius`, `blast_damage`), optional `ammunition: Limited(n)` drawing the authored `ammo` item on reload. The TYPE is the run-in - how fast and how evasively; everything else on the config is the tube. |
+| `Railgun`    | Spinal lance. No traverse: the HULL aims it down `muzzle_offset`. Tapping the trigger commits, the bolt walks the bore for `charge_seconds`, and the shot leaves whether or not the nose is still on the target. The slug deals `slug_damage` to every layer it rakes; `slug_power` and not a layer count bounds it, optional `rake_radius` spends that budget on a wider corridor instead of unused depth, `slug_speed` x `slug_lifetime` is the reach, and `recoil_impulse` lands at the muzzle point so an off-axis mount yaws the ship. Usually `ammunition: Limited(1)` with a long `reload` drawing the authored `ammo` item. |
 | `Docking`    | Docking port. A cylindrical, rotationally symmetric collar that holds this hull to another one. `capture_distance`, `capture_angle` and the two relative-speed ceilings are the envelope a `DOCK` is graded against; the sleeve that reaches across once the dock holds is an animation track, not a collider (see [below](#docking-ports-and-what-holds-a-pair-together)). |
 | `CargoIntake` | Cargo intake. Takes the whole items of a `CargoCanister` that fit the cargo's free mass into the ship's `ShipInventory`, in item id order (`CargoCanister::take_fitting`), and leaves the rest in the same canister with the same `CargoCanisterRuntimeId`; and drops the Inventory pane's jettisons from a `CargoIntakeEjectionQueue`, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian `Sensor` trigger, `aperture_width` by `aperture_height` by `capture_gap` deep, in front of the `Cuboid` collider's -Z face: not a child collider, since hulls have no collision layer of their own and a sensor in the ship's compound would join it for mass, bullets, locks and overlap reads. A canister centre in front of the face within `pull_range` of its centre is in reach (`in_pull_reach`); one in reach with at least one item that fits the cargo's free mass, and not jettisoned, opens the door (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; `eject_speed` sets a drop; the `IntakeDoor` track gates the drop only: `pull_canisters_to_intakes`, chained after `run_cargo_intakes` and before the avian step, steers the `LinearVelocity` of each canister in reach that `fits_any` the cargo, door open or not, (after this tick's takes) toward the intake's point velocity plus `pull_speed` at the trigger centre, slowed to stop there, changing it by at most `CARGO_BEAM_ACCELERATION` (4 m/s2) a second (nearest face wins, then lower intake entity); a canister the ship outruns lags out of reach and is let go. A pulled canister is on `CARGO_BEAM_LAYER`, which only the triggers share, so it passes through hulls and pushes none; every other canister is on the default layer. A jettisoned canister carries `CargoCanisterJettisoned` (saved as `FrozenCanister.jettisoned`) and is not pulled until it is out of every intake's `pull_range`. The door, drop and take trigger events that `ship_audio/machinery.rs` voices (`cargo_intake_section.rs`). |
 | `Mining` | Mining emitter. Each emitter deploys on its own key: a player ship's `input_mapping` entry for the section becomes a `SpaceshipMiningInputBinding` rig that sets that section's `MiningSectionHeld` (`input/player/weapons.rs`), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, `drive_mining_emitters` opens the `StowDoors` track, then extends the `StowLift` tip; on release the tip goes in before the doors shut (`mining_section.rs`). Each change of the doors' target triggers `MiningDoorsMoved`, and `ship_audio` plays the authored `door_open_sound` or `door_close_sound` at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every `pulse_interval_seconds`. A pulse casts a ray from its collider's -Z face against asteroid colliders within `reach` without a travel lock, picks the nearest hit (including barren rock), and carves `carve_radius_cells` there if it holds ore. Other bodies do not occlude this asteroid-only ray. Ore is paid per newly emptied corner after the remesh, then leaves the rock as canisters one at a time. A passed pulse plays the authored `pulse_sound` at the hit and, in a rendered app, flares the additive beam shader (`assets/shaders/mining_beam.wesl`) and throws a fixed spark burst. A refusal is a `MiningPulse` with a `MiningRefusalType`, plays the authored `refusal_sound` once at the emitter face and changes nothing (`nova_scenario/src/mining.rs`). |
@@ -1048,13 +1026,14 @@ Every base prototype is GENERIC and authored under
 `crates/nova_authoring/src/base_content/sections/`, one module per family
 (`hull`, `controller`, `thruster`, `turret`, `torpedo_bay`, `railgun`,
 `docking_port`, `cargo_intake`, `mining_beam`); a mod that brings modelled craft declares their parts itself. The explicit `section_catalog()` is
-generated into `assets/base/sections/base.content.ron` by `content -- gen` and
-merged into the resource by
-`crates/nova_assets/src/merge.rs`. The outer-skin cladding is not a prototype at
+generated by `content -- gen` into `assets/base/sections/base.nova`
+(gameplay) and `assets/base/sections/base.content.ron`
+(`SectionPresentation`), and `crates/nova_assets/src/merge.rs` composes the
+two into the resource. The outer-skin cladding is not a prototype at
 all: a ship's skin is DERIVED from the structure it wraps by `nova_ship`'s
 `shell_skin` ([below](#the-derived-skin)), so no id names a plate. Look a
 section up with
-`sections.get_section("basic_thruster_section")`.
+`sections.get_section("base/basic_thruster_section")`.
 
 ### The attitude envelope, and how controllers stack into it
 
@@ -1353,9 +1332,9 @@ DOCKING`, `<NAME> DOCK OCCUPIED`) while the travel lock is on it; the HUD
 posts it once as a notice (`hud_notice`), not on the speed chip, and the DOCK
 chip draws dim. A ship's refusal stays the dark chip.
 
-**The kept port.** Every station design names one docking section as
-`kept_port` (lint refuses a name that is no Docking section); the spawn and
-the thaw put it on the root as `StationKeptPort`. While the player's ship is
+**The kept port.** The spawn reserves the first Docking section in the
+resolved hull as `StationKeptPort`. Freeze and thaw preserve that runtime
+reservation. While the player's ship is
 not docked at the station, no AI ship that is not a hull parked there takes
 it: `DockAdmission` leaves it out of the free count,
 and the request (`on_docking_connection_request`) refuses an AI ship whose
@@ -1521,11 +1500,17 @@ hull's cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. `lootable: true` permits Take while docked even when
 the ship was not neutralized; `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a
-`Prototype` naming a catalog design by id with this spawn's own
-`section_patches` over it. The design carries the
-`integrity` (the optional `collapse_threshold`, below), the `presentation` (the
-[derived cladding](#the-derived-skin), the style and the cockpit voice) and a
-list of `SpaceshipSectionConfig`, each placing one section at a `position` +
+`Prototype` naming a catalog design by id and this spawn's own
+`section_patches` over it. The design holds the cockpit `voice`. Its
+`warn_hull_fraction` is required; any cue not named is silent. A dependent
+mod's `ShipPresentation` replaces the whole voice, not just the cues it names.
+The ship or station spawn owns its `look`. In a typed spawn use
+`look = { style = "base/industrial" }`; in `spawn_ship` or `spawn_station`
+use `style = base/industrial`. When omitted, the hull has undressed cladding
+and no decoration. A generated spawn can also name a faction palette. Saves
+keep the look and voice with the hull.
+
+The design lists `SpaceshipSectionConfig`, each placing a section at a `position` +
 `rotation` relative to the ship root. That `position` is the one authored vector
 that is not a distance: it is a BUILD-GRID CELL, so it stays a bare `Vec3` of
 engine world units and sections stack by whole cells of 10 m. It comes with a
@@ -1547,7 +1532,7 @@ each carry their own health.
 
 See the block ship builders under
 `crates/nova_authoring/src/base_content/ships/` for complete generated examples,
-and `webmods/the-ledger/ledger_ships.content.ron` for hand-authored ships built
+and `webmods/the-ledger/ledger_ships.nova` for hand-authored ships built
 out of modelled parts a mod brings with it.
 The editor (`crates/nova_editor`) assembles ships interactively using
 `preview_section`, which has no health or rigid body and never enters the
@@ -1573,7 +1558,7 @@ A project section reaches `GameSections` for the session through
 
 ### The derived skin
 
-`skin: true` on a ship's hull asks the game to CLAD it. Nothing authors a plate:
+The game derives cladding for ships and stations. Nothing authors a plate:
 `spawn_ship_skin` (`sections/shell_skin.rs`) reads the finished section batch on
 the same `Added<SectionLinkPoints>` edge the integrity graph is built off,
 buckets the sections into cells (the lattice is read off the sections, so a hull
@@ -1589,13 +1574,7 @@ in a point: its top is a level plateau cut down by straight chamfers, and a
 staircase of cubes is clad as one ramp. The same structure always gives the
 same skin.
 
-- The skin clads only a face that carries an open socket. A socket authored
-  `skin: Bare` (`LinkPointSkinType`, `sections/link_points.rs`) is a DEAD END:
-  it mates, places and joins the integrity graph like any socket, but
-  `read_cells` drops it from the `SkinStructure`, so its open face gets no
-  plate and no greeble, and the skin beside it does not climb it. The truss
-  and the solar panel author both of their sockets `Bare`, so a spoke end and
-  a wing tip stop clean. Omitted means `Clad`.
+- The skin clads open socket faces, except where an exit keeps the space clear.
 - A plate is a `SectionFixture` (`sections/fixture.rs`): `Collider`, `Health`,
   density and `HealthIsolated`, but no `SectionMarker`. So it never joins the
   integrity graph, never counts toward the ship's health, never wears a
@@ -1696,7 +1675,7 @@ A `ShipStyleConfig` (`sections/skin_style.rs`) is CONTENT resolved by id out of
 carries a `StylePalette` - a `SurfaceFinish` for the plate `top` and one for its
 `wall`, the hidden floor keeping an engine finish - a list of decoration
 fixtures, each with a model `AssetRef`, a health and a collider, and the
-`greeble_rules` that place them. The mod merge routes `Content::Style` into
+`greeble_rules` that place them. The mod merge routes `RonAssetType::Style` into
 `GameStyles` with the same last-wins overlay every other kind gets, so a mod
 restyles a base look by declaring its id. Physics density is not authored:
 every piece stands at `DECOR_DENSITY`, the same as the cladding it sits on.
@@ -1709,10 +1688,9 @@ terms and a `max_count`. `ShipStyleConfig::compile_greebles` checks the rules
 and resolves each fixture id once; a fixture whose collider is wider than one
 cell across the plate (`x` or `z` above 1) does not compile, because no plate
 can seat it. A rule set that does not compile is an Error
-at `content lint`, and the merge drops the style with an `error!`. A design
-that names a style the catalog lacks is an Error at `content lint`, and
-`ShipStyle::resolve` panics on it at spawn. A style with no greebles places
-no decoration.
+at `content lint`, and the merge drops the style with an `error!`. Lint and
+load reject a ship or station spawn that names a style the catalog lacks.
+A style with no greebles places no decoration.
 
 The solve has three parts, each in its own module:
 
@@ -2010,8 +1988,8 @@ they only fit the craft they were cut from.
 `box_link_points(size)` is the general face-socket helper
 (`unit_cube_link_points` is `box_link_points(Vec3::ONE)`). A part authored at its
 own size mates against a part of any other size, because the sockets meet face to
-face and the roll comes from the axis alone; `pdc_kinetic_turret_section` (and
-its `pdc_pierce_turret_section` twin, the same gun with a different round) is the
+face and the roll comes from the axis alone; `base/pdc_kinetic_turret_section` (and
+its `base/pdc_pierce_turret_section` twin, the same gun with a different round) is the
 shipped example - one compact mount that fits every hull, replacing ten per-craft
 copies of the same gun.
 
@@ -2051,8 +2029,9 @@ Damage flow:
    reading 100/100) and would make any fraction of it rebound. It is a running
    maximum rather than a set-once pin because a ship's sections can land across
    several frames.
-5. At or below its `StructuralCollapseThreshold` (`collapse_threshold` on the ship,
-   default 0.05) the root gets `StructuralCollapseMarker` and the ship starts
+5. At or below its `StructuralCollapseThreshold` (the engine default 0.05 on a
+   ship, `STATION_COLLAPSE_THRESHOLD` 0.5 on a station; a scenario breaks a
+   hull earlier with an `OnDamage` handler on `hp_fraction`) the root gets `StructuralCollapseMarker` and the ship starts
    TEARING ITSELF APART, rather than dying on the spot: `cascade_structural_collapse`
    disables every section still standing and hands them to steps 2 and 3 above.
    The extremities are leaves, so they go first and burst their debris; the
@@ -2435,8 +2414,7 @@ per contact. A symmetric rule - ram damage - wants both.
   magazine, from the turret/torpedo/railgun config's
   `reload: ReloadConfig::Batch(SectionReloadConfig { delay, amount })`
   (`Disabled` is the default). Seeded with the weapon's ammunition item id
-  (`PdcRound` for a turret regardless of mount damage type, `RailSlug` for a
-  railgun, `Torpedo` for a torpedo bay regardless of bay type). Every
+  (the weapon config's required `ammo` item ID). Every
   successful shot resets progress; every completed quiet delay moves
   `min(missing, amount, parent ShipInventory's count of that item)` from the
   parent ship's `ShipInventory` into the magazine - rounds and items change
@@ -2540,7 +2518,7 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_interface/src/deals/station_buy.rs`; proof:
   `examples/systems/system_station_own.rs`.
 - Hull strip: `plan_hull_strip`, `plan_strip_step`, `StripRecovery`,
-  `strip_duration_secs`, `BuildRecipe::strip_parts_at` -
+  `strip_duration_secs`, `section_strip_parts_at` -
   `crates/nova_gameplay/src/inventory.rs`;
   `HullStripJob`, `next_strip_section`, `SectionStripRequest`,
   `strip_section` - `crates/nova_ship/src/sections/section_strip.rs`; the

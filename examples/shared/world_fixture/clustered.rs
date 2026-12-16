@@ -54,6 +54,7 @@ use std::sync::Arc;
 use bevy::prelude::Vec3;
 use nova_protocol::prelude::*;
 use nova_world::prelude::*;
+use nova_world_base::test_support::fixture_cargo_slots;
 
 use super::environment::{Environment, EnvironmentFields};
 
@@ -143,7 +144,7 @@ const ROCK_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
 ///
 /// Its rocks and worlds are the shipped content named in this module, so
 /// there is no list a caller could leave empty or fill with an unknown id.
-/// Its hulls are laid out by the base game's [`plan_ship`] from `parts`, the
+/// Its hulls are laid out by the fixture ship planner from `parts`, the
 /// ship parts of the loaded catalog.
 #[derive(Clone, Debug)]
 pub struct ClusteredWorld {
@@ -272,7 +273,7 @@ pub enum ClusterBody {
         /// Its draw for a secondary civilization, in `[0, 1)`.
         lineage: f32,
     },
-    /// A hull the cell owns, laid out by [`plan_ship`]. Only a cell's own
+    /// A hull the cell owns, laid out by the fixture ship planner. Only a cell's own
     /// bodies carry one.
     Ship(Box<PlannedShip>),
 }
@@ -468,6 +469,7 @@ impl CellPlan {
             match &planned.body {
                 ClusterBody::Rock { radius, kind } => manifest.asteroids.push(SectorAsteroid {
                     config: AsteroidConfig {
+                        design: AsteroidDesignId(format!("base/{}", kind)),
                         radius: *radius,
                         initial_velocity: MetersPerSecond3::ZERO,
                         texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
@@ -913,7 +915,7 @@ fn halo_nodes(coord: SectorCoord, edge: Meters) -> Vec<[i32; 3]> {
 ///
 /// Whatever the environment refuses, [`SectorFault::InvalidGeometry`] for a
 /// body with no finite position, [`SectorFault::Generation`] for a parent
-/// that could not be placed, and whatever [`plan_ship`] refuses for an owned
+/// that could not be placed, and whatever the fixture ship planner refuses for an owned
 /// hull.
 pub fn plan_cell(
     fields: &EnvironmentFields,
@@ -924,6 +926,8 @@ pub fn plan_cell(
     let coord = input.coord;
     let edge = input.geometry.sector_edge;
     let civilizations = CivilizationField::new(input.seed);
+    let cargo = GameCargoTables::new(nova_authoring::generation::build_cargo());
+    let fixture_cargo = fixture_cargo_slots();
     let mut groups = Vec::new();
     let mut parents = Vec::new();
     let mut members = Vec::new();
@@ -958,9 +962,10 @@ pub fn plan_cell(
             };
             if let ClusterBody::Hull { yaw, lineage } = member.body {
                 let member_id = member.id.to_string();
-                let ship = plan_ship(
+                let ship = fixture_cargo.plan_ship(
                     parts,
                     items,
+                    &cargo,
                     &civilizations,
                     input.seed,
                     HullSlot {

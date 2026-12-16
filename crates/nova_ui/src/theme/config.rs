@@ -1,4 +1,4 @@
-//! The authored UI-theme format: the serde types a `Content::UiTheme` item
+//! The authored UI-theme format: the serde types a `RonAssetType::UiTheme` item
 //! carries.
 //!
 //! A theme is DATA - a palette of named colour variables, three metrics, and a

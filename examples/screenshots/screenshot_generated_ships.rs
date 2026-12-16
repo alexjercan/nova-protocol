@@ -66,6 +66,7 @@ fn main() -> bevy::app::AppExit {
         &packs,
         &nova_authoring::generation::build_palettes(),
         &nova_authoring::lint_walk::repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| {
         panic!(
@@ -84,18 +85,18 @@ fn main() -> bevy::app::AppExit {
 
     // One stand per role, keeping the armored one's exact request for the wreck.
     let mut clearances = Vec::new();
-    let mut designs: Vec<(String, ShipDesign)> = Vec::new();
+    let mut designs: Vec<(String, ShipLayout)> = Vec::new();
     let mut armored_request = None;
     let mut armored_sections = 0;
     for role in ShipRoleType::ALL {
-        let advancement = highest_eligible_advancement(&snapshot, civilization, role);
+        let advancement = highest_eligible_advancement(&snapshot, role);
         let (request, layout) = first_hull_layout(&snapshot, civilization, role, advancement);
         if role == ShipRoleType::Armored {
             armored_request = Some(request);
             armored_sections = layout.design.sections.len();
         }
         clearances.push(layout.clearance.to_engine());
-        designs.push((role.label().to_string(), layout.design));
+        designs.push((role.label().to_string(), layout));
     }
     let armored_request = armored_request.expect("ShipRoleType::ALL carries Armored");
 
@@ -111,18 +112,19 @@ fn main() -> bevy::app::AppExit {
         wreck_sections,
     );
     clearances.push(wreck_layout.clearance.to_engine());
-    designs.push((WRECK_NAME.to_string(), wreck_layout.design));
+    designs.push((WRECK_NAME.to_string(), wreck_layout));
 
     let positions = stand_positions(&clearances);
     let mut ships: Vec<LineupShip> = designs
         .into_iter()
         .zip(&positions)
-        .map(|((name, design), position)| LineupShip {
+        .map(|((name, layout), position)| LineupShip {
             name,
             position: *position,
             config: SpaceshipConfig {
                 controller: SpaceshipController::None,
-                design: ShipDesignSource::Inline(design),
+                design: ShipDesignSource::Inline(layout.design),
+                look: layout.look,
                 ..default()
             },
         })
@@ -176,25 +178,15 @@ fn main() -> bevy::app::AppExit {
 }
 
 /// The highest advancement at which the snapshot serves `role` for
-/// `civilization`: full advancement if eligible there, else the highest step
-/// of [`ADVANCEMENT_STEPS`] below it that is. Panics when none serves the
-/// role.
-fn highest_eligible_advancement(
-    snapshot: &ShipPartSnapshot,
-    civilization: CivilizationId,
-    role: ShipRoleType,
-) -> f32 {
-    if snapshot.eligible_roles(civilization, 1.0).contains(&role) {
+/// the available parts. Panics when no advancement step serves the role.
+fn highest_eligible_advancement(snapshot: &ShipPartSnapshot, role: ShipRoleType) -> f32 {
+    if snapshot.eligible_roles(1.0).contains(&role) {
         return 1.0;
     }
     (0..ADVANCEMENT_STEPS)
         .rev()
         .map(|step| step as f32 / ADVANCEMENT_STEPS as f32)
-        .find(|advancement| {
-            snapshot
-                .eligible_roles(civilization, *advancement)
-                .contains(&role)
-        })
+        .find(|advancement| snapshot.eligible_roles(*advancement).contains(&role))
         .unwrap_or_else(|| {
             panic!(
                 "screenshot_generated_ships: the base snapshot serves no {} at any advancement",
@@ -353,7 +345,13 @@ fn build_scenario(
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         )
     };
-    let errors = lint_errors(&scenario, sections, &GameItems::default(), styles);
+    let errors = lint_errors(
+        &scenario,
+        sections,
+        &GameItems::default(),
+        styles,
+        &KnownAsteroidDesigns::default(),
+    );
     assert!(
         errors.is_empty(),
         "screenshot_generated_ships: a posed ship is content the game would refuse:\n  {}",

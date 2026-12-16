@@ -122,7 +122,7 @@ fn cancel_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
                 input_mapping: BTreeMap::new(),
             }),
             allegiance: None,
-            design: ShipDesignSource::Inline(kit::catalog_ship(ships, "interceptor")),
+            design: ShipDesignSource::Inline(kit::catalog_ship(ships, "base/interceptor")),
             ..default()
         }),
     };

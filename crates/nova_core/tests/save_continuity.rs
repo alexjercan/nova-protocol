@@ -48,12 +48,12 @@ use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameConsumables,
-    GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree, GameStates,
-    GameTradeProfiles, GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs,
-    OwnedStationMarker, PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker,
-    ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
+    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameCargoTables,
+    GameEncounters, GameItems, GameMode, GameNovaWorld, GameRecipes, GameResearchTree, GameStates,
+    GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker,
+    PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
+    ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAssignment, StationMarker, StationVisits,
 };
 use nova_hud::prelude::{
     hud_notice_lines, HudNotice, HudNoticeLineType, HudNoticeText, HudNoticeType,
@@ -67,8 +67,8 @@ use nova_interface::{
 };
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{
-    AsteroidBody, GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockRefresh,
-    StationBerth, StationBerthType,
+    AsteroidBody, GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, RockDesigns,
+    RockRefresh, StationBerth, StationBerthType,
 };
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
@@ -98,7 +98,7 @@ const STEP: Duration = Duration::from_micros(15_625);
 
 /// The world seed and the role the New Game starts.
 const SEED: u32 = 42;
-const ROLE: &str = "bounty_hunter";
+const ROLE: &str = "base/bounty_hunter";
 
 /// Fixed frames played after the save before the two branches are compared.
 const PLAY_AFTER: u32 = 240;
@@ -249,10 +249,10 @@ fn new_game_as(app: &mut App, worlds: &Path, seed: u32, role: &str) {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStyles>(),
         world.resource::<GameItems>(),
-        world.resource::<GameConsumables>(),
         world.resource::<GameRecipes>(),
         world.resource::<GameResearchTree>(),
-        world.resource::<GameTradeProfiles>(),
+        world.resource::<GameCargoTables>(),
+        world.resource::<RockDesigns>(),
         WorldExtentType::Unbounded,
     )
     .expect("the base content builds the generator");
@@ -285,6 +285,15 @@ fn hand_off_to_play(app: &mut App) {
 /// Load the world `slug` under `worlds` exactly as the Load screen does
 /// (`nova_menu::load_screen::poll_world_open`).
 fn load_game(app: &mut App, worlds: &Path, slug: &str) {
+    load_game_with(app, worlds, slug, |_| {});
+}
+
+fn load_game_with(
+    app: &mut App,
+    worlds: &Path,
+    slug: &str,
+    modify: impl FnOnce(&mut nova_world_base::prelude::WorldSaveState),
+) {
     let world = app.world();
     let opened = open_world(
         worlds,
@@ -292,17 +301,17 @@ fn load_game(app: &mut App, worlds: &Path, slug: &str) {
         world.resource::<LoadedSectionPacks>(),
         world.resource::<GameStartRoles>(),
         world.resource::<GameItems>(),
-        &RegisteredScenarios::from(world.resource::<GameScenarios>()),
+        &RegisteredScenarios::of(world),
         world.resource::<GameShipDesigns>(),
-        world.resource::<GameTradeProfiles>(),
         world.resource::<GameRecipes>(),
-        world.resource::<GameConsumables>(),
+        world.resource::<GameNovaWorld>().item_use_rules(),
         world.resource::<GameEncounters>(),
         world.resource::<GameResearchTree>(),
     );
-    let (folder, lock, header, state) = opened.unwrap_or_else(|refusal| {
+    let (folder, lock, header, mut state) = opened.unwrap_or_else(|refusal| {
         panic!("the saved world opens: {refusal}");
     });
+    modify(&mut state);
     resume_world(app.world_mut(), folder, lock, &header, state);
     hand_off_to_play(app);
 }
@@ -429,7 +438,7 @@ fn stage_interface(app: &mut App) {
         .expect("the start board's job is held")
         .id
         .clone();
-    let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
+    let plate: ItemDesignId = "base/HullPlate".into();
     let met = app
         .world()
         .resource::<CivilizationRelations>()
@@ -1351,12 +1360,10 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_ship::prelude::GameSections,
         GameItems,
         GameRecipes,
-        GameConsumables,
         GameEncounters,
         GameResearchTree,
-        GameTradeProfiles,
+        GameCargoTables,
         nova_gameplay::prelude::GameObjectives,
-        nova_gameplay::prelude::GamePriceTable,
         LoadedSectionPacks,
         // Settings and the app shell around the world.
         nova_input::prelude::InputBindings,
@@ -1611,7 +1618,7 @@ fn research_command(app: &mut App, command: ResearchCommand) {
 /// keep a whole unit across the Cancel and bank part of the next; the first
 /// save lands at about 31 s ([`STATION_SAVES`]).
 fn queue_research(app: &mut App, start: Entity) {
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
     let held = research_books(app).held();
     let tree = app.world().resource::<GameResearchTree>();
     let ready: Vec<(ResearchNodeDesignId, f32)> = tree
@@ -1619,9 +1626,10 @@ fn queue_research(app: &mut App, start: Entity) {
         .filter(|node| {
             !held.contains(&node.id)
                 && node.needs.iter().all(|need| held.contains(need))
-                && node.packs.keys().all(|item| *item == pack)
+                && node.costs.len() == 1
+                && node.costs[0].item == pack
         })
-        .map(|node| (node.id.clone(), node.unit_secs))
+        .map(|node| (node.id.clone(), node.costs[0].duration_secs))
         .take(3)
         .collect();
     assert_eq!(ready.len(), 3, "the player is ready for three nodes");
@@ -1645,13 +1653,18 @@ fn queue_research(app: &mut App, start: Entity) {
     let ran = play_seconds(app) + RESEARCH_RUN_UNITS * unit;
     play_to(app, ran);
     let PlayerResearch {
-        units,
-        banked_seconds: banked,
+        progress,
+        head_banked,
         ..
     } = research_books(app);
+    let banked = head_banked.get(&pack).copied().unwrap_or(0.0);
+    let ran_units = progress
+        .get(&nodes[0])
+        .and_then(|lines| lines.get(&pack))
+        .copied();
     assert!(
-        units.get(&nodes[0]) == Some(&1) && banked > 0.0 && banked < unit,
-        "the head runs one whole unit and banks part of the next: {units:?}, {banked}"
+        ran_units == Some(1) && banked > 0.0 && banked < unit,
+        "the head runs one whole unit and banks part of the next: {progress:?}, {banked}"
     );
     research_command(
         app,
@@ -1660,7 +1673,11 @@ fn queue_research(app: &mut App, start: Entity) {
             to: ResearchMoveType::First,
         },
     );
-    let moved = research_books(app).banked_seconds;
+    let moved = research_books(app)
+        .head_banked
+        .get(&pack)
+        .copied()
+        .unwrap_or(0.0);
     assert!(
         moved < banked,
         "a head change drops the banked time: {moved} after {banked}"
@@ -1671,10 +1688,12 @@ fn queue_research(app: &mut App, start: Entity) {
             node: nodes[0].clone(),
         },
     );
-    let PlayerResearch { queue, units, .. } = research_books(app);
+    let PlayerResearch {
+        queue, progress, ..
+    } = research_books(app);
     assert_eq!(queue, [nodes[2].clone(), nodes[1].clone()]);
     assert_eq!(
-        units.get(&nodes[0]),
+        progress.get(&nodes[0]).and_then(|lines| lines.get(&pack)),
         Some(&1),
         "Cancel keeps the unit the old head ran"
     );
@@ -2201,6 +2220,35 @@ fn assert_docked_match(
 }
 
 #[test]
+fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
+    use nova_world_base::prelude::WorldResumeRefused;
+
+    let root = tempfile::tempdir().unwrap();
+    let mut a = boot();
+    new_game(&mut a, root.path());
+    update_until(&mut a, "the armed world and its board", |app| {
+        armed(app) && player(app).is_some() && start_board_posted(app)
+    });
+    play_to(&mut a, 4.0);
+    pause(&mut a, true);
+    let saved_at = leave_save(&mut a);
+    drop(a);
+
+    let mut b = boot();
+    load_game_with(&mut b, root.path(), "continuity", |state| {
+        // The serialized fields are well formed. Coverage is only knowable
+        // once the live geometry and its child paths have been rebuilt.
+        assert!(state.collider_queries.rows.pop().is_some());
+    });
+    update_until(&mut b, "the incomplete checkpoint refusal", |app| {
+        app.world().contains_resource::<WorldResumeRefused>()
+    });
+    let refusal = b.world().resource::<WorldResumeRefused>();
+    assert!(refusal.reason.contains("has no saved row"), "{refusal:?}");
+    assert_eq!(play_seconds(&b), saved_at);
+}
+
+#[test]
 fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
     let root = tempfile::tempdir().unwrap();
     set_env(root.path());
@@ -2298,11 +2346,14 @@ fn one_pack_node(app: &App, pack: &ItemDesignId) -> (ResearchNodeDesignId, f64) 
         .find(|node| {
             !held.contains(&node.id)
                 && node.needs.iter().all(|need| held.contains(need))
-                && node.packs.len() == 1
-                && node.packs.get(pack) == Some(&1)
+                && node.costs.len() == 1
+                && node.costs[0].item == *pack
         })
         .expect("the player is ready for a node of one pack a unit");
-    (node.id.clone(), research.unit_secs(tree, node))
+    (
+        node.id.clone(),
+        f64::from(node.costs[0].duration_secs) * research.time_scale(tree),
+    )
 }
 
 #[test]
@@ -2311,7 +2362,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     set_env(root.path());
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
     new_game(&mut a, &worlds);
@@ -2344,9 +2395,18 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     research_command(&mut a, ResearchCommand::Research { node: id.clone() });
     play(&mut a, 30);
     let (research, packs) = research_and_packs(&mut a, &pack);
+    let line_units = |research: &PlayerResearch, id: &ResearchNodeDesignId| {
+        research
+            .progress
+            .get(id)
+            .and_then(|lines| lines.get(&pack))
+            .copied()
+    };
+    let line_banked =
+        |research: &PlayerResearch| research.head_banked.get(&pack).copied().unwrap_or(0.0);
     assert!(
         research.queue == [id.clone()]
-            && research.banked_seconds == 0.0
+            && line_banked(&research) == 0.0
             && play_seconds(&a) == opened
             && packs == 2,
         "Research queues from the open interface and banks no time: {research:?}, {packs} packs"
@@ -2356,7 +2416,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     play_to(&mut a, started + 1.5 * unit);
     let (research, packs) = research_and_packs(&mut a, &pack);
     assert!(
-        research.units.get(&id) == Some(&1) && packs == 1 && research.banked_seconds > 0.0,
+        line_units(&research, &id) == Some(1) && packs == 1 && line_banked(&research) > 0.0,
         "after the interface closes the head runs a unit on the play clock and pays one pack \
          from the controlled hold: {research:?}, {packs} packs"
     );
@@ -2377,7 +2437,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     let compare = play_seconds(&a);
     let (after_a, packs_a) = research_and_packs(&mut a, &pack);
     assert!(
-        after_a.units.get(&id) == Some(&2) && packs_a == 0 && after_a.banked_seconds == 0.0,
+        line_units(&after_a, &id) == Some(2) && packs_a == 0 && line_banked(&after_a) == 0.0,
         "the second unit pays the last pack, then the head waits and banks nothing: \
          {after_a:?}, {packs_a} packs"
     );
@@ -2392,10 +2452,10 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     let (loaded, loaded_packs) = research_and_packs(&mut b, &pack);
     assert!(
         loaded.queue == saved.queue
-            && loaded.units == saved.units
+            && loaded.progress == saved.progress
             && loaded_packs == saved_packs
             && loaded.settled_at == play_seconds(&b)
-            && loaded.banked_seconds == saved.banked_seconds + STEP.as_secs_f64(),
+            && line_banked(&loaded) == line_banked(&saved) + STEP.as_secs_f64(),
         "the Load banks one tick past the save, no more: {saved:?} saved, {loaded:?} loaded"
     );
     // The pause takes one more tick, as it did in A.
@@ -2415,7 +2475,7 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     let root = tempfile::tempdir().unwrap();
     set_env(root.path());
     let worlds = root.path().join("worlds");
-    let pack = ItemDesignId::from("ResearchPack");
+    let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
     new_game(&mut a, &worlds);
@@ -2436,10 +2496,19 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     research_command(&mut a, ResearchCommand::Research { node: id.clone() });
     let started = play_seconds(&a);
     play_to(&mut a, started + 1.5 * unit);
+    let line_units = |research: &PlayerResearch, id: &ResearchNodeDesignId| {
+        research
+            .progress
+            .get(id)
+            .and_then(|lines| lines.get(&pack))
+            .copied()
+    };
+    let line_banked =
+        |research: &PlayerResearch| research.head_banked.get(&pack).copied().unwrap_or(0.0);
     let before = research_books(&a);
     assert!(
-        before.units.get(&id) == Some(&1)
-            && before.banked_seconds > 0.0
+        line_units(&before, &id) == Some(1)
+            && line_banked(&before) > 0.0
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 2,
         "the ship pays the first unit and the head banks part of the next: {before:?}"
@@ -2454,19 +2523,19 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     let switched = research_books(&a);
     assert!(
         switched.queue == before.queue
-            && switched.units == before.units
-            && switched.banked_seconds >= before.banked_seconds
+            && switched.progress == before.progress
+            && line_banked(&switched) >= line_banked(&before)
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 2,
         "the Switch keeps the queue, the units and the banked time and pays nothing: \
          {before:?} before, {switched:?} after"
     );
 
-    let ends = play_seconds(&a) + unit - switched.banked_seconds;
+    let ends = play_seconds(&a) + unit - line_banked(&switched);
     play_to(&mut a, ends + 0.25 * unit);
     let after = research_books(&a);
     assert!(
-        after.units.get(&id) == Some(&2)
+        line_units(&after, &id) == Some(2)
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 1,
         "the unit that ends after the Switch pays one pack from the start station's hold, \
@@ -2647,6 +2716,117 @@ fn the_controlled_ship_shows_once_as_player_through_a_station_switch_a_retake_an
     );
 }
 
+#[test]
+fn a_checkpoint_keeps_the_edited_inactive_hulls_codes_through_rebuild() {
+    use nova_interface::hull::SectionCode;
+    use nova_ship::prelude::{
+        LostSectionRemoveRequest, SectionRebuildRequest, ShipDesignSections, ShipSectionCodes,
+    };
+    use nova_world_base::prelude::WorldResumeProgress;
+
+    fn child(app: &App, hull: Entity, id: &str) -> Option<Entity> {
+        app.world().get::<Children>(hull)?.iter().find(|&entity| {
+            app.world()
+                .get::<EntityId>(entity)
+                .is_some_and(|each| each.0 == id)
+        })
+    }
+
+    fn hull_by_id(app: &mut App, id: &EntityId) -> Option<Entity> {
+        let world = app.world_mut();
+        world
+            .query_filtered::<(Entity, &EntityId), With<SpaceshipRootMarker>>()
+            .iter(world)
+            .find_map(|(entity, each)| (each.0 == id.0).then_some(entity))
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let ship = player(&mut a).unwrap();
+    let start = start_station(&mut a);
+    a.world_mut().entity_mut(start).insert(owned_station());
+
+    let removed = "plate_0";
+    let surviving = "plate_1";
+    let lost = "plate_12";
+    let codes = a.world().get::<ShipSectionCodes>(ship).unwrap();
+    let surviving_code = codes.get(surviving).unwrap().to_string();
+    let lost_code = codes.get(lost).unwrap().to_string();
+    assert_eq!(codes.get(removed), Some("HULL-1"));
+    // Disclose two lost tips, then apply the real permanent-removal edit to
+    // only one. The other is still in the design for the rebuild observer.
+    for id in [removed, lost] {
+        let section = child(&a, ship, id).expect("the section starts present");
+        a.world_mut().despawn(section);
+    }
+    a.world_mut().trigger(LostSectionRemoveRequest {
+        entity: ship,
+        section: removed.to_string(),
+    });
+    a.update();
+    let design = a.world().get::<ShipDesignSections>(ship).unwrap();
+    assert!(design.get(removed).is_none() && design.get(lost).is_some());
+    let fresh = ShipSectionCodes::of(None, design);
+    assert_ne!(fresh.get(surviving), Some(surviving_code.as_str()));
+    assert_ne!(fresh.get(lost), Some(lost_code.as_str()));
+    let held = a.world().get::<ShipSectionCodes>(ship).unwrap().clone();
+    assert_eq!(held.get(removed), None);
+
+    a.world_mut()
+        .write_message(ShipSwitchCommand { target: start });
+    update_until(&mut a, "control on the station", |app| {
+        player(app) == Some(start)
+    });
+    let hull_id = a.world().get::<EntityId>(ship).unwrap().clone();
+    pause(&mut a, true);
+    leave_save(&mut a);
+    drop(a);
+
+    let mut b = boot();
+    load_game(&mut b, &worlds, "continuity");
+    update_until(&mut b, "the released station Load", |app| {
+        armed(app)
+            && player(app).is_some()
+            && !app.world().contains_resource::<WorldResumeProgress>()
+    });
+    let ship = hull_by_id(&mut b, &hull_id).expect("the inactive hull kept its durable id");
+    let station = start_station(&mut b);
+    assert_eq!(player(&mut b), Some(station));
+    assert_eq!(b.world().get::<ShipSectionCodes>(ship), Some(&held));
+    assert!(child(&b, ship, lost).is_none());
+    let fitted = child(&b, ship, surviving).unwrap();
+    assert!(b.world().get::<SectionCode>(fitted).is_none());
+
+    b.world_mut()
+        .write_message(ShipSwitchCommand { target: ship });
+    update_until(&mut b, "the Switch back to the edited hull", |app| {
+        player(app) == Some(ship)
+    });
+    b.update();
+    assert_eq!(
+        b.world().get::<SectionCode>(fitted),
+        Some(&SectionCode(surviving_code))
+    );
+    b.world_mut().trigger(SectionRebuildRequest {
+        entity: ship,
+        section: lost.to_string(),
+    });
+    b.update();
+    let rebuilt = child(&b, ship, lost).expect("the lost section rebuilds");
+    assert_eq!(
+        b.world().get::<SectionCode>(rebuilt),
+        Some(&SectionCode(lost_code))
+    );
+    assert!(child(&b, ship, removed).is_none());
+}
+
 /// Type `line` into the Command shell: its status and what it answers.
 fn type_line(app: &mut App, line: &str) -> (CommandStatus, String) {
     let result = match resolve_command_line(line, command_shell_specs()) {
@@ -2758,14 +2938,14 @@ fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
     set_env(root.path());
     let worlds = root.path().join("worlds");
     let mut a = boot();
-    new_game_as(&mut a, &worlds, 424242, "industrial");
+    new_game_as(&mut a, &worlds, 424242, "base/industrial");
     update_until(&mut a, "the armed world", |app| {
         armed(app) && player(app).is_some()
     });
     play_to(&mut a, 4.0);
     let me = player(&mut a).unwrap();
     let hull_id = durable_id(&a, me);
-    let add = "section @player add plate_0 positive_x light_hull_section";
+    let add = "section @player add plate_0 positive_x base/light_hull_section";
     refuse_line(&mut a, add, "cheats are not armed");
     run_line(&mut a, "cheats enable");
     let cargo = |app: &App, ship: Entity| {
@@ -2779,8 +2959,9 @@ fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
     let id = report.split_whitespace().nth(1).unwrap().to_string();
     let added = section(&mut a, me, &id).expect("the add is mounted when it answers");
     let (paid, after) = cargo(&a, me);
-    assert_eq!(balance - after, 80);
-    for item in ["Frame", "Panel"] {
+    // A `.nova` section recipe charges its parts and no credits.
+    assert_eq!(balance, after);
+    for item in ["base/Frame", "base/Panel"] {
         let id = ItemDesignId::from(item);
         assert_eq!(before.count(&id) - paid.count(&id), 1);
     }
@@ -2804,14 +2985,15 @@ fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
     });
     assert!(section(&mut a, me, &id).is_none());
     assert!(player_dock(&mut a).is_some());
-    run_line(&mut a, "give @player Frame 1");
+    run_line(&mut a, "give @player base/Frame 1");
     let (before, balance) = cargo(&a, me);
     run_line(&mut a, &format!("section @player rebuild {id}"));
     let rebuilt = section(&mut a, me, &id).expect("the paid rebuild restores the lost id");
     assert_eq!(a.world().get::<Health>(rebuilt).unwrap().current, 60.0);
     let (paid, after) = cargo(&a, me);
-    assert_eq!(balance - after, 80);
-    for item in ["Frame", "Panel"] {
+    // A `.nova` section recipe charges its parts and no credits.
+    assert_eq!(balance, after);
+    for item in ["base/Frame", "base/Panel"] {
         let id = ItemDesignId::from(item);
         assert_eq!(before.count(&id) - paid.count(&id), 1);
     }

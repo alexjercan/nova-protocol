@@ -55,7 +55,7 @@ struct Cli;
 
 /// The world seed and the start role.
 const SEED: u32 = 13;
-const ROLE: &str = "scavenger";
+const ROLE: &str = "base/scavenger";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();

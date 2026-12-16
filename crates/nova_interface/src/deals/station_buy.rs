@@ -69,6 +69,7 @@ pub(crate) struct DockedStation {
 #[derive(SystemParam)]
 pub(crate) struct StationSale<'w, 's> {
     items: Option<Res<'w, GameItems>>,
+    recipes: Option<Res<'w, GameRecipes>>,
     player: Query<
         'w,
         's,
@@ -117,16 +118,16 @@ impl StationSale<'_, '_> {
         } else {
             StationSaleType::NotAllied
         };
-        let recipes = children
+        let sections = children
             .into_iter()
             .flatten()
             .filter_map(|child| self.sections.get(*child).ok())
-            .map(|config| &config.0.base.build);
+            .map(|config| config.0.base.id.as_str());
         Some(DockedStation {
             player,
             station,
             sale,
-            price_cr: station_price_cr(items, recipes, stock, credits.0),
+            price_cr: station_price_cr(items, self.recipes.as_deref()?, sections, stock, credits.0),
             name: name.map_or_else(|| "This station".to_string(), ToString::to_string),
         })
     }

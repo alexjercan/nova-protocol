@@ -197,6 +197,7 @@ fn crossing_range(game_assets: &GameAssets) -> ScenarioConfig {
             // a linear ACCELERATION) and a capital hull would buy this range
             // nothing but frames. Hull scale is staged where it is part of the
             // claim, in `system_flight_legs`.
+            look: ShipLook::styled("base/salvage"),
             design: ShipDesignSource::Inline(dev_fixtures::skiff()),
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
             allegiance: Some(Allegiance::Player),

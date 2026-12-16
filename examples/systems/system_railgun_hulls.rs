@@ -111,6 +111,7 @@ struct Round {
     hull: &'static str,
     /// The fixture hull it flies.
     design: fn() -> ShipDesign,
+    style: &'static str,
     /// The scenario id it loads under - DISTINCT per round, so a beat can wait
     /// on the second scene arriving rather than on a frame count.
     scenario: &'static str,
@@ -124,6 +125,7 @@ const LIGHT: Round = Round {
     key: "light",
     hull: "fixture_skiff",
     design: dev_fixtures::skiff,
+    style: "base/salvage",
     scenario: "railgun_hulls_light",
     name: "Skiff Lance Rig",
 };
@@ -134,6 +136,7 @@ const HEAVY: Round = Round {
     key: "heavy",
     hull: "fixture_carrier",
     design: dev_fixtures::carrier,
+    style: "base/industrial",
     scenario: "railgun_hulls_heavy",
     name: "Carrier Lance Rig",
 };
@@ -397,7 +400,7 @@ fn hull_with_lance(round: &Round) -> ShipDesign {
             id: format!("pylon_{}", (-cell) as i32),
             position: Vec3::new(MOUNT.x, cell, MOUNT.z),
             rotation: Quat::IDENTITY,
-            source: SectionSource::prototype(REINFORCED_HULL_SECTION_ID),
+            source: SectionSource::prototype("base/reinforced_hull_section"),
         });
         cell -= 1.0;
     }
@@ -405,7 +408,7 @@ fn hull_with_lance(round: &Round) -> ShipDesign {
         id: LANCE_SECTION.to_string(),
         position: MOUNT,
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype(RAILGUN_LANCE_SECTION_ID),
+        source: SectionSource::prototype("base/railgun_lance_section"),
     });
     built
 }
@@ -423,6 +426,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
             input_mapping: BTreeMap::new(),
         }),
         design: ShipDesignSource::Inline(hull_with_lance(&round)),
+        look: ShipLook::styled(round.style),
         ..default()
     };
 
@@ -430,7 +434,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
         .map(|layer| {
             SectionSpec::new(
                 format!("layer_{layer}"),
-                REINFORCED_HULL_SECTION_ID,
+                "base/reinforced_hull_section",
                 // Stacked toward the shooter: the slug arrives from +Z, so
                 // layer 0 is the face it meets first.
                 Vec3::new(0.0, 0.0, (TARGET_LAYERS - 1 - layer) as f32),
@@ -439,7 +443,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
         .collect();
     column.push(SectionSpec::new(
         "core",
-        BASIC_CONTROLLER_SECTION_ID,
+        "base/basic_controller_section",
         Vec3::new(0.0, 0.0, -1.0),
     ));
     let target = fixtures::ship(sections, SpaceshipController::None, &column);

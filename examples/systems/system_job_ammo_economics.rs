@@ -301,7 +301,7 @@ mod economics {
     }
 
     fn pdc_round() -> ItemDesignId {
-        ItemRoleType::PdcRound.into()
+        "base/PdcRound".into()
     }
 
     /// Count a turret round the player fired while the ledger is armed.
@@ -640,20 +640,18 @@ mod economics {
         let items = world.resource::<GameItems>();
         let design = items.design(&pdc_round());
         let stock = held(world, station, &pdc_round());
+        let pricing = world.resource::<GamePricingConsts>();
         let quote = match world.get::<TraderMarket>(station) {
-            Some(market) => price(&world.resource::<GamePriceTable>().0, design, market, stock),
-            None => PriceQuote::reference(design),
+            Some(market) => price(pricing, design, &market.target, stock),
+            None => PriceQuote::reference(pricing, design),
         }
         .expect("job ammo economics: PDC rounds are traded");
         (quote, stock)
     }
 
-    /// The most items `player_cr` credits can pay for at `price`: the
-    /// largest count whose lot-priced total ([`ItemPrice::buy_cr`]) does not
-    /// exceed the balance. `ceil(n * ask / lot) <= cr` holds exactly when
-    /// `n <= cr * lot / ask`, as `cr` is whole.
+    /// The most items `player_cr` credits can pay for at `price`.
     fn affordable_count(price: ItemPrice, player_cr: u32) -> u32 {
-        (u64::from(player_cr) * u64::from(price.lot))
+        u64::from(player_cr)
             .checked_div(u64::from(price.ask_cr))
             .map_or(u32::MAX, |count| u32::try_from(count).unwrap_or(u32::MAX))
     }
@@ -697,15 +695,9 @@ mod economics {
                 .and_then(|market| market.target.get(&pdc_round()).copied()),
             "ask_cr": ask,
             "bid_cr": quote.price.bid_cr,
-            "lot": quote.price.lot,
             "reference_ask_cr": design.traded_price().ask_cr,
             "reference_bid_cr": design.traded_price().bid_cr,
-            "price_lot": design.traded_price().lot,
-            "factor_scarcity_ask": quote.scarcity.ask,
-            "factor_cluster_ask": quote.cluster.ask,
-            "factor_civilization_ask": quote.civilization.ask,
-            "factor_total_ask": quote.total.ask,
-            "clamped": quote.clamped,
+            "scarcity_multiplier": quote.multiplier,
             "pane_row": row,
             "pane_row_texts": row_texts,
             "consumed": consumed,
@@ -785,7 +777,6 @@ mod economics {
         let data = json!({
             "quantity": plan.quantity,
             "quoted_ask_cr": plan.price.ask_cr,
-            "lot": plan.price.lot,
             "expected_cr": expected,
             "player_cr_before": plan.player_cr,
             "player_cr_after": player_cr,

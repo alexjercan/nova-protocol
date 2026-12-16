@@ -161,13 +161,11 @@ pub(crate) fn drive_pending_leave(
                     world.get_resource::<GameItems>(),
                 ) {
                     (Some(root), Some(packs), Some(items)) => {
-                        let scenarios =
-                            RegisteredScenarios::from(world.resource::<GameScenarios>());
+                        let scenarios = RegisteredScenarios::of(world);
                         let roles = world.resource::<GameStartRoles>();
                         let designs = world.resource::<GameShipDesigns>();
-                        let profiles = world.resource::<GameTradeProfiles>();
                         let recipes = world.resource::<GameRecipes>();
-                        let consumables = world.resource::<GameConsumables>();
+                        let consumables = world.resource::<GameNovaWorld>().item_use_rules();
                         let encounters = world.resource::<GameEncounters>();
                         let research = world.resource::<GameResearchTree>();
                         open_world(
@@ -178,7 +176,6 @@ pub(crate) fn drive_pending_leave(
                             items,
                             &scenarios,
                             designs,
-                            profiles,
                             recipes,
                             consumables,
                             encounters,

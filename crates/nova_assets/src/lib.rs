@@ -21,11 +21,31 @@
 
 mod collections;
 mod merge;
+
+#[doc(inline)]
+pub use merge::lift::{
+    authored_item_design, compose_section, lift_nova_file, lift_nova_sections, lift_nova_ships,
+    lower_nova_file, nova_cargo_decl, nova_decl, nova_encounter_decl, nova_faction_profile_decl,
+    nova_item_category, nova_item_decl, nova_job_decl, nova_recipe_decl, nova_research_decl,
+    nova_scenario_decl, nova_start_role_decl, split_bundle_content, split_hull, split_section,
+    LiftedNovaFile,
+};
+#[doc(inline)]
+pub use merge::nova::{
+    dressable as nova_dressable, project as project_nova_gameplay, GameplayAssetType,
+    ProjectedAsset, Projection, ProjectionError,
+};
+#[doc(inline)]
+pub use merge::overrides::{
+    presentations, NovaDressable, OverridePack, PresentationFault, PresentationTargetType,
+    Presentations,
+};
 mod mod_set;
 mod plugin;
 mod reload;
 mod safe_mode;
 
+pub mod draft;
 pub mod items;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod loose;
@@ -63,7 +83,8 @@ pub mod prelude {
         shadows_shipped, ContentCatalogDigest, DisabledMod, DownloadedMod, DownloadedMods,
         EnabledBundle, EnabledMods, FatalAssetFailure, GameAssets, GameAssetsPlugin,
         GameAssetsStates, LoadedSectionPack, LoadedSectionPacks, ModCatalog, ModInfo,
-        ModQuarantine, OptionalBundle, OptionalBundles, ReloadContent, RELOAD_KEY,
+        ModQuarantine, OptionalBundle, OptionalBundles, ReloadContent, NOVA_WORLD_ISSUES_KEY,
+        RELOAD_KEY,
     };
 }
 

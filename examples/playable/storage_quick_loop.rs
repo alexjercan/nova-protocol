@@ -51,6 +51,8 @@
 
 #[path = "shared/docking_pair.rs"]
 mod docking_pair;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
 use bevy::{prelude::*, ui_widgets::Activate};
@@ -86,7 +88,7 @@ const HAULER_NAME: &str = "Hauler";
 
 /// The shipped station design the Depot trades and stores as: Trade and
 /// Storage among its services.
-const DEPOT_DESIGN: &str = "block_waystation";
+const DEPOT_DESIGN: &str = "base/block_waystation";
 /// The Depot's storage cap, grams.
 const STORAGE_CAP_G: u32 = 100_000;
 
@@ -98,11 +100,11 @@ const DEPOT_POSITION: Meters3 = Meters3::new(0.0, 0.0, -55.0);
 const HAULER_POSITION: Meters3 = Meters3::new(0.0, 0.0, -110.0);
 
 /// What each hull carries at spawn, and its credits.
-const TENDER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 6), ("Rations", 2)];
+const TENDER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 6), ("base/Rations", 2)];
 const TENDER_CREDITS: u32 = 500;
-const DEPOT_STOCK: &[(&str, u32)] = &[("Rations", 10), ("Frame", 2)];
+const DEPOT_STOCK: &[(&str, u32)] = &[("base/Rations", 10), ("base/Frame", 2)];
 const DEPOT_CREDITS: u32 = 5_000;
-const HAULER_STOCK: &[(&str, u32)] = &[(ItemRoleType::HullPlate.id(), 4), ("Frame", 1)];
+const HAULER_STOCK: &[(&str, u32)] = &[("base/HullPlate", 4), ("base/Frame", 1)];
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -163,7 +165,7 @@ fn depot() -> ShipDesign {
         id: "dock_aft".to_string(),
         position: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        source: SectionSource::prototype(DOCKING_PORT_SECTION_ID),
+        source: SectionSource::prototype("base/docking_port_section"),
     });
     design
 }
@@ -177,6 +179,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         Quat::IDENTITY,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             inventory: stock(TENDER_STOCK),
             credits: TENDER_CREDITS,
@@ -190,6 +193,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         facing_back,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(depot()),
             allegiance: Some(Allegiance::Neutral),
             inventory: stock(DEPOT_STOCK),
@@ -205,6 +209,7 @@ fn storage(game_assets: &GameAssets) -> ScenarioConfig {
         facing_back,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(tender()),
             allegiance: Some(Allegiance::Player),
             inventory: stock(HAULER_STOCK),
@@ -273,8 +278,12 @@ fn stage_the_docks(world: &mut World) {
             panic!("storage_quick_loop: the catalog has no '{DEPOT_DESIGN}' station");
         };
         let research = StationResearch(waystation.design.research.iter().cloned().collect());
-        let builds = StationBuilds(world.resource::<GameResearchTree>().sections(&research.0));
-        let advancement = StationAdvancement(waystation.design.advancement);
+        let builds = StationBuilds(
+            world
+                .resource::<GameResearchTree>()
+                .sections(world.resource::<GameRecipes>(), &research.0),
+        );
+        let advancement = StationAdvancement(waystation::ADVANCEMENT);
         world.entity_mut(depot).insert((
             StationMarker,
             research,
@@ -626,7 +635,7 @@ mod smoke {
         world
             .get::<ShipInventory>(root)
             .unwrap_or_else(|| panic!("storage_quick_loop: {id} has no ShipInventory"))
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            .count(&ItemDesignId::from("base/HullPlate"))
     }
 
     /// Hull plates in the Depot's storage.
@@ -635,7 +644,7 @@ mod smoke {
         world
             .get::<StationStorage>(depot)
             .expect("storage_quick_loop: the Depot has storage")
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate))
+            .count(&ItemDesignId::from("base/HullPlate"))
     }
 
     /// Assert the plates in (Tender, Depot storage, Hauler), and that none
@@ -655,10 +664,7 @@ mod smoke {
 
     /// The Hauler's hull plate row: the Target shows one own hold at a time.
     fn hauler_row() -> String {
-        format!(
-            "InventoryRowHold{}",
-            ItemDesignId::from(ItemRoleType::HullPlate)
-        )
+        format!("InventoryRowHold{}", ItemDesignId::from("base/HullPlate"))
     }
 
     /// Open the Target select and pick its option `label`.

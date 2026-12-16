@@ -4,13 +4,20 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::{AssetRef, GameResearchTree, ShipInventoryStock};
+use nova_gameplay::prelude::{AssetRef, GameResearchTree};
 use nova_ship::prelude::SectionConfig;
 
 use crate::{
-    lint::{KnownSections, KnownShipDesigns, KnownStationDesigns},
+    lint::{KnownAsteroidDesigns, KnownSections, KnownShipDesigns, KnownStationDesigns},
     prelude::*,
 };
+
+/// Every shipped kind as `base/<kind>`, at its own kind.
+pub(crate) fn asteroids() -> KnownAsteroidDesigns {
+    KnownAsteroidDesigns::new(
+        ASTEROID_KINDS.map(|kind| (AsteroidDesignId(format!("base/{kind}")), kind.into())),
+    )
+}
 
 pub(crate) fn known(ids: &[&str]) -> HashSet<String> {
     ids.iter().map(|s| s.to_string()).collect()
@@ -72,16 +79,6 @@ pub(crate) fn campaign(id: &str, members: &[&str]) -> CampaignConfig {
         scenarios: members.iter().map(|s| s.to_string()).collect(),
     }
 }
-/// A recipe every item catalog accepts: no parts, so it names nothing a
-/// fixture catalog could lack, and some credits, so it is never free.
-pub(crate) fn fixture_recipe() -> nova_gameplay::prelude::BuildRecipe {
-    nova_gameplay::prelude::BuildRecipe {
-        credits: 1,
-        parts: Default::default(),
-        strip_yield: 0.5,
-        strip_keep: None,
-    }
-}
 
 /// A catalog of known unit-cube hull prototypes.
 pub(crate) fn sections(ids: &[&str]) -> KnownSections {
@@ -91,9 +88,7 @@ pub(crate) fn sections(ids: &[&str]) -> KnownSections {
             base: nova_ship::prelude::BaseSectionConfig {
                 id: (*id).to_string(),
                 link_points: nova_ship::prelude::unit_cube_link_points(),
-                build: fixture_recipe(),
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 health: 1.0,
                 ..default()
             },
@@ -144,11 +139,6 @@ pub(crate) fn stations(ids: &[&str]) -> KnownStationDesigns {
                     ..default()
                 },
                 research: Vec::new(),
-                advancement: 0.0,
-                storage_cap_g: 0,
-                stock: ShipInventoryStock::default(),
-                credits: 0,
-                kept_port: "hull".to_string(),
             },
         })
         .collect();
@@ -213,9 +203,7 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                 base: nova_ship::prelude::BaseSectionConfig {
                     id: section_id.to_string(),
                     link_points: nova_ship::prelude::unit_cube_link_points(),
-                    build: fixture_recipe(),
-                    advancement: 0.0,
-                    draw_weight: 1.0,
+
                     health: 1.0,
                     ..default()
                 },
@@ -241,12 +229,22 @@ pub(crate) fn spawn_armed_ship(id: &str, controller: SpaceshipController) -> Eve
                     ),
                     section(
                         "spinal",
-                        nova_ship::prelude::SectionKind::Railgun(default()),
+                        nova_ship::prelude::SectionKind::Railgun(
+                            nova_ship::prelude::RailgunSectionConfig {
+                                ammo: "base/RailSlug".into(),
+                                ..default()
+                            },
+                        ),
                         1.0,
                     ),
                     section(
                         "bay",
-                        nova_ship::prelude::SectionKind::Torpedo(default()),
+                        nova_ship::prelude::SectionKind::Torpedo(
+                            nova_ship::prelude::TorpedoSectionConfig {
+                                ammo: "base/Torpedo".into(),
+                                ..default()
+                            },
+                        ),
                         -1.0,
                     ),
                 ],

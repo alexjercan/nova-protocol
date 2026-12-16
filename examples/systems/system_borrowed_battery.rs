@@ -213,15 +213,15 @@ fn defender(sections: &GameSections) -> SpaceshipConfig {
             )]),
         }),
         &[
-            SectionSpec::new("defender_hull", "reinforced_hull_section", Vec3::ZERO),
+            SectionSpec::new("defender_hull", "base/reinforced_hull_section", Vec3::ZERO),
             SectionSpec::new(
                 "defender_computer",
-                "basic_controller_section",
+                "base/basic_controller_section",
                 Vec3::new(0.0, 0.0, 1.0),
             ),
             SectionSpec::new(
                 DEFENDER_GUNS,
-                "pdc_kinetic_turret_section",
+                "base/pdc_kinetic_turret_section",
                 Vec3::new(0.0, 0.75, 0.0),
             )
             .unlimited(),
@@ -239,15 +239,19 @@ fn boat(sections: &GameSections) -> SpaceshipConfig {
             sections,
             SpaceshipController::None,
             &[
-                SectionSpec::new("boat_hull", "reinforced_hull_section", Vec3::ZERO),
+                SectionSpec::new("boat_hull", "base/reinforced_hull_section", Vec3::ZERO),
                 SectionSpec::new(
                     "boat_computer",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 1.0),
                 ),
                 // The 1x1x2 tube seats on the half cell so both of its cells
                 // land on the grid and its back plate mates the hull.
-                SectionSpec::new("boat_tube", "torpedo_section", Vec3::new(0.0, 0.0, -1.5)),
+                SectionSpec::new(
+                    "boat_tube",
+                    "base/torpedo_section",
+                    Vec3::new(0.0, 0.0, -1.5),
+                ),
             ],
         )
     }

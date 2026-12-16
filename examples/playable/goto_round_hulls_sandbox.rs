@@ -38,6 +38,8 @@
 #[path = "shared/docking_pair.rs"]
 #[expect(dead_code, reason = "the sandbox flies the tender and never the spar")]
 mod docking_pair;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use avian3d::prelude::{ComputedCenterOfMass, PhysicsSystems, Position, Rotation};
 use bevy::prelude::*;
@@ -138,7 +140,12 @@ fn waystation(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            look: ShipLook::default(),
+            market: None,
+            design: StationDesignSource::Prototype("base/block_waystation".into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -153,6 +160,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         Meters3::ZERO,
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             ..default()
         },
@@ -163,6 +171,7 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
         PARKED_POSITION,
         SpaceshipConfig {
             controller: SpaceshipController::None,
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             allegiance: Some(Allegiance::Neutral),
             ..default()

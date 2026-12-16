@@ -87,7 +87,7 @@ const TARGET_ID: &str = "target_raider";
 /// The catalog hull downrange. A base Raider: about 80 m from its nose to
 /// its drives, long enough that a bow-on shot has something to bore THROUGH,
 /// which is the claim the corridor figure makes.
-const TARGET_HULL: &str = "raider";
+const TARGET_HULL: &str = "base/raider";
 
 /// How far downrange the target stands. Well inside the lance's 18 km reach -
 /// the distance is chosen for the FRAMING, so the gunboat and the hull it is
@@ -336,12 +336,12 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         rotation: Quat::IDENTITY,
         source: SectionSource::Inline(section(kind)),
     };
-    let hull = |id: &str, position: Vec3| at(id, REINFORCED_HULL_SECTION_ID, position);
+    let hull = |id: &str, position: Vec3| at(id, "base/reinforced_hull_section", position);
 
     vec![
         at(
             LANCE_ID,
-            RAILGUN_LANCE_SECTION_ID,
+            "base/railgun_lance_section",
             Vec3::new(0.0, 0.0, -1.0),
         ),
         // Beside the lance's aft cell, so the gun reads as MOUNTED on a spine
@@ -353,7 +353,7 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         hull("waist_starboard", Vec3::new(1.0, 0.0, 1.0)),
         at(
             "bridge",
-            BASIC_CONTROLLER_SECTION_ID,
+            "base/basic_controller_section",
             Vec3::new(0.0, 0.0, 2.0),
         ),
         hull("flank_port", Vec3::new(-1.0, 0.0, 2.0)),
@@ -362,12 +362,12 @@ fn boat_hull(sections: &GameSections) -> Vec<SpaceshipSectionConfig> {
         hull("spine_aft", Vec3::new(0.0, 0.0, 3.0)),
         at(
             "drive_port",
-            BASIC_THRUSTER_SECTION_ID,
+            "base/basic_thruster_section",
             Vec3::new(-1.0, 0.0, 3.0),
         ),
         at(
             "drive_starboard",
-            BASIC_THRUSTER_SECTION_ID,
+            "base/basic_thruster_section",
             Vec3::new(1.0, 0.0, 3.0),
         ),
     ]
@@ -413,7 +413,7 @@ fn siege_bench(sections: &GameSections) -> ScenarioObjectConfig {
                     ),
                     at(
                         "mount",
-                        catalog(REINFORCED_HULL_SECTION_ID),
+                        catalog("base/reinforced_hull_section"),
                         Vec3::new(0.0, 0.0, 2.0),
                     ),
                 ],

@@ -155,7 +155,7 @@ pub mod live {
     pub const ENCOUNTER: &str = "encounter";
     /// Node ids in the loaded research tree.
     pub const NODE: &str = "node";
-    /// What `research unlock` accepts: a node id or a tier band.
+    /// What `research unlock` accepts: a research node ID.
     pub const UNLOCK: &str = "unlock";
     /// Start role ids in the loaded content, for `world new`.
     pub const ROLE: &str = "role";
@@ -219,7 +219,7 @@ pub mod live {
             ITEM => "an item id",
             ENCOUNTER => "an encounter id",
             NODE => "a research node id",
-            UNLOCK => "a research node id, T2 or T3",
+            UNLOCK => "a research node ID",
             ROLE => "a start role id, as the New Game role list names it",
             WORKER => "an owned station worker id, as `workers` lists it",
             RECIPE => "a recipe id, as `recipes` lists it",
@@ -373,7 +373,10 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::ROLE)),
             CommandWord::Rest(CommandArg::Free),
         ],
-        examples: &["world new 424242 industrial", "world new 7 pirate Red Sky"],
+        examples: &[
+            "world new 424242 base/industrial",
+            "world new 7 base/pirate Red Sky",
+        ],
     },
     CommandSpec {
         name: "world load",
@@ -1014,7 +1017,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "research unlock",
-        usage: "research unlock <node|T2|T3>",
+        usage: "research unlock <node>",
         summary: "Finish one level of a node and its missing prerequisites",
         class: CommandClass::Cheat,
         form: &[
@@ -1022,7 +1025,10 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Word("unlock"),
             CommandWord::Need(CommandArg::Live(live::UNLOCK)),
         ],
-        examples: &["research unlock base/pdc_ammo", "research unlock T2"],
+        examples: &[
+            "research unlock base/pdc_ammo",
+            "research unlock base/t2_metallurgy",
+        ],
     },
     CommandSpec {
         name: "section rebuild",
@@ -1050,7 +1056,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::SOCKET)),
             CommandWord::Need(CommandArg::Live(live::PART)),
         ],
-        examples: &["section @player add plate_0 positive_x light_hull_section"],
+        examples: &["section @player add plate_0 positive_x base/light_hull_section"],
     },
     CommandSpec {
         name: "section damage",

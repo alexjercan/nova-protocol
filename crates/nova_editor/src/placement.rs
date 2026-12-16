@@ -15,8 +15,9 @@ use bevy::{
     prelude::*,
     ui_widgets::Activate,
 };
+use nova_assets::draft::prelude::AssetDraft;
 use nova_input::prelude::InputSource;
-use nova_modding::prelude::Content;
+use nova_scenario::prelude::RockDesigns;
 use nova_ship::prelude::*;
 use nova_ui::{prelude::DoubleClick, theme::UiColorType};
 
@@ -281,9 +282,17 @@ pub(crate) fn create_scenario_object(
     mut selected: ResMut<SelectedNode>,
     mut says: EditorSays,
     benches: Query<(), With<AssetNode>>,
-    (stage, places): (Query<&GlobalTransform>, Query<&PlaceAt>),
+    (stage, places, rocks): (
+        Query<&GlobalTransform>,
+        Query<&PlaceAt>,
+        Option<Res<RockDesigns>>,
+    ),
 ) {
     let Ok(choice) = choices.get(activate.entity) else {
+        return;
+    };
+    let Some(stock) = choice.stock(rocks.as_deref()) else {
+        says.refuse("the base game names no rock designs, so there is no stock asteroid");
         return;
     };
     if !benches.is_empty() {
@@ -313,6 +322,7 @@ pub(crate) fn create_scenario_object(
         &mut ordinals,
         scenario,
         *choice,
+        stock,
         Transform::from_translation(at),
     );
     selected.set(Some(object));
@@ -339,7 +349,7 @@ pub(crate) fn place_design(world: &mut World, id: &str, at: Option<Vec3>) {
         refuse(world, format!("{id} is a ship of a scenario, not a design"));
         return;
     }
-    let Some(Content::Ship(design)) = project.data.item("ship", id).cloned() else {
+    let Some(AssetDraft::Ship(design)) = project.data.item("ship", id).cloned() else {
         refuse(world, format!("{id} is not a ship design of this mod"));
         return;
     };
@@ -1624,7 +1634,7 @@ mod tests {
     /// opens onto is seeded, hulls included; nothing on it is MINTED.
     #[test]
     fn a_fresh_document_is_one_scenario_node_with_no_minted_ships_on_it() {
-        let mut app = document_app(vec![]);
+        let mut app = document_app(crate::scenario::range_test_catalog().0);
 
         assert_eq!(
             app.world_mut()

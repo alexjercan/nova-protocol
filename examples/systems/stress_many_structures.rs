@@ -189,19 +189,19 @@ fn setup_fleet(mut commands: Commands, game_assets: Res<GameAssets>, sections: R
 fn hull(sections: &GameSections, index: usize) -> SpaceshipConfig {
     let mut specs = vec![SectionSpec::new(
         format!("computer_{index}"),
-        "basic_controller_section",
+        "base/basic_controller_section",
         Vec3::ZERO,
     )];
     specs.extend((1..SECTIONS_PER_SHIP - 1).map(|i| {
         SectionSpec::new(
             format!("hull_{index}_{i}"),
-            "light_hull_section",
+            "base/light_hull_section",
             Vec3::new(0.0, 0.0, i as f32),
         )
     }));
     specs.push(SectionSpec::new(
         format!("guns_{index}"),
-        "pdc_kinetic_turret_section",
+        "base/pdc_kinetic_turret_section",
         Vec3::new(0.0, 0.75, 0.0),
     ));
 

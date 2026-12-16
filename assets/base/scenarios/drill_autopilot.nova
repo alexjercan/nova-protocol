@@ -1,0 +1,257 @@
+scenario base/drill_autopilot {
+  name = "Autopilot practice"
+  description = "Use GOTO and ORBIT to fly out to a planetoid and back."
+  role = lesson
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+  on OnStart once {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = { bridge = { config = { health = 1300 } }, pdc = { config = { health = 1300 } } },
+        ),
+        look = { style = "base/armoured" },
+        controller = player(input_mapping = { pdc = [mouse(left), gamepad(right_trigger2)] }),
+        initial_velocity = (0, 0, 0),
+        capabilities = { stop_enabled = false },
+        inventory = { "base/PdcRound" = 2000 },
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_autopilot_key",
+        name = "Key Light",
+        position = (-1500, 1250, -500),
+        rotation = (-0.24307884, -0.36920026, -0.10068656, 0.8913283),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.96, blue = 0.9, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_autopilot_rim",
+        name = "Rim Light",
+        position = (750, 1000, -4000),
+        rotation = (-0.03875094, 0.9604674, 0.21369855, 0.17416595),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "drill_autopilot_fill",
+        name = "Fill Light",
+        position = (1750, -500, -1000),
+        rotation = (0.10489727, 0.49822173, -0.060874246, 0.8585255),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    scatter_objects(
+      id_prefix = "shallow_rock_",
+      count = 30,
+      seed = 433757351519980343,
+      region = box(min = (700, -500, -4400), max = (4300, 500, -400)),
+      template = {
+        base = {
+          id = "shallow_rock_",
+          name = "Shallow Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 10,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (10, 30),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 450,
+    )
+    scatter_objects(
+      id_prefix = "deep_rock_",
+      count = 34,
+      seed = 433757353748728849,
+      region = box(min = (-2800, -600, -8400), max = (3000, 600, -5400)),
+      template = {
+        base = {
+          id = "deep_rock_",
+          name = "Deep Belt Rock",
+          position = (0, 0, 0),
+          rotation = (0, 0, 0, 1),
+        },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 15,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (15, 40),
+      asteroid_designs = [
+        ("base/rock", "rock", 10),
+        ("base/carbon", "carbon", 3),
+        ("base/ice", "ice", 2),
+        ("base/metal", "metal", 1),
+      ],
+      min_separation = 550,
+    )
+    create_scenario_area(
+      id = "range_boundary",
+      name = "Range Boundary",
+      position = (0, 0, -2500),
+      rotation = (0, 0, 0, 1),
+      radius = 7000,
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = {
+        id = "range_planetoid",
+        name = "Range Planetoid",
+        position = (-5600, -1100, -3800),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 600, planet_type = barren_rock, seed = 20260815, mass = 10000),
+    )
+    objective_marker_attach(target_id = "range_planetoid", label = "PLANETOID")
+    objective(id = "out", text = "Use GOTO to reach the planetoid.")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "Training",
+      text = "Keep your weapons lowered for this flight. Hold radar on the planetoid until the white travel lock takes. The flight computer only flies to a white lock.",
+    )
+  }
+  on OnCombatLockStart once {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "Training",
+      text = "That red lock is the weapon lock. Lower your weapons and take the lock again. The flight computer will not fly to a red lock.",
+    )
+  }
+  on OnTravelLockStart once {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_set(verb = "GOTO")
+    narrative_cue(
+      speaker = "Training",
+      text = "Travel lock set. Give the GOTO order and the flight computer flies the whole leg for you.",
+    )
+  }
+  on OnGotoComplete once {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    objective_complete(id = "out")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    hint_emphasis_clear(verb = "GOTO")
+    objective(id = "orbit", text = "Use ORBIT to circle the planetoid.")
+    hint_emphasis_set(verb = "ORBIT")
+    narrative_cue(
+      speaker = "Training",
+      text = "You have arrived, and you are inside the planetoid's gravity. ORBIT settles the ship into a circle and holds it.",
+    )
+  }
+  on OnOrbitStable once {
+    filter entity(id = "range_planetoid", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    objective_complete(id = "orbit")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    hint_emphasis_clear(verb = "ORBIT")
+    objective_marker_detach(target_id = "range_planetoid")
+    spawn_scenario_object(
+      base = {
+        id = "mark_charlie",
+        name = "CHARLIE",
+        position = (0, 0, -1500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "CHARLIE",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 700,
+      ),
+    )
+    objective_marker_attach(target_id = "mark_charlie", label = "CHARLIE")
+    create_scenario_area(
+      id = "mark_charlie_gate",
+      name = "CHARLIE Gate",
+      position = (0, 0, -1500),
+      rotation = (0, 0, 0, 1),
+      radius = 700,
+    )
+    objective(id = "home", text = "Use GOTO to reach mark CHARLIE.")
+    hint_emphasis_set(verb = "GOTO")
+    narrative_cue(
+      speaker = "Training",
+      text = "The orbit is stable. Mark CHARLIE next, then use GOTO to fly back to it.",
+    )
+  }
+  on OnEnter once {
+    filter entity(id = "mark_charlie_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "GOTO")
+    objective_marker_detach(target_id = "mark_charlie")
+    despawn_scenario_object(id = "mark_charlie")
+    despawn_scenario_object(id = "mark_charlie_gate")
+    objective_complete(id = "home")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Training",
+      text = "You are on mark CHARLIE. The flight computer flew the whole route, out and back.",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 3,
+          actions = [outcome(kind = victory, message = "Autopilot practice complete.")],
+        },
+      ],
+    )
+  }
+  on OnDestroyed once {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/drill_autopilot", linger = true)
+  }
+  on OnNeutralized once {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/drill_autopilot", linger = true)
+  }
+}

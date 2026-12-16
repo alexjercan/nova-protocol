@@ -357,81 +357,38 @@ mod tests {
     use nova_events::units::prelude::Meters;
     use nova_gameplay::{
         prelude::{
-            AssetRef, CraftTierType, ItemDesignId, JobOfferRule, PriceClamp, PriceFactor,
-            PriceTable, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-            ResearchNodeDesignId, RestockRule, ScarcityRule, StationEconomyRule,
+            AssetRef, ItemDesignId, ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId,
         },
-        test_support::{
-            test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
-        },
+        test_support::{test_items, test_research_pack_recipes, test_research_tree},
     };
     use nova_modding::prelude::{
-        BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
-        NovaModdingPlugin,
+        BundleAsset, CatalogEntry, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
+        NovaFileAsset, NovaModdingPlugin,
     };
     use nova_ship::prelude::*;
 
     use super::*;
+    use crate::{draft::prelude::AssetDraft, split_bundle_content};
 
-    fn hull(id: &str) -> Content {
-        Content::Section(Box::new(SectionConfig {
+    fn hull(id: &str) -> AssetDraft {
+        AssetDraft::Section(Box::new(SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 100.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Hull(HullSectionConfig::default()),
         }))
     }
 
-    /// A minimal valid price table, with no cluster or role rules.
-    fn price_table() -> Content {
-        Content::PriceTable(PriceTable {
-            clamp: PriceClamp {
-                min: 0.25,
-                max: 3.0,
-            },
-            scarcity: ScarcityRule {
-                starved: PriceFactor {
-                    ask: 1.5,
-                    bid: 1.25,
-                },
-                glut: PriceFactor { ask: 0.9, bid: 0.5 },
-                glut_share: 3.0,
-                unkept: PriceFactor { ask: 1.0, bid: 0.8 },
-            },
-            restock: RestockRule {
-                recovery_seconds: 1_000.0,
-            },
-            jobs: JobOfferRule {
-                offer_seconds: 1_200.0,
-                escort_offer_seconds: 3_600.0,
-            },
-            stations: StationEconomyRule {
-                fee_share_per_run: 0.02,
-                patrol_shift_seconds: 3_600.0,
-                settle_step_seconds: 60.0,
-                mine_seconds: 600.0,
-                unload_seconds: 60.0,
-                worker_cruise_mps: 100.0,
-                unkept_target: 1_000_000,
-                slot_prices_cr: vec![10_000, 15_000, 25_000],
-            },
-            clusters: vec![],
-            roles: vec![],
-        })
-    }
-
-    /// A mining section with a NaN reach, no collider and neither stow track.
-    fn bad_miner(id: &str) -> Content {
-        Content::Section(Box::new(SectionConfig {
+    /// A mining section with a NaN reach, which the section gate refuses.
+    fn bad_miner(id: &str) -> AssetDraft {
+        AssetDraft::Section(Box::new(SectionConfig {
             base: BaseSectionConfig {
                 id: id.to_string(),
                 health: 10.0,
-                advancement: 0.0,
-                draw_weight: 1.0,
+
                 ..default()
             },
             kind: SectionKind::Mining(MiningSectionConfig {
@@ -450,32 +407,50 @@ mod tests {
 
     /// The research node mod `id` opens `sections` with: a T1 node under the
     /// base root of [`test_research_tree`], one research pack a unit.
-    fn section_opener(id: &str, sections: &[String]) -> Content {
-        Content::ResearchNode(ResearchNodeDesign {
+    fn section_opener(id: &str, sections: &[String]) -> AssetDraft {
+        AssetDraft::ResearchNode(ResearchNodeDesign {
             id: ResearchNodeDesignId::from(format!("{id}/sections").as_str()),
             name: format!("{id} sections"),
             about: format!("The {id} mod's sections."),
-            tier: CraftTierType::T1,
             needs: vec![ResearchNodeDesignId::from("base/t1_core")],
-            units: 1,
-            unit_secs: 1.0,
-            packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+            costs: vec![nova_gameplay::prelude::ResearchCostLine {
+                item: ItemDesignId::from("base/ResearchPack"),
+                count: 1,
+                duration_secs: 1.0,
+            }],
             effects: sections
                 .iter()
-                .map(|section| ResearchEffectType::UnlockSection(section.clone()))
+                .map(|section| ResearchEffectType::UnlockRecipe(recipe_id(section).as_str().into()))
                 .collect(),
             repeats: false,
-            generation: ResearchGenerationType::Always { threshold: 0.0 },
+            repeat_scale: None,
+        })
+    }
+
+    /// The two content files of one in-memory bundle.
+    struct Files {
+        ron: Handle<ContentAsset>,
+        nova: Handle<NovaFileAsset>,
+    }
+
+    /// The recipe that assembles `section`, in the section's own namespace:
+    /// the `.nova` gate refuses an id outside the declaring mod's.
+    fn recipe_id(section: &str) -> String {
+        let (owner, name) = section.split_once('/').expect("a namespaced section");
+        format!("{owner}/assemble_{name}")
+    }
+
+    fn section_recipe(section: &str) -> AssetDraft {
+        AssetDraft::Recipe(nova_gameplay::prelude::RecipeDesign {
+            id: recipe_id(section).as_str().into(),
+            ..nova_gameplay::test_support::test_section_recipe(section, &[("base/Panel", 1)])
         })
     }
 
     /// A headless app on the production merge schedules, with an in-memory
-    /// `base` and one optional mod `extra`, both enabled. Returns the two
-    /// content handles, so a test can replace what a restart re-reads.
-    fn merge_app(
-        base: Vec<Content>,
-        extra: Vec<Content>,
-    ) -> (App, Handle<ContentAsset>, Handle<ContentAsset>) {
+    /// `base` and one optional mod `extra`, both enabled. Returns the files
+    /// of each, so a test can replace what a restart re-reads.
+    fn merge_app(base: Vec<AssetDraft>, extra: Vec<AssetDraft>) -> (App, Files, Files) {
         let mut app = App::new();
         app.add_plugins((
             MinimalPlugins,
@@ -509,18 +484,28 @@ mod tests {
             },
         );
 
-        let mut entry = |id: &str, base: bool, items: Vec<Content>| {
-            let content = app
-                .world_mut()
-                .resource_mut::<Assets<ContentAsset>>()
-                .add(ContentAsset(items));
+        let mut entry = |id: &str, base: bool, items: Vec<AssetDraft>| {
+            let (nova, ron) = split_bundle_content(items).expect("the rig content splits");
+            let files = Files {
+                ron: app
+                    .world_mut()
+                    .resource_mut::<Assets<ContentAsset>>()
+                    .add(ContentAsset(ron)),
+                nova: app
+                    .world_mut()
+                    .resource_mut::<Assets<NovaFileAsset>>()
+                    .add(NovaFileAsset(nova)),
+            };
             let bundle = app
                 .world_mut()
                 .resource_mut::<Assets<BundleAsset>>()
                 .add(BundleAsset {
-                    content: vec![content.clone()],
+                    content: vec![files.ron.clone()],
+                    nova_files: vec![files.nova.clone()],
                     meta: ModMeta::default(),
                     new_game_scenario: None,
+                    training_scenario: None,
+                    rock_designs: None,
                     resources: vec![],
                     resource_base: format!("mods/{id}"),
                 });
@@ -532,40 +517,42 @@ mod tests {
                 },
                 bundle: Some(bundle),
             };
-            (entry, content)
+            (entry, files)
         };
         // The merge refuses a section no research node opens: the base tree
         // opens the base sections at its root, and one mod node under that
         // root opens the mod's.
-        let sections_of = |items: &[Content]| -> Vec<String> {
+        let sections_of = |items: &[AssetDraft]| -> Vec<String> {
             items
                 .iter()
                 .filter_map(|item| match item {
-                    Content::Section(config) => Some(config.base.id.clone()),
+                    AssetDraft::Section(config) => Some(config.base.id.clone()),
                     _ => None,
                 })
                 .collect()
         };
         let base_sections = sections_of(&base);
         let extra_sections = sections_of(&extra);
-        let base_tree =
-            test_research_tree(&base_sections.iter().map(String::as_str).collect::<Vec<_>>());
         let extra = extra
             .into_iter()
             .chain((!extra_sections.is_empty()).then(|| section_opener("extra", &extra_sections)))
+            .chain(extra_sections.iter().map(|section| section_recipe(section)))
             .collect();
-        // The merge refuses a base pack without every role item or a price table.
         let base = base
             .into_iter()
-            .chain(base_tree.into_iter().map(Content::ResearchNode))
-            .chain(test_items().iter().cloned().map(Content::Item))
-            .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+            .chain(
+                test_research_tree(&[])
+                    .into_iter()
+                    .map(AssetDraft::ResearchNode),
+            )
+            .chain((!base_sections.is_empty()).then(|| section_opener("base", &base_sections)))
+            .chain(base_sections.iter().map(|section| section_recipe(section)))
+            .chain(test_items().iter().cloned().map(AssetDraft::Item))
             .chain(
                 test_research_pack_recipes()
                     .into_iter()
-                    .map(Content::Recipe),
+                    .map(AssetDraft::Recipe),
             )
-            .chain([price_table()])
             .collect();
         let (base_entry, base_content) = entry("base", true, base);
         let (extra_entry, extra_content) = entry("extra", false, extra);
@@ -629,10 +616,15 @@ mod tests {
 
     /// What a restart does to a content file: new bytes under the same handle,
     /// and the set change `remerge_on_replaced_content` raises for it.
-    fn replace(app: &mut App, handle: &Handle<ContentAsset>, items: Vec<Content>) {
+    fn replace(app: &mut App, files: &Files, items: Vec<AssetDraft>) {
+        let (nova, ron) = split_bundle_content(items).expect("the rig content splits");
         app.world_mut()
             .resource_mut::<Assets<ContentAsset>>()
-            .insert(handle.id(), ContentAsset(items))
+            .insert(files.ron.id(), ContentAsset(ron))
+            .expect("the handle is live");
+        app.world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .insert(files.nova.id(), NovaFileAsset(nova))
             .expect("the handle is live");
         app.world_mut()
             .resource_mut::<DownloadedMods>()
@@ -641,12 +633,12 @@ mod tests {
 
     #[test]
     fn valid_base_content_reaches_loaded_and_publishes() {
-        let (mut app, _, _) = merge_app(vec![hull("hull")], vec![hull("extra_hull")]);
+        let (mut app, _, _) = merge_app(vec![hull("base/hull")], vec![hull("extra/extra_hull")]);
         run_frames(&mut app);
 
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
-        assert_eq!(section_ids(&app), vec!["hull", "extra_hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull", "extra/extra_hull"]);
     }
 
     /// The fatal screen reads the merge's own detail, not the missing-file
@@ -654,13 +646,14 @@ mod tests {
     /// resolve.
     #[test]
     fn invalid_base_content_fails_processing_with_its_own_detail() {
-        let (mut app, _, _) = merge_app(vec![hull("hull"), bad_miner("bad_miner")], vec![]);
+        let (mut app, _, _) =
+            merge_app(vec![hull("base/hull"), bad_miner("base/bad_miner")], vec![]);
         run_frames(&mut app);
 
         assert_eq!(state(&app), GameAssetsStates::Failed);
         let failure = app.world().resource::<FatalAssetFailure>();
         assert!(
-            failure.detail.contains("section 'bad_miner'") && !failure.boot,
+            failure.detail.contains("section 'base/bad_miner'") && !failure.boot,
             "{failure:?}"
         );
         assert!(app.world().get_resource::<GameSections>().is_none());
@@ -671,7 +664,8 @@ mod tests {
     /// Its refusal ends the run as the boot's does: both states, its own
     /// detail, no mod changed - and `Failed` then neither merges nor restarts.
     fn refuse_live_base_from(game_state: GameStates) -> App {
-        let (mut app, base, extra) = merge_app(vec![hull("hull")], vec![hull("extra_hull")]);
+        let (mut app, base, extra) =
+            merge_app(vec![hull("base/hull")], vec![hull("extra/extra_hull")]);
         run_frames(&mut app);
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         app.world_mut()
@@ -680,8 +674,12 @@ mod tests {
         run_frames(&mut app);
 
         // Both files come back broken in one restart.
-        replace(&mut app, &base, vec![hull("hull"), bad_miner("bad_miner")]);
-        replace(&mut app, &extra, vec![bad_miner("extra_miner")]);
+        replace(
+            &mut app,
+            &base,
+            vec![hull("base/hull"), bad_miner("base/bad_miner")],
+        );
+        replace(&mut app, &extra, vec![bad_miner("extra/extra_miner")]);
         run_frames(&mut app);
 
         assert_eq!(state(&app), GameAssetsStates::Failed);
@@ -692,7 +690,7 @@ mod tests {
         );
         let failure = app.world().resource::<FatalAssetFailure>();
         assert!(
-            failure.detail.contains("section 'bad_miner'"),
+            failure.detail.contains("section 'base/bad_miner'"),
             "{failure:?}"
         );
         assert!(
@@ -714,6 +712,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "missing.bundle.ron".to_string(),
@@ -740,13 +739,17 @@ mod tests {
         );
 
         // Fixed files and another trigger: `Failed` does not merge them.
-        replace(&mut app, &base, vec![hull("hull"), hull("hull_two")]);
-        replace(&mut app, &extra, vec![hull("extra_hull")]);
+        replace(
+            &mut app,
+            &base,
+            vec![hull("base/hull"), hull("base/hull_two")],
+        );
+        replace(&mut app, &extra, vec![hull("extra/extra_hull")]);
         run_frames(&mut app);
 
         assert_eq!(app.world().resource::<FailedLeft>().0, 0, "Failed was left");
         assert!(
-            !section_ids(&app).contains(&"hull_two".to_string()),
+            !section_ids(&app).contains(&"base/hull_two".to_string()),
             "Failed re-merged: {:?}",
             section_ids(&app)
         );
@@ -756,7 +759,8 @@ mod tests {
     /// A mod that turns invalid on the live re-merge, with the player in the
     /// menu or in a scenario.
     fn refuse_live_mod_from(game_state: GameStates) -> App {
-        let (mut app, _, extra) = merge_app(vec![hull("hull")], vec![hull("extra_hull")]);
+        let (mut app, _, extra) =
+            merge_app(vec![hull("base/hull")], vec![hull("extra/extra_hull")]);
         run_frames(&mut app);
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         app.world_mut()
@@ -764,7 +768,7 @@ mod tests {
             .set(game_state);
         run_frames(&mut app);
 
-        replace(&mut app, &extra, vec![bad_miner("extra_miner")]);
+        replace(&mut app, &extra, vec![bad_miner("extra/extra_miner")]);
         run_frames(&mut app);
         app
     }
@@ -785,13 +789,13 @@ mod tests {
         let failure = app.world().resource::<FatalAssetFailure>();
         assert!(
             failure.detail.contains("mod 'extra'")
-                && failure.detail.contains("section 'extra_miner'")
+                && failure.detail.contains("section 'extra/extra_miner'")
                 && !failure.boot,
             "{failure:?}"
         );
         assert!(app.world().resource::<ModQuarantine>().disabled.is_empty());
         assert!(app.world().resource::<EnabledMods>().0.contains("extra"));
-        assert_eq!(section_ids(&app), vec!["hull", "extra_hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull", "extra/extra_hull"]);
     }
 
     #[test]
@@ -807,13 +811,13 @@ mod tests {
             quarantine.disabled
         );
         assert!(!app.world().resource::<EnabledMods>().0.contains("extra"));
-        assert_eq!(section_ids(&app), vec!["hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull"]);
     }
 
     /// A downloaded mod `late` whose bundle fails to load after `Loaded`,
     /// with `extra` depending on it, in the menu or in a scenario.
     fn fail_live_load_from(game_state: GameStates) -> App {
-        let (mut app, _, _) = merge_app(vec![hull("hull")], vec![hull("extra_hull")]);
+        let (mut app, _, _) = merge_app(vec![hull("base/hull")], vec![hull("extra/extra_hull")]);
         run_frames(&mut app);
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         app.world_mut()
@@ -836,6 +840,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "missing.bundle.ron".to_string(),
@@ -881,7 +886,7 @@ mod tests {
             enabled.contains("late") && enabled.contains("extra"),
             "{enabled:?}"
         );
-        assert_eq!(section_ids(&app), vec!["hull", "extra_hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull", "extra/extra_hull"]);
     }
 
     #[test]
@@ -903,7 +908,7 @@ mod tests {
             !enabled.contains("late") && !enabled.contains("extra"),
             "{enabled:?}"
         );
-        assert_eq!(section_ids(&app), vec!["hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull"]);
     }
 
     /// A download that lands during a scenario and depends on a mod safe
@@ -911,7 +916,10 @@ mod tests {
     /// taking it off.
     #[test]
     fn a_late_dependent_of_a_disabled_mod_in_a_scenario_fails_the_run() {
-        let (mut app, _, _) = merge_app(vec![hull("hull")], vec![bad_miner("extra_miner")]);
+        let (mut app, _, _) = merge_app(
+            vec![hull("base/hull")],
+            vec![bad_miner("extra/extra_miner")],
+        );
         run_frames(&mut app);
         assert_eq!(state(&app), GameAssetsStates::Loaded);
         app.world_mut()
@@ -919,23 +927,33 @@ mod tests {
             .set(GameStates::Playing);
         run_frames(&mut app);
 
+        let (nova, ron) = split_bundle_content([
+            hull("late/late_hull"),
+            section_opener("late", &["late/late_hull".to_string()]),
+            section_recipe("late/late_hull"),
+        ])
+        .expect("the rig content splits");
         let content = app
             .world_mut()
             .resource_mut::<Assets<ContentAsset>>()
-            .add(ContentAsset(vec![
-                hull("late_hull"),
-                section_opener("late", &["late_hull".to_string()]),
-            ]));
+            .add(ContentAsset(ron));
+        let nova = app
+            .world_mut()
+            .resource_mut::<Assets<NovaFileAsset>>()
+            .add(NovaFileAsset(nova));
         let bundle = app
             .world_mut()
             .resource_mut::<Assets<BundleAsset>>()
             .add(BundleAsset {
                 content: vec![content],
+                nova_files: vec![nova],
                 meta: ModMeta {
                     dependencies: vec!["extra".to_string()],
                     ..default()
                 },
                 new_game_scenario: None,
+                training_scenario: None,
+                rock_designs: None,
                 resources: vec![],
                 resource_base: "mods/late".to_string(),
             });
@@ -944,6 +962,7 @@ mod tests {
             .0
             .push(crate::mod_set::DownloadedMod {
                 record: crate::mod_cache::InstalledModRecord {
+                    namespace: None,
                     id: "late".to_string(),
                     version: "1".to_string(),
                     bundle: "late.bundle.ron".to_string(),
@@ -976,7 +995,7 @@ mod tests {
             .collect();
         assert_eq!(disabled, vec!["extra"], "only the boot's own verdict");
         assert!(app.world().resource::<EnabledMods>().0.contains("late"));
-        assert_eq!(section_ids(&app), vec!["hull"]);
+        assert_eq!(section_ids(&app), vec!["base/hull"]);
     }
 
     #[test]

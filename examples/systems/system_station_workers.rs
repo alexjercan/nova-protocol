@@ -19,8 +19,8 @@
 //!   workers. Idle keeps them at rest, so they stand on offer;
 //! - HOME flies the Player side, as an Ally relation sets it: the deal and the
 //!   station buy need an Ally;
-//! - a shift lasts [`SHIFT_SECS`] of play, not the price table's hour
-//!   (`patrol_shift_seconds`);
+//! - a shift lasts [`SHIFT_SECS`] of play, under the engine rule
+//!  ;
 //! - the player holds [`PLAYER_CREDITS`], enough for the station; before
 //!   claim 3 the walk sets the balance one credit under a shift's fee, so the
 //!   next renewal is unpaid, and sets it back before the second hire;
@@ -94,13 +94,13 @@ const HIRED_AT: Meters3 = Meters3::new(-500.0, 0.0, 0.0);
 const KEPT_AT: Meters3 = Meters3::new(0.0, 0.0, -500.0);
 
 /// The catalog hull the workers fly.
-const WORKER_HULL: &str = "light_freighter";
+const WORKER_HULL: &str = "base/light_freighter";
 
 /// The player's balance.
 const PLAYER_CREDITS: u32 = 50_000_000;
 
 /// Play seconds one hired shift lasts in this range.
-const SHIFT_SECS: f32 = 10.0;
+const SHIFT_SECS: f32 = STATION_ECONOMY.patrol_shift_seconds;
 
 /// Real seconds the void gets to load and the player to dock, on lavapipe.
 #[cfg(feature = "debug")]
@@ -183,6 +183,7 @@ fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<
         station_void::tender_berth(HOME_AT),
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+            look: ShipLook::styled("base/industrial"),
             design: ShipDesignSource::Inline(docking_pair::tender()),
             credits: PLAYER_CREDITS,
             ..default()
@@ -217,7 +218,6 @@ fn civilization_market() -> TraderMarket {
         },
         role_preference: [1.0, 1.0, 0.0, 0.0],
         target: BTreeMap::new(),
-        profile: None,
     }
 }
 
@@ -266,8 +266,9 @@ fn shift_fee(world: &World, id: &str) -> u32 {
         .get::<ShipDesignSections>(worker(world, id))
         .expect("station workers: a worker carries its design sections");
     worker_hire_fee_cr(
-        &world.resource::<GamePriceTable>().0.stations,
+        &STATION_ECONOMY,
         world.resource::<GameItems>(),
+        world.resource::<GameRecipes>(),
         &sections.0,
     )
 }
@@ -337,11 +338,6 @@ fn land_the_fixture(world: &mut World) {
             civilization_market(),
         ));
     }
-    world
-        .resource_mut::<GamePriceTable>()
-        .0
-        .stations
-        .patrol_shift_seconds = SHIFT_SECS;
     info!("station workers: fixture landed: HOME keeps three workers, a shift is {SHIFT_SECS} s");
 }
 

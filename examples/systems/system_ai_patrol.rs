@@ -74,7 +74,7 @@ struct Cli;
 /// routine for a fight and be pulled back out of one. An unarmed hull cannot
 /// stand in: it carries no weapon, so it spawns an `AINonCombatant` and never
 /// engages at all.
-const PICKET: &str = "patrol_picket";
+const PICKET: &str = "base/patrol_picket";
 
 /// The picket's scenario id.
 const PICKET_ID: &str = "ai_patrol_picket";
@@ -268,7 +268,10 @@ fn patrol_range(
                         dev_fixtures::raider(),
                         Meters3::new(-INTRUDER_RANGE.get(), 0.0, 0.0),
                         nose_up,
-                        intruder,
+                        SpaceshipConfig {
+                            look: ShipLook::styled("base/salvage"),
+                            ..intruder
+                        },
                     ),
                 ],
                 ThreePointRig::around("ai patrol", Meters3::ZERO, 40.0).actions(),

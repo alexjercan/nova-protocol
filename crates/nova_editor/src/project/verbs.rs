@@ -8,16 +8,21 @@
 use std::sync::Arc;
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
-use nova_assets::mod_refs::prelude::{map_string_leaves, string_leaves, DEP_SCHEME};
+use nova_assets::{
+    draft::prelude::AssetDraft,
+    mod_refs::prelude::{map_string_leaves, string_leaves, DEP_SCHEME},
+};
 use nova_mod_format::deps::{transitive_deps, DepGraph};
-use nova_modding::prelude::{Content, ModMeta, BASE_MOD_ID};
-use nova_scenario::prelude::{ScenarioConfig, ScenarioObjectConfig, ScenarioObjectKind};
+use nova_modding::prelude::{ModMeta, BASE_MOD_ID};
+use nova_scenario::prelude::{
+    RockDesigns, ScenarioConfig, ScenarioObjectConfig, ScenarioObjectKind,
+};
 use nova_ship::prelude::{GameSections, TargetingSettings};
 use nova_ui::theme::UiColorType;
 
 use super::{
     conform_view_now,
-    ids::namespace_of,
+    ids::{design_id, namespace_of, owned_node},
     mint_scenario_id,
     package::asset_faults,
     ship::{absorb_ship_document, fill_ship_document, is_ship_kind, lift_ship_document},
@@ -26,7 +31,7 @@ use super::{
     ModProject, OpenAsset, PendingMods,
 };
 use crate::{
-    asset::{frame_bench, lift_item, lowered_item, session::sync_project_sections},
+    asset::{frame_bench, lift_item, lowered_item, session::sync_project_sections, ItemUseNode},
     asset_index::AssetIndex,
     bundle::{
         document_content, fill_document, lift_scenario, spawned_in_layout, FileWindowKind,
@@ -43,7 +48,7 @@ use crate::{
         found_document, found_empty_document, rebuild_node_views, EditContext, NodeId, ObjectNodes,
         ScenarioNode, SectionNodes, ShipNode,
     },
-    scenario::{lower_fleet, world_objects, world_script, world_settings, FileFacts, HullForm},
+    scenario::{lower_fleet, world_objects, world_script, world_settings, FileFacts},
     station::StationCatalogs,
     template::ScenarioTemplate,
     ui::browser::BrowserTabType,
@@ -113,9 +118,11 @@ fn lowered_items(
     targeting: Option<Res<TargetingSettings>>,
     catalogs: StationCatalogs,
     project: Option<Res<ModProject>>,
-) -> Vec<Content> {
+    sections: Option<Res<nova_ship::prelude::GameSections>>,
+    rocks: Option<Res<RockDesigns>>,
+) -> Vec<AssetDraft> {
     let targeting = targeting.as_deref().cloned().unwrap_or_default();
-    let world = world_objects(&context, &q_objects);
+    let world = world_objects(&context, &q_objects, sections.as_deref());
     let held = project
         .as_deref()
         .and_then(|project| project.data.scenario(&id));
@@ -128,21 +135,18 @@ fn lowered_items(
     // A station design the lint refuses is still written: the file is the
     // builder's work, and Play is where a refused station is stopped.
     let fleet = lower_fleet(&q_ships, &nodes);
-    let stations = catalogs
-        .designs(&fleet, HullForm::Prototype { scenario: &id })
-        .into_iter()
-        .map(|(design, _)| design)
-        .collect();
-    document_content(
-        &world_settings(&context, &q_settings),
-        &id,
-        file,
-        world,
-        &fleet,
-        stations,
-        world_script(&context, &script),
-        &targeting,
-    )
+    catalogs.with_stock(|stock| {
+        document_content(
+            &world_settings(&context, &q_settings),
+            &id,
+            file,
+            world,
+            &fleet,
+            world_script(&context, &script, rocks.as_deref()),
+            &targeting,
+            stock,
+        )
+    })
 }
 
 /// The beacons of `world` that state no signature and whose spawn in `held`
@@ -168,6 +172,16 @@ fn unsigned_beacons(held: &ScenarioConfig, world: &[ScenarioObjectConfig]) -> Ve
 /// Write the item on the bench back where it stands in the mod.
 fn absorb_bench(world: &mut World, id: &str) {
     let root = world.resource::<EditContext>().scenario();
+    if let Some(held) = root
+        .and_then(|root| world.get::<ItemUseNode>(root))
+        .cloned()
+    {
+        world
+            .resource_mut::<ModProject>()
+            .edit()
+            .replace_item_use(id, held.0);
+        return;
+    }
     let Some(item) = root.and_then(|root| lowered_item(world, root)) else {
         return;
     };
@@ -203,7 +217,6 @@ pub(crate) fn absorb_document(world: &mut World) {
             .map_or_else(String::new, |settings| settings.name.clone());
         mint_scenario_id(project, &name)
     });
-    let migrating = project.migrate.as_deref() == Some(id.as_str());
     let file = project.default_file();
     let items = match world.run_system_cached_with(lowered_items, id.clone()) {
         Ok(items) => items,
@@ -214,11 +227,8 @@ pub(crate) fn absorb_document(world: &mut World) {
     };
     let mut project = world.resource_mut::<ModProject>();
     let data = project.edit();
-    data.absorb(&id, items, migrating, &file);
+    data.absorb(&id, items, &file);
     data.open = Some(OpenAsset::scenario(id));
-    if migrating {
-        project.migrate = None;
-    }
 }
 
 /// Refuse `verb` while the document holds a block the file cannot spell, and
@@ -260,15 +270,13 @@ pub(crate) fn refused_by_gaps(world: &mut World, verb: &str) -> bool {
 /// Bring the project up to date with the document. Not a step, and a no-op when
 /// nothing changed since the last time.
 pub(crate) fn lower_open_document(world: &mut World) {
-    let Some(project) = world.get_resource::<ModProject>() else {
+    if !world.contains_resource::<ModProject>() {
         return;
-    };
-    let migrating =
-        project.migrate.is_some() && project.migrate.as_deref() == project.data.open_scenario();
+    }
     let has_document = world
         .get_resource::<EditContext>()
         .is_some_and(|context| context.scenario().is_some());
-    if !has_document || (!migrating && document_is_lowered(world)) {
+    if !has_document || document_is_lowered(world) {
         return;
     }
     absorb_document(world);
@@ -289,18 +297,14 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
         selected.set(None);
     }
     let scenario_id = open.filter(|open| open.is_scenario()).map(|open| &open.id);
-    let lifted = world.get_resource::<ModProject>().and_then(|project| {
-        let id = scenario_id?;
-        let old_save = project.migrate.as_ref() == Some(id);
-        lift_scenario(project.data.items(), id, old_save)
-    });
+    let lifted = world
+        .get_resource::<ModProject>()
+        .and_then(|project| lift_scenario(project.data.items(), scenario_id?));
     let ship = open
         .filter(|open| is_ship_kind(open.kind))
         .and_then(|open| {
             let project = world.get_resource::<ModProject>()?;
-            let migrate = project.migrate.clone();
-            let old_save = |id: &str| migrate.as_deref() == Some(id);
-            match lift_ship_document(&project.data, open, old_save) {
+            match lift_ship_document(&project.data, open) {
                 Ok(ship) => Some(ship),
                 Err(fault) => {
                     error!("editor: {} did not open: {fault}", open.id);
@@ -313,6 +317,15 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
         .and_then(|open| {
             let project = world.get_resource::<ModProject>()?;
             project.data.item(open.kind, &open.id).cloned()
+        });
+    let item_use = open
+        .filter(|open| open.kind == "consumable")
+        .and_then(|open| {
+            world
+                .get_resource::<ModProject>()?
+                .data
+                .item_use(&open.id)
+                .cloned()
         });
     let mut context = world.resource_mut::<EditContext>();
     let mut held = std::mem::take(&mut *context);
@@ -331,6 +344,9 @@ fn rebuild_document(world: &mut World, open: Option<&OpenAsset>) {
     if let Some(item) = bench {
         lift_item(world, scenario, &item);
         frame_bench(world, scenario);
+    }
+    if let Some(handler) = item_use {
+        world.entity_mut(scenario).insert(ItemUseNode(handler));
     }
     conform_view_now(world);
 }
@@ -383,10 +399,17 @@ fn found_from_template(world: &mut World, template: ScenarioTemplate) {
     // Taken out and put back: the catalog is read while the commands hold the
     // world.
     let sections = world.remove_resource::<GameSections>();
+    let rocks = world.get_resource::<RockDesigns>().cloned();
     let mut held = std::mem::take(&mut *world.resource_mut::<EditContext>());
     {
         let mut commands = world.commands();
-        found_document(&mut commands, sections.as_ref(), &mut held, template);
+        found_document(
+            &mut commands,
+            sections.as_ref(),
+            rocks.as_ref(),
+            &mut held,
+            template,
+        );
     }
     *world.resource_mut::<EditContext>() = held;
     world.flush();
@@ -481,8 +504,13 @@ pub(crate) fn open_asset(world: &mut World, kind: &'static str, id: &str) {
     lower_open_document(world);
     let project = world.resource::<ModProject>();
     let fault = if is_ship_kind(kind) {
-        let migrate = project.migrate.clone();
-        lift_ship_document(&project.data, &wanted, |id| migrate.as_deref() == Some(id)).err()
+        lift_ship_document(&project.data, &wanted).err()
+    } else if kind == "consumable" {
+        project
+            .data
+            .item_use(id)
+            .is_none()
+            .then(|| format!("{id} is not in this mod"))
     } else {
         project
             .data
@@ -538,7 +566,9 @@ pub(crate) fn go_back(world: &mut World) {
             continue;
         }
         let gone = if is_ship_kind(open.kind) {
-            lift_ship_document(&project.data, &open, |_| false).is_err()
+            lift_ship_document(&project.data, &open).is_err()
+        } else if open.kind == "consumable" {
+            project.data.item_use(&open.id).is_none()
         } else {
             project.data.item(open.kind, &open.id).is_none()
         };
@@ -590,17 +620,15 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
         };
         let name = format!("{} Copy", source.name);
         let copy = mint_scenario_id(project, &name);
-        let (from, to) = (format!("{id}."), format!("{copy}."));
         let rename = |leaf: &str| {
             if leaf == id {
                 return Some(copy.clone());
             }
-            leaf.strip_prefix(&from).map(|node| format!("{to}{node}"))
+            owned_node(&id, leaf).map(|node| design_id(&copy, node))
         };
         let mut items = Vec::new();
         for item in project.data.items() {
-            let owned = matches!(item, Content::Ship(_) | Content::Station(_))
-                && item.id().starts_with(&from);
+            let owned = matches!(item, AssetDraft::Ship(_)) && owned_node(&id, item.id()).is_some();
             if !owned && item.id() != id {
                 continue;
             }
@@ -613,7 +641,7 @@ pub(crate) fn duplicate_scenario(world: &mut World, id: &str) {
             }
         }
         for item in &mut items {
-            if let Content::Scenario(scenario) = item {
+            if let AssetDraft::Scenario(scenario) = item {
                 scenario.name.clone_from(&name);
             }
         }

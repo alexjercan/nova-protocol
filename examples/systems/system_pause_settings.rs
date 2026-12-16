@@ -63,7 +63,7 @@ struct Cli;
 
 /// The scenario the run flies, so ESC is unambiguously the pause menu.
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "tutorial";
+const SCENARIO: &str = "base/tutorial";
 
 /// The pause menu's way into the panel under test.
 #[cfg(feature = "debug")]

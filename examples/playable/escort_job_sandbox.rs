@@ -130,7 +130,7 @@ struct Cli {
 /// around the start holds a living station that posts an escort for the
 /// armed military start.
 const SANDBOX_SEED: u32 = 37;
-const SANDBOX_ROLE: &str = "military";
+const SANDBOX_ROLE: &str = "base/military";
 /// How far from the poster the player parks while its window streams in.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
 /// How many lattice nodes out from the origin, along x, the band's
@@ -318,11 +318,11 @@ struct HullRead {
 fn raiders_of(job: &Job) -> Option<u32> {
     match &job.kind {
         JobType::Escort { raiders, .. } => Some(*raiders),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Supply { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 
@@ -330,11 +330,11 @@ fn raiders_of(job: &Job) -> Option<u32> {
 fn hauler_of(job: &Job) -> Option<&GeneratedBodyId> {
     match &job.kind {
         JobType::Escort { hauler, .. } => Some(hauler),
-        JobType::Procure { .. }
-        | JobType::Recover { .. }
+        JobType::Delivery { .. }
+        | JobType::Salvage { .. }
         | JobType::Supply { .. }
         | JobType::Distress { .. }
-        | JobType::Neutralize { .. } => None,
+        | JobType::Bounty { .. } => None,
     }
 }
 

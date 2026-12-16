@@ -81,7 +81,7 @@ fn named(id: &str) -> EventFilterConfig {
 /// so it is the one the round trip has to survive.
 #[test]
 fn the_seeded_script_survives_a_lift_and_a_lowering() {
-    let script = default_script();
+    let script = default_script(Some(&crate::node::test_rocks()));
     assert_eq!(spelled(&round_trip(script.clone())), spelled(&script));
 }
 
@@ -221,7 +221,7 @@ fn every_query_opens_as_a_picked_block_and_saves_as_written() {
         r#"scenario.sector == "sector_0_0_0""#,
         r#"entity("courier").speed < 5"#,
         r#"entity("player").credits > 100"#,
-        r#"entity("player").items("IronOre") > 2"#,
+        r#"entity("player").items("base/IronOre") > 2"#,
     ] {
         let script = guarded(text);
         let (mut world, scenario) = block_world(script.clone());
@@ -284,7 +284,7 @@ fn a_query_block_picks_its_read_its_object_and_its_item() {
     let config = expr_config_mut(&mut node.kind).expect("a query has a config");
     choose_field(config, &field("read"), "Items").expect("the read switches");
     write_field(config, &field("id"), false, "player").expect("the id takes");
-    write_field(config, &field("item"), false, "IronOre").expect("the item takes");
+    write_field(config, &field("item"), false, "base/IronOre").expect("the item takes");
 
     let picked = rows(&world);
     assert_eq!(picked.len(), 3, "{picked:?}");
@@ -295,7 +295,7 @@ fn a_query_block_picks_its_read_its_object_and_its_item() {
         .expect("the walk runs");
     assert_eq!(
         text.as_deref(),
-        Some(r#"entity("player").items("IronOre") > 2"#)
+        Some(r#"entity("player").items("base/IronOre") > 2"#)
     );
 }
 
@@ -530,7 +530,7 @@ fn operands(world: &mut World, node: Entity) -> Vec<Entity> {
 /// and the reflect attribute is what tells them apart.
 #[test]
 fn a_handler_names_what_it_places_and_what_it_expects() {
-    let mut object = stock_object();
+    let mut object = stock_object(Some(&crate::node::test_rocks()));
     object.base.id = "beacon_1".to_string();
     let event = ScenarioEventConfig {
         label: None,
@@ -562,7 +562,7 @@ fn a_handler_names_what_it_places_and_what_it_expects() {
 #[test]
 fn a_scatter_declares_a_prefix_rather_than_an_id() {
     let ActionKind::Leaf(EventActionConfig::ScatterObjects(mut scatter)) =
-        ActionChoice::ScatterObjects.stock()
+        ActionChoice::ScatterObjects.stock(Some(&crate::node::test_rocks()))
     else {
         unreachable!("the catalog builds a scatter")
     };

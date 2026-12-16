@@ -29,7 +29,7 @@
 //!
 //! | # | claim |
 //! | - | - |
-//! | 1 | the station wears the ring style and is posted on an orbit of the planetoid at the radius it was placed at |
+//! | 1 | the station wears its palette's station style and is posted on an orbit of the planetoid at the radius it was placed at |
 //! | 2 | over the loop the station sweeps forward about the planetoid and no sampled tick's sweep runs back |
 //! | 3 | a station turret selects the contact ([`TurretSectionTargetEntity`]) and its muzzle holds within [`TRACK_CONE_RAD`] of the contact while it swings at least [`TRACK_SWING_RAD`] |
 //! | 4 | turret fire strips the contact: at the loop's close it has fewer live sections than at the open |
@@ -301,6 +301,7 @@ fn setup_stage(
         &packs,
         &nova_authoring::generation::build_palettes(),
         &research,
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("station orbit: the loaded parts are refused: {faults:?}"));
     // The civilization `generated_station_design` builds the ring for.
@@ -338,13 +339,25 @@ fn setup_stage(
         layout.ports, layout.turrets, layout.clearance.0
     );
 
+    commands.insert_resource(RingStyle(
+        layout
+            .look
+            .style
+            .clone()
+            .expect("station orbit: a generated station wears its palette's station style"),
+    ));
     commands.trigger(LoadScenario(orbit_stage(
         &game_assets,
         &sections,
         ring,
-        contact.design,
+        layout.look,
+        contact,
     )));
 }
+
+/// The style the generator gave the ring: its palette's station style (D6).
+#[derive(Resource)]
+struct RingStyle(String);
 
 /// How close the contact passes the station's centre, at the pass.
 fn contact_pass() -> Meters {
@@ -366,8 +379,9 @@ fn station_start() -> Vec3 {
 fn orbit_stage(
     game_assets: &GameAssets,
     sections: &GameSections,
-    ring: StationDesign,
-    contact: ShipDesign,
+    ring: GeneratedStation,
+    ring_look: ShipLook,
+    contact: ShipLayout,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -393,7 +407,12 @@ fn orbit_stage(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Station(StationConfig {
-            design: StationDesignSource::Inline(ring),
+            market: None,
+            design: StationDesignSource::Inline(ring.design),
+            look: ring_look,
+            advancement: ring.advancement,
+            inventory: ring.inventory,
+            credits: ring.credits,
             allegiance: Allegiance::Player,
             derelict: false,
             initial_velocity,
@@ -416,7 +435,8 @@ fn orbit_stage(
             rotation: Quat::IDENTITY,
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-            design: ShipDesignSource::Inline(contact),
+            design: ShipDesignSource::Inline(contact.design),
+            look: contact.look,
             controller: SpaceshipController::None,
             allegiance: Some(Allegiance::Enemy),
             ..default()
@@ -461,8 +481,12 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
             input_mapping: BTreeMap::new(),
         }),
         &[
-            SectionSpec::new("controller", "basic_controller_section", Vec3::ZERO),
-            SectionSpec::new("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+            SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),
+            SectionSpec::new(
+                "hull",
+                "base/reinforced_hull_section",
+                Vec3::new(0.0, 0.0, 1.0),
+            ),
         ],
     )
 }
@@ -547,13 +571,13 @@ fn assert_ring_orbits(world: &mut World) {
         (mu - PLANET_MASS).abs() < f32::EPSILON,
         "station orbit: the planetoid's well is {mu}, not the authored {PLANET_MASS}"
     );
-    let ring = StationArchetypeType::Ring.style_id();
+    let ring = world.resource::<RingStyle>().0.clone();
     let style = world
         .get::<ShipStyle>(station)
         .and_then(|style| style.style.clone());
     assert_eq!(
         style.as_deref(),
-        Some(ring),
+        Some(ring.as_str()),
         "station orbit: the station wears style {style:?}, not the ring's '{ring}'"
     );
     let (position, velocity) =

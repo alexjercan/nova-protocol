@@ -86,49 +86,57 @@ fn showcase(game_assets: &GameAssets) -> ScenarioConfig {
             "maintenance_cutter",
             "Maintenance Cutter",
             CUTTER_POSITION,
-            design(MINING_TUG_SHIP_ID),
+            ShipDesignSource::prototype(MINING_TUG_SHIP_ID),
+            nova_authoring::prelude::look(MINING_TUG_SHIP_ID),
         ),
         ship_object(
             "industrial_carrier",
             "Industrial Carrier",
             CARRIER_POSITION,
             dev_fixtures::design(dev_fixtures::carrier()),
+            ShipLook::styled("base/industrial"),
         ),
         ship_object(
             "stolen_warship",
             "Stolen Military Warship",
             WARSHIP_POSITION,
             dev_fixtures::design(dev_fixtures::warship()),
+            ShipLook::styled("base/armoured"),
         ),
         ship_object(
             "searcher_skiff",
             "Searcher 1 - Unarmed Skiff",
             SEARCHER_SKIFF_POSITION,
             dev_fixtures::design(dev_fixtures::skiff()),
+            ShipLook::styled("base/salvage"),
         ),
         ship_object(
             "searcher_tug",
             "Searcher 2 - Unarmed Tug",
             SEARCHER_TUG_POSITION,
             dev_fixtures::design(dev_fixtures::tug()),
+            ShipLook::styled("base/salvage"),
         ),
         ship_object(
             "searcher_picket",
             "Searcher 3 - PDC Picket",
             SEARCHER_PICKET_POSITION,
-            design(PATROL_PICKET_SHIP_ID),
+            ShipDesignSource::prototype(PATROL_PICKET_SHIP_ID),
+            nova_authoring::prelude::look(PATROL_PICKET_SHIP_ID),
         ),
         ship_object(
             "searcher_claw",
             "Searcher 4 - PDC Claw",
             SEARCHER_CLAW_POSITION,
             dev_fixtures::design(dev_fixtures::claw()),
+            ShipLook::styled("base/salvage"),
         ),
         ship_object(
             "searcher_leader",
             "Searcher 5 - PDC and Torpedo Leader",
             SEARCHER_LEADER_POSITION,
             dev_fixtures::design(dev_fixtures::cleanup_leader()),
+            ShipLook::styled("base/salvage"),
         ),
     ];
 
@@ -164,6 +172,7 @@ fn ship_object(
     name: &str,
     position: Meters3,
     design: ShipDesignSource,
+    look: ShipLook,
 ) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -175,6 +184,7 @@ fn ship_object(
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             design,
+            look,
             ..default()
         }),
     }
@@ -196,7 +206,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &GameTradeProfiles::default(),
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<_> = issues
         .iter()

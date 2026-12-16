@@ -58,11 +58,11 @@ use open_world_stage::{free_ports, jump_facing, the_player, window_settled, Open
 )]
 struct Cli;
 
-/// The world seed: `system_station_visits`'s, whose start window holds AI
+/// The world seed: one whose start window holds AI
 /// traffic near the starting station.
 const SANDBOX_SEED: u32 = 13;
 /// The start role the player flies.
-const SANDBOX_ROLE: &str = "scavenger";
+const SANDBOX_ROLE: &str = "base/scavenger";
 /// The ports of a first-ring station: `4 + floor(6a)` with `a < 1/6`.
 const RING_ONE_PORTS: usize = 4;
 /// How far past the station's hull radius the player waits, engine units:

@@ -47,11 +47,11 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::BuildRecipe;
 use nova_ship::prelude::*;
 
-use super::recipes;
-use crate::base_content::assets::BaseContentAssets;
+use crate::base_content::{
+    assets::BaseContentAssets, items::TORPEDO, sections::TORPEDO_SECTION_ID,
+};
 
 /// Torpedo bay: the mid durability baseline (`nova_gameplay::damage` scales a
 /// hit by section class, and Kinetic is 1.0 against every class, so this is
@@ -60,10 +60,10 @@ pub(super) const TORPEDO_BASE_HEALTH: f32 = 100.0;
 
 /// The Lance bay's id. The Serpent bay is named by the generator, so its id
 /// comes from `nova_ship` instead.
-pub(crate) const LANCE_TORPEDO_SECTION_ID: &str = "lance_torpedo_section";
+pub(crate) const LANCE_TORPEDO_SECTION_ID: &str = "base/lance_torpedo_section";
 
 /// The Dart bay's id: the second-tier bay.
-const DART_TORPEDO_SECTION_ID: &str = "dart_torpedo_section";
+const DART_TORPEDO_SECTION_ID: &str = "base/dart_torpedo_section";
 
 /// The node prefix of the iris petals inside `bay_tube.glb`. Producer and test
 /// read the same name, so a renamed node fails loudly.
@@ -95,7 +95,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
         id: "positive_z".to_string(),
         position: Vec3::Z * (BAY_CELLS.z * 0.5),
         normal: Vec3::Z,
-        skin: LinkPointSkinType::Clad,
     }];
     let flanks = [
         ("positive_x", Vec3::X),
@@ -111,7 +110,6 @@ fn bay_link_points() -> Vec<LinkPoint> {
                 id: format!("{face}_{cell}"),
                 position: normal * 0.5 + Vec3::Z * z,
                 normal,
-                skin: LinkPointSkinType::Clad,
             });
         }
     }
@@ -147,9 +145,7 @@ struct BaySpec<'a> {
     id: &'a str,
     name: &'a str,
     description: &'a str,
-    advancement: f32,
-    draw_weight: f32,
-    build: BuildRecipe,
+
     torpedo_type: TorpedoTypeConfig,
 }
 
@@ -170,9 +166,9 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // Torpedo bay: mid durability baseline.
             health: TORPEDO_BASE_HEALTH,
             density: 1.0,
-            advancement: spec.advancement,
-            draw_weight: spec.draw_weight,
-            build: spec.build,
+
+            strip_yield: None,
+            strip_keep: None,
             destroy_sound: Some(meshes.section_destroy_sound.clone()),
             // Two cells long: the tube art earns its length, and the collider
             // has to claim it or half the bay would be a ghost.
@@ -188,6 +184,7 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             animations: bay_muzzle_door(),
         },
         kind: SectionKind::Torpedo(TorpedoSectionConfig {
+            ammo: TORPEDO.into(),
             render_mesh: Some(meshes.torpedo_bay.clone()),
             render_mesh_transform: None,
             projectile_render_mesh: None,
@@ -363,10 +360,6 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               Serpent arrives later than a Lance and gains \
                               less on a target that is running.",
                 // The approved NPC minimum: T2.
-                advancement: 0.25,
-                // Rare: a tenth of a turret's draw.
-                draw_weight: 0.1,
-                build: recipes::torpedo_bay(),
                 torpedo_type: serpent(),
             },
         ),
@@ -382,9 +375,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               which is also the path point defense is built \
                               to solve. Ordnance for a target that will not \
                               shoot back.",
-                advancement: 0.25,
-                draw_weight: 0.1,
-                build: recipes::torpedo_bay(),
+
                 torpedo_type: lance(),
             },
         ),
@@ -399,12 +390,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               on a runner. Point defense still solves it.",
                 // Level with the two bays it upgrades: its T3 gate is the
                 // Torpedo Bays II research, Drawn at 0.5.
-                advancement: 0.25,
                 // Three times a bay's draw: a hull that knows the Dart
                 // mounts it more often than the bays it replaces, and a bay
                 // stays rarer than a turret.
-                draw_weight: 0.3,
-                build: recipes::dart_torpedo_bay(),
                 torpedo_type: dart(),
             },
         ),

@@ -30,7 +30,7 @@ use nova_assets::{
     mod_cache::{self, InstalledModRecord},
     prelude::*,
 };
-use nova_gameplay::prelude::GameStates;
+use nova_gameplay::prelude::{GameItems, GameStates, ItemDesignId};
 use nova_modding::prelude::{BundleAsset, InstalledCatalog, NovaModdingPlugin};
 use nova_scenario::prelude::GameScenarios;
 
@@ -59,7 +59,7 @@ fn cache_root_guard() -> CacheRootGuard {
 /// merge machinery.
 fn fixture_files() -> Vec<(String, Vec<u8>)> {
     let bundle = r#"(
-    content: ["fixture-slalom.content.ron"],
+    content: ["fixture-slalom.nova"],
     meta: (
         name: "Fixture Slalom",
         description: "Synthetic install fixture.",
@@ -68,15 +68,12 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
     ),
 )
 "#;
-    let content = r#"[
-    Scenario((
-        id: "fixture_slalom_run",
-        name: "Fixture Slalom Run",
-        description: "A minimal scenario for install-pipeline assertions.",
-        cubemap: "textures/cubemap.png",
-        world: Void((interface: [Map, Hull, Inventory])),
-    )),
-]
+    let content = r#"scenario fixture_slalom/run {
+  name = "Fixture Slalom Run"
+  description = "A minimal scenario for install-pipeline assertions."
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
 "#;
     vec![
         (
@@ -84,7 +81,7 @@ fn fixture_files() -> Vec<(String, Vec<u8>)> {
             bundle.as_bytes().to_vec(),
         ),
         (
-            "fixture-slalom.content.ron".to_string(),
+            "fixture-slalom.nova".to_string(),
             content.as_bytes().to_vec(),
         ),
     ]
@@ -221,6 +218,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     assert_eq!(
         mod_cache::read_index(),
         Some(vec![InstalledModRecord {
+            namespace: None,
             id: "fixture-slalom".to_string(),
             version: "1.0.0".to_string(),
             bundle: "fixture-slalom.bundle.ron".to_string(),
@@ -279,11 +277,11 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     {
         let scenarios = app.world().resource::<GameScenarios>();
         assert!(
-            scenarios.contains_key("tutorial"),
+            scenarios.contains_key("base/tutorial"),
             "the base merge ran (its scenario registered)"
         );
         assert!(
-            !scenarios.contains_key("fixture_slalom_run"),
+            !scenarios.contains_key("fixture_slalom/run"),
             "a downloaded mod installs DISABLED - loaded, never merged"
         );
     }
@@ -298,7 +296,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "enabling the downloaded mod must merge its scenario in"
     );
 
@@ -326,11 +324,11 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     app.update();
     let scenarios = app.world().resource::<GameScenarios>();
     assert!(
-        !scenarios.contains_key("fixture_slalom_run"),
+        !scenarios.contains_key("fixture_slalom/run"),
         "uninstalling must re-merge the downloaded scenario away"
     );
     assert!(
-        scenarios.contains_key("tutorial"),
+        scenarios.contains_key("base/tutorial"),
         "shipped content is untouched by the uninstall"
     );
 }
@@ -486,7 +484,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "the merge ran before the bundle loaded - the scenario cannot be in yet"
     );
 
@@ -504,7 +502,7 @@ fn enabled_mod_merges_when_its_bundle_load_lands() {
     assert!(
         app.world()
             .resource::<GameScenarios>()
-            .contains_key("fixture_slalom_run"),
+            .contains_key("fixture_slalom/run"),
         "the finished load must merge the enabled mod in with no manual re-trigger"
     );
 }
@@ -549,6 +547,7 @@ fn loaded_event_flags_downloaded_mods_changed() {
         .0
         .push(DownloadedMod {
             record: InstalledModRecord {
+                namespace: None,
                 id: "fixture-slalom".to_string(),
                 version: "1.0.0".to_string(),
                 bundle: "fixture-slalom.bundle.ron".to_string(),
@@ -627,17 +626,14 @@ fn unsafe_index_records_are_skipped_at_load() {
 fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
     let guard = cache_root_guard();
     std::fs::write(
-        guard.root.path().join("evil.content.ron"),
-        r#"[
-            Scenario((
-                id: "evil_escape",
-                name: "Evil",
-                description: "decoy outside the mods root",
-                cubemap: "textures/cubemap.png",
-                world: Void((interface: [Map, Hull, Inventory])),
-                events: [],
-            )),
-        ]"#,
+        guard.root.path().join("evil.nova"),
+        r#"scenario sneaky/escape {
+  name = "Evil"
+  description = "decoy outside the mods root"
+  cubemap = "dep://base/textures/cubemap.png"
+  world = void(interface = [map, hull, inventory])
+}
+"#,
     )
     .expect("write the decoy outside the mods root");
     // The manifest itself is a VALID install (safe file paths); the escape is
@@ -648,7 +644,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
         "sneaky.bundle.ron",
         &[(
             "sneaky.bundle.ron".to_string(),
-            b"(content: [\"../../evil.content.ron\"])".to_vec(),
+            b"(content: [\"../../evil.nova\"])".to_vec(),
         )],
     )
     .expect("install the mod with the escaping manifest");
@@ -704,7 +700,7 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
     assert!(
         !app.world()
             .resource::<GameScenarios>()
-            .contains_key("evil_escape"),
+            .contains_key("sneaky/escape"),
         "the decoy scenario outside the cache root must never register"
     );
 }
@@ -781,11 +777,119 @@ fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
         .expect("register bundles");
     let scenarios = app.world().resource::<GameScenarios>();
     assert!(
-        scenarios.contains_key("example_arena"),
+        scenarios.contains_key("example/arena"),
         "the SHIPPED example bundle merges as usual"
     );
     assert!(
-        !scenarios.contains_key("fixture_slalom_run"),
+        !scenarios.contains_key("fixture_slalom/run"),
         "the shadowing DOWNLOADED bundle must be skipped by the merge"
     );
+}
+
+/// The files of an editor project that declares one `.nova` item in the
+/// namespace `red_run`.
+fn editor_project_files() -> Vec<(String, Vec<u8>)> {
+    let bundle = r#"(
+    content: ["editor_red-run.nova"],
+    meta: (name: "Red Run", version: "0.1.0"),
+)
+"#;
+    let nova = r#"item red_run/bolt {
+  name = "Bolt"
+  description = "A bolt."
+  category = parts
+  mass_g = 50
+  target_price_cr = 2
+}
+"#;
+    vec![
+        ("editor_red-run.bundle.ron".to_string(), bundle.into()),
+        ("editor_red-run.nova".to_string(), nova.into()),
+    ]
+}
+
+/// Loads the shipped base and the installed `editor_red-run`, both enabled,
+/// through the production startup and merge.
+fn merged_with_editor_project() -> App {
+    let mut app = app_with_mods_source();
+    app.add_systems(Update, nova_assets::mark_installed_bundles_loaded);
+    app.add_systems(
+        Update,
+        nova_assets::register_bundles_for_test
+            .run_if(resource_exists::<GameAssets>)
+            .run_if(nova_assets::installed_set_changed),
+    );
+    app.world_mut()
+        .run_system_once(nova_assets::load_downloaded_mods)
+        .expect("load downloaded mods");
+    let bundle_id = app.world().resource::<DownloadedMods>().0[0]
+        .bundle
+        .id()
+        .untyped();
+    let asset_server = app.world().resource::<AssetServer>().clone();
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    wait_recursive_loaded(
+        &mut app,
+        &asset_server,
+        catalog.id().untyped(),
+        "the mods catalog",
+    );
+    wait_recursive_loaded(&mut app, &asset_server, bundle_id, "the editor project");
+    app.world_mut()
+        .insert_resource(game_assets_with_catalog(catalog));
+    app.world_mut().insert_resource(EnabledMods(
+        ["base".to_string(), "editor_red-run".to_string()]
+            .into_iter()
+            .collect(),
+    ));
+    app.update();
+    app
+}
+
+/// The editor's record names the namespace its project declares items in, and
+/// the load grants that namespace from the record alone.
+#[test]
+fn an_editor_project_owns_the_namespace_its_record_names() {
+    let _guard = cache_root_guard();
+    let files = editor_project_files();
+    mod_cache::install_editor_project(
+        "editor_red-run",
+        "red_run",
+        "0.1.0",
+        "editor_red-run.bundle.ron",
+        &files,
+    )
+    .expect("install the project");
+    let app = merged_with_editor_project();
+
+    assert!(app.world().resource::<ModQuarantine>().disabled.is_empty());
+    let items = app.world().resource::<GameItems>();
+    assert_eq!(
+        items.design(&ItemDesignId::from("red_run/bolt")).name,
+        "Bolt"
+    );
+}
+
+/// The same files under a record that names no namespace own only the id's
+/// own namespace: the project is refused and the base items stay.
+#[test]
+fn an_editor_id_without_a_recorded_namespace_owns_no_other_namespace() {
+    let _guard = cache_root_guard();
+    let files = editor_project_files();
+    mod_cache::install_local(
+        "editor_red-run",
+        "0.1.0",
+        "editor_red-run.bundle.ron",
+        &files,
+    )
+    .expect("install the project");
+    let app = merged_with_editor_project();
+
+    let refused = &app.world().resource::<ModQuarantine>().disabled;
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert_eq!(refused[0].id, "editor_red-run");
+    assert!(refused[0].reason.contains("red_run/bolt"), "{refused:?}");
+    let items = app.world().resource::<GameItems>();
+    assert!(items.get(&ItemDesignId::from("red_run/bolt")).is_none());
+    assert!(items.get(&ItemDesignId::from("base/HullPlate")).is_some());
 }

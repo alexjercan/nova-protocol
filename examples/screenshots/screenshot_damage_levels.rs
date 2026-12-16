@@ -148,8 +148,25 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn custom_plugin(app: &mut App) {
+    app.add_observer(
+        |add: On<Add<ShipSkin>>, mut ships: Query<(&EntityId, &mut ShipSkin)>| {
+            let Ok((id, mut skin)) = ships.get_mut(add.entity) else {
+                return;
+            };
+            if let Some(index) = (0..CLAD.len()).find(|&index| id.0 == column_id(index)) {
+                skin.0 = CLAD[index];
+            }
+        },
+    );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_gallery);
     app.add_systems(Update, hold_the_throttle_open);
+    app.add_observer(
+        |add: On<Add<SpaceshipRootMarker>>, mut commands: Commands| {
+            commands
+                .entity(add.entity)
+                .insert(StructuralCollapseThreshold::new(0.0));
+        },
+    );
 }
 
 /// Set once the row is bolted down, which is what lets the drives run.
@@ -551,10 +568,14 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
             sections: vec![
                 at(
                     "controller",
-                    "basic_controller_section",
+                    "base/basic_controller_section",
                     Vec3::new(0.0, 0.0, 0.0),
                 ),
-                at("hull", "reinforced_hull_section", Vec3::new(0.0, 0.0, 1.0)),
+                at(
+                    "hull",
+                    "base/reinforced_hull_section",
+                    Vec3::new(0.0, 0.0, 1.0),
+                ),
                 SpaceshipSectionConfig {
                     id: "turret".to_string(),
                     // Seated on the controller's +X face, not a whole cell out
@@ -571,24 +592,15 @@ fn column_ship(sections: &GameSections, level_index: usize) -> ScenarioObjectCon
                     // sockets and has to place the turret to meet them.
                     position: Vec3::new(0.75, 0.0, 0.0),
                     rotation: Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
-                    source: SectionSource::Inline(section("pdc_kinetic_turret_section")),
+                    source: SectionSource::Inline(section("base/pdc_kinetic_turret_section")),
                 },
                 at(
                     "thruster",
-                    "basic_thruster_section",
+                    "base/basic_thruster_section",
                     Vec3::new(0.0, 0.0, 2.0),
                 ),
             ],
-            // Nothing may collapse out from under the camera while it is being
-            // looked at, and the worst column sits at 0.9 of its health gone.
-            integrity: ShipIntegrityConfig {
-                collapse_threshold: Some(0.0),
-            },
-            presentation: ShipPresentationConfig {
-                // Clad in every column but the last - see `CLAD`.
-                skin: CLAD[level_index],
-                ..ShipPresentationConfig::base_voice()
-            },
+            voice: ShipVoice::base_voice(),
         }),
         ..default()
     };

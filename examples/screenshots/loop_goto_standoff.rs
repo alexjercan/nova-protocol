@@ -101,12 +101,14 @@ fn standoff(game_assets: &GameAssets) -> ScenarioConfig {
             "Stolen Warship",
             WARSHIP_BEARING,
             dev_fixtures::design(dev_fixtures::warship()),
+            ShipLook::styled("base/armoured"),
         ),
         ship_object(
             INTERCEPTOR_ID,
             "Interceptor",
             INTERCEPTOR_BEARING,
-            design(INTERCEPTOR_SHIP_ID),
+            ShipDesignSource::prototype(INTERCEPTOR_SHIP_ID),
+            nova_authoring::prelude::look(INTERCEPTOR_SHIP_ID),
         ),
     ];
 
@@ -161,6 +163,7 @@ fn ship_object(
     name: &str,
     bearing: Vec3,
     design: ShipDesignSource,
+    look: ShipLook,
 ) -> ScenarioObjectConfig {
     let position = Meters3(bearing * START_DISTANCE.0);
     ScenarioObjectConfig {
@@ -173,6 +176,7 @@ fn ship_object(
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::None,
             design,
+            look,
             ..default()
         }),
     }
@@ -194,7 +198,7 @@ fn refuse_broken(
         &HashSet::from([scenario.id.clone()]),
         items,
         styles,
-        &GameTradeProfiles::default(),
+        &KnownAsteroidDesigns::default(),
     );
     let errors: Vec<_> = issues
         .iter()

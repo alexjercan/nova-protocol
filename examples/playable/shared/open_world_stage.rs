@@ -90,10 +90,10 @@ fn start_the_world(
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
-    consumables: Res<GameConsumables>,
     recipes: Res<GameRecipes>,
     research: Res<GameResearchTree>,
-    profiles: Res<GameTradeProfiles>,
+    cargo: Res<GameCargoTables>,
+    rocks: Res<RockDesigns>,
     mut mode: ResMut<GameMode>,
     mut pick: ResMut<NewGameScenario>,
     mut state: ResMut<NextState<GameStates>>,
@@ -107,15 +107,7 @@ fn start_the_world(
         panic!("open world stage: no start role '{role}'; the roles are {known:?}");
     }
     let session = start_session(
-        start.seed,
-        role,
-        &loaded,
-        &styles,
-        &items,
-        &consumables,
-        &recipes,
-        &research,
-        &profiles,
+        start.seed, role, &loaded, &styles, &items, &recipes, &research, &cargo, &rocks,
     )
     .unwrap_or_else(|refusal| panic!("open world stage: seed {} refused: {refusal}", start.seed));
     info!(

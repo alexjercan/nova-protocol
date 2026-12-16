@@ -663,6 +663,7 @@ mod tests {
     fn the_sight_rings_only_the_sections_the_shot_would_destroy() {
         let mut app = sight_app();
         let config = RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             slug_damage: 300.0,
             slug_power: 1_000.0,
             slug_speed: MetersPerSecond(15_000.0),
@@ -697,6 +698,7 @@ mod tests {
         let plates = 33;
         let plate_hp = 100.0;
         let config = RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             slug_damage: 300.0,
             // Enough to cross every plate with budget to spare, so the depth
             // read is the power rule's answer and not a truncation.
@@ -738,6 +740,7 @@ mod tests {
     fn a_kill_ring_outlives_a_change_in_what_is_in_front_of_it() {
         let mut app = sight_app();
         let config = RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             slug_damage: 300.0,
             slug_power: 1_000.0,
             slug_speed: MetersPerSecond(15_000.0),
@@ -774,6 +777,7 @@ mod tests {
     fn the_sight_stops_where_the_power_runs_out() {
         let mut app = sight_app();
         let config = RailgunSectionConfig {
+            ammo: "base/RailSlug".into(),
             slug_damage: 300.0,
             // Two plates at 200/3 each leaves 133 in hand; the third's 66.7
             // would take it to 66 - so the budget is deliberately cut to stop

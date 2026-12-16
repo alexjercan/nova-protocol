@@ -10,8 +10,8 @@ use nova_authoring::{
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_gameplay::prelude::{
-    escort_raider_size, CivilizationId, CraftTierType, GameItems, ItemCategoryType, ItemRoleType,
-    ShipRoleType, ShipSizeType,
+    escort_raider_size, CivilizationId, GameItems, GameRecipes, ItemCategoryType, ShipRoleType,
+    ShipSizeType,
 };
 use nova_ship::prelude::SectionKind;
 use nova_world::prelude::SectorShipConditionType;
@@ -42,7 +42,7 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> Census {
             world_seed: 5,
             node: [node, 0, 0],
         };
-        for role in snapshot.eligible_roles(civilization, advancement) {
+        for role in snapshot.eligible_roles(advancement) {
             if !matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored) {
                 continue;
             }
@@ -82,22 +82,22 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> Census {
     census
 }
 
-/// The Serpent and Lance bays, opened by the T2 Torpedo bays node.
-const BAYS: [&str; 2] = ["torpedo_section", "lance_torpedo_section"];
+/// The Serpent and Lance bays, opened by the Torpedo bays node.
+const BAYS: [&str; 2] = ["base/torpedo_section", "base/lance_torpedo_section"];
 
-/// The Dart bay, opened by its own T3 node.
-const DART: &str = "dart_torpedo_section";
+/// The Dart bay, opened by its own later node.
+const DART: &str = "base/dart_torpedo_section";
 
 /// The torpedo sections each of eight civilizations knows at `advancement`.
 fn known_bays(snapshot: &ShipPartSnapshot, advancement: f32) -> Vec<BTreeSet<&str>> {
     (0..8)
         .map(|node| {
-            let civilization = CivilizationId {
+            let _civilization = CivilizationId {
                 world_seed: 5,
                 node: [node, 0, 0],
             };
             snapshot
-                .known(civilization, advancement)
+                .known(advancement)
                 .into_iter()
                 .map(|part| part.id())
                 .filter(|id| BAYS.contains(id) || *id == DART)
@@ -106,24 +106,37 @@ fn known_bays(snapshot: &ShipPartSnapshot, advancement: f32) -> Vec<BTreeSet<&st
         .collect()
 }
 
-/// Below T2 no civilization knows or mounts a torpedo bay. From T2 every
-/// civilization knows the Serpent and Lance bays, which makes them eligible
-/// but does not make a ship mount one. The Dart bay stays unknown and
-/// unmounted below T3, where its own node is drawn. No railgun lance mounts
-/// below its advancement, and some ship carries one at full advancement.
+/// Below the Torpedo bays node's advancement no civilization knows or mounts a
+/// torpedo bay. From it every civilization knows the Serpent and Lance bays,
+/// which makes them eligible but does not make a ship mount one. The Dart bay
+/// stays unknown and unmounted below its own node's advancement. No railgun
+/// lance mounts below its advancement, and some ship carries one at full
+/// advancement. Each threshold is the research depth of the node that opens
+/// the part ([`nova_gameplay::prelude::GameResearchTree::section_advancement`]).
 ///
 /// At advancement 0 every civilization knows the same parts, so the seed is
 /// the census's only real axis; 32 seeds covers it.
 #[test]
 fn torpedo_bays_wait_for_t2_the_dart_waits_for_t3_and_late_ships_carry_lances() {
+    let research = repo_research_tree(&["base"]);
+    let recipes = GameRecipes::new(nova_authoring::generation::build_recipes());
     let snapshot = ShipPartSnapshot::build(
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
-        &repo_research_tree(&["base"]),
+        &research,
+        &recipes,
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
-    let t2 = CraftTierType::T2.floor();
-    let t3 = CraftTierType::T3.floor();
+    let opens = |id: &str| {
+        research
+            .section_advancement(&recipes, id)
+            .unwrap_or_else(|| panic!("'{id}' is buildable"))
+    };
+    let t2 = opens(BAYS[0]);
+    assert_eq!(opens(BAYS[1]), t2, "one node opens both bays");
+    let t3 = opens(DART);
+    let lance = opens("base/railgun_lance_section");
+    assert!(0.0 < t2 && t2 < t3 && t3 < 1.0, "bays {t2}, Dart {t3}");
     let below_t2 = t2 - 0.001;
     let below_t3 = t3 - 0.001;
 
@@ -150,7 +163,7 @@ fn torpedo_bays_wait_for_t2_the_dart_waits_for_t3_and_late_ships_carry_lances() 
         );
     }
 
-    let middle = census(&snapshot, 0.45, 8);
+    let middle = census(&snapshot, lance - 0.001, 8);
     assert_eq!(middle.lances, 0, "a lance mounted below its advancement");
 
     let late = census(&snapshot, 1.0, 8);
@@ -166,6 +179,7 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     let items = GameItems::new(build_items());
@@ -176,7 +190,7 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
                 world_seed: 5,
                 node: [node, 0, 0],
             };
-            for role in snapshot.eligible_roles(civilization, advancement) {
+            for role in snapshot.eligible_roles(advancement) {
                 if !matches!(role, ShipRoleType::Scavenger | ShipRoleType::Armored) {
                     continue;
                 }
@@ -193,7 +207,7 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
                     };
                     let ship = generate_ship(&snapshot, request)
                         .unwrap_or_else(|failure| panic!("{context}: {failure}"));
-                    let reloads: BTreeSet<ItemRoleType> = ship
+                    let reloads: BTreeSet<_> = ship
                         .design
                         .sections
                         .iter()
@@ -206,7 +220,8 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
                                 .unwrap_or_else(|| panic!("'{id}' is a base part"))
                                 .config
                                 .kind
-                                .reload_item()
+                                .stock_ammo()
+                                .cloned()
                         })
                         .collect();
                     let stock = ship_stock(
@@ -220,16 +235,15 @@ fn a_generated_hold_carries_only_the_ammunition_its_weapons_reload_from() {
                     )
                     .unwrap_or_else(|| panic!("{context}: the hold fits its lightest item"));
                     for (item, _) in stock.stacks() {
-                        let Some(ammunition) = ItemRoleType::ALL.into_iter().find(|role| {
-                            role.id() == item.as_str() && role.category() == ItemCategoryType::Ammo
-                        }) else {
+                        if items.design(item).category != ItemCategoryType::Ammo {
                             continue;
-                        };
+                        }
+                        let ammunition = item.as_str();
                         assert!(
-                            reloads.contains(&ammunition),
+                            reloads.contains(item),
                             "{context}: holds {ammunition:?}, its weapons reload {reloads:?}"
                         );
-                        stocked.insert(ammunition);
+                        stocked.insert(item.clone());
                     }
                 }
             }
@@ -248,6 +262,7 @@ fn an_escort_raider_below_advancement_a_quarter_stays_within_the_small_budget_wi
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
+        &nova_gameplay::prelude::GameRecipes::new(nova_authoring::generation::build_recipes()),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
     for advancement in [0.0, 0.008, 0.12, 0.249] {
@@ -266,7 +281,7 @@ fn an_escort_raider_below_advancement_a_quarter_stays_within_the_small_budget_wi
                 node: [node, 0, 0],
             };
             if !snapshot
-                .eligible_roles(civilization, advancement)
+                .eligible_roles(advancement)
                 .contains(&ShipRoleType::Scavenger)
             {
                 continue;
